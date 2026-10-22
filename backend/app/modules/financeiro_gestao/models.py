@@ -133,3 +133,43 @@ class ItemPrestacao(Base):
     categoria: Mapped[str] = mapped_column(String(30), default="OUTROS")
     valor: Mapped[Decimal] = mapped_column(Numeric(15, 2))
     comprovante: Mapped[str] = mapped_column(String(255))
+
+
+class EncontroContas(Timestamped, Base):
+    """Compensação entre um título a receber e um a pagar do mesmo parceiro (ERP-0103)."""
+    __tablename__ = "fg_encontros"
+
+    filial_id: Mapped[int] = mapped_column(ForeignKey("filiais.id"), index=True)
+    parceiro_id: Mapped[int] = mapped_column(ForeignKey("parceiros.id"), index=True)
+    receber_id: Mapped[int] = mapped_column(ForeignKey("titulos.id"))
+    pagar_id: Mapped[int] = mapped_column(ForeignKey("titulos.id"))
+    baixa_receber_id: Mapped[int | None] = mapped_column(ForeignKey("baixas.id"))
+    baixa_pagar_id: Mapped[int | None] = mapped_column(ForeignKey("baixas.id"))
+    data: Mapped[date] = mapped_column(Date)
+    valor: Mapped[Decimal] = mapped_column(Numeric(15, 2))
+    estado: Mapped[str] = mapped_column(String(10), default=ATIVO)
+    usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    motivo_estorno: Mapped[str | None] = mapped_column(String(255))
+
+
+class SolicitacaoAprovacao(Timestamped, Base):
+    """Operação financeira sensível aguardando aprovação: estorno de baixa, acordo ou baixa em lote.
+
+    O pedido guarda os dados da operação (`dados`, JSON). Quando aprovado — pelo workflow, se houver processo
+    configurado, ou por outro usuário (segregação) — quem tem permissão executa e a operação roda exatamente
+    como pedida.
+    """
+    __tablename__ = "fg_solicitacoes_aprovacao"
+
+    coligada_id: Mapped[int] = mapped_column(ForeignKey("coligadas.id"), index=True)
+    filial_id: Mapped[int] = mapped_column(ForeignKey("filiais.id"), index=True)
+    tipo: Mapped[str] = mapped_column(String(12), index=True)  # ESTORNO | ACORDO | BAIXA_LOTE
+    descricao: Mapped[str] = mapped_column(String(200))
+    valor: Mapped[Decimal] = mapped_column(Numeric(15, 2))
+    dados: Mapped[str] = mapped_column(Text)
+    justificativa: Mapped[str] = mapped_column(String(255))
+    estado: Mapped[str] = mapped_column(String(10), default="PENDENTE", index=True)
+    solicitante_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
+    decisor_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    motivo_decisao: Mapped[str | None] = mapped_column(String(255))
+    resultado: Mapped[str | None] = mapped_column(String(255))

@@ -9,10 +9,10 @@ from sqlalchemy.orm import Session
 
 from app.common import Money, OrmModel, RegraNegocio
 from app.database import get_db
-from app.modules.financeiro.models import FORMAS_PAGAMENTO, PAGAR, RECEBER, Titulo
+from app.modules.financeiro.models import FORMAS_PAGAMENTO, PAGAR, RECEBER, ContaBancaria, Titulo
 from app.modules.financeiro_gestao import service
 from app.modules.financeiro_gestao.models import (
-    TIPOS_OCORRENCIA, Emprestimo, OcorrenciaCobranca, PagamentoRecorrente, PrestacaoContas, ProgramacaoPagamento,
+    TIPOS_OCORRENCIA, EncontroContas, Emprestimo, OcorrenciaCobranca, SolicitacaoAprovacao, PagamentoRecorrente, PrestacaoContas, ProgramacaoPagamento,
 )
 from app.modules.seguranca.service import Contexto, perm
 
@@ -548,3 +548,263 @@ def registrar_devolucao(id: int, dados: DevolucaoIn, ctx: Contexto = Depends(per
     service.registrar_devolucao(db, p, dados.conta_bancaria_id, dados.data, ctx.coligada.id, ctx.usuario.id)
     db.commit()
     return p
+
+
+# ---- Encontro de contas -------------------------------------------------------------
+
+class EncontroIn(BaseModel):
+    receber_id: int
+    pagar_id: int
+    valor: Money | None = Field(default=None, gt=0, description="Vazio = o menor dos dois saldos")
+    data: date = Field(default_factory=date.today)
+
+
+class EstornoEncontroIn(BaseModel):
+    data: date = Field(default_factory=date.today)
+    motivo: str = Field(min_length=5, max_length=255)
+
+
+class EncontroOut(OrmModel):
+    id: int
+    filial_id: int
+    parceiro_id: int
+    receber_id: int
+    pagar_id: int
+    data: date
+    valor: Money
+    estado: str
+    motivo_estorno: str | None
+
+
+@router.get("/encontros/sugeridos")
+def encontros_sugeridos(ctx: Contexto = Depends(perm(TIT)), db: Session = Depends(get_db)):
+    return service.encontros_sugeridos(db, ctx.filiais_ids)
+
+
+@router.get("/encontros", response_model=list[EncontroOut])
+def listar_encontros(parceiro_id: int | None = None, ctx: Contexto = Depends(perm(TIT)),
+                     db: Session = Depends(get_db)):
+    st = select(EncontroContas).where(EncontroContas.filial_id.in_(ctx.filiais_ids))
+    if parceiro_id:
+        st = st.where(EncontroContas.parceiro_id == parceiro_id)
+    return db.scalars(st.order_by(EncontroContas.id.desc())).all()
+
+
+@router.post("/encontros", response_model=EncontroOut, status_code=201)
+def encontrar_contas(dados: EncontroIn, ctx: Contexto = Depends(perm(TIT, "baixar")), db: Session = Depends(get_db)):
+    enc = service.encontrar_contas(db, _titulo(db, dados.receber_id, ctx, RECEBER),
+                                   _titulo(db, dados.pagar_id, ctx, PAGAR), dados.valor, dados.data,
+                                   ctx.usuario.id)
+    db.commit()
+    return enc
+
+
+@router.post("/encontros/{id}/estornar", response_model=EncontroOut)
+def estornar_encontro(id: int, dados: EstornoEncontroIn, ctx: Contexto = Depends(perm(TIT, "estornar")),
+                      db: Session = Depends(get_db)):
+    enc = _da_filial(db.get(EncontroContas, id), ctx, "Encontro de contas")
+    service.estornar_encontro(db, enc, dados.data, dados.motivo)
+    db.commit()
+    return enc
+
+
+# ---- Recebimento alocado em vários títulos -------------------------------------------
+
+class AlocacaoIn(BaseModel):
+    titulos: list[int] = Field(min_length=1, max_length=200)
+    valor: Money = Field(gt=0, description="Valor efetivamente recebido ou pago")
+    data: date = Field(default_factory=date.today)
+    conta_bancaria_id: int | None = None
+    forma_pagamento: Forma = "OUTROS"
+    numero_documento: str | None = Field(default=None, max_length=30)
+
+
+@router.post("/alocacoes/simular")
+def simular_alocacao(dados: AlocacaoIn, ctx: Contexto = Depends(perm(TIT)), db: Session = Depends(get_db)):
+    return service.sugerir_alocacao([_titulo(db, i, ctx) for i in dados.titulos], dados.valor, dados.data)
+
+
+@router.post("/alocacoes")
+def alocar(dados: AlocacaoIn, ctx: Contexto = Depends(perm(TIT, "baixar")), db: Session = Depends(get_db)):
+    """Baixa os títulos pela alocação sugerida, com um único lançamento no extrato (o valor que entrou)."""
+    from app.modules.financeiro import service as financeiro
+    from app.modules.financeiro.schemas import BaixaLoteIn, ItemLoteIn
+    if not dados.conta_bancaria_id:
+        raise RegraNegocio("Informe a conta em que o valor entrou ou saiu")
+    sugestao = service.sugerir_alocacao([_titulo(db, i, ctx) for i in dados.titulos], dados.valor, dados.data)
+    if sugestao["sobra"] > 0:
+        raise RegraNegocio(f"Sobram {sugestao['sobra']} sem título: registre a sobra como adiantamento antes")
+    lote = financeiro.baixar_lote(db, ctx.coligada.id, ctx.filiais_ids, BaixaLoteIn(
+        conta_bancaria_id=dados.conta_bancaria_id, data=dados.data, forma_pagamento=dados.forma_pagamento,
+        numero_documento=dados.numero_documento, agrupar_extrato=True,
+        itens=[ItemLoteIn(titulo_id=i["titulo_id"], valor=i["valor"], juros=i["juros"], multa=i["multa"],
+                          desconto=i["desconto"]) for i in sugestao["itens"]]), ctx.usuario.id)
+    db.commit()
+    return {"lote_id": lote.id, "valor_total": float(lote.valor_total), "itens": sugestao["itens"]}
+
+
+# ---- Adiantamentos -------------------------------------------------------------------
+
+class DevolucaoAdiantamentoIn(BaseModel):
+    valor: Money = Field(gt=0)
+    conta_bancaria_id: int
+    data: date = Field(default_factory=date.today)
+
+
+@router.get("/adiantamentos")
+def adiantamentos_em_aberto(tipo: Literal["RECEBER", "PAGAR"] | None = None, ctx: Contexto = Depends(perm(TIT)),
+                            db: Session = Depends(get_db)):
+    """Adiantamentos pagos/recebidos com saldo ainda não alocado a títulos."""
+    return service.adiantamentos_em_aberto(db, ctx.filiais_ids, tipo)
+
+
+@router.post("/adiantamentos/{id}/devolucao")
+def devolver_adiantamento(id: int, dados: DevolucaoAdiantamentoIn, ctx: Contexto = Depends(perm(TIT, "baixar")),
+                          db: Session = Depends(get_db)):
+    espelho = service.devolver_adiantamento(db, _titulo(db, id, ctx), dados.valor, dados.conta_bancaria_id,
+                                            dados.data, ctx.coligada.id, ctx.usuario.id)
+    db.commit()
+    return {"titulo_devolucao_id": espelho.id, "valor": float(espelho.valor)}
+
+
+# ---- Renegociação --------------------------------------------------------------------
+
+class SimulacaoRenegociacaoIn(BaseModel):
+    titulos: list[int] = Field(min_length=1)
+    data: date = Field(default_factory=date.today)
+    juros_mes: Decimal = Field(default=Decimal(0), ge=0, le=20, description="% a.m. do parcelamento")
+    desconto: Money = Field(default=Decimal(0), ge=0)
+    parcelas: int = Field(default=1, ge=1, le=120)
+    primeiro_vencimento: date
+    cobrar_encargos: bool = Field(default=True, description="Inclui juros e multa do atraso na base")
+
+
+@router.post("/renegociacoes/simular")
+def simular_renegociacao(dados: SimulacaoRenegociacaoIn, ctx: Contexto = Depends(perm(TIT, "acordo")),
+                         db: Session = Depends(get_db)):
+    return service.simular_renegociacao([_titulo(db, i, ctx) for i in dados.titulos], dados.data,
+                                        dados.juros_mes, dados.desconto, dados.parcelas, dados.primeiro_vencimento,
+                                        dados.cobrar_encargos)
+
+
+# ---- Caixa ---------------------------------------------------------------------------
+
+class OperacaoCaixaIn(BaseModel):
+    operacao: Literal["SUPRIMENTO", "SANGRIA"]
+    caixa_id: int
+    conta_id: int = Field(description="Conta de onde vem o suprimento ou para onde vai a sangria")
+    valor: Money = Field(gt=0)
+    data: date = Field(default_factory=date.today)
+    historico: str | None = Field(default=None, max_length=200)
+
+
+def _conta_ctx(db: Session, id: int, ctx: Contexto) -> ContaBancaria:
+    c = db.get(ContaBancaria, id)
+    if c is None or c.coligada_id != ctx.coligada.id:
+        raise HTTPException(404, "Conta/caixa não encontrada")
+    return c
+
+
+@router.post("/caixa/operacoes", status_code=201)
+def operar_caixa(dados: OperacaoCaixaIn, ctx: Contexto = Depends(perm("FIN_EXTRATO", "transferir")),
+                 db: Session = Depends(get_db)):
+    movs = service.suprimento_ou_sangria(db, dados.operacao, _conta_ctx(db, dados.caixa_id, ctx), dados.conta_id,
+                                         dados.valor, dados.data, dados.historico, ctx.coligada.id,
+                                         ctx.filial.id if ctx.filial else None, ctx.usuario.id)
+    db.commit()
+    return {"movimentos": [m.id for m in movs]}
+
+
+@router.get("/caixa/{id}/fechamento")
+def fechamento_caixa(id: int, data: date | None = None, ctx: Contexto = Depends(perm("FIN_EXTRATO")),
+                     db: Session = Depends(get_db)):
+    return service.fechamento_operadores(db, _conta_ctx(db, id, ctx), data or date.today())
+
+
+# ---- Painel --------------------------------------------------------------------------
+
+@router.get("/painel")
+def painel_financeiro(ctx: Contexto = Depends(perm(TIT)), db: Session = Depends(get_db)):
+    return service.painel(db, ctx.coligada.id, ctx.filiais_ids, date.today())
+
+
+# ---- Solicitações de aprovação financeira -------------------------------------------
+
+class SolicitacaoIn(BaseModel):
+    tipo: Literal["ESTORNO", "ACORDO", "BAIXA_LOTE"]
+    dados: dict = Field(description="ESTORNO: {baixa_id, data, motivo}; ACORDO: corpo do acordo; "
+                                    "BAIXA_LOTE: corpo da baixa em lote")
+    justificativa: str = Field(min_length=5, max_length=255)
+
+
+class SolicitacaoOut(OrmModel):
+    id: int
+    filial_id: int
+    tipo: str
+    descricao: str
+    valor: Money
+    dados: str
+    justificativa: str
+    estado: str
+    solicitante_id: int
+    decisor_id: int | None
+    motivo_decisao: str | None
+    resultado: str | None
+
+
+ACAO_TIPO = {"ESTORNO": "estornar", "ACORDO": "acordo", "BAIXA_LOTE": "baixar"}
+
+
+@router.get("/aprovacoes", response_model=list[SolicitacaoOut])
+def listar_solicitacoes(estado: str | None = None, ctx: Contexto = Depends(perm(TIT)), db: Session = Depends(get_db)):
+    st = select(SolicitacaoAprovacao).where(SolicitacaoAprovacao.coligada_id == ctx.coligada.id,
+                                            SolicitacaoAprovacao.filial_id.in_(ctx.filiais_ids))
+    if estado:
+        st = st.where(SolicitacaoAprovacao.estado == estado)
+    return db.scalars(st.order_by(SolicitacaoAprovacao.id.desc())).all()
+
+
+@router.post("/aprovacoes", response_model=SolicitacaoOut, status_code=201)
+def solicitar_aprovacao(dados: SolicitacaoIn, ctx: Contexto = Depends(perm(TIT)), db: Session = Depends(get_db)):
+    ctx.exigir(TIT, ACAO_TIPO[dados.tipo])
+    if dados.tipo == "ESTORNO":
+        faltando = {"baixa_id", "data", "motivo"} - set(dados.dados)
+        if faltando:
+            raise RegraNegocio(f"Estorno exige {', '.join(sorted(faltando))}")
+        if len(str(dados.dados["motivo"]).strip()) < 5:
+            raise RegraNegocio("Motivo do estorno com ao menos 5 caracteres")
+    sol = service.solicitar_aprovacao(db, tipo=dados.tipo, dados=dados.dados, justificativa=dados.justificativa,
+                                      coligada_id=ctx.coligada.id, filiais=ctx.filiais_ids, usuario_id=ctx.usuario.id)
+    db.commit()
+    return sol
+
+
+def _solicitacao(db: Session, id: int, ctx: Contexto) -> SolicitacaoAprovacao:
+    sol = db.get(SolicitacaoAprovacao, id)
+    if sol is None or sol.coligada_id != ctx.coligada.id or sol.filial_id not in ctx.filiais_ids:
+        raise HTTPException(404, "Solicitação não encontrada")
+    return sol
+
+
+@router.post("/aprovacoes/{id}/executar", response_model=SolicitacaoOut)
+def executar_solicitacao(id: int, ctx: Contexto = Depends(perm("FIN_APROVACOES", "aprovar")),
+                         db: Session = Depends(get_db)):
+    sol = service.executar_solicitacao(db, _solicitacao(db, id, ctx), ctx.usuario.id, ctx.coligada.id,
+                                       ctx.filiais_ids)
+    db.commit()
+    return sol
+
+
+@router.post("/aprovacoes/{id}/reprovar", response_model=SolicitacaoOut)
+def reprovar_solicitacao(id: int, dados: MotivoIn, ctx: Contexto = Depends(perm("FIN_APROVACOES", "aprovar")),
+                         db: Session = Depends(get_db)):
+    sol = service.reprovar_solicitacao(db, _solicitacao(db, id, ctx), ctx.usuario.id, dados.motivo)
+    db.commit()
+    return sol
+
+
+@router.post("/aprovacoes/{id}/cancelar", response_model=SolicitacaoOut)
+def cancelar_solicitacao(id: int, ctx: Contexto = Depends(perm(TIT)), db: Session = Depends(get_db)):
+    sol = service.cancelar_solicitacao(db, _solicitacao(db, id, ctx), ctx.usuario.id)
+    db.commit()
+    return sol

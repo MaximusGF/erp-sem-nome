@@ -10,15 +10,17 @@ from decimal import Decimal
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.common import RegraNegocio, feriados_nacionais, q
+from app.common import RegraNegocio, dividir, feriados_nacionais, q
+from app.modules.cadastros.models import Parceiro
+from app.modules.core.models import Usuario
 from app.modules.financeiro import service as financeiro
 from app.modules.financeiro.models import (
-    PAGAR, PENDENTES, RECEBER, Acordo, ContaBancaria, MovimentoBancario, Titulo,
+    PAGAR, PENDENTES, RECEBER, Acordo, Baixa, ContaBancaria, MovimentoBancario, Titulo,
 )
-from app.modules.financeiro.schemas import BaixaIn, MovimentoIn, TituloIn
+from app.modules.financeiro.schemas import BaixaIn, MovimentoIn, TituloIn, TransferenciaIn
 from app.modules.financeiro_gestao.models import (
     ABERTA, APROVADA, ATIVO, CANCELADA, CANCELADO, ENCERRADA, ENVIADA, LIQUIDADO, PAGA, PERIODICIDADES, PROGRAMADA,
-    REPROVADA, SUBSTITUIDA, Emprestimo, ItemPrestacao, OcorrenciaCobranca, PagamentoRecorrente, PrestacaoContas,
+    REPROVADA, SUBSTITUIDA, EncontroContas, Emprestimo, ItemPrestacao, SolicitacaoAprovacao, OcorrenciaCobranca, PagamentoRecorrente, PrestacaoContas,
     ProgramacaoPagamento,
 )
 
@@ -500,3 +502,372 @@ def registrar_devolucao(db: Session, p: PrestacaoContas, conta_bancaria_id: int,
     p.estado = ENCERRADA
     db.flush()
     return p
+
+
+# ---- Encontro de contas (ERP-0103) -----------------------------------------------------------
+
+def encontros_sugeridos(db: Session, filiais: list[int]) -> list[dict]:
+    """Parceiros que têm, ao mesmo tempo, saldo a receber e a pagar em aberto."""
+    linhas = db.execute(select(Titulo.parceiro_id, Titulo.tipo, func.sum(Titulo.saldo)).where(
+        Titulo.filial_id.in_(filiais), Titulo.status.in_(PENDENTES), Titulo.adiantamento.is_(False))
+        .group_by(Titulo.parceiro_id, Titulo.tipo)).all()
+    por_parceiro: dict[int, dict[str, Decimal]] = {}
+    for parceiro_id, tipo, saldo in linhas:
+        por_parceiro.setdefault(parceiro_id, {})[tipo] = Decimal(saldo or 0)
+    out = []
+    for parceiro_id, saldos in por_parceiro.items():
+        if saldos.get(RECEBER) and saldos.get(PAGAR):
+            out.append({"parceiro_id": parceiro_id, "parceiro": db.get(Parceiro, parceiro_id).nome,
+                        "a_receber": saldos[RECEBER], "a_pagar": saldos[PAGAR],
+                        "compensavel": min(saldos[RECEBER], saldos[PAGAR])})
+    return sorted(out, key=lambda x: -x["compensavel"])
+
+
+def encontrar_contas(db: Session, receber: Titulo, pagar: Titulo, valor: Decimal | None, data: date,
+                     usuario_id: int | None) -> EncontroContas:
+    valor = q(valor if valor is not None else min(receber.saldo, pagar.saldo))
+    enc = EncontroContas(filial_id=receber.filial_id, parceiro_id=receber.parceiro_id, receber_id=receber.id,
+                         pagar_id=pagar.id, data=data, valor=valor, usuario_id=usuario_id)
+    db.add(enc)
+    db.flush()
+    b_rec, b_pag = financeiro.encontro_de_contas(db, receber, pagar, valor, data, enc.id, usuario_id)
+    enc.baixa_receber_id, enc.baixa_pagar_id = b_rec.id, b_pag.id
+    db.flush()
+    return enc
+
+
+def estornar_encontro(db: Session, enc: EncontroContas, data: date, motivo: str) -> EncontroContas:
+    if enc.estado != ATIVO:
+        raise RegraNegocio("Encontro de contas já estornado")
+    financeiro.estornar_encontro_de_contas(
+        db, [db.get(Baixa, enc.baixa_receber_id), db.get(Baixa, enc.baixa_pagar_id)], enc.id, data, motivo)
+    enc.estado, enc.motivo_estorno = CANCELADO, motivo[:255]
+    return enc
+
+
+# ---- Recebimento alocado em vários títulos (ERP-0098) ------------------------------------------
+
+def sugerir_alocacao(titulos: list[Titulo], valor: Decimal, data: date) -> dict:
+    """Distribui um pagamento entre títulos do mesmo parceiro: mais antigo primeiro, encargos junto do principal.
+
+    O que sobrar volta como `sobra` (o usuário decide se vira adiantamento).
+    """
+    if len({(t.parceiro_id, t.tipo) for t in titulos}) != 1:
+        raise RegraNegocio("Alocação exige títulos do mesmo parceiro e do mesmo tipo")
+    if any(t.status not in PENDENTES or t.adiantamento for t in titulos):
+        raise RegraNegocio("Só títulos pendentes (não adiantamentos) recebem alocação")
+    restante = q(valor)
+    itens = []
+    for t in sorted(titulos, key=lambda t: (t.vencimento, t.id)):
+        if restante <= 0:
+            break
+        enc = financeiro.encargos(t, data)
+        cheio = q(t.saldo + enc["juros"] + enc["multa"] - enc["desconto"])
+        if restante >= cheio:
+            principal, juros, multa, desconto = t.saldo, enc["juros"], enc["multa"], enc["desconto"]
+        else:
+            # pagamento parcial: encargos proporcionais ao principal que o valor cobre; sem desconto
+            fator = restante / (t.saldo + enc["juros"] + enc["multa"])
+            juros, multa, desconto = q(enc["juros"] * fator), q(enc["multa"] * fator), ZERO
+            principal = q(restante - juros - multa)
+        total = q(principal + juros + multa - desconto)
+        restante = q(restante - total)
+        itens.append({"titulo_id": t.id, "documento": f"{t.prefixo}{t.numero}/{t.parcela}",
+                      "vencimento": t.vencimento, "saldo": t.saldo, "valor": principal, "juros": juros,
+                      "multa": multa, "desconto": desconto, "total": total})
+    return {"itens": itens, "alocado": q(valor - restante), "sobra": max(restante, ZERO)}
+
+
+# ---- Adiantamentos: saldo não alocado e devolução (ERP-0102) -------------------------------------
+
+def adiantamentos_em_aberto(db: Session, filiais: list[int], tipo: str | None = None) -> list[dict]:
+    st = select(Titulo).where(Titulo.filial_id.in_(filiais), Titulo.adiantamento.is_(True),
+                              Titulo.valor_baixado > 0)
+    if tipo:
+        st = st.where(Titulo.tipo == tipo)
+    out = []
+    for t in db.scalars(st.order_by(Titulo.emissao)):
+        disponivel = financeiro.adiantamento_disponivel(db, t)
+        if disponivel > 0:
+            out.append({"titulo_id": t.id, "tipo": t.tipo, "parceiro_id": t.parceiro_id, "parceiro": t.parceiro.nome,
+                        "documento": f"{t.prefixo}{t.numero}/{t.parcela}", "emissao": t.emissao,
+                        "pago": t.valor_baixado, "nao_alocado": disponivel})
+    return out
+
+
+def devolver_adiantamento(db: Session, adiantamento: Titulo, valor: Decimal, conta_bancaria_id: int, data: date,
+                          coligada_id: int, usuario_id: int | None) -> Titulo:
+    """Devolução de parte do adiantamento não alocado (o fornecedor devolve, ou a empresa devolve ao cliente).
+
+    Um título-espelho `DEV` é compensado com o adiantamento — o saldo não alocado cai — e o dinheiro entra ou
+    sai do extrato.
+    """
+    if not adiantamento.adiantamento:
+        raise RegraNegocio("Título não é adiantamento")
+    disponivel = financeiro.adiantamento_disponivel(db, adiantamento)
+    valor = q(valor)
+    if valor <= 0 or valor > disponivel:
+        raise RegraNegocio(f"Valor deve estar entre 0 e o saldo não alocado ({disponivel})")
+    sequencia = db.scalar(select(func.count()).select_from(Titulo).where(
+        Titulo.origem == "DEVOLUCAO_ADTO", Titulo.origem_id == adiantamento.id)) + 1
+    espelho = financeiro.criar_titulo(db, adiantamento.filial_id, TituloIn(
+        tipo=adiantamento.tipo, prefixo="DEV", numero=f"{adiantamento.id}-{sequencia}",
+        parceiro_id=adiantamento.parceiro_id, emissao=data, vencimento=data, valor=valor,
+        historico=f"Devolução do adiantamento {adiantamento.prefixo}{adiantamento.numero}"[:200]),
+        origem="DEVOLUCAO_ADTO")
+    espelho.origem_id = adiantamento.id
+    financeiro.compensar_adiantamento(db, espelho, adiantamento, valor, data)
+    mov = financeiro.lancar_movimento(db, MovimentoIn(
+        conta_bancaria_id=conta_bancaria_id, data=data, tipo="CREDITO" if adiantamento.tipo == PAGAR else "DEBITO",
+        valor=valor, historico=f"Devolução de adiantamento — {adiantamento.parceiro.nome}"[:200]),
+        coligada_id, adiantamento.filial_id, usuario_id)
+    mov.origem = "DEVOLUCAO_ADTO"
+    db.flush()
+    return espelho
+
+
+# ---- Renegociação: simulação (ERP-0104) -------------------------------------------------------------
+
+def simular_renegociacao(titulos: list[Titulo], data: date, juros_mes: Decimal, desconto: Decimal,
+                         parcelas: int, primeiro_vencimento: date, cobrar_encargos: bool) -> dict:
+    """Mostra o acordo antes de gravá-lo: saldo, encargos do atraso, juros do parcelamento e as novas parcelas.
+
+    `acordo_in` sai pronto para `POST /financeiro/acordos`.
+    """
+    if len({(t.parceiro_id, t.tipo) for t in titulos}) != 1:
+        raise RegraNegocio("Renegociação exige títulos do mesmo parceiro e do mesmo tipo")
+    if any(t.status not in PENDENTES or t.adiantamento for t in titulos):
+        raise RegraNegocio("Só títulos pendentes entram em renegociação")
+    if primeiro_vencimento < data:
+        raise RegraNegocio("Primeiro vencimento anterior à data do acordo")
+    saldo = q(sum((t.saldo for t in titulos), ZERO))
+    atraso = ZERO
+    if cobrar_encargos:
+        for t in titulos:
+            enc = financeiro.encargos(t, data)
+            atraso += enc["juros"] + enc["multa"]
+    atraso = q(atraso)
+    base = q(saldo + atraso - desconto)
+    if base <= 0:
+        raise RegraNegocio("Desconto maior que a dívida")
+    linhas = tabela_amortizacao(base, juros_mes, parcelas, "PRICE", primeiro_vencimento)
+    total = q(sum((l["valor"] for l in linhas), ZERO))
+    vencimentos = [l["vencimento"] for l in linhas]
+    return {"saldo_original": saldo, "encargos_atraso": atraso, "desconto": q(desconto),
+            "juros_parcelamento": q(total - base), "total": total,
+            "parcelas": [{"parcela": n, "vencimento": v, "valor": valor}
+                         for n, (v, valor) in enumerate(zip(vencimentos, dividir(total, parcelas)), start=1)],
+            "acordo_in": {"titulos": [t.id for t in titulos], "data": data, "juros": q(atraso + total - base),
+                          "desconto": q(desconto), "vencimentos": vencimentos}}
+
+
+# ---- Caixa: suprimento, sangria e fechamento por operador (ERP-0109) ----------------------------------
+
+def suprimento_ou_sangria(db: Session, operacao: str, caixa: ContaBancaria, outra_conta_id: int, valor: Decimal,
+                          data: date, historico: str | None, coligada_id: int, filial_id: int | None,
+                          usuario_id: int | None) -> list[MovimentoBancario]:
+    if caixa.tipo != "CAIXA":
+        raise RegraNegocio("Suprimento e sangria são operações de um caixa")
+    if operacao == "SANGRIA":
+        saldo = financeiro.saldos_contas(db, data).get(caixa.id, {}).get("saldo", ZERO)
+        if valor > saldo:
+            raise RegraNegocio(f"Sangria maior que o saldo do caixa ({saldo})")
+    origem, destino = (outra_conta_id, caixa.id) if operacao == "SUPRIMENTO" else (caixa.id, outra_conta_id)
+    return financeiro.transferir(db, TransferenciaIn(
+        conta_origem_id=origem, conta_destino_id=destino, data=data, valor=valor,
+        historico=(historico or f"{operacao.title()} do caixa {caixa.descricao}")[:200]),
+        coligada_id, filial_id, usuario_id)
+
+
+def fechamento_operadores(db: Session, caixa: ContaBancaria, data: date) -> list[dict]:
+    """Por operador, no dia: entradas, saídas, suprimentos e sangrias do caixa."""
+    linhas = db.execute(select(MovimentoBancario.usuario_id, MovimentoBancario.tipo, MovimentoBancario.origem,
+                               func.sum(MovimentoBancario.valor), func.count()).where(
+        MovimentoBancario.conta_bancaria_id == caixa.id, MovimentoBancario.data == data,
+        MovimentoBancario.estornado.is_(False))
+        .group_by(MovimentoBancario.usuario_id, MovimentoBancario.tipo, MovimentoBancario.origem)).all()
+    por_operador: dict[int | None, dict] = {}
+    for usuario_id, tipo, origem, total, qtd in linhas:
+        op = por_operador.setdefault(usuario_id, {
+            "usuario_id": usuario_id, "operador": db.get(Usuario, usuario_id).nome if usuario_id else "Sistema",
+            "entradas": ZERO, "saidas": ZERO, "suprimentos": ZERO, "sangrias": ZERO, "lancamentos": 0})
+        if origem == "TRANSFERENCIA":
+            chave = "suprimentos" if tipo == "CREDITO" else "sangrias"
+        else:
+            chave = "entradas" if tipo == "CREDITO" else "saidas"
+        op[chave] += Decimal(total)
+        op["lancamentos"] += qtd
+    for op in por_operador.values():
+        op["saldo_operacao"] = q(op["entradas"] + op["suprimentos"] - op["saidas"] - op["sangrias"])
+    return list(por_operador.values())
+
+
+# ---- Painel financeiro (ERP-0092) -------------------------------------------------------------------
+
+def painel(db: Session, coligada_id: int, filiais: list[int], hoje: date) -> dict:
+    def soma(*filtro) -> Decimal:
+        return q(Decimal(db.scalar(select(func.coalesce(func.sum(Titulo.saldo), 0)).where(
+            Titulo.filial_id.in_(filiais), Titulo.status.in_(PENDENTES), Titulo.adiantamento.is_(False),
+            *filtro)) or 0))
+
+    def baixado(tipo: str) -> Decimal:
+        return q(Decimal(db.scalar(select(func.coalesce(func.sum(Baixa.valor_movimento), 0))
+                                   .join(Titulo, Titulo.id == Baixa.titulo_id).where(
+            Titulo.filial_id.in_(filiais), Titulo.tipo == tipo, Baixa.estornada.is_(False),
+            Baixa.data.between(hoje.replace(day=1), hoje))) or 0))
+
+    contas = db.scalars(select(ContaBancaria).where(ContaBancaria.coligada_id == coligada_id,
+                                                    ContaBancaria.ativa.is_(True))).all()
+    saldos = financeiro.saldos_contas(db, hoje)
+    disponivel = q(sum((saldos.get(c.id, {}).get("saldo", ZERO) for c in contas), ZERO))
+    semana = hoje + timedelta(days=7)
+    receber_total = soma(Titulo.tipo == RECEBER)
+    receber_vencido = soma(Titulo.tipo == RECEBER, Titulo.vencimento < hoje)
+    programado = q(Decimal(db.scalar(select(func.coalesce(func.sum(ProgramacaoPagamento.valor), 0)).where(
+        ProgramacaoPagamento.filial_id.in_(filiais), ProgramacaoPagamento.estado == PROGRAMADA,
+        ProgramacaoPagamento.data_programada <= semana)) or 0))
+    return {
+        "data": hoje, "saldo_disponivel": disponivel,
+        "contas": [{"id": c.id, "descricao": c.descricao, "tipo": c.tipo,
+                    "saldo": saldos.get(c.id, {}).get("saldo", ZERO)} for c in contas],
+        "receber": {"total": receber_total, "vencido": receber_vencido,
+                    "hoje": soma(Titulo.tipo == RECEBER, Titulo.vencimento == hoje),
+                    "proximos_7_dias": soma(Titulo.tipo == RECEBER, Titulo.vencimento.between(hoje, semana)),
+                    "recebido_no_mes": baixado(RECEBER)},
+        "pagar": {"total": soma(Titulo.tipo == PAGAR), "vencido": soma(Titulo.tipo == PAGAR, Titulo.vencimento < hoje),
+                  "hoje": soma(Titulo.tipo == PAGAR, Titulo.vencimento == hoje),
+                  "proximos_7_dias": soma(Titulo.tipo == PAGAR, Titulo.vencimento.between(hoje, semana)),
+                  "pago_no_mes": baixado(PAGAR), "programado_7_dias": programado},
+        "inadimplencia_percentual": float(q(receber_vencido * 100 / receber_total)) if receber_total else 0.0,
+        "posicao_7_dias": q(disponivel + soma(Titulo.tipo == RECEBER, Titulo.vencimento <= semana)
+                            - soma(Titulo.tipo == PAGAR, Titulo.vencimento <= semana)),
+    }
+
+
+# ---- Solicitações de aprovação: estorno, acordo e baixa em lote (ERP-0100, 0101, 0104) -------------
+
+PROCESSO_APROVACAO = {"ESTORNO": "FIN_ESTORNO", "ACORDO": "FIN_ACORDO", "BAIXA_LOTE": "FIN_BAIXA_LOTE"}
+DOC_SOLICITACAO = "FIN_SOLICITACAO"
+
+
+def _processo_ativo(db: Session, tipo: str):
+    from app.modules.workflow.models import ProcessoWorkflow
+    return db.scalars(select(ProcessoWorkflow).where(ProcessoWorkflow.codigo == PROCESSO_APROVACAO[tipo],
+                                                     ProcessoWorkflow.ativo)).first()
+
+
+def _descrever(db: Session, tipo: str, dados: dict, filiais: list[int]) -> tuple[str, Decimal, int]:
+    """Valida o pedido como se fosse executar agora e devolve (descrição, valor, filial)."""
+    if tipo == "ESTORNO":
+        baixa = db.get(Baixa, dados["baixa_id"])
+        if baixa is None or baixa.titulo.filial_id not in filiais:
+            raise RegraNegocio("Baixa não encontrada nas filiais permitidas")
+        if baixa.estornada:
+            raise RegraNegocio("Baixa já estornada")
+        if baixa.tipo not in ("NORMAL", "ADIANTAMENTO"):
+            raise RegraNegocio("Esta baixa se estorna pelo documento de origem (acordo, devolução ou encontro)")
+        t = baixa.titulo
+        return (f"Estorno da baixa {baixa.id} de {t.prefixo}{t.numero}/{t.parcela} — {t.parceiro.nome}",
+                baixa.valor_movimento or baixa.valor, t.filial_id)
+    if tipo == "ACORDO":
+        from app.modules.financeiro.schemas import AcordoIn
+        acordo = AcordoIn(**dados)
+        titulos = [db.get(Titulo, i) for i in acordo.titulos]
+        if any(t is None or t.filial_id not in filiais for t in titulos):
+            raise RegraNegocio("Títulos do acordo fora das filiais permitidas")
+        if any(t.status not in PENDENTES for t in titulos):
+            raise RegraNegocio("Só títulos pendentes entram em acordo")
+        total = q(sum((t.saldo for t in titulos), ZERO) + acordo.juros - acordo.desconto)
+        return (f"Acordo de {len(titulos)} título(s) de {titulos[0].parceiro.nome} em "
+                f"{len(acordo.vencimentos)} parcela(s)", total, titulos[0].filial_id)
+    from app.modules.financeiro.schemas import BaixaLoteIn
+    lote = BaixaLoteIn(**dados)
+    titulos = [db.get(Titulo, i.titulo_id) for i in lote.itens]
+    if any(t is None or t.filial_id not in filiais for t in titulos):
+        raise RegraNegocio("Títulos do lote fora das filiais permitidas")
+    total = q(sum(((i.valor or t.saldo) for i, t in zip(lote.itens, titulos)), ZERO))
+    return f"Baixa em lote de {len(titulos)} título(s)", total, titulos[0].filial_id
+
+
+def solicitar_aprovacao(db: Session, *, tipo: str, dados: dict, justificativa: str, coligada_id: int,
+                        filiais: list[int], usuario_id: int) -> SolicitacaoAprovacao:
+    import json
+    if tipo not in PROCESSO_APROVACAO:
+        raise RegraNegocio("Tipo de solicitação inválido")
+    descricao, valor, filial_id = _descrever(db, tipo, dados, filiais)
+    if tipo == "ESTORNO":
+        pendente = db.scalars(select(SolicitacaoAprovacao).where(
+            SolicitacaoAprovacao.tipo == "ESTORNO", SolicitacaoAprovacao.estado == "PENDENTE")).all()
+        if any(json.loads(p.dados).get("baixa_id") == dados["baixa_id"] for p in pendente):
+            raise RegraNegocio("Já existe uma solicitação pendente para estornar esta baixa")
+    sol = SolicitacaoAprovacao(coligada_id=coligada_id, filial_id=filial_id, tipo=tipo, descricao=descricao[:200],
+                               valor=valor, dados=json.dumps(dados, default=str), justificativa=justificativa[:255],
+                               solicitante_id=usuario_id)
+    db.add(sol)
+    db.flush()
+    if _processo_ativo(db, tipo):
+        from app.modules.workflow import service as wkf
+        wkf.abrir(db, codigo_processo=PROCESSO_APROVACAO[tipo], coligada_id=coligada_id, filial_id=filial_id,
+                  documento_tipo=DOC_SOLICITACAO, documento_id=sol.id, descricao=descricao,
+                  solicitante_id=usuario_id, valor=valor, documento_numero=str(sol.id))
+    return sol
+
+
+def _liberada(db: Session, sol: SolicitacaoAprovacao, usuario_id: int) -> None:
+    if _processo_ativo(db, sol.tipo):
+        from app.modules.workflow import service as wkf
+        if not wkf.aprovado(db, DOC_SOLICITACAO, sol.id):
+            raise RegraNegocio("Solicitação ainda não aprovada no workflow")
+    elif usuario_id == sol.solicitante_id:
+        raise RegraNegocio("Quem pediu não pode aprovar a própria solicitação")
+
+
+def executar_solicitacao(db: Session, sol: SolicitacaoAprovacao, usuario_id: int, coligada_id: int,
+                         filiais: list[int]) -> SolicitacaoAprovacao:
+    import json
+    from app.modules.financeiro.schemas import AcordoIn, BaixaLoteIn
+    if sol.estado != "PENDENTE":
+        raise RegraNegocio(f"Solicitação {sol.estado.lower()}")
+    _liberada(db, sol, usuario_id)
+    dados = json.loads(sol.dados)
+    if sol.tipo == "ESTORNO":
+        baixa = db.get(Baixa, dados["baixa_id"])
+        data = date.fromisoformat(dados["data"])
+        if baixa.tipo == "ADIANTAMENTO":
+            financeiro.estornar_compensacao_adiantamento(db, baixa, data)
+        else:
+            financeiro.estornar_baixa(db, baixa, data, dados["motivo"])
+        sol.resultado = f"Baixa {baixa.id} estornada em {data:%d/%m/%Y}"
+    elif sol.tipo == "ACORDO":
+        acordo = financeiro.criar_acordo(db, sol.filial_id, AcordoIn(**dados))
+        sol.resultado = f"Acordo {acordo.id} gravado: {acordo.valor_total}"
+    else:
+        lote = financeiro.baixar_lote(db, coligada_id, filiais, BaixaLoteIn(**dados), usuario_id)
+        sol.resultado = f"Lote de baixa {lote.id}: {lote.quantidade} título(s), {lote.valor_total}"
+    sol.estado, sol.decisor_id = "EXECUTADA", usuario_id
+    db.flush()
+    return sol
+
+
+def reprovar_solicitacao(db: Session, sol: SolicitacaoAprovacao, usuario_id: int, motivo: str) -> SolicitacaoAprovacao:
+    if sol.estado != "PENDENTE":
+        raise RegraNegocio(f"Solicitação {sol.estado.lower()}")
+    if usuario_id == sol.solicitante_id:
+        raise RegraNegocio("Quem pediu cancela a solicitação; reprovar é de outro usuário")
+    if _processo_ativo(db, sol.tipo):
+        from app.modules.workflow import service as wkf
+        wkf.cancelar_do_documento(db, DOC_SOLICITACAO, sol.id, usuario_id, f"Reprovada: {motivo}")
+    sol.estado, sol.decisor_id, sol.motivo_decisao = "REPROVADA", usuario_id, motivo[:255]
+    return sol
+
+
+def cancelar_solicitacao(db: Session, sol: SolicitacaoAprovacao, usuario_id: int) -> SolicitacaoAprovacao:
+    if sol.estado != "PENDENTE":
+        raise RegraNegocio(f"Solicitação {sol.estado.lower()}")
+    if usuario_id != sol.solicitante_id:
+        raise RegraNegocio("Só quem pediu cancela a solicitação")
+    if _processo_ativo(db, sol.tipo):
+        from app.modules.workflow import service as wkf
+        wkf.cancelar_do_documento(db, DOC_SOLICITACAO, sol.id, usuario_id, "Cancelada pelo solicitante")
+    sol.estado = "CANCELADA"
+    return sol

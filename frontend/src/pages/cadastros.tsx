@@ -367,6 +367,9 @@ const PARAMS_FIN: [string, string, 'number' | 'checkbox' | 'select'][] = [
   ['fluxo_por_previsao', 'Fluxo de caixa pela previsão de baixa', 'checkbox'],
   ['contabiliza_baixa_por', 'Data de contabilização da baixa', 'select'],
   ['permite_baixa_futura', 'Permitir baixa com data futura', 'checkbox'], ['exige_natureza', 'Exigir natureza no título', 'checkbox'],
+  ['aprova_estorno', 'Estorno de baixa exige aprovação', 'checkbox'],
+  ['aprova_acordo', 'Renegociação (acordo) exige aprovação', 'checkbox'],
+  ['aprova_baixa_lote', 'Baixa em lote exige aprovação', 'checkbox'],
 ]
 
 export function ParametrosFinanceiros() {

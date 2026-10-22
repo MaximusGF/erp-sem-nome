@@ -30,6 +30,9 @@ class ParametroFinanceiroIn(BaseModel):
     contabiliza_baixa_por: Literal["DATA_BAIXA", "DATA_ATUAL"] = "DATA_BAIXA"
     permite_baixa_futura: bool = False
     exige_natureza: bool = False
+    aprova_estorno: bool = False
+    aprova_acordo: bool = False
+    aprova_baixa_lote: bool = False
 
 
 class ContaBancariaIn(BaseModel):

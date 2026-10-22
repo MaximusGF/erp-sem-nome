@@ -480,7 +480,9 @@ def estornar_baixa(db: Session, baixa: Baixa, data: date, motivo: str) -> Baixa:
     if baixa.tipo != "NORMAL":
         raise RegraNegocio({"COMPENSACAO": "Compensação de devolução é estornada cancelando a devolução",
                             "ACORDO": "Baixa por acordo é estornada cancelando o acordo",
-                            "ADIANTAMENTO": "Estorne pela compensação de adiantamento"}.get(baixa.tipo, "Baixa inválida"))
+                            "ADIANTAMENTO": "Estorne pela compensação de adiantamento",
+                            "ENCONTRO": "Estorne pelo encontro de contas (as duas pontas juntas)"}
+                           .get(baixa.tipo, "Baixa inválida"))
     titulo = baixa.titulo
     if titulo.status == CANCELADO:
         raise RegraNegocio("Título cancelado")
@@ -510,6 +512,57 @@ def estornar_baixa(db: Session, baixa: Baixa, data: date, motivo: str) -> Baixa:
     contabil.estornar_origem(db, "BAIXA", baixa.id, data)
     db.flush()
     return baixa
+
+
+def encontro_de_contas(db: Session, receber: Titulo, pagar: Titulo, valor: Decimal, data: date,
+                       origem_id: int, usuario_id: int | None = None) -> tuple[Baixa, Baixa]:
+    """Compensa um título a receber com um a pagar do mesmo parceiro, sem passar pelo caixa.
+
+    As duas baixas são do tipo ENCONTRO e só se estornam juntas (`estornar_encontro_de_contas`).
+    """
+    if (receber.tipo, pagar.tipo) != (RECEBER, PAGAR):
+        raise RegraNegocio("Informe um título a receber e um a pagar")
+    if receber.parceiro_id != pagar.parceiro_id:
+        raise RegraNegocio("Encontro de contas exige o mesmo parceiro nos dois títulos")
+    if coligada_de(db, receber.filial_id) != coligada_de(db, pagar.filial_id):
+        raise RegraNegocio("Títulos de coligadas diferentes não se compensam")
+    for t in (receber, pagar):
+        if t.status not in PENDENTES or t.adiantamento:
+            raise RegraNegocio(f"Título {t.prefixo}{t.numero}/{t.parcela} não está pendente ou é adiantamento")
+    valor = q(valor)
+    if valor <= 0 or valor > min(receber.saldo, pagar.saldo):
+        raise RegraNegocio(f"Valor deve estar entre 0 e o menor saldo ({min(receber.saldo, pagar.saldo)})")
+    coligada_id = coligada_de(db, receber.filial_id)
+    baixas = []
+    for t in (receber, pagar):
+        _validar_data_baixa(db, t, data, coligada_id)
+        outro = pagar if t is receber else receber
+        b = Baixa(titulo=t, tipo="ENCONTRO", forma_pagamento="COMPENSACAO", data=data, data_contabilizacao=data,
+                  valor=valor, valor_movimento=ZERO, movimento_id=origem_id, usuario_id=usuario_id,
+                  historico=f"Encontro de contas {origem_id} com {outro.prefixo}{outro.numero}/{outro.parcela}"[:200])
+        db.add(b)
+        _somar_baixa(t, b, 1)
+        baixas.append(b)
+    db.flush()
+    cliente, fornecedor = _contrapartida_titulo(db, receber, coligada_id), _contrapartida_titulo(db, pagar, coligada_id)
+    if cliente and fornecedor:
+        contabil.lancar(db, filial_id=receber.filial_id, data=data, origem="ENCONTRO", origem_id=origem_id,
+                        historico=f"Encontro de contas {origem_id} - {receber.parceiro.nome}",
+                        partidas=[PartidaDados(fornecedor, "D", valor), PartidaDados(cliente, "C", valor)])
+    return baixas[0], baixas[1]
+
+
+def estornar_encontro_de_contas(db: Session, baixas: list[Baixa], origem_id: int, data: date, motivo: str) -> None:
+    for b in baixas:
+        if b.tipo != "ENCONTRO" or b.estornada:
+            raise RegraNegocio("Encontro de contas já estornado")
+        if data < b.data:
+            raise RegraNegocio("Data do estorno anterior ao encontro de contas")
+    for b in baixas:
+        b.estornada, b.data_estorno, b.motivo_estorno = True, data, motivo[:200]
+        _somar_baixa(b.titulo, b, -1)
+    contabil.estornar_origem(db, "ENCONTRO", origem_id, data)
+    db.flush()
 
 
 # ---- Adiantamentos ---------------------------------------------------------------

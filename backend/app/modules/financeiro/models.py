@@ -38,6 +38,10 @@ class ParametroFinanceiro(Base):
     contabiliza_baixa_por: Mapped[str] = mapped_column(String(12), default="DATA_BAIXA")  # DATA_BAIXA | DATA_ATUAL
     permite_baixa_futura: Mapped[bool] = mapped_column(default=False)
     exige_natureza: Mapped[bool] = mapped_column(default=False)
+    # operações sensíveis que só passam por solicitação aprovada (workflow ou segregação de funções)
+    aprova_estorno: Mapped[bool] = mapped_column(default=False)
+    aprova_acordo: Mapped[bool] = mapped_column(default=False)
+    aprova_baixa_lote: Mapped[bool] = mapped_column(default=False)
 
 
 class ContaBancaria(Timestamped, Base):

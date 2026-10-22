@@ -34,6 +34,12 @@ def _titulo(db: Session, id: int, ctx: Contexto) -> Titulo:
     return t
 
 
+def exigir_sem_aprovacao(db: Session, ctx: Contexto, chave: str, operacao: str) -> None:
+    """Com o parâmetro ligado, a operação só sai por solicitação aprovada (Financeiro → Aprovações)."""
+    if getattr(service.parametros(db, ctx.coligada.id), chave):
+        raise RegraNegocio(f"{operacao} exige aprovação nesta coligada: use a solicitação de aprovação financeira")
+
+
 def _conta_ctx(db: Session, id: int, ctx: Contexto) -> ContaBancaria:
     c = db.get(ContaBancaria, id)
     if c is None or c.coligada_id != ctx.coligada.id:
@@ -231,6 +237,7 @@ def baixar_titulo(id: int, dados: BaixaIn, ctx: Contexto = Depends(perm(TIT)), d
 
 @router.post("/baixas-lote")
 def baixar_lote(dados: BaixaLoteIn, ctx: Contexto = Depends(perm(TIT)), db: Session = Depends(get_db)):
+    exigir_sem_aprovacao(db, ctx, "aprova_baixa_lote", "Baixa em lote")
     lote = service.baixar_lote(db, ctx.coligada.id, ctx.filiais_ids, dados, ctx.usuario.id)
     db.commit()
     return {"lote_id": lote.id, "quantidade": lote.quantidade, "valor_total": float(lote.valor_total)}
@@ -242,6 +249,7 @@ def estornar_baixa(id: int, dados: EstornoIn, ctx: Contexto = Depends(perm(TIT))
     if baixa is None:
         raise HTTPException(404, "Baixa não encontrada")
     _titulo(db, baixa.titulo_id, ctx)
+    exigir_sem_aprovacao(db, ctx, "aprova_estorno", "Estorno de baixa")
     if baixa.tipo == "ADIANTAMENTO":
         service.estornar_compensacao_adiantamento(db, baixa, dados.data)
     else:
@@ -280,6 +288,7 @@ def listar_acordos(ctx: Contexto = Depends(perm(TIT)), db: Session = Depends(get
 
 @router.post("/acordos", status_code=201)
 def criar_acordo(dados: AcordoIn, ctx: Contexto = Depends(perm(TIT)), db: Session = Depends(get_db)):
+    exigir_sem_aprovacao(db, ctx, "aprova_acordo", "Renegociação (acordo)")
     acordo = service.criar_acordo(db, ctx.exigir_filial().id, dados)
     db.commit()
     return {"id": acordo.id, "valor_total": float(acordo.valor_total)}

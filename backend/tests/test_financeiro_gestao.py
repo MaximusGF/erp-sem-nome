@@ -286,3 +286,202 @@ def test_prestacao_com_gasto_maior_deixa_reembolso_em_aberto(client):
     assert p["estado"] == "ENCERRADA" and p["saldo_reembolsar"] == 150
     despesa = client.get(f"/api/financeiro/titulos/{p['titulo_despesa_id']}").json()
     assert despesa["saldo"] == 150 and despesa["status"] == "PARCIAL"
+
+
+# ---- bloco 2: encontro de contas, alocação, adiantamento, renegociação, caixa, painel -----------
+
+def _cliente_fornecedor(client):
+    cliente = _cliente(client)
+    dados = client.get(f"/api/cadastros/parceiros/{cliente['id']}").json()
+    dados["eh_fornecedor"] = True
+    r = client.put(f"/api/cadastros/parceiros/{cliente['id']}", json=dados)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def _titulo_de(client, parceiro, tipo, valor, numero, vencimento=None, **extra):
+    r = client.post("/api/financeiro/titulos", json={
+        "tipo": tipo, "numero": numero, "parceiro_id": parceiro["id"], "emissao": str(HOJE - timedelta(days=60)),
+        "vencimento": str(vencimento or HOJE), "valor": valor, **extra})
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def test_encontro_de_contas_baixa_as_duas_pontas_e_estorna_junto(client):
+    parceiro = _cliente_fornecedor(client)
+    rec = _titulo_de(client, parceiro, "RECEBER", 800, "ENC-R")
+    pag = _titulo_de(client, parceiro, "PAGAR", 500, "ENC-P")
+    sugeridos = client.get("/api/financeiro/encontros/sugeridos").json()
+    assert any(s["parceiro_id"] == parceiro["id"] and s["compensavel"] == 500 for s in sugeridos)
+
+    r = client.post("/api/financeiro/encontros", json={"receber_id": rec["id"], "pagar_id": pag["id"]})
+    assert r.status_code == 201, r.text
+    enc = r.json()
+    assert enc["valor"] == 500
+    assert client.get(f"/api/financeiro/titulos/{pag['id']}").json()["status"] == "BAIXADO"
+    receber = client.get(f"/api/financeiro/titulos/{rec['id']}").json()
+    assert receber["saldo"] == 300 and receber["status"] == "PARCIAL"
+    # a baixa de encontro não se estorna sozinha
+    baixa = next(b for b in receber["baixas"] if b["tipo"] == "ENCONTRO")
+    r = client.post(f"/api/financeiro/baixas/{baixa['id']}/estornar", json={"data": str(HOJE), "motivo": "Teste"})
+    assert r.status_code == 422 and "encontro" in r.json()["detail"].lower()
+
+    r = client.post(f"/api/financeiro/encontros/{enc['id']}/estornar", json={"motivo": "Lançado errado"})
+    assert r.status_code == 200, r.text
+    assert client.get(f"/api/financeiro/titulos/{rec['id']}").json()["saldo"] == 800
+    assert client.get(f"/api/financeiro/titulos/{pag['id']}").json()["saldo"] == 500
+
+
+def test_encontro_exige_mesmo_parceiro(client):
+    rec = _titulo(client, tipo="RECEBER", valor=100, numero="ENC-X")
+    pag = _titulo(client, tipo="PAGAR", valor=100, numero="ENC-Y")
+    r = client.post("/api/financeiro/encontros", json={"receber_id": rec["id"], "pagar_id": pag["id"]})
+    assert r.status_code == 422
+
+
+def test_recebimento_alocado_quita_o_mais_antigo_primeiro(client):
+    cliente = _cliente(client)
+    antigo = _titulo_de(client, cliente, "RECEBER", 300, "AL-1", vencimento=HOJE - timedelta(days=10))
+    novo = _titulo_de(client, cliente, "RECEBER", 500, "AL-2", vencimento=HOJE + timedelta(days=10))
+    corpo = {"titulos": [novo["id"], antigo["id"]], "valor": 450, "conta_bancaria_id": _conta(client)["id"]}
+    sim = client.post("/api/financeiro/alocacoes/simular", json=corpo).json()
+    assert [i["titulo_id"] for i in sim["itens"]] == [antigo["id"], novo["id"]]
+    assert sim["itens"][0]["valor"] == 300 and sim["sobra"] == 0
+    r = client.post("/api/financeiro/alocacoes", json=corpo)
+    assert r.status_code == 200, r.text
+    assert client.get(f"/api/financeiro/titulos/{antigo['id']}").json()["status"] == "BAIXADO"
+    # o atrasado leva juros e multa junto; o restante abate o principal do novo
+    restante = 450 - sim["itens"][0]["total"]
+    assert sim["itens"][1]["valor"] == restante
+    assert client.get(f"/api/financeiro/titulos/{novo['id']}").json()["saldo"] == round(500 - restante, 2)
+    # valor maior que a dívida: a sobra precisa de destino
+    r = client.post("/api/financeiro/alocacoes", json={**corpo, "titulos": [novo["id"]], "valor": 900})
+    assert r.status_code == 422 and "sobram" in r.json()["detail"].lower()
+
+
+def test_devolucao_de_adiantamento_reduz_o_nao_alocado(client):
+    conta = _conta(client)
+    adto = _titulo(client, valor=1000, numero="ADT-DEV", adiantamento=True)
+    client.post(f"/api/financeiro/titulos/{adto['id']}/baixas", json={"conta_bancaria_id": conta["id"], "valor": 1000})
+    abertos = client.get("/api/financeiro/adiantamentos?tipo=PAGAR").json()
+    assert next(a for a in abertos if a["titulo_id"] == adto["id"])["nao_alocado"] == 1000
+    r = client.post(f"/api/financeiro/adiantamentos/{adto['id']}/devolucao", json={
+        "valor": 400, "conta_bancaria_id": conta["id"]})
+    assert r.status_code == 200, r.text
+    abertos = client.get("/api/financeiro/adiantamentos?tipo=PAGAR").json()
+    assert next(a for a in abertos if a["titulo_id"] == adto["id"])["nao_alocado"] == 600
+    r = client.post(f"/api/financeiro/adiantamentos/{adto['id']}/devolucao", json={
+        "valor": 700, "conta_bancaria_id": conta["id"]})
+    assert r.status_code == 422
+
+
+def test_simulacao_de_renegociacao_gera_acordo_pronto(client):
+    cliente = _cliente(client)
+    a = _titulo_de(client, cliente, "RECEBER", 600, "RN-1", vencimento=HOJE - timedelta(days=30),
+                   juros_mes=2, multa_percentual=2)
+    b = _titulo_de(client, cliente, "RECEBER", 400, "RN-2", vencimento=HOJE - timedelta(days=15))
+    sim = client.post("/api/financeiro/renegociacoes/simular", json={
+        "titulos": [a["id"], b["id"]], "juros_mes": 1.5, "desconto": 50, "parcelas": 3,
+        "primeiro_vencimento": str(HOJE + timedelta(days=30))})
+    assert sim.status_code == 200, sim.text
+    d = sim.json()
+    assert d["saldo_original"] == 1000 and d["encargos_atraso"] > 0
+    assert len(d["parcelas"]) == 3 and abs(sum(p["valor"] for p in d["parcelas"]) - d["total"]) < 0.001
+    # a simulação não grava nada; o acordo sai do corpo pronto
+    assert client.get(f"/api/financeiro/titulos/{a['id']}").json()["status"] == "ABERTO"
+    r = client.post("/api/financeiro/acordos", json=d["acordo_in"])
+    assert r.status_code == 201, r.text
+    assert abs(r.json()["valor_total"] - d["total"]) < 0.001
+
+
+def test_suprimento_sangria_e_fechamento_por_operador(client):
+    contas = client.get("/api/financeiro/contas").json()
+    caixa = next(c for c in contas if c["tipo"] == "CAIXA")
+    banco = next(c for c in contas if c["tipo"] != "CAIXA")
+    r = client.post("/api/financeiro/caixa/operacoes", json={
+        "operacao": "SUPRIMENTO", "caixa_id": caixa["id"], "conta_id": banco["id"], "valor": 300})
+    assert r.status_code == 201, r.text
+    r = client.post("/api/financeiro/caixa/operacoes", json={
+        "operacao": "SANGRIA", "caixa_id": caixa["id"], "conta_id": banco["id"], "valor": 100000})
+    assert r.status_code == 422
+    r = client.post("/api/financeiro/caixa/operacoes", json={
+        "operacao": "SANGRIA", "caixa_id": caixa["id"], "conta_id": banco["id"], "valor": 200})
+    assert r.status_code == 201, r.text
+    # banco não é caixa
+    r = client.post("/api/financeiro/caixa/operacoes", json={
+        "operacao": "SUPRIMENTO", "caixa_id": banco["id"], "conta_id": caixa["id"], "valor": 10})
+    assert r.status_code == 422
+    fechamento = client.get(f"/api/financeiro/caixa/{caixa['id']}/fechamento").json()
+    operador = fechamento[0]
+    assert operador["suprimentos"] == 300 and operador["sangrias"] == 200 and operador["saldo_operacao"] == 100
+
+
+def test_painel_financeiro(client):
+    _titulo(client, tipo="RECEBER", valor=1000, numero="PN-1", vencimento=HOJE - timedelta(days=5))
+    _titulo(client, tipo="PAGAR", valor=400, numero="PN-2", vencimento=HOJE + timedelta(days=3))
+    d = client.get("/api/financeiro/painel").json()
+    assert d["receber"]["vencido"] >= 1000 and d["pagar"]["proximos_7_dias"] >= 400
+    assert d["saldo_disponivel"] == sum(c["saldo"] for c in d["contas"])
+    assert 0 < d["inadimplencia_percentual"] <= 100
+
+
+# ---- aprovação de estorno, acordo e baixa em lote --------------------------------------
+
+def _exigir_aprovacao(client, **chaves):
+    params = client.get("/api/financeiro/parametros").json()
+    params.update(chaves)
+    r = client.put("/api/financeiro/parametros", json=params)
+    assert r.status_code == 200, r.text
+
+
+def test_estorno_com_aprovacao_exige_outro_usuario(client):
+    conta = _conta(client)
+    titulo = _titulo(client, tipo="RECEBER", valor=250, numero="APR-1")
+    baixa = client.post(f"/api/financeiro/titulos/{titulo['id']}/baixas", json={
+        "conta_bancaria_id": conta["id"], "valor": 250}).json()
+    _exigir_aprovacao(client, aprova_estorno=True)
+    # caminho direto fechado
+    r = client.post(f"/api/financeiro/baixas/{baixa['id']}/estornar", json={"data": str(HOJE), "motivo": "Erro de digitação"})
+    assert r.status_code == 422 and "aprovação" in r.json()["detail"]
+
+    r = client.post("/api/financeiro/aprovacoes", json={
+        "tipo": "ESTORNO", "justificativa": "Cliente pagou na conta errada",
+        "dados": {"baixa_id": baixa["id"], "data": str(HOJE), "motivo": "Depósito identificado errado"}})
+    assert r.status_code == 201, r.text
+    sol = r.json()
+    assert sol["valor"] == 250 and sol["estado"] == "PENDENTE"
+    # pedido duplicado para a mesma baixa
+    r = client.post("/api/financeiro/aprovacoes", json={
+        "tipo": "ESTORNO", "justificativa": "Outra vez",
+        "dados": {"baixa_id": baixa["id"], "data": str(HOJE), "motivo": "Duplicado"}})
+    assert r.status_code == 422
+    # quem pediu não executa
+    r = client.post(f"/api/financeiro/aprovacoes/{sol['id']}/executar")
+    assert r.status_code == 422 and "própria" in r.json()["detail"]
+
+    outro = _outro_aprovador(client)
+    r = client.post(f"/api/financeiro/aprovacoes/{sol['id']}/executar", headers=outro)
+    assert r.status_code == 200, r.text
+    assert r.json()["estado"] == "EXECUTADA"
+    assert client.get(f"/api/financeiro/titulos/{titulo['id']}").json()["saldo"] == 250
+
+
+def test_acordo_com_aprovacao_e_reprovacao(client):
+    cliente = _cliente(client)
+    t = _titulo_de(client, cliente, "RECEBER", 900, "APR-A", vencimento=HOJE - timedelta(days=20))
+    _exigir_aprovacao(client, aprova_acordo=True)
+    corpo = {"titulos": [t["id"]], "vencimentos": [str(HOJE + timedelta(days=30)), str(HOJE + timedelta(days=60))]}
+    assert client.post("/api/financeiro/acordos", json=corpo).status_code == 422
+    sol = client.post("/api/financeiro/aprovacoes", json={
+        "tipo": "ACORDO", "justificativa": "Cliente em recuperação", "dados": corpo}).json()
+    outro = _outro_aprovador(client)
+    r = client.post(f"/api/financeiro/aprovacoes/{sol['id']}/reprovar", json={"motivo": "Cliente com protesto"},
+                    headers=outro)
+    assert r.status_code == 200 and r.json()["estado"] == "REPROVADA"
+    assert client.post(f"/api/financeiro/aprovacoes/{sol['id']}/executar", headers=outro).status_code == 422
+    # novo pedido aprovado
+    sol = client.post("/api/financeiro/aprovacoes", json={
+        "tipo": "ACORDO", "justificativa": "Proposta revista", "dados": corpo}).json()
+    r = client.post(f"/api/financeiro/aprovacoes/{sol['id']}/executar", headers=outro)
+    assert r.status_code == 200, r.text
+    assert client.get(f"/api/financeiro/titulos/{t['id']}").json()["status"] == "ACORDO"

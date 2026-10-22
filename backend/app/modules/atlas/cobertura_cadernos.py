@@ -18,16 +18,16 @@ COBERTURA_CADERNOS: dict[str, dict[str, list[tuple[str, str, str, str]]]] = {
     "submodulos": {"itens": [
         # Financeiro — contas a receber
         (P, "A", "/financeiro/receber", "falta duplicar, desmembrar e agrupar títulos"),
-        (P, "A", "/financeiro/acordos", "parcelas pela condição de pagamento e por acordo; falta reparcelamento avulso"),
+        (I, "A", "/financeiro/renegociacao", "parcelas pela condição de pagamento e reparcelamento simulado"),
         (I, "A", "/financeiro/receber", ""),
         (I, "A", "/financeiro/receber", "baixa, baixa em lote e estorno"),
-        (P, "A", "/financeiro/receber", "compensação de adiantamento; falta alocar um recebimento entre várias faturas"),
+        (I, "A", "/financeiro/alocacao", "um recebimento distribuído entre várias faturas"),
         (I, "A", "/financeiro/receber", ""),
         (I, "A", "/financeiro/receber", "juros, multa, carência e desconto de antecipação na simulação da baixa"),
         (I, "A", "/financeiro/cobranca", "ocorrências, promessas e agenda de cobrança"),
         (N, "A", "", "emissão de boleto registrado e Pix cobrança"),
         (N, "A", "", "recebíveis de cartão, conciliação com adquirente"),
-        (P, "A", "/financeiro/receber", "adiantamento de cliente serve de crédito; falta crédito por devolução"),
+        (I, "A", "/financeiro/adiantamentos", "crédito não alocado do cliente, compensação e devolução"),
         (I, "A", "/financeiro/aging", "aging por faixa com provisão para perdas"),
         (P, "A", "/financeiro/receber", "origem do título; falta aba de relacionamentos"),
         # contas a pagar
@@ -60,7 +60,7 @@ COBERTURA_CADERNOS: dict[str, dict[str, list[tuple[str, str, str, str]]]] = {
         (N, "A", "", "aplicações financeiras"),
         (N, "A", "", "operações de câmbio"),
         (I, "A", "/financeiro/prestacoes", "despesa e reembolso no portal, prestação de contas do adiantamento"),
-        (P, "A", "/", "painel inicial; falta indicadores financeiros"),
+        (I, "A", "/financeiro/painel", ""),
         (N, "A", "", "fechamento financeiro do período"),
         # submódulos adicionais (financeiro e bancos)
         (I, "A", "/bancario/pagamentos", ""),
@@ -71,7 +71,7 @@ COBERTURA_CADERNOS: dict[str, dict[str, list[tuple[str, str, str, str]]]] = {
         (I, "A", "/bancario/pagamentos", ""),
         (N, "A", "", "pagamentos entre coligadas"),
         (N, "A", "", "cash pooling"),
-        (P, "A", "/financeiro/receber", "compensação de adiantamento; falta encontro de contas pagar × receber"),
+        (I, "A", "/financeiro/encontros", "encontro de contas pagar × receber e compensação de adiantamento"),
         (N, "A", "", "cessão de recebíveis"),
         (N, "A", "", "antecipação de recebíveis"),
         (N, "A", "", "garantias"),
