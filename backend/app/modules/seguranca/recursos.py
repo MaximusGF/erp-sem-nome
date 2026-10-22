@@ -90,6 +90,12 @@ RECURSOS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "BAN_PAGAMENTOS": ("FINANCEIRO", "Fábrica de pagamentos, remessas e retornos bancários",
                        ("consultar", "incluir", "aprovar", "transmitir", "importar", "cancelar",
                         "conciliar")),
+    # lane A — gestão financeira complementar
+    "FIN_PROGRAMACAO": ("FINANCEIRO", "Programação de pagamentos", ("consultar", "incluir", "cancelar", "executar")),
+    "FIN_COBRANCA": ("FINANCEIRO", "Cobrança e inadimplência", ("consultar", "incluir")),
+    "FIN_RECORRENTES": ("FINANCEIRO", "Pagamentos recorrentes", ("consultar", "incluir", "alterar", "gerar")),
+    "FIN_EMPRESTIMOS": ("FINANCEIRO", "Empréstimos e financiamentos", ("consultar", "incluir", "cancelar")),
+    "FIN_PRESTACAO": ("FINANCEIRO", "Prestação de contas de adiantamentos", ("consultar", "incluir", "aprovar")),
 
     "CTB_PLANO": ("CONTABIL", "Plano de contas, centros de custo e históricos", CRUD),
     "CTB_LANCAMENTOS": ("CONTABIL", "Lançamentos contábeis", ("consultar", "incluir", "estornar")),

@@ -30,6 +30,7 @@ import Importacao from './pages/importacao'
 import * as Ban from './pages/bancario'
 import Portal from './pages/portal'
 import * as Cml from './pages/comercial'
+import * as Fg from './pages/financeiro_gestao'
 
 // [rota, nome, recurso]
 type Item = [string, string, string]
@@ -58,6 +59,11 @@ const MENU: [string, Item[]][] = [
     ['/fiscal/aliquotas', 'Alíquotas por UF', 'FIS_REGRAS'],
     ['/fiscal/certificados', 'Certificados digitais', 'FIS_CERTIFICADOS']]],
   ['Financeiro', [['/financeiro/receber', 'Contas a receber', 'FIN_TITULOS'], ['/financeiro/pagar', 'Contas a pagar', 'FIN_TITULOS'],
+    ['/financeiro/programacao', 'Programação de pagamentos', 'FIN_PROGRAMACAO'],
+    ['/financeiro/cobranca', 'Cobrança e inadimplência', 'FIN_COBRANCA'], ['/financeiro/aging', 'Aging', 'FIN_TITULOS'],
+    ['/financeiro/recorrentes', 'Pagamentos recorrentes', 'FIN_RECORRENTES'],
+    ['/financeiro/emprestimos', 'Empréstimos e financiamentos', 'FIN_EMPRESTIMOS'],
+    ['/financeiro/prestacoes', 'Prestação de contas', 'FIN_PRESTACAO'],
     ['/financeiro/extrato', 'Extrato de caixa', 'FIN_EXTRATO'], ['/financeiro/fluxo', 'Fluxo de caixa', 'FIN_FLUXO'],
     ['/financeiro/contas', 'Contas bancárias', 'FIN_CONTAS'], ['/financeiro/tipos-documento', 'Tipos de documento', 'FIN_PARAMETROS'],
     ['/financeiro/parametros', 'Parâmetros', 'FIN_PARAMETROS']]],
@@ -169,6 +175,9 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/financeiro/receber', <Titulos key="R" tipo="RECEBER" />], ['/financeiro/pagar', <Titulos key="P" tipo="PAGAR" />],
   ['/financeiro/extrato', <Extrato />], ['/financeiro/fluxo', <FluxoCaixa />], ['/financeiro/contas', <C.ContasBancarias />],
   ['/financeiro/tipos-documento', <C.TiposDocumento />], ['/financeiro/parametros', <C.ParametrosFinanceiros />],
+  ['/financeiro/programacao', <Fg.ProgramacaoPagamentos />], ['/financeiro/cobranca', <Fg.Cobranca />],
+  ['/financeiro/aging', <Fg.Aging />], ['/financeiro/recorrentes', <Fg.Recorrentes />],
+  ['/financeiro/emprestimos', <Fg.Emprestimos />], ['/financeiro/prestacoes', <Fg.PrestacaoContas />],
   ['/contabil/lancamentos', <Ct.Lancamentos />], ['/contabil/balancete', <Ct.Balancete />], ['/contabil/razao', <Ct.Razao />],
   ['/contabil/dre', <Ct.Dre />], ['/contabil/balanco', <Ct.Balanco />], ['/contabil/orcamento', <Ct.Orcamento />],
   ['/contabil/periodos', <Ct.Periodos />], ['/contabil/plano', <C.PlanoContas />],

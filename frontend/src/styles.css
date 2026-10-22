@@ -150,3 +150,8 @@ textarea.sql { resize: vertical; }
 /* v0.4: Atlas (catálogo funcional) */
 .modal.largo { max-width: 1180px; }
 .atlas-aviso { font-size: 12px; }
+
+/* agenda (calendário de programação) */
+.agenda { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.agenda .card table { width: 100%; }
+.agenda-dia { display: flex; justify-content: space-between; margin-bottom: 8px; font-variant-numeric: tabular-nums; }
