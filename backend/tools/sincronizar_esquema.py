@@ -1,0 +1,90 @@
+"""Compara o modelo com o banco e acrescenta o que falta — só adição, nunca remoção.
+
+Enquanto não houver Alembic, `create_all` cria tabelas novas mas **não** acrescenta colunas novas em
+tabelas que já existem. Em um banco já em uso (com dados que não se quer perder), este utilitário:
+
+- cria as tabelas que faltam (o mesmo que o `create_all` da subida faz);
+- gera `ALTER TABLE ... ADD COLUMN` para cada coluna do modelo que não existe no banco;
+- nunca remove coluna, nunca troca tipo e nunca mexe em dado — o que não cabe nessas regras é só listado.
+
+Uso:
+    docker compose exec backend python tools/sincronizar_esquema.py            # mostra o que falta
+    docker compose exec backend python tools/sincronizar_esquema.py --aplicar  # aplica as adições
+"""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from sqlalchemy import inspect, text  # noqa: E402
+from sqlalchemy.schema import CreateTable  # noqa: E402
+
+from app.database import Base, engine  # noqa: E402
+import app.main  # noqa: E402,F401  importa todos os módulos para popular o metadata
+
+
+def tipo_sql(coluna) -> str:
+    return coluna.type.compile(dialect=engine.dialect)
+
+
+def main() -> None:
+    aplicar = "--aplicar" in sys.argv
+    inspetor = inspect(engine)
+    existentes = set(inspetor.get_table_names())
+
+    tabelas_novas = [t for t in Base.metadata.sorted_tables if t.name not in existentes]
+    adicoes: list[tuple[str, str]] = []
+    avisos: list[str] = []
+
+    for tabela in Base.metadata.sorted_tables:
+        if tabela.name not in existentes:
+            continue
+        no_banco = {c["name"]: c for c in inspetor.get_columns(tabela.name)}
+        for coluna in tabela.columns:
+            if coluna.name in no_banco:
+                continue
+            if not coluna.nullable and coluna.server_default is None and coluna.default is None:
+                # coluna obrigatória sem padrão: exige decisão (qual valor para as linhas antigas?)
+                avisos.append(f"{tabela.name}.{coluna.name} é NOT NULL sem default — defina um valor "
+                              f"padrão no modelo ou preencha manualmente antes")
+                continue
+            sql = f"ALTER TABLE {tabela.name} ADD COLUMN {coluna.name} {tipo_sql(coluna)}"
+            if coluna.default is not None and getattr(coluna.default, "is_scalar", False):
+                valor = coluna.default.arg
+                literal = f"'{valor}'" if isinstance(valor, str) else (
+                    str(valor).upper() if isinstance(valor, bool) else str(valor))
+                sql += f" DEFAULT {literal}"
+            adicoes.append((tabela.name, sql))
+
+    if tabelas_novas:
+        print(f"Tabelas a criar ({len(tabelas_novas)}): "
+              + ", ".join(t.name for t in tabelas_novas))
+    if adicoes:
+        print(f"Colunas a acrescentar ({len(adicoes)}):")
+        for _, sql in adicoes:
+            print(f"  {sql}")
+    if avisos:
+        print(f"Precisam de decisão manual ({len(avisos)}):")
+        for aviso in avisos:
+            print(f"  {aviso}")
+    if not (tabelas_novas or adicoes or avisos):
+        print("Banco já está igual ao modelo")
+        return
+    if not aplicar:
+        print("\nNada foi alterado. Rode com --aplicar para executar as adições acima.")
+        return
+
+    for tabela in tabelas_novas:
+        with engine.begin() as conexao:
+            conexao.execute(CreateTable(tabela))
+        print(f"  criada {tabela.name}")
+    for nome, sql in adicoes:
+        with engine.begin() as conexao:
+            conexao.execute(text(sql))
+        print(f"  ok {sql}")
+    print(f"\nAplicado: {len(tabelas_novas)} tabela(s) e {len(adicoes)} coluna(s). "
+          "Nenhum dado foi removido.")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,872 @@
+{
+  "origem": "C:\\TOTVS\\RM.NET",
+  "coletado_em": "2026-10-20",
+  "metodo": "Leitura de VersionInfo, AssemblyName.GetAssemblyName (somente metadados) e Get-AuthenticodeSignature; nenhum binário executado ou alterado.",
+  "arquivos_total": 6369,
+  "tamanho_total_mb": 3446.3,
+  "binarios_total": 6315,
+  "binarios_dotnet": 6267,
+  "binarios_nativos": 48,
+  "assinatura": {
+    "Valid": 6313,
+    "NotSigned": 2
+  },
+  "assinante": {
+    "TOTVS S.A.": 6311,
+    "None": 2,
+    "Microsoft Windows": 2
+  },
+  "por_pasta": {
+    "UPDATE_LastVersion": 2954,
+    ".": 2636,
+    "pt-BR": 246,
+    "es": 239,
+    "pt": 228,
+    "runtimes": 3,
+    "en-US": 1,
+    "es-AR": 1,
+    "es-CL": 1,
+    "es-CO": 1,
+    "es-MX": 1,
+    "es-PY": 1,
+    "pt-PT": 1,
+    "X64": 1,
+    "X86": 1
+  },
+  "update_lastversion": "2954 binários; os 2509 com mesmo nome na raiz têm a mesma FileVersion (amostra de 3 SHA-256 idêntica) — cópia da versão anterior/atual, não outra build.",
+  "versoes_rm": {
+    "12.1.2606.1": 1408,
+    "12.1.2310.1": 68,
+    "12.1.2606.130": 26,
+    "12.1.2606.138": 22,
+    "12.1.2606.105": 21,
+    "12.1.2606.109": 19,
+    "12.1.2606.134": 19,
+    "12.1.2606.127": 18,
+    "12.1.2606.126": 16,
+    "12.1.2606.123": 16
+  },
+  "fabricantes_raiz": {
+    "TOTVS S.A.": 1825,
+    "Developer Express Inc.": 268,
+    "Microsoft Corporation": 141,
+    "Microsoft Corporation.": 79,
+    "(vazio)": 48,
+    "Business Objects": 16,
+    "TOTVS": 16,
+    "Infragistics Inc.": 16,
+    "": 16,
+    "Microsoft": 14,
+    "Serilog Contributors": 12,
+    "Xbim Ltd.": 11,
+    "Google Inc.": 8,
+    "CoreWCF contributors": 7,
+    "Neurotechnology": 7,
+    "SAP BusinessObjects": 6,
+    "SpreadsheetGear LLC": 6,
+    "Google Corporation": 5,
+    "ICSharpCode": 5,
+    "University of Colorado Hospital": 4,
+    "Totvs": 4,
+    "AForge": 3,
+    "DlhSoft": 3,
+    "University Of Colorado Hospital": 3,
+    "Google LLC": 3,
+    "Firely (http://fire.ly)": 3,
+    "ic#code": 3,
+    "Codemesh, Inc.": 3,
+    "Microsoft Corp.": 3,
+    "Nancy": 3
+  },
+  "camadas_rm_dll": {
+    "Intf": 729,
+    "Form": 591,
+    "IService": 157,
+    "IServer": 36,
+    "Menu": 23,
+    "Client": 21,
+    "Lib": 19,
+    "WinForms": 16,
+    "Common": 15,
+    "Activities": 12,
+    "Consts": 10,
+    "Workflow": 6,
+    "Utils": 4,
+    "Wpf": 4,
+    "Shared": 3
+  },
+  "modulos_rm": [
+    {
+      "prefixo": "RM.Imb",
+      "binarios": 177,
+      "interpretacao": "Imobiliário",
+      "confianca": "provável",
+      "camadas": {
+        "Intf": 63,
+        "Form": 54,
+        "IServer": 31,
+        "IService": 12,
+        "Wpf": 2,
+        "Consts": 2
+      }
+    },
+    {
+      "prefixo": "RM.Sau",
+      "binarios": 133,
+      "interpretacao": "Saúde (hospitalar)",
+      "confianca": "provável",
+      "camadas": {
+        "Intf": 68,
+        "Form": 55,
+        "Shared": 2,
+        "IService": 2,
+        "CrossCutting": 1,
+        "Sau": 1
+      }
+    },
+    {
+      "prefixo": "RM.Prj",
+      "binarios": 113,
+      "interpretacao": "Projetos e obras",
+      "confianca": "provável",
+      "camadas": {
+        "Intf": 51,
+        "Form": 47,
+        "IServer": 4,
+        "IService": 3,
+        "Controls": 1,
+        "Designers": 1
+      }
+    },
+    {
+      "prefixo": "RM.Pto",
+      "binarios": 94,
+      "interpretacao": "Ponto (RM Chronus)",
+      "confianca": "provável",
+      "camadas": {
+        "Intf": 49,
+        "Form": 40,
+        "Pto": 1,
+        "Menu": 1,
+        "Int": 1,
+        "Common": 1
+      }
+    },
+    {
+      "prefixo": "RM.Rhu",
+      "binarios": 90,
+      "interpretacao": "Recursos humanos (RM Vitae)",
+      "confianca": "provável",
+      "camadas": {
+        "Intf": 44,
+        "Form": 38,
+        "IService": 3,
+        "Rhu": 1,
+        "FormulaVisual": 1,
+        "Client": 1
+      }
+    },
+    {
+      "prefixo": "RM.Fop",
+      "binarios": 89,
+      "interpretacao": "Folha de pagamento (RM Labore)",
+      "confianca": "provável",
+      "camadas": {
+        "Intf": 46,
+        "Form": 36,
+        "Domain": 1,
+        "Interfaces": 1,
+        "WinForms": 1,
+        "WPF": 1
+      }
+    },
+    {
+      "prefixo": "RM.Fin",
+      "binarios": 87,
+      "interpretacao": "Financeiro (RM Fluxus)",
+      "confianca": "provável",
+      "camadas": {
+        "Intf": 27,
+        "Form": 24,
+        "IService": 22,
+        "API": 2,
+        "Fin": 1,
+        "Converter": 1
+      }
+    },
+    {
+      "prefixo": "RM.Fis",
+      "binarios": 75,
+      "interpretacao": "Fiscal (RM Liber)",
+      "confianca": "provável",
+      "camadas": {
+        "Intf": 22,
+        "Form": 20,
+        "IService": 18,
+        "FormPT": 3,
+        "IntfPT": 2,
+        "FormMX": 2
+      }
+    },
+    {
+      "prefixo": "RM.Edu",
+      "binarios": 70,
+      "interpretacao": "Educacional",
+      "confianca": "provável",
+      "camadas": {
+        "Intf": 35,
+        "Form": 26,
+        "Client": 2,
+        "Consts": 1,
+        "Edu": 1,
+        "WinForms": 1
+      }
+    },
+    {
+      "prefixo": "RM.Glb",
+      "binarios": 67,
+      "interpretacao": "Global / cadastros compartilhados",
+      "confianca": "provável",
+      "camadas": {
+        "Intf": 25,
+        "Form": 23,
+        "Client": 3,
+        "IService": 2,
+        "Web": 1,
+        "ChartAlertProviderParams": 1
+      }
+    },
+    {
+      "prefixo": "RM.Con",
+      "binarios": 62,
+      "interpretacao": "não identificado",
+      "confianca": "não identificado",
+      "camadas": {
+        "Intf": 15,
+        "Form": 13,
+        "Interface": 3,
+        "IService": 3,
+        "Lib": 2,
+        "Workflow": 2
+      }
+    },
+    {
+      "prefixo": "RM.CRM",
+      "binarios": 60,
+      "interpretacao": "CRM",
+      "confianca": "provável",
+      "camadas": {
+        "Intf": 27,
+        "Form": 23,
+        "Parts": 1,
+        "Consts": 1,
+        "Controls": 1,
+        "CRM": 1
+      }
+    },
+    {
+      "prefixo": "RM.Ctb",
+      "binarios": 57,
+      "interpretacao": "Contabilidade (RM Saldus)",
+      "confianca": "provável",
+      "camadas": {
+        "Intf": 21,
+        "Form": 18,
+        "IService": 11,
+        "Client": 1,
+        "Ctb": 1,
+        "Lib": 1
+      }
+    },
+    {
+      "prefixo": "RM.PCP",
+      "binarios": 56,
+      "interpretacao": "Planejamento e controle da produção",
+      "confianca": "provável",
+      "camadas": {
+        "IService": 19,
+        "Intf": 17,
+        "Form": 16,
+        "Facade": 1,
+        "PCP": 1,
+        "Lib": 1
+      }
+    },
+    {
+      "prefixo": "RM.Pat",
+      "binarios": 55,
+      "interpretacao": "Patrimônio (RM Bonum)",
+      "confianca": "provável",
+      "camadas": {
+        "Intf": 20,
+        "Form": 19,
+        "IService": 12,
+        "Pat": 1,
+        "Lib": 1,
+        "Menu": 1
+      }
+    },
+    {
+      "prefixo": "RM.Lib",
+      "binarios": 53,
+      "interpretacao": "Framework/biblioteca base",
+      "confianca": "provável",
+      "camadas": {
+        "Client": 4,
+        "WinForms": 3,
+        "Interop": 3,
+        "Intf": 3,
+        "Chromium": 2,
+        "Custom": 2
+      }
+    },
+    {
+      "prefixo": "RM.Bib",
+      "binarios": 47,
+      "interpretacao": "Biblioteca",
+      "confianca": "provável",
+      "camadas": {
+        "Intf": 25,
+        "Form": 17,
+        "Bib": 1,
+        "Winforms": 1,
+        "Menu": 1,
+        "Common": 1
+      }
+    },
+    {
+      "prefixo": "RM.Mnt",
+      "binarios": 45,
+      "interpretacao": "Manutenção",
+      "confianca": "provável",
+      "camadas": {
+        "Intf": 19,
+        "Form": 18,
+        "IService": 3,
+        "Forms": 1,
+        "Mnt": 1,
+        "Lib": 1
+      }
+    },
+    {
+      "prefixo": "RM.Mov",
+      "binarios": 43,
+      "interpretacao": "Movimentos/Faturamento (RM Nucleus)",
+      "confianca": "provável",
+      "camadas": {
+        "Intf": 15,
+        "Form": 12,
+        "IService": 11,
+        "Consts": 1,
+        "Entities": 1,
+        "Activities": 1
+      }
+    },
+    {
+      "prefixo": "RM.Est",
+      "binarios": 40,
+      "interpretacao": "Estoque (RM Nucleus)",
+      "confianca": "provável",
+      "camadas": {
+        "IService": 12,
+        "Intf": 12,
+        "Form": 10,
+        "Consts": 1,
+        "Est": 1,
+        "Entities": 1
+      }
+    },
+    {
+      "prefixo": "RM.Smt",
+      "binarios": 28,
+      "interpretacao": "Saúde e segurança do trabalho",
+      "confianca": "provável",
+      "camadas": {
+        "Intf": 13,
+        "Form": 12,
+        "Smt": 1,
+        "Menu": 1,
+        "Activities": 1
+      }
+    },
+    {
+      "prefixo": "RM.EduPS",
+      "binarios": 26,
+      "interpretacao": "Educacional (processo seletivo)",
+      "confianca": "não confirmado",
+      "camadas": {
+        "Intf": 14,
+        "Form": 5,
+        "EduPS": 1,
+        "Menu": 1,
+        "WebAction": 1,
+        "Utils": 1
+      }
+    },
+    {
+      "prefixo": "RM.Doc",
+      "binarios": 25,
+      "interpretacao": "Documentos eletrônicos (ex.: RM.Doc.DCe.*)",
+      "confianca": "provável",
+      "camadas": {
+        "Form": 9,
+        "Intf": 8,
+        "IService": 7,
+        "Lib": 1
+      }
+    },
+    {
+      "prefixo": "RM.Prt",
+      "binarios": 22,
+      "interpretacao": "não identificado",
+      "confianca": "não identificado",
+      "camadas": {
+        "Intf": 17,
+        "Form": 2,
+        "Consts": 1,
+        "Prt": 1,
+        "Menu": 1
+      }
+    },
+    {
+      "prefixo": "RM.Cmp",
+      "binarios": 21,
+      "interpretacao": "Compras (RM Nucleus)",
+      "confianca": "provável",
+      "camadas": {
+        "Intf": 8,
+        "Form": 6,
+        "IService": 4,
+        "Consts": 1,
+        "Entities": 1,
+        "Lib": 1
+      }
+    },
+    {
+      "prefixo": "RM.Ctr",
+      "binarios": 19,
+      "interpretacao": "Gestão de contratos",
+      "confianca": "não confirmado",
+      "camadas": {
+        "Intf": 8,
+        "Form": 6,
+        "IService": 3,
+        "Consts": 1,
+        "Lib": 1
+      }
+    },
+    {
+      "prefixo": "RM.EduEB",
+      "binarios": 18,
+      "interpretacao": "Educacional (ensino básico)",
+      "confianca": "não confirmado",
+      "camadas": {
+        "Intf": 7,
+        "Form": 6,
+        "IService": 3,
+        "Consts": 1,
+        "Interfaces": 1
+      }
+    },
+    {
+      "prefixo": "RM.SauIH",
+      "binarios": 18,
+      "interpretacao": "Saúde (internação hospitalar)",
+      "confianca": "não confirmado",
+      "camadas": {
+        "Intf": 9,
+        "Form": 8,
+        "SauIH": 1
+      }
+    },
+    {
+      "prefixo": "RM.Rpt",
+      "binarios": 16,
+      "interpretacao": "Relatórios (RM.Rpt.Executor.exe)",
+      "confianca": "confirmado",
+      "camadas": {
+        "Intf": 4,
+        "Form": 3,
+        "Client": 2,
+        "Executor": 1,
+        "IService": 1,
+        "Lib": 1
+      }
+    },
+    {
+      "prefixo": "RM.Tst",
+      "binarios": 15,
+      "interpretacao": "não identificado",
+      "confianca": "não identificado",
+      "camadas": {
+        "Intf": 6,
+        "Form": 4,
+        "Tst": 1,
+        "Lib": 1,
+        "WinForms": 1,
+        "Menu": 1
+      }
+    },
+    {
+      "prefixo": "RM.Bis",
+      "binarios": 14,
+      "interpretacao": "BI / cubos (RM.Bis.CuboViewer.exe)",
+      "confianca": "confirmado",
+      "camadas": {
+        "Form": 4,
+        "Intf": 4,
+        "CuboViewer": 1,
+        "Bis": 1,
+        "Menu": 1,
+        "Common": 1
+      }
+    },
+    {
+      "prefixo": "RM.Gch",
+      "binarios": 14,
+      "interpretacao": "não identificado",
+      "confianca": "não identificado",
+      "camadas": {
+        "Intf": 7,
+        "Form": 6,
+        "Menu": 1
+      }
+    },
+    {
+      "prefixo": "RM.Eai",
+      "binarios": 9,
+      "interpretacao": "Integração EAI",
+      "confianca": "provável",
+      "camadas": {
+        "Form": 4,
+        "Intf": 4,
+        "Lib": 1
+      }
+    },
+    {
+      "prefixo": "RM.Eng",
+      "binarios": 8,
+      "interpretacao": "não identificado",
+      "confianca": "não identificado",
+      "camadas": {
+        "Intf": 2,
+        "IService": 1,
+        "WinControls": 1,
+        "Winforms": 1,
+        "WorkFlow": 1,
+        "StressAgent": 1
+      }
+    },
+    {
+      "prefixo": "RM.EduES",
+      "binarios": 6,
+      "interpretacao": "Educacional (ensino superior)",
+      "confianca": "não confirmado",
+      "camadas": {
+        "IService": 3,
+        "Intf": 2,
+        "Form": 1
+      }
+    },
+    {
+      "prefixo": "RM.IA",
+      "binarios": 5,
+      "interpretacao": "não identificado",
+      "confianca": "não identificado",
+      "camadas": {
+        "Intf": 3,
+        "IService": 1,
+        "Form": 1
+      }
+    },
+    {
+      "prefixo": "RM.WFCore",
+      "binarios": 5,
+      "interpretacao": "não identificado",
+      "confianca": "não identificado",
+      "camadas": {
+        "Common": 1,
+        "RM": 1,
+        "Compiler": 1,
+        "Generator": 1,
+        "Runtime": 1
+      }
+    },
+    {
+      "prefixo": "RM.DescaracterizadorBaseDados",
+      "binarios": 4,
+      "interpretacao": "não identificado",
+      "confianca": "não identificado",
+      "camadas": {
+        "ConsoleApp": 1,
+        "DescaracterizadorBaseDados": 1,
+        "Forms": 1,
+        "Intf": 1
+      }
+    },
+    {
+      "prefixo": "RM.Gen",
+      "binarios": 4,
+      "interpretacao": "não identificado",
+      "confianca": "não identificado",
+      "camadas": {
+        "Designer": 1,
+        "Engine": 1,
+        "Form": 1,
+        "Intf": 1
+      }
+    },
+    {
+      "prefixo": "RM.Rel",
+      "binarios": 4,
+      "interpretacao": "não identificado",
+      "confianca": "não identificado",
+      "camadas": {
+        "Form": 2,
+        "Intf": 2
+      }
+    },
+    {
+      "prefixo": "RM.Atualizador",
+      "binarios": 3,
+      "interpretacao": "não identificado",
+      "confianca": "não identificado",
+      "camadas": {
+        "Atualizador": 1,
+        "GetLog": 1,
+        "LogViewer": 1
+      }
+    },
+    {
+      "prefixo": "RM.Upg",
+      "binarios": 3,
+      "interpretacao": "não identificado",
+      "confianca": "não identificado",
+      "camadas": {
+        "Client": 2,
+        "Intf": 1
+      }
+    },
+    {
+      "prefixo": "RM.Wnw",
+      "binarios": 3,
+      "interpretacao": "não identificado",
+      "confianca": "não identificado",
+      "camadas": {
+        "Activities": 1,
+        "Form": 1,
+        "Intf": 1
+      }
+    },
+    {
+      "prefixo": "RM.Aud",
+      "binarios": 2,
+      "interpretacao": "Auditoria",
+      "confianca": "provável",
+      "camadas": {
+        "Client": 1,
+        "Intf": 1
+      }
+    },
+    {
+      "prefixo": "RM.Script",
+      "binarios": 2,
+      "interpretacao": "não identificado",
+      "confianca": "não identificado",
+      "camadas": {
+        "Executor": 1,
+        "Intf": 1
+      }
+    },
+    {
+      "prefixo": "RM.TstExec",
+      "binarios": 2,
+      "interpretacao": "não identificado",
+      "confianca": "não identificado",
+      "camadas": {
+        "Executor": 1,
+        "Intf": 1
+      }
+    },
+    {
+      "prefixo": "RM.AliasManager",
+      "binarios": 1,
+      "interpretacao": "não identificado",
+      "confianca": "não identificado",
+      "camadas": {
+        "AliasManager": 1
+      }
+    },
+    {
+      "prefixo": "RM.Avb",
+      "binarios": 1,
+      "interpretacao": "não identificado",
+      "confianca": "não identificado",
+      "camadas": {
+        "Avb": 1
+      }
+    },
+    {
+      "prefixo": "RM.Bco",
+      "binarios": 1,
+      "interpretacao": "não identificado",
+      "confianca": "não identificado",
+      "camadas": {
+        "PesquisaSatisfacao": 1
+      }
+    },
+    {
+      "prefixo": "RM.Common",
+      "binarios": 1,
+      "interpretacao": "não identificado",
+      "confianca": "não identificado",
+      "camadas": {
+        "Common": 1
+      }
+    },
+    {
+      "prefixo": "RM.FopFolha",
+      "binarios": 1,
+      "interpretacao": "não identificado",
+      "confianca": "não identificado",
+      "camadas": {
+        "FopFolha": 1
+      }
+    },
+    {
+      "prefixo": "RM.IdentityModel",
+      "binarios": 1,
+      "interpretacao": "não identificado",
+      "confianca": "não identificado",
+      "camadas": {
+        "Protocols": 1
+      }
+    },
+    {
+      "prefixo": "RM.LibDX19",
+      "binarios": 1,
+      "interpretacao": "não identificado",
+      "confianca": "não identificado",
+      "camadas": {
+        "WinForms": 1
+      }
+    },
+    {
+      "prefixo": "RM.LPD",
+      "binarios": 1,
+      "interpretacao": "não identificado",
+      "confianca": "não identificado",
+      "camadas": {
+        "IService": 1
+      }
+    },
+    {
+      "prefixo": "RM.TotvsAudit",
+      "binarios": 1,
+      "interpretacao": "não identificado",
+      "confianca": "não identificado",
+      "camadas": {
+        "TotvsAudit": 1
+      }
+    },
+    {
+      "prefixo": "RM.Update",
+      "binarios": 1,
+      "interpretacao": "não identificado",
+      "confianca": "não identificado",
+      "camadas": {
+        "Update": 1
+      }
+    },
+    {
+      "prefixo": "RM.UpdateConfig",
+      "binarios": 1,
+      "interpretacao": "não identificado",
+      "confianca": "não identificado",
+      "camadas": {
+        "UpdateConfig": 1
+      }
+    },
+    {
+      "prefixo": "RM.Version",
+      "binarios": 1,
+      "interpretacao": "não identificado",
+      "confianca": "não identificado",
+      "camadas": {
+        "Version": 1
+      }
+    }
+  ],
+  "nativos_raiz": [
+    "DllInscE32.dll",
+    "FingerPrinterDll.dll",
+    "GrFingerX.dll",
+    "Microsoft.DiaSymReader.Native.amd64.dll",
+    "Microsoft.DiaSymReader.Native.x86.dll",
+    "RM_REL_Viewer.exe",
+    "ScanMan.dll",
+    "UsbApi.dll",
+    "VFinger.dll",
+    "dsofile.dll",
+    "dsofile64.dll",
+    "msidcrl40.dll",
+    "msvcp71.dll",
+    "msvcr71.dll",
+    "ssl.dll",
+    "sslCom.dll",
+    "sslFile.dll",
+    "sslUareU.dll",
+    "xmogrt.dll"
+  ],
+  "configuracao": {
+    "observacao": "Somente nomes de chaves; valores (endereços, portas, chaves, certificados) não foram registrados.",
+    "RM.exe.config": {
+      "runtime": ".NETFramework,Version=v4.6",
+      "chaves": [
+        "CONFIGGLOBALADDRESS",
+        "CONFIGGLOBALAPPKEY"
+      ]
+    },
+    "RM.Atualizador.exe.config": {
+      "runtime": ".NETFramework,Version=v4.6",
+      "chaves": [
+        "ActionsPath",
+        "CERTIFICATEFINDVALUE",
+        "EnableCompression",
+        "EnableDynamicLocalization",
+        "EnableSecurity",
+        "Host",
+        "JobServer3Camadas",
+        "LibPath",
+        "LocalizationLanguage",
+        "Port"
+      ]
+    },
+    "RM.Fin.FluxoCaixa.API.dll.config": {
+      "chaves_total": 22,
+      "inclui": [
+        "API_BASEURL",
+        "HTTP_BASEURL",
+        "Host",
+        "Port",
+        "UPDATESERVER",
+        "JobServer3Camadas",
+        "rmsaude_*"
+      ]
+    },
+    "RM.ini / RM.exe.ini": {
+      "secao": "[.NET Framework Debugging Control]",
+      "chaves": [
+        "GenerateTrackingInfo",
+        "AllowOptimize"
+      ]
+    },
+    "nao_abertos": [
+      "*.lic (licenças de componentes de terceiros)",
+      "_Broker.dat",
+      "_fast.upd",
+      "_fastCli.upd",
+      "RM.Upgrade.upg"
+    ]
+  }
+}

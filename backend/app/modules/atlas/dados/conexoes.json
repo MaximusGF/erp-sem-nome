@@ -1,0 +1,80 @@
+{
+  "versao": "1.0",
+  "origem": "Briefing — como os setores se conectam dentro de um único processo",
+  "conexoes": [
+    {"origem": "Comercial", "destino": "Estoque", "informacao": "Solicitação de disponibilidade ou reserva", "retorno": "Quantidade e prazo"},
+    {"origem": "Comercial", "destino": "Fiscal", "informacao": "Dados de faturamento e operação", "retorno": "Documento autorizado ou rejeição"},
+    {"origem": "Comercial", "destino": "Financeiro", "informacao": "Venda, parcelas e condições", "retorno": "Títulos e recebimentos"},
+    {"origem": "Comercial", "destino": "Contábil", "informacao": "Eventos de receita, custo e impostos", "retorno": "Lançamentos ou divergências"},
+    {"origem": "Solicitante", "destino": "Compras", "informacao": "Requisição aprovada", "retorno": "Pedido e acompanhamento"},
+    {"origem": "Compras", "destino": "Estoque", "informacao": "Pedido, itens e quantidades esperadas", "retorno": "Recebimento e divergências"},
+    {"origem": "Compras", "destino": "Fiscal", "informacao": "Pedido, fornecedor e operação", "retorno": "Conferência tributária"},
+    {"origem": "Compras", "destino": "Financeiro", "informacao": "Condições, parcelas e adiantamentos", "retorno": "Compromissos e pagamentos"},
+    {"origem": "Estoque", "destino": "Contábil", "informacao": "Entrada, saída, ajuste e custo", "retorno": "Contabilização dos movimentos"},
+    {"origem": "Fiscal", "destino": "Financeiro", "informacao": "Nota validada, obrigações e retenções", "retorno": "Títulos financeiros elegíveis"},
+    {"origem": "Fiscal", "destino": "Contábil", "informacao": "Documentos, impostos e ajustes", "retorno": "Escrituração e reconciliação"},
+    {"origem": "RH", "destino": "Financeiro", "informacao": "Folha, benefícios e rescisões aprovados", "retorno": "Programação e pagamento"},
+    {"origem": "RH", "destino": "Contábil", "informacao": "Folha, encargos e provisões", "retorno": "Lançamentos por competência"},
+    {"origem": "RH", "destino": "Segurança", "informacao": "Admissões, transferências e desligamentos", "retorno": "Provisionamento ou revogação"},
+    {"origem": "Patrimônio", "destino": "Contábil", "informacao": "Aquisições, depreciações e baixas", "retorno": "Lançamentos patrimoniais"},
+    {"origem": "Patrimônio", "destino": "Manutenção", "informacao": "Equipamentos e planos", "retorno": "Ocorrências e custos"},
+    {"origem": "Projetos", "destino": "Compras", "informacao": "Necessidades e recursos", "retorno": "Pedidos e compromissos"},
+    {"origem": "Projetos", "destino": "Financeiro", "informacao": "Orçamento e despesas", "retorno": "Disponível e realizado"},
+    {"origem": "Financeiro", "destino": "Banco", "informacao": "Ordens autorizadas", "retorno": "Agendamento, rejeição ou liquidação"},
+    {"origem": "Banco", "destino": "Financeiro", "informacao": "Extrato e comprovantes", "retorno": "Conciliação e atualização dos pagamentos"},
+    {"origem": "Financeiro", "destino": "Contábil", "informacao": "Baixas, juros, multas, descontos e estornos", "retorno": "Lançamentos e conciliações"},
+    {"origem": "Sistemas externos", "destino": "Integrações", "informacao": "Solicitações, documentos e cadastros", "retorno": "Protocolo, status e identificação interna"},
+    {"origem": "BI", "destino": "Todos", "informacao": "Consultas autorizadas", "retorno": "Indicadores e rastreabilidade"}
+  ],
+  "fluxo_necessidade_ao_pagamento": [
+    {"ordem": 1, "ator": "Solicitante", "acao": "Escolhe produtos ou descreve uma necessidade e envia a requisição"},
+    {"ordem": 2, "ator": "Gestor / Diretoria", "acao": "Valida justificativa, orçamento, urgência e alçada"},
+    {"ordem": 3, "ator": "Compras", "acao": "Consulta estoque, contrata, cota, negocia e emite o pedido"},
+    {"ordem": 4, "ator": "Fornecedor", "acao": "Confirma a ordem, informa a entrega e envia os documentos"},
+    {"ordem": 5, "ator": "Recebimento / Estoque", "acao": "Confere, aceita, rejeita e registra o material"},
+    {"ordem": 6, "ator": "Fiscal", "acao": "Valida NF-e, impostos, fornecedor e natureza da operação"},
+    {"ordem": 7, "ator": "Financeiro", "acao": "Recebe a obrigação, programa e executa o pagamento"},
+    {"ordem": 8, "ator": "Banco", "acao": "Processa a ordem e retorna aceitação, rejeição ou liquidação"},
+    {"ordem": 9, "ator": "Contábil", "acao": "Reconhece e concilia os fatos contábeis de cada etapa"},
+    {"ordem": 10, "ator": "Auditoria / Solicitante", "acao": "Acompanha o histórico e confirma a conclusão"}
+  ],
+  "encadeamento_documental": {
+    "processo": "PROC-2026-00125",
+    "cadeia": ["Requisição REQ-00125", "Cotação COT-00081", "Pedido OC-00054", "Recebimento REC-00035",
+      "NF-e documento vinculado", "Título CP-00218", "Pagamento PAG-00096", "Remessa REM-00012",
+      "Retorno bancário", "Conciliação", "Encerramento"],
+    "cardinalidade": "Uma requisição pode originar várias cotações ou pedidos; um pedido pode ter várias entregas e notas; uma nota pode gerar diversas parcelas e pagamentos — o banco precisa suportar 1:N e N:N com quantidades e valores vinculados a cada relacionamento."
+  },
+  "camadas": [
+    {"camada": 1, "nome": "Experiência do usuário", "conteudo": "Menu, dashboards, consultas, listagens, formulários, assistentes e relatórios"},
+    {"camada": 2, "nome": "Processos e workflows", "conteudo": "Etapas, tarefas, aprovações, estados, prazos, notificações e exceções"},
+    {"camada": 3, "nome": "Regras empresariais", "conteudo": "Validações, cálculos, políticas, alçadas, vigências e bloqueios"},
+    {"camada": 4, "nome": "Domínio e documentos", "conteudo": "Títulos, parcelas, notas, pedidos, funcionários, bens, movimentos e vínculos"},
+    {"camada": 5, "nome": "Integrações e eventos", "conteudo": "Financeiro, Fiscal, Contábil, RH, Comercial, bancos e serviços externos"},
+    {"camada": 6, "nome": "Auditoria e governança", "conteudo": "Permissões, histórico, reversões, rastreabilidade, segurança e conformidade"}
+  ],
+  "fases_implementacao": [
+    {"fase": 1, "componentes": "Estrutura multiempresa, autenticação, permissões, auditoria e cadastros mestres"},
+    {"fase": 2, "componentes": "Motor de workflow, estados documentais, regras e aprovações"},
+    {"fase": 3, "componentes": "Central de importações, APIs, identificadores externos, eventos e monitor"},
+    {"fase": 4, "componentes": "Financeiro, parcelas, baixa, estorno e contabilidade integrada"},
+    {"fase": 5, "componentes": "Portal do solicitante, Compras, fornecedor, estoque e recebimento"},
+    {"fase": 6, "componentes": "Fiscal brasileiro, documentos eletrônicos e conciliações fiscais"},
+    {"fase": 7, "componentes": "Central bancária, remessas, retornos, APIs e conciliação"},
+    {"fase": 8, "componentes": "Comercial, precificação, orçamento, pedidos e atendimento"},
+    {"fase": 9, "componentes": "RH, folha, patrimônio e projetos"},
+    {"fase": 10, "componentes": "Controladoria, BI, consolidações, previsões e automações avançadas"}
+  ],
+  "referencias_erp": [
+    {"erp": "ERPNext", "uso": "Entidades empresariais e fluxos de compra, venda, estoque e financeiro; recebimentos parciais, adiantamentos, alocação entre faturas, transferências bancárias", "prioridade": 1},
+    {"erp": "Odoo Community", "uso": "UI/UX, menus, formulários, automações, estornos, notas de crédito e conciliações; importações com ID externo", "prioridade": 1},
+    {"erp": "iDempiere", "uso": "Estruturas empresariais, processos financeiros, estados, aprovações e parametrizações (Application Dictionary)", "prioridade": 1},
+    {"erp": "Frappe HR", "uso": "RH, departamento pessoal, folha, férias, frequência e ciclos de funcionários", "prioridade": 1},
+    {"erp": "OCA Brasil", "uso": "Localização fiscal brasileira, tributos, documentos fiscais e integrações (fixar versão; a branch 19.0 é de transição, 18.0 recomendada para projetos novos)", "prioridade": 1},
+    {"erp": "Apache OFBiz", "uso": "Processos empresariais complexos, serviços, pedidos, contabilidade e modelo de dados", "prioridade": 2},
+    {"erp": "Tryton", "uso": "Contabilidade, documentos, estoque, compras e regras parametrizáveis", "prioridade": 2},
+    {"erp": "Dolibarr", "uso": "Referência de menus, cadastros, cobrança, faturamento e operações comerciais", "prioridade": 2},
+    {"erp": "Axelor Open Suite", "uso": "Arquitetura modular, processos integrados e gestão empresarial", "prioridade": 2},
+    {"erp": "OCA Financial Tools", "uso": "Operações contábeis adicionais, controles, ativos e ferramentas financeiras", "prioridade": 2}
+  ]
+}

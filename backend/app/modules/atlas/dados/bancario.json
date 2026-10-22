@@ -1,0 +1,55 @@
+{
+  "versao": "1.0",
+  "origem": "Briefing — integração bancária: remessas automáticas, pagamentos e conciliação",
+  "regra_inegociavel": "Enviar uma remessa não é o mesmo que pagar. A baixa definitiva do título deve seguir a confirmação apropriada e a política contábil/financeira adotada; o aceite de agendamento não é a efetivação do débito.",
+  "modelos_conexao": [
+    {"modelo": "CNAB 240", "funcionamento": "ERP gera remessa; banco devolve arquivos de retorno", "uso": "Pagamentos em lote, fornecedores, folha e operações contratadas"},
+    {"modelo": "CNAB 400", "funcionamento": "Arquivo específico de determinados produtos/convênios", "uso": "Operações que utilizem esse layout"},
+    {"modelo": "SFTP / Host-to-Host", "funcionamento": "Troca automatizada de arquivos com o banco", "uso": "Remessas e retornos sem operação manual de upload"},
+    {"modelo": "API bancária empresarial", "funcionamento": "ERP transmite ordens e consulta estados por serviços bancários", "uso": "Integração de pagamentos, consultas e conciliação"},
+    {"modelo": "Open Finance", "funcionamento": "Integrações autorizadas pelo ecossistema e produtos disponíveis", "uso": "Serviços de dados e iniciação de pagamentos com requisitos próprios"},
+    {"modelo": "OFX / integração de extrato", "funcionamento": "Importação de movimentações bancárias", "uso": "Conciliação, saldos e conferência"},
+    {"modelo": "API Pix de cobrança", "funcionamento": "Geração e acompanhamento de cobranças Pix", "uso": "Contas a receber, cobranças e confirmação de recebimentos"}
+  ],
+  "observacoes_pix": [
+    "Separar a API Pix de cobrança (automatiza recebimentos) de uma API empresarial para ordenar pagamentos a fornecedores",
+    "Pix Automático não oferece autorização genérica para pagar fornecedores: tem finalidade e regras próprias para pagamentos recorrentes"
+  ],
+  "estados": [
+    {"ordem": 1, "estado": "Preparado", "significado": "Documentos financeiros selecionados e validados"},
+    {"ordem": 2, "estado": "Aguardando autorização", "significado": "O lote ainda necessita de aprovação"},
+    {"ordem": 3, "estado": "Enviado", "significado": "A solicitação foi transmitida; não significa execução"},
+    {"ordem": 4, "estado": "Recebido pelo banco", "significado": "O canal confirmou o recebimento"},
+    {"ordem": 5, "estado": "Aceito / agendado", "significado": "O banco aceitou a instrução ou programação"},
+    {"ordem": 6, "estado": "Liquidado", "significado": "Há confirmação de efetivação da operação"},
+    {"ordem": 7, "estado": "Conciliado", "significado": "O movimento foi associado ao extrato e aos títulos"}
+  ],
+  "estados_excecao": ["Rejeição", "Cancelamento solicitado", "Cancelamento confirmado", "Devolução",
+    "Transmissão com resultado desconhecido", "Liquidação parcial", "Erro de conciliação"],
+  "fluxo_automacao": [
+    {"ordem": 1, "passo": "O Financeiro seleciona títulos aprovados e elegíveis"},
+    {"ordem": 2, "passo": "O ERP valida favorecidos, contas, parcelas, saldos, duplicidades e datas"},
+    {"ordem": 3, "passo": "O motor bancário escolhe o convênio e a modalidade"},
+    {"ordem": 4, "passo": "A central gera o lote e realiza as verificações de totais"},
+    {"ordem": 5, "passo": "O responsável autoriza de acordo com a política"},
+    {"ordem": 6, "passo": "O sistema transmite por API ou canal Host-to-Host homologado"},
+    {"ordem": 7, "passo": "O banco responde com protocolo e estados de processamento"},
+    {"ordem": 8, "passo": "O ERP recebe retornos automaticamente ou os consulta"},
+    {"ordem": 9, "passo": "Cada item é atualizado individualmente"},
+    {"ordem": 10, "passo": "Apenas as operações efetivadas seguem para a baixa e conciliação"},
+    {"ordem": 11, "passo": "Exceções ficam em uma fila de tratamento"},
+    {"ordem": 12, "passo": "O Contábil recebe os eventos correspondentes, sem duplicá-los"}
+  ],
+  "acoes_central_pagamentos": ["Validar favorecidos", "Conferir lotes", "Solicitar aprovação", "Gerar arquivo",
+    "Transmitir", "Consultar banco", "Importar retorno", "Conciliar", "Emitir comprovantes"],
+  "politica_recomendada": "Transmissão automatizada com aprovação humana dos lotes. Pagamentos integralmente automáticos ficam restritos a categorias, valores e favorecidos previamente autorizados, após homologação e controles antifraude. Quando o banco exigir autorização em seu próprio canal, o ERP respeita esse mecanismo — não tenta contorná-lo.",
+  "submodulos": [
+    {"submodulo": "Fábrica de pagamentos", "funcionalidades": "Reunir pagamentos elegíveis de vários setores, validar, agrupar, aprovar e transmitir"},
+    {"submodulo": "Central de remessas", "funcionalidades": "Gerar, validar, assinar quando aplicável, transmitir, consultar e cancelar arquivos"},
+    {"submodulo": "Central de retornos", "funcionalidades": "Importar, interpretar ocorrências, identificar rejeições, confirmações e liquidações"},
+    {"submodulo": "Gestão de convênios", "funcionalidades": "Banco, agência, conta, contrato, produto, layout, versão, ambiente e canal"},
+    {"submodulo": "Gestão de favorecidos", "funcionalidades": "Dados bancários, chave Pix, titularidade, validação, alterações e bloqueios"},
+    {"submodulo": "Tesouraria intradia", "funcionalidades": "Saldo bancário atualizado, movimentos pendentes, limites e necessidades de caixa"},
+    {"submodulo": "Fechamento de bancos", "funcionalidades": "Conferência, conciliação, pendências e encerramento diário"}
+  ]
+}

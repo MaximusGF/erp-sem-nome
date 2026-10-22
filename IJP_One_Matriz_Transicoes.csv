@@ -1,0 +1,32 @@
+﻿entidade;estado;acao;guardas;proximo_estado;efeito
+Formalização;rascunho;salvar;perfil pode criar;rascunho;"salvar campos e versão; sem pedido/NF/título"
+Formalização;rascunho;submeter;"itens válidos; cliente/empresa; margem e documentos exigíveis";em_conferencia;snapshot e tarefas
+Formalização;em_conferencia;devolver;revisor autorizado e motivo;em_correcao;cancela pendências de aprovação da versão
+Formalização;em_conferencia;aprovar_conferencia;checklist completo;em_aprovacao;alçadas da versão
+Formalização;em_aprovacao;aprovar_etapa;SoD+versão+alçada;em_aprovacao ou aprovada_internamente;evento imutável e assinaturas quando fim
+Formalização;aprovada_internamente;enviar_para_assinatura;minuta final verificada;aguardando_assinatura;protocolo do provedor
+Formalização;aguardando_assinatura;registrar_aceite;evidência válida da versão;aceita;impedir alteração silenciosa
+Formalização;aceita;confirmar;crédito/entrada/contrato, conforme política;formalizada;pedido idempotente e compromissos
+Formalização;formalizada;liberar_atendimento;guardas por item;em_execucao;reserva/necessidade/serviço conforme elegibilidade
+Formalização;em_execucao;encerrar;obrigações impeditivas concluídas ou formalmente tratadas;encerrada;"status de conclusão; pós-venda continua"
+Formalização;formalizada/em_execucao;solicitar_alteracao;impacto analisado e aprovadores;aditivo_em_analise;não sobrescrever versão contratada
+Formalização;qualquer_estado_elegivel;solicitar_cancelamento;analisar dependências e valores;cancelamento_em_analise;compensações controladas
+Compromisso;planejado;ativar;pré-condições configuradas;pendente;atribuir responsável/prazo
+Compromisso;pendente;iniciar;dependências desbloqueadas;em_execucao;evento
+Compromisso;pendente/em_execucao;bloquear;predecessor pendente ou impedimento;bloqueado;criar ocorrência vinculada
+Compromisso;bloqueado;desbloquear;condição atendida;pendente;reativar tarefa
+Compromisso;em_execucao;concluir;evidência satisfaz regra;concluido;fechar obrigação, recalcular grafo
+Compromisso;qualquer_estado_elegivel;replanejar;motivo+alçada;estado_anterior;nova versão do prazo, preservar baseline
+Pagamento bancário;preparado;submeter;itens válidos, conta e favorecido;aguardando_aprovacao;bloqueia edição sensível
+Pagamento bancário;aguardando_aprovacao;aprovar;dupla checagem/SoD;aprovado;assinatura/registro
+Pagamento bancário;aprovado;transmitir;convênio, arquivo e canal habilitados;enviado;"protocolo; não liquidar"
+Pagamento bancário;enviado;retorno_aceito;banco confirma aceitação;aceito;não liquidar
+Pagamento bancário;aceito;retorno_liquidado;evidência efetiva;liquidado;baixa conforme regra por item
+Pagamento bancário;enviado;timeout;resultado indefinido;resultado_desconhecido;consultar banco antes de reenviar
+Pagamento bancário;liquidado;conciliar;extrato confirma/pareamento autorizado;conciliado;evidência de conciliação
+Pagamento bancário;enviado/aceito;retorno_rejeitado;código bancário;rejeitado;"registrar ocorrência; sem baixa"
+Integração;recebido;validar;schema, assinatura, autorização;validado/erro;normalização e identidade
+Integração;validado;processar;chave idempotente e mapeamento;processando;staging e inbox
+Integração;processando;confirmacao_externa;protocolo real;concluido;registrar ID destino
+Integração;processando;timeout;sem confirmação;resultado_desconhecido;reconciliar antes de retry
+Integração;erro;reprocessar;"causa resolvida; permissão";processando;mesma operação/idempotência

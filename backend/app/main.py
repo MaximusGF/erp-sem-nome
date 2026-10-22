@@ -1,0 +1,78 @@
+from contextlib import asynccontextmanager
+
+from fastapi import APIRouter, FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import IntegrityError
+
+from app import seed
+from app.auditoria import AuditoriaMiddleware, instalar_log_alteracoes
+from app.common import RegraNegocio
+from app.config import settings
+from app.database import Base, SessionLocal, engine
+from app.modules import dashboard
+from app.modules.atlas.router import router as atlas_router
+from app.modules.bancario.router import router as bancario_router
+from app.modules.cadastros.router import router as cadastros_router
+from app.modules.compras.router import router as compras_router
+from app.modules.consultas.router import router as consultas_router
+from app.modules.contabil.router import router as contabil_router
+from app.modules.core.router import router as core_router
+from app.modules.estoque.router import router as estoque_router
+from app.modules.financeiro.router import router as financeiro_router
+from app.modules.fiscal.router import router as fiscal_router
+from app.modules.folha.router import router as folha_router
+from app.modules.formalizacao.router import router as formalizacao_router
+from app.modules.importacao.router import router as importacao_router
+from app.modules.integracoes.router import publica as integracoes_publica
+from app.modules.integracoes.router import router as integracoes_router
+from app.modules.movimentos.router import router as movimentos_router
+from app.modules.patrimonio.router import router as patrimonio_router
+from app.modules.portal.router import router as portal_router
+from app.modules.seguranca.router import router as seguranca_router
+from app.modules.workflow.router import router as workflow_router
+
+instalar_log_alteracoes()
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    Base.metadata.create_all(engine)
+    with SessionLocal() as db:
+        seed.executar(db)
+    yield
+
+
+docs = settings.habilitar_docs
+app = FastAPI(title="ERP", version="0.3.0", lifespan=lifespan, docs_url="/api/docs" if docs else None,
+              redoc_url=None, openapi_url="/api/openapi.json" if docs else None)
+app.add_middleware(AuditoriaMiddleware)
+app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=True,
+                   allow_methods=["*"], allow_headers=["*"])
+
+
+@app.exception_handler(RegraNegocio)
+async def _regra_negocio(_: Request, exc: RegraNegocio):
+    return JSONResponse(status_code=422, content={"detail": str(exc)})
+
+
+@app.exception_handler(IntegrityError)
+async def _integridade(_: Request, exc: IntegrityError):
+    return JSONResponse(status_code=409, content={
+        "detail": "Operação viola a integridade dos dados: registro duplicado ou em uso por outro cadastro."})
+
+
+api = APIRouter(prefix="/api")
+for r in (seguranca_router, core_router, cadastros_router, movimentos_router, compras_router, estoque_router,
+          fiscal_router, financeiro_router, contabil_router, patrimonio_router, folha_router, consultas_router,
+          atlas_router, workflow_router, integracoes_router, integracoes_publica, importacao_router,
+          bancario_router, portal_router, formalizacao_router, dashboard.router):
+    api.include_router(r)
+
+
+@api.get("/health", tags=["Core"])
+def health():
+    return {"status": "ok"}
+
+
+app.include_router(api)

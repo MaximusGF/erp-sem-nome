@@ -1,0 +1,234 @@
+"""Contexto de trabalho (coligada/filial), permissões e política de senhas."""
+import re
+from dataclasses import dataclass, field
+from datetime import timedelta
+
+from fastapi import Depends, Header, HTTPException, Request
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.common import RegraNegocio
+from app.database import get_db
+from app.modules.core.models import Coligada, Filial, Usuario
+from app.modules.seguranca.models import (
+    Perfil, PoliticaSenha, SenhaHistorico, UsuarioAcesso, UsuarioFilial,
+)
+from app.modules.seguranca.recursos import RECURSOS, recursos_do_sistema
+from app.security import agora, get_current_user, hash_password, verify_password
+
+# ---- Política de senhas ---------------------------------------------------------
+
+def politica(db: Session) -> PoliticaSenha:
+    p = db.get(PoliticaSenha, 1)
+    if p is None:
+        p = PoliticaSenha(id=1)
+        db.add(p)
+        db.flush()
+    return p
+
+
+def validar_senha(db: Session, usuario: Usuario | None, senha: str, nome: str = "", email: str = "") -> None:
+    p = politica(db)
+    erros = []
+    if len(senha) < p.tamanho_minimo:
+        erros.append(f"mínimo de {p.tamanho_minimo} caracteres")
+    if p.exige_maiuscula and not re.search(r"[A-Z]", senha):
+        erros.append("uma letra maiúscula")
+    if p.exige_minuscula and not re.search(r"[a-z]", senha):
+        erros.append("uma letra minúscula")
+    if p.exige_numero and not re.search(r"\d", senha):
+        erros.append("um número")
+    if p.exige_especial and not re.search(r"[^A-Za-z0-9]", senha):
+        erros.append("um caractere especial")
+    if erros:
+        raise RegraNegocio("A senha deve ter " + ", ".join(erros))
+    login = (email or (usuario.email if usuario else "")).split("@")[0].lower()
+    if login and login in senha.lower():
+        raise RegraNegocio("A senha não pode conter o login do usuário")
+    primeiro_nome = (nome or (usuario.nome if usuario else "")).split(" ")[0].lower()
+    if len(primeiro_nome) >= 3 and primeiro_nome in senha.lower():
+        raise RegraNegocio("A senha não pode conter o nome do usuário")
+    if usuario is not None and usuario.id:
+        anteriores = db.scalars(select(SenhaHistorico.senha_hash).where(SenhaHistorico.usuario_id == usuario.id)
+                                .order_by(SenhaHistorico.criada_em.desc()).limit(p.historico))
+        if any(verify_password(senha, h) for h in anteriores) or verify_password(senha, usuario.senha_hash or ""):
+            raise RegraNegocio(f"A senha não pode repetir nenhuma das {p.historico} últimas")
+
+
+def definir_senha(db: Session, usuario: Usuario, senha: str, trocar_no_proximo_login: bool = False) -> None:
+    validar_senha(db, usuario, senha, usuario.nome, usuario.email)
+    usuario.senha_hash = hash_password(senha)
+    usuario.senha_alterada_em = agora()
+    usuario.trocar_senha = trocar_no_proximo_login
+    db.flush()
+    db.add(SenhaHistorico(usuario_id=usuario.id, senha_hash=usuario.senha_hash, criada_em=agora()))
+
+
+def senha_expirada(db: Session, usuario: Usuario) -> bool:
+    p = politica(db)
+    if usuario.trocar_senha:
+        return True
+    if not p.validade_dias or usuario.senha_alterada_em is None:
+        return False
+    return agora() - usuario.senha_alterada_em > timedelta(days=p.validade_dias)
+
+
+# ---- Contexto e permissões -------------------------------------------------------
+
+def coligadas_permitidas(db: Session, usuario: Usuario) -> list[Coligada]:
+    stmt = select(Coligada).where(Coligada.ativa).order_by(Coligada.codigo)
+    if not usuario.admin:
+        stmt = stmt.where(Coligada.id.in_(select(UsuarioAcesso.coligada_id).where(
+            UsuarioAcesso.usuario_id == usuario.id)))
+    return list(db.scalars(stmt))
+
+
+def filiais_permitidas(db: Session, usuario: Usuario, coligada_id: int) -> list[Filial]:
+    filiais = list(db.scalars(select(Filial).where(Filial.coligada_id == coligada_id, Filial.ativa)
+                              .order_by(Filial.codigo)))
+    if usuario.admin:
+        return filiais
+    restritas = set(db.scalars(select(UsuarioFilial.filial_id).where(UsuarioFilial.usuario_id == usuario.id)))
+    restritas_da_coligada = restritas & {f.id for f in filiais}
+    return [f for f in filiais if f.id in restritas_da_coligada] if restritas_da_coligada else filiais
+
+
+def permissoes(db: Session, usuario: Usuario, coligada_id: int) -> tuple[dict[str, set[str]], set[str]]:
+    """(ações por recurso, sistemas em que é supervisor) na coligada."""
+    if usuario.admin:
+        return {r: set(v[2]) for r, v in RECURSOS.items()}, set(v[0] for v in RECURSOS.values())
+    perms: dict[str, set[str]] = {}
+    supervisor: set[str] = set()
+    for acesso in db.scalars(select(UsuarioAcesso).where(UsuarioAcesso.usuario_id == usuario.id,
+                                                         UsuarioAcesso.coligada_id == coligada_id)):
+        if acesso.supervisor:
+            supervisor.add(acesso.sistema)
+            for r, acoes in recursos_do_sistema(acesso.sistema).items():
+                perms.setdefault(r, set()).update(acoes)
+        if acesso.perfil_id:
+            perfil = db.get(Perfil, acesso.perfil_id)
+            if perfil and perfil.ativo and perfil.sistema == acesso.sistema:
+                for p in perfil.permissoes:
+                    validas = set(RECURSOS.get(p.recurso, ("", "", ()))[2])
+                    perms.setdefault(p.recurso, set()).update(a for a in p.acoes.split(",") if a in validas)
+    perms.setdefault("PAINEL", set()).add("consultar")
+    return perms, supervisor
+
+
+@dataclass
+class Contexto:
+    usuario: Usuario
+    coligada: Coligada
+    filial: Filial | None
+    filiais_permitidas: list[Filial]
+    perms: dict[str, set[str]] = field(default_factory=dict)
+    supervisor: set[str] = field(default_factory=set)
+
+    def pode(self, recurso: str, acao: str) -> bool:
+        return self.usuario.admin or acao in self.perms.get(recurso, set())
+
+    def exigir(self, recurso: str, acao: str) -> None:
+        if not self.pode(recurso, acao):
+            nome = RECURSOS.get(recurso, ("", recurso))[1]
+            raise HTTPException(403, f"Sem permissão para '{acao}' em {nome}")
+
+    def exigir_filial(self) -> Filial:
+        if self.filial is None:
+            raise RegraNegocio("Selecione uma filial para esta operação")
+        return self.filial
+
+    @property
+    def filiais_ids(self) -> list[int]:
+        return [self.filial.id] if self.filial else [f.id for f in self.filiais_permitidas]
+
+
+def get_ctx(x_coligada_id: int | None = Header(default=None), x_filial_id: str | None = Header(default=None),
+            usuario: Usuario = Depends(get_current_user), db: Session = Depends(get_db)) -> Contexto:
+    coligadas = coligadas_permitidas(db, usuario)
+    if not coligadas:
+        raise HTTPException(403, "Usuário sem acesso a nenhuma coligada")
+    coligada = next((c for c in coligadas if c.id == x_coligada_id), None) if x_coligada_id else coligadas[0]
+    if coligada is None:
+        raise HTTPException(403, "Sem acesso à coligada informada")
+    filiais = filiais_permitidas(db, usuario, coligada.id)
+    if not filiais:
+        raise HTTPException(403, "Sem acesso a nenhuma filial da coligada")
+    if x_filial_id in (None, ""):
+        filial = filiais[0]
+    elif x_filial_id.lower() in ("todas", "0", "*"):
+        filial = None
+    else:
+        filial = next((f for f in filiais if str(f.id) == x_filial_id), None)
+        if filial is None:
+            raise HTTPException(403, "Sem acesso à filial informada")
+    perms, supervisor = permissoes(db, usuario, coligada.id)
+    return Contexto(usuario, coligada, filial, filiais, perms, supervisor)
+
+
+def get_filial(ctx: Contexto = Depends(get_ctx)) -> Filial:
+    return ctx.exigir_filial()
+
+
+# ---- Inferência da ação pela rota -----------------------------------------------------
+
+VERBOS = {
+    "aprovar": "aprovar", "reabrir": "reabrir", "concluir": "concluir", "faturar": "faturar",
+    "encerrar": "encerrar", "devolver": "devolver", "cancelar": "cancelar", "estornar": "estornar",
+    "estornar-baixa": "estornar", "estornar-ultimo": "estornar", "fechar": "fechar", "conciliar": "conciliar",
+    "baixas": "baixar", "baixar": "baixar", "baixas-lote": "baixar", "importar": "importar",
+    "importar-xml": "importar", "transmitir": "transmitir", "inutilizar": "inutilizar", "executar": "executar",
+    "calculos": "calcular", "folhas": "calcular", "apuracao-resultado": "apurar", "transferencias": "transferir",
+    "acordos": "acordo", "exportar": "exportar", "simular-baixa": "consultar",
+}
+
+
+def inferir_acao(request: Request) -> str:
+    if request.method == "GET":
+        return "consultar"
+    if request.method == "DELETE":
+        return "excluir"
+    if request.method in ("PUT", "PATCH"):
+        return "alterar"
+    segmentos = [s for s in request.url.path.split("/") if s and not s.isdigit()]
+    return VERBOS.get(segmentos[-1], "incluir") if segmentos else "incluir"
+
+
+def perm(recurso: str, acao: str | None = None):
+    """Dependência: exige a ação (explícita ou inferida da rota) no recurso."""
+    def dep(request: Request, ctx: Contexto = Depends(get_ctx)) -> Contexto:
+        ctx.exigir(recurso, acao or inferir_acao(request))
+        return ctx
+    return dep
+
+
+def perm_rotas(mapa: dict[str, str]):
+    """Dependência de router: escolhe o recurso pelo prefixo mais longo do caminho (após /api)."""
+    prefixos = sorted(mapa, key=len, reverse=True)
+
+    def dep(request: Request, ctx: Contexto = Depends(get_ctx)) -> Contexto:
+        caminho = request.url.path.removeprefix("/api")
+        recurso = next((mapa[p] for p in prefixos if caminho.startswith(p)), None)
+        if recurso is None:
+            raise HTTPException(403, "Recurso sem permissão configurada")
+        if recurso != "*":
+            ctx.exigir(recurso, inferir_acao(request))
+        return ctx
+    return dep
+
+
+def exigir_supervisor(ctx: Contexto, sistema: str) -> None:
+    if not (ctx.usuario.admin or sistema in ctx.supervisor):
+        raise HTTPException(403, f"Somente o supervisor do sistema {sistema} nesta coligada pode gerenciar acessos")
+
+
+def registrar_falha_login(db: Session, usuario: Usuario) -> None:
+    p = politica(db)
+    usuario.tentativas_falhas += 1
+    if p.tentativas and usuario.tentativas_falhas >= p.tentativas:
+        usuario.bloqueado_ate = agora() + timedelta(minutes=p.bloqueio_minutos)
+        usuario.tentativas_falhas = 0
+
+
+def esta_bloqueado(usuario: Usuario) -> bool:
+    return bool(usuario.bloqueado_ate and usuario.bloqueado_ate > agora())
+

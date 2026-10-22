@@ -1,0 +1,403 @@
+﻿tela_id;dominio;tela;rota;aba;campo;api;tipo;obrigatoriedade;origem;validacao_efeito
+COR-001;Administração Corporativa;Cadastro de empresa e filial;/core/organizacao/empresas;Consultar abas da tela;Identificação;legal_name;varchar(200);O;Cadastro corporativo;"Razão social da entidade jurídica; validação por CNPJ/CNPJ alfanumérico conforme vigência"
+COR-001;Administração Corporativa;Cadastro de empresa e filial;/core/organizacao/empresas;Consultar abas da tela;CNPJ;tax_id;varchar(32);C;Cadastro corporativo;"Validação de formato vigente; unicidade por empresa e período; não usar como PK"
+COR-001;Administração Corporativa;Cadastro de empresa e filial;/core/organizacao/empresas;Consultar abas da tela;Marca comercial;brand_id;uuid FK;C;Marcas;"Uma empresa pode operar mais de uma marca; vínculo com datas de vigência"
+COR-001;Administração Corporativa;Cadastro de empresa e filial;/core/organizacao/empresas;Consultar abas da tela;Filial;branch_id;uuid FK;C;Filiais;Obrigatório para operação vinculada a estabelecimento
+COR-001;Administração Corporativa;Cadastro de empresa e filial;/core/organizacao/empresas;Consultar abas da tela;Inscrição estadual;state_registration;varchar(40);C;Dados fiscais;Exigido de acordo com estabelecimento e operação
+COR-001;Administração Corporativa;Cadastro de empresa e filial;/core/organizacao/empresas;Consultar abas da tela;Regime tributário;tax_regime;enum versionado;C;Fiscal;"Versionar por vigência; não herdar cegamente em todas as filiais"
+COR-001;Administração Corporativa;Cadastro de empresa e filial;/core/organizacao/empresas;Consultar abas da tela;Moeda funcional;functional_currency;char(3);O;Configuração financeira;"Padrão BRL; não converter sem cotação registrada"
+COR-001;Administração Corporativa;Cadastro de empresa e filial;/core/organizacao/empresas;Consultar abas da tela;Fuso horário;timezone;varchar(100);O;Organização;"Ex.: America/Manaus; datas técnicas em UTC"
+COR-001;Administração Corporativa;Cadastro de empresa e filial;/core/organizacao/empresas;Consultar abas da tela;Status de operação;status;enum;A;Workflow organização;Rascunho/ativo/bloqueado/inativo
+COR-001;Administração Corporativa;Cadastro de empresa e filial;/core/organizacao/empresas;Consultar abas da tela;Conta bancária padrão;default_bank_account_id;uuid FK;P;Tesouraria;Não define permissão de pagamento
+COR-001;Administração Corporativa;Cadastro de empresa e filial;/core/organizacao/empresas;Consultar abas da tela;Versão de política;policy_version_id;uuid FK;A;Motor de regras;Congela regras aprovadas usadas em operações
+MDM-001;Cadastros Mestres;Identidade corporativa entre sistemas;/connect/identidades;Consultar abas da tela;Entidade interna;entity_type;enum;O;Domínio;Cliente/produto/contrato/título/pedido/projeto
+MDM-001;Cadastros Mestres;Identidade corporativa entre sistemas;/connect/identidades;Consultar abas da tela;UUID interno;internal_entity_id;uuid;O;Cadastro mestre;Nunca deriva de ID do fornecedor externo
+MDM-001;Cadastros Mestres;Identidade corporativa entre sistemas;/connect/identidades;Consultar abas da tela;Sistema externo;source_system;enum;O;Conectores;Salesforce/Focco/RM/outros cadastrados
+MDM-001;Cadastros Mestres;Identidade corporativa entre sistemas;/connect/identidades;Consultar abas da tela;ID externo;external_id;varchar(200);O;Sistema de origem;Índice único por sistema+tenant+tipo+id
+MDM-001;Cadastros Mestres;Identidade corporativa entre sistemas;/connect/identidades;Consultar abas da tela;Empresa origem;origin_company_id;uuid FK;C;Empresas;Escopo obrigatório quando externo separar empresas
+MDM-001;Cadastros Mestres;Identidade corporativa entre sistemas;/connect/identidades;Consultar abas da tela;ID da organização externa;external_tenant_id;varchar(200);C;Conector;Evita colisões entre duas organizações/instâncias
+MDM-001;Cadastros Mestres;Identidade corporativa entre sistemas;/connect/identidades;Consultar abas da tela;Estado do vínculo;link_status;enum;A;Reconciliação;Pendente/confirmado/suspeito/bloqueado
+MDM-001;Cadastros Mestres;Identidade corporativa entre sistemas;/connect/identidades;Consultar abas da tela;Critério de associação;match_rule_id;uuid FK;C;Motor MDM;Nome similar não confirma identidade sem revisão
+MDM-001;Cadastros Mestres;Identidade corporativa entre sistemas;/connect/identidades;Consultar abas da tela;Confiança da associação;match_confidence;decimal(5,4);A;Motor MDM;É sinal de revisão, não permissão de fusão automática
+MDM-001;Cadastros Mestres;Identidade corporativa entre sistemas;/connect/identidades;Consultar abas da tela;Revisado por;verified_by;uuid FK;A;Auditoria;Obrigatório para fusão sensível manual
+MDM-001;Cadastros Mestres;Identidade corporativa entre sistemas;/connect/identidades;Consultar abas da tela;Último hash conhecido;last_source_hash;char(64);A;Sincronização;Identifica alteração de origem sem atualizar cegamente
+MDM-002;Cadastros Mestres;Produto, variantes e configurações;/core/cadastros/produtos;Consultar abas da tela;SKU interno;sku;varchar(80);O;Produto IJP;Único por escopo definido, código externo em tabela separada
+MDM-002;Cadastros Mestres;Produto, variantes e configurações;/core/cadastros/produtos;Consultar abas da tela;Marca;brand_id;uuid FK;O;Marca;Versionar políticas comerciais por marca
+MDM-002;Cadastros Mestres;Produto, variantes e configurações;/core/cadastros/produtos;Consultar abas da tela;Nome de venda;display_name;varchar(255);O;Produto;Preservar texto de proposta como snapshot
+MDM-002;Cadastros Mestres;Produto, variantes e configurações;/core/cadastros/produtos;Consultar abas da tela;Categoria de atendimento;fulfillment_type;enum;O;Catálogo;Estoque/encomenda/fabricação/serviço/mostruário
+MDM-002;Cadastros Mestres;Produto, variantes e configurações;/core/cadastros/produtos;Consultar abas da tela;Unidade de venda;sales_uom_id;uuid FK;O;Unidades;Conversão exata, com regra de arredondamento
+MDM-002;Cadastros Mestres;Produto, variantes e configurações;/core/cadastros/produtos;Consultar abas da tela;Unidade logística;stock_uom_id;uuid FK;C;Estoque;Obrigatória para produto estocável
+MDM-002;Cadastros Mestres;Produto, variantes e configurações;/core/cadastros/produtos;Consultar abas da tela;GTIN;gtin;varchar(20);P;Fornecedor;"Validar estrutura quando informado; pode haver produto sem GTIN"
+MDM-002;Cadastros Mestres;Produto, variantes e configurações;/core/cadastros/produtos;Consultar abas da tela;NCM;ncm;varchar(8);C;Fiscal;"Obrigatório quando aplicável; classificação aprovada pelo setor fiscal"
+MDM-002;Cadastros Mestres;Produto, variantes e configurações;/core/cadastros/produtos;Consultar abas da tela;CEST;cest;varchar(7);C;Fiscal;Exigir apenas em operações aplicáveis
+MDM-002;Cadastros Mestres;Produto, variantes e configurações;/core/cadastros/produtos;Consultar abas da tela;Coleção;collection;varchar(120);P;Marca;Indexável por busca
+MDM-002;Cadastros Mestres;Produto, variantes e configurações;/core/cadastros/produtos;Consultar abas da tela;Acabamento;finish;varchar(150);C;Variante;Obrigatório em produtos configuráveis
+MDM-002;Cadastros Mestres;Produto, variantes e configurações;/core/cadastros/produtos;Consultar abas da tela;Dimensões;dimensions_json;jsonb;C;Variante;Unidades físicas explícitas e limites de fábrica
+MDM-002;Cadastros Mestres;Produto, variantes e configurações;/core/cadastros/produtos;Consultar abas da tela;Lote/tonalidade rastreável;lot_traceable;boolean;A;Política de categoria;Para revestimentos e similares quando necessário
+MDM-002;Cadastros Mestres;Produto, variantes e configurações;/core/cadastros/produtos;Consultar abas da tela;Peso e cubagem;weight_volume;jsonb;C;Logística;Validar unidades e usos para frete/contêiner
+MDM-002;Cadastros Mestres;Produto, variantes e configurações;/core/cadastros/produtos;Consultar abas da tela;Fotos e fichas;asset_refs;UUIDs;P;Gestão documental;Versões e autoria dos anexos
+MDM-002;Cadastros Mestres;Produto, variantes e configurações;/core/cadastros/produtos;Consultar abas da tela;Custo referência;reference_cost;numeric(18,4);C;Compras/Controladoria;"Não revelar ao vendedor sem permissão; vigência"
+COM-001;Comercial;Dossiê corporativo da obra;/comercial/dossies/{id};Consultar abas da tela;Número do dossiê;dossier_number;varchar(30);A;Sequência;"Único no grupo; não substitui numerações por CNPJ"
+COM-001;Comercial;Dossiê corporativo da obra;/comercial/dossies/{id};Consultar abas da tela;Cliente responsável;customer_id;uuid FK;O;MDM;Pode ser diferente do responsável financeiro
+COM-001;Comercial;Dossiê corporativo da obra;/comercial/dossies/{id};Consultar abas da tela;Nome da obra;project_name;varchar(200);O;Comercial;Identificação humana
+COM-001;Comercial;Dossiê corporativo da obra;/comercial/dossies/{id};Consultar abas da tela;Tipo de obra;project_type;enum;O;Comercial;Residencial/corporativo/reforma/outros
+COM-001;Comercial;Dossiê corporativo da obra;/comercial/dossies/{id};Consultar abas da tela;Endereço da obra;project_address_id;uuid FK;C;Cadastro endereços;Obrigatório quando execução física ocorrer em obra
+COM-001;Comercial;Dossiê corporativo da obra;/comercial/dossies/{id};Consultar abas da tela;Arquiteto;architect_id;uuid FK;P;Parceiros;Respeitar privacidade e critérios comerciais
+COM-001;Comercial;Dossiê corporativo da obra;/comercial/dossies/{id};Consultar abas da tela;Responsável comercial;owner_user_id;uuid FK;O;IAM;Acesso por carteira e filial
+COM-001;Comercial;Dossiê corporativo da obra;/comercial/dossies/{id};Consultar abas da tela;Ambientes;rooms;grade 1:N;C;Projeto;Cada ambiente tem identificador e versão
+COM-001;Comercial;Dossiê corporativo da obra;/comercial/dossies/{id};Consultar abas da tela;Marcas participantes;brand_links;grade N:M;A;Formalizações;Não misturar obrigações jurídicas
+COM-001;Comercial;Dossiê corporativo da obra;/comercial/dossies/{id};Consultar abas da tela;Empresas vendedoras;seller_company_links;grade N:M;A;Formalizações;Cada contrato/pedido mantém próprio CNPJ
+COM-001;Comercial;Dossiê corporativo da obra;/comercial/dossies/{id};Consultar abas da tela;Data alvo de obra;project_target_date;date;P;Cliente/projeto;Não equivale a data contratualmente prometida
+COM-001;Comercial;Dossiê corporativo da obra;/comercial/dossies/{id};Consultar abas da tela;Projeto BIM/desenho;technical_files;UUIDs;P;Gestão documental;Versões e permissões
+COM-001;Comercial;Dossiê corporativo da obra;/comercial/dossies/{id};Consultar abas da tela;Status agregado;project_health;enum;A;Inteligência;Derivado de compromissos, não substitui estados setoriais
+COM-002;Comercial;Formalização de Venda — cabeçalho;/comercial/formalizacoes/{id};Consultar abas da tela;Número de formalização;formalization_number;varchar(40);A;Sequência;Não reutilizar
+COM-002;Comercial;Formalização de Venda — cabeçalho;/comercial/formalizacoes/{id};Consultar abas da tela;Empresa vendedora;seller_company_id;uuid FK;O;Organização;"Obrigatório para confirmação; uma empresa por formalização contratual"
+COM-002;Comercial;Formalização de Venda — cabeçalho;/comercial/formalizacoes/{id};Consultar abas da tela;Filial vendedora;seller_branch_id;uuid FK;O;Organização;Válida e ativa
+COM-002;Comercial;Formalização de Venda — cabeçalho;/comercial/formalizacoes/{id};Consultar abas da tela;Dossiê da obra;dossier_id;uuid FK;C;Projetos;Obrigatório quando venda por obra
+COM-002;Comercial;Formalização de Venda — cabeçalho;/comercial/formalizacoes/{id};Consultar abas da tela;Cliente contratante;contracting_customer_id;uuid FK;O;MDM;Comparar com cliente origem e evidência
+COM-002;Comercial;Formalização de Venda — cabeçalho;/comercial/formalizacoes/{id};Consultar abas da tela;Responsável pagador;payer_customer_id;uuid FK;C;Cadastro;Exige autorização e regras contratuais quando diferente
+COM-002;Comercial;Formalização de Venda — cabeçalho;/comercial/formalizacoes/{id};Consultar abas da tela;Oportunidade externa;external_opportunity_ref;string;P;Salesforce;Mantém ID e organização origem
+COM-002;Comercial;Formalização de Venda — cabeçalho;/comercial/formalizacoes/{id};Consultar abas da tela;Orçamento/versão;source_quote_version_id;uuid FK;C;Orçamentos;Preservar snapshot aprovado
+COM-002;Comercial;Formalização de Venda — cabeçalho;/comercial/formalizacoes/{id};Consultar abas da tela;Vendedor;salesperson_id;uuid FK;O;Comercial;Controle de carteira
+COM-002;Comercial;Formalização de Venda — cabeçalho;/comercial/formalizacoes/{id};Consultar abas da tela;Tipo de venda;sales_scenario;enum;O;Política comercial;Pronta entrega/encomenda/projeto/serviço/mista
+COM-002;Comercial;Formalização de Venda — cabeçalho;/comercial/formalizacoes/{id};Consultar abas da tela;Moeda;currency;char(3);O;Financeiro;Registrar taxa de conversão se aplicável
+COM-002;Comercial;Formalização de Venda — cabeçalho;/comercial/formalizacoes/{id};Consultar abas da tela;Valor total;total_amount;decimal(18,2);A;Itens;Somar itens/encargos/descontos com arredondamentos
+COM-002;Comercial;Formalização de Venda — cabeçalho;/comercial/formalizacoes/{id};Consultar abas da tela;Margem aprovada;margin_snapshot;jsonb;C;Motor preço;Visível apenas perfis autorizados
+COM-002;Comercial;Formalização de Venda — cabeçalho;/comercial/formalizacoes/{id};Consultar abas da tela;Versão atual;current_version_id;uuid FK;A;Versionamento;Imutável após submissão
+COM-002;Comercial;Formalização de Venda — cabeçalho;/comercial/formalizacoes/{id};Consultar abas da tela;Estado comercial;commercial_status;enum;A;Workflow;Não misturar com execução/recebimento
+COM-002;Comercial;Formalização de Venda — cabeçalho;/comercial/formalizacoes/{id};Consultar abas da tela;Estado assinatura;signature_status;enum;A;Contrato;Dimensão independente
+COM-002;Comercial;Formalização de Venda — cabeçalho;/comercial/formalizacoes/{id};Consultar abas da tela;Estado financeiro;financial_status;enum;A;Financeiro;Dimensão independente
+COM-002;Comercial;Formalização de Venda — cabeçalho;/comercial/formalizacoes/{id};Consultar abas da tela;Estado execução;fulfillment_status;enum;A;Operações;Dimensão independente
+COM-002;Comercial;Formalização de Venda — cabeçalho;/comercial/formalizacoes/{id};Consultar abas da tela;Premissas de prazo;delivery_promise_id;uuid FK;C;Motor de promessa;Obrigatório antes de prometer data firme
+COM-002;Comercial;Formalização de Venda — cabeçalho;/comercial/formalizacoes/{id};Consultar abas da tela;Política aplicada;policy_version_id;uuid FK;A;Regras;Versionar
+COM-002;Comercial;Formalização de Venda — cabeçalho;/comercial/formalizacoes/{id};Consultar abas da tela;Hash do snapshot;approved_snapshot_hash;char(64);A;Integridade;Detectar alteração de condições após aprovação
+COM-003;Comercial;Item de Formalização, medidas e ambientes;/comercial/formalizacoes/{id}/itens/{itemId};Consultar abas da tela;Identificador item;item_id;uuid;A;Formalização;Imutável
+COM-003;Comercial;Item de Formalização, medidas e ambientes;/comercial/formalizacoes/{id}/itens/{itemId};Consultar abas da tela;Produto/serviço;product_id;uuid FK;C;Catálogo;Alternativa: descrição livre controlada
+COM-003;Comercial;Item de Formalização, medidas e ambientes;/comercial/formalizacoes/{id}/itens/{itemId};Consultar abas da tela;Descrição contratada;contract_description;text;O;Snapshot do orçamento;Não substituir pelo cadastro após aprovação
+COM-003;Comercial;Item de Formalização, medidas e ambientes;/comercial/formalizacoes/{id}/itens/{itemId};Consultar abas da tela;Ambiente;room_id;uuid FK;C;Dossiê;Obrigatório para item por ambiente
+COM-003;Comercial;Item de Formalização, medidas e ambientes;/comercial/formalizacoes/{id}/itens/{itemId};Consultar abas da tela;Variante/configuração;configuration_snapshot;jsonb;C;Catálogo;Material, cor, dimensão, acionamento etc.
+COM-003;Comercial;Item de Formalização, medidas e ambientes;/comercial/formalizacoes/{id}/itens/{itemId};Consultar abas da tela;Quantidade comercial;quantity;decimal(18,6);O;Orçamento;"Positiva; precisão por categoria"
+COM-003;Comercial;Item de Formalização, medidas e ambientes;/comercial/formalizacoes/{id}/itens/{itemId};Consultar abas da tela;Unidade comercial;uom_id;uuid FK;O;Cadastro unidades;Conversão explícita
+COM-003;Comercial;Item de Formalização, medidas e ambientes;/comercial/formalizacoes/{id}/itens/{itemId};Consultar abas da tela;Caixas por pedido;package_count;integer;C;Conversor de unidades;Arredondamento aprovado
+COM-003;Comercial;Item de Formalização, medidas e ambientes;/comercial/formalizacoes/{id}/itens/{itemId};Consultar abas da tela;Lote e tonalidade;lot_tone;varchar(100);C;Estoque/fornecedor;Compatibilidade exigida em atendimento
+COM-003;Comercial;Item de Formalização, medidas e ambientes;/comercial/formalizacoes/{id}/itens/{itemId};Consultar abas da tela;Tabela de preços;price_list_version_id;uuid FK;C;Comercial;Vigência e escopo
+COM-003;Comercial;Item de Formalização, medidas e ambientes;/comercial/formalizacoes/{id}/itens/{itemId};Consultar abas da tela;Preço unitário;unit_price;decimal(18,4);O;Motor preço;Política e permissão para alterar
+COM-003;Comercial;Item de Formalização, medidas e ambientes;/comercial/formalizacoes/{id}/itens/{itemId};Consultar abas da tela;Desconto aplicado;discount_amount;decimal(18,2);P;Comercial;Gatilho de alçada
+COM-003;Comercial;Item de Formalização, medidas e ambientes;/comercial/formalizacoes/{id}/itens/{itemId};Consultar abas da tela;Custo estimado;expected_cost;decimal(18,4);A;Compras;"Snapshot de premissas; acesso restrito"
+COM-003;Comercial;Item de Formalização, medidas e ambientes;/comercial/formalizacoes/{id}/itens/{itemId};Consultar abas da tela;Imposto estimado;estimated_tax;decimal(18,2);A;Motor fiscal;Simulação não é documento fiscal
+COM-003;Comercial;Item de Formalização, medidas e ambientes;/comercial/formalizacoes/{id}/itens/{itemId};Consultar abas da tela;Modo atendimento;fulfillment_strategy;enum;O;Operação;Estoque/fábrica/compra/transferência/serviço
+COM-003;Comercial;Item de Formalização, medidas e ambientes;/comercial/formalizacoes/{id}/itens/{itemId};Consultar abas da tela;Reserva vinculada;reservation_id;uuid FK;A;Estoque;Somente após liberação
+COM-003;Comercial;Item de Formalização, medidas e ambientes;/comercial/formalizacoes/{id}/itens/{itemId};Consultar abas da tela;Fornecedor/fábrica;supplier_id;uuid FK;C;Compras;Não usar fornecedor sugerido sem homologação
+COM-003;Comercial;Item de Formalização, medidas e ambientes;/comercial/formalizacoes/{id}/itens/{itemId};Consultar abas da tela;Data solicitada cliente;requested_date;date;P;Cliente;Distinguir da prometida
+COM-003;Comercial;Item de Formalização, medidas e ambientes;/comercial/formalizacoes/{id}/itens/{itemId};Consultar abas da tela;Data prometida;promised_date;date;C;Motor de promessa;Versionada, condicionada à aprovação
+COM-003;Comercial;Item de Formalização, medidas e ambientes;/comercial/formalizacoes/{id}/itens/{itemId};Consultar abas da tela;Faturado entregue recebido;execution_totals;jsonb;A;Operação;Totais separados por quantidade e status
+COM-004;Comercial;Aprovação comercial e matriz de alçadas;/workflow/aprovacoes/{id};Consultar abas da tela;Tarefa de aprovação;approval_task_id;uuid;A;Workflow;Único por etapa e versão
+COM-004;Comercial;Aprovação comercial e matriz de alçadas;/workflow/aprovacoes/{id};Consultar abas da tela;Entidade e ID;subject_ref;jsonb;O;Documento;Formalização, compra, crédito, aditivo
+COM-004;Comercial;Aprovação comercial e matriz de alçadas;/workflow/aprovacoes/{id};Consultar abas da tela;Versão submetida;document_version_id;uuid;O;Versionamento;Não aprovar documento mutável
+COM-004;Comercial;Aprovação comercial e matriz de alçadas;/workflow/aprovacoes/{id};Consultar abas da tela;Tipo da decisão;decision_type;enum;O;Regras;Margem/desconto/crédito/jurídico/fiscal
+COM-004;Comercial;Aprovação comercial e matriz de alçadas;/workflow/aprovacoes/{id};Consultar abas da tela;Alçada aplicada;authority_rule_id;uuid FK;A;DMN;Versão e critérios usados
+COM-004;Comercial;Aprovação comercial e matriz de alçadas;/workflow/aprovacoes/{id};Consultar abas da tela;Aprovador elegível;assignee_id;uuid FK;O;IAM;Revalidar autorização no backend
+COM-004;Comercial;Aprovação comercial e matriz de alçadas;/workflow/aprovacoes/{id};Consultar abas da tela;Substituto;delegate_id;uuid FK;C;IAM;Delegação temporária auditada
+COM-004;Comercial;Aprovação comercial e matriz de alçadas;/workflow/aprovacoes/{id};Consultar abas da tela;Prazo da tarefa;due_at;timestamp tz;C;SLA;Escalonamento e feriados
+COM-004;Comercial;Aprovação comercial e matriz de alçadas;/workflow/aprovacoes/{id};Consultar abas da tela;Decisão;decision;enum;C;Aprovador;Aprovar/devolver/rejeitar
+COM-004;Comercial;Aprovação comercial e matriz de alçadas;/workflow/aprovacoes/{id};Consultar abas da tela;Justificativa;reason;text;C;Aprovador;Obrigatória em devolução/rejeição/exceção
+COM-004;Comercial;Aprovação comercial e matriz de alçadas;/workflow/aprovacoes/{id};Consultar abas da tela;Snapshot resumo;evidence_snapshot;jsonb;A;Documento;Valores/condições comparados
+COM-004;Comercial;Aprovação comercial e matriz de alçadas;/workflow/aprovacoes/{id};Consultar abas da tela;Decidido em;decided_at;timestamp tz;A;Servidor;Integridade e auditoria
+INT-001;IJP Intelligence;Registro de Compromissos;/intelligence/compromissos/{id};Consultar abas da tela;ID do compromisso;commitment_id;uuid;A;Intelligence;Imutável
+INT-001;IJP Intelligence;Registro de Compromissos;/intelligence/compromissos/{id};Consultar abas da tela;Dossiê/instância;business_case_id;uuid FK;O;Dossiês;Link corporativo
+INT-001;IJP Intelligence;Registro de Compromissos;/intelligence/compromissos/{id};Consultar abas da tela;Formalização/item;source_ref;jsonb;O;Comercial;Referência tipada e versão
+INT-001;IJP Intelligence;Registro de Compromissos;/intelligence/compromissos/{id};Consultar abas da tela;Tipo de compromisso;commitment_type;enum;O;Políticas;Entrega/pagamento/revisão/aprovação/instalação
+INT-001;IJP Intelligence;Registro de Compromissos;/intelligence/compromissos/{id};Consultar abas da tela;Descrição verificável;description;text;O;Operação;Texto objetivo, sem promessas vagas
+INT-001;IJP Intelligence;Registro de Compromissos;/intelligence/compromissos/{id};Consultar abas da tela;Responsável setorial;owner_department_id;uuid FK;O;Organização;Uma área accountable
+INT-001;IJP Intelligence;Registro de Compromissos;/intelligence/compromissos/{id};Consultar abas da tela;Executor;assignee_id;uuid FK;C;IAM;Pode variar com etapa
+INT-001;IJP Intelligence;Registro de Compromissos;/intelligence/compromissos/{id};Consultar abas da tela;Prazo original;baseline_due_at;timestamp tz;C;Contrato/plano;"Imutável após baselining; alterar por versão"
+INT-001;IJP Intelligence;Registro de Compromissos;/intelligence/compromissos/{id};Consultar abas da tela;Prazo vigente;current_due_at;timestamp tz;C;Replanejamento;Registrar justificativa e evidência
+INT-001;IJP Intelligence;Registro de Compromissos;/intelligence/compromissos/{id};Consultar abas da tela;Condição de cumprimento;completion_rule_id;uuid FK;O;Motor de regras;Ex.: proof_of_delivery validado
+INT-001;IJP Intelligence;Registro de Compromissos;/intelligence/compromissos/{id};Consultar abas da tela;Status;status;enum;A;Processo;Planejado/pendente/bloqueado/em execução/concluído/cancelado
+INT-001;IJP Intelligence;Registro de Compromissos;/intelligence/compromissos/{id};Consultar abas da tela;Grau de criticidade;risk_severity;enum;A;Radar;Não equivale a cálculo jurídico de multa
+INT-001;IJP Intelligence;Registro de Compromissos;/intelligence/compromissos/{id};Consultar abas da tela;Identificador de evidência;evidence_ref;uuid FK;C;Documentos;Exigido em conclusão conforme tipo
+INT-001;IJP Intelligence;Registro de Compromissos;/intelligence/compromissos/{id};Consultar abas da tela;Versão;row_version;bigint;A;Concurrency;Evitar sobrescrita concorrente
+INT-002;IJP Intelligence;Editor de Dependências entre Obrigações;/intelligence/dependencias;Consultar abas da tela;Origem;predecessor_id;uuid FK;O;Compromissos;Compromisso predecessor ativo
+INT-002;IJP Intelligence;Editor de Dependências entre Obrigações;/intelligence/dependencias;Consultar abas da tela;Destino;successor_id;uuid FK;O;Compromissos;Compromisso sucessor
+INT-002;IJP Intelligence;Editor de Dependências entre Obrigações;/intelligence/dependencias;Consultar abas da tela;Tipo ligação;dependency_type;enum;O;Motor de grafo;FS/SS/FF/condicional para modelo operacional
+INT-002;IJP Intelligence;Editor de Dependências entre Obrigações;/intelligence/dependencias;Consultar abas da tela;Atraso/espera;lag_minutes;integer;P;Planejamento;Minutos não negativos ou sinal conforme política
+INT-002;IJP Intelligence;Editor de Dependências entre Obrigações;/intelligence/dependencias;Consultar abas da tela;Condição lógica;condition_rule_id;uuid FK;C;Motor de regras;Condição aprovada e versionada
+INT-002;IJP Intelligence;Editor de Dependências entre Obrigações;/intelligence/dependencias;Consultar abas da tela;Obrigatoriedade;is_blocking;boolean;O;Política;Define bloqueio real, não mero aviso
+INT-002;IJP Intelligence;Editor de Dependências entre Obrigações;/intelligence/dependencias;Consultar abas da tela;Escopo por item;line_scope_ref;jsonb;C;Formalizações;Evitar bloquear a venda inteira por item isolado
+INT-002;IJP Intelligence;Editor de Dependências entre Obrigações;/intelligence/dependencias;Consultar abas da tela;Versão do grafo;graph_version;integer;A;Servidor;Snapshot imutável para simulações
+INT-002;IJP Intelligence;Editor de Dependências entre Obrigações;/intelligence/dependencias;Consultar abas da tela;Estado de validação;validation_state;enum;A;Validador;Ciclos proibidos em dependências bloqueantes
+INT-002;IJP Intelligence;Editor de Dependências entre Obrigações;/intelligence/dependencias;Consultar abas da tela;Autor;created_by;uuid FK;A;IAM;Auditoria
+INT-003;IJP Intelligence;Simulador de Impactos;/intelligence/simulacoes/{id};Consultar abas da tela;ID simulação;simulation_id;uuid;A;Intelligence;Único
+INT-003;IJP Intelligence;Simulador de Impactos;/intelligence/simulacoes/{id};Consultar abas da tela;Caso de negócio;business_case_id;uuid FK;O;Dossiês;Escopo do cenário
+INT-003;IJP Intelligence;Simulador de Impactos;/intelligence/simulacoes/{id};Consultar abas da tela;Versão base;baseline_version_id;uuid;O;Versionamento;Snapshot inicial
+INT-003;IJP Intelligence;Simulador de Impactos;/intelligence/simulacoes/{id};Consultar abas da tela;Tipo mudança;change_type;enum;O;Operador;Produto/prazo/fornecedor/preço/pagamento
+INT-003;IJP Intelligence;Simulador de Impactos;/intelligence/simulacoes/{id};Consultar abas da tela;Alterações propostas;proposed_changes;jsonb;O;Usuário;Validação estrita de schema e permissões
+INT-003;IJP Intelligence;Simulador de Impactos;/intelligence/simulacoes/{id};Consultar abas da tela;Premissas;assumptions;jsonb;O;Simulador;Fonte/validade/confiança
+INT-003;IJP Intelligence;Simulador de Impactos;/intelligence/simulacoes/{id};Consultar abas da tela;Resultados comparativos;forecast_diff;jsonb;A;Modelos determinísticos;Valor, margem, caixa, estoque, prazo, jurídico
+INT-003;IJP Intelligence;Simulador de Impactos;/intelligence/simulacoes/{id};Consultar abas da tela;Documentos atingidos;affected_documents;refs[];A;Grafo;Incluir setor e causa
+INT-003;IJP Intelligence;Simulador de Impactos;/intelligence/simulacoes/{id};Consultar abas da tela;Restrições bloqueantes;blocking_constraints;jsonb;A;Regras;Versão da regra e mensagem
+INT-003;IJP Intelligence;Simulador de Impactos;/intelligence/simulacoes/{id};Consultar abas da tela;Confiança dos dados;data_quality;enum;A;Conectores;Separar desconhecido de certeza
+INT-003;IJP Intelligence;Simulador de Impactos;/intelligence/simulacoes/{id};Consultar abas da tela;Resultado revisado;review_status;enum;A;Workflow;Simular não faz commit
+INT-003;IJP Intelligence;Simulador de Impactos;/intelligence/simulacoes/{id};Consultar abas da tela;Solicitação de alteração;change_request_id;uuid FK;A;Workflow;Criada somente após ação explícita
+INT-004;IJP Intelligence;Motor de Promessas ATP/CTP;/intelligence/promessas/{id};Consultar abas da tela;Linha de venda;sales_item_id;uuid FK;O;Comercial;Por item, não data média da obra
+INT-004;IJP Intelligence;Motor de Promessas ATP/CTP;/intelligence/promessas/{id};Consultar abas da tela;Quantidade a prometer;promise_quantity;decimal(18,6);O;Venda;Considerar estoque/reservas e unidade
+INT-004;IJP Intelligence;Motor de Promessas ATP/CTP;/intelligence/promessas/{id};Consultar abas da tela;Local de entrega;ship_to_id;uuid FK;C;Cliente;Distância e janela relevantes
+INT-004;IJP Intelligence;Motor de Promessas ATP/CTP;/intelligence/promessas/{id};Consultar abas da tela;Estoque elegível;eligible_on_hand;decimal(18,6);A;WMS;Excluir bloqueados, avariados e outras reservas
+INT-004;IJP Intelligence;Motor de Promessas ATP/CTP;/intelligence/promessas/{id};Consultar abas da tela;Reservas anteriores;committed_qty;decimal(18,6);A;WMS;Evitar overpromise
+INT-004;IJP Intelligence;Motor de Promessas ATP/CTP;/intelligence/promessas/{id};Consultar abas da tela;Recebimentos confirmados;confirmed_supply;jsonb;A;Compras;Distinguir promessa fornecedor de previsão estatística
+INT-004;IJP Intelligence;Motor de Promessas ATP/CTP;/intelligence/promessas/{id};Consultar abas da tela;Capacidade instalação;installation_capacity;jsonb;C;Serviços;Turnos/equipes para venda com instalação
+INT-004;IJP Intelligence;Motor de Promessas ATP/CTP;/intelligence/promessas/{id};Consultar abas da tela;Prazo transporte;transit_lead_time;interval;C;Logística;Faixa estimada por rota
+INT-004;IJP Intelligence;Motor de Promessas ATP/CTP;/intelligence/promessas/{id};Consultar abas da tela;Calendário local;business_calendar_id;uuid FK;O;Configuração;Feriados/localidade e exceções
+INT-004;IJP Intelligence;Motor de Promessas ATP/CTP;/intelligence/promessas/{id};Consultar abas da tela;Data estimada;estimated_date;date;A;Motor;Calculada e explicável
+INT-004;IJP Intelligence;Motor de Promessas ATP/CTP;/intelligence/promessas/{id};Consultar abas da tela;Faixa de incerteza;date_range;jsonb;A;Modelo;Evitar prazo fictício preciso
+INT-004;IJP Intelligence;Motor de Promessas ATP/CTP;/intelligence/promessas/{id};Consultar abas da tela;Data prometida aprovada;committed_date;date;C;Comercial;Precisa de aceite/regra e versionamento
+INT-004;IJP Intelligence;Motor de Promessas ATP/CTP;/intelligence/promessas/{id};Consultar abas da tela;Plano alternativo;alternative_routes;jsonb;P;Simulação;Custo/prazo e viabilidade
+INT-004;IJP Intelligence;Motor de Promessas ATP/CTP;/intelligence/promessas/{id};Consultar abas da tela;Última atualização de origem;freshness_at;timestamp tz;A;Connect;Prazo obsoleto não pode ser apresentado como firme
+COM-005;Comercial;Configurador Técnico Multimarcas;/comercial/configurador/{id};Consultar abas da tela;Família de produto;product_family_id;uuid FK;O;MDM;Módulo/revestimento/persiana/mobiliário
+COM-005;Comercial;Configurador Técnico Multimarcas;/comercial/configurador/{id};Consultar abas da tela;Versão do configurador;config_rule_version_id;uuid FK;A;Regras;Configuração validada pela marca
+COM-005;Comercial;Configurador Técnico Multimarcas;/comercial/configurador/{id};Consultar abas da tela;Modelo base;base_product_id;uuid FK;O;Catálogo;Ativo e elegível
+COM-005;Comercial;Configurador Técnico Multimarcas;/comercial/configurador/{id};Consultar abas da tela;Dimensões;measurements;jsonb;C;Projeto;Unidade, limites, tolerâncias e fonte da medição
+COM-005;Comercial;Configurador Técnico Multimarcas;/comercial/configurador/{id};Consultar abas da tela;Coleção;collection_id;uuid FK;C;Marca;Compatibilidade entre coleção e modelo
+COM-005;Comercial;Configurador Técnico Multimarcas;/comercial/configurador/{id};Consultar abas da tela;Acabamento;finish_id;uuid FK;C;Marca;Regra de compatibilidade
+COM-005;Comercial;Configurador Técnico Multimarcas;/comercial/configurador/{id};Consultar abas da tela;Acessórios;accessory_lines;grade 1:N;P;Catálogo;Valida dependências obrigatórias
+COM-005;Comercial;Configurador Técnico Multimarcas;/comercial/configurador/{id};Consultar abas da tela;Motor de acionamento;drive_type;enum;C;Fornecedor;Aplicável a persianas/cortinas motorizadas
+COM-005;Comercial;Configurador Técnico Multimarcas;/comercial/configurador/{id};Consultar abas da tela;Quantidade técnica;technical_quantity;decimal(18,6);A;Conversões;Documentar cálculo, desperdício e arredondamento
+COM-005;Comercial;Configurador Técnico Multimarcas;/comercial/configurador/{id};Consultar abas da tela;Preço configurado;configured_price;decimal(18,2);A;Precificação;Não permitir override oculto
+COM-005;Comercial;Configurador Técnico Multimarcas;/comercial/configurador/{id};Consultar abas da tela;Custo configurado;configured_cost;decimal(18,2);A;Compras;Acesso restrito
+COM-005;Comercial;Configurador Técnico Multimarcas;/comercial/configurador/{id};Consultar abas da tela;Compatibilidade;validation_result;jsonb;A;Regras;Erros por opção, com solução sugerida
+COM-005;Comercial;Configurador Técnico Multimarcas;/comercial/configurador/{id};Consultar abas da tela;Snapshot assinado;configuration_hash;char(64);A;Documento;Preservar configuração contratada
+PUR-001;Compras;Solicitação e cotação vinculadas à venda;/compras/necessidades/{id};Consultar abas da tela;Necessidade;demand_id;uuid;A;Compras;Gerada do saldo ou requisição humana
+PUR-001;Compras;Solicitação e cotação vinculadas à venda;/compras/necessidades/{id};Consultar abas da tela;Formalização/item origem;sales_item_ref;jsonb;C;Comercial;Rastreabilidade da quantidade por cliente
+PUR-001;Compras;Solicitação e cotação vinculadas à venda;/compras/necessidades/{id};Consultar abas da tela;Tipo origem;demand_source_type;enum;O;Operações;Venda/interno/reposição/contrato
+PUR-001;Compras;Solicitação e cotação vinculadas à venda;/compras/necessidades/{id};Consultar abas da tela;Empresa compradora;buyer_company_id;uuid FK;O;Organização;CNPJ próprio, operação intercompany explícita
+PUR-001;Compras;Solicitação e cotação vinculadas à venda;/compras/necessidades/{id};Consultar abas da tela;Produto/especificação;requested_product;jsonb;O;Produto;Preservar snapshot de configuração
+PUR-001;Compras;Solicitação e cotação vinculadas à venda;/compras/necessidades/{id};Consultar abas da tela;Quantidade necessária;requested_qty;decimal(18,6);O;Demanda;Abater reserva/estoque elegível
+PUR-001;Compras;Solicitação e cotação vinculadas à venda;/compras/necessidades/{id};Consultar abas da tela;Unidade;uom_id;uuid FK;O;MDM;Conversão aplicável
+PUR-001;Compras;Solicitação e cotação vinculadas à venda;/compras/necessidades/{id};Consultar abas da tela;Data necessária;needed_on;date;O;Comercial/Operações;Distinguir de pedido ao fornecedor
+PUR-001;Compras;Solicitação e cotação vinculadas à venda;/compras/necessidades/{id};Consultar abas da tela;Centro de custo;cost_center_id;uuid FK;C;Controladoria;Obrigatório em compra indireta conforme política
+PUR-001;Compras;Solicitação e cotação vinculadas à venda;/compras/necessidades/{id};Consultar abas da tela;Fornecedores elegíveis;supplier_candidates;refs[];C;Homologação;Não enviar a fornecedor bloqueado
+PUR-001;Compras;Solicitação e cotação vinculadas à venda;/compras/necessidades/{id};Consultar abas da tela;Cotações;quotes;grade 1:N;C;RFQ;Preço/prazo/tributos/frete/documentos
+PUR-001;Compras;Solicitação e cotação vinculadas à venda;/compras/necessidades/{id};Consultar abas da tela;Custo total comparável;total_landed_cost;numeric(18,2);A;Compras;Critérios homogêneos e moedas
+PUR-001;Compras;Solicitação e cotação vinculadas à venda;/compras/necessidades/{id};Consultar abas da tela;Seleção recomendada;recommendation;jsonb;A;Comprador;IA não aprova fornecedor sozinha
+PUR-001;Compras;Solicitação e cotação vinculadas à venda;/compras/necessidades/{id};Consultar abas da tela;Decisão compra;selection_approval_id;uuid FK;C;Workflow;Alçadas aplicáveis
+WMS-001;Estoque;Reserva e disponibilidade real;/estoque/reservas/{id};Consultar abas da tela;Reserva;reservation_id;uuid;A;WMS;Única
+WMS-001;Estoque;Reserva e disponibilidade real;/estoque/reservas/{id};Consultar abas da tela;Empresa proprietária;owner_company_id;uuid FK;O;Organização;Não reservar estoque de outra empresa sem regra
+WMS-001;Estoque;Reserva e disponibilidade real;/estoque/reservas/{id};Consultar abas da tela;Depósito e endereço;warehouse_bin_id;uuid FK;O;WMS;Local ativo
+WMS-001;Estoque;Reserva e disponibilidade real;/estoque/reservas/{id};Consultar abas da tela;Produto/configuração;product_variant_id;uuid FK;O;MDM;Compatível com venda
+WMS-001;Estoque;Reserva e disponibilidade real;/estoque/reservas/{id};Consultar abas da tela;Lote/série;tracking_ref;jsonb;C;WMS;Obrigatório se rastreável
+WMS-001;Estoque;Reserva e disponibilidade real;/estoque/reservas/{id};Consultar abas da tela;Quantidade reservada;reserved_qty;decimal(18,6);O;WMS;Não maior que disponível elegível, com controle concorrente
+WMS-001;Estoque;Reserva e disponibilidade real;/estoque/reservas/{id};Consultar abas da tela;Unidade de estoque;stock_uom_id;uuid FK;O;Unidades;Converter com precisão definida
+WMS-001;Estoque;Reserva e disponibilidade real;/estoque/reservas/{id};Consultar abas da tela;Finalidade;reservation_reason;enum;O;Política;Venda/transferência/produção
+WMS-001;Estoque;Reserva e disponibilidade real;/estoque/reservas/{id};Consultar abas da tela;Documento origem;source_sales_item_id;uuid FK;O;Comercial;Vínculo por item
+WMS-001;Estoque;Reserva e disponibilidade real;/estoque/reservas/{id};Consultar abas da tela;Expira em;expires_at;timestamp tz;C;Política;Avisar antes de liberar
+WMS-001;Estoque;Reserva e disponibilidade real;/estoque/reservas/{id};Consultar abas da tela;Status;status;enum;A;WMS;Ativa/consumida/liberada/expirada
+WMS-001;Estoque;Reserva e disponibilidade real;/estoque/reservas/{id};Consultar abas da tela;Motivo liberação;release_reason;text;C;Auditoria;Obrigatório na liberação manual
+LOG-001;Logística;Entrega, montagem e prova de cumprimento;/logistica/entregas/{id};Consultar abas da tela;Entrega;delivery_id;uuid;A;Logística;Identificador independente da NF
+LOG-001;Logística;Entrega, montagem e prova de cumprimento;/logistica/entregas/{id};Consultar abas da tela;Obra/ambiente;project_room_id;uuid FK;C;Dossiê;Suportar entrega por ambiente
+LOG-001;Logística;Entrega, montagem e prova de cumprimento;/logistica/entregas/{id};Consultar abas da tela;Pedido/itens;order_item_allocations;grade N:M;O;Pedidos;Vários pedidos e entregas parciais
+LOG-001;Logística;Entrega, montagem e prova de cumprimento;/logistica/entregas/{id};Consultar abas da tela;Empresa transportadora;carrier_id;uuid FK;C;Logística;Obrigatório quando terceirizado
+LOG-001;Logística;Entrega, montagem e prova de cumprimento;/logistica/entregas/{id};Consultar abas da tela;Janela confirmada;delivery_window;tstzrange;C;Cliente/Logística;Pedir confirmação quando relevante
+LOG-001;Logística;Entrega, montagem e prova de cumprimento;/logistica/entregas/{id};Consultar abas da tela;Condições de acesso;site_constraints;jsonb;C;Obra;Andar, elevador, restrições de condomínio
+LOG-001;Logística;Entrega, montagem e prova de cumprimento;/logistica/entregas/{id};Consultar abas da tela;Volumes;packages;grade 1:N;C;WMS;Dimensões, peso e identificação
+LOG-001;Logística;Entrega, montagem e prova de cumprimento;/logistica/entregas/{id};Consultar abas da tela;Status de expedição;dispatch_status;enum;A;Estoque;Separado/conferido/expedido
+LOG-001;Logística;Entrega, montagem e prova de cumprimento;/logistica/entregas/{id};Consultar abas da tela;Status de entrega;delivery_status;enum;A;Logística;Agendada/em rota/entregue/parcial/ocorrência
+LOG-001;Logística;Entrega, montagem e prova de cumprimento;/logistica/entregas/{id};Consultar abas da tela;Comprovante;proof_of_delivery_id;uuid FK;C;Documento;Assinatura/foto com consentimento e contexto
+LOG-001;Logística;Entrega, montagem e prova de cumprimento;/logistica/entregas/{id};Consultar abas da tela;Ocorrência/avaria;incident_id;uuid FK;C;Qualidade;Abre tratativa por item
+LOG-001;Logística;Entrega, montagem e prova de cumprimento;/logistica/entregas/{id};Consultar abas da tela;Ordem de instalação;installation_order_id;uuid FK;C;Serviços;Se venda exigir montagem
+LOG-001;Logística;Entrega, montagem e prova de cumprimento;/logistica/entregas/{id};Consultar abas da tela;Aceite cliente;customer_acceptance;jsonb;C;Pós-venda;Distinguir aceite com ressalvas
+LOG-001;Logística;Entrega, montagem e prova de cumprimento;/logistica/entregas/{id};Consultar abas da tela;Custos reais;actual_delivery_cost;decimal(18,2);A;Financeiro;Reflete margem realizada
+FIN-001;Financeiro;Título financeiro e vínculo comercial;/financeiro/titulos/{id};Consultar abas da tela;Título;receivable_payable_id;uuid;A;Financeiro;Tipo pagar/receber
+FIN-001;Financeiro;Título financeiro e vínculo comercial;/financeiro/titulos/{id};Consultar abas da tela;Empresa/filial;company_id_branch_id;UUIDs FK;O;Organização;Segregação jurídica
+FIN-001;Financeiro;Título financeiro e vínculo comercial;/financeiro/titulos/{id};Consultar abas da tela;Parceiro;party_id;uuid FK;O;MDM;Cliente/fornecedor autorizado
+FIN-001;Financeiro;Título financeiro e vínculo comercial;/financeiro/titulos/{id};Consultar abas da tela;Tipo pagar/receber;direction;enum;O;Financeiro;Pagar ou receber
+FIN-001;Financeiro;Título financeiro e vínculo comercial;/financeiro/titulos/{id};Consultar abas da tela;Documento de origem;origin_document_ref;jsonb;C;Connect;Formalização, contrato, NF, Focco, RM
+FIN-001;Financeiro;Título financeiro e vínculo comercial;/financeiro/titulos/{id};Consultar abas da tela;ID externo oficial;external_financial_id;string;C;RM/Focco;Só um título oficial por origem/especificidade
+FIN-001;Financeiro;Título financeiro e vínculo comercial;/financeiro/titulos/{id};Consultar abas da tela;Valor nominal;face_amount;numeric(18,2);O;Documento;"Imutável após contabilização; ajustes formais"
+FIN-001;Financeiro;Título financeiro e vínculo comercial;/financeiro/titulos/{id};Consultar abas da tela;Vencimento;due_date;date;O;Condição;Reprogramação controlada
+FIN-001;Financeiro;Título financeiro e vínculo comercial;/financeiro/titulos/{id};Consultar abas da tela;Moeda;currency;char(3);O;Financeiro;Taxa aplicável quando distinta de BRL
+FIN-001;Financeiro;Título financeiro e vínculo comercial;/financeiro/titulos/{id};Consultar abas da tela;Natureza financeira;financial_category_id;uuid FK;C;Parametrização;Para classificação e relatórios
+FIN-001;Financeiro;Título financeiro e vínculo comercial;/financeiro/titulos/{id};Consultar abas da tela;Centro de custo;cost_center_allocations;grade 1:N;C;Controladoria;Rateio soma 100% quando exigido
+FIN-001;Financeiro;Título financeiro e vínculo comercial;/financeiro/titulos/{id};Consultar abas da tela;Retenções e encargos;adjustments;grade 1:N;C;Financeiro/Fiscal;Regra e vigência auditadas
+FIN-001;Financeiro;Título financeiro e vínculo comercial;/financeiro/titulos/{id};Consultar abas da tela;Saldo em aberto;open_balance;numeric(18,2);A;Ledger financeiro;Baixas/estornos/encargos conforme política
+FIN-001;Financeiro;Título financeiro e vínculo comercial;/financeiro/titulos/{id};Consultar abas da tela;Status financeiro;status;enum;A;Financeiro;Aberto/parcial/liquidado/cancelado etc.
+FIN-001;Financeiro;Título financeiro e vínculo comercial;/financeiro/titulos/{id};Consultar abas da tela;Bloqueio de pagamento;payment_hold;boolean;C;Workflow;Impede programação quando justificável
+FIN-001;Financeiro;Título financeiro e vínculo comercial;/financeiro/titulos/{id};Consultar abas da tela;Histórico de baixas;settlements;grade 1:N;A;Financeiro;Nunca apagar baixa original
+BNK-001;Bancário;Lote bancário e remessa;/financeiro/bancos/lotes/{id};Consultar abas da tela;Lote;payment_batch_id;uuid;A;Tesouraria;Imutável após envio, alterações por nova versão
+BNK-001;Bancário;Lote bancário e remessa;/financeiro/bancos/lotes/{id};Consultar abas da tela;Empresa pagadora;payer_company_id;uuid FK;O;Organização;Titularidade da conta
+BNK-001;Bancário;Lote bancário e remessa;/financeiro/bancos/lotes/{id};Consultar abas da tela;Conta origem;bank_account_id;uuid FK;O;Tesouraria;Com convênio ativo
+BNK-001;Bancário;Lote bancário e remessa;/financeiro/bancos/lotes/{id};Consultar abas da tela;Convênio/canal;bank_agreement_id;uuid FK;O;Bancos;Layout e versão contratados
+BNK-001;Bancário;Lote bancário e remessa;/financeiro/bancos/lotes/{id};Consultar abas da tela;Tipo lote;batch_type;enum;O;Pagamento;Pix/TED/boleto/etc conforme banco
+BNK-001;Bancário;Lote bancário e remessa;/financeiro/bancos/lotes/{id};Consultar abas da tela;Itens;payment_instructions;grade 1:N;O;Contas pagar;Parcela com saldo elegível e favorecido
+BNK-001;Bancário;Lote bancário e remessa;/financeiro/bancos/lotes/{id};Consultar abas da tela;Total calculado;total_amount;numeric(18,2);A;Servidor;Igual soma dos itens elegíveis
+BNK-001;Bancário;Lote bancário e remessa;/financeiro/bancos/lotes/{id};Consultar abas da tela;Hash arquivo/instrução;payload_hash;char(64);A;Connect;Auditável
+BNK-001;Bancário;Lote bancário e remessa;/financeiro/bancos/lotes/{id};Consultar abas da tela;Versão CNAB/API;layout_version;varchar(50);C;Bancos;Varia por contrato e data
+BNK-001;Bancário;Lote bancário e remessa;/financeiro/bancos/lotes/{id};Consultar abas da tela;Estado;status;enum;A;Bancário;Preparado/aprovação/enviado/aceito/liquidado/rejeitado
+BNK-001;Bancário;Lote bancário e remessa;/financeiro/bancos/lotes/{id};Consultar abas da tela;Autorizador final;authorized_by;uuid FK;C;IAM;Segregação e alçada
+BNK-001;Bancário;Lote bancário e remessa;/financeiro/bancos/lotes/{id};Consultar abas da tela;Identificador banco;bank_protocol;varchar(150);C;Banco;Somente quando retornado
+BNK-001;Bancário;Lote bancário e remessa;/financeiro/bancos/lotes/{id};Consultar abas da tela;Resultado por item;instruction_results;grade 1:N;A;Banco;Não supor sucesso do lote inteiro
+BNK-001;Bancário;Lote bancário e remessa;/financeiro/bancos/lotes/{id};Consultar abas da tela;Horário retorno;last_return_at;timestamptz;A;Conector;Timestamp original+normalizado
+BNK-001;Bancário;Lote bancário e remessa;/financeiro/bancos/lotes/{id};Consultar abas da tela;Conta favorecida snapshot;beneficiary_snapshot;jsonb;O;Cadastro;Congelar antes de assinar/remeter
+FIS-001;Fiscal;Recepção de documento fiscal e integração;/fiscal/entrada/{id};Consultar abas da tela;Documento;fiscal_document_id;uuid;A;Fiscal;Chave interna imutável
+FIS-001;Fiscal;Recepção de documento fiscal e integração;/fiscal/entrada/{id};Consultar abas da tela;Chave NF-e;access_key;varchar(44);C;XML;Validar formato e duplicidade por modelo/ambiente
+FIS-001;Fiscal;Recepção de documento fiscal e integração;/fiscal/entrada/{id};Consultar abas da tela;Empresa destinatária;recipient_company_id;uuid FK;O;Empresas;Conferir com XML
+FIS-001;Fiscal;Recepção de documento fiscal e integração;/fiscal/entrada/{id};Consultar abas da tela;Emitente;issuer_party_id;uuid FK;O;Fornecedor;Cadastro e documento
+FIS-001;Fiscal;Recepção de documento fiscal e integração;/fiscal/entrada/{id};Consultar abas da tela;XML versão;xml_version;varchar(20);C;DF-e;Schema homologado
+FIS-001;Fiscal;Recepção de documento fiscal e integração;/fiscal/entrada/{id};Consultar abas da tela;Hash XML original;xml_sha256;char(64);C;Documentos;Preservar original e protocolo
+FIS-001;Fiscal;Recepção de documento fiscal e integração;/fiscal/entrada/{id};Consultar abas da tela;Estado documento;document_status;enum;A;Fiscal;Recebido/verificado/rejeitado/escriturado etc.
+FIS-001;Fiscal;Recepção de documento fiscal e integração;/fiscal/entrada/{id};Consultar abas da tela;Itens fiscais;fiscal_lines;grade 1:N;O;XML;Quantidade, NCM, CFOP, unidade, tributos
+FIS-001;Fiscal;Recepção de documento fiscal e integração;/fiscal/entrada/{id};Consultar abas da tela;Natureza operação;operation_type;enum;O;Fiscal;Revenda/ativo/consumo/despesa/transferência etc
+FIS-001;Fiscal;Recepção de documento fiscal e integração;/fiscal/entrada/{id};Consultar abas da tela;Pedido vinculado;purchase_order_ref;uuid FK;P;Compras;Algumas despesas não exigem pedido
+FIS-001;Fiscal;Recepção de documento fiscal e integração;/fiscal/entrada/{id};Consultar abas da tela;Recebimento físico;warehouse_receipt_ref;uuid FK;C;Estoque;Obrigatório em ingresso físico relevante
+FIS-001;Fiscal;Recepção de documento fiscal e integração;/fiscal/entrada/{id};Consultar abas da tela;Regra tributária usada;tax_rule_version_id;uuid FK;A;Motor fiscal;Homologada
+FIS-001;Fiscal;Recepção de documento fiscal e integração;/fiscal/entrada/{id};Consultar abas da tela;Lançamento financeiro;financial_entry_ref;uuid FK;C;Financeiro;Gerar somente após validações e anti-duplicidade
+FIS-001;Fiscal;Recepção de documento fiscal e integração;/fiscal/entrada/{id};Consultar abas da tela;Status integração;integration_status;enum;A;Connect;Pendente/processando/concluído/falha/desconhecido
+FIS-001;Fiscal;Recepção de documento fiscal e integração;/fiscal/entrada/{id};Consultar abas da tela;Rejeições;validation_issues;grade 1:N;A;Fiscal;Motivo, severidade e tratamento
+FIS-002;Fiscal;Motor de regras fiscais versionadas;/fiscal/regras/{id};Consultar abas da tela;Código regra;rule_code;varchar(80);O;Motor fiscal;Único por versão e escopo
+FIS-002;Fiscal;Motor de regras fiscais versionadas;/fiscal/regras/{id};Consultar abas da tela;Empresa/filial;tax_scope;jsonb;O;Organização;Abrangência explicitada
+FIS-002;Fiscal;Motor de regras fiscais versionadas;/fiscal/regras/{id};Consultar abas da tela;Vigência;validity;daterange;O;Fiscal;Intervalo e timezone da operação
+FIS-002;Fiscal;Motor de regras fiscais versionadas;/fiscal/regras/{id};Consultar abas da tela;Operação;operation_type;enum;O;Fiscal;Entrada/saída/serviço etc
+FIS-002;Fiscal;Motor de regras fiscais versionadas;/fiscal/regras/{id};Consultar abas da tela;UF origem e destino;state_pair;jsonb;C;Fiscal;Obrigatório em operação interestadual etc
+FIS-002;Fiscal;Motor de regras fiscais versionadas;/fiscal/regras/{id};Consultar abas da tela;Perfil parceiro;counterparty_profile;jsonb;C;MDM;Contribuinte/regime/aplicabilidade
+FIS-002;Fiscal;Motor de regras fiscais versionadas;/fiscal/regras/{id};Consultar abas da tela;NCM/serviço;tax_classification;jsonb;C;Item;Sem generalização indevida
+FIS-002;Fiscal;Motor de regras fiscais versionadas;/fiscal/regras/{id};Consultar abas da tela;CRT;taxpayer_regime;enum;C;Fiscal;Conferência com estabelecimento
+FIS-002;Fiscal;Motor de regras fiscais versionadas;/fiscal/regras/{id};Consultar abas da tela;CFOP sugerido;suggested_cfop;varchar(4);C;Motor fiscal;Regras por contexto e vigência
+FIS-002;Fiscal;Motor de regras fiscais versionadas;/fiscal/regras/{id};Consultar abas da tela;Tributos e bases;tax_formulas;jsonb;O;Tributário;Expressões verificadas e aprovadas
+FIS-002;Fiscal;Motor de regras fiscais versionadas;/fiscal/regras/{id};Consultar abas da tela;RTC IBS/CBS;rtc_mapping;jsonb;C;Fiscal;Leiautes e exigibilidade por data/documento
+FIS-002;Fiscal;Motor de regras fiscais versionadas;/fiscal/regras/{id};Consultar abas da tela;Prioridade e exclusão;priority_overlap;jsonb;O;Motor de regras;Bloquear conflitos sobrepostos
+FIS-002;Fiscal;Motor de regras fiscais versionadas;/fiscal/regras/{id};Consultar abas da tela;Estado de publicação;approval_status;enum;A;Workflow;Rascunho/teste/homologado/publicado/inativo
+FIS-002;Fiscal;Motor de regras fiscais versionadas;/fiscal/regras/{id};Consultar abas da tela;Versão;rule_version;integer;A;Versionamento;Não editar regra publicada sem nova versão
+FIS-002;Fiscal;Motor de regras fiscais versionadas;/fiscal/regras/{id};Consultar abas da tela;Casos regressão;test_cases;refs[];O;Testes;Antes de publicar executar cenários
+ACC-001;Contabilidade;Evento contábil e reconciliação;/contabilidade/eventos/{id};Consultar abas da tela;Evento origem;source_event_id;uuid;O;Outbox;Único por domínio+tipo+versão
+ACC-001;Contabilidade;Evento contábil e reconciliação;/contabilidade/eventos/{id};Consultar abas da tela;Empresa contábil;accounting_company_id;uuid FK;O;Organização;Coligada mapeada
+ACC-001;Contabilidade;Evento contábil e reconciliação;/contabilidade/eventos/{id};Consultar abas da tela;Competência;accounting_period;date;O;Contabilidade;Período fechado impede contabilização direta
+ACC-001;Contabilidade;Evento contábil e reconciliação;/contabilidade/eventos/{id};Consultar abas da tela;Regra contábil;accounting_policy_version;uuid FK;O;Contabilização;Conta/dimensão por contexto
+ACC-001;Contabilidade;Evento contábil e reconciliação;/contabilidade/eventos/{id};Consultar abas da tela;Documento origem;source_document_ref;jsonb;O;Financeiro/Fiscal;Rastreável
+ACC-001;Contabilidade;Evento contábil e reconciliação;/contabilidade/eventos/{id};Consultar abas da tela;Lote contábil;journal_batch_id;uuid FK;A;Contabilidade;Uma vez por idempotência
+ACC-001;Contabilidade;Evento contábil e reconciliação;/contabilidade/eventos/{id};Consultar abas da tela;Partidas débito/crédito;journal_lines;grade 1:N;O;Contabilidade;Soma de débitos = soma de créditos
+ACC-001;Contabilidade;Evento contábil e reconciliação;/contabilidade/eventos/{id};Consultar abas da tela;Centro de custo;cost_allocations;grade 1:N;C;Controladoria;Coerente com regra
+ACC-001;Contabilidade;Evento contábil e reconciliação;/contabilidade/eventos/{id};Consultar abas da tela;Status;status;enum;A;Processador;Pendente/validado/contabilizado/rejeitado
+ACC-001;Contabilidade;Evento contábil e reconciliação;/contabilidade/eventos/{id};Consultar abas da tela;Erro de integração;error_details;jsonb;C;Processador;Não executar procedure oculta para diagnóstico
+ACC-001;Contabilidade;Evento contábil e reconciliação;/contabilidade/eventos/{id};Consultar abas da tela;Estorno compensatório;reversal_event_id;uuid FK;C;Contabilidade;Nunca apagar partida original
+HR-001;RH;Capacidade, competências e escalas;/rh/capacidade;Consultar abas da tela;Equipe;team_id;uuid FK;O;Organização RH;Empresa/filial/setor
+HR-001;RH;Capacidade, competências e escalas;/rh/capacidade;Consultar abas da tela;Colaborador;employee_id;uuid FK;C;RH;Acesso individual só perfis autorizados
+HR-001;RH;Capacidade, competências e escalas;/rh/capacidade;Consultar abas da tela;Competências;skill_links;grade 1:N;O;RH;Validade de certificações e habilitações
+HR-001;RH;Capacidade, competências e escalas;/rh/capacidade;Consultar abas da tela;Jornada e contrato;work_schedule_id;uuid FK;C;RH/DP;Respeitar regras trabalhistas
+HR-001;RH;Capacidade, competências e escalas;/rh/capacidade;Consultar abas da tela;Disponibilidade planejada;planned_availability;jsonb;C;Escala;Excluir férias/ausências conforme acesso legítimo
+HR-001;RH;Capacidade, competências e escalas;/rh/capacidade;Consultar abas da tela;Ordens alocadas;assigned_jobs;grade 1:N;A;Serviços;Evitar choque de agendas
+HR-001;RH;Capacidade, competências e escalas;/rh/capacidade;Consultar abas da tela;Capacidade agregada;available_capacity;numeric(18,2);A;Planejamento;Expor somente dados necessários
+HR-001;RH;Capacidade, competências e escalas;/rh/capacidade;Consultar abas da tela;Local da atividade;service_location_id;uuid FK;C;Logística;Transporte/deslocamento
+HR-001;RH;Capacidade, competências e escalas;/rh/capacidade;Consultar abas da tela;Restrição operacional;constraint;jsonb;C;RH/Operação;Sem inferir dado sensível indevido
+HR-001;RH;Capacidade, competências e escalas;/rh/capacidade;Consultar abas da tela;Aprovação da escala;approval_status;enum;A;Gestão;Evidência de decisão
+HR-001;RH;Capacidade, competências e escalas;/rh/capacidade;Consultar abas da tela;Última sincronização;freshness_at;timestamptz;A;Conector RH;Não exibir dado desatualizado como atual
+CON-001;IJP Connect;Monitor de Integrações e Identificadores;/connect/monitor;Consultar abas da tela;Conector;connector_id;uuid FK;O;Connect;Salesforce/Focco/RM/banco/fiscal
+CON-001;IJP Connect;Monitor de Integrações e Identificadores;/connect/monitor;Consultar abas da tela;Operação;operation_id;uuid;A;Connect;Única
+CON-001;IJP Connect;Monitor de Integrações e Identificadores;/connect/monitor;Consultar abas da tela;Tipo objeto;entity_type;enum;O;Domínio;Pedido/cliente/título/contrato/nota
+CON-001;IJP Connect;Monitor de Integrações e Identificadores;/connect/monitor;Consultar abas da tela;External ID;external_id;varchar(255);C;Origem;Idempotência com escopo
+CON-001;IJP Connect;Monitor de Integrações e Identificadores;/connect/monitor;Consultar abas da tela;Correlation ID;correlation_id;uuid;O;Eventos;Percurso ponta a ponta
+CON-001;IJP Connect;Monitor de Integrações e Identificadores;/connect/monitor;Consultar abas da tela;Idempotency key;idempotency_key;varchar(255);C;API;Obrigatória em writes críticos
+CON-001;IJP Connect;Monitor de Integrações e Identificadores;/connect/monitor;Consultar abas da tela;Versão do mapeamento;mapping_version;int;O;Conector;Congela regras de transformação
+CON-001;IJP Connect;Monitor de Integrações e Identificadores;/connect/monitor;Consultar abas da tela;Payload hash;payload_hash;char(64);A;Connect;Não expor dados sensíveis em logs
+CON-001;IJP Connect;Monitor de Integrações e Identificadores;/connect/monitor;Consultar abas da tela;Estado;processing_status;enum;A;Processador;Recebido/validando/processando/confirmado/erro/desconhecido
+CON-001;IJP Connect;Monitor de Integrações e Identificadores;/connect/monitor;Consultar abas da tela;Tentativas;attempt_count;int;A;Fila;Backoff e DLQ
+CON-001;IJP Connect;Monitor de Integrações e Identificadores;/connect/monitor;Consultar abas da tela;Último erro;last_error_code;varchar(120);C;Conector;Código estruturado, sem segredo
+CON-001;IJP Connect;Monitor de Integrações e Identificadores;/connect/monitor;Consultar abas da tela;Protocolo destino;target_protocol;varchar(180);C;Destino;Comprova resultado quando existir
+CON-001;IJP Connect;Monitor de Integrações e Identificadores;/connect/monitor;Consultar abas da tela;Data de processamento;processed_at;timestamptz;A;Servidor;Ordenar e auditar
+CON-001;IJP Connect;Monitor de Integrações e Identificadores;/connect/monitor;Consultar abas da tela;Solicitação de reprocesso;retry_request_id;uuid FK;C;Workflow;Somente operações elegíveis e autorizadas
+CON-002;IJP Connect;Central de Importação de Dados;/connect/importacoes/{id};Consultar abas da tela;Tipo importação;import_type;enum;O;Configuração;Usuário/cliente/produto/título/contrato/itens/estoque etc
+CON-002;IJP Connect;Central de Importação de Dados;/connect/importacoes/{id};Consultar abas da tela;Empresa e escopo;tenant_scope;jsonb;C;Organização;Validação empresarial
+CON-002;IJP Connect;Central de Importação de Dados;/connect/importacoes/{id};Consultar abas da tela;Arquivo origem;upload_id;uuid;O;Documentos;Hash, antivírus, permissão, retenção
+CON-002;IJP Connect;Central de Importação de Dados;/connect/importacoes/{id};Consultar abas da tela;Layout versão;import_schema_version;int;O;Layouts;CSV/XLSX/JSON/XML conforme tipo
+CON-002;IJP Connect;Central de Importação de Dados;/connect/importacoes/{id};Consultar abas da tela;Mapeamento de campos;column_mapping;jsonb;O;Usuário/admin;Pré-visualizar e validar
+CON-002;IJP Connect;Central de Importação de Dados;/connect/importacoes/{id};Consultar abas da tela;Lote;import_batch_id;uuid;A;Importações;Acompanhamento
+CON-002;IJP Connect;Central de Importação de Dados;/connect/importacoes/{id};Consultar abas da tela;Modo;execution_mode;enum;O;Operador;dry_run/upsert/create_only/update_only
+CON-002;IJP Connect;Central de Importação de Dados;/connect/importacoes/{id};Consultar abas da tela;Resultado pré-validação;validation_report;jsonb;A;Importações;Erros linha/coluna e sugestões
+CON-002;IJP Connect;Central de Importação de Dados;/connect/importacoes/{id};Consultar abas da tela;Identificador externo;source_external_id;varchar(200);C;Origem;Sem usar nome como chave primária
+CON-002;IJP Connect;Central de Importação de Dados;/connect/importacoes/{id};Consultar abas da tela;Totais;counts;jsonb;A;Motor;Lidos/válidos/rejeitados/criados/atualizados
+CON-002;IJP Connect;Central de Importação de Dados;/connect/importacoes/{id};Consultar abas da tela;Autorizador;approval_id;uuid FK;C;Workflow;Carga com efeito crítico exige aprovação
+CON-002;IJP Connect;Central de Importação de Dados;/connect/importacoes/{id};Consultar abas da tela;Estado;status;enum;A;Processador;Upload/preview/validado/aprovado/executando/concluído/parcial
+CON-002;IJP Connect;Central de Importação de Dados;/connect/importacoes/{id};Consultar abas da tela;Histórico de reversão;compensation_ref;uuid FK;C;Processo;Reversão por operação suportada, não delete indiscriminado
+CON-003;IJP Connect;Divergências e Reconciliação;/connect/divergencias/{id};Consultar abas da tela;Caso de reconciliação;reconciliation_case_id;uuid;A;Connect;Imutável
+CON-003;IJP Connect;Divergências e Reconciliação;/connect/divergencias/{id};Consultar abas da tela;Entidade tipo;entity_type;enum;O;MDM;Contrato/título/nota/cliente
+CON-003;IJP Connect;Divergências e Reconciliação;/connect/divergencias/{id};Consultar abas da tela;Sistema A/B;systems;jsonb;O;Conectores;Identificar autoridade por campo
+CON-003;IJP Connect;Divergências e Reconciliação;/connect/divergencias/{id};Consultar abas da tela;Identidades externas;refs;jsonb;O;Cross identity;Não reconciliar por nome apenas
+CON-003;IJP Connect;Divergências e Reconciliação;/connect/divergencias/{id};Consultar abas da tela;Valores observados;field_differences;jsonb;O;Extratos sincronizados;Origem/valor/data/versão
+CON-003;IJP Connect;Divergências e Reconciliação;/connect/divergencias/{id};Consultar abas da tela;Campo mestre;authoritative_field_rule;uuid FK;O;MDM;Quem pode alterar dado
+CON-003;IJP Connect;Divergências e Reconciliação;/connect/divergencias/{id};Consultar abas da tela;Severidade;severity;enum;A;Regra;Financeiro/material vs informativo
+CON-003;IJP Connect;Divergências e Reconciliação;/connect/divergencias/{id};Consultar abas da tela;Impacto;affected_documents;jsonb;A;Grafo;Pedidos, cobranças, fiscal etc
+CON-003;IJP Connect;Divergências e Reconciliação;/connect/divergencias/{id};Consultar abas da tela;Bloqueio atual;blocking_scope;jsonb;A;Workflow;Apenas operações pertinentes
+CON-003;IJP Connect;Divergências e Reconciliação;/connect/divergencias/{id};Consultar abas da tela;Responsável;assignee_id;uuid FK;O;IAM;Fila correta
+CON-003;IJP Connect;Divergências e Reconciliação;/connect/divergencias/{id};Consultar abas da tela;Decisão;resolution;enum;C;Usuário;Aceitar A/B/investigar/ajustar na origem
+CON-003;IJP Connect;Divergências e Reconciliação;/connect/divergencias/{id};Consultar abas da tela;Evidência;resolution_evidence;uuid FK;C;Documentos;Justificativa e autorização
+CON-003;IJP Connect;Divergências e Reconciliação;/connect/divergencias/{id};Consultar abas da tela;Status;status;enum;A;Workflow;Aberto/em análise/aguardando/solucionado
+INT-005;IJP Intelligence;Radar de Riscos e Saúde de Projetos;/intelligence/riscos/{id};Consultar abas da tela;Risco;risk_id;uuid;A;Intelligence;Único
+INT-005;IJP Intelligence;Radar de Riscos e Saúde de Projetos;/intelligence/riscos/{id};Consultar abas da tela;Dossiê/compromisso;affected_ref;jsonb;O;Grafo;Origem rastreável
+INT-005;IJP Intelligence;Radar de Riscos e Saúde de Projetos;/intelligence/riscos/{id};Consultar abas da tela;Tipo de risco;risk_category;enum;O;Política;Prazo/margem/caixa/crédito/suprimento/qualidade
+INT-005;IJP Intelligence;Radar de Riscos e Saúde de Projetos;/intelligence/riscos/{id};Consultar abas da tela;Indicadores do risco;signals;jsonb;O;BI/Eventos;Dados e versões
+INT-005;IJP Intelligence;Radar de Riscos e Saúde de Projetos;/intelligence/riscos/{id};Consultar abas da tela;Severidade;severity;enum;A;Regras;Definição clara do limiar
+INT-005;IJP Intelligence;Radar de Riscos e Saúde de Projetos;/intelligence/riscos/{id};Consultar abas da tela;Probabilidade estimada;risk_probability;decimal(5,4);C;Modelo;Somente com validação estatística
+INT-005;IJP Intelligence;Radar de Riscos e Saúde de Projetos;/intelligence/riscos/{id};Consultar abas da tela;Impacto estimado;impact_estimate;jsonb;A;Simulador;Monetário/prazo/qualitativo
+INT-005;IJP Intelligence;Radar de Riscos e Saúde de Projetos;/intelligence/riscos/{id};Consultar abas da tela;Nível de confiança;confidence;enum;A;Qualidade de dados;Fonte indisponível -> desconhecido
+INT-005;IJP Intelligence;Radar de Riscos e Saúde de Projetos;/intelligence/riscos/{id};Consultar abas da tela;Data detecção;detected_at;timestamptz;A;Servidor;Auditável
+INT-005;IJP Intelligence;Radar de Riscos e Saúde de Projetos;/intelligence/riscos/{id};Consultar abas da tela;Responsável;owner_id;uuid FK;O;Organização;Tarefa atribuída
+INT-005;IJP Intelligence;Radar de Riscos e Saúde de Projetos;/intelligence/riscos/{id};Consultar abas da tela;Plano mitigação;mitigation_actions;grade 1:N;C;Workflow;Responsável/prazo/evidência
+INT-005;IJP Intelligence;Radar de Riscos e Saúde de Projetos;/intelligence/riscos/{id};Consultar abas da tela;Status;status;enum;A;Workflow;Aberto/mitigando/aceito/encerrado
+INT-005;IJP Intelligence;Radar de Riscos e Saúde de Projetos;/intelligence/riscos/{id};Consultar abas da tela;Motivo de encerramento;closure_reason;text;C;Gestor;Evidência e decisão
+INT-006;IJP Intelligence;Mineração de Processos;/intelligence/mineracao;Consultar abas da tela;Processo analisado;process_definition_id;uuid FK;O;Workflow;P2P/O2C/R2R/atendimento
+INT-006;IJP Intelligence;Mineração de Processos;/intelligence/mineracao;Consultar abas da tela;Case ID;case_id;varchar(200);O;Event log;Chave correlaciona evento ao caso
+INT-006;IJP Intelligence;Mineração de Processos;/intelligence/mineracao;Consultar abas da tela;Atividade;activity_name;varchar(120);O;Eventos;Taxonomia estável
+INT-006;IJP Intelligence;Mineração de Processos;/intelligence/mineracao;Consultar abas da tela;Timestamp evento;event_at;timestamptz;O;Eventos;Fonte UTC, manter hora original
+INT-006;IJP Intelligence;Mineração de Processos;/intelligence/mineracao;Consultar abas da tela;Ator/área;actor_department_id;uuid FK;C;IAM;Agregação e acesso restrito
+INT-006;IJP Intelligence;Mineração de Processos;/intelligence/mineracao;Consultar abas da tela;Estado antes/depois;state_change;jsonb;C;Eventos;Auditoria
+INT-006;IJP Intelligence;Mineração de Processos;/intelligence/mineracao;Consultar abas da tela;Duração etapa;step_duration;interval;A;Mineração;Tempo em relógio e calendário úteis
+INT-006;IJP Intelligence;Mineração de Processos;/intelligence/mineracao;Consultar abas da tela;Variante processo;process_variant;varchar(120);A;Mineração;Caminhos mais comuns
+INT-006;IJP Intelligence;Mineração de Processos;/intelligence/mineracao;Consultar abas da tela;Desvio regra;conformance_issue;jsonb;A;Políticas;Comparar modelo aprovado
+INT-006;IJP Intelligence;Mineração de Processos;/intelligence/mineracao;Consultar abas da tela;Custo retrabalho;rework_cost;numeric(18,2);C;Controladoria;Estimativa com premissas
+INT-006;IJP Intelligence;Mineração de Processos;/intelligence/mineracao;Consultar abas da tela;Escopo datas;analysis_period;daterange;O;Filtros;Viés de casos ainda abertos
+INT-006;IJP Intelligence;Mineração de Processos;/intelligence/mineracao;Consultar abas da tela;Última atualização;freshness_at;timestamptz;A;ETL;Exibir qualidade e cobertura
+INT-007;IJP Intelligence;Catálogo de Indicadores e Storytelling;/intelligence/metricas/{id};Consultar abas da tela;Métrica;metric_id;varchar(100);O;BI;Estável por versão
+INT-007;IJP Intelligence;Catálogo de Indicadores e Storytelling;/intelligence/metricas/{id};Consultar abas da tela;Pergunta de decisão;business_question;text;O;Gestor;Define gráfico
+INT-007;IJP Intelligence;Catálogo de Indicadores e Storytelling;/intelligence/metricas/{id};Consultar abas da tela;Fórmula versionada;definition_sql_or_dsl;text;O;Camada semântica;"Somente consultas governadas; sem SQL livre em navegador"
+INT-007;IJP Intelligence;Catálogo de Indicadores e Storytelling;/intelligence/metricas/{id};Consultar abas da tela;Unidade;unit;enum;O;Métrica;R$/%/dia/itens
+INT-007;IJP Intelligence;Catálogo de Indicadores e Storytelling;/intelligence/metricas/{id};Consultar abas da tela;Grão;grain;enum;O;BI;Item/parcela/título/formalização/dia
+INT-007;IJP Intelligence;Catálogo de Indicadores e Storytelling;/intelligence/metricas/{id};Consultar abas da tela;Dimensões autorizadas;dimensions;refs[];O;BI;Empresa/marca/filial/setor etc.
+INT-007;IJP Intelligence;Catálogo de Indicadores e Storytelling;/intelligence/metricas/{id};Consultar abas da tela;Data de referência;date_field;varchar(100);O;BI;Vencimento/emissão/competência claramente definido
+INT-007;IJP Intelligence;Catálogo de Indicadores e Storytelling;/intelligence/metricas/{id};Consultar abas da tela;Origem;source_contract_id;uuid FK;O;Connect;Qual dataset e atualização
+INT-007;IJP Intelligence;Catálogo de Indicadores e Storytelling;/intelligence/metricas/{id};Consultar abas da tela;Frescor;refresh_policy;jsonb;O;ETL;Cadência e SLA
+INT-007;IJP Intelligence;Catálogo de Indicadores e Storytelling;/intelligence/metricas/{id};Consultar abas da tela;Política acesso;security_policy_id;uuid FK;O;IAM;RLS e proteção de RH
+INT-007;IJP Intelligence;Catálogo de Indicadores e Storytelling;/intelligence/metricas/{id};Consultar abas da tela;Meta/referência;target_reference;jsonb;C;Gestão;Explicitar comparação
+INT-007;IJP Intelligence;Catálogo de Indicadores e Storytelling;/intelligence/metricas/{id};Consultar abas da tela;Título narrativo;narrative_rules;jsonb;C;Storytelling;Conclusão somente com prova nos dados
+INT-007;IJP Intelligence;Catálogo de Indicadores e Storytelling;/intelligence/metricas/{id};Consultar abas da tela;Drilldown;drilldown_route;varchar(255);C;Frontend;Abre documentos do número
+INT-007;IJP Intelligence;Catálogo de Indicadores e Storytelling;/intelligence/metricas/{id};Consultar abas da tela;Validação;certification_status;enum;A;Controladoria;Não publicar KPI sem aceite
+INT-008;IJP Intelligence;Passaporte Digital do Produto;/produtos/passaporte/{id};Consultar abas da tela;Produto / SKU;product_id;uuid FK;O;MDM;Compartilha catálogo
+INT-008;IJP Intelligence;Passaporte Digital do Produto;/produtos/passaporte/{id};Consultar abas da tela;GTIN opcional;gtin;varchar(20);P;GS1/Fornecedor;Somente codificar GTIN quando válido
+INT-008;IJP Intelligence;Passaporte Digital do Produto;/produtos/passaporte/{id};Consultar abas da tela;Número série/lote;tracking_ref;jsonb;C;WMS;Conforme categoria
+INT-008;IJP Intelligence;Passaporte Digital do Produto;/produtos/passaporte/{id};Consultar abas da tela;Coleção/acabamento;variant_snapshot;jsonb;O;Produto;Distinguir das versões posteriores
+INT-008;IJP Intelligence;Passaporte Digital do Produto;/produtos/passaporte/{id};Consultar abas da tela;Documentação técnica;technical_docs;refs[];C;Documentos;Ficha, manual e termo garantia
+INT-008;IJP Intelligence;Passaporte Digital do Produto;/produtos/passaporte/{id};Consultar abas da tela;Origem fornecedor;supplier_ref;uuid FK;C;Compras;Acesso privado quando comercialmente sensível
+INT-008;IJP Intelligence;Passaporte Digital do Produto;/produtos/passaporte/{id};Consultar abas da tela;Pedido e NF referências;commercial_refs;jsonb;A;Operação;Acesso restrito por usuário
+INT-008;IJP Intelligence;Passaporte Digital do Produto;/produtos/passaporte/{id};Consultar abas da tela;Instalação/entrega;service_refs;jsonb;C;Logística;Histórico de serviço
+INT-008;IJP Intelligence;Passaporte Digital do Produto;/produtos/passaporte/{id};Consultar abas da tela;Garantia;warranty_terms;jsonb;C;Pós-venda;Vigência e política por empresa
+INT-008;IJP Intelligence;Passaporte Digital do Produto;/produtos/passaporte/{id};Consultar abas da tela;QR resolver URL;digital_link_uri;varchar(512);C;GS1/Portal;Sem dados pessoais no QR
+INT-008;IJP Intelligence;Passaporte Digital do Produto;/produtos/passaporte/{id};Consultar abas da tela;Política de exposição;public_visibility;jsonb;O;IAM;Segmentar visão público/cliente/interno
+PORT-001;Portais;Portal do Cliente One Stop Shop;/portal/cliente/projetos/{id};Consultar abas da tela;Cliente autenticado;customer_portal_identity;uuid FK;A;IAM;Validar titularidade do documento/projeto
+PORT-001;Portais;Portal do Cliente One Stop Shop;/portal/cliente/projetos/{id};Consultar abas da tela;Projeto/obra;visible_dossier_id;uuid FK;O;Dossiê;RLS
+PORT-001;Portais;Portal do Cliente One Stop Shop;/portal/cliente/projetos/{id};Consultar abas da tela;Ambientes liberados;visible_rooms;refs[];A;Dossiê;Somente info compartilhável
+PORT-001;Portais;Portal do Cliente One Stop Shop;/portal/cliente/projetos/{id};Consultar abas da tela;Pedidos/contratos permitidos;visible_order_refs;refs[];A;Comercial;Filtrar por CNPJ e autorização
+PORT-001;Portais;Portal do Cliente One Stop Shop;/portal/cliente/projetos/{id};Consultar abas da tela;Marcos de entrega;milestones;jsonb;A;Compromissos;Status simplificado, sem dados internos de negociação
+PORT-001;Portais;Portal do Cliente One Stop Shop;/portal/cliente/projetos/{id};Consultar abas da tela;Documentos para download;customer_files;refs[];A;Gestão documental;Versão aprovada, acesso temporário
+PORT-001;Portais;Portal do Cliente One Stop Shop;/portal/cliente/projetos/{id};Consultar abas da tela;Pendência cliente;customer_action_requests;grade 1:N;C;Workflow;Assinar/confirmar data/enviar anexo
+PORT-001;Portais;Portal do Cliente One Stop Shop;/portal/cliente/projetos/{id};Consultar abas da tela;Data prometida;committed_delivery_date;date;C;Motor promessa;Mostrar apenas data autorizada para comunicação
+PORT-001;Portais;Portal do Cliente One Stop Shop;/portal/cliente/projetos/{id};Consultar abas da tela;Solicitação assistência;service_request;form;P;Pós-venda;Com fotos e consentimento
+PORT-001;Portais;Portal do Cliente One Stop Shop;/portal/cliente/projetos/{id};Consultar abas da tela;Preferência comunicação;notification_preferences;jsonb;P;Cliente;Consentimento/canal
+PORT-001;Portais;Portal do Cliente One Stop Shop;/portal/cliente/projetos/{id};Consultar abas da tela;Histórico de avisos;communications;timeline;A;Notificações;Entrega comprovada quando necessário
+SEC-001;Administração Técnica;Controle de Acesso e Segregação de Funções;/admin/seguranca/perfis;Consultar abas da tela;Usuário/identidade;principal_id;uuid FK;O;IAM;SSO/MFA e ciclo de vida
+SEC-001;Administração Técnica;Controle de Acesso e Segregação de Funções;/admin/seguranca/perfis;Consultar abas da tela;Tipo de sujeito;principal_type;enum;O;IAM;Usuário/serviço/integração
+SEC-001;Administração Técnica;Controle de Acesso e Segregação de Funções;/admin/seguranca/perfis;Consultar abas da tela;Papel;role_id;uuid FK;O;IAM;Administrador, Vendedor, Comprador etc.
+SEC-001;Administração Técnica;Controle de Acesso e Segregação de Funções;/admin/seguranca/perfis;Consultar abas da tela;Permissões;permission_rules;grade 1:N;O;ABAC;Ação+objeto+escopo+condição
+SEC-001;Administração Técnica;Controle de Acesso e Segregação de Funções;/admin/seguranca/perfis;Consultar abas da tela;Escopo empresa/filial;organization_scope;jsonb;C;Organização;Nunca herdar acesso ao grupo inteiro por padrão
+SEC-001;Administração Técnica;Controle de Acesso e Segregação de Funções;/admin/seguranca/perfis;Consultar abas da tela;Alçada monetária;amount_limit;numeric(18,2);C;Política;Moeda e vigência
+SEC-001;Administração Técnica;Controle de Acesso e Segregação de Funções;/admin/seguranca/perfis;Consultar abas da tela;Restrição SoD;sod_constraints;refs[];O;Governança;Ex.: solicitante não aprova próprio pagamento
+SEC-001;Administração Técnica;Controle de Acesso e Segregação de Funções;/admin/seguranca/perfis;Consultar abas da tela;Delegação;delegations;grade 1:N;C;IAM;Expiração e motivo
+SEC-001;Administração Técnica;Controle de Acesso e Segregação de Funções;/admin/seguranca/perfis;Consultar abas da tela;Autenticação forte;mfa_policy;enum;O;IAM;Maior segurança em financeiros
+SEC-001;Administração Técnica;Controle de Acesso e Segregação de Funções;/admin/seguranca/perfis;Consultar abas da tela;Justificativa de exceção;breakglass_reason;text;C;Auditoria;Acesso emergencial com monitoramento e expiração
+SEC-001;Administração Técnica;Controle de Acesso e Segregação de Funções;/admin/seguranca/perfis;Consultar abas da tela;Auditoria permissão;permission_audit;timeline;A;IAM;Alteração e revogação rastreável

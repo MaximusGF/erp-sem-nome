@@ -1,0 +1,205 @@
+import { useEffect, useState } from 'react'
+import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { getFilial, getToken, sair } from './api'
+import { AuthProvider, trocarColigada, trocarFilial, useAuth } from './auth'
+import Login from './pages/Login'
+import Dashboard from './pages/Dashboard'
+import * as C from './pages/cadastros'
+import Movimentos from './pages/Movimentos'
+import MovimentoForm from './pages/MovimentoForm'
+import ImportarXml from './pages/ImportarXml'
+import { Requisicoes, Alcadas } from './pages/compras'
+import { MonitorNFe, Inutilizacoes } from './pages/nfe'
+import TabelasPreco from './pages/TabelasPreco'
+import { Kardex, Saldos } from './pages/estoque'
+import { Apuracao, Difal, Livros, AliquotasUF } from './pages/fiscal'
+import Titulos from './pages/Titulos'
+import Extrato from './pages/Extrato'
+import FluxoCaixa from './pages/FluxoCaixa'
+import * as Ct from './pages/contabil'
+import { Bens, Depreciacao } from './pages/patrimonio'
+import * as F from './pages/folha'
+import Cubos from './pages/Cubos'
+import ConsultasSQL from './pages/ConsultasSQL'
+import Certificados from './pages/Certificados'
+import * as Seg from './pages/seguranca'
+import * as At from './pages/atlas'
+import * as Wkf from './pages/workflow'
+import * as Int from './pages/integracoes'
+import Importacao from './pages/importacao'
+import * as Ban from './pages/bancario'
+import Portal from './pages/portal'
+import * as Cml from './pages/comercial'
+
+// [rota, nome, recurso]
+type Item = [string, string, string]
+const MENU: [string, Item[]][] = [
+  ['Cadastros', [['/cadastros/parceiros', 'Clientes e fornecedores', 'CAD_PARCEIROS'],
+    ['/cadastros/produtos', 'Produtos', 'CAD_PRODUTOS'], ['/cadastros/grupos-estoque', 'Grupos de estoque', 'CAD_PRODUTOS'],
+    ['/cadastros/grupos-parceiro', 'Grupos de clientes/fornec.', 'CAD_AUXILIARES'],
+    ['/cadastros/regioes', 'Regiões', 'CAD_AUXILIARES'], ['/cadastros/produto-fornecedor', 'Produto x fornecedor', 'CAD_PRODUTOS'],
+    ['/cadastros/vendedores', 'Vendedores', 'CAD_AUXILIARES'], ['/cadastros/condicoes', 'Condições de pagamento', 'CAD_AUXILIARES'],
+    ['/cadastros/naturezas', 'Naturezas financeiras', 'CAD_AUXILIARES']]],
+  ['Compras', [['/compras', 'Pedidos e notas de compra', 'MOV_COMPRA'],
+    ['/compras/requisicoes', 'Requisições de compra', 'CMP_COTACOES'],
+    ['/compras/alcadas', 'Alçadas de aprovação', 'CMP_ALCADAS'],
+    ['/compras/importar-xml', 'Importar XML de NF-e', 'CMP_IMPORTAR_XML']]],
+  ['Comercial IJP', [['/comercial/painel', 'Carteira e pendências', 'CML_FORMALIZACOES'],
+    ['/comercial/formalizacoes', 'Formalização de vendas', 'CML_FORMALIZACOES'],
+    ['/comercial/dossies', 'Dossiês de projeto', 'CML_DOSSIES'],
+    ['/comercial/orcamentos', 'Orçamentos Salesforce/Focco', 'CML_FORMALIZACOES'],
+    ['/comercial/marcas', 'Marcas e fluxos', 'CML_ESTRUTURA']]],
+  ['Vendas', [['/vendas', 'Pedidos e notas de venda', 'MOV_VENDA'], ['/vendas/tabelas', 'Tabelas de preço', 'COM_TABELAS']]],
+  ['Estoque', [['/estoque/saldos', 'Saldos', 'EST_CONSULTAS'], ['/estoque/kardex', 'Kardex', 'EST_CONSULTAS'],
+    ['/estoque/movimentos', 'Ajustes e transferências', 'MOV_ESTOQUE'], ['/estoque/locais', 'Locais de estoque', 'EST_LOCAIS']]],
+  ['Fiscal', [['/fiscal/nfe', 'Monitor de NF-e', 'FIS_NFE'], ['/fiscal/inutilizacoes', 'Inutilização de numeração', 'FIS_NFE'],
+    ['/fiscal/livros', 'Livros fiscais', 'FIS_LIVROS'], ['/fiscal/apuracao', 'Apuração de impostos', 'FIS_APURACAO'],
+    ['/fiscal/difal', 'DIFAL por UF', 'FIS_LIVROS'], ['/fiscal/regras', 'Regras de tributação', 'FIS_REGRAS'],
+    ['/fiscal/aliquotas', 'Alíquotas por UF', 'FIS_REGRAS'],
+    ['/fiscal/certificados', 'Certificados digitais', 'FIS_CERTIFICADOS']]],
+  ['Financeiro', [['/financeiro/receber', 'Contas a receber', 'FIN_TITULOS'], ['/financeiro/pagar', 'Contas a pagar', 'FIN_TITULOS'],
+    ['/financeiro/extrato', 'Extrato de caixa', 'FIN_EXTRATO'], ['/financeiro/fluxo', 'Fluxo de caixa', 'FIN_FLUXO'],
+    ['/financeiro/contas', 'Contas bancárias', 'FIN_CONTAS'], ['/financeiro/tipos-documento', 'Tipos de documento', 'FIN_PARAMETROS'],
+    ['/financeiro/parametros', 'Parâmetros', 'FIN_PARAMETROS']]],
+  ['Bancário', [['/bancario/pagamentos', 'Fábrica de pagamentos', 'BAN_PAGAMENTOS'],
+    ['/bancario/retornos', 'Retornos e conciliação', 'BAN_PAGAMENTOS'],
+    ['/bancario/convenios', 'Convênios e favorecidos', 'BAN_CONVENIOS']]],
+  ['Contábil', [['/contabil/lancamentos', 'Lançamentos', 'CTB_LANCAMENTOS'], ['/contabil/balancete', 'Balancete', 'CTB_RELATORIOS'],
+    ['/contabil/razao', 'Razão', 'CTB_RELATORIOS'], ['/contabil/dre', 'DRE', 'CTB_RELATORIOS'],
+    ['/contabil/balanco', 'Balanço patrimonial', 'CTB_RELATORIOS'], ['/contabil/orcamento', 'Orçado x realizado', 'CTB_ORCAMENTO'],
+    ['/contabil/periodos', 'Períodos e apuração', 'CTB_PERIODOS'], ['/contabil/plano', 'Plano de contas', 'CTB_PLANO'],
+    ['/contabil/centros-custo', 'Centros de custo', 'CTB_PLANO'], ['/contabil/historicos', 'Históricos padrão', 'CTB_PLANO'],
+    ['/contabil/eventos', 'Eventos de integração', 'CTB_PARAMETROS'], ['/contabil/parametros', 'Parâmetros de integração', 'CTB_PARAMETROS']]],
+  ['Patrimônio', [['/patrimonio/bens', 'Bens', 'PAT_BENS'], ['/patrimonio/depreciacao', 'Cálculo de depreciação', 'PAT_DEPRECIACAO'],
+    ['/patrimonio/grupos', 'Grupos patrimoniais', 'PAT_GRUPOS']]],
+  ['RH / Folha', [['/folha/funcionarios', 'Funcionários', 'RH_FUNCIONARIOS'], ['/folha/lancamentos', 'Lançamentos do mês', 'RH_LANCAMENTOS'],
+    ['/folha/calculo', 'Cálculo da folha', 'RH_FOLHA'], ['/folha/ferias', 'Férias', 'RH_FERIAS'], ['/folha/rescisoes', 'Rescisões', 'RH_RESCISOES'],
+    ['/folha/cargos', 'Cargos', 'RH_CADASTROS'], ['/folha/departamentos', 'Departamentos', 'RH_CADASTROS'],
+    ['/folha/eventos', 'Eventos (verbas)', 'RH_CADASTROS'], ['/folha/feriados', 'Feriados', 'RH_CADASTROS'],
+    ['/folha/tabelas', 'Tabelas INSS/IRRF', 'RH_TABELAS']]],
+  ['Análise', [['/cubos', 'Cubos', 'CUBOS'], ['/consultas-sql', 'Consultas SQL', 'CONSULTAS_SQL']]],
+  ['Portal', [['/portal', 'Minhas solicitações', 'POR_SOLICITACOES']]],
+  ['Aprovações', [['/workflow/tarefas', 'Central de tarefas', 'WKF_TAREFAS'],
+    ['/workflow/processos', 'Processos e alçadas', 'WKF_PROCESSOS'],
+    ['/workflow/delegacoes', 'Delegações', 'WKF_DELEGACOES']]],
+  ['Integrações', [['/integracoes/sistemas', 'Sistemas e credenciais', 'INT_SISTEMAS'],
+    ['/integracoes/monitor', 'Monitor de integrações', 'INT_MONITOR'],
+    ['/importacao', 'Central de importações', 'IMP_CARGAS']]],
+  ['Atlas do ERP', [['/atlas/telas', 'Telas e campos', 'ATLAS'],
+    ['/atlas/campos', 'Contrato de campos', 'ATLAS'],
+    ['/atlas/regras', 'Regras e integrações', 'ATLAS']]],
+  ['Segurança', [['/seguranca/usuarios', 'Usuários e acessos', 'SEG_USUARIOS'], ['/seguranca/perfis', 'Perfis', 'SEG_PERFIS'],
+    ['/seguranca/politica', 'Política de senhas', 'SEG_POLITICA'], ['/seguranca/sessoes', 'Usuários conectados', 'SEG_SESSOES'],
+    ['/seguranca/auditoria', 'Auditoria', 'SEG_AUDITORIA']]],
+  ['Configurações', [['/config/coligadas', 'Coligadas', 'CFG_COLIGADAS'], ['/config/filiais', 'Filiais', 'CFG_FILIAIS'],
+    ['/config/tipos-movimento', 'Tipos de movimento', 'CFG_TIPOS_MOV']]],
+]
+
+function Layout({ children }: { children: React.ReactNode }) {
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const { me, pode } = useAuth()
+  const [abertos, setAbertos] = useState<Record<string, boolean>>({})
+  useEffect(() => {
+    const grupo = MENU.find(([, itens]) => itens.some(([rota]) => pathname.startsWith(rota)))?.[0]
+    if (grupo) setAbertos(a => ({ ...a, [grupo]: true }))
+  }, [pathname])
+
+  const visiveis = MENU.map(([g, itens]) => [g, itens.filter(([, , r]) => pode(r))] as [string, Item[]])
+    .filter(([, itens]) => itens.length)
+
+  return (
+    <div className="layout">
+      <nav className="sidebar">
+        <div className="marca">ERP</div>
+        {me.coligadas.length > 1 && (
+          <select className="filial" value={me.coligada.id} onChange={e => trocarColigada(e.target.value)} aria-label="Coligada">
+            {me.coligadas.map(c => <option key={c.id} value={c.id}>{c.codigo} - {c.nome}</option>)}
+          </select>
+        )}
+        <select className="filial" value={getFilial() ?? ''} onChange={e => trocarFilial(e.target.value)} aria-label="Filial">
+          <option value="">Todas as filiais</option>
+          {me.filiais.map(f => <option key={f.id} value={f.id}>{f.codigo} - {f.nome}</option>)}
+        </select>
+        <NavLink to="/" end>Início</NavLink>
+        {visiveis.map(([grupo, itens]) => (
+          <div key={grupo}>
+            <button className="grupo" onClick={() => setAbertos(a => ({ ...a, [grupo]: !a[grupo] }))}>
+              {grupo}<span>{abertos[grupo] ? '−' : '+'}</span>
+            </button>
+            {abertos[grupo] && itens.map(([rota, nome]) => <NavLink key={rota} to={rota} end>{nome}</NavLink>)}
+          </div>
+        ))}
+        <div className="usuario-rodape">{me.usuario.nome}{me.usuario.admin ? ' (admin)' : ''}</div>
+        <button className="grupo" onClick={() => { sair(); navigate('/login') }}>Sair</button>
+      </nav>
+      <main className="conteudo">{children}</main>
+    </div>
+  )
+}
+
+function Protegido({ children }: { children: React.ReactNode }) {
+  if (!getToken()) return <Navigate to="/login" replace />
+  return <AuthProvider><Layout>{children}</Layout></AuthProvider>
+}
+
+const ROTAS: [string, React.ReactNode][] = [
+  ['/', <Dashboard />],
+  ['/cadastros/parceiros', <C.Parceiros />], ['/cadastros/produtos', <C.Produtos />],
+  ['/cadastros/grupos-estoque', <C.GruposEstoque />], ['/cadastros/grupos-parceiro', <C.GruposParceiro />],
+  ['/cadastros/regioes', <C.Regioes />], ['/cadastros/produto-fornecedor', <C.ProdutoFornecedor />],
+  ['/cadastros/vendedores', <C.Vendedores />], ['/cadastros/condicoes', <C.Condicoes />],
+  ['/cadastros/naturezas', <C.Naturezas />],
+  ['/compras', <Movimentos key="COMPRA" classe="COMPRA" titulo="Compras" />],
+  ['/compras/requisicoes', <Requisicoes />],
+  ['/compras/alcadas', <Alcadas />],
+  ['/compras/importar-xml', <ImportarXml />],
+  ['/comercial/painel', <Cml.PainelComercial />],
+  ['/comercial/formalizacoes', <Cml.Formalizacoes />], ['/comercial/dossies', <Cml.Dossies />],
+  ['/comercial/orcamentos', <Cml.OrcamentosExternos />], ['/comercial/marcas', <Cml.Marcas />],
+  ['/vendas', <Movimentos key="VENDA" classe="VENDA" titulo="Vendas" />],
+  ['/vendas/tabelas', <TabelasPreco />],
+  ['/estoque/movimentos', <Movimentos key="ESTOQUE" classe="ESTOQUE" titulo="Ajustes e transferências de estoque" />],
+  ['/movimentos/:id', <MovimentoForm />],
+  ['/estoque/saldos', <Saldos />], ['/estoque/kardex', <Kardex />], ['/estoque/locais', <C.Locais />],
+  ['/fiscal/nfe', <MonitorNFe />], ['/fiscal/inutilizacoes', <Inutilizacoes />],
+  ['/fiscal/livros', <Livros />], ['/fiscal/apuracao', <Apuracao />], ['/fiscal/difal', <Difal />],
+  ['/fiscal/regras', <C.RegrasFiscais />], ['/fiscal/aliquotas', <AliquotasUF />],
+  ['/fiscal/certificados', <Certificados />],
+  ['/financeiro/receber', <Titulos key="R" tipo="RECEBER" />], ['/financeiro/pagar', <Titulos key="P" tipo="PAGAR" />],
+  ['/financeiro/extrato', <Extrato />], ['/financeiro/fluxo', <FluxoCaixa />], ['/financeiro/contas', <C.ContasBancarias />],
+  ['/financeiro/tipos-documento', <C.TiposDocumento />], ['/financeiro/parametros', <C.ParametrosFinanceiros />],
+  ['/contabil/lancamentos', <Ct.Lancamentos />], ['/contabil/balancete', <Ct.Balancete />], ['/contabil/razao', <Ct.Razao />],
+  ['/contabil/dre', <Ct.Dre />], ['/contabil/balanco', <Ct.Balanco />], ['/contabil/orcamento', <Ct.Orcamento />],
+  ['/contabil/periodos', <Ct.Periodos />], ['/contabil/plano', <C.PlanoContas />],
+  ['/contabil/centros-custo', <C.CentrosCusto />], ['/contabil/historicos', <C.Historicos />],
+  ['/contabil/eventos', <C.EventosContabeis />], ['/contabil/parametros', <Ct.Parametros />],
+  ['/patrimonio/bens', <Bens />], ['/patrimonio/depreciacao', <Depreciacao />], ['/patrimonio/grupos', <C.GruposPatrimoniais />],
+  ['/folha/funcionarios', <C.Funcionarios />], ['/folha/lancamentos', <F.Lancamentos />], ['/folha/calculo', <F.Calculo />],
+  ['/folha/ferias', <F.FeriasPage />], ['/folha/rescisoes', <F.Rescisoes />], ['/folha/cargos', <C.Cargos />],
+  ['/folha/departamentos', <C.Departamentos />], ['/folha/eventos', <C.EventosFolha />], ['/folha/feriados', <C.Feriados />],
+  ['/folha/tabelas', <F.TabelasLegais />],
+  ['/cubos', <Cubos />], ['/consultas-sql', <ConsultasSQL />],
+  ['/portal', <Portal />],
+  ['/workflow/tarefas', <Wkf.Tarefas />], ['/workflow/processos', <Wkf.Processos />],
+  ['/workflow/delegacoes', <Wkf.Delegacoes />],
+  ['/integracoes/sistemas', <Int.Sistemas />], ['/integracoes/monitor', <Int.Monitor />],
+  ['/importacao', <Importacao />],
+  ['/bancario/convenios', <Ban.Convenios />], ['/bancario/pagamentos', <Ban.Pagamentos />],
+  ['/bancario/retornos', <Ban.Retornos />],
+  ['/atlas/telas', <At.AtlasTelas />], ['/atlas/campos', <At.AtlasCampos />],
+  ['/atlas/regras', <At.AtlasRegras />],
+  ['/seguranca/usuarios', <Seg.Usuarios />], ['/seguranca/perfis', <Seg.Perfis />], ['/seguranca/politica', <Seg.Politica />],
+  ['/seguranca/sessoes', <Seg.Sessoes />], ['/seguranca/auditoria', <Seg.Auditoria />],
+  ['/config/coligadas', <Seg.Coligadas />], ['/config/filiais', <C.Filiais />], ['/config/tipos-movimento', <C.TiposMovimento />],
+]
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/login" element={<Login />} />
+      {ROTAS.map(([rota, el]) => <Route key={rota} path={rota} element={<Protegido>{el}</Protegido>} />)}
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  )
+}

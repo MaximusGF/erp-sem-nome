@@ -1,0 +1,106 @@
+{
+  "versao": "1.0",
+  "origem": "Briefing — central de importações, migrações e sincronizações",
+  "catalogo": [
+    {"area": "Empresas", "importar": "Empresas, coligadas, filiais, estabelecimentos e configurações", "formatos": "XLSX, CSV, API"},
+    {"area": "Usuários", "importar": "Nome, login, e-mail, identificação externa, status e departamento", "formatos": "XLSX, CSV, SCIM, API"},
+    {"area": "Perfis", "importar": "Grupos, perfis, permissões e vinculações", "formatos": "XLSX, CSV, API"},
+    {"area": "Pessoas", "importar": "Clientes, fornecedores, vendedores, contatos e endereços", "formatos": "XLSX, CSV, API"},
+    {"area": "Produtos", "importar": "Produtos, serviços, categorias, marcas, códigos e variantes", "formatos": "XLSX, CSV, API"},
+    {"area": "Imagens e anexos", "importar": "Fotos, fichas técnicas, contratos, comprovantes e documentos", "formatos": "ZIP, upload em lote, API"},
+    {"area": "Estoque", "importar": "Saldos iniciais, localizações, lotes, séries e movimentos", "formatos": "XLSX, CSV, API"},
+    {"area": "Preços", "importar": "Tabelas comerciais, descontos, preços de compra e custos", "formatos": "XLSX, CSV, API"},
+    {"area": "Orçamentos", "importar": "Orçamentos comerciais, versões e seus itens", "formatos": "XLSX, CSV, API"},
+    {"area": "Vendas", "importar": "Pedidos, itens, condições, parcelas, remessas e históricos", "formatos": "XLSX, CSV, API"},
+    {"area": "Compras", "importar": "Requisições, cotações, propostas, pedidos e entregas", "formatos": "XLSX, CSV, API"},
+    {"area": "Fornecedores", "importar": "Homologações, referências, contatos, avaliações e produtos associados", "formatos": "XLSX, CSV, API"},
+    {"area": "Financeiro", "importar": "Contas a pagar, a receber, parcelas e saldos pendentes", "formatos": "XLSX, CSV, API"},
+    {"area": "Baixas", "importar": "Histórico de pagamentos, recebimentos e estornos", "formatos": "XLSX, CSV, API"},
+    {"area": "Bancário", "importar": "Extratos, saldos, comprovantes e retornos", "formatos": "OFX, CNAB, CSV, API"},
+    {"area": "Contabilidade", "importar": "Plano de contas, centros de custo, históricos e dimensões", "formatos": "XLSX, CSV, API"},
+    {"area": "Lançamentos contábeis", "importar": "Lotes, partidas, provisões e ajustes", "formatos": "XLSX, CSV, API"},
+    {"area": "Saldos contábeis", "importar": "Saldos de abertura, exercícios e competências", "formatos": "XLSX, CSV, API"},
+    {"area": "Fiscal", "importar": "XML de NF-e, NFC-e, CT-e e outros documentos suportados", "formatos": "XML, ZIP, API"},
+    {"area": "Tributação", "importar": "Regras, classificações, operações, códigos e alíquotas", "formatos": "XLSX, CSV, API"},
+    {"area": "Obrigações", "importar": "Arquivos fiscais compatíveis com leiautes oficiais", "formatos": "TXT, XML, formatos específicos"},
+    {"area": "RH", "importar": "Funcionários, vínculos, cargos, salários, departamentos e dependentes", "formatos": "XLSX, CSV, API"},
+    {"area": "Folha", "importar": "Rubricas, movimentos, cálculos migrados e históricos", "formatos": "XLSX, CSV, API"},
+    {"area": "Ponto", "importar": "Marcações, escalas, jornadas e ocorrências", "formatos": "TXT, CSV, API, leiautes homologados"},
+    {"area": "Férias e rescisões", "importar": "Períodos, saldos, programações, eventos e históricos", "formatos": "XLSX, CSV, API"},
+    {"area": "Patrimônio", "importar": "Bens, localização, valores e depreciação acumulada", "formatos": "XLSX, CSV, API"},
+    {"area": "Projetos", "importar": "Projetos, tarefas, recursos, centros de resultado e custos", "formatos": "XLSX, CSV, API"},
+    {"area": "Contratos", "importar": "Contratos, itens, vigências, valores e aditivos", "formatos": "XLSX, CSV, API"},
+    {"area": "Processos", "importar": "Instâncias históricas, etapas e decisões autorizadas", "formatos": "XLSX, CSV, API"},
+    {"area": "Configurações", "importar": "Parâmetros, tipos de documentos e sequências", "formatos": "JSON, XLSX, API"},
+    {"area": "Histórico legado", "importar": "Registros de sistemas substituídos e referências cruzadas", "formatos": "CSV, XLSX, APIs, banco de migração"}
+  ],
+  "etapas_assistente": [
+    {"ordem": 1, "etapa": "Origem", "descricao": "Arquivo, API, banco legado autorizado ou serviço conectado"},
+    {"ordem": 2, "etapa": "Tipo", "descricao": "Cadastros, títulos, documentos, saldos, históricos ou configurações"},
+    {"ordem": 3, "etapa": "Mapeamento", "descricao": "Relacionar cada campo de origem ao campo do ERP"},
+    {"ordem": 4, "etapa": "Transformações", "descricao": "Normalizar datas, moedas, códigos, unidades e referências"},
+    {"ordem": 5, "etapa": "Pré-validação", "descricao": "Campos obrigatórios, duplicidades, permissões e integridade"},
+    {"ordem": 6, "etapa": "Simulação", "descricao": "Mostrar quantos registros serão incluídos, alterados ou rejeitados"},
+    {"ordem": 7, "etapa": "Aprovação", "descricao": "Autorizar a operação e registrar a versão da carga"},
+    {"ordem": 8, "etapa": "Processamento", "descricao": "Executar por lotes, com acompanhamento e controle de falhas"},
+    {"ordem": 9, "etapa": "Reconciliação", "descricao": "Comparar registros, somas, saldos e documentos com a origem"},
+    {"ordem": 10, "etapa": "Encerramento", "descricao": "Emitir relatório, guardar evidências e liberar consulta"}
+  ],
+  "abas_tela": [
+    {"aba": "Nova importação", "funcoes": "Escolher entidade, arquivo, empresa e modo"},
+    {"aba": "Modelos", "funcoes": "Baixar planilha modelo por entidade"},
+    {"aba": "Campos", "funcoes": "Mapear origem → destino, valores fixos e transformações"},
+    {"aba": "Referências", "funcoes": "Resolver cliente, fornecedor, conta, filial, produto e usuário"},
+    {"aba": "Validação", "funcoes": "Identificar erros por linha e coluna"},
+    {"aba": "Prévia", "funcoes": "Visualizar alterações sem gravar"},
+    {"aba": "Execução", "funcoes": "Progresso, totais, filas e tempo de processamento"},
+    {"aba": "Rejeitados", "funcoes": "Motivos, correção e reimportação seletiva"},
+    {"aba": "Histórico", "funcoes": "Autor, horário, arquivo, quantidades e resultados"},
+    {"aba": "Conciliação", "funcoes": "Diferenças entre origem e destino"},
+    {"aba": "Reversão", "funcoes": "Plano de compensação ou reversão autorizada quando viável"},
+    {"aba": "Agendamentos", "funcoes": "Sincronizações recorrentes por API ou arquivo"}
+  ],
+  "importacao_usuarios": {
+    "protocolos": "Além de CSV ou Excel, suportar SCIM 2.0, SSO e provedores de identidade (provisionamento automático de criação, atualização e desativação de usuários e grupos)",
+    "campos": [
+      {"grupo": "Identidade", "informacoes": "Nome, e-mail, matrícula, login e identificador externo"},
+      {"grupo": "Estrutura", "informacoes": "Empresa, filial, departamento, cargo e gestor"},
+      {"grupo": "Acessos", "informacoes": "Perfil, grupos, escopo de empresas e papéis especiais"},
+      {"grupo": "Ciclo de vida", "informacoes": "Pendente, convidado, ativo, suspenso, desativado"},
+      {"grupo": "Segurança", "informacoes": "Método de autenticação, MFA, expiração e políticas"},
+      {"grupo": "Auditoria", "informacoes": "Sistema de origem, identificador da carga e histórico"}
+    ],
+    "regras_criticas": [
+      "Não importar senhas em texto puro",
+      "Não conceder automaticamente acesso de administrador",
+      "Não reativar contas desativadas sem política",
+      "Não liberar dados pessoais de RH para usuários sem necessidade"
+    ]
+  },
+  "importacao_lancamentos_financeiros": {
+    "exemplo_arquivo": [
+      {"campo": "Empresa", "exemplo": "03"},
+      {"campo": "Filial", "exemplo": "01"},
+      {"campo": "Fornecedor", "exemplo": "FORN-0105"},
+      {"campo": "Documento externo", "exemplo": "FAT-2026-0048"},
+      {"campo": "Tipo", "exemplo": "Conta a pagar"},
+      {"campo": "Emissão", "exemplo": "2026-10-20"},
+      {"campo": "Vencimento", "exemplo": "2026-11-10"},
+      {"campo": "Valor bruto", "exemplo": "R$ 12.500,00"},
+      {"campo": "Natureza", "exemplo": "Serviços contratados"},
+      {"campo": "Centro de custo", "exemplo": "Administrativo"},
+      {"campo": "Parcela", "exemplo": "1/2"},
+      {"campo": "Origem", "exemplo": "Sistema externo"},
+      {"campo": "Identificador externo", "exemplo": "EXT-98271"}
+    ],
+    "validacoes": "Empresa, filial, fornecedor, documento, vencimento, valor, parcelas, natureza, competência, permissões, moeda e integridade",
+    "efeitos": "Título criado em estado controlado, parcelas geradas, origem identificada, possível aprovação acionada e evento de integração registrado",
+    "excecoes": "Fornecedor inexistente, filial inválida, duplicidade, período encerrado, documento já pago, alteração não permitida e divergência de valores"
+  },
+  "tipos_de_carga": [
+    {"tipo": "Importação operacional", "definicao": "Cria documentos que ainda serão processados, pagos, recebidos ou contabilizados"},
+    {"tipo": "Importação histórica", "definicao": "Preserva registros antigos para consulta e auditoria"},
+    {"tipo": "Importação de abertura", "definicao": "Transfere saldos e obrigações pendentes na data de migração"}
+  ],
+  "cuidado_migracao": "Não recriar toda a movimentação histórica como se estivesse acontecendo novamente; conferir títulos em aberto, partidas contábeis e saldos iniciais para evitar duplicar valores de contas a receber e a pagar."
+}

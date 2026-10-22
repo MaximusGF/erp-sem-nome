@@ -1,0 +1,93 @@
+"""Fábrica de rotas CRUD para cadastros simples, com permissão por recurso e escopo de coligada.
+
+Atenção: não usar `from __future__ import annotations` aqui — o FastAPI
+precisa resolver `schema_in` no momento em que as funções são definidas.
+"""
+from typing import Callable
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session
+
+from app.common import RegraNegocio
+from app.database import get_db
+from app.modules.seguranca.service import Contexto, perm
+
+
+def crud_router(*, model, schema_in, schema_out, prefix: str, tag: str, recurso: str,
+                busca: tuple[str, ...] = (), filtros_bool: tuple[str, ...] = (), ordem=None,
+                escopo_coligada: bool = False, coligada_exclusiva: bool = False,
+                validar: Callable | None = None) -> APIRouter:
+    """escopo_coligada: `coligada_id` opcional — vazio = compartilhado entre coligadas.
+    coligada_exclusiva: `coligada_id` obrigatório — só a coligada atual enxerga e grava."""
+    router = APIRouter(prefix=prefix, tags=[tag])
+    acesso = perm(recurso)
+
+    def _visivel(obj, ctx: Contexto) -> bool:
+        if coligada_exclusiva:
+            return obj.coligada_id == ctx.coligada.id
+        return not escopo_coligada or obj.coligada_id in (None, ctx.coligada.id)
+
+    def _obter(db: Session, id: int, ctx: Contexto):
+        obj = db.get(model, id)
+        if obj is None or not _visivel(obj, ctx):
+            raise HTTPException(404, "Registro não encontrado")
+        return obj
+
+    def _aplicar(db: Session, obj, dados, ctx: Contexto):
+        valores = dados.model_dump()
+        if coligada_exclusiva:
+            valores["coligada_id"] = ctx.coligada.id
+        elif escopo_coligada and valores.get("coligada_id") not in (None, ctx.coligada.id):
+            raise RegraNegocio("Registro só pode ser exclusivo da coligada atual ou compartilhado")
+        for campo, valor in valores.items():
+            setattr(obj, campo, valor)
+        if validar:
+            validar(db, ctx, obj)
+
+    @router.get("", response_model=list[schema_out])
+    def listar(request: Request, q: str | None = None, limit: int = Query(1000, le=5000), offset: int = 0,
+               ctx: Contexto = Depends(acesso), db: Session = Depends(get_db)):
+        stmt = select(model)
+        if coligada_exclusiva:
+            stmt = stmt.where(model.coligada_id == ctx.coligada.id)
+        elif escopo_coligada:
+            stmt = stmt.where(or_(model.coligada_id.is_(None), model.coligada_id == ctx.coligada.id))
+        if q and busca:
+            stmt = stmt.where(or_(*(getattr(model, c).ilike(f"%{q}%") for c in busca)))
+        for campo in filtros_bool:
+            valor = request.query_params.get(campo)
+            if valor is not None:
+                stmt = stmt.where(getattr(model, campo) == (valor.lower() == "true"))
+        stmt = stmt.order_by(ordem if ordem is not None else model.id).limit(limit).offset(offset)
+        return db.scalars(stmt).all()
+
+    @router.get("/{id}", response_model=schema_out)
+    def obter(id: int, ctx: Contexto = Depends(acesso), db: Session = Depends(get_db)):
+        return _obter(db, id, ctx)
+
+    @router.post("", response_model=schema_out, status_code=201)
+    def criar(dados: schema_in, ctx: Contexto = Depends(acesso), db: Session = Depends(get_db)):
+        obj = model()
+        with db.no_autoflush:
+            _aplicar(db, obj, dados, ctx)
+        db.add(obj)
+        db.commit()
+        db.refresh(obj)
+        return obj
+
+    @router.put("/{id}", response_model=schema_out)
+    def atualizar(id: int, dados: schema_in, ctx: Contexto = Depends(acesso), db: Session = Depends(get_db)):
+        obj = _obter(db, id, ctx)
+        with db.no_autoflush:
+            _aplicar(db, obj, dados, ctx)
+        db.commit()
+        db.refresh(obj)
+        return obj
+
+    @router.delete("/{id}", status_code=204)
+    def excluir(id: int, ctx: Contexto = Depends(acesso), db: Session = Depends(get_db)):
+        db.delete(_obter(db, id, ctx))
+        db.commit()
+
+    return router

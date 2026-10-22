@@ -1,0 +1,12 @@
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+*.db
+node_modules/
+dist/
+certs/*.crt
+*.zip
+Atlas_ERP_360_Pacote_Completo/
+frontend/node_modules/
+backend/tests;C/

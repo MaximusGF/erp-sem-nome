@@ -1,0 +1,183 @@
+{
+  "versao": "1.0",
+  "origem": "Briefing — UI/UX, padrão de especificação de tela e jornadas de compra",
+  "padrao_especificacao": [
+    {"camada": "Navegação", "documentar": "Módulo, submódulo, menu e rota"},
+    {"camada": "Interface", "documentar": "Cabeçalho, abas, seções, tabelas internas, botões e ações"},
+    {"camada": "Campos", "documentar": "Nome, identificador, tipo de controle e tipo de dado"},
+    {"camada": "Obrigatoriedade", "documentar": "Obrigatório, opcional, condicional ou calculado"},
+    {"camada": "Condições", "documentar": "Quando o campo aparece, fica obrigatório, bloqueado ou editável"},
+    {"camada": "Relacionamentos", "documentar": "Cadastro de origem, chave de relacionamento e entidades dependentes"},
+    {"camada": "Regras", "documentar": "Validações, cálculos, limites, bloqueios e exceções"},
+    {"camada": "Estados", "documentar": "Rascunho, pendente, aprovado, processado, cancelado e outros aplicáveis"},
+    {"camada": "Permissões", "documentar": "Quem visualiza, cria, altera, aprova, cancela ou estorna"},
+    {"camada": "Efeitos", "documentar": "Alterações em estoque, financeiro, fiscal, contabilidade e outros setores"},
+    {"camada": "Integrações", "documentar": "APIs, importações, exportações, eventos e sistemas externos"},
+    {"camada": "Auditoria", "documentar": "Histórico, autor, data, valores anteriores e novos, justificativas"},
+    {"camada": "Testes", "documentar": "Cenários normais, condicionais, falhas, duplicidades e reversões"}
+  ],
+  "tipos_de_tela": [
+    {"tipo": "Listagem operacional", "uso": "Títulos, pedidos, notas, funcionários e documentos", "recursos": "Filtros, ordenação, agrupamento, colunas configuráveis, ações em massa e exportação"},
+    {"tipo": "Formulário de registro", "uso": "Cadastro e documentos", "recursos": "Campos organizados por seções, cálculos, validações, anexos, subtabelas e informações relacionadas"},
+    {"tipo": "Kanban de processos", "uso": "Oportunidades, solicitações, aprovações, compras e tarefas", "recursos": "Estados e responsáveis"},
+    {"tipo": "Tela de conciliação", "uso": "Bancos, títulos e extratos", "recursos": "Comparação lado a lado, sugestões de correspondência, diferenças e confirmação de valores"},
+    {"tipo": "Timeline e rastreabilidade", "uso": "Qualquer documento", "recursos": "Histórico dos eventos, comentários, responsáveis, aprovações, alterações e documentos vinculados"},
+    {"tipo": "Assistente passo a passo", "uso": "Importações, fechamentos e remessas", "recursos": "Etapas, pré-validação, simulação e confirmação"},
+    {"tipo": "Calendário", "uso": "Programação financeira, férias, manutenção", "recursos": "Agenda, vencimentos e priorização"},
+    {"tipo": "Relatório analítico", "uso": "Balancete, aging, margem", "recursos": "Agrupamento, totais e drill-down até o documento"},
+    {"tipo": "Comparador de cotações", "uso": "Mapa comparativo de compras", "recursos": "Normalização de unidades e moedas, custo total e pontuação"},
+    {"tipo": "Dashboard", "uso": "Painéis por módulo", "recursos": "KPIs com abertura para os documentos que compõem o valor"},
+    {"tipo": "Organizador de anexos", "uso": "Documentos e evidências", "recursos": "Classificação, versões e validade"},
+    {"tipo": "Editor visual de fluxos", "uso": "Workflow e alçadas", "recursos": "Etapas, condições, responsáveis e prazos"}
+  ],
+  "abas_documento_financeiro": [
+    {"aba": "Geral", "conteudo": "Cliente, empresa, filial, documento, valor, vencimento e status"},
+    {"aba": "Parcelas", "conteudo": "Vencimentos, valores, saldos, encargos e situação individual"},
+    {"aba": "Baixas", "conteudo": "Recebimentos, datas, contas, valores, documentos e estornos"},
+    {"aba": "Cobrança", "conteudo": "Contatos, avisos, negociações e acordos"},
+    {"aba": "Contábil", "conteudo": "Partidas, lotes, competências e vínculos de integração"},
+    {"aba": "Documentos", "conteudo": "NF-e, faturas, contratos, boletos, comprovantes e anexos"},
+    {"aba": "Histórico", "conteudo": "Alterações, operações, aprovações e linha do tempo"},
+    {"aba": "Relacionamentos", "conteudo": "Pedido de origem, fatura, pagamento, conciliação e registros dependentes"}
+  ],
+  "acoes_por_estado": "As ações do topo dependem do status e das permissões: título em aberto oferece \"Receber\"; parcialmente recebido oferece \"Receber saldo\"; liquidado oferece consulta das baixas e, quando permitido, solicitação de estorno. A permissão é validada no backend, não apenas escondendo o botão.",
+  "obrigatoriedade_exemplo_pagamento": [
+    {"campo": "Empresa", "obrigatoriedade": "Obrigatório", "origem": "Cadastro de empresas"},
+    {"campo": "Filial", "obrigatoriedade": "Obrigatório no ERP proposto", "origem": "Cadastro de filiais"},
+    {"campo": "Tipo de pagamento", "obrigatoriedade": "Obrigatório", "origem": "Pagar, receber, transferir"},
+    {"campo": "Parceiro", "obrigatoriedade": "Condicional", "origem": "Cliente, fornecedor ou outro favorecido"},
+    {"campo": "Conta financeira de origem", "obrigatoriedade": "Condicional", "origem": "Plano de contas / bancos"},
+    {"campo": "Conta financeira de destino", "obrigatoriedade": "Condicional", "origem": "Plano de contas / bancos"},
+    {"campo": "Valor", "obrigatoriedade": "Obrigatório", "origem": "Informado ou calculado"},
+    {"campo": "Data", "obrigatoriedade": "Obrigatório", "origem": "Competência operacional"},
+    {"campo": "Referência bancária", "obrigatoriedade": "Condicional", "origem": "Obrigatória em determinadas operações bancárias"},
+    {"campo": "Títulos vinculados", "obrigatoriedade": "Condicional", "origem": "Contas a pagar / receber"},
+    {"campo": "Alocações por parcela", "obrigatoriedade": "Condicional", "origem": "Subformulário de parcelas"},
+    {"campo": "Saldo não alocado", "obrigatoriedade": "Automático", "origem": "Cálculo das alocações"},
+    {"campo": "Centro de custo", "obrigatoriedade": "Condicional", "origem": "Configuração contábil/financeira"},
+    {"campo": "Histórico e auditoria", "obrigatoriedade": "Automático", "origem": "Eventos do sistema"}
+  ],
+  "portal_solicitante": {
+    "abas": [
+      {"aba": "Identificação", "campos": "Número, solicitante, departamento, gestor, empresa, filial, data e origem"},
+      {"aba": "Catálogo", "campos": "Produto, imagem, marca, descrição, categoria, código, unidade e preço referencial"},
+      {"aba": "Itens", "campos": "Quantidade, unidade, especificação, características, observações e anexos"},
+      {"aba": "Entrega", "campos": "Local, responsável, endereço, data de necessidade e entregas parciais"},
+      {"aba": "Financeiro", "campos": "Centro de custo, projeto, natureza, orçamento, valor estimado e classificação"},
+      {"aba": "Justificativa", "campos": "Finalidade, necessidade, consequências do atraso e documentação"},
+      {"aba": "Prioridade", "campos": "Normal, urgente, emergência e justificativa especial"},
+      {"aba": "Fornecedor sugerido", "campos": "Nome, contato, proposta, preço e condições, sem dispensar homologação"},
+      {"aba": "Estoque", "campos": "Saldo disponível, produtos equivalentes, reserva e possibilidade de atendimento interno"},
+      {"aba": "Aprovações", "campos": "Fluxo previsto, responsáveis, prazos, substitutos e decisões"},
+      {"aba": "Histórico", "campos": "Alterações, comentários, documentos, devoluções e motivos"},
+      {"aba": "Acompanhamento", "campos": "Status, responsáveis, última movimentação e próxima etapa"}
+    ],
+    "subprocessos_adicionar_produto": [
+      "Buscar no catálogo, aplicar filtros e visualizar fotos, especificações e disponibilidade",
+      "Escolher unidade e quantidade, conferir conversões e restrições",
+      "Adicionar observação por item e anexos específicos",
+      "Marcar substitutos aceitáveis e preferência de marca",
+      "Identificar produtos já disponíveis no estoque",
+      "Verificar se existe contrato ativo ou compra em andamento",
+      "Consolidar itens iguais ou justificar solicitações duplicadas",
+      "Validar se o pedido pode ser atendido parcialmente",
+      "Incluir um produto ainda não cadastrado, encaminhando sua identificação para análise cadastral"
+    ],
+    "etapas_envio": [
+      {"etapa": "Validação inicial", "automatico": "Conferir campos, unidade, quantidade, anexos e filial", "intervencao": "Corrigir dados"},
+      {"etapa": "Pesquisa de estoque", "automatico": "Consultar disponibilidade e reservas", "intervencao": "Solicitar atendimento pelo almoxarifado"},
+      {"etapa": "Consulta de contratos", "automatico": "Identificar contrato ou fornecedor homologado", "intervencao": "Aplicar contrato ou justificar exceção"},
+      {"etapa": "Consulta orçamentária", "automatico": "Verificar saldo previsto e política de comprometimento", "intervencao": "Solicitar liberação"},
+      {"etapa": "Identificação de aprovação", "automatico": "Determinar alçada conforme regras vigentes", "intervencao": "Encaminhar ao gestor"},
+      {"etapa": "Aprovação", "automatico": "Registrar decisão e justificativa", "intervencao": "Aprovar, rejeitar ou devolver"},
+      {"etapa": "Triagem de compras", "automatico": "Definir tipo de aquisição", "intervencao": "Cotação, compra direta ou contrato"},
+      {"etapa": "Formação de pedido", "automatico": "Selecionar condições e fornecedor", "intervencao": "Aprovação comercial ou financeira"},
+      {"etapa": "Confirmação", "automatico": "Enviar pedido e registrar aceite do fornecedor", "intervencao": "Renegociar ou cancelar"},
+      {"etapa": "Recebimento", "automatico": "Registrar entrega ou prestação do serviço", "intervencao": "Aceitar ou apontar divergência"},
+      {"etapa": "Encerramento", "automatico": "Confirmar atendimento da necessidade", "intervencao": "Solicitar complemento, troca ou devolução"}
+    ],
+    "timeline": [
+      {"estado": "Solicitação registrada", "informacao": "Número e data"},
+      {"estado": "Aguardando gestor", "informacao": "Responsável e prazo"},
+      {"estado": "Aprovada", "informacao": "Data, aprovador e comentários autorizados"},
+      {"estado": "Em triagem", "informacao": "Comprador responsável"},
+      {"estado": "Em cotação", "informacao": "Etapa e previsão, sem expor propostas confidenciais"},
+      {"estado": "Em aprovação de fornecedor", "informacao": "Decisão pendente"},
+      {"estado": "Pedido emitido", "informacao": "Número da OC e previsão de entrega"},
+      {"estado": "Pedido confirmado", "informacao": "Confirmação do fornecedor"},
+      {"estado": "Em transporte", "informacao": "Entregas previstas e ocorrências"},
+      {"estado": "Parcialmente recebido", "informacao": "Quantidade atendida e saldo"},
+      {"estado": "Disponível para retirada", "informacao": "Local e responsável"},
+      {"estado": "Entregue", "informacao": "Data, quantidade e confirmação"},
+      {"estado": "Encerrado", "informacao": "Histórico completo do atendimento"}
+    ]
+  },
+  "central_compras": {
+    "subprocessos_mapa_comparativo": [
+      "Reunir diferentes propostas para os mesmos itens",
+      "Comparar quantidades, unidades, marcas e especificações",
+      "Normalizar unidades e moedas para comparação",
+      "Calcular custo total da aquisição, inclusive despesas aplicáveis",
+      "Comparar datas, condições e capacidade de atendimento",
+      "Consultar histórico de preços e desempenho dos fornecedores",
+      "Identificar propostas incompletas, vencidas ou inconsistentes",
+      "Realizar simulações com diferentes fornecedores por item",
+      "Registrar a escolha, os motivos e as exceções",
+      "Aplicar alçadas e criar o pedido somente após a decisão autorizada"
+    ],
+    "comparar_alem_do_preco": "Frete, tributos, custo total, homologação, condições, validade, qualidade e risco de entrega",
+    "workflow": [
+      {"ordem": 1, "etapa": "Requisição de compra"},
+      {"ordem": 2, "etapa": "Aprovação da necessidade"},
+      {"ordem": 3, "etapa": "Solicitação de cotação (RFQ)"},
+      {"ordem": 4, "etapa": "Propostas dos fornecedores"},
+      {"ordem": 5, "etapa": "Mapa comparativo e negociação"},
+      {"ordem": 6, "etapa": "Aprovação da escolha"},
+      {"ordem": 7, "etapa": "Pedido de compra"},
+      {"ordem": 8, "etapa": "Recebimento físico"},
+      {"ordem": 9, "etapa": "Conferência fiscal e financeira"},
+      {"ordem": 10, "etapa": "Pagamento e encerramento"}
+    ],
+    "excecoes_do_fluxo": "Fornecedor rejeitado, cotação expirada, entrega parcial, produto avariado, divergência de preço, nota recusada e pedido cancelado. Compras diretas, contratos, devoluções e emergências podem seguir caminhos diferentes."
+  },
+  "requisicao_conexoes_campos": [
+    {"campo": "Empresa", "obrigatoriedade": "Obrigatório", "conexao": "Empresa → restringe filiais e configurações"},
+    {"campo": "Filial", "obrigatoriedade": "Obrigatório", "conexao": "Filial → define estabelecimento, locais e políticas"},
+    {"campo": "Solicitante", "obrigatoriedade": "Obrigatório", "conexao": "Usuário → identidade e histórico"},
+    {"campo": "Departamento", "obrigatoriedade": "Obrigatório", "conexao": "Departamento → define gestores e possíveis aprovadores"},
+    {"campo": "Centro de custo", "obrigatoriedade": "Obrigatório", "conexao": "CentroCusto → consulta orçamento disponível"},
+    {"campo": "Produto", "obrigatoriedade": "Condicional", "conexao": "Produto → carrega descrição, unidade, imagem e parâmetros"},
+    {"campo": "Descrição livre", "obrigatoriedade": "Condicional", "conexao": "Exigida quando não houver produto cadastrado"},
+    {"campo": "Quantidade", "obrigatoriedade": "Obrigatório por item", "conexao": "Quantidade da requisição → compra → recebimento"},
+    {"campo": "Unidade", "obrigatoriedade": "Obrigatório por item", "conexao": "Unidade → conversão e conferência de estoque"},
+    {"campo": "Data necessária", "obrigatoriedade": "Obrigatório", "conexao": "Informa a programação de Compras"},
+    {"campo": "Fornecedor sugerido", "obrigatoriedade": "Opcional", "conexao": "Fornecedor → consulta cadastro e homologação"},
+    {"campo": "Justificativa", "obrigatoriedade": "Obrigatório", "conexao": "Processo de aprovação"},
+    {"campo": "Motivo da urgência", "obrigatoriedade": "Condicional", "conexao": "Exigido para prioridade urgente/emergencial"},
+    {"campo": "Anexos", "obrigatoriedade": "Condicional", "conexao": "Evidências técnicas ou comerciais"},
+    {"campo": "Status", "obrigatoriedade": "Automático", "conexao": "Motor de workflow e auditoria"},
+    {"campo": "Pedido de compra vinculado", "obrigatoriedade": "Automático quando gerado", "conexao": "Permite acompanhamento pelo solicitante"}
+  ],
+  "cliente_externo_order_to_cash": {
+    "fluxo": ["Catálogo", "Configuração do produto", "Carrinho", "Identificação do cliente", "Endereços",
+      "Cotação ou preço", "Condição comercial", "Crédito", "Pedido", "Pagamento", "Faturamento", "Expedição",
+      "Transporte", "Entrega", "Pós-venda"],
+    "tela": "Variantes, imagens, preços autorizados, disponibilidade, parcelamento, frete, histórico de pedidos, status de faturamento, notas e rastreamento. Diferenciar carrinho que gera orçamento de carrinho que gera pedido de venda."
+  },
+  "navegacao_financeiro": [
+    {"grupo": "Contas a receber", "itens": ["Títulos", "Recebimentos e baixas", "Cobrança", "Renegociações", "Créditos e adiantamentos", "Relatórios"]},
+    {"grupo": "Contas a pagar", "itens": ["Títulos", "Solicitações", "Aprovações", "Programação", "Pagamentos", "Lotes bancários"]},
+    {"grupo": "Tesouraria", "itens": ["Caixa", "Bancos", "Extratos", "Conciliação", "Transferências"]},
+    {"grupo": "Planejamento", "itens": ["Fluxo de caixa", "Orçamento", "Projeções", "Financiamentos"]}
+  ],
+  "niveis_analise": [
+    {"nivel": 1, "nome": "Módulo", "exemplo": "Financeiro"},
+    {"nivel": 2, "nome": "Submódulo", "exemplo": "Contas a receber"},
+    {"nivel": 3, "nome": "Processo", "exemplo": "Recebimentos e baixas"},
+    {"nivel": 4, "nome": "Subprocesso", "exemplo": "Baixa parcial"},
+    {"nivel": 5, "nome": "Operação", "exemplo": "Selecionar parcela, informar valor, data e conta"},
+    {"nivel": 6, "nome": "Regra de negócio", "exemplo": "Validar saldo, período, permissão e conciliação"},
+    {"nivel": 7, "nome": "Efeitos e rastreabilidade", "exemplo": "Atualizar saldo, gerar movimentos, registrar auditoria e permitir correção controlada"}
+  ],
+  "nota_navegacao": "Nem todos os níveis devem virar itens de menu: os primeiros organizam a navegação; as operações ficam nas telas, abas, botões, menus de ações e assistentes; regras e efeitos pertencem à especificação funcional e ao backend."
+}

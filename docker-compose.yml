@@ -1,0 +1,43 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: erp
+      POSTGRES_USER: erp
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-erp}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U erp -d erp"]
+      interval: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      additional_contexts:
+        certs: ./certs
+    environment:
+      DATABASE_URL: postgresql+psycopg://erp:${DB_PASSWORD:-erp}@db:5432/erp
+      SECRET_KEY: ${SECRET_KEY:-troque-esta-chave-em-producao-0123456789}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@erp.local}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin@2026}
+      SEED_DEMO: ${SEED_DEMO:-true}
+      ENABLE_DOCS: ${ENABLE_DOCS:-true}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-dev-chave-de-certificados-troque-em-producao}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      additional_contexts:
+        certs: ./certs
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:

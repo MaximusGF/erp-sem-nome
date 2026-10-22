@@ -1,0 +1,118 @@
+"""Catálogo de recursos (menus) por sistema e as ações que cada um admite.
+
+Equivale à árvore de "Acesso a Menus" dos perfis do RM: cada perfil pertence a um sistema
+e concede, para cada recurso desse sistema, um subconjunto das ações listadas.
+"""
+CRUD = ("consultar", "incluir", "alterar", "excluir")
+MOV = CRUD + ("aprovar", "reabrir", "concluir", "faturar", "encerrar", "devolver", "cancelar")
+
+SISTEMAS = {
+    "GLOBAIS": "Serviços globais",
+    "CADASTROS": "Cadastros",
+    "COMERCIAL": "Comercial / Vendas",
+    "COMPRAS": "Compras",
+    "ESTOQUE": "Estoque",
+    "FISCAL": "Fiscal",
+    "FINANCEIRO": "Financeiro",
+    "CONTABIL": "Contábil",
+    "PATRIMONIO": "Patrimônio",
+    "RH": "RH / Folha",
+}
+
+# recurso: (sistema, descrição, ações)
+RECURSOS: dict[str, tuple[str, str, tuple[str, ...]]] = {
+    "PAINEL": ("GLOBAIS", "Painel inicial", ("consultar",)),
+    "SEG_USUARIOS": ("GLOBAIS", "Usuários e acessos", CRUD),
+    "SEG_PERFIS": ("GLOBAIS", "Perfis de acesso", CRUD),
+    "SEG_POLITICA": ("GLOBAIS", "Política de senhas", ("consultar", "alterar")),
+    "SEG_AUDITORIA": ("GLOBAIS", "Auditoria e log de alterações", ("consultar",)),
+    "SEG_SESSOES": ("GLOBAIS", "Usuários conectados", ("consultar", "excluir")),
+    "CFG_COLIGADAS": ("GLOBAIS", "Coligadas", CRUD),
+    "CFG_FILIAIS": ("GLOBAIS", "Filiais", CRUD),
+    "CFG_TIPOS_MOV": ("GLOBAIS", "Tipos de movimento", CRUD),
+    "CONSULTAS_SQL": ("GLOBAIS", "Consultas SQL", CRUD + ("executar",)),
+    "CUBOS": ("GLOBAIS", "Cubos (análise)", CRUD + ("executar",)),
+    "RELATORIOS": ("GLOBAIS", "Exportação de relatórios (PDF/Excel)", ("consultar", "exportar")),
+    "INTEGRACOES": ("GLOBAIS", "Integrações (fórmula visual) e chaves de API", CRUD + ("executar",)),
+    "ATLAS": ("GLOBAIS", "Atlas do ERP (catálogo funcional de telas, campos e regras)",
+              ("consultar", "alterar", "exportar")),
+    "WKF_PROCESSOS": ("GLOBAIS", "Processos e alçadas de aprovação (workflow)", CRUD),
+    "WKF_TAREFAS": ("GLOBAIS", "Central de tarefas e aprovação de documentos",
+                    ("consultar", "aprovar", "escalonar")),
+    "WKF_DELEGACOES": ("GLOBAIS", "Delegação de aprovação", CRUD),
+    "INT_SISTEMAS": ("GLOBAIS", "Sistemas externos, credenciais de API e webhooks", CRUD),
+    "INT_MONITOR": ("GLOBAIS", "Monitor de integrações, fila de eventos e reprocessamento",
+                    ("consultar", "reprocessar")),
+    "IMP_CARGAS": ("GLOBAIS", "Central de importações e migrações",
+                   ("consultar", "incluir", "validar", "executar", "reverter")),
+    "POR_SOLICITACOES": ("GLOBAIS", "Portal do solicitante (compras, despesas, reembolsos)",
+                         CRUD + ("enviar", "cancelar", "receber")),
+
+    "CAD_PARCEIROS": ("CADASTROS", "Clientes e fornecedores", CRUD),
+    "CAD_PRODUTOS": ("CADASTROS", "Produtos", CRUD),
+    "CAD_AUXILIARES": ("CADASTROS", "Cadastros auxiliares (grupos, regiões, condições, naturezas, vendedores)", CRUD),
+
+    "MOV_VENDA": ("COMERCIAL", "Pedidos e notas de venda", MOV),
+    "COM_TABELAS": ("COMERCIAL", "Tabelas de preço", CRUD),
+    "COM_COMISSOES": ("COMERCIAL", "Comissões de vendedores", ("consultar", "calcular")),
+    "CML_ESTRUTURA": ("COMERCIAL", "Marcas, lojas e políticas de comissão do grupo", CRUD),
+    "CML_DOSSIES": ("COMERCIAL", "Dossiês de projeto (One Stop Shop)", CRUD),
+    "CML_FORMALIZACOES": ("COMERCIAL", "Formalização de vendas",
+                          ("consultar", "incluir", "alterar", "enviar", "conferir", "aprovar", "liberar",
+                           "revisar", "faturar", "importar", "cancelar")),
+    "CML_PENDENCIAS": ("COMERCIAL", "Pendências entre setores da formalização",
+                       ("consultar", "incluir", "alterar")),
+
+    "MOV_COMPRA": ("COMPRAS", "Pedidos e notas de compra", MOV),
+    "CMP_IMPORTAR_XML": ("COMPRAS", "Importação de XML de NF-e", ("consultar", "importar")),
+    "CMP_COTACOES": ("COMPRAS", "Requisições, cotações e ordens de compra",
+                     CRUD + ("aprovar", "reabrir", "cancelar", "concluir", "emitir")),
+    "CMP_ALCADAS": ("COMPRAS", "Alçadas de aprovação de compras", CRUD),
+
+    "MOV_ESTOQUE": ("ESTOQUE", "Ajustes, transferências e inventário", MOV),
+    "EST_CONSULTAS": ("ESTOQUE", "Saldos e kardex", ("consultar",)),
+    "EST_LOCAIS": ("ESTOQUE", "Locais de estoque", CRUD),
+
+    "FIS_REGRAS": ("FISCAL", "Regras de tributação e alíquotas", CRUD),
+    "FIS_LIVROS": ("FISCAL", "Livros fiscais", ("consultar",)),
+    "FIS_APURACAO": ("FISCAL", "Apuração de impostos", ("consultar", "incluir", "excluir", "fechar", "reabrir")),
+    "FIS_NFE": ("FISCAL", "NF-e (transmissão, cancelamento, inutilização)",
+                ("consultar", "transmitir", "cancelar", "inutilizar")),
+    "FIS_CERTIFICADOS": ("FISCAL", "Certificados digitais", ("consultar", "incluir", "excluir")),
+
+    "FIN_TITULOS": ("FINANCEIRO", "Contas a pagar e a receber",
+                    ("consultar", "incluir", "alterar", "cancelar", "baixar", "estornar", "importar", "acordo")),
+    "FIN_CONTAS": ("FINANCEIRO", "Contas/caixas", CRUD + ("fechar",)),
+    "FIN_EXTRATO": ("FINANCEIRO", "Extrato de caixa", ("consultar", "incluir", "estornar", "conciliar", "transferir")),
+    "FIN_FLUXO": ("FINANCEIRO", "Fluxo de caixa", ("consultar",)),
+    "FIN_PARAMETROS": ("FINANCEIRO", "Parâmetros e tipos de documento", CRUD),
+    "BAN_CONVENIOS": ("FINANCEIRO", "Convênios bancários e favorecidos", CRUD + ("aprovar",)),
+    "BAN_PAGAMENTOS": ("FINANCEIRO", "Fábrica de pagamentos, remessas e retornos bancários",
+                       ("consultar", "incluir", "aprovar", "transmitir", "importar", "cancelar",
+                        "conciliar")),
+
+    "CTB_PLANO": ("CONTABIL", "Plano de contas, centros de custo e históricos", CRUD),
+    "CTB_LANCAMENTOS": ("CONTABIL", "Lançamentos contábeis", ("consultar", "incluir", "estornar")),
+    "CTB_RELATORIOS": ("CONTABIL", "Balancete, razão, DRE e balanço", ("consultar",)),
+    "CTB_PERIODOS": ("CONTABIL", "Períodos e apuração do resultado", ("consultar", "alterar", "apurar")),
+    "CTB_PARAMETROS": ("CONTABIL", "Parâmetros e eventos de integração", CRUD),
+    "CTB_ORCAMENTO": ("CONTABIL", "Orçamento contábil", ("consultar", "alterar")),
+
+    "PAT_BENS": ("PATRIMONIO", "Bens patrimoniais", ("consultar", "incluir", "alterar", "baixar", "estornar")),
+    "PAT_DEPRECIACAO": ("PATRIMONIO", "Cálculo de depreciação", ("consultar", "calcular", "estornar")),
+    "PAT_GRUPOS": ("PATRIMONIO", "Grupos patrimoniais", CRUD),
+
+    "RH_FUNCIONARIOS": ("RH", "Funcionários", CRUD),
+    "RH_CADASTROS": ("RH", "Cargos, departamentos, eventos e feriados", CRUD),
+    "RH_LANCAMENTOS": ("RH", "Lançamentos variáveis", ("consultar", "incluir", "excluir")),
+    "RH_FOLHA": ("RH", "Cálculo da folha", ("consultar", "calcular", "fechar", "reabrir")),
+    "RH_FERIAS": ("RH", "Férias", ("consultar", "incluir", "cancelar")),
+    "RH_RESCISOES": ("RH", "Rescisões", ("consultar", "incluir", "excluir")),
+    "RH_TABELAS": ("RH", "Tabelas legais (INSS/IRRF)", ("consultar", "alterar")),
+}
+
+RECURSO_MOVIMENTO = {"VENDA": "MOV_VENDA", "COMPRA": "MOV_COMPRA", "ESTOQUE": "MOV_ESTOQUE"}
+
+
+def recursos_do_sistema(sistema: str) -> dict[str, tuple[str, ...]]:
+    return {r: v[2] for r, v in RECURSOS.items() if v[0] == sistema}

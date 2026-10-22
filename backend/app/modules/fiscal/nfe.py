@@ -1,0 +1,246 @@
+"""Geração da chave de acesso e do XML da NF-e (layout 4.00).
+
+O XML sai sem assinatura digital: assinar (certificado A1) e transmitir à SEFAZ ficam a cargo do
+serviço de mensageria, que é a próxima etapa da integração.
+"""
+import secrets
+from datetime import datetime
+from decimal import Decimal
+from xml.etree import ElementTree as ET
+
+from app.common import CODIGO_UF, mod11_chave
+
+NS = "http://www.portalfiscal.inf.br/nfe"
+
+
+def montar_chave(uf: str, emissao: datetime, cnpj: str, modelo: str, serie: str, numero: int, tp_emis: int = 1,
+                 codigo_numerico: str | None = None) -> str:
+    if codigo_numerico is None:
+        while True:  # cNF não pode coincidir com o nNF (regra de validação da SEFAZ)
+            codigo_numerico = f"{secrets.randbelow(10**8):08d}"
+            if int(codigo_numerico) != numero:
+                break
+    corpo = (f"{CODIGO_UF[uf]}{emissao:%y%m}{cnpj:0>14}{modelo:0>2}{int(serie):03d}{numero:09d}{tp_emis}"
+             f"{codigo_numerico}")
+    return corpo + str(mod11_chave(corpo))
+
+
+def _v(valor: Decimal | None, casas: int = 2) -> str:
+    return f"{Decimal(valor or 0):.{casas}f}"
+
+
+def _sub(pai, tag, texto=None):
+    el = ET.SubElement(pai, f"{{{NS}}}{tag}")
+    if texto is not None:
+        el.text = str(texto)
+    return el
+
+
+def _grupo_icms(imposto, it, simples: bool):
+    icms = _sub(imposto, "ICMS")
+    cst = it.cst_icms
+    if simples:
+        grupo = {"101": "101", "102": "102", "103": "102", "300": "102", "400": "102", "201": "201", "202": "202",
+                 "203": "202", "500": "500", "900": "900"}[cst]
+        g = _sub(icms, f"ICMSSN{grupo}")
+        _sub(g, "orig", it.origem)
+        _sub(g, "CSOSN", cst)
+        if cst == "101":
+            _sub(g, "pCredSN", _v(it.valor_cred_sn and it.valor_cred_sn / max(it.valor_bruto, Decimal(1)) * 100, 4))
+            _sub(g, "vCredICMSSN", _v(it.valor_cred_sn))
+        if grupo in ("201", "202", "900") and it.valor_icms_st:
+            for tag, val in (("modBCST", "4"), ("pMVAST", _v(it.mva_st, 4)), ("vBCST", _v(it.bc_icms_st)),
+                             ("pICMSST", _v(it.aliq_icms_st, 4)), ("vICMSST", _v(it.valor_icms_st))):
+                _sub(g, tag, val)
+        if grupo == "900" and it.valor_icms:
+            for tag, val in (("modBC", "3"), ("vBC", _v(it.bc_icms)), ("pICMS", _v(it.aliq_icms, 4)),
+                             ("vICMS", _v(it.valor_icms))):
+                _sub(g, tag, val)
+        return
+    grupo = {"41": "40", "50": "40"}.get(cst, cst)
+    g = _sub(icms, f"ICMS{grupo}")
+    _sub(g, "orig", it.origem)
+    _sub(g, "CST", cst)
+    if cst in ("00", "10", "20", "51", "70", "90"):
+        _sub(g, "modBC", "3")
+        if cst in ("20", "70"):
+            _sub(g, "pRedBC", _v(it.red_bc_icms, 4))
+        _sub(g, "vBC", _v(it.bc_icms))
+        _sub(g, "pICMS", _v(it.aliq_icms, 4))
+        _sub(g, "vICMS", _v(it.valor_icms))
+    if cst in ("10", "30", "70", "90") and (it.valor_icms_st or cst != "90"):
+        _sub(g, "modBCST", "4")
+        _sub(g, "pMVAST", _v(it.mva_st, 4))
+        _sub(g, "vBCST", _v(it.bc_icms_st))
+        _sub(g, "pICMSST", _v(it.aliq_icms_st, 4))
+        _sub(g, "vICMSST", _v(it.valor_icms_st))
+
+
+def _grupo_pis_cofins(imposto, nome, cst, bc, aliq, valor):
+    g = _sub(imposto, nome)
+    sufixo = "PIS" if nome == "PIS" else "COFINS"
+    if cst in ("01", "02"):
+        s = _sub(g, f"{sufixo}Aliq")
+    elif cst in ("04", "05", "06", "07", "08", "09"):
+        s = _sub(g, f"{sufixo}NT")
+        _sub(s, "CST", cst)
+        return
+    else:
+        s = _sub(g, f"{sufixo}Outr")
+    _sub(s, "CST", cst)
+    _sub(s, "vBC", _v(bc))
+    _sub(s, f"p{sufixo}", _v(aliq, 4))
+    _sub(s, f"v{sufixo}", _v(valor))
+
+
+def gerar_xml(mov, filial, chave: str, ambiente: int = 2, chave_referenciada: str | None = None) -> str:
+    parceiro = mov.parceiro
+    saida = mov.tipo.efeito_fiscal == "SAIDA"
+    simples = filial.crt in (1, 2)
+    interestadual = parceiro is not None and parceiro.uf != filial.uf
+    nfe = ET.Element(f"{{{NS}}}NFe")
+    inf = _sub(nfe, "infNFe")
+    inf.set("versao", "4.00")
+    inf.set("Id", f"NFe{chave}")
+
+    ide = _sub(inf, "ide")
+    emissao = mov.data_conclusao or datetime.now()
+    for tag, val in (
+        ("cUF", CODIGO_UF[filial.uf]), ("cNF", chave[35:43]), ("natOp", mov.tipo.natureza_operacao or mov.tipo.descricao),
+        ("mod", mov.tipo.modelo), ("serie", int(mov.serie)), ("nNF", mov.numero),
+        ("dhEmi", f"{mov.data_emissao}T{emissao:%H:%M:%S}-03:00"),
+        ("dhSaiEnt", f"{mov.data_entrada_saida}T{emissao:%H:%M:%S}-03:00"),
+        ("tpNF", 1 if saida else 0), ("idDest", 2 if interestadual else 1), ("cMunFG", filial.codigo_ibge),
+        ("tpImp", 1), ("tpEmis", 1), ("cDV", chave[-1]), ("tpAmb", ambiente),
+        ("finNFe", 4 if mov.tipo.devolucao else 1),
+        ("indFinal", 1 if parceiro and parceiro.consumidor_final else 0),
+        ("indPres", 0 if mov.tipo.devolucao else 1), ("procEmi", 0), ("verProc", "ERP 1.0"),
+    ):
+        _sub(ide, tag, val)
+    if chave_referenciada:
+        _sub(_sub(ide, "NFref"), "refNFe", chave_referenciada)
+
+    emit = _sub(inf, "emit")
+    _sub(emit, "CNPJ", filial.cnpj)
+    _sub(emit, "xNome", filial.razao_social)
+    if filial.nome_fantasia:
+        _sub(emit, "xFant", filial.nome_fantasia)
+    ender = _sub(emit, "enderEmit")
+    for tag, val in (("xLgr", filial.logradouro or "NAO INFORMADO"), ("nro", filial.numero or "S/N"),
+                     ("xBairro", filial.bairro or "NAO INFORMADO"), ("cMun", filial.codigo_ibge),
+                     ("xMun", filial.cidade), ("UF", filial.uf), ("CEP", filial.cep or "00000000"),
+                     ("cPais", "1058"), ("xPais", "BRASIL")):
+        _sub(ender, tag, val)
+    _sub(emit, "IE", filial.inscricao_estadual or "ISENTO")
+    _sub(emit, "CRT", filial.crt)
+
+    if parceiro:
+        dest = _sub(inf, "dest")
+        _sub(dest, "CPF" if parceiro.tipo_pessoa == "F" else "CNPJ", parceiro.cpf_cnpj)
+        _sub(dest, "xNome", "NF-E EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL" if ambiente == 2
+             else parceiro.nome)
+        ender = _sub(dest, "enderDest")
+        for tag, val in (("xLgr", parceiro.logradouro or "NAO INFORMADO"), ("nro", parceiro.numero or "S/N"),
+                         ("xBairro", parceiro.bairro or "NAO INFORMADO"),
+                         ("cMun", parceiro.codigo_ibge or "9999999"), ("xMun", parceiro.cidade or "NAO INFORMADO"),
+                         ("UF", parceiro.uf), ("CEP", parceiro.cep or "00000000"), ("cPais", "1058"),
+                         ("xPais", "BRASIL")):
+            _sub(ender, tag, val)
+        _sub(dest, "indIEDest", parceiro.contribuinte_icms)
+        if parceiro.contribuinte_icms == 1:
+            _sub(dest, "IE", parceiro.inscricao_estadual)
+
+    for it in mov.itens:
+        det = _sub(inf, "det")
+        det.set("nItem", str(it.item))
+        prod = _sub(det, "prod")
+        p = it.produto
+        for tag, val in (("cProd", p.codigo), ("cEAN", p.gtin or "SEM GTIN"), ("xProd", p.descricao),
+                         ("NCM", p.ncm), ("CFOP", it.cfop), ("uCom", p.unidade), ("qCom", _v(it.quantidade, 4)),
+                         ("vUnCom", _v(it.preco_unitario, 4)), ("vProd", _v(it.valor_bruto)),
+                         ("cEANTrib", p.gtin or "SEM GTIN"), ("uTrib", p.unidade), ("qTrib", _v(it.quantidade, 4)),
+                         ("vUnTrib", _v(it.preco_unitario, 4))):
+            _sub(prod, tag, val)
+        if p.cest:  # CEST vem logo após o NCM
+            cest = ET.Element(f"{{{NS}}}CEST")
+            cest.text = p.cest
+            prod.insert(4, cest)
+        for tag, val in (("vFrete", it.valor_frete), ("vSeg", it.valor_seguro), ("vDesc", it.valor_desconto),
+                         ("vOutro", it.valor_outras)):
+            if val:
+                _sub(prod, tag, _v(val))
+        _sub(prod, "indTot", 1)
+        imposto = _sub(det, "imposto")
+        _grupo_icms(imposto, it, simples)
+        if it.cst_ipi:
+            ipi = _sub(imposto, "IPI")
+            _sub(ipi, "cEnq", "999")
+            if it.cst_ipi in ("00", "49", "50", "99"):
+                trib = _sub(ipi, "IPITrib")
+                _sub(trib, "CST", it.cst_ipi)
+                _sub(trib, "vBC", _v(it.bc_ipi))
+                _sub(trib, "pIPI", _v(it.aliq_ipi, 4))
+                _sub(trib, "vIPI", _v(it.valor_ipi))
+            else:
+                _sub(_sub(ipi, "IPINT"), "CST", it.cst_ipi)
+        _grupo_pis_cofins(imposto, "PIS", it.cst_pis or "49", it.bc_pis, it.aliq_pis, it.valor_pis)
+        _grupo_pis_cofins(imposto, "COFINS", it.cst_cofins or "49", it.bc_cofins, it.aliq_cofins, it.valor_cofins)
+        if it.valor_difal or it.valor_fcp_destino:
+            dif = _sub(imposto, "ICMSUFDest")
+            for tag, val in (("vBCUFDest", _v(it.bc_difal)), ("vBCFCPUFDest", _v(it.bc_difal)),
+                             ("pFCPUFDest", _v(it.valor_fcp_destino / it.bc_difal * 100 if it.bc_difal else 0, 4)),
+                             ("pICMSUFDest", _v(it.aliq_interna_destino, 4)), ("pICMSInter", _v(it.aliq_icms, 2)),
+                             ("pICMSInterPart", "100.0000"), ("vFCPUFDest", _v(it.valor_fcp_destino)),
+                             ("vICMSUFDest", _v(it.valor_difal)), ("vICMSUFRemet", "0.00")):
+                _sub(dif, tag, val)
+
+    tot = _sub(_sub(inf, "total"), "ICMSTot")
+    for tag, val in (
+        ("vBC", mov.bc_icms), ("vICMS", mov.valor_icms), ("vICMSDeson", 0), ("vFCPUFDest", mov.valor_fcp_destino),
+        ("vICMSUFDest", mov.valor_difal), ("vICMSUFRemet", 0), ("vFCP", 0), ("vBCST", mov.bc_icms_st),
+        ("vST", mov.valor_icms_st), ("vFCPST", 0), ("vFCPSTRet", 0), ("vProd", mov.valor_produtos),
+        ("vFrete", mov.valor_frete), ("vSeg", mov.valor_seguro), ("vDesc", mov.valor_desconto), ("vII", 0),
+        ("vIPI", mov.valor_ipi), ("vIPIDevol", 0), ("vPIS", mov.valor_pis), ("vCOFINS", mov.valor_cofins),
+        ("vOutro", mov.valor_outras), ("vNF", mov.valor_total),
+    ):
+        _sub(tot, tag, _v(val))
+
+    _sub(_sub(inf, "transp"), "modFrete", mov.modalidade_frete)
+
+    cond = mov.condicao_pagamento
+    if cond and not mov.tipo.devolucao and mov.tipo.efeito_financeiro != "NENHUM" and not cond.a_vista:
+        cobr = _sub(inf, "cobr")
+        fat = _sub(cobr, "fat")
+        for tag, val in (("nFat", mov.numero), ("vOrig", _v(mov.valor_total)), ("vDesc", "0.00"),
+                         ("vLiq", _v(mov.valor_total))):
+            _sub(fat, tag, val)
+        from app.common import dividir
+        vencs = cond.vencimentos(mov.data_emissao)
+        for n, (venc, valor) in enumerate(zip(vencs, dividir(mov.valor_total, len(vencs))), start=1):
+            dup = _sub(cobr, "dup")
+            _sub(dup, "nDup", f"{n:03d}")
+            _sub(dup, "dVenc", venc.isoformat())
+            _sub(dup, "vDup", _v(valor))
+    pag = _sub(inf, "pag")
+    det_pag = _sub(pag, "detPag")
+    if mov.tipo.devolucao or mov.tipo.efeito_financeiro == "NENHUM" or cond is None:
+        _sub(det_pag, "tPag", "90")
+        _sub(det_pag, "vPag", "0.00")
+    else:
+        _sub(det_pag, "indPag", 0 if cond.a_vista else 1)
+        _sub(det_pag, "tPag", cond.meio_pagamento)
+        _sub(det_pag, "vPag", _v(mov.valor_total))
+
+    obs = []
+    if simples:
+        obs.append("DOCUMENTO EMITIDO POR ME OU EPP OPTANTE PELO SIMPLES NACIONAL. "
+                   "NAO GERA DIREITO A CREDITO FISCAL DE IPI.")
+    if mov.valor_cbs or mov.valor_ibs:
+        obs.append(f"IBS/CBS 2026 (informativo LC 214/2025): CBS {_v(mov.valor_cbs)} IBS {_v(mov.valor_ibs)}")
+    if mov.observacao:
+        obs.append(mov.observacao)
+    if obs:
+        _sub(_sub(inf, "infAdic"), "infCpl", " | ".join(obs)[:5000])
+
+    ET.register_namespace("", NS)
+    return '<?xml version="1.0" encoding="UTF-8"?>' + ET.tostring(nfe, encoding="unicode")

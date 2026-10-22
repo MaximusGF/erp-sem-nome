@@ -1,0 +1,5119 @@
+Engenharia reversa de ERPs profissionais — catálogo de módulos, submódulos, processos e regras de negócio
+O seu ERP já possui uma boa estrutura inicial, mas ela representa principalmente menus e telas de cadastro. Para chegar à complexidade de um ERP profissional, como TOTVS RM, SAP, Odoo ou ERPNext, precisamos mapear não apenas o que aparece na navegação, mas tudo o que acontece dentro de cada operação.
+
+O objetivo deve ser construir um catálogo funcional de referência, que permita estudar ERPs instalados no computador, identificar funcionalidades, comparar comportamentos e projetar uma interface completa, sem necessariamente copiar código de sistemas proprietários.
+
+1. Os melhores ERPs para estudar por engenharia reversa funcional
+Pesquisei repositórios públicos e documentações de sistemas reais. Estes são os que mais recomendo:
+
+ERP / repositório
+
+Melhor utilização no seu projeto
+
+Prioridade
+
+ERPNext — GitHub
+
+Financeiro, vendas, compras, estoque, contabilidade e fluxos documentais
+
+1
+
+Odoo Community — GitHub
+
+UI/UX, menus, formulários, automações, operações e regras de negócio
+
+1
+
+iDempiere — GitHub
+
+Estruturas empresariais, processos financeiros, estados, aprovações e parametrizações
+
+1
+
+Frappe HR — GitHub
+
+RH, departamento pessoal, folha, férias, frequência e ciclos de funcionários
+
+1
+
+OCA Brasil — GitHub
+
+Localização fiscal brasileira, tributos, documentos fiscais e integrações
+
+1
+
+Apache OFBiz — GitHub
+
+Processos empresariais complexos, serviços, pedidos, contabilidade e modelo de dados
+
+2
+
+Tryton — GitHub
+
+Contabilidade, documentos, estoque, compras e regras parametrizáveis
+
+2
+
+Dolibarr — GitHub
+
+Referência de menus, cadastros, cobrança, faturamento e operações comerciais
+
+2
+
+Axelor Open Suite — GitHub
+
+Arquitetura modular, processos integrados e gestão empresarial
+
+2
+
+OCA Financial Tools — GitHub
+
+Operações contábeis adicionais, controles, ativos e ferramentas financeiras
+
+2
+
+ERPNext documenta operações como recebimentos parciais, adiantamentos, alocação entre diferentes faturas e transferências bancárias; Odoo detalha estornos, notas de crédito e conciliações. OCA Brasil fornece módulos específicos para complementar um ERP no contexto tributário brasileiro. 
+
+ERPNext Documentation
++4
+
+Qual combinação eu escolheria?
+Official Website Home
+ERPNext — referência principal de processos
+
+Use como base para identificar documentos, estados, operações financeiras e vínculos entre módulos.
+
+Odoo Accounting Module | Midis
+Odoo — referência principal de UI/UX
+
+Estude layouts de listas, formulários, filtros, ações contextuais, dashboards e navegação.
+
+Template:Invoice (Vendor) (Window ID-183 V1.0.0) - iDempiere en
+iDempiere — referência de regras empresariais
+
+Estude parametrizações, transições documentais, dependências e permissões.
+
+O Frappe HR complementaria a parte trabalhista, enquanto a localização OCA Brasil e as especificações oficiais brasileiras complementariam a parte fiscal. Essa combinação é mais abrangente do que depender de apenas um ERP.
+
+2. A profundidade que está faltando no seu menu
+O correto é trabalhar com uma hierarquia de pelo menos sete níveis de análise:
+
+NÍVEL 1 — MÓDULO
+
+Financeiro
+
+NÍVEL 2 — SUBMÓDULO
+
+Contas a receber
+
+NÍVEL 3 — PROCESSO
+
+Recebimentos e baixas
+
+NÍVEL 4 — SUBPROCESSO
+
+Baixa parcial
+
+NÍVEL 5 — OPERAÇÃO
+
+Selecionar parcela, informar valor, data e conta
+
+NÍVEL 6 — REGRA DE NEGÓCIO
+
+Validar saldo, período, permissão e conciliação
+
+NÍVEL 7 — EFEITOS E RASTREABILIDADE
+
+Atualizar saldo, gerar movimentos, registrar auditoria e permitir correção controlada
+
+Um ponto fundamental: nem todos esses níveis devem virar itens no menu lateral. Os primeiros níveis organizam a navegação; as operações ficam nas telas, abas, botões, menus de ações e assistentes. As regras de negócio e efeitos pertencem à especificação funcional e ao backend.
+
+A partir desse modelo, é possível reconstruir o catálogo dos seus módulos de maneira muito mais completa.
+
+3. Módulo Financeiro — estrutura aprofundada
+Este módulo deve ter mais do que os sete menus que você possui atualmente. Abaixo está uma estrutura funcional ampliada, incluindo operações internas.
+
+3.1 Contas a receber
+Submódulo
+
+Processos, subprocessos e operações
+
+Títulos a receber
+
+Criar, importar, consultar, editar rascunhos, validar, aprovar, cancelar, duplicar, desmembrar, agrupar, vincular documentos
+
+Parcelamento
+
+Gerar parcelas, recalcular vencimentos, alterar condições, antecipar, prorrogar, renegociar, simular parcelamentos
+
+Recebimentos
+
+Baixa total, parcial, múltipla, por lote, antecipada, automática e manual
+
+Baixas
+
+Estornar baixa, corrigir baixa, consultar histórico, identificar usuário, data, hora, conta e motivo
+
+Alocação de pagamentos
+
+Distribuir um recebimento entre vários títulos, realocar, desfazer alocação e reaplicar
+
+Adiantamentos
+
+Receber antecipação, manter saldo não alocado, aplicar a títulos futuros, devolver saldo
+
+Encargos e descontos
+
+Juros, multa, descontos, abatimentos, acréscimos, tolerâncias e diferenças de recebimento
+
+Cobrança
+
+Régua de cobrança, lembretes, negociação, acordos, inadimplência, protesto e acompanhamento
+
+Boletos e Pix
+
+Emissão, registro, remessa, retorno, liquidação, cancelamento, baixa, QR Code, webhook e tratamento de falhas
+
+Cartões
+
+Parcelas, adquirentes, taxas, antecipações, chargeback, conciliação de recebíveis
+
+Créditos de clientes
+
+Saldo credor, créditos de devoluções, compensação, reembolso e transferência autorizada
+
+Inadimplência
+
+Aging, provisão de perdas, cobrança, acordos, renegociação, recuperação de crédito
+
+Rastreabilidade
+
+Documento original, faturamento, parcelas, baixas, estornos, movimentação bancária e reflexos contábeis
+
+3.2 Exemplo: baixa parcial e estorno
+O usuário abre um título de R$ 10.000,00, recebe R$ 4.000,00 e posteriormente descobre que o recebimento foi vinculado à conta bancária errada.
+
+Título CR-000125
+
+Parcialmente recebido
+Valor original
+
+R$ 10.000
+Recebido
+
+R$ 4.000
+Em aberto
+
+R$ 6.000
+Abas necessárias na tela
+
+Baixa BX-00087
+
+Registrada
+R$ 4.000,00 — recebimento parcial
+
+Conta: Banco A · Origem: conciliação manual
+
+Ações possíveis: visualizar, corrigir vínculo, solicitar estorno e consultar comprovante
+
+Exemplo conceitual de tela de detalhe. Não realiza operações financeiras reais.
+O estorno ainda possui seus próprios subprocessos:
+
+Identificar a baixa original e o título.
+
+Verificar se houve conciliação bancária.
+
+Verificar se o período financeiro e contábil está aberto.
+
+Validar a permissão e a necessidade de aprovação.
+
+Exigir motivo e, quando aplicável, documentação.
+
+Decidir entre desfazer somente a alocação, estornar o movimento financeiro ou gerar um ajuste compensatório.
+
+Recalcular o saldo do título e suas parcelas.
+
+Atualizar a conciliação e os lançamentos contábeis, conforme o tipo de operação.
+
+Registrar quem solicitou, quem aprovou e quem executou.
+
+Preservar a baixa original e o evento de reversão no histórico.
+
+O ERPNext, por exemplo, diferencia desfazer a vinculação de um pagamento a uma fatura de cancelar o próprio pagamento. Essa distinção deve existir no seu ERP. 
+
+ERPNext Documentation
++1
+
+3.3 Contas a pagar
+Submódulo
+
+Processos e operações internas
+
+Títulos a pagar
+
+Inclusão, importação, classificação, aprovação, agendamento, parcelamento, bloqueio e cancelamento
+
+Solicitações de pagamento
+
+Criar, anexar comprovantes, validar orçamento, encaminhar para aprovação, devolver e corrigir
+
+Aprovação
+
+Por valor, natureza, empresa, centro de custo, urgência, hierarquia e substituto
+
+Programação
+
+Agenda financeira, calendário de vencimentos, priorização, lotes e projeção de desembolsos
+
+Pagamentos
+
+Total, parcial, adiantado, agrupado, por parcela, fornecedor ou lote
+
+Ordens bancárias
+
+Pix, transferência, boleto, CNAB, arquivo de remessa e retorno, integração bancária
+
+Retenções
+
+IRRF, INSS, ISS, PIS, Cofins, CSLL e demais retenções conforme o documento e a legislação
+
+Adiantamento ao fornecedor
+
+Solicitação, aprovação, pagamento, prestação de contas, compensação e devolução
+
+Comprovantes
+
+Upload, vinculação, conferência, assinatura, validação e arquivamento
+
+Correções
+
+Estorno, reprogramação, reversão, substituição de dados bancários e reaprovação
+
+Pagamentos recorrentes
+
+Aluguéis, contratos, mensalidades, despesas fixas e encargos
+
+Duplicidades
+
+Detecção por fornecedor, valor, vencimento, número documental, chave NF-e e referência externa
+
+Lotes de pagamento
+
+Montagem, validação, autorização, remessa, retorno, rejeições e processamento parcial
+
+Auditoria
+
+Histórico de aprovações, alterações, execuções, rejeições bancárias e lançamentos de contrapartida
+
+3.4 Tesouraria e bancos
+Gestão de caixa: abertura, fechamento, suprimento, sangria, transferência, conferência, diferenças, ajustes, conferência por operador e fechamento diário.
+
+Gestão bancária: contas, saldos, extratos, OFX, CNAB, integração por API, conciliação, tarifas, rendimentos, limites e bloqueios.
+
+Conciliação: conciliação automática, manual, parcial, um-para-muitos, muitos-para-um, desconciliação, divergências, sugestões de correspondência e reprocessamento. Odoo e ERPNext documentam essas operações como processos distintos, não apenas como uma tela de extrato. 
+
+ERPNext Documentation
++2
+
+Transações bancárias: transferências entre contas, transações pendentes, compensadas, rejeitadas, devolvidas, duplicadas ou sem identificação.
+
+Fechamento: fechamento diário de tesouraria, saldo inicial e final, lançamentos não conciliados, conferência física e contábil.
+
+3.5 Planejamento, crédito e controladoria financeira
+Submódulo
+
+Funcionalidades
+
+Fluxo de caixa
+
+Realizado, previsto, projetado, diário, semanal, mensal, por empresa e filial
+
+Projeções
+
+Receitas e despesas recorrentes, cenários, tendências, sazonalidade e premissas
+
+Orçamento
+
+Criação, revisões, remanejamento, aprovação, bloqueios e controle de desvios
+
+Crédito e cobrança
+
+Limites, risco, inadimplência, histórico de pagamento, bloqueio e liberação
+
+Empréstimos e financiamentos
+
+Contratos, amortização, juros, parcelas, garantias, liquidação e renegociação
+
+Aplicações financeiras
+
+Investimentos, rendimentos, resgates, vencimentos e conciliação
+
+Câmbio
+
+Moedas, taxas, conversão, variação cambial, ganho/perda e liquidação
+
+Gestão de despesas
+
+Reembolso, cartões corporativos, adiantamentos, prestação de contas e políticas
+
+Indicadores
+
+Aging, DSO, DPO, capital de giro, liquidez, inadimplência e previsão de caixa
+
+Fechamento financeiro
+
+Conferências, pendências, bloqueio de período, ajustes e reabertura autorizada
+
+4. Módulo Fiscal — estrutura aprofundada para o Brasil
+O Fiscal exige uma separação entre documentos eletrônicos, escrituração, regras tributárias, obrigações e integração com os outros módulos.
+
+4.1 Documentos fiscais eletrônicos
+Submódulo
+
+Processos e subprocessos
+
+NF-e de saída
+
+Digitação, composição de itens, tributação, validação, assinatura, transmissão, autorização, DANFE, cancelamento e eventos
+
+NF-e de entrada
+
+Distribuição DF-e, captura, upload XML, conferência, manifestação, classificação, validação e escrituração
+
+NFC-e
+
+Venda, emissão, contingência, cancelamento, inutilização e conciliação com vendas
+
+NFS-e
+
+Prestação e tomada de serviços, emissão, importação, retenções, cancelamento e integração
+
+CT-e
+
+Emissão/entrada, tomador, impostos, eventos, cancelamento e vinculação logística
+
+MDF-e
+
+Veículo, motorista, documentos vinculados, autorização, eventos e encerramento
+
+NF-e complementar
+
+Complementação tributária ou de valor, referência ao documento original e controle de autorização
+
+Devoluções e remessas
+
+Devolução de venda, devolução de compra, remessa, retorno, transferência e operações específicas
+
+Eventos fiscais
+
+Manifestação do destinatário, carta de correção, cancelamento e eventos aplicáveis por documento
+
+Monitor de documentos
+
+Consulta de situação, protocolos, rejeições, contingências, reenvio e histórico
+
+4.2 Entrada fiscal: processos dentro da importação de XML
+Esse é um exemplo de menu que deve possuir muitas operações internas.
+
+Fiscal › Documentos recebidos › Entrada de NF-e
+
+1. Recepção
+
+Captura SEFAZ/DF-e → importação XML → identificação de empresa, fornecedor, destinatário, chave de acesso e duplicidades.
+
+2. Validação documental e fiscal
+
+Assinatura, esquema XML, situação do documento, CFOP, NCM, tributos, CST/CSOSN, valores, totais e consistência cadastral.
+
+3. Classificação e vinculação
+
+Compra, serviço, ativo, consumo, despesa, devolução ou transferência; vincular pedido, recebimento e itens cadastrados.
+
+4. Integração empresarial
+
+Gerar entradas fiscais, títulos financeiros, movimentos de estoque e lançamentos contábeis conforme o tipo de operação e as políticas de integração.
+
+5. Pós-processamento
+
+Conferir resultados, tratar rejeições, reprocessar pendências, rastrear documentos criados e manter o vínculo com a nota original.
+
+Isso deve ser parametrizável. Uma nota de consumo pode gerar uma despesa financeira sem necessariamente exigir um processo de compras ou uma entrada de mercadoria no estoque, enquanto outra nota pode depender de recebimento físico e inspeção.
+
+4.3 Motor de tributação
+Submódulo
+
+Funcionalidades internas
+
+Regras tributárias
+
+Criar, versionar, simular, aprovar, vigenciar, bloquear e inativar
+
+ICMS
+
+Base, alíquotas, redução, diferimento, crédito, ST, FCP e ajustes
+
+ICMS-ST
+
+MVA, pauta, antecipação, substituição, complemento e ressarcimento
+
+DIFAL
+
+Origem/destino, alíquotas, partilha quando aplicável, cálculo e conferência
+
+IPI
+
+Enquadramento, CST, base, alíquota, crédito e estorno
+
+PIS/Cofins
+
+Regime, CST, base, crédito, débito, ajustes e retenções
+
+ISS
+
+Serviço, município, código de serviço, retenção e tributação municipal
+
+IRRF/INSS/CSLL
+
+Retenções, fato gerador, alíquotas, limites, vencimentos e integração financeira
+
+IBS/CBS/IS
+
+Cadastro de regras, enquadramentos, cálculos, transição, validações e versões legais
+
+Benefícios fiscais
+
+Incentivos, códigos específicos, elegibilidade, vigência e evidências
+
+Simulador fiscal
+
+Cálculo prévio por empresa, UF, item, operação, fornecedor/cliente e data
+
+Auditor de regras
+
+Sobreposição de regras, lacunas, divergências e testes de regressão
+
+As regras não devem ser fixadas no código. O motor precisa considerar datas de vigência, empresa, UF, regime tributário, operação e alterações na legislação.
+
+4.4 Escrituração e obrigações fiscais
+Escrituração: livros de entrada, saída, serviços, apuração, registros analíticos, ajustes, documentos complementares, reabertura e retificação controlada.
+
+SPED e obrigações: EFD ICMS/IPI, EFD-Contribuições, EFD-Reinf, além de ECD e ECF na integração contábil-fiscal, conforme aplicabilidade.
+
+Apuração: impostos por período, créditos, débitos, saldos anteriores, ajustes, guias, conferência e encerramento.
+
+Auditoria fiscal: XML versus escrituração, operação versus tributação, NF-e versus financeiro, NF-e versus contabilidade, documentos ausentes, divergência de bases e valores.
+
+Integrações governamentais: certificados, ambientes de homologação/produção, schemas, retornos, protocolos, disponibilidade e filas de transmissão.
+
+Para estudar esses componentes, o repositório OCA Brasil possui uma organização real de módulos fiscais e contábeis, incluindo motor fiscal, certificados e infraestrutura de documentos eletrônicos. 
+
+GitHub
++1
+
+5. Módulo Contábil — estrutura aprofundada
+Submódulo
+
+Processos e operações
+
+Plano de contas
+
+Hierarquia, contas sintéticas/analíticas, natureza, vigência, bloqueios e mapeamentos
+
+Lançamentos contábeis
+
+Manual, automático, recorrente, por lote, provisão, estorno, ajuste e transferência
+
+Lotes
+
+Criar, validar, fechar, contabilizar, rejeitar, corrigir e consultar execução
+
+Integração contábil
+
+Eventos de financeiro, fiscal, compras, vendas, folha, estoque e patrimônio
+
+Partidas contábeis
+
+Débito, crédito, equilíbrio, contrapartida, rateio e dimensões analíticas
+
+Razão
+
+Consulta detalhada, histórico, saldo, documento de origem e composição
+
+Diário
+
+Lançamentos cronológicos, filtros, autenticação e exportação
+
+Balancete
+
+Por período, conta, empresa, filial, centro de custo e nível sintético
+
+Balanço patrimonial
+
+Ativo, passivo, patrimônio líquido, comparativos e consolidações
+
+DRE
+
+Receita, deduções, custos, despesas, resultados e comparativos
+
+DMPL/DLPA
+
+Movimentações do patrimônio líquido e lucros/prejuízos
+
+DFC
+
+Fluxo de caixa contábil, método direto ou indireto, quando implementado
+
+Consolidação
+
+Empresas, eliminações intercompany, ajustes e demonstrações consolidadas
+
+Contabilidade de custos
+
+Centros de custo, objetos de custo, rateios, absorção e custos gerenciais
+
+Provisões
+
+Férias, 13º, contingências, despesas e reversões
+
+Competências
+
+Apropriações, receitas/despesas antecipadas, competência e diferimentos
+
+Conciliação contábil
+
+Bancária-contábil, razão versus auxiliar, contas transitórias e divergências
+
+Encerramento
+
+Checklist, validações, apuração de resultado, fechamento e reabertura
+
+Orçamento contábil
+
+Orçado, realizado, revisões, variação e justificativas
+
+Auditoria
+
+Origem, lançamento inverso, movimentações, justificativas e histórico
+
+5.1 Subprocessos de um lançamento contábil
+Criação: selecionar empresa, competência, diário, contas, histórico, documento e valores.
+
+Composição: múltiplos débitos/créditos, dimensões, rateios, moedas e anexos.
+
+Validação: partida dobrada, conta ativa, período aberto, dimensão obrigatória e autorização.
+
+Contabilização: gerar lote e partidas, aplicar sequência, atualizar saldos e relatórios.
+
+Correção: estorno total ou parcial, lançamento complementar, ajuste e referência ao movimento original.
+
+Conferência: razão, diário, origem transacional, consistência e conciliação.
+
+Fechamento: impedir modificações diretas em períodos encerrados e controlar ajustes posteriores.
+
+Regra importante: o Contábil não deve modificar silenciosamente um lançamento originado no Financeiro. A correção deve preservar a relação entre documento de origem, contabilização e eventual reversão.
+
+6. Módulo RH / Departamento Pessoal / Folha
+Seu módulo atual cobre funcionários e cálculo da folha, mas faltam os processos anteriores, posteriores e as exceções de cada rotina.
+
+O Frappe HR, por exemplo, separa admissão, onboarding, promoção, transferência e desligamento como processos próprios. Sua documentação também separa frequência, afastamentos e processamento da folha. 
+
+Frappe Docs
++2
+
+Submódulo
+
+Processos e operações
+
+Recrutamento
+
+Requisição de vaga, aprovação, divulgação, candidatos, entrevistas, avaliações e contratação
+
+Admissão
+
+Documentos, cadastro, validação, contrato, exame admissional, benefícios, integração e eventos legais
+
+Funcionários
+
+Dados pessoais, contratos, cargos, salário, lotação, histórico, dependentes e documentos
+
+Estrutura organizacional
+
+Empresas, filiais, departamentos, cargos, funções, chefias e organograma
+
+Movimentações
+
+Promoção, transferência, mudança salarial, alteração de cargo, localidade e contrato
+
+Frequência
+
+Jornada, marcações, faltas, atrasos, justificativas, compensações e banco de horas
+
+Ponto eletrônico
+
+Importação, batidas, inconsistências, espelho de ponto, aprovações e encerramento
+
+Escalas
+
+Escalas fixas, revezamentos, plantões, turnos, feriados e exceções
+
+Férias
+
+Aquisição, saldo, programação, solicitação, aprovação, cálculo, pagamento, gozo e retorno
+
+Afastamentos
+
+Solicitação, motivo, período, documentos, aprovação, prorrogação e retorno
+
+Licenças
+
+Maternidade, paternidade e demais licenças previstas nas regras aplicáveis
+
+Folha mensal
+
+Movimento, verbas, descontos, cálculos, críticas, conferência, aprovação e fechamento
+
+Folhas especiais
+
+Adiantamento, 13º, férias, complementares e rescisórias
+
+Rescisão
+
+Solicitação, motivo, verbas, descontos, cálculo, homologações aplicáveis, pagamentos e obrigações
+
+Benefícios
+
+Vale-transporte, alimentação, saúde, seguros, dependentes e coparticipações
+
+Saúde e segurança
+
+ASO, exames, riscos ocupacionais, EPIs, acidentes e eventos de SST
+
+eSocial
+
+Cadastros, eventos, validações, transmissão, recibos, rejeições, retificações e exclusões aplicáveis
+
+Treinamentos
+
+Trilhas, matrículas, certificações, validade, avaliações e reciclagens
+
+Desempenho
+
+Metas, avaliações, feedbacks, planos de desenvolvimento e histórico
+
+Portal do colaborador
+
+Holerites, informes, férias, solicitações, benefícios e documentos
+
+Auditoria trabalhista
+
+Histórico contratual, alterações, eventos transmitidos e evidências
+
+6.1 Cálculo da folha: subprocessos internos
+A rotina de cálculo precisa contemplar:
+
+Abertura da competência e definição do calendário.
+
+Importação e validação das marcações de ponto.
+
+Processamento de horas extras, faltas, adicionais e compensações.
+
+Importação de eventos fixos e variáveis.
+
+Tratamento de férias, admissões, afastamentos e rescisões.
+
+Aplicação das rubricas e regras de incidência.
+
+Cálculo dos encargos e retenções legais.
+
+Geração individual e coletiva dos demonstrativos.
+
+Críticas, divergências e recálculos seletivos.
+
+Aprovação do processamento.
+
+Geração de títulos financeiros e contabilização.
+
+Transmissão dos eventos e obrigações aplicáveis.
+
+Fechamento, reabertura e recálculo controlados.
+
+Dentro de recálculo, ainda existem subregras: empregado específico, período, rubrica alterada, cálculo retroativo, diferença de férias, folha complementar e reflexos em contribuições e contabilização.
+
+Os eventos de eSocial devem seguir leiautes e regras versionados. Em outubro de 2026, a documentação oficial apresenta a série S-1.3 e notas técnicas com diferentes datas de implantação. 
+
+eSocial
++1
+
+7. Módulo Comercial / CRM / Vendas
+Eu separaria CRM, Gestão Comercial, Orçamentos, Pedidos, Faturamento e Pós-venda em grupos de navegação dentro da mesma área comercial.
+
+Submódulo
+
+Processos e operações internas
+
+Leads
+
+Captação, qualificação, distribuição, conversão e descarte
+
+Oportunidades
+
+Funil, atividades, valor potencial, probabilidade, concorrentes e histórico
+
+Clientes
+
+Cadastro, contatos, endereços, limite de crédito, condições comerciais e bloqueios
+
+Orçamentos
+
+Criação, versões, itens, descontos, impostos, custos, margem e aprovação
+
+Precificação
+
+Tabelas, vigência, markup, margens, promoções, exceções e políticas
+
+Descontos
+
+Limites por cargo, solicitação de exceção, alçadas e aprovação
+
+Simulador de margem
+
+Custo de aquisição, impostos, frete, comissão, descontos e margem de contribuição
+
+Pedidos de venda
+
+Confirmação, reserva, alteração, bloqueio, separação, atendimento parcial e cancelamento
+
+Disponibilidade
+
+Saldo físico, disponível, reservado, em trânsito e previsão de chegada
+
+Faturamento
+
+Faturamento parcial, total, agrupado, antecipado, remessa e integração fiscal
+
+Expedição
+
+Separação, conferência, embalagem, volumes, transportadora, romaneio e entrega
+
+Devoluções
+
+Solicitação, autorização, recebimento, inspeção, devolução fiscal e crédito
+
+Trocas
+
+Avaliação, devolução, substituição de produto, ajuste financeiro e nova entrega
+
+Pós-venda
+
+Garantias, assistências, reclamações, ocorrências e satisfação
+
+Comissões
+
+Regras, metas, cálculo, retenção, estorno e pagamento
+
+Metas comerciais
+
+Metas por vendedor, filial, equipe, produto, marca e período
+
+Contratos comerciais
+
+Criação, assinatura, vigência, reajuste, renovação, faturamento e cancelamento
+
+Relatórios
+
+Conversão, ticket médio, margem, vendas perdidas, rentabilidade e produtividade
+
+7.1 Orçamento: uma tela com vários subprocessos
+Orçamento › Itens › Precificação › Margem › Aprovação › Conversão
+
+Dentro de cada item:
+
+Produto, marca, descrição, imagens, unidade e características técnicas.
+
+Quantidade, disponibilidade, prazo de entrega e fornecedor.
+
+Custo bruto, custo líquido, tributos recuperáveis conforme o caso e descontos do fornecedor.
+
+Frete, seguro, despesas acessórias, impostos incidentes e comissão.
+
+Preço de lista, descontos comerciais, preço final e margem de contribuição.
+
+Simulação de preço, margem mínima, alteração de quantidade e variação cambial.
+
+Solicitação de aprovação quando a margem ou o desconto ultrapassar a política.
+
+Histórico das versões e motivo das alterações.
+
+Dentro da aprovação comercial ainda devem existir estados como pendente do gerente, aprovado, devolvido para correção, rejeitado e expirado.
+
+O ERPNext documenta fluxos em que um pedido pode gerar múltiplas entregas e múltiplos faturamentos, com percentuais independentes de atendimento e cobrança. 
+
+ERPNext Documentation
++1
+
+8. Módulo Compras / Suprimentos
+Submódulo
+
+Processos e subprocessos
+
+Requisições
+
+Nova, recorrente, urgente, reposição, consumo, projeto e ativo
+
+Validação
+
+Disponibilidade em estoque, orçamento, necessidade, centro de custo e prazo
+
+Aprovação
+
+Por valor, departamento, categoria, empresa, urgência e substituição de aprovador
+
+Cotação
+
+Solicitação a fornecedores, envio, recebimento, revisão e encerramento
+
+Mapa comparativo
+
+Preço, prazo, frete, impostos, condições, pontuação e recomendação
+
+Negociação
+
+Contraproposta, rodadas, histórico e aprovação de condições
+
+Pedido de compra
+
+Geração, alteração, confirmação, envio, recebimento parcial e cancelamento
+
+Contratos de fornecimento
+
+Preços contratados, quantidades, vigência, saldo, reajuste e renovação
+
+Recebimento
+
+Conferência física, divergência, avaria, quantidade recebida e aceite
+
+Conferência fiscal
+
+Pedido versus recebimento versus nota, impostos e divergências
+
+Devolução ao fornecedor
+
+Motivo, autorização, separação, expedição, documento fiscal e crédito
+
+Custos adicionais
+
+Fretes, seguros, importação, despesas acessórias e rateios
+
+Fornecedores
+
+Homologação, avaliação, bloqueio, documentos e histórico
+
+Compras internacionais
+
+Incoterms, câmbio, embarque, desembaraço e custo de importação
+
+Savings
+
+Preço histórico, referência, negociação, economia apurada e economia realizada
+
+Follow-up
+
+Prazo prometido, atraso, cobrança, previsão de entrega e escalonamento
+
+8.1 Workflow de compras profissional
+1
+
+Requisição de compra
+
+2
+
+Aprovação da necessidade
+
+3
+
+Solicitação de cotação (RFQ)
+
+4
+
+Propostas dos fornecedores
+
+5
+
+Mapa comparativo e negociação
+
+6
+
+Aprovação da escolha
+
+7
+
+Pedido de compra
+
+8
+
+Recebimento físico
+
+9
+
+Conferência fiscal e financeira
+
+10
+
+Pagamento e encerramento
+
+Fluxo de referência, não obrigatório para todas as compras. Compras diretas, contratos, devoluções e emergências podem seguir caminhos diferentes.
+O ciclo documentado do ERPNext possui requisição, cotação, proposta do fornecedor, pedido, recebimento, fatura e pagamento. 
+
+Frappe Docs
+
+Cada transição desse fluxo precisa admitir exceções, como fornecedor rejeitado, cotação expirada, entrega parcial, produto avariado, divergência de preço, nota recusada e pedido cancelado.
+
+9. Módulo Estoque / Logística / WMS
+Submódulo
+
+Processos e subprocessos
+
+Saldos
+
+Físico, reservado, disponível, bloqueado, em trânsito e por localização
+
+Movimentações
+
+Entrada, saída, transferência, ajuste, devolução, perda e consumo
+
+Almoxarifados
+
+Depósitos, endereços, posições, capacidade, zonas e restrições
+
+Recebimento
+
+Pré-recebimento, descarga, conferência, divergências, qualidade e armazenagem
+
+Separação
+
+Picking, listas, priorização, conferência, volumes e embalagem
+
+Expedição
+
+Romaneio, cargas, transportadoras, comprovantes e acompanhamento
+
+Reservas
+
+Reserva automática, manual, parcial, liberação e expiração
+
+Inventário
+
+Geral, rotativo, contagem, recontagem, divergência, aprovação e ajuste
+
+Lotes e séries
+
+Rastreabilidade, validade, número de série, garantia e bloqueio
+
+Qualidade
+
+Inspeção de entrada, liberação, quarentena, rejeição e devolução
+
+Custos
+
+Custo médio, métodos de avaliação, custo adicional, reavaliação e histórico
+
+Transferências
+
+Solicitação, autorização, separação, trânsito, confirmação e divergência
+
+Abastecimento
+
+Mínimo/máximo, ponto de pedido, reposição, cobertura e sugestão de compra
+
+Consignação
+
+Estoque próprio/terceiro, remessa, consumo, devolução e acerto
+
+Logística
+
+Transportadora, frete, rastreamento, ocorrências, comprovantes e entrega
+
+Containers
+
+Consolidação de cargas, cubagem, peso, ocupação, embarque e desembarque
+
+Rastreabilidade
+
+Origem do item, fornecedor, pedido, nota, lote, movimento, destino e cliente
+
+Detalhe importante: um ajuste de inventário não deve simplesmente substituir a quantidade anterior. Deve registrar contagem, diferença, aprovação, motivo, movimento de ajuste, custo e reflexo contábil quando houver.
+
+O ERPNext possui rotinas específicas para conciliação de estoque, inspeção de qualidade e rastreamento por lote/série, demonstrando como cada uma dessas operações pode ter suas próprias telas e validações. 
+
+Frappe Docs
++2
+
+10. Módulo Patrimônio / Ativo Imobilizado
+Submódulo
+
+Processos e operações
+
+Bens patrimoniais
+
+Cadastro, tombamento, localização, responsável, fotos e documentos
+
+Aquisição
+
+Vínculo com pedido, nota de entrada, fornecedor, custo e data de capitalização
+
+Incorporação
+
+Classificação, composição de custo e ativação
+
+Depreciação
+
+Método, vida útil, valor residual, competência, cálculo e contabilização
+
+Amortização e exaustão
+
+Regras, cronogramas e apropriações, conforme natureza do ativo
+
+Transferências
+
+Entre localizações, responsáveis, filiais e centros de custo
+
+Benfeitorias
+
+Acréscimos, melhorias, componentes e revisão de vida útil
+
+Reavaliações e ajustes
+
+Revisão de estimativas, perda por desvalorização e reversões aplicáveis
+
+Inventário patrimonial
+
+Conferência física, etiquetas, divergências, localização e ajustes
+
+Baixa
+
+Venda, descarte, perda, sinistro, doação e transferência com baixa, conforme o caso
+
+Manutenção
+
+Preventiva, corretiva, ordem de serviço, custos e indisponibilidade
+
+Seguros
+
+Apólices, cobertura, valores, vencimentos e sinistros
+
+Integração contábil
+
+Aquisição, depreciação, ajustes, transferências e baixas
+
+Relatórios
+
+Valor original, depreciação acumulada, valor contábil e movimentações
+
+Uma alteração no valor de um ativo pode exigir recálculo do cronograma futuro de depreciação. ERPNext documenta esse comportamento, assim como o tratamento de depreciação em venda ou descarte. 
+
+ERPNext Documentation
+
+11. Cadastros mestres — muito além de clientes e produtos
+Os cadastros são a fundação do ERP. Devem ter histórico, relacionamentos, status e validações.
+
+Grupo
+
+Subcadastros necessários
+
+Empresas
+
+Grupo econômico, coligadas, filiais, estabelecimentos, matriz, inscrições, regimes e configurações
+
+Parceiros
+
+Clientes, fornecedores, transportadoras, representantes, contatos, endereços e contas bancárias
+
+Produtos
+
+Itens, serviços, variantes, marcas, imagens, NCM, GTIN, unidades e conversões
+
+Organização comercial
+
+Vendedores, equipes, territórios, carteiras, canais, metas e comissões
+
+Organização financeira
+
+Naturezas, categorias, contas, formas de pagamento, condições e calendários
+
+Organização contábil
+
+Plano de contas, dimensões, históricos, centros de custo, rateios e eventos
+
+Organização fiscal
+
+Operações, classificações, tributos, regras, benefícios, alíquotas e códigos
+
+Organização logística
+
+Armazéns, depósitos, endereços, transportadoras, rotas e unidades
+
+Organização RH
+
+Cargos, funções, níveis salariais, sindicatos, jornadas, rubricas e lotações
+
+Configurações gerais
+
+Sequências, documentos, moedas, idiomas, feriados e tabelas de referência
+
+11.1 Subprocessos de um cadastro de produto
+Um produto precisa, conforme seu tipo e os módulos utilizados, das seguintes áreas:
+
+Identificação: código interno, código de barras, nome, descrição técnica, marca, modelo, família, grupo, categoria, status, fotos e anexos.
+
+Fiscal: NCM, CEST quando aplicável, origem, tipo, unidades tributáveis, parâmetros e referências para classificação tributária.
+
+Comercial: tabelas de preço, descontos, promoções, margem mínima, políticas de comissão e limites.
+
+Compras: fornecedores homologados, referências do fornecedor, quantidade mínima, múltiplo de compra, prazo e custos.
+
+Estoque: locais, lote, série, validade, estoque mínimo, máximo, segurança, peso, volume e conversões.
+
+Contabilidade: classificação, contas de estoque, custos, receitas e despesas conforme parametrização.
+
+Rastreabilidade: alterações cadastrais, versões, usuário, data, duplicidades, inativação e referências externas.
+
+Mesmo a operação alterar a unidade de medida pode exigir verificações de estoque, pedidos abertos, conversões e documentos históricos. Por isso, nem todas as alterações cadastrais devem ser liberadas após o primeiro movimento.
+
+12. Outros módulos importantes para completar o ERP
+Sua estrutura atual também pode ser enriquecida com as seguintes áreas:
+
+Módulo
+
+Submódulos e processos
+
+Contratos
+
+Clientes, fornecedores, aditivos, reajustes, reajustes pendentes, renovações, vencimentos e faturamento recorrente
+
+Projetos
+
+Projetos, etapas, tarefas, recursos, apropriação de horas, despesas, orçamentos e rentabilidade
+
+Serviços
+
+Ordens de serviço, agendas, técnicos, execução, apontamento, aceite, garantias e faturamento
+
+Produção
+
+Engenharia de produto, listas técnicas, ordens, materiais, operações, apontamentos, perdas e qualidade
+
+Qualidade
+
+Não conformidades, inspeções, planos corretivos, bloqueios, liberações e rastreabilidade
+
+Manutenção
+
+Ativos, equipamentos, planos preventivos, corretivas, peças, custos e indicadores
+
+Atendimento
+
+Tickets, filas, SLA, prioridades, histórico, responsáveis e escalonamento
+
+Gestão documental
+
+Modelos, anexos, contratos, XML, PDFs, versões, validade, aprovação e armazenamento
+
+Processos / BPM
+
+Fluxos, tarefas, formulários, gatilhos, filas, aprovações, prazos e exceções
+
+Portal externo
+
+Portal do cliente, fornecedor, colaborador, consulta documental e acompanhamento
+
+Integrações
+
+APIs, importação, exportação, webhooks, jobs, filas, rejeições e reprocessamento
+
+Auditoria e conformidade
+
+Logs, trilhas de alterações, acessos, aprovações, divergências e evidências
+
+A vantagem de uma arquitetura assim é conseguir acrescentar módulos sem transformar o ERP inteiro em um sistema monolítico difícil de manter.
+
+13. Análises / BI / Consultas / Relatórios
+O seu menu contém apenas Cubos e Consultas SQL. Eu o ampliaria para:
+
+Área
+
+Funcionalidades
+
+Painéis executivos
+
+KPIs financeiros, comerciais, fiscais, contábeis e operacionais
+
+Relatórios gerenciais
+
+Modelos, filtros, agrupamentos, totais e detalhamento
+
+Cubos analíticos
+
+Dimensões, medidas, cruzamentos, drill-down, hierarquias e comparativos
+
+Construtor de relatórios
+
+Campos, relacionamentos autorizados, filtros, ordenações e visualizações
+
+Consultas SQL
+
+Consultas de leitura autorizadas, parâmetros, limites e exportação
+
+Relatórios agendados
+
+Frequência, destinatários, formatos e histórico das execuções
+
+Análise de desvios
+
+Orçado versus realizado, previsto versus realizado, margem e custos
+
+Auditoria de dados
+
+Inconsistências, registros órfãos, diferenças e verificações de integridade
+
+Exportação
+
+Excel, CSV, PDF e integrações externas
+
+Inteligência e previsão
+
+Projeções, detecção de anomalias e alertas com premissas verificáveis
+
+É importante permitir sair de um indicador agregado e abrir os documentos que compõem aquele valor, desde que o usuário tenha autorização.
+
+14. Segurança, configurações e administração
+Estes são submódulos que frequentemente faltam em ERPs desenvolvidos inicialmente como sistemas de cadastro.
+
+Segurança
+Usuários, grupos, perfis e permissões por operação.
+
+Acesso por empresa, filial, departamento e centro de custo.
+
+Acesso por documento, valor, status e propriedade do registro.
+
+Segregação de funções, como impedir aprovação de uma solicitação pelo próprio solicitante quando essa for a política.
+
+Permissões especiais para estorno, exclusão lógica, reabertura e alteração retroativa.
+
+Autenticação, MFA, sessões, dispositivos e política de credenciais.
+
+Auditoria de acesso, leitura de informações sensíveis e alterações.
+
+Histórico de autorizações, revogações e substituições.
+
+O modelo Frappe, por exemplo, distingue permissões de leitura, criação, escrita, submissão, cancelamento e alteração de documentos submetidos. 
+
+Frappe Docs
+
+Parametrizações
+Empresas e filiais.
+
+Tipos de movimentos e documentos.
+
+Sequências e numeração.
+
+Regras de aprovação.
+
+Regras financeiras e contábeis.
+
+Regras fiscais e versões.
+
+Calendários, moedas e feriados.
+
+Modelos de documentos, formulários e impressões.
+
+Campos personalizados e obrigatoriedades condicionais.
+
+Regras de integração e sincronização.
+
+Administração técnica
+Monitor de integrações.
+
+Filas de processamento.
+
+Tarefas agendadas.
+
+Histórico de execuções.
+
+Logs de erros.
+
+Reprocessamento controlado.
+
+Versões de parametrizações.
+
+Importação e exportação de configurações.
+
+Auditoria de segurança.
+
+Saúde dos serviços.
+
+Ambientes e configurações de homologação.
+
+15. Segunda análise: o que ainda falta dentro dos subprocessos?
+Mesmo depois de listar todos esses módulos, ainda existe uma camada que não aparece no menu: as operações condicionadas pelo estado dos documentos.
+
+Por exemplo, uma funcionalidade denominada "Cancelar" pode representar dez comportamentos diferentes dependendo da situação.
+
+15.1 Matriz de operações que deve ser verificada em todas as entidades
+Tipo de operação
+
+O que investigar
+
+Criar
+
+Quais dados obrigatórios, padrões e sequências?
+
+Salvar rascunho
+
+Pode salvar incompleto? Quem pode visualizar?
+
+Editar
+
+Quais campos podem mudar em cada estado?
+
+Validar
+
+Quais regras bloqueiam a operação?
+
+Simular
+
+Há prévia de valores, tributos ou efeitos?
+
+Submeter
+
+O que muda no documento após a submissão?
+
+Aprovar
+
+Quem aprova? Há alçadas ou aprovações paralelas?
+
+Rejeitar
+
+O que acontece com o registro e suas dependências?
+
+Devolver
+
+A tarefa retorna para quem? Preserva as alterações?
+
+Executar
+
+Quais movimentos financeiros, fiscais, físicos ou contábeis são criados?
+
+Processar parcialmente
+
+Qual saldo ou quantidade permanece em aberto?
+
+Desfazer alocação
+
+Apenas a vinculação é removida ou o documento também é revertido?
+
+Estornar
+
+Qual operação inversa é produzida e como fica o histórico?
+
+Cancelar
+
+O documento pode ser cancelado? Existem eventos legais ou dependências?
+
+Corrigir
+
+Retificação, ajuste, complemento, substituição ou reversão?
+
+Duplicar
+
+Quais dados são copiados? O status é reiniciado?
+
+Reabrir
+
+Quem pode reabrir? É preciso aprovação?
+
+Reprocessar
+
+Há controle contra execução duplicada?
+
+Conciliar
+
+Como localizar, confirmar e desfazer correspondências?
+
+Exportar
+
+Quais formatos e dados o perfil pode acessar?
+
+Auditar
+
+Quais mudanças, autores, datas e vínculos ficam registrados?
+
+Encerrar
+
+O que diferencia encerramento de cancelamento?
+
+Arquivar
+
+O registro deixa a operação ativa, mas permanece consultável?
+
+Essa matriz deve ser aplicada, com adaptações, a títulos, pedidos, notas fiscais, lançamentos contábeis, pagamentos, solicitações, produtos, funcionários e demais entidades do ERP.
+
+15.2 Exemplos de regras que só aparecem quando os subprocessos são investigados
+Situação encontrada
+
+Regra que seu ERP precisa especificar
+
+Título parcialmente recebido
+
+Permitir nova baixa apenas sobre o saldo disponível, considerando as regras de encargos
+
+Baixa já conciliada
+
+Desconciliação, compensação ou estorno condicionado à política e ao período
+
+Título com crédito aplicado
+
+Diferenciar crédito não alocado de recebimento efetivo
+
+Pedido parcialmente entregue
+
+Permitir entrega do restante sem duplicar saída de estoque
+
+Pedido parcialmente faturado
+
+Faturar somente saldo elegível
+
+Nota fiscal autorizada
+
+Não editar diretamente o XML autorizado; utilizar evento ou documento adequado
+
+Estoque reservado
+
+Impedir consumo incompatível com reservas, salvo exceções aprovadas
+
+Nota de compra duplicada
+
+Bloquear ou sinalizar duplicidade de documento
+
+Período contábil encerrado
+
+Impedir alterações diretas e encaminhar correção ao processo permitido
+
+Funcionário transferido
+
+Manter histórico de lotação, salários e datas de efetividade
+
+Folha fechada
+
+Exigir reabertura controlada ou processamento complementar
+
+Cotação expirada
+
+Exigir atualização de preço ou nova aprovação
+
+Fornecedor bloqueado
+
+Restringir novos pedidos conforme o tipo de bloqueio
+
+Pagamento bancário rejeitado
+
+Não tratá-lo como liquidado; controlar falha e reenvio
+
+Integração sem confirmação
+
+Distinguir pendente, processando, erro, concluído e resultado desconhecido
+
+Essas regras precisam ser verificadas em cada ERP de referência e adaptadas às políticas do seu sistema. Não devem ser copiadas cegamente de um software, porque o tratamento legal, fiscal e operacional varia.
+
+16. UI/UX — como transformar tudo isso em um ERP utilizável
+A melhor arquitetura não é colocar centenas de itens na barra lateral. Isso tornaria o ERP difícil de navegar.
+
+Eu usaria uma combinação de menu modular, navegação contextual, abas, ações por documento e assistentes de operação.
+
+16.1 Os tipos de interfaces que você deve estudar
+Customers in Odoo 19 Invoicing & Accounting | Odoo v19 Enterprise Edition Book
+1. Listagem operacional
+
+Para títulos, pedidos, notas, funcionários e documentos. Precisa de filtros, ordenação, agrupamento, colunas configuráveis, ações em massa e exportação.
+
+Payment Entry
+2. Formulário de registro
+
+Campos organizados por seções, cálculos, validações, anexos, subtabelas e informações relacionadas.
+
+Odoo CRM: Potenzia le Vendite e Fidelizza i Clienti
+3. Kanban de processos
+
+Para oportunidades, solicitações, aprovações, compras e tarefas, com estados e responsáveis.
+
+Odoo Apps im Überblick | Jetzt entdecken
+4. Tela de conciliação
+
+Comparação lado a lado de dados, sugestões de correspondência, diferenças e confirmação de valores.
+
+Audit Trail
+5. Timeline e rastreabilidade
+
+Histórico dos eventos, comentários, responsáveis, aprovações, alterações e documentos vinculados.
+
+Além desses cinco tipos, seu sistema deve contemplar assistentes passo a passo, calendários, relatórios analíticos, comparadores de cotações, dashboards, organizadores de anexos e um editor visual de fluxos de aprovação.
+
+16.2 Como eu organizaria o menu lateral
+Um exemplo de navegação para o Financeiro:
+
+ERP — Navegação principal
+
+Contas a receber
+
+Títulos
+
+Recebimentos e baixas
+
+Cobrança
+
+Renegociações
+
+Créditos e adiantamentos
+
+Relatórios
+
+Contas a pagar
+
+Títulos
+
+Solicitações
+
+Aprovações
+
+Programação
+
+Pagamentos
+
+Lotes bancários
+
+Tesouraria
+
+Caixa
+
+Bancos
+
+Extratos
+
+Conciliação
+
+Transferências
+
+Planejamento
+
+Fluxo de caixa
+
+Orçamento
+
+Projeções
+
+Financiamentos
+
+Protótipo de hierarquia. Selecione um módulo para visualizar sua organização. Em produção, os subgrupos devem ser expansíveis e respeitar as permissões.
+16.3 Como deve funcionar a tela interna
+Ao entrar em Financeiro > Contas a receber > Títulos, o usuário vê uma listagem.
+
+Ao abrir um título, a mesma página deve permitir consultar informações organizadas em abas:
+
+Aba
+
+Conteúdo
+
+Geral
+
+Cliente, empresa, filial, documento, valor, vencimento e status
+
+Parcelas
+
+Vencimentos, valores, saldos, encargos e situação individual
+
+Baixas
+
+Recebimentos, datas, contas, valores, documentos e estornos
+
+Cobrança
+
+Contatos, avisos, negociações e acordos
+
+Contábil
+
+Partidas, lotes, competências e vínculos de integração
+
+Documentos
+
+NF-e, faturas, contratos, boletos, comprovantes e anexos
+
+Histórico
+
+Alterações, operações, aprovações e linha do tempo
+
+Relacionamentos
+
+Pedido de origem, fatura, pagamento, conciliação e registros dependentes
+
+As ações apresentadas no topo dependem do status do título e das permissões do usuário.
+
+Um título em aberto pode oferecer "Receber"; um título parcialmente recebido pode oferecer "Receber saldo"; um título liquidado pode oferecer consulta das baixas e, quando permitido, solicitação de estorno.
+
+As permissões precisam ser validadas no backend, não apenas pelo fato de o botão estar escondido.
+
+17. Como realizar a engenharia reversa funcional no computador
+Para estudar esses projetos localmente, recomendo trabalhar em um ambiente de laboratório com dados fictícios e acesso ao código aberto, às telas, à documentação e aos testes.
+
+ERP
+
+Ambiente local típico
+
+Principal material a inspecionar
+
+ERPNext + Frappe HR
+
+Windows com WSL2/Docker ou Linux
+
+DocTypes, formulários, controladores, workflows, testes e relatórios
+
+Odoo Community
+
+Windows, Linux ou Docker
+
+Modelos, menus XML, ações, visualizações, regras de acesso e testes
+
+iDempiere
+
+Java e banco suportado em ambiente local
+
+Application Dictionary, janelas, abas, processos, workflows e código
+
+Dolibarr
+
+Windows com DoliWamp ou servidor PHP local
+
+Menus, páginas PHP, módulos, permissões, ações e gatilhos
+
+Apache OFBiz
+
+Java/Gradle
+
+Entidades, serviços, formulários, telas e processos
+
+Tryton
+
+Python, PostgreSQL e cliente/web
+
+Modelos, workflows, módulos, views e testes
+
+O importante é não confundir a presença de um módulo no repositório com a disponibilidade de todas as suas funcionalidades em uma edição específica. Há diferenças de versão, licenças e complementos necessários, especialmente para recursos fiscais brasileiros e folha de pagamento.
+
+17.1 O que mapear em cada funcionalidade
+Eu criaria um registro de engenharia reversa funcional contendo estes campos:
+
+Campo de documentação
+
+O que registrar
+
+Identificador
+
+Código único da funcionalidade
+
+ERP de origem
+
+Projeto, edição e versão estudada
+
+Caminho do menu
+
+Módulo > Submódulo > Tela
+
+Objetivo
+
+Problema empresarial resolvido
+
+Entradas
+
+Campos, documentos e parâmetros
+
+Pré-condições
+
+O que precisa existir antes da operação
+
+Operações
+
+Botões, menus, ações em massa e assistentes
+
+Estados
+
+Rascunho, aprovado, liquidado, cancelado etc.
+
+Transições
+
+Quais mudanças de estado são possíveis
+
+Regras
+
+Condições, limites, cálculos, bloqueios e exceções
+
+Dependências
+
+Documentos, cadastros e módulos relacionados
+
+Efeitos
+
+Movimentos financeiros, fiscais, contábeis ou de estoque
+
+Reversibilidade
+
+Cancelamento, estorno, correção e reprocessamento
+
+Permissões
+
+Perfis, alçadas, filiais e segregação de funções
+
+Auditoria
+
+Dados preservados sobre a operação
+
+Interface
+
+Tipo de tela, campos, abas e interação
+
+Testes
+
+Caminho normal, erros, limites e exceções
+
+Evidência
+
+Documentação, tela, arquivo ou teste observado
+
+Classificação
+
+Confirmado no ERP, inferido ou requisito proposto
+
+Essa última classificação é essencial: nem tudo que aparece no catálogo acima foi verificado individualmente em todas as implementações. O catálogo é uma arquitetura de referência construída a partir das funcionalidades pesquisadas e de padrões de ERP, não uma afirmação de que cada produto oferece exatamente essas opções.
+
+17.2 Onde encontrar as regras dentro dos repositórios
+No ERPNext, os DocTypes descrevem dados, campos, relacionamentos e comportamentos, enquanto os controladores e workflows implementam parte das transições e operações. 
+
+Frappe Docs
++1
+
+No Odoo, as definições de views e ações ajudam a identificar botões, comandos e ligações entre telas e modelos. 
+
+Odoo 19.0 documentation
++1
+
+No Apache OFBiz, a separação entre entidades, serviços e aplicações permite estudar a diferença entre estrutura de dados, regra de negócio e interface. 
+
+GitHub
++1
+
+Para sistemas proprietários, como TOTVS RM, o caminho mais seguro é limitar a investigação ao ambiente autorizado, às interfaces, à documentação, às configurações, aos metadados acessíveis e aos testes de leitura. Evite alterar dados de produção ou executar rotinas apenas para descobrir seu comportamento.
+
+18. Minha proposta de arquitetura final
+O catálogo completo de referência ficaria organizado em camadas:
+
+Camada 1 — Experiência do usuário
+
+Menu, dashboards, consultas, listagens, formulários, assistentes e relatórios
+
+Camada 2 — Processos e workflows
+
+Etapas, tarefas, aprovações, estados, prazos, notificações e exceções
+
+Camada 3 — Regras empresariais
+
+Validações, cálculos, políticas, alçadas, vigências e bloqueios
+
+Camada 4 — Domínio e documentos
+
+Títulos, parcelas, notas, pedidos, funcionários, bens, movimentos e vínculos
+
+Camada 5 — Integrações e eventos
+
+Financeiro, Fiscal, Contábil, RH, Comercial, bancos e serviços externos
+
+Camada 6 — Auditoria e governança
+
+Permissões, histórico, reversões, rastreabilidade, segurança e conformidade
+
+O que priorizar na próxima etapa
+Prioridade
+
+Trabalho
+
+Por quê
+
+1
+
+Mapear Financeiro e Contábil em nível de operação
+
+Estornos, saldos e efeitos contábeis exigem regras precisas
+
+2
+
+Mapear Fiscal brasileiro
+
+Documentos, tributos, vigências e obrigações são complexos
+
+3
+
+Mapear Compras, Estoque e Comercial
+
+Existe uma grande quantidade de transições e documentos vinculados
+
+4
+
+Mapear RH e Folha
+
+Requer eventos, competências, histórico e regras trabalhistas
+
+5
+
+Modelar permissões e motores de workflow
+
+Todos os módulos dependem deles
+
+6
+
+Refinar a UI/UX
+
+Com os processos definidos, as telas podem refletir as operações reais
+
+Conclusão: para o seu projeto, eu adotaria o ERPNext como principal referência de comportamento, o Odoo como principal referência de experiência do usuário, o iDempiere para os processos corporativos e a OCA Brasil para a estrutura fiscal brasileira.
+
+O próximo nível de profundidade é sair do catálogo de menus e criar uma matriz de regras por entidade, estado, ação e efeito. É isso que permitirá descobrir comportamentos que não aparecem no menu — como desfazer uma conciliação sem cancelar o pagamento, corrigir uma parcela sem modificar indevidamente o documento original, ou reprocessar uma integração fiscal sem duplicar títulos financeiros.
+
+Essa matriz é o que diferencia um ERP com muitas telas de um ERP com processos empresariais realmente completos.
+
+acredito que ainda tenham mais submodulos e após terminar faça matriz de regras por entidade, estado, ação e efeito de forma bem detalhada e pesquisa e como tudo se conecta e como os setores se conectam, sobre imoortações de usuarios,importações de lançamentos importar tudo o que de para importar e tambem, integração com outros sistemas para por exemplo fazer lançamentos financeiros via sistemas externos pois quero conectar a sistemas externos, quero tambem se possivel conectar com o banco para fazer remssas de pagamento de forma automatica, quero tambem a tela do usuario que esta comprando de forma detalhada após isso passara por todo o processo
+
+
+
+
+
+
+
+Arquitetura de um ERP empresarial completo — módulos, subprocessos, integrações, bancos, compras e matriz de regras
+Objetivo: estruturar um ERP corporativo com profundidade funcional semelhante à de sistemas profissionais, capaz de atender Financeiro, Fiscal, Contábil, RH, Comercial, Compras, Estoque e outros setores, com integração entre todos eles e com sistemas externos.
+
+A análise de ERPNext, Odoo, iDempiere, Apache OFBiz, projetos da Odoo Community Association (OCA) e padrões bancários brasileiros mostra que precisamos ir além dos menus tradicionais.
+
+A estrutura recomendada tem quatro características:
+
+Todos os módulos compartilham informações, evitando recadastrar fornecedores, clientes, produtos, lançamentos e documentos.
+
+Cada operação possui um ciclo de vida, com estados, ações permitidas, validações, exceções, reversões e auditoria.
+
+Existem processos de ponta a ponta entre departamentos, sem exigir que o usuário compreenda a complexidade dos outros módulos.
+
+O ERP funciona como uma plataforma de integração, recebendo solicitações de sistemas externos, importando dados e trocando instruções e confirmações com instituições financeiras.
+
+Esta será uma arquitetura de referência proposta, não a descrição de um produto que já possui todas essas funcionalidades implementadas.
+
+1. Inventário ampliado de módulos empresariais
+Além dos módulos já identificados, sugiro a seguinte estrutura funcional.
+
+Domínio
+
+Módulos e grandes áreas
+
+Administração corporativa
+
+Empresas, grupos econômicos, filiais, unidades de negócio, governança, documentos
+
+Cadastros mestres
+
+Pessoas, produtos, serviços, endereços, classificações, relacionamentos, deduplicação
+
+Financeiro
+
+Pagar, receber, tesouraria, crédito, cobrança, fluxo de caixa, orçamento, investimentos, empréstimos
+
+Bancário
+
+Contas, convênios, remessas, retornos, APIs, Pix, boletos, conciliação, comprovantes
+
+Fiscal
+
+Documentos eletrônicos, captura DF-e, escrituração, tributos, apurações, obrigações, auditoria
+
+Contábil
+
+Escrituração, livros, demonstrações, conciliações, consolidação, encerramentos
+
+Controladoria
+
+Orçamento, custos, resultado gerencial, rentabilidade, centros de resultado
+
+RH e DP
+
+Recrutamento, admissão, folha, ponto, férias, benefícios, rescisões, eSocial, SST
+
+Comercial / CRM
+
+Leads, oportunidades, orçamentos, pedidos, preços, margens, metas, contratos
+
+Compras e suprimentos
+
+Solicitações, cotações, negociação, fornecedores, pedidos, recebimento, devoluções
+
+Estoque / WMS
+
+Saldos, reservas, depósitos, endereçamento, inventários, lotes, separação
+
+Logística / TMS
+
+Transportes, fretes, roteirização, cargas, containers, rastreamento, entregas
+
+Patrimônio
+
+Aquisição, incorporação, depreciação, transferências, inventários, baixas
+
+Projetos
+
+Projetos, contratos, etapas, recursos, despesas, apontamentos e resultados
+
+Produção / MRP
+
+Engenharia, listas técnicas, planejamento, ordens, apontamentos, qualidade
+
+Serviços
+
+Ordens de serviço, assistência técnica, manutenção, contratos, SLA
+
+Portal de solicitações
+
+Catálogo interno, carrinho, requisições, aprovação, acompanhamento, recebimento
+
+Portal de fornecedores
+
+Cotações, propostas, pedidos, entregas, notas, ocorrências, pagamentos
+
+Portal de clientes
+
+Pedidos, faturas, pagamentos, entregas, devoluções, atendimento
+
+Comércio eletrônico
+
+Catálogo, carrinho, checkout, pagamento, promoções e pós-venda
+
+Importação e migração
+
+Cargas de cadastros, documentos, saldos, históricos, parâmetros e anexos
+
+Integrações e APIs
+
+Conectores, webhooks, filas, mapeamentos, eventos, monitoramento
+
+Workflow / BPM
+
+Processos, alçadas, tarefas, prazos, substituições, escalonamentos
+
+BI e análises
+
+Indicadores, relatórios, cubos, previsões e auditoria analítica
+
+Segurança
+
+Identidade, usuários, perfis, acessos, segregação de funções, logs
+
+Administração técnica
+
+Jobs, parâmetros, filas, serviços, versões, ambientes, contingência
+
+2. Submódulos adicionais que ainda precisam entrar no projeto
+Estes são especialmente relevantes porque ficam escondidos em ERPs grandes, muitas vezes dentro de parametrizações, telas avançadas e processos administrativos.
+
+2.1 Financeiro e bancos
+Submódulo adicional
+
+Funcionalidades internas
+
+Fábrica de pagamentos
+
+Reunir pagamentos elegíveis de vários setores, validar, agrupar, aprovar e transmitir
+
+Central de remessas
+
+Gerar, validar, assinar quando aplicável, transmitir, consultar e cancelar arquivos
+
+Central de retornos
+
+Importar, interpretar ocorrências, identificar rejeições, confirmações e liquidações
+
+Ordens bancárias
+
+Criar instruções, autorizar, agendar, cancelar quando possível e acompanhar
+
+Gestão de convênios
+
+Banco, agência, conta, contrato, produto, layout, versão, ambiente e canal
+
+Gestão de favorecidos
+
+Dados bancários, chave Pix, titularidade, validação, alterações e bloqueios
+
+Pagamentos intercompany
+
+Obrigações e transferências entre empresas do mesmo grupo
+
+Cash pooling
+
+Centralização, movimentação e apuração de saldos entre contas ou empresas
+
+Compensações financeiras
+
+Compensar créditos e débitos entre títulos elegíveis
+
+Cessão de recebíveis
+
+Identificar, acompanhar e conciliar títulos cedidos
+
+Antecipação de recebíveis
+
+Simulações, taxas, aprovação, liquidação e conciliação
+
+Gestão de garantias
+
+Cartas de fiança, depósitos, garantias contratuais e vencimentos
+
+Previsão por compromisso
+
+Projetar obrigações ainda não faturadas ou formalizadas
+
+Gestão de inadimplência
+
+Aging, políticas de cobrança, renegociação, protestos e recuperação
+
+Tesouraria intradia
+
+Saldo bancário atualizado, movimentos pendentes, limites e necessidades de caixa
+
+Fechamento de bancos
+
+Conferência, conciliação, pendências e encerramento diário
+
+2.2 Fiscal e contábil
+Submódulo adicional
+
+Funcionalidades
+
+Gestão de documentos recebidos
+
+Captura, classificação, associação, validação, manifestação e exceções
+
+Motor fiscal de entradas
+
+Determinação tributária conforme documento e operação
+
+Motor fiscal de saídas
+
+Simulações, cálculo, enquadramento, vigência e validação
+
+Controle de créditos fiscais
+
+Apropriação, utilização, transferência e estorno, quando permitidos
+
+Controle de saldos fiscais
+
+Apurações anteriores, compensações, ajustes e conciliações
+
+Fiscalização eletrônica
+
+Cruzamentos, inconsistências, evidências e respostas
+
+Conciliação fiscal-contábil
+
+Impostos apurados versus contas contábeis
+
+Conciliação fiscal-financeira
+
+Documentos fiscais versus títulos e retenções
+
+Reconhecimento de receitas
+
+Competência, apropriações, diferimentos e ajustes
+
+Gestão de provisões
+
+Estimativas, constituição, atualização, reversão e utilização
+
+Contabilidade intercompany
+
+Operações entre empresas, reconciliação e eliminações
+
+Contabilidade multidimensional
+
+Conta, centro de custo, projeto, unidade, filial e outras dimensões
+
+Fechamento assistido
+
+Checklist, responsáveis, dependências, exceções e aprovação
+
+Gestão de períodos
+
+Abertura, bloqueio, fechamento, ajuste e reabertura
+
+Reconciliação de auxiliares
+
+Financeiro, estoque, folha e patrimônio versus razão contábil
+
+2.3 Compras, comercial e suprimentos
+Submódulo adicional
+
+Funcionalidades
+
+Procure-to-Pay (P2P)
+
+Processo completo da requisição até a liquidação financeira
+
+Source-to-Contract (S2C)
+
+Homologação, concorrência, negociação, contrato e gestão do fornecedor
+
+Gestão de categorias
+
+Estratégias de compra por categoria, fornecedor e risco
+
+Catálogo corporativo
+
+Produtos aprovados, fornecedores preferenciais, contratos e preços negociados
+
+Compras spot
+
+Aquisições pontuais sem contrato recorrente
+
+Compras por contrato
+
+Consumo de saldo contratual, liberações e vigência
+
+Compras emergenciais
+
+Exceções, justificativa, aprovação específica e auditoria
+
+Compras compartilhadas
+
+Consolidação de requisições de diferentes filiais
+
+Compra por encomenda
+
+Vincular necessidade de cliente a pedido de fornecedor
+
+Gestão de divergências
+
+Diferenças de preço, quantidade, imposto, frete e produto
+
+Gestão de entregas
+
+Prazo previsto, entregas parciais, ocorrências e aceite
+
+Homologação de fornecedores
+
+Documentos, avaliações, riscos, certificações e bloqueios
+
+Gestão de contratos
+
+Consumo, reajustes, aditivos, alertas e renovações
+
+Catálogo B2B
+
+Tabelas por cliente, negociação, limites e condições específicas
+
+Gestão de margens
+
+Margem prevista, aprovada, faturada e efetiva
+
+Revenue operations
+
+Pedidos, faturamento, cobrança, receitas e indicadores integrados
+
+2.4 RH, governança e infraestrutura
+Submódulo adicional
+
+Funcionalidades
+
+Gestão de posições
+
+Quadro de vagas, posições autorizadas, lotação e orçamento de pessoal
+
+Gestão de remuneração
+
+Faixas, tabelas, progressões, alterações e aprovações
+
+Gestão de desempenho
+
+Ciclos, avaliações, metas, competências e desenvolvimento
+
+Gestão de treinamentos
+
+Cursos, certificações, vencimentos e trilhas
+
+Planejamento de pessoal
+
+Headcount, orçamento, admissões previstas e movimentações
+
+Gestão de identidades
+
+Usuários internos, externos, contas técnicas, SSO e MFA
+
+Provisionamento de acessos
+
+Admissão, transferência, afastamento e desligamento
+
+Gestão de consentimentos
+
+Finalidades, acessos, histórico, retenção e privacidade
+
+Automação de documentos
+
+Modelos, geração, assinatura, anexos e classificação
+
+Gerenciamento de incidentes
+
+Falhas operacionais, análise, responsáveis e resolução
+
+Gestão de configurações
+
+Versionamento, aprovação, implantação e reversão
+
+Gestão de integrações
+
+Catálogo de APIs, credenciais, limites, erros, filas e rastreamento
+
+Gestão de auditoria
+
+Logs, evidências, investigações, relatórios e trilhas imutáveis
+
+O importante é distinguir submódulo funcional de serviço compartilhado. Uma central de aprovações, por exemplo, deve ser reutilizada por Financeiro, Compras, Comercial, RH e Patrimônio, em vez de implementar cinco motores de aprovação diferentes.
+
+3. Sistemas profissionais usados como referência
+As documentações atuais do ERPNext descrevem o ciclo de compras da solicitação de materiais ao pagamento e seus relacionamentos com estoque e contabilidade. O Odoo documenta criação automática de contas de fornecedores, correspondência com pedidos e recebimentos e ferramentas de importação em massa. 
+
+Frappe Docs
++3
+
+Para a arquitetura, eu usaria principalmente:
+
+ERPNext: entidades empresariais e fluxos de compra, venda, estoque e financeiro.
+
+Odoo: composição das telas, operações contextuais, automações e comportamento dos modelos.
+
+iDempiere: parametrizações empresariais, documentos e workflows.
+
+Apache OFBiz: serviços de negócio e relacionamentos entre entidades.
+
+OCA Brasil: modelos e complementos de localização fiscal brasileira.
+
+Um detalhe importante da pesquisa: o próprio repositório OCA Brasil alerta que sua branch 19.0 é de transição e recomenda a 18.0 para projetos novos de maior complexidade. Isso reforça a necessidade de fixar uma versão específica para cada estudo de engenharia reversa. 
+
+GitHub
+
+4. Como os setores se conectam dentro de um único processo
+O ERP não deve tratar cada departamento como um sistema independente. A mesma necessidade empresarial pode atravessar dez áreas diferentes sem perder sua identidade.
+
+O modelo central deve ser orientado a documentos relacionados e eventos de negócio.
+
+Fluxo integrado: da necessidade ao pagamento
+01
+
+Solicitante
+
+Escolhe produtos ou descreve uma necessidade e envia a requisição
+
+02
+
+Gestor / Diretoria
+
+Valida justificativa, orçamento, urgência e alçada
+
+03
+
+Compras
+
+Consulta estoque, contrata, cota, negocia e emite o pedido
+
+04
+
+Fornecedor
+
+Confirma a ordem, informa a entrega e envia os documentos
+
+05
+
+Recebimento / Estoque
+
+Confere, aceita, rejeita e registra o material
+
+06
+
+Fiscal
+
+Valida NF-e, impostos, fornecedor e natureza da operação
+
+07
+
+Financeiro
+
+Recebe a obrigação, programa e executa o pagamento
+
+08
+
+Banco
+
+Processa a ordem e retorna aceitação, rejeição ou liquidação
+
+09
+
+Contábil
+
+Reconhece e concilia os fatos contábeis de cada etapa
+
+10
+
+Auditoria / Solicitante
+
+Acompanha o histórico e confirma a conclusão
+
+Representação simplificada. Os processos podem ocorrer em paralelo; Financeiro, Fiscal, Contábil e Compras também podem atuar diretamente em operações sem pedido.
+Esse fluxo corresponde à família de processos conhecida como Procure-to-Pay. A documentação do ERPNext apresenta requisição, RFQ, cotação do fornecedor, pedido de compra, recebimento, fatura e pagamento como documentos relacionados. 
+
+Frappe Docs
+
+4.1 Mapa das conexões entre departamentos
+Setor de origem
+
+Setor de destino
+
+Informação transmitida
+
+Retorno esperado
+
+Comercial
+
+Estoque
+
+Solicitação de disponibilidade ou reserva
+
+Quantidade e prazo
+
+Comercial
+
+Fiscal
+
+Dados de faturamento e operação
+
+Documento autorizado ou rejeição
+
+Comercial
+
+Financeiro
+
+Venda, parcelas e condições
+
+Títulos e recebimentos
+
+Comercial
+
+Contábil
+
+Eventos de receita, custo e impostos
+
+Lançamentos ou divergências
+
+Solicitante
+
+Compras
+
+Requisição aprovada
+
+Pedido e acompanhamento
+
+Compras
+
+Estoque
+
+Pedido, itens e quantidades esperadas
+
+Recebimento e divergências
+
+Compras
+
+Fiscal
+
+Pedido, fornecedor e operação
+
+Conferência tributária
+
+Compras
+
+Financeiro
+
+Condições, parcelas e adiantamentos
+
+Compromissos e pagamentos
+
+Estoque
+
+Contábil
+
+Entrada, saída, ajuste e custo
+
+Contabilização dos movimentos
+
+Fiscal
+
+Financeiro
+
+Nota validada, obrigações e retenções
+
+Títulos financeiros elegíveis
+
+Fiscal
+
+Contábil
+
+Documentos, impostos e ajustes
+
+Escrituração e reconciliação
+
+RH
+
+Financeiro
+
+Folha, benefícios e rescisões aprovados
+
+Programação e pagamento
+
+RH
+
+Contábil
+
+Folha, encargos e provisões
+
+Lançamentos por competência
+
+RH
+
+Segurança
+
+Admissões, transferências e desligamentos
+
+Provisionamento ou revogação
+
+Patrimônio
+
+Contábil
+
+Aquisições, depreciações e baixas
+
+Lançamentos patrimoniais
+
+Patrimônio
+
+Manutenção
+
+Equipamentos e planos
+
+Ocorrências e custos
+
+Projetos
+
+Compras
+
+Necessidades e recursos
+
+Pedidos e compromissos
+
+Projetos
+
+Financeiro
+
+Orçamento e despesas
+
+Disponível e realizado
+
+Financeiro
+
+Banco
+
+Ordens autorizadas
+
+Agendamento, rejeição ou liquidação
+
+Banco
+
+Financeiro
+
+Extrato e comprovantes
+
+Conciliação e atualização dos pagamentos
+
+Financeiro
+
+Contábil
+
+Baixas, juros, multas, descontos e estornos
+
+Lançamentos e conciliações
+
+Sistemas externos
+
+Integrações
+
+Solicitações, documentos e cadastros
+
+Protocolo, status e identificação interna
+
+BI
+
+Todos
+
+Consultas autorizadas
+
+Indicadores e rastreabilidade
+
+O Contábil deve ser alimentado pelos eventos de cada módulo. Isso evita tratar contabilização como uma etapa manual adicional ao final de todo processo.
+
+4.2 Como um documento acompanha todo o processo
+Cada operação deve possuir identificadores que permitam reconstruir a cadeia completa:
+
+Exemplo de encadeamento documental
+
+Processo empresarial: PROC-2026-00125
+
+Requisição REQ-00125 → Cotação COT-00081 → Pedido OC-00054 → Recebimento REC-00035 → NF-e documento vinculado → Título CP-00218 → Pagamento PAG-00096 → Remessa REM-00012 → Retorno bancário → Conciliação → Encerramento.
+
+Identificadores ilustrativos. Na implementação, cada documento tem seu identificador próprio e relacionamentos explícitos com os demais.
+Uma única requisição pode originar várias cotações ou pedidos. Um único pedido pode possuir várias entregas e notas. Uma nota pode gerar diversas parcelas e pagamentos. Portanto, o banco de dados deve suportar relacionamentos um-para-muitos e muitos-para-muitos, com quantidades e valores vinculados a cada relacionamento.
+
+5. Telas detalhadas para quem está comprando
+Para a experiência de compras, proponho três interfaces distintas:
+
+Portal do solicitante: para o funcionário que precisa de um produto ou serviço.
+
+Central do comprador: para o profissional responsável por cotar, negociar e adquirir.
+
+Portal de acompanhamento: para quem solicitou consultar cada etapa até o recebimento, sem precisar acessar os módulos técnicos.
+
+Também incluirei o cliente externo que compra produtos da empresa, porque esse processo segue outro fluxo, de Comercial e Vendas.
+
+5.1 Portal do solicitante — tela inicial
+Portal de Compras
+Exemplo de experiência do solicitante interno
+
+Em aprovação
+
+3
+Em compras
+
+5
+A receber
+
+2
+Catálogo de produtos
+Minhas solicitações
+Recebimentos
+Nova solicitação
+
+O que você precisa adquirir?
+
+Produto
+
+Serviço
+
+Não cadastrado
+Produto ou serviço desejado
+Pesquisar catálogo ou descrever o item
+Quantidade
+2
+Prioridade
+normal
+Justificativa
+Explique a finalidade da aquisição
+
+Informações adicionais da tela real
+
+Empresa, filial, centro de custo, projeto, unidade, data necessária, endereço de entrega, anexos, imagens e fornecedor sugerido.
+
+Protótipo de requisitos e navegação. O botão solicita um detalhamento nesta conversa; não grava, compra nem envia pedidos.
+5.2 Campos que a solicitação real precisa ter
+Aba ou seção
+
+Campos e funcionalidades
+
+Identificação
+
+Número, solicitante, departamento, gestor, empresa, filial, data e origem
+
+Catálogo
+
+Produto, imagem, marca, descrição, categoria, código, unidade e preço referencial
+
+Itens
+
+Quantidade, unidade, especificação, características, observações e anexos
+
+Entrega
+
+Local, responsável, endereço, data de necessidade e entregas parciais
+
+Financeiro
+
+Centro de custo, projeto, natureza, orçamento, valor estimado e classificação
+
+Justificativa
+
+Finalidade, necessidade, consequências do atraso e documentação
+
+Prioridade
+
+Normal, urgente, emergência e justificativa especial
+
+Fornecedor sugerido
+
+Nome, contato, proposta, preço e condições, sem dispensar homologação
+
+Estoque
+
+Saldo disponível, produtos equivalentes, reserva e possibilidade de atendimento interno
+
+Aprovações
+
+Fluxo previsto, responsáveis, prazos, substitutos e decisões
+
+Histórico
+
+Alterações, comentários, documentos, devoluções e motivos
+
+Acompanhamento
+
+Status, responsáveis, última movimentação e próxima etapa
+
+Dentro do botão Adicionar produto devem existir outros subprocessos:
+
+Buscar no catálogo, aplicar filtros e visualizar fotos, especificações e disponibilidade.
+
+Escolher unidade e quantidade, conferir conversões e restrições.
+
+Adicionar observação por item e anexos específicos.
+
+Marcar substitutos aceitáveis e preferência de marca.
+
+Identificar produtos já disponíveis no estoque.
+
+Verificar se existe contrato ativo ou compra em andamento.
+
+Consolidar itens iguais ou justificar solicitações duplicadas.
+
+Validar se o pedido pode ser atendido parcialmente.
+
+Incluir um produto ainda não cadastrado, encaminhando sua identificação para análise cadastral.
+
+5.3 O que acontece quando o usuário envia a solicitação?
+O envio não deve criar automaticamente um pedido de compra sem que as regras aplicáveis sejam avaliadas.
+
+Etapa
+
+Operação automática
+
+Possível intervenção
+
+Validação inicial
+
+Conferir campos, unidade, quantidade, anexos e filial
+
+Corrigir dados
+
+Pesquisa de estoque
+
+Consultar disponibilidade e reservas
+
+Solicitar atendimento pelo almoxarifado
+
+Consulta de contratos
+
+Identificar contrato ou fornecedor homologado
+
+Aplicar contrato ou justificar exceção
+
+Consulta orçamentária
+
+Verificar saldo previsto e política de comprometimento
+
+Solicitar liberação
+
+Identificação de aprovação
+
+Determinar alçada conforme regras vigentes
+
+Encaminhar ao gestor
+
+Aprovação
+
+Registrar decisão e justificativa
+
+Aprovar, rejeitar ou devolver
+
+Triagem de compras
+
+Definir tipo de aquisição
+
+Cotação, compra direta ou contrato
+
+Formação de pedido
+
+Selecionar condições e fornecedor
+
+Aprovação comercial ou financeira
+
+Confirmação
+
+Enviar pedido e registrar aceite do fornecedor
+
+Renegociar ou cancelar
+
+Recebimento
+
+Registrar entrega ou prestação do serviço
+
+Aceitar ou apontar divergência
+
+Encerramento
+
+Confirmar atendimento da necessidade
+
+Solicitar complemento, troca ou devolução
+
+A consulta ao estoque pode encerrar a necessidade por meio de uma transferência interna, sem gerar nenhuma compra.
+
+5.4 Tela do profissional de Compras
+A Central de Compras é diferente do Portal do Solicitante. Ela deve ser orientada a uma fila de trabalho.
+
+Central de Compras
+Fila de aquisição — estrutura de tela proposta
+
+Mapa comparativo de fornecedores
+
+Fornecedor	Preço	Prazo
+A	R$ 3.200	8 dias
+B	R$ 3.450	3 dias
+C	R$ 3.100	15 dias
+Comparar também frete, tributos, custo total, homologação, condições, validade, qualidade e risco de entrega.
+
+Revisar propostas
+Solicitar negociação
+Encaminhar escolha
+Dados ilustrativos. A seleção de abas altera a prévia da interface.
+5.5 Subprocessos internos da Central de Compras
+A operação Gerar mapa comparativo deve ser capaz de:
+
+Reunir diferentes propostas para os mesmos itens.
+
+Comparar quantidades, unidades, marcas e especificações.
+
+Normalizar unidades e moedas para comparação.
+
+Calcular custo total da aquisição, inclusive despesas aplicáveis.
+
+Comparar datas, condições e capacidade de atendimento.
+
+Consultar histórico de preços e desempenho dos fornecedores.
+
+Identificar propostas incompletas, vencidas ou inconsistentes.
+
+Realizar simulações com diferentes fornecedores por item.
+
+Registrar a escolha, os motivos e as exceções.
+
+Aplicar alçadas e criar o pedido somente após a decisão autorizada.
+
+O ERPNext permite que fornecedores respondam às solicitações de cotação pelo próprio portal e que o comprador compare as propostas recebidas. 
+
+Frappe Docs
++1
+
+5.6 Tela de acompanhamento do solicitante
+O solicitante não deve ver apenas "Aprovado" ou "Pendente".
+
+Uma solicitação deve apresentar uma linha do tempo como:
+
+Estado visível
+
+Informação importante
+
+Solicitação registrada
+
+Número e data
+
+Aguardando gestor
+
+Responsável e prazo
+
+Aprovada
+
+Data, aprovador e comentários autorizados
+
+Em triagem
+
+Comprador responsável
+
+Em cotação
+
+Etapa e previsão, sem expor propostas confidenciais
+
+Em aprovação de fornecedor
+
+Decisão pendente
+
+Pedido emitido
+
+Número da OC e previsão de entrega
+
+Pedido confirmado
+
+Confirmação do fornecedor
+
+Em transporte
+
+Entregas previstas e ocorrências
+
+Parcialmente recebido
+
+Quantidade atendida e saldo
+
+Disponível para retirada
+
+Local e responsável
+
+Entregue
+
+Data, quantidade e confirmação
+
+Encerrado
+
+Histórico completo do atendimento
+
+Se houver devolução ao fornecedor, atraso ou cancelamento parcial, a timeline deve mostrar o que aconteceu e qual é a próxima ação.
+
+5.7 A experiência do cliente externo que está comprando
+Se a pessoa estiver comprando produtos da empresa, em vez de requisitando itens internamente, o fluxo deve ser Quote-to-Cash / Order-to-Cash:
+
+Catálogo → Configuração do produto → Carrinho → Identificação do cliente → Endereços → Cotação ou preço → Condição comercial → Crédito → Pedido → Pagamento → Faturamento → Expedição → Transporte → Entrega → Pós-venda.
+
+A tela deve ter variantes, imagens, preços autorizados, disponibilidade, parcelamento, frete, histórico de pedidos, status de faturamento, notas e rastreamento. O ERPNext diferencia um carrinho que gera orçamento de outro que gera pedido de venda e também oferece portal de consulta de pedidos, faturas e entregas. 
+
+Frappe Docs
++1
+
+6. Central de importações — importar cadastros, lançamentos e documentos em massa
+Para seu ERP ser uma plataforma corporativa, a importação não pode ser uma função pequena dentro de Cadastros.
+
+Minha recomendação é criar um módulo próprio:
+
+Administração > Importações, Migrações e Sincronizações
+
+O Odoo documenta importação por Excel ou CSV para objetos empresariais, incluindo contatos, produtos, extratos bancários, lançamentos contábeis e pedidos. O ERPNext possui ferramenta de inclusão e atualização em massa, além de mecanismos específicos para migração de saldos e títulos em aberto. 
+
+documentação Odoo 19.0
++2
+
+6.1 Catálogo de importações que seu ERP deverá oferecer
+Área
+
+O que importar
+
+Formatos e origens possíveis
+
+Empresas
+
+Empresas, coligadas, filiais, estabelecimentos e configurações
+
+XLSX, CSV, API
+
+Usuários
+
+Nome, login, e-mail, identificação externa, status e departamento
+
+XLSX, CSV, SCIM, API
+
+Perfis
+
+Grupos, perfis, permissões e vinculações
+
+XLSX, CSV, API
+
+Pessoas
+
+Clientes, fornecedores, vendedores, contatos e endereços
+
+XLSX, CSV, API
+
+Produtos
+
+Produtos, serviços, categorias, marcas, códigos e variantes
+
+XLSX, CSV, API
+
+Imagens e anexos
+
+Fotos, fichas técnicas, contratos, comprovantes e documentos
+
+ZIP, upload em lote, API
+
+Estoque
+
+Saldos iniciais, localizações, lotes, séries e movimentos
+
+XLSX, CSV, API
+
+Preços
+
+Tabelas comerciais, descontos, preços de compra e custos
+
+XLSX, CSV, API
+
+Orçamentos
+
+Orçamentos comerciais, versões e seus itens
+
+XLSX, CSV, API
+
+Vendas
+
+Pedidos, itens, condições, parcelas, remessas e históricos
+
+XLSX, CSV, API
+
+Compras
+
+Requisições, cotações, propostas, pedidos e entregas
+
+XLSX, CSV, API
+
+Fornecedores
+
+Homologações, referências, contatos, avaliações e produtos associados
+
+XLSX, CSV, API
+
+Financeiro
+
+Contas a pagar, a receber, parcelas e saldos pendentes
+
+XLSX, CSV, API
+
+Baixas
+
+Histórico de pagamentos, recebimentos e estornos
+
+XLSX, CSV, API
+
+Bancário
+
+Extratos, saldos, comprovantes e retornos
+
+OFX, CNAB, CSV, API
+
+Contabilidade
+
+Plano de contas, centros de custo, históricos e dimensões
+
+XLSX, CSV, API
+
+Lançamentos contábeis
+
+Lotes, partidas, provisões e ajustes
+
+XLSX, CSV, API
+
+Saldos contábeis
+
+Saldos de abertura, exercícios e competências
+
+XLSX, CSV, API
+
+Fiscal
+
+XML de NF-e, NFC-e, CT-e e outros documentos suportados
+
+XML, ZIP, API
+
+Tributação
+
+Regras, classificações, operações, códigos e alíquotas
+
+XLSX, CSV, API
+
+Obrigações
+
+Arquivos fiscais compatíveis com leiautes oficiais
+
+TXT, XML, formatos específicos
+
+RH
+
+Funcionários, vínculos, cargos, salários, departamentos e dependentes
+
+XLSX, CSV, API
+
+Folha
+
+Rubricas, movimentos, cálculos migrados e históricos
+
+XLSX, CSV, API
+
+Ponto
+
+Marcações, escalas, jornadas e ocorrências
+
+TXT, CSV, API, leiautes homologados
+
+Férias e rescisões
+
+Períodos, saldos, programações, eventos e históricos
+
+XLSX, CSV, API
+
+Patrimônio
+
+Bens, localização, valores e depreciação acumulada
+
+XLSX, CSV, API
+
+Projetos
+
+Projetos, tarefas, recursos, centros de resultado e custos
+
+XLSX, CSV, API
+
+Contratos
+
+Contratos, itens, vigências, valores e aditivos
+
+XLSX, CSV, API
+
+Processos
+
+Instâncias históricas, etapas e decisões autorizadas
+
+XLSX, CSV, API
+
+Configurações
+
+Parâmetros, tipos de documentos e sequências
+
+JSON, XLSX, API
+
+Histórico legado
+
+Registros de sistemas substituídos e referências cruzadas
+
+CSV, XLSX, APIs, banco de migração
+
+Esses formatos são opções que devem ser implementadas por conector. Nem todo arquivo deve poder ser importado diretamente em qualquer entidade.
+
+6.2 A importação deve possuir subprocessos próprios
+Assistente de Importação
+1. Origem
+
+Arquivo, API, banco legado autorizado ou serviço conectado
+
+2. Tipo
+
+Cadastros, títulos, documentos, saldos, históricos ou configurações
+
+3. Mapeamento
+
+Relacionar cada campo de origem ao campo do ERP
+
+4. Transformações
+
+Normalizar datas, moedas, códigos, unidades e referências
+
+5. Pré-validação
+
+Campos obrigatórios, duplicidades, permissões e integridade
+
+6. Simulação
+
+Mostrar quantos registros serão incluídos, alterados ou rejeitados
+
+7. Aprovação
+
+Autorizar a operação e registrar a versão da carga
+
+8. Processamento
+
+Executar por lotes, com acompanhamento e controle de falhas
+
+9. Reconciliação
+
+Comparar registros, somas, saldos e documentos com a origem
+
+10. Encerramento
+
+Emitir relatório, guardar evidências e liberar consulta
+
+6.3 Tela de importação: funcionalidades específicas
+Aba
+
+Funções
+
+Nova importação
+
+Escolher entidade, arquivo, empresa e modo
+
+Modelos
+
+Baixar planilha modelo por entidade
+
+Campos
+
+Mapear origem → destino, valores fixos e transformações
+
+Referências
+
+Resolver cliente, fornecedor, conta, filial, produto e usuário
+
+Validação
+
+Identificar erros por linha e coluna
+
+Prévia
+
+Visualizar alterações sem gravar
+
+Execução
+
+Progresso, totais, filas e tempo de processamento
+
+Rejeitados
+
+Motivos, correção e reimportação seletiva
+
+Histórico
+
+Autor, horário, arquivo, quantidades e resultados
+
+Conciliação
+
+Diferenças entre origem e destino
+
+Reversão
+
+Plano de compensação ou reversão autorizada quando viável
+
+Agendamentos
+
+Sincronizações recorrentes por API ou arquivo
+
+6.4 Importação de usuários
+Além de CSV ou Excel, recomendo suporte a SCIM 2.0, SSO e provedores de identidade.
+
+O SCIM permite automatizar a criação, atualização e desativação de usuários e grupos. Microsoft Entra ID documenta seu uso para provisionamento entre sistemas empresariais. 
+
+Microsoft Learn
++1
+
+Campos importantes:
+
+Grupo
+
+Informações
+
+Identidade
+
+Nome, e-mail, matrícula, login e identificador externo
+
+Estrutura
+
+Empresa, filial, departamento, cargo e gestor
+
+Acessos
+
+Perfil, grupos, escopo de empresas e papéis especiais
+
+Ciclo de vida
+
+Pendente, convidado, ativo, suspenso, desativado
+
+Segurança
+
+Método de autenticação, MFA, expiração e políticas
+
+Auditoria
+
+Sistema de origem, identificador da carga e histórico
+
+Regras críticas: não importar senhas em texto puro, não conceder automaticamente acesso de administrador, não reativar contas desativadas sem política e não liberar dados pessoais de RH para usuários sem necessidade.
+
+6.5 Importação de lançamentos financeiros
+Esta é uma das rotinas mais importantes do sistema.
+
+Um arquivo de contas a pagar pode conter:
+
+Campo
+
+Exemplo
+
+Empresa
+
+03
+
+Filial
+
+01
+
+Fornecedor
+
+FORN-0105
+
+Documento externo
+
+FAT-2026-0048
+
+Tipo
+
+Conta a pagar
+
+Emissão
+
+2026-10-20
+
+Vencimento
+
+2026-11-10
+
+Valor bruto
+
+R$ 12.500,00
+
+Natureza
+
+Serviços contratados
+
+Centro de custo
+
+Administrativo
+
+Parcela
+
+1/2
+
+Origem
+
+Sistema externo
+
+Identificador externo
+
+EXT-98271
+
+O ERP deve identificar se o registro é novo, já existe, foi atualizado ou está em conflito com uma versão anterior.
+
+Para cada linha importada:
+
+Validações: empresa, filial, fornecedor, documento, vencimento, valor, parcelas, natureza, competência, permissões, moeda e integridade.
+
+Efeitos: título criado em estado controlado, parcelas geradas, origem identificada, possível aprovação acionada e evento de integração registrado.
+
+Exceções: fornecedor inexistente, filial inválida, duplicidade, período encerrado, documento já pago, alteração não permitida e divergência de valores.
+
+Importação de histórico versus importação operacional
+Essa separação é indispensável:
+
+Importação operacional: cria documentos que ainda serão processados, pagos, recebidos ou contabilizados.
+
+Importação histórica: preserva registros antigos para consulta e auditoria.
+
+Importação de abertura: transfere saldos e obrigações pendentes na data de migração.
+
+Não se deve recriar toda a movimentação histórica como se estivesse acontecendo novamente.
+
+A documentação de migração do ERPNext alerta para conferir títulos em aberto, partidas contábeis e saldos iniciais, evitando duplicar valores de contas a receber e pagar. 
+
+ERPNext Documentation
++2
+
+7. Integração com sistemas externos — criação de lançamentos financeiros por API
+Seu ERP deve oferecer uma API empresarial pública para integrações autorizadas, independente do frontend.
+
+Exemplo de uso:
+
+Um sistema externo recebe uma solicitação de despesa. Após aprovação, envia o compromisso financeiro para seu ERP. O Financeiro encontra o lançamento para validar e programar o pagamento.
+
+7.1 Estrutura do módulo de integrações
+Submódulo
+
+Funcionalidades
+
+Sistemas conectados
+
+Cadastro de aplicações internas e externas
+
+Clientes de API
+
+Identificação, escopos, credenciais e limites
+
+Catálogo de APIs
+
+Rotas, documentação, versões e exemplos
+
+Eventos e webhooks
+
+Assinaturas, notificações, entregas e retentativas
+
+Mapeamento de campos
+
+Correspondências entre sistemas, empresas e entidades
+
+Identificadores externos
+
+Chave de origem, correlação e sincronização
+
+Filas
+
+Eventos pendentes, executando, concluídos e rejeitados
+
+Transformações
+
+Conversões, regras, defaults e enriquecimento
+
+Monitor
+
+Requisições, respostas, latência, erro e histórico
+
+Reprocessamento
+
+Retentativa idempotente, correção e replay controlado
+
+Governança
+
+Permissões, políticas, quotas, logs e rotação de credenciais
+
+Conciliação
+
+Diferenças de registros, valores, saldos e status entre sistemas
+
+7.2 Modelo de API financeira
+Rotas recomendadas para o seu próprio ERP:
+
+POST /api/v1/financeiro/titulos-pagar
+POST /api/v1/financeiro/titulos-receber
+GET  /api/v1/financeiro/titulos/{id}
+POST /api/v1/financeiro/solicitacoes-pagamento
+GET  /api/v1/integracoes/operacoes/{id}
+GET  /api/v1/financeiro/titulos?externalId=EXT-98271
+Exemplo de contrato JSON para criar um título a pagar:
+
+
+{
+  "externalId": "EXT-98271",
+  "sistemaOrigem": "sistema-solicitacoes",
+  "empresaId": "03",
+  "filialId": "01",
+  "tipo": "PAGAR",
+  "fornecedorId": "FORN-0105",
+  "documento": "FAT-2026-0048",
+  "dataEmissao": "2026-10-20",
+  "naturezaId": "SERVICOS",
+  "centroCustoId": "ADMINISTRATIVO",
+  "moeda": "BRL",
+  "valorOriginal": "12500.00",
+  "parcelas": [
+    {
+      "numero": 1,
+      "vencimento": "2026-11-10",
+      "valor": "6250.00"
+    },
+    {
+      "numero": 2,
+      "vencimento": "2026-12-10",
+      "valor": "6250.00"
+    }
+  ],
+  "aprovacaoOrigem": {
+    "referencia": "APR-00048",
+    "evidenciaUrl": "https://exemplo.invalid/aprovacao/48"
+  }
+}
+
+Contrato ilustrativo, não uma rota existente. O campo de evidência precisará de validação segura; URLs externas não devem ser acessadas indiscriminadamente pelo backend.
+O resultado deve retornar um ID interno estável, a correlação e o status da operação. A API não deve executar automaticamente o pagamento apenas porque recebeu um título.
+
+7.3 Processo de recepção de um lançamento externo
+Sistema externo enviasolicitação
+Autenticação e autorização
+Payload válido?
+Rejeição documentada
+Verificar idempotência eduplicidade
+Operação já existe?
+Retornar operação existente ouconflito
+Validar empresa, filial ereferências
+Regras aprovadas?
+Pendência para correção
+Registrar título e evento
+Acionar aprovação senecessária
+Disponibilizar no Financeiro
+Notificar sistema de origem
+Não
+Sim
+Sim
+Não
+Não
+Sim
+O ERPNext oferece APIs REST para entidades e webhooks de eventos. O Odoo 19 documenta a API JSON-2 para integração externa, embora o acesso dependa da modalidade de implantação e do plano. São referências úteis para desenhar sua API, mas não exigem adotar a mesma tecnologia. 
+
+Frappe Docs
++3
+
+7.4 Regras fundamentais para integrações
+Idempotência: se o sistema externo enviar a mesma operação repetidas vezes, não criar três títulos.
+
+Isolamento por empresa: uma chave de integração autorizada para a empresa 03 não deve lançar na empresa 01.
+
+Estados consistentes: uma solicitação externa aprovada pode criar um título, mas não deve ignorar bloqueios fiscais, financeiros ou de segurança.
+
+Confirmação explícita: o sistema de origem precisa saber se a solicitação foi recebida, validada, gravada, rejeitada ou continua pendente.
+
+Rastreabilidade: registrar sistema, ID externo, usuário ou conta técnica, versão, data, resultado e documentos vinculados.
+
+Atualização controlada: depois de uma baixa ou envio ao banco, campos importantes não podem ser sobrescritos por nova sincronização.
+
+Falhas recuperáveis: manter filas, reprocessamento seletivo, tratamento de tempo esgotado e conciliação.
+
+7.5 Padrão de arquitetura técnica recomendado
+Sistemas externos
+Solicitações de despesa
+CRM e vendas
+Emissão fiscal
+RH e folha
+API Gateway / autenticação
+Hub de integrações
+Validação, mapeamento eidempotência
+Serviços de domínio do ERP
+Financeiro
+Fiscal
+Compras / Comercial
+RH
+Outbox e eventos
+Motor contábil
+Monitor e auditoria
+Webhooks e filas externas
+Adaptadores bancários
+Para proteger a consistência dos dados, recomendo que a gravação do documento e do evento de saída seja coordenada transacionalmente, usando um padrão como Transactional Outbox. Consumidores de eventos devem tolerar repetição, atrasos e reordenação.
+
+Evitaria integrações que escrevam diretamente nas tabelas do ERP, pois elas podem ignorar aprovações, validações e eventos necessários para manter os módulos consistentes.
+
+8. Integração bancária — remessas automáticas, pagamentos e conciliação
+Sim, é possível projetar o ERP para se conectar a bancos e automatizar pagamentos de fornecedores, folha e outras obrigações, desde que exista um canal empresarial contratado e homologado com a instituição financeira.
+
+A automação deve ser configurável por banco, conta, empresa, tipo de pagamento e política de autorização.
+
+8.1 Formas de conexão com instituições financeiras
+Modelo
+
+Como funciona
+
+Melhor utilização
+
+CNAB 240
+
+ERP gera remessa; banco devolve arquivos de retorno
+
+Pagamentos em lote, fornecedores, folha e operações contratadas
+
+CNAB 400
+
+Arquivo específico de determinados produtos/convênios
+
+Operações que utilizem esse layout
+
+SFTP / Host-to-Host
+
+Troca automatizada de arquivos com o banco
+
+Remessas e retornos sem operação manual de upload
+
+API bancária empresarial
+
+ERP transmite ordens e consulta estados por serviços bancários
+
+Integração de pagamentos, consultas e conciliação
+
+Open Finance
+
+Integrações autorizadas pelo ecossistema e produtos disponíveis
+
+Serviços de dados e iniciação de pagamentos com requisitos próprios
+
+OFX / integração de extrato
+
+Importação de movimentações bancárias
+
+Conciliação, saldos e conferência
+
+API Pix de cobrança
+
+Geração e acompanhamento de cobranças Pix
+
+Contas a receber, cobranças e confirmação de recebimentos
+
+O padrão CNAB 240 da Febraban documenta remessas de pagamento, solicitações de cancelamento, alterações e retornos com confirmações ou rejeições. A versão exata deve ser definida por banco e convênio. 
+
+CMS Arquivos
++1
+
+O Banco do Brasil, por exemplo, apresenta em seu portal de desenvolvedores uma API de Pagamentos em Lote e documentação de webhook de efetivação. Isso demonstra uma alternativa real ao processamento exclusivamente por arquivos. 
+
+Banco do Brasil
++1
+
+É importante separar a API Pix de cobrança, voltada principalmente a automatizar recebimentos, de uma API empresarial para ordenar pagamentos de fornecedores. Também não se deve presumir que Pix Automático oferece autorização genérica para pagar fornecedores: ele possui finalidade e regras próprias para pagamentos recorrentes. 
+
+Banco Central
++1
+
+8.2 A tela da Central de Pagamentos
+Central de Pagamentos Bancários
+Exemplo ilustrativo — Conta empresarial / Remessa de fornecedores
+
+Ordens selecionadas
+
+18
+Valor do lote
+
+R$ 85.420
+Instrução	Etapa	Valor
+PAG-001	Validada	R$ 12.500
+PAG-002	Em aprovação	R$ 8.900
+PAG-003	Dados divergentes	R$ 3.200
+Ações da tela real
+
+Validar favorecidos · Conferir lotes · Solicitar aprovação · Gerar arquivo · Transmitir · Consultar banco · Importar retorno · Conciliar · Emitir comprovantes
+
+Valores e estados fictícios. A transmissão não deve ser disponibilizada para ordens com validações pendentes ou aprovações insuficientes.
+8.3 Estados bancários que o ERP deve diferenciar
+1
+
+Preparado
+
+Documentos financeiros selecionados e validados
+
+2
+
+Aguardando autorização
+
+O lote ainda necessita de aprovação
+
+3
+
+Enviado
+
+A solicitação foi transmitida; não significa execução
+
+4
+
+Recebido pelo banco
+
+O canal confirmou o recebimento
+
+5
+
+Aceito / agendado
+
+O banco aceitou a instrução ou programação
+
+6
+
+Liquidado
+
+Há confirmação de efetivação da operação
+
+7
+
+Conciliado
+
+O movimento foi associado ao extrato e aos títulos
+
+Além desses estados, o sistema precisa representar rejeição, cancelamento solicitado, cancelamento confirmado, devolução, transmissão com resultado desconhecido, liquidação parcial e erro de conciliação.
+
+Regra inegociável: enviar uma remessa não é o mesmo que pagar. A baixa definitiva do título deve seguir a confirmação apropriada e a política contábil/financeira adotada. O simples aceite de agendamento não deve ser confundido com a efetivação do débito.
+
+8.4 Automação com autorização e controles
+O fluxo recomendado é:
+
+O Financeiro seleciona títulos aprovados e elegíveis.
+
+O ERP valida favorecidos, contas, parcelas, saldos, duplicidades e datas.
+
+O motor bancário escolhe o convênio e a modalidade.
+
+A central gera o lote e realiza as verificações de totais.
+
+O responsável autoriza de acordo com a política.
+
+O sistema transmite por API ou canal Host-to-Host homologado.
+
+O banco responde com protocolo e estados de processamento.
+
+O ERP recebe retornos automaticamente ou os consulta.
+
+Cada item é atualizado individualmente.
+
+Apenas as operações efetivadas seguem para a baixa e conciliação.
+
+Exceções ficam em uma fila de tratamento.
+
+O Contábil recebe os eventos correspondentes, sem duplicá-los.
+
+Em sistemas mais sensíveis, o banco também pode exigir autorização em seu próprio canal. O ERP deve respeitar esse mecanismo, não tentar contorná-lo.
+
+Eu adotaria inicialmente transmissão automatizada com aprovação humana dos lotes. Pagamentos integralmente automáticos ficariam restritos a categorias, valores e favorecidos previamente autorizados, após homologação e controles antifraude.
+
+9. Planilha de arquitetura e engenharia reversa
+Organizei o inventário em uma planilha Excel editável com filtros e fontes referenciais, para que você possa ampliar a análise à medida que investigar os sistemas.
+
+Catálogo funcional e matriz de regras do ERP
+
+Excel · 8 abas · documentação funcional de referência
+
+73
+Submódulos
+
+73
+Regras
+
+26
+Conexões
+
+36
+Importações
+
+25
+Etapas compras
+
+22
+Rotinas bancárias
+
+Baixar catálogo e matriz de regras do ERP (.xlsx)
+
+Contém também 23 tipos de telas e a aba de orientação. As regras estão classificadas como propostas de arquitetura, sujeitas à validação no ERP e na legislação aplicável.
+10. Matriz de regras por entidade, estado, ação e efeito
+Esta é a parte mais importante da engenharia reversa funcional.
+
+Cada registro da matriz precisa descrever uma transição de negócio que possa ser validada e testada. Não basta registrar que existe um botão "Estornar"; é necessário especificar quando pode ser utilizado, o que será revertido, quais documentos serão afetados e qual será o resultado em caso de falha.
+
+A planilha contém 73 regras iniciais. Abaixo está uma seleção das principais, organizada por processo.
+
+10.1 Financeiro — matriz de regras
+Entidade / estado
+
+Ação
+
+Condições e validações
+
+Efeito / próximo estado
+
+Título a pagar — importado
+
+Validar
+
+Empresa, filial, fornecedor, valores, parcelas, origem e duplicidade
+
+Título validado ou pendente de correção
+
+Título a pagar — pendente
+
+Aprovar
+
+Alçada, documentos, orçamento e segregação
+
+Aprovado e liberado para programação
+
+Título a pagar — aprovado
+
+Alterar vencimento
+
+Não violar ordem bancária existente nem período bloqueado
+
+Nova versão da programação
+
+Título a pagar — aprovado
+
+Programar
+
+Dados bancários válidos e parcela elegível
+
+Instrução criada, ainda não liquidada
+
+Título a pagar — parcialmente pago
+
+Pagar saldo
+
+Considerar pagamentos efetivados e em trânsito
+
+Nova instrução sobre saldo elegível
+
+Título a pagar — liquidado
+
+Estornar
+
+Identificar natureza do erro, conciliação e possibilidade de reversão
+
+Lançamento corretivo ou obrigação reaberta, conforme o caso
+
+Título a receber — em aberto
+
+Baixar parcialmente
+
+Valor e alocação válidos
+
+Redução de saldo e registro de baixa
+
+Título a receber — parcialmente recebido
+
+Renegociar
+
+Preservar pagamentos anteriores e autorização
+
+Novo acordo vinculado ao título
+
+Adiantamento — não alocado
+
+Compensar
+
+Parte e título elegíveis, saldo disponível
+
+Valor aplicado e saldo não alocado recalculado
+
+Pagamento — autorizado
+
+Enviar ao banco
+
+Convênio, favorecido, lote e alçada válidos
+
+Transmissão e acompanhamento bancário
+
+10.2 Compras, Estoque e Fiscal
+Entidade / estado
+
+Ação
+
+Condições e validações
+
+Efeito / próximo estado
+
+Requisição — rascunho
+
+Enviar
+
+Itens, quantidades, centro de custo e justificativa
+
+Aguardando aprovação
+
+Requisição — aprovada
+
+Atender por estoque
+
+Saldo disponível e reserva autorizada
+
+Atendida total ou parcialmente
+
+Requisição — aprovada
+
+Dividir
+
+Distribuição de quantidades sem exceder a necessidade
+
+Vários pedidos vinculados
+
+Cotação — aberta
+
+Receber propostas
+
+Fornecedor apto, prazo e conteúdo
+
+Propostas registradas
+
+Mapa comparativo — concluído
+
+Selecionar proposta
+
+Critérios de escolha e alçada
+
+Fornecedor aprovado
+
+OC — enviada
+
+Confirmar
+
+Aceite ou ressalva do fornecedor
+
+Confirmada ou pendente de revisão
+
+OC — confirmada
+
+Receber parcialmente
+
+Quantidade não superior ao saldo
+
+Recebimento parcial e saldo atualizado
+
+OC — parcialmente recebida
+
+Encerrar saldo
+
+Justificativa e tratamento de pendências
+
+Pedido encerrado parcialmente
+
+Recebimento — conferido
+
+Aceitar
+
+Quantidade, qualidade, lotes e localização
+
+Movimento de estoque criado
+
+NF-e de entrada — recebida
+
+Classificar
+
+XML, fornecedor, chave e situação válidos
+
+Documento classificado
+
+NF-e de entrada — classificada
+
+Integrar
+
+Conferência e regras tributárias
+
+Escrituração e obrigações conforme aplicabilidade
+
+NF-e de saída — autorizada
+
+Cancelar
+
+Condições legais e eventos permitidos
+
+Evento de cancelamento, se autorizado
+
+10.3 Banco, Contábil, RH e integrações
+Entidade / estado
+
+Ação
+
+Condições e validações
+
+Efeito / próximo estado
+
+Remessa — validada
+
+Transmitir
+
+Arquivo, canal e alçada válidos
+
+Enviada, aguardando resposta
+
+Remessa — enviada
+
+Importar retorno
+
+Banco, lote e ocorrências reconhecidos
+
+Aceites e rejeições por item
+
+Ordem bancária — agendada
+
+Solicitar cancelamento
+
+Cancelamento suportado pelo banco
+
+Aguardando confirmação
+
+Ordem bancária — aceita
+
+Confirmar liquidação
+
+Evidência efetiva de pagamento
+
+Liquidada
+
+Ordem bancária — resultado desconhecido
+
+Consultar
+
+Identificador bancário disponível
+
+Estado confirmado ou pendente
+
+Conciliação — confirmada
+
+Desconciliar
+
+Justificativa e permissão
+
+Vínculo desfeito, operação original preservada
+
+Lançamento contábil — contabilizado
+
+Estornar
+
+Política, conta e período válidos
+
+Partida inversa vinculada
+
+Período contábil — aberto
+
+Fechar
+
+Checklists e conciliações concluídos
+
+Período bloqueado
+
+Folha — conferida
+
+Fechar
+
+Aprovação, cálculos e encargos conferidos
+
+Eventos financeiros e contábeis gerados
+
+Usuário — ativo
+
+Desprovisionar
+
+Evento de desligamento ou autorização
+
+Acesso e sessões revogados
+
+Integração — falhou
+
+Reprocessar
+
+Erro tratado e idempotência preservada
+
+Concluída ou novamente pendente
+
+Importação — pré-validada
+
+Executar
+
+Permissão e aprovação necessárias
+
+Registros incluídos, alterados ou rejeitados por linha
+
+11. Regras que exigem uma análise ainda mais profunda
+11.1 Recebimento parcial com posterior estorno
+Entidade: Título a receber
+
+Estado inicial: Parcialmente recebido
+
+Ação: Estornar uma baixa específica
+
+Validações encadeadas
+
+1. Localizar a baixa e sua alocação exata.
+
+2. Verificar se ela já foi estornada.
+
+3. Consultar conciliação bancária e contabilização.
+
+4. Verificar período e autorização para correção.
+
+5. Exigir justificativa e determinar o tratamento correto.
+
+Efeitos possíveis
+
+Reabrir saldo, desfazer a alocação, registrar movimento corretivo, gerar partidas inversas quando aplicáveis e atualizar o aging.
+
+Regra de auditoria
+
+A baixa original continua existindo. O estorno é um evento vinculado, nunca uma exclusão silenciosa.
+
+O resultado não deve ser igual em todos os cenários. Desfazer a associação entre título e crédito bancário pode ser diferente de corrigir a contabilização ou devolver efetivamente dinheiro ao cliente.
+
+11.2 Importação financeira externa
+Entidade: Lançamento financeiro de origem externa.
+
+O sistema precisa avaliar diferentes casos:
+
+Condição
+
+Comportamento esperado
+
+ID externo desconhecido
+
+Incluir nova operação, após validação
+
+Mesmo ID e mesmo conteúdo
+
+Retornar operação existente, sem duplicação
+
+Mesmo ID e dados diferentes
+
+Avaliar atualização permitida ou conflito
+
+Fornecedor não cadastrado
+
+Enviar para resolução cadastral
+
+Centro de custo inexistente
+
+Bloquear ou encaminhar para mapeamento
+
+Título já liquidado
+
+Impedir alteração indevida do valor original
+
+Título em remessa enviada
+
+Impedir alteração que cause divergência bancária
+
+Competência encerrada
+
+Direcionar ao processo contábil permitido
+
+Sistema externo indisponível
+
+Preservar operação e tentar notificação posteriormente
+
+11.3 Compra com entrega e faturamento parciais
+Imagine uma requisição de 100 unidades.
+
+Um fornecedor recebe uma OC de 100 unidades, entrega 60 e emite uma nota correspondente às 60 entregues.
+
+O ERP deverá manter pelo menos três saldos diferentes:
+
+Quantidade solicitada: 100.
+
+Quantidade efetivamente recebida e aceita: 60.
+
+Quantidade ainda pendente de recebimento: 40.
+
+Além disso, existe uma dimensão independente para quantidade faturada. A quantidade faturada pode não ser igual à recebida, dependendo da operação e da política.
+
+Se depois o fornecedor informar que não entregará as 40 restantes, o comprador deverá realizar o encerramento parcial da OC, sem criar um recebimento fictício nem eliminar a movimentação anterior.
+
+A correspondência entre pedido, recebimento e fatura é tratada como uma função própria nos ERPs profissionais. A documentação do Odoo, por exemplo, descreve controles de correspondência em três vias para pagamento de faturas de fornecedores. 
+
+documentação Odoo 19.0
+
+12. Estrutura definitiva de uma regra de negócio
+Para que a engenharia reversa seja sistemática, cada regra deve ser documentada neste formato:
+
+Campo
+
+Finalidade
+
+ID da regra
+
+Identificador único e versionado
+
+Módulo / entidade
+
+Local funcional da regra
+
+Evento disparador
+
+Ação humana, API, importação ou evento automático
+
+Estado anterior
+
+Situação exigida antes da operação
+
+Pré-condições
+
+Permissão, vínculo, vigência, saldo e outros requisitos
+
+Validações sequenciais
+
+Regras executadas antes da confirmação
+
+Exceções
+
+Erros, bloqueios, condições especiais
+
+Cálculos
+
+Fórmulas, arredondamentos, alocações e critérios
+
+Efeito transacional
+
+Registros criados, alterados, associados ou revertidos
+
+Efeito financeiro
+
+Saldos, títulos, baixas e previsões
+
+Efeito fiscal
+
+Documentos, escrituração e apurações
+
+Efeito contábil
+
+Partidas, lotes e conciliações
+
+Efeito de estoque
+
+Reservas, movimentações e custos
+
+Próximo estado
+
+Resultado da operação
+
+Evento de integração
+
+O que será publicado aos demais sistemas
+
+Regra de reversão
+
+Como corrigir ou compensar
+
+Auditoria
+
+Quem fez, quando, por quê e com qual evidência
+
+Casos de teste
+
+Caminho normal, erros, limites e operações repetidas
+
+É importante também definir invariantes, isto é, condições que nunca podem ser violadas.
+
+Exemplos: uma mesma instrução bancária não pode originar duas baixas; o estoque não pode ser aumentado duas vezes por um mesmo recebimento; um lançamento contábil não pode ser contabilizado duas vezes por repetição de evento; um usuário sem autorização não pode aprovar seu próprio pagamento quando a política exigir segregação.
+
+13. Ordem de implementação recomendada
+A arquitetura tem muitos recursos, mas não recomendo desenvolver centenas de telas antes dos mecanismos compartilhados.
+
+A sequência tecnicamente mais sólida seria:
+
+Fase
+
+Componentes a implementar
+
+1
+
+Estrutura multiempresa, autenticação, permissões, auditoria e cadastros mestres
+
+2
+
+Motor de workflow, estados documentais, regras e aprovações
+
+3
+
+Central de importações, APIs, identificadores externos, eventos e monitor
+
+4
+
+Financeiro, parcelas, baixa, estorno e contabilidade integrada
+
+5
+
+Portal do solicitante, Compras, fornecedor, estoque e recebimento
+
+6
+
+Fiscal brasileiro, documentos eletrônicos e conciliações fiscais
+
+7
+
+Central bancária, remessas, retornos, APIs e conciliação
+
+8
+
+Comercial, precificação, orçamento, pedidos e atendimento
+
+9
+
+RH, folha, patrimônio e projetos
+
+10
+
+Controladoria, BI, consolidações, previsões e automações avançadas
+
+O principal resultado desta arquitetura é a conexão entre as operações. Um funcionário pode iniciar uma compra por uma interface simples, enquanto o ERP controla aprovação, orçamento, cotação, pedido, recebimento, NF-e, obrigação financeira, pagamento bancário, contabilização e auditoria — sem lançar manualmente a mesma informação em cada departamento.
+
+A planilha entregue constitui a primeira base estruturada para transformar esse inventário em especificações funcionais, telas, contratos de API, modelos de dados e casos de testes.
+
+e voce deve desenhar tambem o que deve ter em cada tela cada campo no seu minimo detalhe subcampos dentro de cada tela os campos obrigatorios e os opcionais faça essa busca nos grandes eros nos repositorios na internet onde voce achar sobre e como cada campo vai se conectar
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Especificação completa de UI/UX para o ERP — telas, campos, subcampos e relacionamentos
+A estrutura do seu ERP deve ser documentada em três níveis diferentes:
+
+Tela: o que o usuário vê, como navega, quais abas existem e quais operações pode executar.
+
+Campo: nome, tipo, formato, obrigatoriedade, condição de exibição, valor padrão, validação e permissão de edição.
+
+Relacionamento: de onde o valor vem, qual cadastro o alimenta, o que acontece quando ele muda e quais outros módulos recebem seus efeitos.
+
+A pesquisa nos repositórios trouxe uma descoberta especialmente importante: o ERPNext utiliza definições de documentos (DocTypes) que incluem campos como fieldname, fieldtype, reqd, depends_on, mandatory_depends_on e options. Elas permitem reconstruir uma parte relevante do formulário, incluindo subformulários e obrigatoriedades condicionais. 
+
+GitHub
++3
+
+Exemplo: a diferença entre campo obrigatório e campo condicional
+Na tela de pagamentos do ERPNext, existem campos que são sempre necessários e outros que dependem da operação escolhida. O número e a data de referência, por exemplo, tornam-se obrigatórios quando a operação utiliza contas do tipo bancário. 
+
+GitHub
+
+Campo da tela
+
+Obrigatoriedade proposta
+
+De onde vem
+
+Empresa
+
+Obrigatório
+
+Cadastro de empresas
+
+Filial
+
+Obrigatório no ERP proposto
+
+Cadastro de filiais
+
+Tipo de pagamento
+
+Obrigatório
+
+Pagar, receber, transferir
+
+Parceiro
+
+Condicional
+
+Cliente, fornecedor ou outro favorecido
+
+Conta financeira de origem
+
+Condicional
+
+Plano de contas / bancos
+
+Conta financeira de destino
+
+Condicional
+
+Plano de contas / bancos
+
+Valor
+
+Obrigatório
+
+Informado ou calculado
+
+Data
+
+Obrigatório
+
+Competência operacional
+
+Referência bancária
+
+Condicional
+
+Obrigatória em determinadas operações bancárias
+
+Títulos vinculados
+
+Condicional
+
+Contas a pagar / receber
+
+Alocações por parcela
+
+Condicional
+
+Subformulário de parcelas
+
+Saldo não alocado
+
+Automático
+
+Cálculo das alocações
+
+Centro de custo
+
+Condicional
+
+Configuração contábil/financeira
+
+Histórico e auditoria
+
+Automático
+
+Eventos do sistema
+
+Essas diferenças precisam aparecer no desenho das telas. Um campo obrigatório não precisa estar sempre visível: pode ser exigido somente após o usuário escolher uma determinada modalidade ou acionar uma operação.
+
+Outra descoberta relevante está na importação: a documentação do Odoo diferencia o ID interno do ID externo e recomenda IDs externos para preservar relacionamentos entre registros migrados. Portanto, o seu ERP precisa de uma camada própria para relacionar códigos externos com entidades internas. 
+
+Odoo 19.0 documentation
+
+Vou tratar as obrigatoriedades documentadas nas referências como evidência, e as obrigatoriedades adicionais como regras propostas para seu sistema, que poderão ser ajustadas na parametrização e conforme exigências legais.
+
+Atlas de telas — protótipo navegável
+Já estruturei a primeira versão do catálogo detalhado em uma interface HTML que pode ser aberta no navegador.
+
+Atlas interativo do ERP
+
+Explore módulos, telas, campos, subcampos, relacionamentos e ações.
+
+149
+Telas funcionais
+
+8.063
+Campos e subcampos
+
+599
+Subformulários
+
+2.880
+Relações de campos
+
+552
+Regras de estados
+
+17
+Domínios/módulos
+
+Abrir ou salvar o atlas de telas (.html)
+
+Protótipo offline, com interface gerada a partir das especificações. Não se conecta a bancos de dados nem executa operações reais.
+O catálogo inclui telas do solicitante de compras, comprador, fornecedores, financeiro, remessas bancárias, fiscal, contábil, RH, estoque, segurança, migrações e APIs. Em cada tela, você pode visualizar o formulário e consultar as informações de cada campo e seus relacionamentos.
+
+Os 8.063 campos e subcampos são ocorrências nas telas, não 8.063 atributos exclusivos do banco de dados. Campos compartilhados aparecem em mais de uma tela e, na implementação, devem reutilizar as mesmas entidades e regras sempre que possível.
+
+Especificação editável para desenvolvimento
+Especificação técnica completa — Excel
+
+18 abas, incluindo as 8 do catálogo anterior e 10 novas abas de especificação.
+
+Baixar especificação de telas, campos e relacionamentos (.xlsx)
+
+Catálogo estruturado em JSON
+
+Para desenvolvimento, geração de formulários, APIs, documentação e testes.
+
+Baixar dados estruturados do ERP (.json)
+
+A aba Contrato_Campos contém 25 colunas de especificação por ocorrência de campo, incluindo tipo de controle, tipo SQL sugerido, obrigatoriedade, condição, máscara, valor padrão, entidade relacionada, cardinalidade, validação, edição, perfil de acesso, privacidade, exemplo e fonte.
+
+Exemplo de conexão entre os campos
+Veja o comportamento esperado na tela Compras › Nova requisição de compra:
+
+Campo
+
+Obrigatoriedade
+
+Conexão e consequência
+
+Empresa
+
+Obrigatório
+
+Empresa → restringe filiais e configurações
+
+Filial
+
+Obrigatório
+
+Filial → define estabelecimento, locais e políticas
+
+Solicitante
+
+Obrigatório
+
+Usuário → identidade e histórico
+
+Departamento
+
+Obrigatório
+
+Departamento → define gestores e possíveis aprovadores
+
+Centro de custo
+
+Obrigatório
+
+CentroCusto → consulta orçamento disponível
+
+Produto
+
+Condicional
+
+Produto → carrega descrição, unidade, imagem e parâmetros
+
+Descrição livre
+
+Condicional
+
+Exigida quando não houver produto cadastrado
+
+Quantidade
+
+Obrigatório por item
+
+Quantidade da requisição → compra → recebimento
+
+Unidade
+
+Obrigatório por item
+
+Unidade → conversão e conferência de estoque
+
+Fornecedor sugerido
+
+Opcional
+
+Fornecedor → consulta cadastro e homologação
+
+Justificativa
+
+Obrigatório
+
+Processo de aprovação
+
+Motivo da urgência
+
+Condicional
+
+Exigido para prioridade urgente/emergencial
+
+Status
+
+Automático
+
+Motor de workflow e auditoria
+
+Essas conexões não podem existir somente no frontend. Precisam estar representadas no modelo de dados e validadas nos serviços de negócio.
+
+Requisição
+Itens da requisição
+Produto / Unidade
+Cotação / Fornecedor
+Pedido de compra
+Recebimentos
+Nota fiscal de entrada
+Títulos financeiros
+Parcelas
+Pagamentos
+Remessas bancárias
+Retornos e conciliação
+Eventos contábeis
+As ligações entre pedido, recebimento e nota devem permitir documentos parciais e relações muitos-para-muitos. Além disso, o vínculo de um pagamento a uma parcela deve preservar o histórico mesmo após correção ou estorno.
+
+Como a pesquisa foi aplicada
+Os campos e comportamentos foram organizados tomando como referência modelos públicos de diferentes sistemas:
+
+Referência pesquisada
+
+O que foi aproveitado na modelagem
+
+ERPNext — Payment Entry
+
+Pagamentos, contas, referências, alocações, datas e obrigatoriedades condicionais
+
+ERPNext — Purchase Order Item
+
+Linhas de compra, quantidade, preço, desconto, estoque e origem documental
+
+ERPNext — Journal Entry
+
+Lançamentos, partidas contábeis, datas, referências e tipos
+
+Frappe HR — Payroll Entry
+
+Competências, empregados, centros de custo e processamento da folha
+
+Odoo — Importações
+
+IDs externos, mapeamento de campos e preservação dos relacionamentos
+
+Frappe — Tipos de campos
+
+Autocomplete relacional, tabelas filhas, abas e controles de formulário
+
+Esses repositórios confirmam que o modelo de uma tela precisa contemplar muito mais do que seus componentes visuais: ele descreve entidades, regras, dependências e ações que deverão ser implementadas no backend. 
+
+GitHub
++5
+
+Limite importante: o catálogo entregue é uma especificação inicial abrangente e navegável, não uma extração exaustiva de todos os campos nativos desses ERPs. Os campos, máscaras, tipos SQL e requisitos propostos precisam ser confrontados com as versões concretas dos sistemas e homologados por Financeiro, Fiscal, Contábil, RH e Segurança antes de serem considerados definitivos.
+
+A partir dele, você já tem uma base única para evoluir simultaneamente o desenho das telas aqui vai um exemplo para voce usar para outras telas por exemplo o que tem que ter na tela de um lançamento financeiro?
+
+
+Lançamento: 1565 - 0000070 - 000000200236 - 185,00
+Identificação
+↑
+Valores
+Q 13/3351
+Integração Bancária
+Filial:
+Anexos •
+Integração Fiscal
+Processos
+マ
+Integração Folha
+Dados Ac
+Pagar ou Receber:
+Pagar
+IP COMERCIO DE MÓVEIS
+Cliente/Fornecedor:
+0000070
+VIVO S/A (AM)
+Tipo de Documento:
+01
+Boleto
+Núm. Documento:
+000000200236
+Data de Emissão:
+13/02/2025
+Data de Vencimento:
+16/03/2025
+Data de Baixa:
+Histórico:
+TELEFONE FIXO: 92 3028 7664 - CONTRATO 899927443336 - REF. 05/2024
+Série do Documento:
+
+Lançamento: 1565 - 0000070 - 000000200236 - 185,00
+不个↓上
+13/3351
+Identificação
+Valores
+Integração Bancăria
+Gerais
+Adicionais
+Tributos
+Valores de Integração
+Valor Original:
+185,00
+Valor Baixado:
+0,00
+Convênio
+Juros:
+0,00
+0,00
+Multa:
+0,00
+0,00
+Capitalização:
+0,00
+0,00
+Moeda:
+R$
+Real
+Conta/Caixa
+Fórmula:
+Fórmula:
+Fórmula:
+Anexos •
+Integração Fiscal
+Processos
+Integração Folha
+Dados Ac
+Indexador:
+Desconto:
+Fórmula:
+0,00
+0.00
+Juros ao Dia
+Taxa (%)
+Valor
+Multa ao dia (%);
+Cap. Mensal (½):
+Carência Juros:
+0,00
+Valor Líquido
+Data Valor Líquido:
+21/10/2026
+0,00
+0,00
+Cancelar
+Salvar
+
+Lançamento: 1565 - 0000070 - 000000200236 - 185,00
+↑
+↑↓
+Valores
+13/3351
+Integração Bancária
+Anexos •
+Integração Fiscal
+Processos
+Integração Folha
+Identificação
+Dados Bancários:
+Dados Ac
+BOLETO
+Código de Barras:
+Linha Digitável (IPTE):
+Nosso Número
+Número da Autenticação:
+Cód. Retorno do Banco
+QR-Code PIX:
+OK
+Cancelar
+Salvar
+
+Lançamento: 1565 - 0000070 - 000000200236 - 185,00
+Identificação
+↑↓上Q 13/3351
+Valores
+Integração Bancária
+Indicador da Natureza da Receita:
+×
+Anexos •
+Integração Fiscal
+Processos
+Integração Folha
+Dados Ac
+Natureza da Receita:
+Classificação do Pagamento ou Recebimento:
+OK
+Cancelar
+Salvar
+
+Lançamento: 1565 - 0000070 - 000000200236 - 185,00
+↑
+↑↓↓
+13/3351
+Valores
+Integração Bancária
+Anexos •
+Integração Fiscal
+Processos
+Identificação
+Funcionário:
+Inegragao Folha
+Dados Ac
+Dados do Tomador:
+Tomador:
+CEI do Tomador:
+
+Lançamento: 1565 - 0000070 - 000000200236 - 185,00
+13/3351
+Valores
+Integração Bancária
+Integração Fiscal
+Centro de Custo / Natureza Orçamentária Financeira
+Centro de Custo:
+1300
+OPERACIONAL
+Rateio
+Anexos -
+Processos
+Integração Folha
+Repasses/Despesas
+Reembolsável
+Vendedor:
+Dados Adicionais
+Opc
+Representante:
+Departamento
+Departamento:
+Contrato:
+Rateio
+Contabilização
+Tipo Contábil:
+Balxa Contábil
+Livro Caixa Digital do produtor rural
+Classificação do lançamento no LCDPR:|
+Inclusão
+Renização
+Mês/Ano de Competência:
+Status Liquidação:
+Liquidação não duvidosa
+CPF/CNPJ do participante:
+Modalidade Lançamento:
+Tipo de lançamento no LCDPR:
+V
+OK
+Lançamento: 1565 - 0000070 - 000000200236 - 185,00
+↑
+↑
+Integração Bancária
+Tabelas Opcionais
+Q 13/3351
+Integração Fiscal
+Anexos •
+Integração Folha
+Datas Opcionais
+Data Baixa Contaazul:
+29/03/2025
+Processos
+Dados Adicionais
+Opqionais
+Campos Alfa Opcionais
+Remessa:
+OK
+Cancelar
+Salvar
+
+esse que te passei quero que voce investigue na web que subcampos os outros setores devem ter
+
+, o banco de dados, os contratos de API, os fluxos entre setores e os testes das regras de negócio.
+
+
+Li o arquivo “Texto colado(6).txt”, com 4.775 linhas, incluindo o conteúdo final sobre as telas de lançamentos financeiros do TOTVS RM.
+
+Entendi que seu objetivo é projetar um ERP empresarial completo, tomando como referência sistemas como TOTVS RM, SAP, Odoo, ERPNext e iDempiere, mas indo muito além de um catálogo de menus.
+
+O texto aborda:
+1. Módulos e submódulos: Financeiro, Fiscal, Contábil, Compras, Estoque, RH, Comercial, Patrimônio, Logística e outros.
+2. Telas detalhadas: cada aba, campo, subcampo, tipo de dado, obrigatoriedade, validação e comportamento.
+3. Regras de negócio: matrizes por entidade, estado, ação, condição, efeito, exceção e reversão.
+4. Integração entre setores: desde a solicitação de compra até o recebimento, pagamento, conciliação e contabilização.
+5. Importações: usuários, fornecedores, produtos, lançamentos financeiros, documentos fiscais, históricos e outros registros.
+6. APIs e integrações externas: permitir que outros sistemas criem e acompanhem lançamentos dentro do ERP.
+7. Integração bancária: CNAB, remessas automáticas, arquivos de retorno, Pix, conciliação e acompanhamento de pagamentos.
+8. Arquitetura técnica: banco de dados, relacionamentos, contratos de APIs, workflows, permissões e auditoria.
+O ponto mais importante do final do arquivo
+Você apresentou como referência uma tela real de lançamento financeiro do TOTVS RM, com abas como Identificação, Valores, Integração Bancária, Integração Fiscal, Integração Folha, Dados Adicionais, Anexos e Processos.
+
+O que você quer é aplicar essa mesma profundidade aos demais setores, pesquisando nos grandes ERPs quais abas e subcampos realmente existem, o que é obrigatório ou opcional, de onde cada informação vem e quais processos ela desencadeia.
+
+Também identifiquei que o texto menciona um catálogo anterior de 149 telas e 8.063 ocorrências de campos e subcampos. Esses números são apresentados no texto, mas os arquivos estruturados correspondentes não estão incluídos neste anexo.
+
+Entendi a direção do projeto: não basta desenhar uma tela de Contas a Pagar ou Compras. Precisamos especificar cada tela até o nível dos campos individuais, suas dependências, relacionamentos entre tabelas, regras operacionais e integração com os outros módulos.
+
+Estou com esse contexto nesta conversa e podemos continuar a partir do exemplo de lançamento financeiro apresentado no final, sem recomeçar o levantamento do zero.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+continue e faça de todas as telas nesse nivel de profundiade
+
+
+
+
+
+
+
+
+
+
+
+
+Pensou por 26m 37s
+
+
+
+
+
+
+
+Atlas completo de telas do ERP — especificação funcional e técnica
+Vou manter o nível de detalhamento da tela de Lançamento Financeiro do TOTVS RM apresentada no seu arquivo e aplicá-lo aos demais módulos do ERP.
+
+O resultado precisa permitir que um desenvolvedor construa o sistema e que os responsáveis por cada setor validem seu funcionamento.
+1. Padrão obrigatório para todas as telas
+Cada tela terá uma especificação contendo:
+Camada	O que será documentado
+Navegação	Módulo, submódulo, menu e rota
+Interface	Cabeçalho, abas, seções, tabelas internas, botões e ações
+Campos	Nome, identificador, tipo de controle e tipo de dado
+Obrigatoriedade	Obrigatório, opcional, condicional ou calculado
+Condições	Quando o campo aparece, fica obrigatório, bloqueado ou editável
+Relacionamentos	Cadastro de origem, chave de relacionamento e entidades dependentes
+Regras	Validações, cálculos, limites, bloqueios e exceções
+Estados	Rascunho, pendente, aprovado, processado, cancelado e outros estados aplicáveis
+Permissões	Quem visualiza, cria, altera, aprova, cancela ou estorna
+Efeitos	Alterações em estoque, financeiro, fiscal, contabilidade e outros setores
+Integrações	APIs, importações, exportações, eventos e sistemas externos
+Auditoria	Histórico, autor, data, valores anteriores e novos, justificativas
+Testes	Cenários normais, condicionais, falhas, duplicidades e reversões
+
+A documentação do Frappe confirma que formulários empresariais podem definir propriedades distintas de visibilidade, edição e obrigatoriedade condicional. A documentação do Odoo também apresenta mecanismos para importar registros relacionados utilizando identificadores externos. Vou utilizar esses conceitos como referências técnicas, distinguindo-os das regras propostas especificamente para o seu ERP. 
+
+Frappe Docs
++2
+
+
+
+
+Uma distinção importante: os campos observados no seu exemplo do TOTVS RM são evidência da tela apresentada. Os campos acrescentados para outros módulos serão identificados como especificação proposta, e não como uma reprodução comprovada de cada tela nativa do SAP, TOTVS ou Odoo.
+2. Ampliação do inventário funcional
+A especificação estruturada já contempla estas 30 áreas, com telas próprias para operação, consulta, configuração e acompanhamento:
+Administração corporativa
+
+11
+
+
+Cadastros mestres
+
+13
+
+
+Portal do solicitante
+
+12
+
+
+Compras e suprimentos
+
+18
+
+
+Portal de fornecedores
+
+8
+
+
+Estoque e WMS
+
+17
+
+
+Logística e transportes
+
+12
+
+
+Financeiro
+
+24
+
+
+Bancário e pagamentos
+
+16
+
+
+Fiscal brasileiro
+
+22
+
+
+Contabilidade
+
+16
+
+
+Controladoria e orçamento
+
+10
+
+
+Comercial, CRM e vendas
+
+17
+
+
+RH, DP e folha
+
+23
+
+
+Patrimônio
+
+12
+
+
+Projetos e obras
+
+12
+
+
+Produção e MRP
+
+14
+
+
+Qualidade
+
+11
+
+
+Manutenção
+
+10
+
+
+Serviços e assistência técnica
+
+12
+
+
+Portal do cliente e e-commerce
+
+11
+
+
+Contratos e jurídico
+
+10
+
+
+Importação e migração
+
+16
+
+
+Integrações e APIs
+
+15
+
+
+Workflow e aprovações
+
+12
+
+
+Segurança e identidades
+
+14
+
+
+Administração técnica
+
+15
+
+
+BI e inteligência
+
+13
+
+
+Gestão documental
+
+9
+
+
+LGPD e compliance
+
+10
+
+
+
+
+Os campos são especificados individualmente e vinculados às respectivas telas e subgrades. Também estou incluindo matrizes de operações, testes de erro e integrações entre documentos — principalmente nas áreas de Compras, Financeiro, Bancos, Fiscal e Contabilidade, onde uma operação pode gerar consequências em vários setores.
+3. Atlas navegável e dados estruturados
+A primeira entrega já está disponível:
+
+Abrir Atlas ERP 360 — todas as telas
+
+Interface HTML local, com pesquisa por módulo, tela, campos, subformulários, regras, testes e relacionamentos.
+
+
+
+
+Baixar especificação completa em JSON
+
+Base estruturada para desenvolvimento, geração de formulários, documentação, APIs e testes.
+
+
+
+Campos
+9.330
+
+Relacionamentos
+3.658
+
+Regras
+3.540
+
+
+Esses números representam ocorrências documentadas na especificação proposta, não campos físicos exclusivos do banco nem regras confirmadas em todos os ERPs de referência.
+4. Pacote completo para desenvolvimento
+Pacote completo — Atlas ERP 360
+
+15 arquivos: interface navegável, manual, JSON, planilhas Excel e bases CSV.
+
+Baixar pacote completo (.zip)
+
+
+
+Manual completo de implementação (.md)
+
+Especificação de todas as telas catalogadas, campos, regras, relacionamentos e fluxos departamentais.
+
+
+Índice de telas, módulos, APIs e importações (.xlsx)
+
+
+Matriz de regras e testes (.xlsx)
+
+
+Relacionamentos entre entidades e campos (.xlsx)
+
+
+
+O dicionário Excel dos campos está dividido em quatro partes, também incluídas no ZIP: parte 1, parte 2, parte 3 e parte 4.
+5. Exemplo da profundidade aplicada
+Na tela Compras → Nova requisição de compra, não basta possuir uma descrição e um botão para solicitar. A especificação diferencia:
+Campo	Obrigatoriedade proposta	Conexão com o sistema
+Empresa	Obrigatório	Define as regras corporativas
+Filial	Obrigatório	Determina estabelecimento e permissões
+Solicitante	Obrigatório	Identifica usuário e cadeia de aprovação
+Centro de custo	Condicional	Valida orçamento e contabilização
+Produto ou descrição livre	Obrigatório por item, em alternativa	Vincula produto cadastrado ou necessidade não catalogada
+Quantidade e unidade	Obrigatórios por item	Alimentam cotação, pedido e recebimento
+Data necessária	Obrigatório	Informa a programação de Compras
+Fornecedor sugerido	Opcional	Consulta fornecedores homologados
+Justificativa	Obrigatório	Fundamenta análise e aprovação
+Anexos	Condicional	Evidências técnicas ou comerciais
+Estado da aprovação	Automático	Atualizado pelo workflow
+Pedido de compra vinculado	Automático quando gerado	Permite acompanhamento pelo solicitante
+
+Quando a requisição é aprovada, ela pode originar cotações e pedidos, que por sua vez podem resultar em recebimentos parciais, notas fiscais, títulos financeiros e pagamentos. Os registros continuam relacionados, sem duplicar a requisição original.
+
+O mesmo princípio foi aplicado às telas financeiras, contábeis, fiscais, bancárias, comerciais e de RH.
+6. Referências técnicas e limites
+A pesquisa foi complementada com documentação do ERPNext sobre pagamentos e alocação de documentos, do Odoo sobre importações com identificadores externos e rastreabilidade de estoque, e do Frappe sobre campos condicionais. 
+
+ERPNext Documentation
++3
+
+
+
+
+Para as integrações brasileiras, também foram verificadas referências da localização OCA Brasil, das especificações do Pix do Banco Central e dos leiautes do eSocial S-1.3 atualizados em outubro de 2026. 
+
+GitHub
++2
+
+
+
+
+O que está concluído: um catálogo de referência com todas as 415 telas identificadas, seus campos, subformulários, relacionamentos sugeridos, matrizes de transição e cenários de teste.
+
+O que ainda exige validação antes de desenvolver em produção: confirmar os campos específicos de cada sistema e versão, as obrigatoriedades legais, os cálculos de negócio, as permissões de cada setor e os layouts de integração contratados com os bancos. Essa distinção está registrada nos arquivos para evitar tratar uma regra proposta como comportamento comprovado do TOTVS RM ou de outro ERP.
+
+O pacote já pode ser utilizado como base de especificação funcional e técnica para o desenvolvimento do seu ERP, com rastreabilidade entre as telas e os processos que elas executam.
+
+
+
+
+Atlas_ERP_Contrato_Campos_Part_1.xlsxExcelAtlas_ERP_Contrato_Campos_Part_2.xlsxExcelAtlas_ERP_Contrato_Campos_Part_3.xlsxExcelAtlas_ERP_Contrato_Campos_Part_4.xlsxExcel

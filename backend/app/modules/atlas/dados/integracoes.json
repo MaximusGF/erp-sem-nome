@@ -1,0 +1,83 @@
+{
+  "versao": "1.0",
+  "origem": "Briefing — integração com sistemas externos e API empresarial",
+  "submodulos": [
+    {"submodulo": "Sistemas conectados", "funcionalidades": "Cadastro de aplicações internas e externas"},
+    {"submodulo": "Clientes de API", "funcionalidades": "Identificação, escopos, credenciais e limites"},
+    {"submodulo": "Catálogo de APIs", "funcionalidades": "Rotas, documentação, versões e exemplos"},
+    {"submodulo": "Eventos e webhooks", "funcionalidades": "Assinaturas, notificações, entregas e retentativas"},
+    {"submodulo": "Mapeamento de campos", "funcionalidades": "Correspondências entre sistemas, empresas e entidades"},
+    {"submodulo": "Identificadores externos", "funcionalidades": "Chave de origem, correlação e sincronização"},
+    {"submodulo": "Filas", "funcionalidades": "Eventos pendentes, executando, concluídos e rejeitados"},
+    {"submodulo": "Transformações", "funcionalidades": "Conversões, regras, defaults e enriquecimento"},
+    {"submodulo": "Monitor", "funcionalidades": "Requisições, respostas, latência, erro e histórico"},
+    {"submodulo": "Reprocessamento", "funcionalidades": "Retentativa idempotente, correção e replay controlado"},
+    {"submodulo": "Governança", "funcionalidades": "Permissões, políticas, quotas, logs e rotação de credenciais"},
+    {"submodulo": "Conciliação", "funcionalidades": "Diferenças de registros, valores, saldos e status entre sistemas"}
+  ],
+  "rotas_financeiras": [
+    {"metodo": "POST", "rota": "/api/v1/financeiro/titulos-pagar", "finalidade": "Criar título a pagar a partir de sistema externo"},
+    {"metodo": "POST", "rota": "/api/v1/financeiro/titulos-receber", "finalidade": "Criar título a receber"},
+    {"metodo": "GET", "rota": "/api/v1/financeiro/titulos/{id}", "finalidade": "Consultar título por identificador interno"},
+    {"metodo": "POST", "rota": "/api/v1/financeiro/solicitacoes-pagamento", "finalidade": "Registrar solicitação de pagamento para aprovação"},
+    {"metodo": "GET", "rota": "/api/v1/integracoes/operacoes/{id}", "finalidade": "Consultar o status da operação de integração"},
+    {"metodo": "GET", "rota": "/api/v1/financeiro/titulos?externalId=EXT-98271", "finalidade": "Localizar título pelo identificador externo (correlação)"}
+  ],
+  "contrato_exemplo": {
+    "externalId": "EXT-98271",
+    "sistemaOrigem": "sistema-solicitacoes",
+    "empresaId": "03",
+    "filialId": "01",
+    "tipo": "PAGAR",
+    "fornecedorId": "FORN-0105",
+    "documento": "FAT-2026-0048",
+    "dataEmissao": "2026-10-20",
+    "naturezaId": "SERVICOS",
+    "centroCustoId": "ADMINISTRATIVO",
+    "moeda": "BRL",
+    "valorOriginal": "12500.00",
+    "parcelas": [
+      {"numero": 1, "vencimento": "2026-11-10", "valor": "6250.00"},
+      {"numero": 2, "vencimento": "2026-12-10", "valor": "6250.00"}
+    ],
+    "aprovacaoOrigem": {"referencia": "APR-00048", "evidenciaUrl": "https://exemplo.invalid/aprovacao/48"}
+  },
+  "contrato_observacoes": [
+    "O resultado deve retornar um ID interno estável, a correlação e o status da operação",
+    "A API não executa o pagamento apenas porque recebeu um título",
+    "URLs externas de evidência não devem ser acessadas indiscriminadamente pelo backend"
+  ],
+  "fluxo_recepcao": [
+    {"ordem": 1, "etapa": "Sistema externo envia solicitação"},
+    {"ordem": 2, "etapa": "Autenticação e autorização"},
+    {"ordem": 3, "etapa": "Payload válido? Não → rejeição documentada"},
+    {"ordem": 4, "etapa": "Verificar idempotência e duplicidade"},
+    {"ordem": 5, "etapa": "Operação já existe? Sim → retornar operação existente ou conflito"},
+    {"ordem": 6, "etapa": "Validar empresa, filial e referências"},
+    {"ordem": 7, "etapa": "Regras aprovadas? Não → pendência para correção"},
+    {"ordem": 8, "etapa": "Registrar título e evento"},
+    {"ordem": 9, "etapa": "Acionar aprovação se necessário"},
+    {"ordem": 10, "etapa": "Disponibilizar no Financeiro"},
+    {"ordem": 11, "etapa": "Notificar sistema de origem"}
+  ],
+  "regras_fundamentais": [
+    {"regra": "Idempotência", "detalhe": "Se o sistema externo enviar a mesma operação repetidas vezes, não criar três títulos"},
+    {"regra": "Isolamento por empresa", "detalhe": "Uma chave autorizada para a empresa 03 não deve lançar na empresa 01"},
+    {"regra": "Estados consistentes", "detalhe": "Uma solicitação externa aprovada pode criar um título, mas não ignora bloqueios fiscais, financeiros ou de segurança"},
+    {"regra": "Confirmação explícita", "detalhe": "A origem precisa saber se a solicitação foi recebida, validada, gravada, rejeitada ou continua pendente"},
+    {"regra": "Rastreabilidade", "detalhe": "Registrar sistema, ID externo, usuário ou conta técnica, versão, data, resultado e documentos vinculados"},
+    {"regra": "Atualização controlada", "detalhe": "Depois de uma baixa ou envio ao banco, campos importantes não podem ser sobrescritos por nova sincronização"},
+    {"regra": "Falhas recuperáveis", "detalhe": "Manter filas, reprocessamento seletivo, tratamento de tempo esgotado e conciliação"}
+  ],
+  "arquitetura": {
+    "camadas": ["Sistemas externos (solicitações de despesa, CRM e vendas, emissão fiscal, RH e folha)",
+      "API Gateway / autenticação", "Hub de integrações (validação, mapeamento e idempotência)",
+      "Serviços de domínio do ERP (Financeiro, Fiscal, Compras/Comercial, RH)", "Outbox e eventos",
+      "Motor contábil", "Monitor e auditoria", "Webhooks e filas externas", "Adaptadores bancários"],
+    "padroes": [
+      "Gravação do documento e do evento de saída coordenada transacionalmente (Transactional Outbox)",
+      "Consumidores de eventos devem tolerar repetição, atrasos e reordenação",
+      "Evitar integrações que escrevam diretamente nas tabelas do ERP — elas ignoram aprovações, validações e eventos"
+    ]
+  }
+}

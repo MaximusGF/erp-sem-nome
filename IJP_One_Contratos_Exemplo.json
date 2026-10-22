@@ -1,0 +1,103 @@
+{
+  "metadata": {
+    "version": "2.0-proposta",
+    "date": "2026-10-22",
+    "warning": "EXEMPLOS FICTICIOS; nao sao schemas de APIs de Salesforce/Focco/TOTVS. Validar antes de usar."
+  },
+  "event_envelope": {
+    "event_id": "4bc10e72-f383-49b8-93c2-19c812d9dcc7",
+    "event_type": "commercial.formalization.confirmed.v1",
+    "schema_version": 1,
+    "occurred_at": "2026-10-22T13:00:00Z",
+    "company_id": "22222222-2222-4222-8222-222222222222",
+    "aggregate_type": "sales_formalization",
+    "aggregate_id": "33333333-3333-4333-8333-333333333333",
+    "aggregate_version": 4,
+    "correlation_id": "44444444-4444-4444-8444-444444444444",
+    "causation_id": "55555555-5555-4555-8555-555555555555",
+    "source_system": "ijp-core",
+    "payload": {
+      "commercial_status": "formalized",
+      "quotation_version": "q-v2",
+      "commitment_ids": []
+    }
+  },
+  "create_formalization_request": {
+    "company_id": "22222222-2222-4222-8222-222222222222",
+    "customer_id": "66666666-6666-4666-8666-666666666666",
+    "dossier_id": null,
+    "source": {
+      "system": "salesforce",
+      "external_id": "Q-EXEMPLO-1",
+      "source_version": "2"
+    },
+    "items": [
+      {
+        "product_id": "77777777-7777-4777-8777-777777777777",
+        "description_snapshot": "Revestimento ficticio",
+        "quantity": "12.500000",
+        "uom": "m2",
+        "unit_price": "299.9000",
+        "fulfillment_strategy": "supplier_order"
+      }
+    ]
+  },
+  "create_formalization_response": {
+    "id": "33333333-3333-4333-8333-333333333333",
+    "status": "draft",
+    "version": 1,
+    "warnings": [
+      "Confirmacao depende da revisao dos requisitos comerciais."
+    ]
+  },
+  "error_contract": {
+    "error": {
+      "code": "BUSINESS_RULE_VIOLATION",
+      "message": "Nao foi possivel confirmar a formalizacao.",
+      "violations": [
+        {
+          "path": "items[0].package_conversion",
+          "rule_id": "UOM-CONSISTENCY",
+          "severity": "blocking",
+          "detail": "Conversao caixa/m2 nao configurada"
+        }
+      ]
+    },
+    "correlation_id": "44444444-4444-4444-8444-444444444444"
+  },
+  "commitment_example": {
+    "commitment_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "business_case_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "source_ref": {
+      "kind": "sales_item",
+      "id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+    },
+    "type": "delivery",
+    "owner_department": "logistics",
+    "baseline_due_at": "2026-12-01T20:00:00Z",
+    "current_due_at": "2026-12-01T20:00:00Z",
+    "completion_rule": "valid_proof_of_delivery",
+    "state": "planned"
+  },
+  "impact_simulation_request": {
+    "business_case_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "baseline_version_id": "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+    "proposed_changes": [
+      {
+        "type": "replace_product",
+        "sales_item_id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+        "new_product_id": "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
+      }
+    ],
+    "mode": "dry_run"
+  },
+  "integration_operation_states": [
+    "received",
+    "validated",
+    "processing",
+    "confirmed",
+    "failed",
+    "result_unknown",
+    "reconciled"
+  ]
+}

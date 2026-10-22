@@ -1,0 +1,209 @@
+# Divisão de trabalho — fechamento do sistema (Claude × Codex)
+
+Fonte de verdade para as duas frentes trabalharem **ao mesmo tempo** sem se atropelar. Números medidos no
+sistema em 2026-10-22 (`GET /api/atlas/resumo` e `GET /api/atlas/referencias`).
+
+## 1. O que já está feito
+
+### 1.1 Módulos no ar
+
+| Módulo | Pasta | O que cobre |
+|---|---|---|
+| Cadastros, Core, Segurança | `cadastros`, `core`, `seguranca` | parceiros, produtos, coligadas, filiais, usuários, perfis, política de senha, sessões, auditoria |
+| Movimentos, Compras, Estoque | `movimentos`, `compras`, `estoque` | tipos de movimento, pedidos e notas, requisição → cotação → OC, custo médio, kardex |
+| Fiscal | `fiscal` | regras de tributação, ICMS/ST/DIFAL/IPI/PIS/COFINS, livros, apuração, NF-e completa |
+| Financeiro | `financeiro` | títulos, baixas, estorno, adiantamento, acordo, contas, extrato, fluxo de caixa |
+| Contábil, Patrimônio, Folha | `contabil`, `patrimonio`, `folha` | plano, lançamentos, DRE/balanço; depreciação; INSS/IRRF, férias, 13º, rescisões |
+| Consultas | `consultas` | consultas SQL, cubos, exportação |
+| Atlas | `atlas` | catálogo de 415 telas, 9.330 campos, cadernos do briefing, cobertura |
+| Workflow | `workflow` | alçadas, tarefas, delegação, escalonamento, exceção, trilha |
+| Integrações | `integracoes` | API pública v1, idempotência, outbox, webhooks, monitor |
+| Importação | `importacao` | central de cargas com 8 entidades, simulação, reversão, reconciliação |
+| Bancário | `bancario` | convênios, favorecidos, lotes, CNAB 240, retorno, conciliação |
+| Portal do solicitante | `portal` | compra, despesa, pagamento, reembolso, linha do tempo |
+| Comercial IJP | `formalizacao` | dossiê, formalização multimarca, fluxos por marca, pendências, Salesforce/Focco |
+
+187 testes passam. O sistema sobe com `docker compose up -d --build`.
+
+### 1.2 O que está pela metade
+
+`backend/app/modules/financeiro_gestao/models.py` existe com 6 tabelas (programação, cobrança,
+recorrentes, empréstimos, prestação de contas), mas **sem** serviço, rota, teste nem registro no
+`main.py`. É ponto de partida da lane A.
+
+## 2. O que falta
+
+### 2.1 Telas do Atlas
+
+| Situação | Telas | Campos |
+|---|---:|---:|
+| Implementado | 101 | — |
+| Parcial | 94 | 2.266 |
+| Não iniciado | 220 | 4.659 |
+
+### 2.2 Cadernos do briefing (`Atlas → Regras e integrações`)
+
+Hoje a página só mostra o briefing; não diz o que está implementado. Itens a cobrir:
+
+| Caderno | Itens |
+|---|---:|
+| Submódulos | 283 |
+| Matriz de regras | 34 transições, 15 situações, 4 invariantes |
+| Conexões entre setores | 23 conexões |
+| Importações | 31 áreas (8 implementadas) |
+| Integração bancária | 7 modelos de conexão, 7 submódulos |
+| APIs e integrações | 12 submódulos, 6 rotas |
+| Padrões de tela | 12 tipos de tela, 8 abas do documento financeiro |
+
+## 3. Divisão
+
+Regra: **cada lane é dona de pastas inteiras.** Duas lanes nunca escrevem no mesmo módulo. Itens dos
+cadernos ficam com a lane dona do domínio. Telas parciais ficam com a lane da tela.
+
+### Lane A — Claude: dinheiro, imposto, plataforma e integração final
+
+**Telas (78):** Financeiro (10 + 9 parciais), Fiscal (12 + 4), Contabilidade (5 + 3),
+Controladoria (9), Administração corporativa (5 + 3).
+
+**Cadernos:**
+- Integração bancária inteira: cobrança (boleto a receber), CNAB 400, OFX, Pix cobrança, SFTP/API
+  configurável, comprovantes.
+- APIs e integrações: rota `POST /v1/financeiro/solicitacoes-pagamento`, catálogo de APIs com versões,
+  teste de contrato, recepção pública de webhook de banco/PSP.
+- Importações financeiras, fiscais e contábeis: extratos, regras fiscais, XML em lote, saldos contábeis,
+  configurações, histórico legado.
+- Matriz de regras e conexões dos domínios financeiro, fiscal e contábil.
+- Submódulos de financeiro, fiscal e contábil (cash pooling, cessão e antecipação de recebíveis,
+  garantias, câmbio, aplicações, créditos fiscais, intercompany, consolidação, fechamento assistido).
+- Padrões de tela: as 8 abas do título financeiro, tela de conciliação lado a lado, **editor visual de
+  fluxos** (fica comigo porque mexe no motor de workflow que todas as lanes usam).
+
+**Plataforma (só eu altero):** `core`, `security.py`, `database.py`, `crud.py`, `common.py`,
+`financeiro`, `fiscal`, `contabil`, `bancario`, `integracoes`, `workflow`, `atlas`.
+
+**Integração:** merge das branches, suíte completa, Docker e validação ponta a ponta a cada ciclo.
+
+**Primeira entrega:** a coluna de situação nos cadernos (item 4), para que todo o resto seja medido.
+
+### Lane B — Codex: pessoas, governança e infraestrutura
+
+**Telas (64):** RH/DP e folha (14 + 3), Administração técnica (13 + 1), Segurança e identidades
+(7 + 3), LGPD (10), Gestão documental (9), Integrações (2), Workflow (1).
+
+**Cadernos:** importações de perfis, ponto, férias e rescisões; conexão RH → Segurança (provisionar e
+revogar acesso na admissão/desligamento); regras de funcionário transferido (histórico de lotação e
+salário), folha fechada (reabertura controlada) e usuário desprovisionado; submódulos de RH, identidades,
+consentimentos, auditoria, incidentes e configurações; padrão de tela **organizador de anexos**.
+
+**Pastas da lane:** `folha`, `seguranca` (só telas novas, sem mexer em `security.py`), e as novas
+`administracao`, `lgpd`, `documentos`.
+
+### Lane C — Codex: operação e suprimento
+
+**Telas (76):** Produção e MRP (14), Estoque e WMS (8 + 6), Compras (10 + 7), Qualidade (11),
+Manutenção (10), Patrimônio (7 + 3).
+
+**Cadernos:** importações de preços, compras, fornecedores e patrimônio; conexões Compras → Estoque,
+Estoque → Contábil (usar `contabil.service`), Patrimônio → Manutenção; regras de cotação expirada,
+fornecedor bloqueado, estoque reservado, inventário com contagem e recontagem, compra parcial com
+encerramento de saldo; submódulos de compras, estoque, WMS e patrimônio; padrão de tela **calendário**
+(manutenção preventiva).
+
+**Pastas da lane:** `compras`, `estoque`, `patrimonio`, e as novas `producao`, `qualidade`, `manutencao`.
+
+### Lane D — Codex: cliente, campo e análise
+
+**Telas (86):** Logística (10), Serviços e assistência (8 + 3), Projetos e obras (7), Contratos e
+jurídico (6 + 4), BI (10 + 1), Portal do cliente (11), Portal de fornecedores (8), Comercial/CRM (3).
+
+**Cadernos:** importações de orçamentos, vendas, projetos e contratos; conexões Projetos → Compras,
+Projetos → Financeiro, BI → todos; submódulos de comercial, logística, projetos, contratos e serviços;
+padrão de tela **kanban** (oportunidades e chamados).
+
+**Pastas da lane:** `movimentos` (só vendas), `consultas`, `formalizacao`, e as novas `logistica`,
+`servicos`, `projetos`, `contratos`, `portal_cliente`, `portal_fornecedor`.
+
+### Resumo
+
+| Lane | Dono | Telas | Itens de caderno (aprox.) |
+|---|---|---:|---:|
+| A | Claude | 78 | ~110 |
+| B | Codex | 64 | ~70 |
+| C | Codex | 76 | ~90 |
+| D | Codex | 86 | ~90 |
+
+Os itens de caderno são aproximados até a coluna de situação existir; ela é a contagem oficial.
+
+## 4. Medição comum
+
+A lane A entrega primeiro `backend/app/modules/atlas/cobertura_cadernos.py`, no mesmo formato de
+`cobertura.py`: uma linha por item de caderno com situação, rota e o que falta. A página
+`Atlas → Regras e integrações` passa a mostrar essa coluna. Cada lane atualiza **só as linhas dos seus
+itens**.
+
+## 5. Critério de pronto
+
+Uma tela ou item está pronto quando, cumulativamente:
+
+1. **API** com a operação mínima: listar, consultar, incluir, alterar e a ação de estado do domínio.
+2. **Permissão** registrada em `seguranca/recursos.py`.
+3. **Tela** com lista, formulário na ordem das abas do contrato e ações de estado.
+4. **Testes**: um caminho feliz e um erro de negócio por tela.
+5. **Atlas**: linha em `cobertura.py` (ou `cobertura_cadernos.py`) como `implementado`. Se não cobre tudo,
+   `parcial` com a lacuna escrita.
+6. **Documentação** do módulo em `docs/`.
+
+"Parcial com lacuna escrita" conta como entregue. "Não iniciado" não conta. Quando a lacuna depende de
+terceiros (leiaute SPED vigente, credencial de banco, licença de API), escrever isso na observação.
+
+## 6. Regras para trabalhar ao mesmo tempo
+
+| Arquivo compartilhado | Regra |
+|---|---|
+| `seguranca/recursos.py` | cada lane só adiciona um bloco próprio com comentário `# lane X` |
+| `main.py` | só adiciona o router do módulo, em ordem alfabética |
+| `frontend/src/App.tsx` | só adiciona entradas em `MENU` e `ROTAS` no grupo da lane |
+| `atlas/cobertura.py` e `cobertura_cadernos.py` | só edita as linhas dos itens da própria lane |
+| `seed.py` | dados de demonstração em função própria (`demo_lane_x`) chamada no fim de `demo` |
+
+- **Branches:** `lane-a`, `lane-b`, `lane-c`, `lane-d`. Merge na `main` a cada bloco entregue, com a
+  suíte completa verde antes. **Pré-requisito:** a pasta ainda não é um repositório git. Antes de
+  começar, `git init` e um commit inicial do estado atual; sem isso, as duas frentes editando a mesma
+  pasta ao mesmo tempo sobrescrevem o trabalho uma da outra.
+- **Esquema:** tabela nova pelo `create_all`. Coluna nova em tabela existente deve aparecer em
+  `tools/sincronizar_esquema.py` antes do merge.
+- **Dependências:** uma lane que precisa de regra de outra pede a interface, não reimplementa.
+  Compras → títulos a pagar (C→A), folha → financeiro e contábil (B→A), contratos e comissões → títulos
+  (D→A). Se a lane A mudar assinatura de `financeiro.service`, `contabil.service` ou `estoque.service`,
+  avisa antes do merge.
+
+## 7. Ciclo de entrega
+
+A cada bloco (sugestão: um domínio por vez):
+
+1. `pytest` completo verde na branch;
+2. `npm run build` sem erro;
+3. `docker compose up -d --build` e `GET /api/health` respondendo;
+4. `GET /api/atlas/resumo` mostrando o número subindo.
+
+Integração pela lane A: merge das quatro branches, suíte completa, Docker e
+`tools/demo_formalizacao_ijp.py`.
+
+## 8. Briefing para colar no Codex
+
+> Você é responsável pelas lanes B, C e D do repositório `C:\Users\admin\Downloads\totvs-eng-revers`.
+> Leia primeiro `docs/divisao-trabalho.md` (o que é seu, o que não é, critério de pronto e regras de
+> colisão), depois `docs/atlas-erp.md`, `docs/modulos-transversais.md` e `docs/comercial-ijp.md`.
+> Trabalhe uma lane por vez, na ordem B → C → D, cada uma em sua branch. Para cada tela do Atlas e cada
+> item de caderno da sua lane, entregue rota, permissão, tela, teste e a linha atualizada em
+> `atlas/cobertura.py` ou `atlas/cobertura_cadernos.py`. Só escreva nas pastas da sua lane; nos arquivos
+> compartilhados, só adicione blocos marcados com a sua lane. Não altere `core`, `security.py`,
+> `database.py`, `crud.py`, `common.py`, `financeiro`, `fiscal`, `contabil`, `bancario`, `integracoes`,
+> `workflow` nem `atlas` (fora das linhas de cobertura dos seus itens). Se precisar de uma regra desses
+> módulos, use o serviço existente. Ao fim de cada bloco rode `pytest` completo e `npm run build`.
+
+## 9. Tamanho real
+
+São 314 telas e cerca de 360 itens de caderno. Com o critério mínimo acima, isso é trabalho de semanas
+para as duas frentes juntas, não de um turno. Cada entrega vai dizer quantas telas e itens fecharam e
+quantos faltam.

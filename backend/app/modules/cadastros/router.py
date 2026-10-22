@@ -1,0 +1,48 @@
+from fastapi import APIRouter
+from sqlalchemy.orm import Session
+
+from app.common import RegraNegocio
+from app.crud import crud_router
+from app.modules.cadastros import models as m
+from app.modules.cadastros import schemas as s
+from app.modules.seguranca.service import Contexto
+
+router = APIRouter(prefix="/cadastros")
+
+
+def _registrar(model, schema_in, schema_out, prefix, recurso, busca=(), filtros_bool=(), ordem=None,
+               escopo=False, validar=None):
+    router.include_router(crud_router(model=model, schema_in=schema_in, schema_out=schema_out, prefix=prefix,
+                                      tag="Cadastros", recurso=recurso, busca=busca, filtros_bool=filtros_bool,
+                                      ordem=ordem, escopo_coligada=escopo, validar=validar))
+
+
+def _visivel(obj, ctx: Contexto) -> bool:
+    return obj is not None and getattr(obj, "coligada_id", None) in (None, ctx.coligada.id)
+
+
+def _validar_amarracao(db: Session, ctx: Contexto, obj: m.ProdutoFornecedor) -> None:
+    parceiro, produto = db.get(m.Parceiro, obj.parceiro_id), db.get(m.Produto, obj.produto_id)
+    if not _visivel(parceiro, ctx) or not parceiro.eh_fornecedor:
+        raise RegraNegocio("Fornecedor inválido para a coligada")
+    if not _visivel(produto, ctx):
+        raise RegraNegocio("Produto inválido para a coligada")
+
+
+_registrar(m.Parceiro, s.ParceiroIn, s.ParceiroOut, "/parceiros", "CAD_PARCEIROS",
+           ("nome", "nome_fantasia", "cpf_cnpj"), ("eh_cliente", "eh_fornecedor", "ativo"), m.Parceiro.nome, True)
+_registrar(m.GrupoParceiro, s.CodigoDescricaoIn, s.CodigoDescricaoOut, "/grupos-parceiro", "CAD_AUXILIARES",
+           ("codigo", "descricao"))
+_registrar(m.Regiao, s.CodigoDescricaoIn, s.CodigoDescricaoOut, "/regioes", "CAD_AUXILIARES", ("codigo", "descricao"))
+_registrar(m.Produto, s.ProdutoIn, s.ProdutoOut, "/produtos", "CAD_PRODUTOS", ("codigo", "descricao", "gtin"),
+           ("ativo",), m.Produto.descricao, True)
+_registrar(m.GrupoEstoque, s.CodigoDescricaoIn, s.CodigoDescricaoOut, "/grupos-estoque", "CAD_PRODUTOS",
+           ("codigo", "descricao"))
+_registrar(m.ProdutoFornecedor, s.ProdutoFornecedorIn, s.ProdutoFornecedorOut, "/produtos-fornecedor", "CAD_PRODUTOS",
+           ("codigo_fornecedor",), validar=_validar_amarracao)
+_registrar(m.CondicaoPagamento, s.CondicaoPagamentoIn, s.CondicaoPagamentoOut, "/condicoes-pagamento",
+           "CAD_AUXILIARES", ("codigo", "descricao"), ("ativo",), escopo=True)
+_registrar(m.NaturezaFinanceira, s.NaturezaIn, s.NaturezaOut, "/naturezas", "CAD_AUXILIARES", ("codigo", "descricao"),
+           ("ativo",), m.NaturezaFinanceira.codigo, True)
+_registrar(m.Vendedor, s.VendedorIn, s.VendedorOut, "/vendedores", "CAD_AUXILIARES", ("nome",), ("ativo",),
+           m.Vendedor.nome, True)
