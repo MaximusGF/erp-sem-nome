@@ -132,3 +132,29 @@ def test_sem_permissao_nao_ve_o_catalogo(client):
     token = login.json()["access_token"]
     r = client.get("/api/atlas/resumo", headers={"Authorization": f"Bearer {token}"})
     assert r.status_code == 403
+
+
+def test_cobertura_dos_cadernos_alinha_com_os_itens_e_as_lanes(client):
+    from app.modules.atlas import catalogo
+    from app.modules.atlas.cobertura import LANE_POR_DOMINIO
+    from app.modules.atlas.cobertura_cadernos import COBERTURA_CADERNOS
+
+    referencias = catalogo.referencias()
+    for caderno, listas in COBERTURA_CADERNOS.items():
+        for lista, linhas in listas.items():
+            # uma linha por item, na mesma ordem do caderno: lista nova ou item novo exige linha nova
+            assert len(linhas) == len(referencias[caderno][lista]), f"{caderno}.{lista}"
+            for situacao, lane, rota, obs in linhas:
+                assert situacao in ("implementado", "parcial", "nao_iniciado")
+                assert lane in "ABCD" and len(lane) == 1
+                assert situacao == "nao_iniciado" or rota.startswith("/"), f"{caderno}.{lista}: {obs}"
+                assert situacao == "implementado" or obs, f"{caderno}.{lista} sem lacuna escrita"
+    # todo domínio de tela tem dono
+    assert {d["dominio"] for d in catalogo.dominios()} <= set(LANE_POR_DOMINIO)
+
+    d = client.get("/api/atlas/referencias/cobertura").json()
+    assert d["totais"]["total"] == sum(t["total"] for t in d["por_lane"].values())
+    assert d["listas"]["integracoes"]["rotas_financeiras"][0]["chave"] == "integracoes.rotas_financeiras.1"
+    resumo = client.get("/api/atlas/resumo").json()
+    assert resumo["cadernos"]["totais"] == d["totais"]
+    assert sum(t["total"] for t in resumo["telas_por_lane"].values()) == 415

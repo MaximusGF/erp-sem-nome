@@ -250,3 +250,19 @@ SITUACOES = ("implementado", "parcial", "nao_iniciado")
 def situacao(tela_id: str) -> dict:
     s, rota, obs = COBERTURA.get(tela_id, ("nao_iniciado", "", ""))
     return {"situacao": s, "rota": rota, "observacao": obs}
+
+
+# Dono de cada domínio na divisão de trabalho (docs/divisao-trabalho.md). Workflow e Integrações são plataforma.
+LANE_POR_DOMINIO: dict[str, str] = {
+    "Financeiro": "A", "Fiscal brasileiro": "A", "Contabilidade": "A", "Controladoria e orçamento": "A",
+    "Administração corporativa": "A", "Bancário e pagamentos": "A", "Importação migração e saneamento": "A",
+    "Cadastros mestres": "A", "Portal do solicitante": "A", "Workflow BPM e aprovações": "A",
+    "Integrações APIs e eventos": "A",
+    "RH, DP e folha": "B", "Administração técnica": "B", "Segurança e identidades": "B",
+    "LGPD governança e compliance": "B", "Gestão documental e assinaturas": "B",
+    "Produção e MRP": "C", "Estoque e WMS": "C", "Compras e suprimentos": "C", "Qualidade e conformidade": "C",
+    "Manutenção e facilities": "C", "Patrimônio e ativo imobilizado": "C",
+    "Logística e transportes": "D", "Serviços e assistência técnica": "D", "Projetos e obras": "D",
+    "Contratos e jurídico": "D", "BI analytics e inteligência": "D", "Portal do cliente e e-commerce": "D",
+    "Portal de fornecedores": "D", "Comercial, CRM e vendas": "D",
+}

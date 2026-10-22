@@ -62,8 +62,10 @@ cadernos ficam com a lane dona do domínio. Telas parciais ficam com a lane da t
 
 ### Lane A — Claude: dinheiro, imposto, plataforma e integração final
 
-**Telas (78):** Financeiro (10 + 9 parciais), Fiscal (12 + 4), Contabilidade (5 + 3),
-Controladoria (9), Administração corporativa (5 + 3).
+**Telas (90 em aberto):** Financeiro (10 + 9 parciais), Fiscal (12 + 4), Contabilidade (5 + 3),
+Controladoria (9), Administração corporativa (5 + 3), Workflow (1 + 5), Integrações (2 + 6) e as parciais de
+Bancário, Importação e Cadastros mestres. Workflow e Integrações ficam na lane A porque são plataforma usada
+por todas as lanes.
 
 **Cadernos:**
 - Integração bancária inteira: cobrança (boleto a receber), CNAB 400, OFX, Pix cobrança, SFTP/API
@@ -87,8 +89,8 @@ Controladoria (9), Administração corporativa (5 + 3).
 
 ### Lane B — Codex: pessoas, governança e infraestrutura
 
-**Telas (64):** RH/DP e folha (14 + 3), Administração técnica (13 + 1), Segurança e identidades
-(7 + 3), LGPD (10), Gestão documental (9), Integrações (2), Workflow (1).
+**Telas (60 em aberto):** RH/DP e folha (14 + 3), Administração técnica (13 + 1), Segurança e identidades
+(7 + 3), LGPD (10), Gestão documental (9).
 
 **Cadernos:** importações de perfis, ponto, férias e rescisões; conexão RH → Segurança (provisionar e
 revogar acesso na admissão/desligamento); regras de funcionário transferido (histórico de lotação e
@@ -125,21 +127,26 @@ padrão de tela **kanban** (oportunidades e chamados).
 
 ### Resumo
 
-| Lane | Dono | Telas | Itens de caderno (aprox.) |
+Medido pela coluna de situação (`GET /api/atlas/resumo` → `telas_por_lane` e `cadernos.por_lane`):
+
+| Lane | Dono | Telas em aberto (parcial + não iniciada) | Itens de caderno em aberto |
 |---|---|---:|---:|
-| A | Claude | 78 | ~110 |
-| B | Codex | 64 | ~70 |
-| C | Codex | 76 | ~90 |
-| D | Codex | 86 | ~90 |
+| A | Claude | 90 (46 + 44) | 128 (54 + 74) |
+| B | Codex | 60 (7 + 53) | 52 (15 + 37) |
+| C | Codex | 77 (17 + 60) | 66 (23 + 43) |
+| D | Codex | 87 (24 + 63) | 39 (19 + 20) |
 
-Os itens de caderno são aproximados até a coluna de situação existir; ela é a contagem oficial.
+A lane de cada tela vem de `LANE_POR_DOMINIO` em `atlas/cobertura.py`; a de cada item de caderno, da
+própria linha em `atlas/cobertura_cadernos.py`.
 
-## 4. Medição comum
+## 4. Medição comum (entregue)
 
-A lane A entrega primeiro `backend/app/modules/atlas/cobertura_cadernos.py`, no mesmo formato de
-`cobertura.py`: uma linha por item de caderno com situação, rota e o que falta. A página
-`Atlas → Regras e integrações` passa a mostrar essa coluna. Cada lane atualiza **só as linhas dos seus
-itens**.
+`backend/app/modules/atlas/cobertura_cadernos.py` tem uma linha por item de caderno, na ordem do JSON:
+`(situação, lane, rota, o que falta)`. A página `Atlas → Regras e integrações` mostra a situação, a lane e a
+lacuna de cada item, com filtros por situação e lane e o percentual por lane. `GET
+/api/atlas/referencias/cobertura` devolve o mesmo dado. O teste `test_cobertura_dos_cadernos_alinha_...`
+falha se uma lista ganhar item sem linha, se um item parcial não tiver lacuna escrita ou se um domínio
+ficar sem dono. Cada lane atualiza **só as linhas dos seus itens**.
 
 ## 5. Critério de pronto
 

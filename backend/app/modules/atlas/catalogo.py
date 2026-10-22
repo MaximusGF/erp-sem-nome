@@ -7,7 +7,7 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
-from app.modules.atlas import cobertura
+from app.modules.atlas import cobertura, cobertura_cadernos
 
 DADOS = Path(__file__).resolve().parent / "dados"
 # ordem das colunas de vocabulário dentro de cada campo (igual a tools/gerar_catalogo_atlas.py)
@@ -64,6 +64,7 @@ def _resumo_tela(tela: dict) -> dict:
         "calculados": obrig.get("Calculado/automático", 0),
         "entidades": sorted({c["entidade"] for c in campos if c["entidade"] != "Atributo do documento"}),
         **cobertura.situacao(tela["id"]),
+        "lane": cobertura.LANE_POR_DOMINIO.get(tela["dominio"], ""),
     }
 
 
@@ -175,3 +176,36 @@ REFERENCIAS = ("submodulos", "regras", "conexoes", "importacoes", "bancario", "i
 def referencias() -> dict:
     """Os cadernos de referência do briefing: submódulos, matriz de regras, conexões, importações, bancos, APIs e UI."""
     return {nome: _json(nome) for nome in REFERENCIAS}
+
+
+def _totais(linhas: list[dict]) -> dict[str, int]:
+    out = {"total": len(linhas), **{s: 0 for s in cobertura.SITUACOES}}
+    for linha in linhas:
+        out[linha["situacao"]] += 1
+    return out
+
+
+@lru_cache(maxsize=1)
+def cobertura_referencias() -> dict:
+    """Situação de cada item medido dos cadernos, com totais por caderno, por lista e por lane.
+
+    `listas[caderno][lista][i]` corresponde ao item `i` da mesma lista em `referencias()[caderno]`.
+    """
+    listas: dict[str, dict[str, list[dict]]] = {}
+    todas: list[dict] = []
+    for caderno, por_lista in cobertura_cadernos.COBERTURA_CADERNOS.items():
+        for lista, linhas in por_lista.items():
+            itens = [{"chave": f"{caderno}.{lista}.{i}", "situacao": s, "lane": lane, "rota": rota,
+                      "observacao": obs} for i, (s, lane, rota, obs) in enumerate(linhas, start=1)]
+            listas.setdefault(caderno, {})[lista] = itens
+            todas.extend(itens)
+    por_lane: dict[str, list[dict]] = {}
+    for item in todas:
+        por_lane.setdefault(item["lane"], []).append(item)
+    return {
+        "totais": _totais(todas),
+        "por_caderno": {c: _totais([i for ls in por_lista.values() for i in ls]) for c, por_lista in listas.items()},
+        "por_lista": {c: {nome: _totais(ls) for nome, ls in por_lista.items()} for c, por_lista in listas.items()},
+        "por_lane": {lane: _totais(itens) for lane, itens in sorted(por_lane.items())},
+        "listas": listas,
+    }

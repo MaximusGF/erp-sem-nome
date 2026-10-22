@@ -422,34 +422,47 @@ export function AtlasCampos() {
 
 // ---- Atlas: regras, conexões e integrações ---------------------------------------
 
-type Tabela = { titulo: string; nota?: string; colunas: [string, string][]; linhas: any[] }
+type Tabela = { titulo: string; nota?: string; colunas: [string, string][]; linhas: any[]; lista?: string }
+type ItemCobertura = { chave: string; situacao: string; lane: string; rota: string; observacao: string }
+type Totais = { total: number; implementado: number; parcial: number; nao_iniciado: number }
+type CoberturaCadernos = {
+  totais: Totais; por_lane: Record<string, Totais>; por_caderno: Record<string, Totais>
+  listas: Record<string, Record<string, ItemCobertura[]>>
+}
+
+const LANES: Record<string, string> = { A: 'A · Claude', B: 'B · Codex', C: 'C · Codex', D: 'D · Codex' }
 
 /** Monta as tabelas de um caderno de referência para exibição genérica. */
 function tabelas(nome: string, dados: any): Tabela[] {
-  const T = (titulo: string, colunas: [string, string][], linhas: any[], nota?: string): Tabela =>
-    ({ titulo, colunas, linhas: linhas ?? [], nota })
+  const T = (titulo: string, colunas: [string, string][], linhas: any[], nota?: string, lista?: string): Tabela =>
+    ({ titulo, colunas, linhas: linhas ?? [], nota, lista })
   if (nome === 'regras') return [
     T('Matriz de regras (entidade · estado · ação · efeito)',
       [['modulo', 'Módulo'], ['entidade', 'Entidade'], ['estado', 'Estado'], ['acao', 'Ação'],
-        ['condicoes', 'Condições e validações'], ['efeito', 'Efeito / próximo estado']], dados.transicoes, dados.aviso),
-    T('Regras que só aparecem nos subprocessos', [['situacao', 'Situação encontrada'], ['regra', 'Regra a especificar']], dados.situacoes),
+        ['condicoes', 'Condições e validações'], ['efeito', 'Efeito / próximo estado']], dados.transicoes, dados.aviso,
+      'transicoes'),
+    T('Regras que só aparecem nos subprocessos', [['situacao', 'Situação encontrada'], ['regra', 'Regra a especificar']], dados.situacoes,
+      undefined, 'situacoes'),
     T('Matriz de operações por entidade', [['operacao', 'Operação'], ['investigar', 'O que investigar']], dados.operacoes),
-    T('Importação financeira externa: casos', [['condicao', 'Condição'], ['comportamento', 'Comportamento esperado']], dados.casos_importacao_externa),
+    T('Importação financeira externa: casos', [['condicao', 'Condição'], ['comportamento', 'Comportamento esperado']], dados.casos_importacao_externa,
+      undefined, 'casos_importacao_externa'),
     T('Estrutura definitiva de uma regra', [['campo', 'Campo'], ['finalidade', 'Finalidade']], dados.contrato_regra),
     T('Registro de engenharia reversa funcional', [['campo', 'Campo'], ['registrar', 'O que registrar']], dados.registro_engenharia_reversa),
   ]
   if (nome === 'conexoes') return [
     T('Conexões entre setores', [['origem', 'Origem'], ['destino', 'Destino'], ['informacao', 'Informação transmitida'],
-      ['retorno', 'Retorno esperado']], dados.conexoes),
+      ['retorno', 'Retorno esperado']], dados.conexoes, undefined, 'conexoes'),
     T('Da necessidade ao pagamento', [['ordem', '#'], ['ator', 'Ator'], ['acao', 'Ação']], dados.fluxo_necessidade_ao_pagamento),
     T('Camadas da arquitetura', [['camada', '#'], ['nome', 'Camada'], ['conteudo', 'Conteúdo']], dados.camadas),
     T('Ordem de implementação', [['fase', 'Fase'], ['componentes', 'Componentes']], dados.fases_implementacao),
     T('ERPs de referência', [['erp', 'ERP'], ['uso', 'Uso na modelagem'], ['prioridade', 'Prioridade']], dados.referencias_erp),
   ]
   if (nome === 'importacoes') return [
-    T('Catálogo de importações', [['area', 'Área'], ['importar', 'O que importar'], ['formatos', 'Formatos e origens']], dados.catalogo),
-    T('Subprocessos do assistente', [['ordem', '#'], ['etapa', 'Etapa'], ['descricao', 'Descrição']], dados.etapas_assistente),
-    T('Abas da tela de importação', [['aba', 'Aba'], ['funcoes', 'Funções']], dados.abas_tela),
+    T('Catálogo de importações', [['area', 'Área'], ['importar', 'O que importar'], ['formatos', 'Formatos e origens']], dados.catalogo,
+      undefined, 'catalogo'),
+    T('Subprocessos do assistente', [['ordem', '#'], ['etapa', 'Etapa'], ['descricao', 'Descrição']], dados.etapas_assistente,
+      undefined, 'etapas_assistente'),
+    T('Abas da tela de importação', [['aba', 'Aba'], ['funcoes', 'Funções']], dados.abas_tela, undefined, 'abas_tela'),
     T('Importação de usuários: campos', [['grupo', 'Grupo'], ['informacoes', 'Informações']], dados.importacao_usuarios?.campos,
       dados.importacao_usuarios?.protocolos),
     T('Lançamento financeiro: arquivo de exemplo', [['campo', 'Campo'], ['exemplo', 'Exemplo']],
@@ -458,27 +471,34 @@ function tabelas(nome: string, dados: any): Tabela[] {
   ]
   if (nome === 'bancario') return [
     T('Formas de conexão com instituições financeiras', [['modelo', 'Modelo'], ['funcionamento', 'Como funciona'],
-      ['uso', 'Melhor utilização']], dados.modelos_conexao, dados.regra_inegociavel),
+      ['uso', 'Melhor utilização']], dados.modelos_conexao, dados.regra_inegociavel, 'modelos_conexao'),
     T('Estados bancários a diferenciar', [['ordem', '#'], ['estado', 'Estado'], ['significado', 'Significado']], dados.estados),
     T('Fluxo de automação com autorização', [['ordem', '#'], ['passo', 'Passo']], dados.fluxo_automacao, dados.politica_recomendada),
-    T('Submódulos bancários', [['submodulo', 'Submódulo'], ['funcionalidades', 'Funcionalidades']], dados.submodulos),
+    T('Submódulos bancários', [['submodulo', 'Submódulo'], ['funcionalidades', 'Funcionalidades']], dados.submodulos,
+      undefined, 'submodulos'),
+    T('Ações da central de pagamentos', [['acao', 'Ação']],
+      (dados.acoes_central_pagamentos ?? []).map((a: string) => ({ acao: a })), undefined, 'acoes_central_pagamentos'),
   ]
   if (nome === 'integracoes') return [
-    T('Submódulos de integração', [['submodulo', 'Submódulo'], ['funcionalidades', 'Funcionalidades']], dados.submodulos),
-    T('Rotas da API financeira', [['metodo', 'Método'], ['rota', 'Rota'], ['finalidade', 'Finalidade']], dados.rotas_financeiras),
+    T('Submódulos de integração', [['submodulo', 'Submódulo'], ['funcionalidades', 'Funcionalidades']], dados.submodulos,
+      undefined, 'submodulos'),
+    T('Rotas da API financeira', [['metodo', 'Método'], ['rota', 'Rota'], ['finalidade', 'Finalidade']], dados.rotas_financeiras,
+      undefined, 'rotas_financeiras'),
     T('Fluxo de recepção de um lançamento externo', [['ordem', '#'], ['etapa', 'Etapa']], dados.fluxo_recepcao),
-    T('Regras fundamentais', [['regra', 'Regra'], ['detalhe', 'Detalhe']], dados.regras_fundamentais),
+    T('Regras fundamentais', [['regra', 'Regra'], ['detalhe', 'Detalhe']], dados.regras_fundamentais,
+      undefined, 'regras_fundamentais'),
   ]
   if (nome === 'submodulos') return [
     T('Inventário de submódulos, processos e operações',
       [['dominio', 'Domínio'], ['area', 'Área'], ['submodulo', 'Submódulo'], ['processos', 'Processos e operações internas']],
-      dados.itens),
+      dados.itens, undefined, 'itens'),
   ]
   if (nome === 'telas_padrao') return [
     T('Padrão de especificação de tela', [['camada', 'Camada'], ['documentar', 'O que documentar']], dados.padrao_especificacao),
-    T('Tipos de tela a estudar', [['tipo', 'Tipo'], ['uso', 'Uso'], ['recursos', 'Recursos']], dados.tipos_de_tela),
+    T('Tipos de tela a estudar', [['tipo', 'Tipo'], ['uso', 'Uso'], ['recursos', 'Recursos']], dados.tipos_de_tela,
+      undefined, 'tipos_de_tela'),
     T('Abas de um documento financeiro', [['aba', 'Aba'], ['conteudo', 'Conteúdo']], dados.abas_documento_financeiro,
-      dados.acoes_por_estado),
+      dados.acoes_por_estado, 'abas_documento_financeiro'),
     T('Obrigatoriedade na tela de pagamento', [['campo', 'Campo'], ['obrigatoriedade', 'Obrigatoriedade'], ['origem', 'De onde vem']],
       dados.obrigatoriedade_exemplo_pagamento),
     T('Portal do solicitante: abas e campos', [['aba', 'Aba'], ['campos', 'Campos e funcionalidades']], dados.portal_solicitante?.abas),
@@ -502,10 +522,43 @@ const CADERNOS: [string, string][] = [
   ['telas_padrao', 'Padrões de tela'],
 ]
 
+function Progresso({ rotulo, t }: { rotulo: string; t: Totais }) {
+  const pct = t.total ? Math.round((t.implementado + t.parcial / 2) * 100 / t.total) : 0
+  return (
+    <div className="card kpi">
+      <div className="rotulo">{rotulo}</div>
+      <div className="valor">{pct}%</div>
+      <div className="muted" style={{ fontSize: 12 }}>
+        {t.implementado} feitos · {t.parcial} parciais · {t.nao_iniciado} faltam (de {t.total})
+      </div>
+    </div>
+  )
+}
+
+function CelulasCobertura({ item }: { item?: ItemCobertura }) {
+  if (!item) return <><td /><td /><td /></>
+  return (
+    <>
+      <td><Situacao s={item.situacao} /></td>
+      <td>{LANES[item.lane] ?? item.lane}</td>
+      <td style={{ whiteSpace: 'normal' }} className="muted">
+        {item.rota && <code>{item.rota}</code>}{item.rota && item.observacao && ' — '}{item.observacao}
+      </td>
+    </>
+  )
+}
+
 export function AtlasRegras() {
   const [nome, setNome] = useState('regras')
   const [dados, setDados] = useState<any | null>(null)
+  const [cobertura, setCobertura] = useState<CoberturaCadernos | null>(null)
+  const [filtroSituacao, setFiltroSituacao] = useState('')
+  const [filtroLane, setFiltroLane] = useState('')
   const [erro, setErro] = useState('')
+
+  useEffect(() => {
+    api<CoberturaCadernos>('/atlas/referencias/cobertura').then(setCobertura).catch(e => setErro(e.message))
+  }, [])
 
   useEffect(() => {
     setDados(null)
@@ -513,41 +566,87 @@ export function AtlasRegras() {
   }, [nome])
 
   const blocos = useMemo(() => (dados ? tabelas(nome, dados) : []), [nome, dados])
+  const itensDe = (lista?: string) => (lista ? cobertura?.listas[nome]?.[lista] : undefined)
+  const visivel = (item?: ItemCobertura) =>
+    !item || ((!filtroSituacao || item.situacao === filtroSituacao) && (!filtroLane || item.lane === filtroLane))
 
   return (
     <>
       <div className="topo"><h1>Regras, conexões e integrações</h1></div>
       {erro && <div className="erro">{erro}</div>}
+      {cobertura && (
+        <div className="cards">
+          <Progresso rotulo="Todos os cadernos" t={cobertura.totais} />
+          {Object.entries(cobertura.por_lane).map(([lane, t]) => (
+            <Progresso key={lane} rotulo={`Lane ${LANES[lane] ?? lane}`} t={t} />
+          ))}
+        </div>
+      )}
       <div className="chips" style={{ marginBottom: 12 }}>
-        {CADERNOS.map(([k, r]) => (
-          <button key={k} className={`chip${nome === k ? ' on' : ''}`} onClick={() => setNome(k)}>{r}</button>
-        ))}
+        {CADERNOS.map(([k, r]) => {
+          const t = cobertura?.por_caderno[k]
+          return (
+            <button key={k} className={`chip${nome === k ? ' on' : ''}`} onClick={() => setNome(k)}>
+              {r}{t && <span className="muted"> · {t.implementado}/{t.total}</span>}
+            </button>
+          )
+        })}
+      </div>
+      <div className="filtros">
+        <label>Situação
+          <select value={filtroSituacao} onChange={e => setFiltroSituacao(e.target.value)}>
+            <option value="">Todas</option>
+            <option value="implementado">Implementado</option>
+            <option value="parcial">Parcial</option>
+            <option value="nao_iniciado">Não iniciado</option>
+          </select>
+        </label>
+        <label>Lane
+          <select value={filtroLane} onChange={e => setFiltroLane(e.target.value)}>
+            <option value="">Todas</option>
+            {Object.entries(LANES).map(([k, r]) => <option key={k} value={k}>{r}</option>)}
+          </select>
+        </label>
       </div>
       {!dados && <div className="carregando">Carregando…</div>}
-      {blocos.map(b => (
-        <div key={b.titulo} style={{ marginBottom: 20 }}>
-          <h2>{b.titulo} <span className="muted">({b.linhas.length})</span></h2>
-          {b.nota && <div className="aviso">{b.nota}</div>}
-          <div className="tabela">
-            <table>
-              <thead><tr>{b.colunas.map(([, r]) => <th key={r}>{r}</th>)}</tr></thead>
-              <tbody>
-                {b.linhas.map((linha, i) => (
-                  <tr key={i}>
-                    {b.colunas.map(([k]) => (
-                      <td key={k} style={{ whiteSpace: 'normal' }}>{String(linha[k] ?? '—')}</td>
-                    ))}
+      {blocos.map(b => {
+        const itens = itensDe(b.lista)
+        const linhas = b.linhas.map((linha, i) => ({ linha, item: itens?.[i] })).filter(({ item }) => visivel(item))
+        if (itens && linhas.length === 0) return null
+        return (
+          <div key={b.titulo} style={{ marginBottom: 20 }}>
+            <h2>{b.titulo} <span className="muted">({linhas.length})</span></h2>
+            {b.nota && <div className="aviso">{b.nota}</div>}
+            <div className="tabela">
+              <table>
+                <thead>
+                  <tr>
+                    {b.colunas.map(([, r]) => <th key={r}>{r}</th>)}
+                    {itens && <><th>No sistema</th><th>Lane</th><th>Rota / o que falta</th></>}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {linhas.map(({ linha, item }, i) => (
+                    <tr key={item?.chave ?? i}>
+                      {b.colunas.map(([k]) => (
+                        <td key={k} style={{ whiteSpace: 'normal' }}>{String(linha[k] ?? '—')}</td>
+                      ))}
+                      {itens && <CelulasCobertura item={item} />}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
-      ))}
+        )
+      })}
       {dados?.invariantes && (
         <div className="card">
           <strong>Invariantes — condições que nunca podem ser violadas</strong>
-          <ul>{dados.invariantes.map((i: string) => <li key={i}>{i}</li>)}</ul>
+          <ul>{dados.invariantes.map((inv: string, i: number) => {
+            const item = cobertura?.listas.regras?.invariantes?.[i]
+            return <li key={inv}>{inv} {item && <Situacao s={item.situacao} />}</li>
+          })}</ul>
         </div>
       )}
       {dados?.analises_profundas?.map((a: any) => (

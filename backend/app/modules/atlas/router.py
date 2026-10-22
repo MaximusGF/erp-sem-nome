@@ -52,7 +52,22 @@ def resumo(ctx: Contexto = Depends(perm("ATLAS", "consultar")), db: Session = De
     dados["cobertura"] = cobertura
     dados["anotacoes"] = len(anotacoes)
     dados["referencias"] = {nome: _tamanho(bloco) for nome, bloco in catalogo.referencias().items()}
+    cadernos = catalogo.cobertura_referencias()
+    dados["cadernos"] = {"totais": cadernos["totais"], "por_caderno": cadernos["por_caderno"],
+                         "por_lane": cadernos["por_lane"]}
+    dados["telas_por_lane"] = _telas_por_lane(anotacoes)
     return dados
+
+
+def _telas_por_lane(anotacoes: dict[str, dict]) -> dict[str, dict[str, int]]:
+    out: dict[str, dict[str, int]] = {}
+    for t in catalogo.telas():
+        situacao = (anotacoes.get(t["id"]) or {}).get("situacao") or t["situacao"]
+        lane = out.setdefault(t["lane"], {"total": 0, "implementado": 0, "parcial": 0, "nao_iniciado": 0,
+                                          "descartado": 0})
+        lane["total"] += 1
+        lane[situacao] += 1
+    return dict(sorted(out.items()))
 
 
 def _tamanho(bloco: dict) -> dict[str, int]:
@@ -99,6 +114,12 @@ def entidades(ctx: Contexto = Depends(perm("ATLAS", "consultar"))):
 @router.get("/referencias")
 def referencias(ctx: Contexto = Depends(perm("ATLAS", "consultar"))):
     return catalogo.referencias()
+
+
+@router.get("/referencias/cobertura")
+def referencias_cobertura(ctx: Contexto = Depends(perm("ATLAS", "consultar"))):
+    """O que de cada caderno já existe no sistema: situação, lane dona, rota e lacuna por item."""
+    return catalogo.cobertura_referencias()
 
 
 @router.get("/referencias/{nome}")
