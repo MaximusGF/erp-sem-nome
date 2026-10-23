@@ -35,6 +35,7 @@ import * as Cml from './pages/comercial'
 import * as Fg from './pages/financeiro_gestao'
 import * as Cob from './pages/cobranca'
 import * as FisG from './pages/fiscal_gestao'
+import * as CtG from './pages/contabil_gestao'
 import ConciliacaoBancaria from './pages/conciliacao'
 
 // [rota, nome, recurso]
@@ -87,7 +88,10 @@ const MENU: [string, Item[]][] = [
   ['Cobrança', [['/cobranca/boletos', 'Boletos', 'COB_BOLETOS'], ['/cobranca/pix', 'Recebimento Pix', 'COB_PIX'],
     ['/cobranca/cartoes', 'Cartões e adquirentes', 'COB_CARTOES'],
     ['/cobranca/convenios', 'Convênios de cobrança', 'COB_CONVENIOS']]],
-  ['Contábil', [['/contabil/lancamentos', 'Lançamentos', 'CTB_LANCAMENTOS'], ['/contabil/balancete', 'Balancete', 'CTB_RELATORIOS'],
+  ['Contábil', [['/contabil/painel', 'Painel contábil', 'CTB_RELATORIOS'], ['/contabil/lancamentos', 'Lançamentos', 'CTB_LANCAMENTOS'],
+    ['/contabil/lotes', 'Lotes de contabilização', 'CTB_LANCAMENTOS'], ['/contabil/competencia', 'Provisões e competência', 'CTB_LANCAMENTOS'],
+    ['/contabil/conciliacao', 'Conciliação contábil', 'CTB_RELATORIOS'], ['/contabil/fechamento', 'Fechamento contábil', 'CTB_PERIODOS'],
+    ['/contabil/demonstracoes', 'DFC, DMPL, Diário e ECD', 'CTB_RELATORIOS'], ['/contabil/consolidacao', 'Consolidação', 'CTB_RELATORIOS'], ['/contabil/balancete', 'Balancete', 'CTB_RELATORIOS'],
     ['/contabil/razao', 'Razão', 'CTB_RELATORIOS'], ['/contabil/dre', 'DRE', 'CTB_RELATORIOS'],
     ['/contabil/balanco', 'Balanço patrimonial', 'CTB_RELATORIOS'], ['/contabil/orcamento', 'Orçado x realizado', 'CTB_ORCAMENTO'],
     ['/contabil/periodos', 'Períodos e apuração', 'CTB_PERIODOS'], ['/contabil/plano', 'Plano de contas', 'CTB_PLANO'],
@@ -212,6 +216,9 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/contabil/periodos', <Ct.Periodos />], ['/contabil/plano', <C.PlanoContas />],
   ['/contabil/centros-custo', <C.CentrosCusto />], ['/contabil/historicos', <C.Historicos />],
   ['/contabil/eventos', <C.EventosContabeis />], ['/contabil/parametros', <Ct.Parametros />],
+  ['/contabil/painel', <CtG.PainelContabil />], ['/contabil/lotes', <CtG.Lotes />], ['/contabil/competencia', <CtG.Competencia />],
+  ['/contabil/conciliacao', <CtG.ConciliacaoContabil />], ['/contabil/fechamento', <CtG.FechamentoContabil />],
+  ['/contabil/demonstracoes', <CtG.Demonstracoes />], ['/contabil/consolidacao', <CtG.Consolidacao />],
   ['/patrimonio/bens', <Bens />], ['/patrimonio/depreciacao', <Depreciacao />], ['/patrimonio/grupos', <C.GruposPatrimoniais />],
   ['/folha/funcionarios', <C.Funcionarios />], ['/folha/lancamentos', <F.Lancamentos />], ['/folha/calculo', <F.Calculo />],
   ['/folha/ferias', <F.FeriasPage />], ['/folha/rescisoes', <F.Rescisoes />], ['/folha/cargos', <C.Cargos />],

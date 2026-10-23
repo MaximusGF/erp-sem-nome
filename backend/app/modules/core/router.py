@@ -50,6 +50,22 @@ def _validar_filial(db: Session, ctx: Contexto, filial: Filial) -> None:
         raise RegraNegocio("CNPJ da filial deve ter a mesma raiz (8 primeiros caracteres) da coligada")
 
 
+@router.post("/coligadas/{id}/filiais", response_model=FilialOut, status_code=201,
+             dependencies=[Depends(require_admin)])
+def criar_filial_na_coligada(id: int, dados: FilialIn, db: Session = Depends(get_db)):
+    """Cadastra filial em qualquer coligada — inclusive a primeira, quando ainda não há filial para dar contexto."""
+    coligada = db.get(Coligada, id)
+    if coligada is None:
+        raise HTTPException(404, "Coligada não encontrada")
+    filial = Filial(**{**dados.model_dump(), "coligada_id": id})
+    if filial.cnpj[:8] != coligada.cnpj[:8]:
+        raise RegraNegocio("CNPJ da filial deve ter a mesma raiz (8 primeiros caracteres) da coligada")
+    db.add(filial)
+    db.commit()
+    db.refresh(filial)
+    return filial
+
+
 router.include_router(crud_router(
     model=Filial, schema_in=FilialIn, schema_out=FilialOut, prefix="/filiais", tag="Core", recurso="CFG_FILIAIS",
     busca=("razao_social", "nome_fantasia", "cnpj", "codigo"), filtros_bool=("ativa",), ordem=Filial.codigo,

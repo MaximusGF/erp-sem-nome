@@ -1,16 +1,20 @@
 from datetime import date
+from decimal import Decimal
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.common import RegraNegocio
 from app.crud import crud_router
 from app.database import get_db
-from app.modules.contabil import service
+from app.modules.contabil import ecd, gestao, service
 from app.modules.contabil.models import (
-    CentroCusto, EventoContabil, HistoricoPadrao, Lancamento, OrcamentoContabil, ParametroContabil, Partida,
-    PeriodoContabil, PlanoConta,
+    CentroCusto, CompetenciaLancada, EliminacaoConsolidacao, EventoContabil, HistoricoPadrao, Lancamento,
+    LoteContabil, OrcamentoContabil, ParametroContabil, Partida, PeriodoContabil, PlanoConta, ProgramacaoCompetencia,
+    ReaberturaPeriodo,
 )
 from app.modules.contabil.schemas import (
     ApuracaoIn, CentroCustoIn, CentroCustoOut, EventoIn, EventoOut, HistoricoIn, HistoricoOut, LancamentoIn,
@@ -232,3 +236,301 @@ def balanco(data: date, ctx: Contexto = Depends(REL), db: Session = Depends(get_
 @router.get("/orcado-realizado")
 def orcado_realizado(ano: int, ctx: Contexto = Depends(ORC), db: Session = Depends(get_db)):
     return service.orcado_realizado(db, ctx.coligada.id, ano)
+
+
+# ---- gestão contábil: lotes, competência, conciliação, reabertura, demonstrações, ECD -------------
+
+class PartidaLoteIn(BaseModel):
+    conta_id: int
+    tipo: Literal["D", "C"]
+    valor: Decimal = Field(gt=0)
+    centro_custo_id: int | None = None
+    historico: str | None = Field(default=None, max_length=250)
+
+
+class ItemLoteIn(BaseModel):
+    data: date
+    historico: str = Field(min_length=3, max_length=250)
+    filial_id: int | None = None
+    partidas: list[PartidaLoteIn] = Field(min_length=2)
+
+
+class LoteIn(BaseModel):
+    descricao: str = Field(min_length=3, max_length=120)
+    itens: list[ItemLoteIn] = Field(min_length=1, max_length=5000)
+
+
+class ProgramacaoIn(BaseModel):
+    tipo: Literal["PROVISAO", "APROPRIACAO"]
+    descricao: str = Field(min_length=3, max_length=120)
+    conta_debito_id: int
+    conta_credito_id: int
+    centro_custo_id: int | None = None
+    filial_id: int | None = None
+    valor_total: Decimal = Field(gt=0)
+    parcelas: int = Field(ge=1, le=360)
+    competencia_inicial: str = Field(pattern=r"^\d{4}-\d{2}$")
+    ativa: bool = True
+
+
+class CompetenciaIn(BaseModel):
+    competencia: str = Field(pattern=r"^\d{4}-\d{2}$")
+
+
+class JustificativaIn(BaseModel):
+    conta_id: int
+    data_base: date
+    justificativa: str = Field(min_length=10, max_length=500)
+
+
+class ReaberturaIn(BaseModel):
+    ano: int
+    mes: int = Field(ge=1, le=12)
+    motivo: str = Field(min_length=10, max_length=500)
+
+
+class FechamentoIn(BaseModel):
+    ano: int
+    mes: int = Field(ge=1, le=12)
+    forcar: bool = False
+    motivo: str | None = Field(default=None, max_length=500)
+
+
+class ConsolidacaoIn(BaseModel):
+    coligadas: list[int] = Field(min_length=2)
+    data_base: date
+    grupo: str = Field(default="PADRAO", max_length=30)
+
+
+class EliminacaoIn(BaseModel):
+    grupo: str = Field(default="PADRAO", max_length=30)
+    data_base: date
+    codigo_conta: str = Field(min_length=1, max_length=30)
+    valor: Decimal
+    historico: str = Field(min_length=5, max_length=200)
+
+
+class SignatarioIn(BaseModel):
+    nome: str = Field(min_length=3, max_length=100)
+    cpf: str = Field(pattern=r"^\d{11}$")
+    crc: str | None = None
+    uf_crc: str | None = Field(default=None, max_length=2)
+    email: str | None = None
+    telefone: str | None = None
+    qualificacao: str | None = None
+    codigo: str | None = Field(default=None, max_length=3)
+
+
+class EcdIn(BaseModel):
+    ano: int = Field(ge=2000, le=2100)
+    cod_ver: str = Field(default="9.00", max_length=5)
+    nire: str = Field(default="", max_length=11)
+    municipio: str = Field(default="", max_length=60)
+    plano_referencial: str = Field(default="1", max_length=2)
+    numero_livro: int = Field(default=1, ge=1)
+    contador: SignatarioIn
+    responsavel: SignatarioIn
+
+
+def _lote(db: Session, id: int, ctx: Contexto) -> LoteContabil:
+    lote = db.get(LoteContabil, id)
+    if lote is None or lote.coligada_id != ctx.coligada.id:
+        raise HTTPException(404, "Lote não encontrado")
+    return lote
+
+
+def _lote_out(lote: LoteContabil) -> dict:
+    import json
+    return {"id": lote.id, "numero": lote.numero, "descricao": lote.descricao, "estado": lote.estado,
+            "origem": lote.origem, "criado_por": lote.criado_por, "conferido_por": lote.conferido_por,
+            "efetivado_em": lote.efetivado_em, "quantidade": len(lote.itens),
+            "total": float(sum((Decimal(str(p["valor"])) for i in lote.itens for p in json.loads(i.partidas)
+                                if p["tipo"] == "D"), Decimal(0))),
+            "itens": [{"id": i.id, "data": i.data, "historico": i.historico, "partidas": json.loads(i.partidas),
+                       "lancamento_id": i.lancamento_id} for i in lote.itens]}
+
+
+@router.get("/lotes")
+def listar_lotes(estado: str | None = None, ctx: Contexto = Depends(perm("CTB_LANCAMENTOS", "consultar")),
+                 db: Session = Depends(get_db)):
+    st = select(LoteContabil).where(LoteContabil.coligada_id == ctx.coligada.id)
+    if estado:
+        st = st.where(LoteContabil.estado == estado)
+    return [_lote_out(l) for l in db.scalars(st.order_by(LoteContabil.numero.desc()).limit(200))]
+
+
+@router.post("/lotes", status_code=201)
+def criar_lote(dados: LoteIn, ctx: Contexto = Depends(perm("CTB_LANCAMENTOS", "incluir")),
+               db: Session = Depends(get_db)):
+    lote = gestao.criar_lote(db, ctx.coligada.id, dados.descricao,
+                             [i.model_dump(mode="json") | {"data": i.data} for i in dados.itens], ctx.usuario.id)
+    db.commit()
+    return _lote_out(lote)
+
+
+@router.post("/lotes/{id}/conferir")
+def conferir_lote(id: int, ctx: Contexto = Depends(perm("CTB_LANCAMENTOS", "incluir")), db: Session = Depends(get_db)):
+    r = gestao.conferir_lote(db, _lote(db, id, ctx), ctx.usuario.id)
+    db.commit()
+    return r
+
+
+@router.post("/lotes/{id}/efetivar")
+def efetivar_lote(id: int, ctx: Contexto = Depends(perm("CTB_LANCAMENTOS", "incluir")), db: Session = Depends(get_db)):
+    lote = gestao.efetivar_lote(db, _lote(db, id, ctx), ctx.usuario.id)
+    db.commit()
+    return _lote_out(lote)
+
+
+@router.post("/lotes/{id}/cancelar")
+def cancelar_lote(id: int, ctx: Contexto = Depends(perm("CTB_LANCAMENTOS", "incluir")), db: Session = Depends(get_db)):
+    lote = gestao.cancelar_lote(_lote(db, id, ctx))
+    db.commit()
+    return _lote_out(lote)
+
+
+@router.post("/lotes/{id}/estornar")
+def estornar_lote(id: int, data: date | None = None, ctx: Contexto = Depends(perm("CTB_LANCAMENTOS", "estornar")),
+                  db: Session = Depends(get_db)):
+    lote = gestao.estornar_lote(db, _lote(db, id, ctx), data or date.today())
+    db.commit()
+    return _lote_out(lote)
+
+
+@router.get("/competencia")
+def listar_programacoes(ctx: Contexto = Depends(perm("CTB_LANCAMENTOS", "consultar")), db: Session = Depends(get_db)):
+    progs = db.scalars(select(ProgramacaoCompetencia).where(ProgramacaoCompetencia.coligada_id == ctx.coligada.id)
+                       .order_by(ProgramacaoCompetencia.id)).all()
+    saida = []
+    for p in progs:
+        lancadas = db.scalars(select(CompetenciaLancada).where(CompetenciaLancada.programacao_id == p.id)
+                              .order_by(CompetenciaLancada.parcela)).all()
+        saida.append({"id": p.id, "tipo": p.tipo, "descricao": p.descricao, "conta_debito_id": p.conta_debito_id,
+                      "conta_credito_id": p.conta_credito_id, "valor_total": float(p.valor_total), "parcelas": p.parcelas,
+                      "competencia_inicial": p.competencia_inicial, "ativa": p.ativa,
+                      "lancadas": len(lancadas), "valor_lancado": float(sum((l.valor for l in lancadas), Decimal(0)))})
+    return saida
+
+
+@router.post("/competencia", status_code=201)
+def criar_programacao(dados: ProgramacaoIn, ctx: Contexto = Depends(perm("CTB_LANCAMENTOS", "incluir")),
+                      db: Session = Depends(get_db)):
+    for conta_id in (dados.conta_debito_id, dados.conta_credito_id):
+        conta = _conta(db, conta_id, ctx)
+        if conta.tipo != "ANALITICA":
+            raise RegraNegocio(f"Conta {conta.codigo} é sintética")
+    p = ProgramacaoCompetencia(**dados.model_dump(), coligada_id=ctx.coligada.id)
+    db.add(p)
+    db.commit()
+    return {"id": p.id}
+
+
+@router.post("/competencia/gerar")
+def gerar_competencia(dados: CompetenciaIn, ctx: Contexto = Depends(perm("CTB_LANCAMENTOS", "incluir")),
+                      db: Session = Depends(get_db)):
+    feitos = gestao.gerar_competencia(db, ctx.coligada.id, dados.competencia)
+    db.commit()
+    return {"competencia": dados.competencia, "lancamentos": len(feitos),
+            "valor": float(sum((f.valor for f in feitos), Decimal(0)))}
+
+
+@router.get("/conciliacao")
+def conciliacao(data_base: date, ctx: Contexto = Depends(perm("CTB_RELATORIOS", "consultar")),
+                db: Session = Depends(get_db)):
+    return gestao.conciliacao(db, ctx.coligada.id, data_base)
+
+
+@router.post("/conciliacao/justificar")
+def justificar(dados: JustificativaIn, ctx: Contexto = Depends(perm("CTB_PERIODOS", "alterar")),
+               db: Session = Depends(get_db)):
+    r = gestao.justificar(db, ctx.coligada.id, dados.conta_id, dados.data_base, dados.justificativa, ctx.usuario.id)
+    db.commit()
+    return {"conta_id": r.conta_id, "situacao": r.situacao, "diferenca": float(r.diferenca)}
+
+
+@router.post("/periodos/reabrir")
+def reabrir_periodo(dados: ReaberturaIn, ctx: Contexto = Depends(perm("CTB_PERIODOS", "alterar")),
+                    db: Session = Depends(get_db)):
+    r = gestao.reabrir(db, ctx.coligada.id, dados.ano, dados.mes, dados.motivo, ctx.usuario.id)
+    db.commit()
+    return {"id": r.id, "reaberto_em": r.reaberto_em}
+
+
+@router.get("/periodos/reaberturas")
+def listar_reaberturas(ctx: Contexto = Depends(perm("CTB_PERIODOS", "consultar")), db: Session = Depends(get_db)):
+    return [{"id": r.id, "competencia": f"{r.mes:02d}/{r.ano}", "motivo": r.motivo, "usuario_id": r.usuario_id,
+             "reaberto_em": r.reaberto_em, "refechado_em": r.refechado_em,
+             "lancamentos": [int(i) for i in (r.lancamentos or "").split(",") if i]}
+            for r in db.scalars(select(ReaberturaPeriodo).where(ReaberturaPeriodo.coligada_id == ctx.coligada.id)
+                                .order_by(ReaberturaPeriodo.id.desc()))]
+
+
+@router.get("/fechamento")
+def checklist_fechamento(ano: int, mes: int = Query(ge=1, le=12),
+                         ctx: Contexto = Depends(perm("CTB_PERIODOS", "consultar")), db: Session = Depends(get_db)):
+    return gestao.checklist_fechamento(db, ctx.coligada.id, ano, mes)
+
+
+@router.post("/fechamento")
+def fechar_assistido(dados: FechamentoIn, ctx: Contexto = Depends(perm("CTB_PERIODOS", "alterar")),
+                     db: Session = Depends(get_db)):
+    r = gestao.fechar_assistido(db, ctx.coligada.id, dados.ano, dados.mes, dados.forcar, dados.motivo)
+    db.commit()
+    return r
+
+
+@router.get("/dfc")
+def dfc(de: date, ate: date, ctx: Contexto = Depends(perm("CTB_RELATORIOS", "consultar")), db: Session = Depends(get_db)):
+    return gestao.dfc(db, ctx.coligada.id, de, ate)
+
+
+@router.get("/dmpl")
+def dmpl(de: date, ate: date, ctx: Contexto = Depends(perm("CTB_RELATORIOS", "consultar")),
+         db: Session = Depends(get_db)):
+    return gestao.dmpl(db, ctx.coligada.id, de, ate)
+
+
+@router.get("/diario")
+def diario(de: date, ate: date, ctx: Contexto = Depends(perm("CTB_RELATORIOS", "consultar")),
+           db: Session = Depends(get_db)):
+    return ecd.diario(db, ctx.coligada.id, de, ate)
+
+
+@router.post("/ecd")
+def gerar_ecd(dados: EcdIn, conferir: bool = False, ctx: Contexto = Depends(perm("CTB_RELATORIOS", "consultar")),
+              db: Session = Depends(get_db)):
+    from fastapi import Response
+    from app.modules.fiscal import sped
+    conteudo = ecd.gerar(db, ctx.coligada.id, dados.ano, cod_ver=dados.cod_ver, nire=dados.nire,
+                         municipio=dados.municipio, plano_referencial=dados.plano_referencial,
+                         contador=dados.contador.model_dump(), responsavel=dados.responsavel.model_dump(),
+                         numero_livro=dados.numero_livro)
+    if conferir:
+        return sped.conferir(conteudo)
+    return Response(conteudo.encode("latin-1", "replace"), media_type="text/plain; charset=latin-1",
+                    headers={"Content-Disposition": f'attachment; filename="ECD-{ctx.coligada.cnpj}-{dados.ano}.txt"'})
+
+
+@router.post("/consolidacao")
+def consolidar(dados: ConsolidacaoIn, ctx: Contexto = Depends(perm("CTB_RELATORIOS", "consultar")),
+               db: Session = Depends(get_db)):
+    from app.modules.seguranca.service import coligadas_permitidas
+    permitidas = {c.id for c in coligadas_permitidas(db, ctx.usuario)}
+    if not set(dados.coligadas) <= permitidas:
+        raise HTTPException(403, "Sem acesso a todas as coligadas informadas")
+    return gestao.consolidar(db, dados.coligadas, dados.data_base, dados.grupo)
+
+
+@router.post("/consolidacao/eliminacoes", status_code=201)
+def criar_eliminacao(dados: EliminacaoIn, ctx: Contexto = Depends(perm("CTB_PERIODOS", "alterar")),
+                     db: Session = Depends(get_db)):
+    e = EliminacaoConsolidacao(**dados.model_dump(), usuario_id=ctx.usuario.id)
+    db.add(e)
+    db.commit()
+    return {"id": e.id}
+
+
+@router.get("/painel")
+def painel_contabil(ano: int, mes: int = Query(ge=1, le=12), ctx: Contexto = Depends(perm("CTB_RELATORIOS", "consultar")),
+                    db: Session = Depends(get_db)):
+    return gestao.painel(db, ctx.coligada.id, ano, mes)
