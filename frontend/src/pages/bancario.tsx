@@ -743,6 +743,13 @@ function DetalheOrdem({ ordem, fechar, aoMudar }: { ordem: Ordem; fechar: () => 
         </>
       )}
 
+      {['LIQUIDADA', 'LIQUIDADA_PARCIAL', 'CONCILIADA'].includes(atual.estado) && (
+        <div className="botoes">
+          <button onClick={() => baixar(`/bancario/ordens/${atual.id}/comprovante`).catch(() => undefined)}>
+            Baixar comprovante (PDF)</button>
+        </div>
+      )}
+
       {['REJEITADA', 'DEVOLVIDA'].includes(atual.estado) && (
         <div className="botoes">
           <button className="primario"

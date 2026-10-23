@@ -353,6 +353,10 @@ def _titulo_provisionado(db: Session, titulo: Titulo) -> bool:
     if titulo.origem == "ACORDO":
         originais = db.scalars(select(Titulo).where(Titulo.acordo_id == titulo.origem_id))
         return any(_titulo_provisionado(db, o) for o in originais)
+    if titulo.origem == "CARTAO":
+        # recebível da adquirente herda a provisão do título do cliente que ele substituiu
+        b = db.scalar(select(Baixa).where(Baixa.tipo == "CARTAO", Baixa.movimento_id == titulo.origem_id))
+        return b is not None and _titulo_provisionado(db, b.titulo)
     return bool(titulo.origem_id) and contabil.possui_lancamento(db, titulo.origem, titulo.origem_id)
 
 
@@ -481,7 +485,8 @@ def estornar_baixa(db: Session, baixa: Baixa, data: date, motivo: str) -> Baixa:
         raise RegraNegocio({"COMPENSACAO": "Compensação de devolução é estornada cancelando a devolução",
                             "ACORDO": "Baixa por acordo é estornada cancelando o acordo",
                             "ADIANTAMENTO": "Estorne pela compensação de adiantamento",
-                            "ENCONTRO": "Estorne pelo encontro de contas (as duas pontas juntas)"}
+                            "ENCONTRO": "Estorne pelo encontro de contas (as duas pontas juntas)",
+                            "CARTAO": "Estorne cancelando a venda no cartão"}
                            .get(baixa.tipo, "Baixa inválida"))
     titulo = baixa.titulo
     if titulo.status == CANCELADO:
@@ -563,6 +568,36 @@ def estornar_encontro_de_contas(db: Session, baixas: list[Baixa], origem_id: int
         _somar_baixa(b.titulo, b, -1)
     contabil.estornar_origem(db, "ENCONTRO", origem_id, data)
     db.flush()
+
+
+def baixar_por_substituicao(db: Session, titulo: Titulo, valor: Decimal, data: date, tipo: str, historico: str,
+                            origem_id: int, usuario_id: int | None = None) -> Baixa:
+    """Baixa sem caixa: o título é substituído por outro recebível (venda no cartão vira crédito na adquirente).
+
+    Não gera extrato nem contábil (cliente → cliente). Estorna-se pela origem, com `estornar_baixa_sem_caixa`.
+    """
+    if titulo.status not in PENDENTES or titulo.adiantamento:
+        raise RegraNegocio("Título não está pendente")
+    valor = q(valor)
+    if valor <= 0 or valor > titulo.saldo:
+        raise RegraNegocio(f"Valor deve estar entre 0 e o saldo do título ({titulo.saldo})")
+    _validar_data_baixa(db, titulo, data, coligada_de(db, titulo.filial_id))
+    b = Baixa(titulo=titulo, tipo=tipo, forma_pagamento="CARTAO" if tipo == "CARTAO" else "COMPENSACAO", data=data,
+              data_contabilizacao=data, valor=valor, valor_movimento=ZERO, movimento_id=origem_id,
+              usuario_id=usuario_id, historico=historico[:200])
+    db.add(b)
+    _somar_baixa(titulo, b, 1)
+    db.flush()
+    return b
+
+
+def estornar_baixa_sem_caixa(db: Session, baixa: Baixa, data: date, motivo: str) -> Baixa:
+    if baixa.estornada:
+        raise RegraNegocio("Baixa já estornada")
+    baixa.estornada, baixa.data_estorno, baixa.motivo_estorno = True, data, motivo[:200]
+    _somar_baixa(baixa.titulo, baixa, -1)
+    db.flush()
+    return baixa
 
 
 # ---- Adiantamentos ---------------------------------------------------------------

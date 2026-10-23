@@ -204,3 +204,45 @@ class RetornoBancario(Timestamped, Base):
     valor_liquidado: Mapped[Decimal] = mapped_column(Numeric(15, 2), default=0)
     valor_rejeitado: Mapped[Decimal] = mapped_column(Numeric(15, 2), default=0)
     usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+
+
+# ---- extrato importado e conciliação lado a lado (ERP-0110, ERP-0128) ---------------------------
+
+L_PENDENTE, L_CONCILIADA, L_IGNORADA = "PENDENTE", "CONCILIADA", "IGNORADA"
+
+
+class ExtratoImportado(Timestamped, Base):
+    """Arquivo de extrato (OFX) recebido do banco para uma conta do ERP."""
+    __tablename__ = "ban_extratos"
+
+    conta_bancaria_id: Mapped[int] = mapped_column(ForeignKey("contas_bancarias.id"), index=True)
+    nome_arquivo: Mapped[str] = mapped_column(String(120))
+    hash_arquivo: Mapped[str] = mapped_column(String(64), unique=True)
+    formato: Mapped[str] = mapped_column(String(8), default="OFX")
+    inicio: Mapped[date | None]
+    fim: Mapped[date | None]
+    saldo_banco: Mapped[Decimal | None] = mapped_column(Numeric(15, 2))
+    data_saldo: Mapped[date | None]
+    transacoes: Mapped[int] = mapped_column(default=0)
+    duplicadas: Mapped[int] = mapped_column(default=0)
+    usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+
+
+class LinhaExtrato(Timestamped, Base):
+    """Uma transação do banco. Fica pendente até casar com movimentos do ERP (um ou vários)."""
+    __tablename__ = "ban_extrato_linhas"
+    __table_args__ = (UniqueConstraint("conta_bancaria_id", "fitid", name="uq_linha_extrato_fitid"),)
+
+    extrato_id: Mapped[int] = mapped_column(ForeignKey("ban_extratos.id"), index=True)
+    conta_bancaria_id: Mapped[int] = mapped_column(ForeignKey("contas_bancarias.id"), index=True)
+    fitid: Mapped[str] = mapped_column(String(80))
+    data: Mapped[date]
+    valor: Mapped[Decimal] = mapped_column(Numeric(15, 2))  # com sinal: + crédito, - débito
+    tipo: Mapped[str] = mapped_column(String(20), default="")
+    documento: Mapped[str | None] = mapped_column(String(40))
+    descricao: Mapped[str] = mapped_column(String(200))
+    estado: Mapped[str] = mapped_column(String(10), default=L_PENDENTE, index=True)
+    movimentos: Mapped[str | None] = mapped_column(String(255))  # ids dos movimentos conciliados
+    conciliado_por: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    conciliado_em: Mapped[datetime | None] = mapped_column(DateTime)
+    observacao: Mapped[str | None] = mapped_column(String(255))

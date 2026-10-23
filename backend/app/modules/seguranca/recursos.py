@@ -97,6 +97,11 @@ RECURSOS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "FIN_EMPRESTIMOS": ("FINANCEIRO", "Empréstimos e financiamentos", ("consultar", "incluir", "cancelar")),
     "FIN_PRESTACAO": ("FINANCEIRO", "Prestação de contas de adiantamentos", ("consultar", "incluir", "aprovar")),
     "FIN_APROVACOES": ("FINANCEIRO", "Aprovação de estornos, acordos e baixas em lote", ("consultar", "aprovar")),
+    "COB_CONVENIOS": ("FINANCEIRO", "Convênios de cobrança", CRUD),
+    "COB_BOLETOS": ("FINANCEIRO", "Boletos, remessas e retornos de cobrança",
+                    ("consultar", "incluir", "cancelar", "transmitir", "importar")),
+    "COB_PIX": ("FINANCEIRO", "Cobrança Pix", ("consultar", "incluir", "cancelar", "baixar")),
+    "COB_CARTOES": ("FINANCEIRO", "Cartões e adquirentes", ("consultar", "incluir", "alterar", "cancelar", "baixar")),
 
     "CTB_PLANO": ("CONTABIL", "Plano de contas, centros de custo e históricos", CRUD),
     "CTB_LANCAMENTOS": ("CONTABIL", "Lançamentos contábeis", ("consultar", "incluir", "estornar")),

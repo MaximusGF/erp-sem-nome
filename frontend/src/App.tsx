@@ -31,6 +31,8 @@ import * as Ban from './pages/bancario'
 import Portal from './pages/portal'
 import * as Cml from './pages/comercial'
 import * as Fg from './pages/financeiro_gestao'
+import * as Cob from './pages/cobranca'
+import ConciliacaoBancaria from './pages/conciliacao'
 
 // [rota, nome, recurso]
 type Item = [string, string, string]
@@ -74,7 +76,11 @@ const MENU: [string, Item[]][] = [
     ['/financeiro/parametros', 'Parâmetros', 'FIN_PARAMETROS']]],
   ['Bancário', [['/bancario/pagamentos', 'Fábrica de pagamentos', 'BAN_PAGAMENTOS'],
     ['/bancario/retornos', 'Retornos e conciliação', 'BAN_PAGAMENTOS'],
-    ['/bancario/convenios', 'Convênios e favorecidos', 'BAN_CONVENIOS']]],
+    ['/bancario/convenios', 'Convênios e favorecidos', 'BAN_CONVENIOS'],
+    ['/bancario/conciliacao', 'Conciliação bancária (OFX)', 'FIN_EXTRATO']]],
+  ['Cobrança', [['/cobranca/boletos', 'Boletos', 'COB_BOLETOS'], ['/cobranca/pix', 'Recebimento Pix', 'COB_PIX'],
+    ['/cobranca/cartoes', 'Cartões e adquirentes', 'COB_CARTOES'],
+    ['/cobranca/convenios', 'Convênios de cobrança', 'COB_CONVENIOS']]],
   ['Contábil', [['/contabil/lancamentos', 'Lançamentos', 'CTB_LANCAMENTOS'], ['/contabil/balancete', 'Balancete', 'CTB_RELATORIOS'],
     ['/contabil/razao', 'Razão', 'CTB_RELATORIOS'], ['/contabil/dre', 'DRE', 'CTB_RELATORIOS'],
     ['/contabil/balanco', 'Balanço patrimonial', 'CTB_RELATORIOS'], ['/contabil/orcamento', 'Orçado x realizado', 'CTB_ORCAMENTO'],
@@ -204,7 +210,9 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/integracoes/sistemas', <Int.Sistemas />], ['/integracoes/monitor', <Int.Monitor />],
   ['/importacao', <Importacao />],
   ['/bancario/convenios', <Ban.Convenios />], ['/bancario/pagamentos', <Ban.Pagamentos />],
-  ['/bancario/retornos', <Ban.Retornos />],
+  ['/bancario/retornos', <Ban.Retornos />], ['/bancario/conciliacao', <ConciliacaoBancaria />],
+  ['/cobranca/boletos', <Cob.Boletos />], ['/cobranca/pix', <Cob.PixCobranca />], ['/cobranca/cartoes', <Cob.Cartoes />],
+  ['/cobranca/convenios', <Cob.ConveniosCobranca />],
   ['/atlas/telas', <At.AtlasTelas />], ['/atlas/campos', <At.AtlasCampos />],
   ['/atlas/regras', <At.AtlasRegras />],
   ['/seguranca/usuarios', <Seg.Usuarios />], ['/seguranca/perfis', <Seg.Perfis />], ['/seguranca/politica', <Seg.Politica />],

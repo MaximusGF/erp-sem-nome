@@ -296,6 +296,8 @@ def test_liquidacao_manual_exige_evidencia_e_baixa_uma_vez(client):
     remessa = client.post(f"/api/bancario/lotes/{lote['id']}/remessa").json()
     client.post(f"/api/bancario/remessas/{remessa['id']}/transmitir")
     ordem = client.get(f"/api/bancario/ordens?lote_id={lote['id']}").json()[0]
+    # ordem só enviada ainda não tem comprovante
+    assert client.get(f"/api/bancario/ordens/{ordem['id']}/comprovante").status_code == 422
 
     r = client.post(f"/api/bancario/ordens/{ordem['id']}/liquidar",
                     json={"data_liquidacao": str(HOJE), "valor": 600, "evidencia": ""})
@@ -304,6 +306,8 @@ def test_liquidacao_manual_exige_evidencia_e_baixa_uma_vez(client):
     liquidada = client.post(f"/api/bancario/ordens/{ordem['id']}/liquidar", json={
         "data_liquidacao": str(HOJE), "valor": 600, "evidencia": "Comprovante 998877 do internet banking"}).json()
     assert liquidada["estado"] == "LIQUIDADA" and liquidada["baixa_id"]
+    pdf = client.get(f"/api/bancario/ordens/{ordem['id']}/comprovante")
+    assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF")
     r = client.post(f"/api/bancario/ordens/{ordem['id']}/liquidar", json={
         "data_liquidacao": str(HOJE), "valor": 600, "evidencia": "tentando de novo"})
     assert r.status_code == 422 and "já liquidada" in r.json()["detail"]

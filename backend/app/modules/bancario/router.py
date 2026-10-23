@@ -8,9 +8,10 @@ from sqlalchemy.orm import Session
 
 from app.common import Money, OrmModel, RegraNegocio
 from app.database import get_db
-from app.modules.bancario import service
+from app.modules.bancario import comprovante, conciliacao, service
 from app.modules.bancario.models import (
-    ConvenioBancario, Favorecido, LotePagamento, OrdemBancaria, RemessaBancaria, RetornoBancario,
+    ConvenioBancario, ExtratoImportado, Favorecido, LinhaExtrato, LotePagamento, OrdemBancaria, RemessaBancaria,
+    RetornoBancario,
 )
 from app.modules.seguranca.service import Contexto, perm
 
@@ -425,6 +426,14 @@ def obter_ordem(id: int, ctx: Contexto = Depends(perm(PAG, "consultar")), db: Se
     return _ordem_out(_ordem(db, id, ctx), eventos=True)
 
 
+@router.get("/ordens/{id}/comprovante")
+def comprovante_ordem(id: int, ctx: Contexto = Depends(perm(PAG, "consultar")), db: Session = Depends(get_db)):
+    """PDF do comprovante; só para ordem com liquidação confirmada pelo banco."""
+    conteudo, nome = comprovante.gerar(db, _ordem(db, id, ctx))
+    return Response(conteudo, media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="{nome}"'})
+
+
 @router.post("/ordens/{id}/liquidar")
 def liquidar(id: int, dados: LiquidacaoIn, ctx: Contexto = Depends(perm(PAG, "aprovar")),
              db: Session = Depends(get_db)):
@@ -479,3 +488,133 @@ def conciliar(conta_id: int, de: date, ate: date, ctx: Contexto = Depends(perm(P
 @router.get("/monitor")
 def monitor(ctx: Contexto = Depends(perm(PAG, "consultar")), db: Session = Depends(get_db)):
     return service.monitor(db, ctx.coligada.id)
+
+
+# ---- extrato OFX e conciliação lado a lado ------------------------------------------
+
+EXT = "FIN_EXTRATO"
+
+
+class ExtratoOut(OrmModel):
+    id: int
+    conta_bancaria_id: int
+    nome_arquivo: str
+    inicio: date | None
+    fim: date | None
+    saldo_banco: Money | None
+    data_saldo: date | None
+    transacoes: int
+    duplicadas: int
+
+
+class ConciliarLinhaIn(BaseModel):
+    movimento_ids: list[int] = Field(min_length=1, max_length=200)
+
+
+class LancarLinhaIn(BaseModel):
+    historico: str | None = Field(default=None, max_length=200)
+    natureza_id: int | None = None
+    conta_contabil_id: int | None = None
+
+
+class MotivoLinhaIn(BaseModel):
+    motivo: str = Field(min_length=3, max_length=255)
+
+
+class PeriodoContaIn(BaseModel):
+    conta_id: int
+    de: date
+    ate: date
+
+
+def _conta_ext(db: Session, conta_id: int, ctx: Contexto):
+    from app.modules.financeiro.models import ContaBancaria
+    c = db.get(ContaBancaria, conta_id)
+    if c is None or c.coligada_id != ctx.coligada.id:
+        raise HTTPException(404, "Conta não encontrada nesta coligada")
+    return c
+
+
+def _linha(db: Session, id: int, ctx: Contexto) -> LinhaExtrato:
+    linha = db.get(LinhaExtrato, id)
+    if linha is None:
+        raise HTTPException(404, "Linha do extrato não encontrada")
+    _conta_ext(db, linha.conta_bancaria_id, ctx)
+    return linha
+
+
+@router.post("/extratos/ofx", response_model=ExtratoOut, status_code=201)
+async def importar_extrato(conta_id: int = Form(...), arquivo: UploadFile = File(...),
+                           ctx: Contexto = Depends(perm(EXT, "conciliar")), db: Session = Depends(get_db)):
+    bruto = await arquivo.read()
+    if len(bruto) > 10 * 1024 * 1024:
+        raise HTTPException(413, "Arquivo maior que 10 MB")
+    try:
+        conteudo = bruto.decode("utf-8")
+    except UnicodeDecodeError:
+        conteudo = bruto.decode("latin-1")
+    ext = conciliacao.importar_ofx(db, _conta_ext(db, conta_id, ctx), arquivo.filename or "extrato.ofx", conteudo,
+                                   ctx.usuario.id)
+    db.commit()
+    return ext
+
+
+@router.get("/extratos", response_model=list[ExtratoOut])
+def listar_extratos(conta_id: int | None = None, ctx: Contexto = Depends(perm(EXT)), db: Session = Depends(get_db)):
+    from app.modules.financeiro.models import ContaBancaria
+    contas = [c.id for c in db.scalars(select(ContaBancaria).where(ContaBancaria.coligada_id == ctx.coligada.id))]
+    st = select(ExtratoImportado).where(ExtratoImportado.conta_bancaria_id.in_(contas or [0]))
+    if conta_id:
+        st = st.where(ExtratoImportado.conta_bancaria_id == conta_id)
+    return db.scalars(st.order_by(ExtratoImportado.id.desc())).all()
+
+
+@router.get("/conciliacao")
+def painel_conciliacao(conta_id: int, de: date, ate: date, ctx: Contexto = Depends(perm(EXT)),
+                       db: Session = Depends(get_db)):
+    if ate < de:
+        raise RegraNegocio("Data final anterior à inicial")
+    return conciliacao.painel(db, _conta_ext(db, conta_id, ctx), de, ate)
+
+
+@router.post("/conciliacao/sugeridos")
+def conciliar_sugeridos(dados: PeriodoContaIn, ctx: Contexto = Depends(perm(EXT, "conciliar")),
+                        db: Session = Depends(get_db)):
+    feitos = conciliacao.conciliar_sugeridos(db, _conta_ext(db, dados.conta_id, ctx), dados.de, dados.ate,
+                                             ctx.usuario.id)
+    db.commit()
+    return {"conciliadas": feitos}
+
+
+@router.post("/conciliacao/linhas/{id}/conciliar")
+def conciliar_linha(id: int, dados: ConciliarLinhaIn, ctx: Contexto = Depends(perm(EXT, "conciliar")),
+                    db: Session = Depends(get_db)):
+    linha = conciliacao.conciliar(db, _linha(db, id, ctx), dados.movimento_ids, ctx.usuario.id)
+    db.commit()
+    return {"id": linha.id, "estado": linha.estado, "movimentos": linha.movimentos}
+
+
+@router.post("/conciliacao/linhas/{id}/lancar")
+def lancar_linha(id: int, dados: LancarLinhaIn, ctx: Contexto = Depends(perm(EXT, "incluir")),
+                 db: Session = Depends(get_db)):
+    ctx.exigir(EXT, "conciliar")
+    linha = conciliacao.lancar_e_conciliar(db, _linha(db, id, ctx), ctx.coligada.id, dados.historico,
+                                           dados.natureza_id, dados.conta_contabil_id, ctx.usuario.id)
+    db.commit()
+    return {"id": linha.id, "estado": linha.estado, "movimentos": linha.movimentos}
+
+
+@router.post("/conciliacao/linhas/{id}/desconciliar")
+def desconciliar_linha(id: int, dados: MotivoLinhaIn, ctx: Contexto = Depends(perm(EXT, "conciliar")),
+                       db: Session = Depends(get_db)):
+    linha = conciliacao.desconciliar(db, _linha(db, id, ctx), dados.motivo)
+    db.commit()
+    return {"id": linha.id, "estado": linha.estado}
+
+
+@router.post("/conciliacao/linhas/{id}/ignorar")
+def ignorar_linha(id: int, dados: MotivoLinhaIn, ctx: Contexto = Depends(perm(EXT, "conciliar")),
+                  db: Session = Depends(get_db)):
+    linha = conciliacao.ignorar(_linha(db, id, ctx), dados.motivo)
+    db.commit()
+    return {"id": linha.id, "estado": linha.estado}

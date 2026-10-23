@@ -155,3 +155,14 @@ textarea.sql { resize: vertical; }
 .agenda { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
 .agenda .card table { width: 100%; }
 .agenda-dia { display: flex; justify-content: space-between; margin-bottom: 8px; font-variant-numeric: tabular-nums; }
+
+/* label que se comporta como botão (upload de arquivo) */
+label.botao { display: inline-flex; align-items: center; padding: 6px 12px; border: 1px solid var(--border, #d0d5dd);
+  border-radius: 6px; background: #fff; cursor: pointer; font-size: 14px; }
+label.botao:hover { background: #f5f6f8; }
+
+/* conciliação lado a lado */
+.lado-a-lado { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 900px) { .lado-a-lado { grid-template-columns: 1fr; } }
+.lado-a-lado tr.selecionado td { background: #e7efff; }
+.lado-a-lado tr.sugerido td { background: #fff7e6; }
