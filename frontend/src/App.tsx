@@ -25,6 +25,8 @@ import Certificados from './pages/Certificados'
 import * as Seg from './pages/seguranca'
 import * as At from './pages/atlas'
 import * as Wkf from './pages/workflow'
+import * as WkfEd from './pages/workflow_editor'
+import Notificacoes from './components/Notificacoes'
 import * as Int from './pages/integracoes'
 import Importacao from './pages/importacao'
 import * as Ban from './pages/bancario'
@@ -98,7 +100,9 @@ const MENU: [string, Item[]][] = [
   ['Portal', [['/portal', 'Minhas solicitações', 'POR_SOLICITACOES']]],
   ['Aprovações', [['/workflow/tarefas', 'Central de tarefas', 'WKF_TAREFAS'],
     ['/workflow/processos', 'Processos e alçadas', 'WKF_PROCESSOS'],
-    ['/workflow/delegacoes', 'Delegações', 'WKF_DELEGACOES']]],
+    ['/workflow/delegacoes', 'Delegações', 'WKF_DELEGACOES'],
+    ['/workflow/fluxos', 'Editor de fluxos', 'WKF_PROCESSOS'], ['/workflow/formularios', 'Formulários', 'WKF_PROCESSOS'],
+    ['/workflow/excecoes', 'Exceções autorizadas', 'WKF_PROCESSOS'], ['/workflow/rotinas', 'Rotinas agendadas', 'WKF_PROCESSOS']]],
   ['Integrações', [['/integracoes/sistemas', 'Sistemas e credenciais', 'INT_SISTEMAS'],
     ['/integracoes/monitor', 'Monitor de integrações', 'INT_MONITOR'],
     ['/integracoes/catalogo', 'Catálogo de APIs', 'INT_SISTEMAS'], ['/integracoes/mapeamentos', 'Mapeamentos', 'INT_SISTEMAS'],
@@ -140,6 +144,7 @@ function Layout({ children }: { children: React.ReactNode }) {
           <option value="">Todas as filiais</option>
           {me.filiais.map(f => <option key={f.id} value={f.id}>{f.codigo} - {f.nome}</option>)}
         </select>
+        <Notificacoes />
         <NavLink to="/" end>Início</NavLink>
         {visiveis.map(([grupo, itens]) => (
           <div key={grupo}>
@@ -209,6 +214,8 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/portal', <Portal />],
   ['/workflow/tarefas', <Wkf.Tarefas />], ['/workflow/processos', <Wkf.Processos />],
   ['/workflow/delegacoes', <Wkf.Delegacoes />],
+  ['/workflow/fluxos', <WkfEd.EditorFluxos />], ['/workflow/formularios', <WkfEd.DesignerFormularios />],
+  ['/workflow/excecoes', <WkfEd.Excecoes />], ['/workflow/rotinas', <WkfEd.Rotinas />],
   ['/integracoes/sistemas', <Int.Sistemas />], ['/integracoes/monitor', <Int.Monitor />],
   ['/integracoes/catalogo', <Int.CatalogoApis />], ['/integracoes/mapeamentos', <Int.Mapeamentos />],
   ['/integracoes/webhooks', <Int.Webhooks />],

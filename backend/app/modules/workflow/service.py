@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.common import RegraNegocio, ZERO
 from app.modules.core.models import Usuario
 from app.modules.seguranca.models import Perfil, UsuarioAcesso
+from app.modules.workflow import notificacoes
 from app.modules.workflow.models import (
     AGUARDANDO, APROVADA, CANCELADA, DEVOLVIDA, EM_APROVACAO, ESCALONADA, PENDENTE, REJEITADA, SEM_ALCADA,
     T_APROVADA, T_CANCELADA, T_DEVOLVIDA, T_REJEITADA, DelegacaoAprovacao, EventoWorkflow, ExcecaoWorkflow,
@@ -96,6 +97,8 @@ def abrir(db: Session, *, codigo_processo: str, coligada_id: int, filial_id: int
     _evento(db, inst, "ABRIR", None, EM_APROVACAO, solicitante_id,
             f"{len(niveis)} nível(is) de alçada; valor {valor}")
     db.flush()
+    primeira = next(t for t in inst.tarefas if t.estado == PENDENTE)
+    notificacoes.avisar_tarefa(db, primeira, coligada_id, inst.descricao)
     return inst
 
 
@@ -203,6 +206,14 @@ def decidir(db: Session, tarefa: TarefaWorkflow, decisao: str, usuario: Usuario,
 
     _evento(db, inst, decisao, anterior, inst.estado, usuario.id, tarefa.comentario, tarefa.id)
     db.flush()
+    if inst.estado == EM_APROVACAO:
+        notificacoes.avisar_tarefa(db, proxima, inst.coligada_id, inst.descricao)
+    elif inst.solicitante_id != usuario.id:
+        palavra = {APROVADA: "aprovado", REJEITADA: "rejeitado", DEVOLVIDA: "devolvido"}.get(inst.estado, inst.estado)
+        notificacoes.notificar(db, inst.solicitante_id, "DECISAO", f"Documento {palavra}: {inst.descricao}"[:150],
+                               f"{usuario.nome} decidiu a etapa {tarefa.sequencia}."
+                               + (f" Motivo: {tarefa.comentario}" if tarefa.comentario else ""),
+                               "/workflow/tarefas")
     return inst
 
 
@@ -262,6 +273,8 @@ def escalonar_vencidas(db: Session, coligada_id: int, usuario_id: int | None = N
                 f"Etapa {tarefa.sequencia} vencida em {tarefa.prazo:%d/%m/%Y %H:%M}", tarefa.id)
         resultado.append({"instancia_id": inst.id, "tarefa_id": tarefa.id, "resultado": "ESCALONADA",
                           "nova_tarefa_id": proxima.id})
+        db.flush()
+        notificacoes.avisar_tarefa(db, proxima, coligada_id, inst.descricao, "Escalonada por prazo vencido.")
     db.flush()
     return resultado
 

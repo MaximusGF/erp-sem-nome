@@ -1,0 +1,99 @@
+"""Agendador interno de rotinas (ERP-0352 e operação da plataforma).
+
+Roda dentro do processo da API, a cada AGENDADOR_INTERVALO segundos, e registra cada rodada em
+`wkf_execucoes_rotina`. Cada rotina abre a própria sessão e confirma sozinha: uma falha não derruba as outras.
+Com mais de uma réplica do backend, ligue o agendador em apenas uma (AGENDADOR_ATIVO=false nas demais).
+"""
+import asyncio
+import logging
+from collections.abc import Callable
+from datetime import datetime
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.config import settings
+from app.database import SessionLocal
+
+log = logging.getLogger(__name__)
+
+
+def _escalonar_workflow(db: Session) -> str:
+    from app.modules.core.models import Coligada
+    from app.modules.workflow import service as wkf
+    total = 0
+    for coligada_id in db.scalars(select(Coligada.id)):
+        total += sum(1 for r in wkf.escalonar_vencidas(db, coligada_id) if r["resultado"] == "ESCALONADA")
+    return f"{total} etapa(s) escalonada(s)"
+
+
+def _avisar_atrasos(db: Session) -> str:
+    from app.modules.workflow import notificacoes
+    from app.modules.workflow.models import EM_APROVACAO, PENDENTE, InstanciaWorkflow, TarefaWorkflow
+    agora = datetime.now()
+    enviados = 0
+    for tarefa, inst in db.execute(select(TarefaWorkflow, InstanciaWorkflow).join(
+            InstanciaWorkflow, InstanciaWorkflow.id == TarefaWorkflow.instancia_id).where(
+            InstanciaWorkflow.estado == EM_APROVACAO, TarefaWorkflow.estado == PENDENTE,
+            TarefaWorkflow.prazo.is_not(None), TarefaWorkflow.prazo < agora)):
+        for uid in notificacoes.destinatarios_da_tarefa(db, tarefa, inst.coligada_id):
+            if notificacoes.notificar(db, uid, "PRAZO", f"Prazo vencido: {inst.descricao}"[:150],
+                                      f"A etapa {tarefa.sequencia} venceu em {tarefa.prazo:%d/%m/%Y %H:%M}.",
+                                      "/workflow/tarefas", f"atraso:{tarefa.id}"):
+                enviados += 1
+    return f"{enviados} aviso(s) de prazo"
+
+
+def _entregar_outbox(db: Session) -> str:
+    from app.modules.integracoes import service as integracoes
+    r = integracoes.entregar_pendentes(db, 100)
+    return f"outbox: {r}"
+
+
+def _expirar_pix(db: Session) -> str:
+    from app.modules.cobranca.models import ATIVA, CobrancaPix
+    expiradas = 0
+    for cob in db.scalars(select(CobrancaPix).where(CobrancaPix.estado == ATIVA,
+                                                    CobrancaPix.expira_em < datetime.now())):
+        cob.estado = "EXPIRADA"
+        expiradas += 1
+    return f"{expiradas} cobrança(s) Pix expirada(s)"
+
+
+ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
+    "escalonar_workflow": ("Escalonar etapas de aprovação vencidas", _escalonar_workflow),
+    "avisar_atrasos": ("Avisar aprovadores de prazos vencidos", _avisar_atrasos),
+    "entregar_outbox": ("Entregar eventos e webhooks pendentes", _entregar_outbox),
+    "expirar_pix": ("Expirar cobranças Pix vencidas", _expirar_pix),
+}
+
+
+def executar(nome: str, origem: str = "AGENDA") -> dict:
+    """Roda uma rotina em sessão própria e registra o resultado (sucesso ou erro)."""
+    from app.modules.workflow.models import ExecucaoRotina
+    if nome not in ROTINAS:
+        raise KeyError(nome)
+    with SessionLocal() as db:
+        execucao = ExecucaoRotina(rotina=nome, inicio=datetime.now(), origem=origem)
+        db.add(execucao)
+        db.commit()
+        try:
+            resultado = ROTINAS[nome][1](db)
+            db.commit()
+            execucao = db.get(ExecucaoRotina, execucao.id)
+            execucao.sucesso, execucao.resultado = True, resultado
+        except Exception as exc:  # noqa: BLE001 — a rodada registra qualquer falha e segue para a próxima rotina
+            db.rollback()
+            execucao = db.get(ExecucaoRotina, execucao.id)
+            execucao.sucesso, execucao.resultado = False, f"{type(exc).__name__}: {exc}"[:2000]
+            log.exception("Rotina %s falhou", nome)
+        execucao.fim = datetime.now()
+        db.commit()
+        return {"id": execucao.id, "rotina": nome, "sucesso": execucao.sucesso, "resultado": execucao.resultado}
+
+
+async def laco() -> None:
+    while True:
+        await asyncio.sleep(settings.agendador_intervalo)
+        for nome in ROTINAS:
+            await asyncio.to_thread(executar, nome)

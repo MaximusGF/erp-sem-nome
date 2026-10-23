@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, FastAPI, Request
@@ -5,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
 
-from app import seed
+from app import agendador, seed
 from app.auditoria import AuditoriaMiddleware, instalar_log_alteracoes
 from app.common import RegraNegocio
 from app.config import settings
@@ -43,7 +44,10 @@ async def lifespan(_: FastAPI):
     Base.metadata.create_all(engine)
     with SessionLocal() as db:
         seed.executar(db)
+    tarefa = asyncio.create_task(agendador.laco()) if settings.agendador_ativo else None
     yield
+    if tarefa:
+        tarefa.cancel()
 
 
 docs = settings.habilitar_docs

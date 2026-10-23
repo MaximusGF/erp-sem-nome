@@ -555,7 +555,7 @@ COBERTURA_CADERNOS: dict[str, dict[str, list[tuple[str, str, str, str]]]] = {
             (P, "C", "/compras/requisicoes", "cotações por requisição; falta comparador"),
             (I, "D", "/", ""),
             (N, "B", "", "organizador de anexos"),
-            (N, "A", "", "editor visual de fluxos"),
+            (I, "A", "/workflow/fluxos", ""),
         ],
         "abas_documento_financeiro": [
             (I, "A", "/financeiro/receber", ""),

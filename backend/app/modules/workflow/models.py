@@ -157,3 +157,125 @@ class ExcecaoWorkflow(Timestamped, Base):
     evidencia: Mapped[str | None] = mapped_column(String(255))
     usada_em: Mapped[datetime | None] = mapped_column(DateTime)
     revogada: Mapped[bool] = mapped_column(default=False)
+
+
+# ---- máquina de estados configurável (ERP-0343, editor visual de fluxos) --------------------------
+
+INICIAL, INTERMEDIARIO, FINAL = "INICIAL", "INTERMEDIARIO", "FINAL"
+
+
+class EstadoFluxo(Base):
+    """Estado de um fluxo desenhado no editor. A posição (x, y) é só do desenho."""
+    __tablename__ = "wkf_estados"
+    __table_args__ = (UniqueConstraint("processo_id", "codigo", name="uq_estado_fluxo"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    processo_id: Mapped[int] = mapped_column(ForeignKey("wkf_processos.id", ondelete="CASCADE"), index=True)
+    codigo: Mapped[str] = mapped_column(String(30))
+    nome: Mapped[str] = mapped_column(String(80))
+    tipo: Mapped[str] = mapped_column(String(14), default=INTERMEDIARIO)
+    responsavel_perfil_id: Mapped[int | None] = mapped_column(ForeignKey("perfis.id"))
+    sla_horas: Mapped[int | None]
+    x: Mapped[int] = mapped_column(default=40)
+    y: Mapped[int] = mapped_column(default=40)
+
+
+class TransicaoFluxo(Base):
+    """Ação que leva de um estado a outro, com condição sobre os dados do documento e quem pode executá-la."""
+    __tablename__ = "wkf_transicoes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    processo_id: Mapped[int] = mapped_column(ForeignKey("wkf_processos.id", ondelete="CASCADE"), index=True)
+    origem: Mapped[str] = mapped_column(String(30))
+    destino: Mapped[str] = mapped_column(String(30))
+    acao: Mapped[str] = mapped_column(String(40))
+    condicao: Mapped[str | None] = mapped_column(String(255))  # ex.: "valor > 10000 e urgente == sim"
+    perfil_id: Mapped[int | None] = mapped_column(ForeignKey("perfis.id"))
+    exige_motivo: Mapped[bool] = mapped_column(default=False)
+    formulario_id: Mapped[int | None] = mapped_column(ForeignKey("wkf_formularios.id"))
+
+
+class DocumentoFluxo(Timestamped, Base):
+    """Um documento governado por um fluxo desenhado: onde ele está e de onde veio."""
+    __tablename__ = "wkf_documentos_fluxo"
+    __table_args__ = (UniqueConstraint("documento_tipo", "documento_id", "processo_id", name="uq_documento_fluxo"),)
+
+    processo_id: Mapped[int] = mapped_column(ForeignKey("wkf_processos.id"), index=True)
+    coligada_id: Mapped[int] = mapped_column(ForeignKey("coligadas.id"), index=True)
+    documento_tipo: Mapped[str] = mapped_column(String(40), index=True)
+    documento_id: Mapped[int] = mapped_column(index=True)
+    estado: Mapped[str] = mapped_column(String(30))
+    contexto: Mapped[str] = mapped_column(Text, default="{}")  # dados usados nas condições
+    prazo: Mapped[datetime | None] = mapped_column(DateTime)
+    encerrado: Mapped[bool] = mapped_column(default=False)
+
+
+class PassoFluxo(Base):
+    __tablename__ = "wkf_passos_fluxo"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    documento_fluxo_id: Mapped[int] = mapped_column(ForeignKey("wkf_documentos_fluxo.id", ondelete="CASCADE"),
+                                                    index=True)
+    data: Mapped[datetime] = mapped_column(DateTime)
+    origem: Mapped[str | None] = mapped_column(String(30))
+    destino: Mapped[str] = mapped_column(String(30))
+    acao: Mapped[str] = mapped_column(String(40))
+    usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    motivo: Mapped[str | None] = mapped_column(Text)
+    resposta_formulario_id: Mapped[int | None] = mapped_column(ForeignKey("wkf_respostas_formulario.id"))
+
+
+# ---- designer de formulários (ERP-0344) -------------------------------------------------------
+
+class FormularioDinamico(Timestamped, Base):
+    """Formulário montado no designer: campos, tipos, obrigatoriedade e listas. Versão nova a cada publicação."""
+    __tablename__ = "wkf_formularios"
+    __table_args__ = (UniqueConstraint("codigo", "versao", name="uq_formulario_versao"),)
+
+    codigo: Mapped[str] = mapped_column(String(30), index=True)
+    versao: Mapped[int] = mapped_column(default=1)
+    nome: Mapped[str] = mapped_column(String(120))
+    descricao: Mapped[str | None] = mapped_column(String(255))
+    campos: Mapped[str] = mapped_column(Text)  # JSON: [{nome, rotulo, tipo, obrigatorio, opcoes, minimo, maximo}]
+    ativo: Mapped[bool] = mapped_column(default=True)
+
+
+class RespostaFormulario(Timestamped, Base):
+    __tablename__ = "wkf_respostas_formulario"
+
+    formulario_id: Mapped[int] = mapped_column(ForeignKey("wkf_formularios.id"), index=True)
+    documento_tipo: Mapped[str | None] = mapped_column(String(40))
+    documento_id: Mapped[int | None]
+    dados: Mapped[str] = mapped_column(Text)
+    usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+
+
+# ---- notificações e agendador (ERP-0349, ERP-0352) ------------------------------------------------
+
+class Notificacao(Base):
+    """Aviso ao usuário (tarefa pendente, prazo vencido, documento decidido). E-mail é opcional."""
+    __tablename__ = "wkf_notificacoes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"), index=True)
+    tipo: Mapped[str] = mapped_column(String(30))
+    titulo: Mapped[str] = mapped_column(String(150))
+    mensagem: Mapped[str] = mapped_column(String(500))
+    link: Mapped[str | None] = mapped_column(String(200))
+    criada_em: Mapped[datetime] = mapped_column(DateTime, index=True)
+    lida_em: Mapped[datetime | None] = mapped_column(DateTime)
+    email_enviado: Mapped[bool] = mapped_column(default=False)
+    chave: Mapped[str | None] = mapped_column(String(80), index=True)  # evita repetir o mesmo aviso
+
+
+class ExecucaoRotina(Base):
+    """Cada rodada de uma rotina agendada (escalonamento, outbox, expiração), com o resultado."""
+    __tablename__ = "wkf_execucoes_rotina"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    rotina: Mapped[str] = mapped_column(String(40), index=True)
+    inicio: Mapped[datetime] = mapped_column(DateTime, index=True)
+    fim: Mapped[datetime | None] = mapped_column(DateTime)
+    sucesso: Mapped[bool] = mapped_column(default=False)
+    origem: Mapped[str] = mapped_column(String(10), default="AGENDA")  # AGENDA | MANUAL
+    resultado: Mapped[str | None] = mapped_column(Text)

@@ -1,16 +1,22 @@
+import json
 from datetime import date, datetime
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.common import RegraNegocio
 from app.database import get_db
+from app.modules.core.models import Usuario
 from app.modules.seguranca.service import Contexto, perm
-from app.modules.workflow import service
+from app.modules.workflow import fluxos, formularios, notificacoes, service
 from app.modules.workflow.models import (
-    DelegacaoAprovacao, ExcecaoWorkflow, InstanciaWorkflow, NivelAlcada, ProcessoWorkflow, TarefaWorkflow,
+    DelegacaoAprovacao, DocumentoFluxo, ExcecaoWorkflow, ExecucaoRotina, FormularioDinamico, InstanciaWorkflow,
+    NivelAlcada, Notificacao, ProcessoWorkflow, RespostaFormulario, TarefaWorkflow,
 )
+from app.security import get_current_user
 from app.modules.workflow.schemas import (
     DecisaoIn, DelegacaoIn, DelegacaoOut, ExcecaoIn, ExcecaoOut, InstanciaOut, ProcessoIn, ProcessoOut, SimulacaoIn,
 )
@@ -237,3 +243,266 @@ def painel(ctx: Contexto = Depends(perm(TAR, "consultar")), db: Session = Depend
         "instancias_por_estado": por_estado,
         "agora": datetime.now(),
     }
+
+
+# ---- Fluxo desenhado: estados e transições (ERP-0343, editor visual) --------------------------
+
+class EstadoIn(BaseModel):
+    codigo: str = Field(min_length=1, max_length=30, pattern=r"^[A-Z0-9_]+$")
+    nome: str = Field(min_length=1, max_length=80)
+    tipo: Literal["INICIAL", "INTERMEDIARIO", "FINAL"] = "INTERMEDIARIO"
+    responsavel_perfil_id: int | None = None
+    sla_horas: int | None = Field(default=None, ge=1, le=24 * 90)
+    x: int = Field(default=40, ge=0, le=4000)
+    y: int = Field(default=40, ge=0, le=4000)
+
+
+class TransicaoIn(BaseModel):
+    origem: str = Field(min_length=1, max_length=30)
+    destino: str = Field(min_length=1, max_length=30)
+    acao: str = Field(min_length=1, max_length=40)
+    condicao: str | None = Field(default=None, max_length=255)
+    perfil_id: int | None = None
+    exige_motivo: bool = False
+    formulario_id: int | None = None
+
+
+class DesenhoIn(BaseModel):
+    estados: list[EstadoIn] = Field(min_length=2, max_length=60)
+    transicoes: list[TransicaoIn] = Field(min_length=1, max_length=200)
+
+
+class IniciarFluxoIn(BaseModel):
+    processo_codigo: str
+    documento_tipo: str = Field(min_length=1, max_length=40)
+    documento_id: int
+    contexto: dict = {}
+
+
+class TransicionarIn(BaseModel):
+    acao: str = Field(min_length=1, max_length=40)
+    motivo: str | None = Field(default=None, max_length=2000)
+    contexto: dict | None = None
+    resposta_formulario_id: int | None = None
+
+
+def _processo(db: Session, id: int) -> ProcessoWorkflow:
+    p = db.get(ProcessoWorkflow, id)
+    if p is None:
+        raise HTTPException(404, "Processo não encontrado")
+    return p
+
+
+@router.get("/processos/{id}/fluxo")
+def obter_fluxo(id: int, ctx: Contexto = Depends(perm(PROC, "consultar")), db: Session = Depends(get_db)):
+    return fluxos.desenho(db, _processo(db, id))
+
+
+@router.post("/processos/{id}/fluxo/validar")
+def validar_fluxo(id: int, dados: DesenhoIn, ctx: Contexto = Depends(perm(PROC, "consultar")),
+                  db: Session = Depends(get_db)):
+    _processo(db, id)
+    problemas = fluxos.validar_desenho([e.model_dump() for e in dados.estados],
+                                       [t.model_dump() for t in dados.transicoes])
+    return {"valido": not problemas, "problemas": problemas}
+
+
+@router.put("/processos/{id}/fluxo")
+def salvar_fluxo(id: int, dados: DesenhoIn, ctx: Contexto = Depends(perm(PROC, "alterar")),
+                 db: Session = Depends(get_db)):
+    d = fluxos.salvar_desenho(db, _processo(db, id), [e.model_dump() for e in dados.estados],
+                              [t.model_dump() for t in dados.transicoes])
+    db.commit()
+    return d
+
+
+def _doc_fluxo(db: Session, id: int, ctx: Contexto) -> DocumentoFluxo:
+    d = db.get(DocumentoFluxo, id)
+    if d is None or d.coligada_id != ctx.coligada.id:
+        raise HTTPException(404, "Documento não encontrado no fluxo")
+    return d
+
+
+def _doc_out(db: Session, d: DocumentoFluxo, ctx: Contexto) -> dict:
+    return {"id": d.id, "processo_id": d.processo_id, "documento_tipo": d.documento_tipo,
+            "documento_id": d.documento_id, "estado": d.estado, "prazo": d.prazo, "encerrado": d.encerrado,
+            "contexto": json.loads(d.contexto or "{}"),
+            "acoes": fluxos.acoes_disponiveis(db, d, ctx.usuario), "historico": fluxos.historico(db, d)}
+
+
+@router.post("/fluxos/documentos", status_code=201)
+def iniciar_fluxo(dados: IniciarFluxoIn, ctx: Contexto = Depends(perm(TAR, "consultar")),
+                  db: Session = Depends(get_db)):
+    d = fluxos.iniciar(db, service.processo(db, dados.processo_codigo), ctx.coligada.id, dados.documento_tipo,
+                       dados.documento_id, dados.contexto, ctx.usuario.id)
+    db.commit()
+    return _doc_out(db, d, ctx)
+
+
+@router.get("/fluxos/documentos")
+def listar_documentos_fluxo(processo_id: int | None = None, abertos: bool = True,
+                            ctx: Contexto = Depends(perm(TAR, "consultar")), db: Session = Depends(get_db)):
+    st = select(DocumentoFluxo).where(DocumentoFluxo.coligada_id == ctx.coligada.id)
+    if processo_id:
+        st = st.where(DocumentoFluxo.processo_id == processo_id)
+    if abertos:
+        st = st.where(DocumentoFluxo.encerrado.is_(False))
+    return [{"id": d.id, "processo_id": d.processo_id, "documento_tipo": d.documento_tipo,
+             "documento_id": d.documento_id, "estado": d.estado, "prazo": d.prazo, "encerrado": d.encerrado}
+            for d in db.scalars(st.order_by(DocumentoFluxo.id.desc()).limit(500))]
+
+
+@router.get("/fluxos/documentos/{id}")
+def obter_documento_fluxo(id: int, ctx: Contexto = Depends(perm(TAR, "consultar")), db: Session = Depends(get_db)):
+    return _doc_out(db, _doc_fluxo(db, id, ctx), ctx)
+
+
+@router.post("/fluxos/documentos/{id}/transicionar")
+def transicionar(id: int, dados: TransicionarIn, ctx: Contexto = Depends(perm(TAR, "consultar")),
+                 db: Session = Depends(get_db)):
+    d = fluxos.transicionar(db, _doc_fluxo(db, id, ctx), dados.acao, ctx.usuario, dados.motivo, dados.contexto,
+                            dados.resposta_formulario_id)
+    db.commit()
+    return _doc_out(db, d, ctx)
+
+
+# ---- Formulários (ERP-0344) ---------------------------------------------------------------
+
+class CampoFormularioIn(BaseModel):
+    nome: str
+    rotulo: str
+    tipo: str
+    obrigatorio: bool = False
+    opcoes: list[str] = []
+    minimo: float | None = None
+    maximo: float | None = None
+    ajuda: str | None = None
+
+
+class FormularioIn(BaseModel):
+    codigo: str = Field(min_length=2, max_length=30, pattern=r"^[A-Z0-9_]+$")
+    nome: str = Field(min_length=2, max_length=120)
+    descricao: str | None = Field(default=None, max_length=255)
+    campos: list[CampoFormularioIn] = Field(min_length=1, max_length=80)
+
+
+class RespostaIn(BaseModel):
+    dados: dict
+    documento_tipo: str | None = Field(default=None, max_length=40)
+    documento_id: int | None = None
+
+
+def _form_out(f: FormularioDinamico) -> dict:
+    return {"id": f.id, "codigo": f.codigo, "versao": f.versao, "nome": f.nome, "descricao": f.descricao,
+            "ativo": f.ativo, "campos": json.loads(f.campos)}
+
+
+@router.get("/formularios")
+def listar_formularios(todos: bool = False, ctx: Contexto = Depends(perm(TAR, "consultar")),
+                       db: Session = Depends(get_db)):
+    st = select(FormularioDinamico)
+    if not todos:
+        st = st.where(FormularioDinamico.ativo)
+    return [_form_out(f) for f in db.scalars(st.order_by(FormularioDinamico.codigo, FormularioDinamico.versao))]
+
+
+@router.post("/formularios", status_code=201)
+def publicar_formulario(dados: FormularioIn, ctx: Contexto = Depends(perm(PROC, "incluir")),
+                        db: Session = Depends(get_db)):
+    f = formularios.publicar(db, dados.codigo, dados.nome, dados.descricao, [c.model_dump() for c in dados.campos])
+    db.commit()
+    return _form_out(f)
+
+
+@router.get("/formularios/{id}")
+def obter_formulario(id: int, ctx: Contexto = Depends(perm(TAR, "consultar")), db: Session = Depends(get_db)):
+    f = db.get(FormularioDinamico, id)
+    if f is None:
+        raise HTTPException(404, "Formulário não encontrado")
+    return _form_out(f)
+
+
+@router.post("/formularios/{id}/respostas", status_code=201)
+def responder_formulario(id: int, dados: RespostaIn, ctx: Contexto = Depends(perm(TAR, "consultar")),
+                         db: Session = Depends(get_db)):
+    f = db.get(FormularioDinamico, id)
+    if f is None:
+        raise HTTPException(404, "Formulário não encontrado")
+    r = formularios.responder(db, f, dados.dados, dados.documento_tipo, dados.documento_id, ctx.usuario.id)
+    db.commit()
+    return {"id": r.id, "formulario_id": f.id, "dados": json.loads(r.dados)}
+
+
+@router.get("/formularios/{id}/respostas")
+def listar_respostas(id: int, ctx: Contexto = Depends(perm(PROC, "consultar")), db: Session = Depends(get_db)):
+    return [{"id": r.id, "documento_tipo": r.documento_tipo, "documento_id": r.documento_id,
+             "dados": json.loads(r.dados), "usuario_id": r.usuario_id, "criado_em": r.criado_em}
+            for r in db.scalars(select(RespostaFormulario).where(RespostaFormulario.formulario_id == id)
+                                .order_by(RespostaFormulario.id.desc()).limit(500))]
+
+
+# ---- Notificações (ERP-0349) ---------------------------------------------------------------
+
+@router.get("/notificacoes")
+def minhas_notificacoes(nao_lidas: bool = False, usuario: Usuario = Depends(get_current_user),
+                        db: Session = Depends(get_db)):
+    lista = notificacoes.minhas(db, usuario.id, nao_lidas)
+    pendentes = db.scalar(select(func.count()).select_from(Notificacao).where(
+        Notificacao.usuario_id == usuario.id, Notificacao.lida_em.is_(None)))
+    return {"nao_lidas": pendentes,
+            "itens": [{"id": n.id, "tipo": n.tipo, "titulo": n.titulo, "mensagem": n.mensagem, "link": n.link,
+                       "criada_em": n.criada_em, "lida_em": n.lida_em, "email_enviado": n.email_enviado}
+                      for n in lista]}
+
+
+@router.post("/notificacoes/{id}/lida", status_code=204)
+def marcar_lida(id: int, usuario: Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
+    n = db.get(Notificacao, id)
+    if n is None or n.usuario_id != usuario.id:
+        raise HTTPException(404, "Notificação não encontrada")
+    n.lida_em = n.lida_em or datetime.now()
+    db.commit()
+
+
+@router.post("/notificacoes/lidas", status_code=204)
+def marcar_todas(usuario: Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
+    for n in db.scalars(select(Notificacao).where(Notificacao.usuario_id == usuario.id,
+                                                  Notificacao.lida_em.is_(None))):
+        n.lida_em = datetime.now()
+    db.commit()
+
+
+# ---- Rotinas agendadas (ERP-0352) ------------------------------------------------------------
+
+@router.get("/rotinas")
+def listar_rotinas(ctx: Contexto = Depends(perm(PROC, "consultar")), db: Session = Depends(get_db)):
+    from app import agendador
+    from app.config import settings
+    saida = []
+    for nome, (descricao, _) in agendador.ROTINAS.items():
+        ultima = db.scalars(select(ExecucaoRotina).where(ExecucaoRotina.rotina == nome)
+                            .order_by(ExecucaoRotina.id.desc())).first()
+        saida.append({"rotina": nome, "descricao": descricao, "ultima_execucao": ultima.inicio if ultima else None,
+                      "ultimo_sucesso": ultima.sucesso if ultima else None,
+                      "ultimo_resultado": ultima.resultado if ultima else None})
+    return {"agendador_ativo": settings.agendador_ativo, "intervalo_segundos": settings.agendador_intervalo,
+            "rotinas": saida}
+
+
+@router.get("/rotinas/execucoes")
+def execucoes_rotinas(rotina: str | None = None, limit: int = Query(100, le=1000),
+                      ctx: Contexto = Depends(perm(PROC, "consultar")), db: Session = Depends(get_db)):
+    st = select(ExecucaoRotina)
+    if rotina:
+        st = st.where(ExecucaoRotina.rotina == rotina)
+    return [{"id": e.id, "rotina": e.rotina, "inicio": e.inicio, "fim": e.fim, "sucesso": e.sucesso,
+             "origem": e.origem, "resultado": e.resultado}
+            for e in db.scalars(st.order_by(ExecucaoRotina.id.desc()).limit(limit))]
+
+
+@router.post("/rotinas/{nome}/executar")
+def executar_rotina(nome: str, ctx: Contexto = Depends(perm(PROC, "alterar"))):
+    from app import agendador
+    if nome not in agendador.ROTINAS:
+        raise HTTPException(404, "Rotina não encontrada")
+    return agendador.executar(nome, "MANUAL")

@@ -22,6 +22,16 @@ class Settings:
     fiscal_ambiente = int(os.getenv("FISCAL_AMBIENTE", "2"))  # 1 produção, 2 homologação
     fiscal_timeout = int(os.getenv("FISCAL_TIMEOUT", "30"))
     fiscal_uf_autorizador = os.getenv("FISCAL_UF_AUTORIZADOR", "").upper()  # força um autorizador (ex.: AM)
+    # e-mail das notificações (opcional: sem SMTP_HOST o aviso fica só no ERP)
+    smtp_host = os.getenv("SMTP_HOST", "")
+    smtp_porta = int(os.getenv("SMTP_PORT", "587"))
+    smtp_usuario = os.getenv("SMTP_USER", "")
+    smtp_senha = os.getenv("SMTP_PASSWORD", "")
+    smtp_tls = os.getenv("SMTP_TLS", "true").lower() == "true"
+    smtp_remetente = os.getenv("SMTP_FROM", "erp@localhost")
+    # agendador interno de rotinas (escalonamento, outbox, prazos); intervalo em segundos
+    agendador_ativo = os.getenv("AGENDADOR_ATIVO", "true").lower() == "true"
+    agendador_intervalo = int(os.getenv("AGENDADOR_INTERVALO", "300"))
 
 
 settings = Settings()

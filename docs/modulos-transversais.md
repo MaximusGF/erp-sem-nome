@@ -178,3 +178,29 @@ Mapeamentos e Webhooks.
   - A lista fica em Integrações → Webhooks → Recebidos.
 - **Rastreabilidade:** títulos e requisições criados pela API também passaram a ser assinados pela conta
   técnica do sistema (antes ficavam no usuário 1).
+
+## Workflow: fluxos desenhados, formulários, avisos e rotinas
+
+- **Editor de fluxos** (Aprovações → Editor de fluxos, `PUT /api/workflow/processos/{id}/fluxo`): cada
+  processo pode ter estados e transições.
+  - Cada transição tem ação, condição sobre os dados do documento, perfil, motivo obrigatório e
+    formulário exigido.
+  - O desenho só é publicado válido: um estado inicial, ao menos um final, todos os estados alcançáveis,
+    nenhum estado sem saída que não seja final e condições bem formadas.
+  - Com documento em andamento, não se remove estado em uso; para isso, crie uma nova versão do
+    processo.
+- **Condição:** `campo operador valor` ligados por ` e `. Operadores: `>`, `>=`, `<`, `<=`, `==`, `!=` e
+  `em` (lista `A|B`). Interpretada sem `eval`.
+- **Documento no fluxo:** `POST /api/workflow/fluxos/documentos` inicia o documento; `/transicionar`
+  executa uma ação.
+  - Cada passo fica registrado com origem, destino, usuário, motivo e resposta de formulário.
+- **Formulários:** `POST /api/workflow/formularios` publica uma versão nova.
+  - As respostas são validadas no servidor: obrigatório, mínimo e máximo, lista, data, e-mail e CPF/CNPJ.
+  - Resposta à versão substituída é recusada.
+- **Avisos:** tarefa pendente, prazo vencido e documento decidido geram aviso no sino do menu.
+  - Com `SMTP_HOST` configurado, também por e-mail.
+  - A mesma tarefa não gera aviso repetido enquanto o anterior não for lido.
+- **Rotinas agendadas:** `app/agendador.py` roda a cada `AGENDADOR_INTERVALO` segundos (padrão 300):
+  escalonar etapas vencidas, avisar atrasos, entregar o outbox e expirar Pix.
+  - Cada rodada fica em `wkf_execucoes_rotina`. Execução manual em Aprovações → Rotinas agendadas.
+  - Com mais de uma réplica do backend, ligue o agendador em uma só (`AGENDADOR_ATIVO=false` nas demais).
