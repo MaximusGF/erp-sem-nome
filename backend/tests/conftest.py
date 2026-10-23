@@ -15,7 +15,9 @@ from app.main import app  # noqa: E402
 
 @pytest.fixture()
 def client():
+    from app.modules.integracoes.plataforma import zerar_cotas
     Base.metadata.drop_all(engine)
+    zerar_cotas()  # a cota por credencial é contada em memória; ids de credencial se repetem entre testes
     with TestClient(app) as c:
         r = c.post("/api/auth/login", data={"username": "admin@erp.local", "password": "Teste@1234"})
         assert r.status_code == 200, r.text

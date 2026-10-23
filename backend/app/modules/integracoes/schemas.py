@@ -222,3 +222,24 @@ class RequisicaoInboundIn(BaseModel):
     justificativa: str | None = None
     centroCustoId: str | None = Field(default=None, max_length=30)
     itens: list[ItemRequisicaoApiIn] = Field(min_length=1, max_length=200)
+
+
+class SolicitacaoPagamentoInboundIn(BaseModel):
+    """Solicitação de pagamento vinda de outro sistema: entra no portal e segue a alçada; só vira título aprovada."""
+    model_config = ConfigDict(populate_by_name=True)
+
+    externalId: str = Field(min_length=1, max_length=80)
+    filialId: str = Field(min_length=1, max_length=40)
+    fornecedorId: str = Field(min_length=1, max_length=80, description="CNPJ/CPF, id externo mapeado ou id interno")
+    documento: str = Field(min_length=1, max_length=30, description="Número da fatura/nota a pagar")
+    descricao: str = Field(min_length=3, max_length=150)
+    justificativa: str = Field(min_length=10)
+    valor: Money = Field(gt=0)
+    vencimento: date
+    naturezaId: str = Field(min_length=1, max_length=30)
+    centroCustoId: str | None = Field(default=None, max_length=30)
+    comprovante: str = Field(min_length=3, max_length=255, description="URL ou referência do documento")
+    prioridade: Literal["NORMAL", "URGENTE", "EMERGENCIA"] = "NORMAL"
+    motivoUrgencia: str | None = Field(default=None, max_length=255)
+    solicitante: str | None = Field(default=None, max_length=120, description="Quem pediu no sistema de origem")
+    moeda: str = Field(default="BRL", pattern=r"^BRL$")

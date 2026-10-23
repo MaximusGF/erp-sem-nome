@@ -21,7 +21,7 @@ from app.modules.financeiro.models import TipoDocumento, Titulo
 from app.modules.financeiro.schemas import RateioIn, TituloIn
 from app.modules.integracoes import service
 from app.modules.integracoes.models import ChaveApi, OperacaoIntegracao, SistemaExterno
-from app.modules.integracoes.schemas import RequisicaoInboundIn, TituloInboundIn
+from app.modules.integracoes.schemas import RequisicaoInboundIn, SolicitacaoPagamentoInboundIn, TituloInboundIn
 from app.modules.workflow import service as wkf
 from app.modules.workflow.models import ProcessoWorkflow
 
@@ -195,3 +195,32 @@ def titulo_out(titulo: Titulo) -> dict:
         "valorBaixado": titulo.valor_baixado, "status": titulo.status, "origem": titulo.origem,
         "dataBaixa": titulo.data_baixa,
     }
+
+
+def criar_solicitacao_pagamento(db: Session, sistema: SistemaExterno, chave: ChaveApi,
+                                dados: SolicitacaoPagamentoInboundIn, op: OperacaoIntegracao):
+    """Entra como solicitação de pagamento do portal, assinada pela conta técnica do sistema, e é enviada para
+    aprovação. O título só nasce quando a alçada aprovar — uma solicitação aprovada não ignora bloqueios."""
+    from app.modules.integracoes.plataforma import conta_tecnica
+    from app.modules.portal import service as portal
+    from app.modules.portal.router import SolicitacaoIn
+    filial = _filial(db, sistema, chave, dados.filialId)
+    fornecedor = _parceiro(db, sistema, filial.coligada_id, dados.fornecedorId, "PAGAR")
+    if fornecedor.bloqueado:
+        raise RegraNegocio("Fornecedor bloqueado no ERP")
+    natureza_id = _natureza(db, filial.coligada_id, dados.naturezaId)
+    centro_custo_id = _centro_custo(db, filial.coligada_id, dados.centroCustoId)
+    tecnico = conta_tecnica(db, sistema)
+    entrada = SolicitacaoIn(
+        tipo="PAGAMENTO", titulo=dados.descricao, justificativa=dados.justificativa, prioridade=dados.prioridade,
+        motivo_urgencia=dados.motivoUrgencia, centro_custo_id=centro_custo_id, natureza_id=natureza_id,
+        fornecedor_sugerido_id=fornecedor.id, favorecido_nome=fornecedor.nome[:120],
+        favorecido_documento=fornecedor.cpf_cnpj, documento_numero=dados.documento, vencimento=dados.vencimento,
+        comprovante=dados.comprovante, valor_estimado=dados.valor,
+        observacao=f"Origem {sistema.codigo} · {dados.externalId}"
+                   + (f" · solicitante {dados.solicitante}" if dados.solicitante else ""))
+    s = portal.salvar(db, coligada_id=filial.coligada_id, filial=filial, dados=entrada, usuario_id=tecnico.id)
+    envio = portal.enviar(db, s, tecnico.id)
+    service.vincular(db, sistema.id, "SOLICITACAO", dados.externalId, s.id)
+    service.concluir(db, op, "SOLICITACAO", [s.id], f"Solicitação {s.numero} registrada; situação {envio['estado']}")
+    return s

@@ -31,6 +31,7 @@ class SistemaExterno(Timestamped, Base):
     tipo: Mapped[str] = mapped_column(String(20), default="OUTRO")  # ERP | CRM | FISCAL | RH | BANCO | OUTRO
     responsavel: Mapped[str | None] = mapped_column(String(120))
     observacao: Mapped[str | None] = mapped_column(Text)
+    segredo_webhook: Mapped[str | None] = mapped_column(String(120))  # HMAC dos webhooks que o sistema nos envia
     ativo: Mapped[bool] = mapped_column(default=True)
 
 
@@ -164,3 +165,32 @@ class WebhookRecebido(Base):
     estado: Mapped[str] = mapped_column(String(12), default=RECEBIDA)
     efeito: Mapped[str | None] = mapped_column(Text)
     valor: Mapped[Decimal | None] = mapped_column(Numeric(15, 2))
+
+
+class VersaoApi(Timestamped, Base):
+    """Ciclo de vida de uma rota da API pública: ativa → depreciada (com data de desligamento) → desativada."""
+    __tablename__ = "int_versoes_api"
+    __table_args__ = (UniqueConstraint("metodo", "rota", name="uq_versao_api_rota"),)
+
+    metodo: Mapped[str] = mapped_column(String(7))
+    rota: Mapped[str] = mapped_column(String(200))
+    versao: Mapped[str] = mapped_column(String(10), default="v1")
+    estado: Mapped[str] = mapped_column(String(12), default="ATIVA")  # ATIVA | DEPRECIADA | DESATIVADA
+    desligar_em: Mapped[date | None]
+    substituta: Mapped[str | None] = mapped_column(String(200))
+    observacao: Mapped[str | None] = mapped_column(String(255))
+
+
+class MapeamentoCampo(Timestamped, Base):
+    """De-para de campos de um sistema externo para o contrato do ERP, com transformação."""
+    __tablename__ = "int_mapeamentos"
+    __table_args__ = (UniqueConstraint("sistema_id", "entidade", "campo_destino", name="uq_mapeamento_destino"),)
+
+    sistema_id: Mapped[int] = mapped_column(ForeignKey("int_sistemas.id"), index=True)
+    entidade: Mapped[str] = mapped_column(String(30), index=True)  # TITULO_PAGAR, TITULO_RECEBER, SOLICITACAO...
+    campo_origem: Mapped[str | None] = mapped_column(String(120))  # caminho no JSON de origem: a.b.c
+    campo_destino: Mapped[str] = mapped_column(String(80))
+    transformacao: Mapped[str] = mapped_column(String(12), default="NENHUMA")
+    parametro: Mapped[str | None] = mapped_column(String(500))  # valor fixo, tabela de-para "A=1;B=2", formato
+    obrigatorio: Mapped[bool] = mapped_column(default=False)
+    ordem: Mapped[int] = mapped_column(default=0)

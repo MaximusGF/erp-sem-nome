@@ -144,3 +144,37 @@ divergência exige observação e não vira aceite.
 - **Canal de transmissão:** SFTP/host-to-host e API bancária exigem credencial, certificado e homologação.
 - **API Pix e Open Finance:** fora do escopo entregue; o Pix sai hoje pela forma 45 do CNAB.
 - **Notificação de workflow:** o SLA é calculado e o atraso é visível, mas não há envio de e-mail/push.
+
+## Plataforma da API pública (governança)
+
+Arquivo `backend/app/modules/integracoes/plataforma.py`. Telas em Integrações → Catálogo de APIs,
+Mapeamentos e Webhooks.
+
+- **Solicitação de pagamento:** `POST /api/v1/financeiro/solicitacoes-pagamento`, escopo
+  `financeiro.solicitacoes`.
+  - Entra como solicitação de pagamento do portal, assinada pela conta técnica do sistema (usuário
+    inativo `api.<código>@integracao.local`), e segue a alçada.
+  - O título só nasce quando a solicitação for aprovada.
+  - A situação é consultada em `GET /api/v1/financeiro/solicitacoes-pagamento/{id}`.
+- **Catálogo e versões:** `GET /api/integracoes/catalogo` lista cada rota com escopo, contrato (campos e
+  obrigatórios) e estado.
+  - Rota depreciada responde com os cabeçalhos `Deprecation`, `Sunset` e `Link`.
+  - Rota desativada (ou depreciada com a data vencida) responde 410.
+- **Teste de contrato:** `POST /api/integracoes/contratos/testar` valida um corpo contra o contrato sem
+  executar nada.
+- **Cota:** `limite_por_minuto` por credencial, em janela de 60 s. Responde com `X-RateLimit-Limit` e
+  `X-RateLimit-Remaining`; ao exceder, 429 com `Retry-After`.
+  - A contagem é por processo. Com mais de uma réplica do backend, a cota vale por réplica.
+- **Rotação:** `POST /api/integracoes/chaves/{id}/rotacionar` gera uma credencial nova com o mesmo escopo.
+  A antiga vale até o fim da transição.
+- **Mapeamento de campos:** `POST /api/v1/entrada/{ENTIDADE}` recebe o JSON no leiaute do sistema de
+  origem. Os mapeamentos montam o contrato do ERP.
+  - Transformações: maiúscula, minúscula, dígitos, data brasileira, decimal brasileiro, fixo, de-para e
+    padrão.
+  - `POST /api/integracoes/mapeamentos/testar` mostra o corpo resultante e a validação.
+- **Webhook genérico de provedor:** `POST /api/v1/webhooks/{código}`, autenticado pelo HMAC-SHA256 do
+  corpo no cabeçalho `X-Assinatura`, com o segredo de entrada do sistema.
+  - Cada evento (`X-Evento-Id` ou campo `id`) é registrado uma única vez.
+  - A lista fica em Integrações → Webhooks → Recebidos.
+- **Rastreabilidade:** títulos e requisições criados pela API também passaram a ser assinados pela conta
+  técnica do sistema (antes ficavam no usuário 1).
