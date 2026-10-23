@@ -79,6 +79,11 @@ RECURSOS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "FIS_NFE": ("FISCAL", "NF-e (transmissão, cancelamento, inutilização)",
                 ("consultar", "transmitir", "cancelar", "inutilizar")),
     "FIS_CERTIFICADOS": ("FISCAL", "Certificados digitais", ("consultar", "incluir", "excluir")),
+    # lane A — fiscal
+    "FIS_RETENCOES": ("FISCAL", "Retenções na fonte (IRRF, PCC, INSS, ISS)", CRUD + ("estornar",)),
+    "FIS_SPED": ("FISCAL", "SPED (EFD ICMS/IPI, EFD-Contribuições) e EFD-Reinf", ("consultar", "incluir")),
+    "FIS_RECEBIDOS": ("FISCAL", "Documentos recebidos (DF-e) e manifestação do destinatário",
+                      ("consultar", "incluir")),
 
     "FIN_TITULOS": ("FINANCEIRO", "Contas a pagar e a receber",
                     ("consultar", "incluir", "alterar", "cancelar", "baixar", "estornar", "importar", "acordo")),

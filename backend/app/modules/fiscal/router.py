@@ -7,14 +7,17 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.common import UFS, Money, OrmModel, cfop_valido, so_digitos
+from app.common import UFS, Money, OrmModel, RegraNegocio, cfop_valido, so_digitos
 from app.crud import crud_router
 from app.database import get_db
 from app.modules.core.models import Filial
 from app.modules.seguranca.service import Contexto, get_ctx, get_filial, perm, perm_rotas
-from app.modules.fiscal import calculo, certificados, danfe, importacao, service, transmissao
+from app.modules.fiscal import (
+    calculo, certificados, danfe, dfe, gestao, importacao, reinf, retencoes, service, sped, transmissao,
+)
 from app.modules.fiscal.models import (
-    AjusteApuracao, AliquotaUF, CertificadoDigital, EventoNFe, InutilizacaoNFe, RegraFiscal,
+    AjusteApuracao, AliquotaUF, CertificadoDigital, ControleNsu, DocumentoRecebido, EventoNFe, InutilizacaoNFe,
+    RegraFiscal, RegraRetencao, RetencaoAplicada,
 )
 
 # "/fiscal/nfe" fica como "*": cada rota de NF-e declara a própria ação (transmitir, cancelar, ...),
@@ -23,6 +26,9 @@ router = APIRouter(prefix="/fiscal", tags=["Fiscal"], dependencies=[Depends(perm
     "/fiscal/aliquotas-uf": "FIS_REGRAS", "/fiscal/regras": "FIS_REGRAS", "/fiscal/livro": "FIS_LIVROS",
     "/fiscal/difal": "FIS_LIVROS", "/fiscal/apuracao": "FIS_APURACAO", "/fiscal/ajustes": "FIS_APURACAO",
     "/fiscal/importar-xml": "CMP_IMPORTAR_XML", "/fiscal/nfe": "*", "/fiscal/certificados": "FIS_CERTIFICADOS",
+    "/fiscal/simulador": "*", "/fiscal/auditoria": "FIS_LIVROS", "/fiscal/painel": "FIS_LIVROS",
+    "/fiscal/regras-retencao": "FIS_RETENCOES", "/fiscal/retencoes": "FIS_RETENCOES",
+    "/fiscal/sped": "FIS_SPED", "/fiscal/reinf": "FIS_SPED", "/fiscal/recebidos": "FIS_RECEBIDOS",
 }))])
 NFE = "FIS_NFE"
 
@@ -432,3 +438,304 @@ def danfe_pdf(id: int, ctx: Contexto = Depends(perm(NFE, "consultar")), db: Sess
     pdf = danfe.gerar(mov, _filial_do_movimento(db, mov), list(cce))
     return Response(pdf, media_type="application/pdf",
                     headers={"Content-Disposition": f'attachment; filename="danfe-{mov.numero}.pdf"'})
+
+
+# ---- Simulador tributário, auditoria e painel (ERP-0144, 0152, 0132) ----------------------
+
+class ItemSimulacaoIn(BaseModel):
+    produto_id: int
+    quantidade: Decimal = Field(default=Decimal(1), gt=0)
+    valor_unitario: Money = Field(gt=0)
+    desconto: Money = Field(default=Decimal(0), ge=0)
+    frete: Money = Field(default=Decimal(0), ge=0)
+
+
+class SimulacaoFiscalIn(BaseModel):
+    operacao: Literal["ENTRADA", "SAIDA"] = "SAIDA"
+    tipo_movimento_id: int
+    parceiro_id: int | None = None
+    uf: str | None = Field(default=None, min_length=2, max_length=2)
+    contribuinte: Literal[1, 2, 9] | None = None
+    consumidor_final: bool | None = None
+    itens: list[ItemSimulacaoIn] = Field(min_length=1, max_length=200)
+
+
+@router.post("/simulador")
+def simulador(dados: SimulacaoFiscalIn, ctx: Contexto = Depends(perm("FIS_REGRAS", "consultar")),
+              db: Session = Depends(get_db)):
+    """Calcula os tributos como a nota calcularia, sem gravar nada: mesma regra, mesmo motor."""
+    from app.modules.cadastros.models import Parceiro
+    parceiro = db.get(Parceiro, dados.parceiro_id) if dados.parceiro_id else None
+    if dados.parceiro_id and parceiro is None:
+        raise HTTPException(404, "Parceiro não encontrado")
+    return gestao.simular(db, filial=ctx.exigir_filial(), operacao=dados.operacao,
+                          tipo_movimento_id=dados.tipo_movimento_id, parceiro=parceiro, uf=dados.uf,
+                          contribuinte=dados.contribuinte, consumidor_final=dados.consumidor_final,
+                          itens=[i.model_dump() for i in dados.itens])
+
+
+@router.get("/auditoria")
+def auditoria(de: date, ate: date, filial: Filial = Depends(get_filial), db: Session = Depends(get_db)):
+    return gestao.auditar(db, filial, de, ate)
+
+
+@router.get("/painel")
+def painel_fiscal(ano: int, mes: int = Query(ge=1, le=12), filial: Filial = Depends(get_filial),
+                  db: Session = Depends(get_db)):
+    return gestao.painel(db, filial, ano, mes)
+
+
+# ---- Retenções na fonte (ERP-0147) --------------------------------------------------------
+
+class RegraRetencaoIn(BaseModel):
+    tributo: Literal["IRRF", "PIS", "COFINS", "CSLL", "PCC", "INSS", "ISS"]
+    descricao: str = Field(min_length=3, max_length=120)
+    aliquota: Decimal = Field(gt=0, le=100)
+    valor_minimo: Money = Field(default=Decimal(0), ge=0)
+    codigo_receita: str | None = Field(default=None, max_length=10)
+    codigo_reinf: str | None = Field(default=None, max_length=9, description="natRend (R-4020) ou tpServico (R-2010)")
+    natureza_id: int | None = None
+    orgao_parceiro_id: int
+    natureza_recolhimento_id: int | None = None
+    dia_vencimento: int = Field(default=20, ge=1, le=31)
+    antecipa_dia_util: bool = True
+    somente_pj: bool = True
+    ativo: bool = True
+
+
+class RegraRetencaoOut(RegraRetencaoIn, OrmModel):
+    id: int
+
+
+class AplicarRetencaoIn(BaseModel):
+    titulo_id: int
+    regra_ids: list[int] | None = Field(default=None, description="Vazio = todas as regras aplicáveis")
+    data: date = Field(default_factory=date.today)
+
+
+class EstornarRetencaoIn(BaseModel):
+    titulo_id: int
+    motivo: str = Field(min_length=5, max_length=200)
+    data: date = Field(default_factory=date.today)
+
+
+def _titulo_fiscal(db: Session, id: int, ctx: Contexto):
+    from app.modules.financeiro.models import Titulo
+    t = db.get(Titulo, id)
+    if t is None or t.filial_id not in [f.id for f in ctx.filiais_permitidas]:
+        raise HTTPException(404, "Título não encontrado nas filiais permitidas")
+    return t
+
+
+@router.get("/regras-retencao", response_model=list[RegraRetencaoOut])
+def listar_regras_retencao(ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
+    return db.scalars(select(RegraRetencao).where(RegraRetencao.coligada_id == ctx.coligada.id)
+                      .order_by(RegraRetencao.tributo, RegraRetencao.id)).all()
+
+
+@router.post("/regras-retencao", response_model=RegraRetencaoOut, status_code=201)
+def criar_regra_retencao(dados: RegraRetencaoIn, ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
+    r = RegraRetencao(**dados.model_dump(), coligada_id=ctx.coligada.id)
+    db.add(r)
+    db.commit()
+    return r
+
+
+@router.put("/regras-retencao/{id}", response_model=RegraRetencaoOut)
+def alterar_regra_retencao(id: int, dados: RegraRetencaoIn, ctx: Contexto = Depends(get_ctx),
+                           db: Session = Depends(get_db)):
+    r = db.get(RegraRetencao, id)
+    if r is None or r.coligada_id != ctx.coligada.id:
+        raise HTTPException(404, "Regra não encontrada")
+    for campo, valor in dados.model_dump().items():
+        setattr(r, campo, valor)
+    db.commit()
+    return r
+
+
+@router.get("/retencoes/simular")
+def simular_retencoes(titulo_id: int, ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
+    return retencoes.simular(db, _titulo_fiscal(db, titulo_id, ctx), ctx.coligada.id)
+
+
+@router.post("/retencoes/aplicar", status_code=201)
+def aplicar_retencoes(dados: AplicarRetencaoIn, ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
+    titulo = _titulo_fiscal(db, dados.titulo_id, ctx)
+    aplicadas = retencoes.aplicar(db, titulo, ctx.coligada.id, dados.data, dados.regra_ids, ctx.usuario.id)
+    db.commit()
+    return {"titulo_id": titulo.id, "saldo_liquido": float(titulo.saldo),
+            "retencoes": [{"id": r.id, "tributo": r.tributo, "valor": float(r.valor), "dispensada": r.dispensada,
+                           "titulo_recolhimento_id": r.titulo_recolhimento_id} for r in aplicadas]}
+
+
+@router.post("/retencoes/estornar")
+def estornar_retencoes(dados: EstornarRetencaoIn, ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
+    qtd = retencoes.estornar(db, _titulo_fiscal(db, dados.titulo_id, ctx), dados.data, dados.motivo)
+    db.commit()
+    return {"estornadas": qtd}
+
+
+@router.get("/retencoes")
+def resumo_retencoes(competencia: str = Query(pattern=r"^\d{4}-\d{2}$"), ctx: Contexto = Depends(get_ctx),
+                     db: Session = Depends(get_db)):
+    return retencoes.resumo_competencia(db, ctx.filiais_ids, competencia)
+
+
+@router.get("/retencoes/titulo/{titulo_id}")
+def retencoes_do_titulo(titulo_id: int, ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
+    _titulo_fiscal(db, titulo_id, ctx)
+    return [{"id": r.id, "tributo": r.tributo, "competencia": r.competencia, "base": float(r.base),
+             "aliquota": float(r.aliquota), "valor": float(r.valor), "dispensada": r.dispensada,
+             "codigo_receita": r.codigo_receita, "titulo_recolhimento_id": r.titulo_recolhimento_id,
+             "estornada": r.estornada}
+            for r in db.scalars(select(RetencaoAplicada).where(RetencaoAplicada.titulo_id == titulo_id)
+                                .order_by(RetencaoAplicada.id))]
+
+
+# ---- SPED e EFD-Reinf (ERP-0149, 0150, 0151) -----------------------------------------------
+
+class ContabilistaIn(BaseModel):
+    nome: str = Field(min_length=3, max_length=100)
+    cpf: str = Field(pattern=r"^\d{11}$")
+    crc: str = Field(min_length=3, max_length=15)
+    cnpj: str | None = Field(default=None, pattern=r"^\d{14}$")
+    cep: str | None = None
+    endereco: str | None = None
+    numero: str | None = None
+    bairro: str | None = None
+    telefone: str | None = None
+    email: str | None = None
+    codigo_municipio: str | None = Field(default=None, pattern=r"^\d{7}$")
+
+
+class SpedIn(BaseModel):
+    ano: int = Field(ge=2000, le=2100)
+    mes: int = Field(ge=1, le=12)
+    cod_ver: str | None = Field(default=None, pattern=r"^\d{3}$", description="Versão do leiaute vigente no período")
+    contabilista: ContabilistaIn | None = None
+
+
+def _arquivo_sped(conteudo: str, nome: str, conferir_apenas: bool):
+    if conferir_apenas:
+        return sped.conferir(conteudo)
+    return Response(conteudo.encode("latin-1", "replace"), media_type="text/plain; charset=latin-1",
+                    headers={"Content-Disposition": f'attachment; filename="{nome}"',
+                             "X-Sped-Linhas": str(len(conteudo.splitlines()))})
+
+
+@router.post("/sped/efd-icms-ipi")
+def gerar_efd_icms_ipi(dados: SpedIn, conferir: bool = False, filial: Filial = Depends(get_filial),
+                       db: Session = Depends(get_db)):
+    conteudo = sped.efd_icms_ipi(db, filial, dados.ano, dados.mes, dados.cod_ver or "020",
+                                 dados.contabilista.model_dump() if dados.contabilista else None)
+    return _arquivo_sped(conteudo, f"EFD-ICMS-IPI-{filial.cnpj}-{dados.ano}{dados.mes:02d}.txt", conferir)
+
+
+@router.post("/sped/efd-contribuicoes")
+def gerar_efd_contribuicoes(dados: SpedIn, conferir: bool = False, filial: Filial = Depends(get_filial),
+                            db: Session = Depends(get_db)):
+    conteudo = sped.efd_contribuicoes(db, filial, dados.ano, dados.mes, dados.cod_ver or "006",
+                                      dados.contabilista.model_dump() if dados.contabilista else None)
+    return _arquivo_sped(conteudo, f"EFD-CONTRIBUICOES-{filial.cnpj}-{dados.ano}{dados.mes:02d}.txt", conferir)
+
+
+@router.get("/reinf")
+def eventos_reinf(competencia: str = Query(pattern=r"^\d{4}-\d{2}$"), filial: Filial = Depends(get_filial),
+                  db: Session = Depends(get_db)):
+    return reinf.gerar(db, filial, competencia, filial.ambiente_nfe)
+
+
+@router.get("/reinf/arquivo")
+def arquivo_reinf(competencia: str = Query(pattern=r"^\d{4}-\d{2}$"), filial: Filial = Depends(get_filial),
+                  db: Session = Depends(get_db)):
+    import io
+    import zipfile
+    eventos = reinf.gerar(db, filial, competencia, filial.ambiente_nfe)
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as z:
+        for e in eventos:
+            z.writestr(f"{e['evento']}-{e['id']}.xml", '<?xml version="1.0" encoding="UTF-8"?>' + e["xml"])
+    return Response(buffer.getvalue(), media_type="application/zip",
+                    headers={"Content-Disposition": f'attachment; filename="reinf-{competencia}.zip"'})
+
+
+# ---- Documentos recebidos e manifestação (ERP-0134, 0139, 0140) ----------------------------
+
+class ChaveIn(BaseModel):
+    chave: str = Field(min_length=44, max_length=60)
+
+
+class ManifestacaoIn(BaseModel):
+    tipo: Literal["CIENCIA", "CONFIRMADA", "DESCONHECIDA", "NAO_REALIZADA"]
+    justificativa: str | None = Field(default=None, max_length=255)
+
+
+def _doc_recebido_out(d: DocumentoRecebido) -> dict:
+    return {"id": d.id, "chave": d.chave, "nsu": d.nsu, "origem": d.origem, "cnpj_emitente": d.cnpj_emitente,
+            "nome_emitente": d.nome_emitente, "data_emissao": d.data_emissao, "valor": d.valor,
+            "situacao_sefaz": d.situacao_sefaz, "tem_xml": bool(d.xml), "manifestacao": d.manifestacao,
+            "data_manifestacao": d.data_manifestacao, "protocolo_manifestacao": d.protocolo_manifestacao,
+            "justificativa": d.justificativa, "movimento_id": d.movimento_id}
+
+
+def _doc_recebido(db: Session, id: int, filial: Filial) -> DocumentoRecebido:
+    d = db.get(DocumentoRecebido, id)
+    if d is None or d.filial_id != filial.id:
+        raise HTTPException(404, "Documento não encontrado nesta filial")
+    return d
+
+
+@router.get("/recebidos")
+def listar_recebidos(manifestacao: str | None = None, pendentes: bool = False, filial: Filial = Depends(get_filial),
+                     db: Session = Depends(get_db)):
+    st = select(DocumentoRecebido).where(DocumentoRecebido.filial_id == filial.id)
+    if manifestacao:
+        st = st.where(DocumentoRecebido.manifestacao == manifestacao)
+    if pendentes:
+        st = st.where(DocumentoRecebido.manifestacao.in_(("NENHUMA", "CIENCIA")))
+    controle = db.get(ControleNsu, filial.id)
+    return {"ultimo_nsu": controle.ultimo_nsu if controle else None,
+            "ultima_consulta": controle.ultima_consulta if controle else None,
+            "ultimo_status": controle.ultimo_status if controle else None,
+            "documentos": [_doc_recebido_out(d) for d in db.scalars(st.order_by(DocumentoRecebido.id.desc()).limit(500))]}
+
+
+@router.post("/recebidos/consultar")
+def consultar_dfe(filial: Filial = Depends(get_filial), db: Session = Depends(get_db)):
+    """Busca no Ambiente Nacional os documentos emitidos contra a filial desde o último NSU."""
+    r = dfe.consultar_distribuicao(db, filial, transmissao._credencial(db, filial.id))
+    db.commit()
+    return r
+
+
+@router.post("/recebidos/chave", status_code=201)
+def incluir_chave(dados: ChaveIn, filial: Filial = Depends(get_filial), db: Session = Depends(get_db)):
+    d = dfe.registrar_chave(db, filial, dados.chave)
+    db.commit()
+    return _doc_recebido_out(d)
+
+
+@router.post("/recebidos/xml", status_code=201)
+async def incluir_xml_recebido(arquivo: UploadFile = File(...), filial: Filial = Depends(get_filial),
+                               db: Session = Depends(get_db)):
+    d = dfe.registrar_xml(db, filial, (await arquivo.read()).decode("utf-8"))
+    db.commit()
+    return _doc_recebido_out(d)
+
+
+@router.post("/recebidos/{id}/manifestar")
+def manifestar(id: int, dados: ManifestacaoIn, filial: Filial = Depends(get_filial), db: Session = Depends(get_db)):
+    d = dfe.manifestar(db, _doc_recebido(db, id, filial), filial, dados.tipo, dados.justificativa,
+                       lambda xml, ident: transmissao._assinar_evento(db, filial.id, xml, ident, "infEvento"),
+                       transmissao._credencial(db, filial.id))
+    db.commit()
+    return _doc_recebido_out(d)
+
+
+@router.get("/recebidos/{id}/xml")
+def xml_recebido(id: int, filial: Filial = Depends(get_filial), db: Session = Depends(get_db)):
+    d = _doc_recebido(db, id, filial)
+    if not d.xml:
+        raise RegraNegocio("Só o resumo está disponível: manifeste ciência e consulte de novo para baixar o XML")
+    return Response(d.xml, media_type="application/xml",
+                    headers={"Content-Disposition": f'attachment; filename="{d.chave}.xml"'})

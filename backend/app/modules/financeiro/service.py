@@ -486,7 +486,8 @@ def estornar_baixa(db: Session, baixa: Baixa, data: date, motivo: str) -> Baixa:
                             "ACORDO": "Baixa por acordo é estornada cancelando o acordo",
                             "ADIANTAMENTO": "Estorne pela compensação de adiantamento",
                             "ENCONTRO": "Estorne pelo encontro de contas (as duas pontas juntas)",
-                            "CARTAO": "Estorne cancelando a venda no cartão"}
+                            "CARTAO": "Estorne cancelando a venda no cartão",
+                            "RETENCAO": "Estorne pelas retenções do título (Fiscal → Retenções)"}
                            .get(baixa.tipo, "Baixa inválida"))
     titulo = baixa.titulo
     if titulo.status == CANCELADO:

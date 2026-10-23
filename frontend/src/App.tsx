@@ -34,6 +34,7 @@ import Portal from './pages/portal'
 import * as Cml from './pages/comercial'
 import * as Fg from './pages/financeiro_gestao'
 import * as Cob from './pages/cobranca'
+import * as FisG from './pages/fiscal_gestao'
 import ConciliacaoBancaria from './pages/conciliacao'
 
 // [rota, nome, recurso]
@@ -57,11 +58,14 @@ const MENU: [string, Item[]][] = [
   ['Vendas', [['/vendas', 'Pedidos e notas de venda', 'MOV_VENDA'], ['/vendas/tabelas', 'Tabelas de preço', 'COM_TABELAS']]],
   ['Estoque', [['/estoque/saldos', 'Saldos', 'EST_CONSULTAS'], ['/estoque/kardex', 'Kardex', 'EST_CONSULTAS'],
     ['/estoque/movimentos', 'Ajustes e transferências', 'MOV_ESTOQUE'], ['/estoque/locais', 'Locais de estoque', 'EST_LOCAIS']]],
-  ['Fiscal', [['/fiscal/nfe', 'Monitor de NF-e', 'FIS_NFE'], ['/fiscal/inutilizacoes', 'Inutilização de numeração', 'FIS_NFE'],
+  ['Fiscal', [['/fiscal/painel', 'Painel fiscal', 'FIS_LIVROS'], ['/fiscal/nfe', 'Monitor de NF-e', 'FIS_NFE'], ['/fiscal/inutilizacoes', 'Inutilização de numeração', 'FIS_NFE'],
     ['/fiscal/livros', 'Livros fiscais', 'FIS_LIVROS'], ['/fiscal/apuracao', 'Apuração de impostos', 'FIS_APURACAO'],
     ['/fiscal/difal', 'DIFAL por UF', 'FIS_LIVROS'], ['/fiscal/regras', 'Regras de tributação', 'FIS_REGRAS'],
     ['/fiscal/aliquotas', 'Alíquotas por UF', 'FIS_REGRAS'],
-    ['/fiscal/certificados', 'Certificados digitais', 'FIS_CERTIFICADOS']]],
+    ['/fiscal/certificados', 'Certificados digitais', 'FIS_CERTIFICADOS'],
+    ['/fiscal/simulador', 'Simulador tributário', 'FIS_REGRAS'], ['/fiscal/auditoria', 'Auditoria fiscal', 'FIS_LIVROS'],
+    ['/fiscal/retencoes', 'Retenções na fonte', 'FIS_RETENCOES'], ['/fiscal/obrigacoes', 'SPED e EFD-Reinf', 'FIS_SPED'],
+    ['/fiscal/recebidos', 'Documentos recebidos (DF-e)', 'FIS_RECEBIDOS']]],
   ['Financeiro', [['/financeiro/painel', 'Painel financeiro', 'FIN_TITULOS'],
     ['/financeiro/receber', 'Contas a receber', 'FIN_TITULOS'], ['/financeiro/pagar', 'Contas a pagar', 'FIN_TITULOS'],
     ['/financeiro/alocacao', 'Baixa com alocação', 'FIN_TITULOS'], ['/financeiro/encontros', 'Encontro de contas', 'FIN_TITULOS'],
@@ -189,7 +193,10 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/fiscal/nfe', <MonitorNFe />], ['/fiscal/inutilizacoes', <Inutilizacoes />],
   ['/fiscal/livros', <Livros />], ['/fiscal/apuracao', <Apuracao />], ['/fiscal/difal', <Difal />],
   ['/fiscal/regras', <C.RegrasFiscais />], ['/fiscal/aliquotas', <AliquotasUF />],
-  ['/fiscal/certificados', <Certificados />],
+  ['/fiscal/certificados', <Certificados />], ['/fiscal/painel', <FisG.PainelFiscal />],
+  ['/fiscal/simulador', <FisG.SimuladorTributario />], ['/fiscal/auditoria', <FisG.AuditoriaFiscal />],
+  ['/fiscal/retencoes', <FisG.Retencoes />], ['/fiscal/obrigacoes', <FisG.Obrigacoes />],
+  ['/fiscal/recebidos', <FisG.DocumentosRecebidos />],
   ['/financeiro/receber', <Titulos key="R" tipo="RECEBER" />], ['/financeiro/pagar', <Titulos key="P" tipo="PAGAR" />],
   ['/financeiro/extrato', <Extrato />], ['/financeiro/fluxo', <FluxoCaixa />], ['/financeiro/contas', <C.ContasBancarias />],
   ['/financeiro/tipos-documento', <C.TiposDocumento />], ['/financeiro/parametros', <C.ParametrosFinanceiros />],
