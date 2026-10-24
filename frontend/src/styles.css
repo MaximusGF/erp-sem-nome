@@ -179,3 +179,9 @@ label.botao:hover { background: #f5f6f8; }
 .aviso-item.nao-lido { background: #f5f8ff; }
 .aviso-item span { font-size: 13px; color: #475467; }
 .aviso-item small { font-size: 11px; color: #98a2b3; }
+
+/* lane A — controladoria: abas e linhas estouradas */
+.abas { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin: 16px 0 12px; flex-wrap: wrap; }
+.abas button { border: none; background: none; padding: 8px 14px; border-bottom: 2px solid transparent; border-radius: 0; color: var(--muted); }
+.abas button.ativa { border-bottom-color: var(--primary); color: var(--text); font-weight: 600; }
+tr.alerta td { background: #fff4f2; }

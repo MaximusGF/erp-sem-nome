@@ -36,6 +36,7 @@ import * as Fg from './pages/financeiro_gestao'
 import * as Cob from './pages/cobranca'
 import * as FisG from './pages/fiscal_gestao'
 import * as CtG from './pages/contabil_gestao'
+import * as Ctl from './pages/controladoria'
 import ConciliacaoBancaria from './pages/conciliacao'
 
 // [rota, nome, recurso]
@@ -97,6 +98,10 @@ const MENU: [string, Item[]][] = [
     ['/contabil/periodos', 'Períodos e apuração', 'CTB_PERIODOS'], ['/contabil/plano', 'Plano de contas', 'CTB_PLANO'],
     ['/contabil/centros-custo', 'Centros de custo', 'CTB_PLANO'], ['/contabil/historicos', 'Históricos padrão', 'CTB_PLANO'],
     ['/contabil/eventos', 'Eventos de integração', 'CTB_PARAMETROS'], ['/contabil/parametros', 'Parâmetros de integração', 'CTB_PARAMETROS']]],
+  ['Controladoria', [['/controladoria/orcamento', 'Orçamento empresarial', 'CTL_ORCAMENTO'],
+    ['/controladoria/propostas', 'Propostas orçamentárias', 'CTL_ORCAMENTO'], ['/controladoria/rentabilidade', 'Rentabilidade por segmento', 'CTL_ORCAMENTO'],
+    ['/controladoria/capex', 'CAPEX', 'CTL_CAPEX'], ['/controladoria/rateios', 'Custos e rateios', 'CTL_RATEIOS'],
+    ['/controladoria/indicadores', 'Metas e indicadores', 'CTL_INDICADORES']]],
   ['Patrimônio', [['/patrimonio/bens', 'Bens', 'PAT_BENS'], ['/patrimonio/depreciacao', 'Cálculo de depreciação', 'PAT_DEPRECIACAO'],
     ['/patrimonio/grupos', 'Grupos patrimoniais', 'PAT_GRUPOS']]],
   ['RH / Folha', [['/folha/funcionarios', 'Funcionários', 'RH_FUNCIONARIOS'], ['/folha/lancamentos', 'Lançamentos do mês', 'RH_LANCAMENTOS'],
@@ -216,6 +221,9 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/contabil/periodos', <Ct.Periodos />], ['/contabil/plano', <C.PlanoContas />],
   ['/contabil/centros-custo', <C.CentrosCusto />], ['/contabil/historicos', <C.Historicos />],
   ['/contabil/eventos', <C.EventosContabeis />], ['/contabil/parametros', <Ct.Parametros />],
+  ['/controladoria/orcamento', <Ctl.Orcamento />], ['/controladoria/propostas', <Ctl.Propostas />],
+  ['/controladoria/rentabilidade', <Ctl.Rentabilidade />], ['/controladoria/capex', <Ctl.Capex />],
+  ['/controladoria/rateios', <Ctl.Rateios />], ['/controladoria/indicadores', <Ctl.Indicadores />],
   ['/contabil/painel', <CtG.PainelContabil />], ['/contabil/lotes', <CtG.Lotes />], ['/contabil/competencia', <CtG.Competencia />],
   ['/contabil/conciliacao', <CtG.ConciliacaoContabil />], ['/contabil/fechamento', <CtG.FechamentoContabil />],
   ['/contabil/demonstracoes', <CtG.Demonstracoes />], ['/contabil/consolidacao', <CtG.Consolidacao />],

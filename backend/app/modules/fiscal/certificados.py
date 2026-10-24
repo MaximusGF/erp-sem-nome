@@ -68,7 +68,10 @@ def _cnpj_do_certificado(cert) -> str | None:
 
 
 def _data(valor) -> date:
-    return valor.date() if isinstance(valor, datetime) else valor
+    # a validade vem em UTC; compara-se com date.today() no fuso do servidor
+    if isinstance(valor, datetime):
+        return (valor.astimezone() if valor.tzinfo else valor).date()
+    return valor
 
 
 def ler_pfx(conteudo: bytes, senha: str) -> dict:
