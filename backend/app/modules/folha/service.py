@@ -116,8 +116,11 @@ def _media_variaveis(db: Session, f: Funcionario, ate_ano: int, ate_mes: int, me
 
 # ---- Validações de cadastro -------------------------------------------------
 
-def validar_funcionario(db: Session, f: Funcionario) -> None:
-    tabelas = Tabelas(db, f.data_admissao.replace(day=1))
+def validar_funcionario(db: Session, f: Funcionario, referencia: date | None = None) -> None:
+    """Idade na admissão e salário contra o mínimo/piso vigentes na data de referência (padrão: hoje ou a
+    admissão futura) — o salário atual precisa respeitar o mínimo atual, não o da época da admissão."""
+    referencia = referencia or max(f.data_admissao, date.today())
+    tabelas = Tabelas(db, referencia.replace(day=1))
     idade = f.data_admissao.year - f.data_nascimento.year - (
         (f.data_admissao.month, f.data_admissao.day) < (f.data_nascimento.month, f.data_nascimento.day))
     if f.tipo_contrato == "APRENDIZ":
