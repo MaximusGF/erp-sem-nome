@@ -23,6 +23,7 @@ class PartidaDados:
     valor: Decimal
     centro_custo_id: int | None = None
     historico: str | None = None
+    dimensoes: dict | None = None  # {dimensao_id: valor_id}
 
 
 def _coligada(db: Session, coligada_id: int | None, filial_id: int | None) -> int:
@@ -139,6 +140,8 @@ def lancar(db: Session, *, data: date, historico: str, partidas: list[PartidaDad
             cc = db.get(CentroCusto, p.centro_custo_id)
             if cc is None or not cc.ativo or cc.coligada_id != coligada_id:
                 raise RegraNegocio("Centro de custo não encontrado, inativo ou de outra coligada")
+    from app.modules.contabil import avancado
+    avancado.validar_dimensoes(db, coligada_id, partidas)
     lanc = Lancamento(coligada_id=coligada_id, filial_id=filial_id,
                       numero=proximo_numero_coligada(db, coligada_id, "LCT"), data=data, historico=historico[:250],
                       origem=origem, origem_id=origem_id,
@@ -147,6 +150,8 @@ def lancar(db: Session, *, data: date, historico: str, partidas: list[PartidaDad
                                 for p in partidas])
     db.add(lanc)
     db.flush()
+    if any(p.dimensoes for p in partidas):
+        avancado.gravar_dimensoes(db, lanc, partidas)
     return lanc
 
 

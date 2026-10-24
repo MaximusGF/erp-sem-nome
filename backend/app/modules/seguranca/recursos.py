@@ -148,6 +148,9 @@ RECURSOS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "CTB_PERIODOS": ("CONTABIL", "Períodos e apuração do resultado", ("consultar", "alterar", "apurar")),
     "CTB_PARAMETROS": ("CONTABIL", "Parâmetros e eventos de integração", CRUD),
     "CTB_ORCAMENTO": ("CONTABIL", "Orçamento contábil", ("consultar", "alterar")),
+    # lane A — contabilidade avançada
+    "CTB_DIMENSOES": ("CONTABIL", "Dimensões livres de análise", CRUD),
+    "CTB_RECEITAS": ("CONTABIL", "Reconhecimento de receita (CPC 47)", CRUD),
     # lane A — controladoria
     "CTL_ORCAMENTO": ("CONTABIL", "Orçamento empresarial, propostas, remanejamentos e forecast", CRUD + ("aprovar",)),
     "CTL_CAPEX": ("CONTABIL", "Planejamento de CAPEX", CRUD + ("aprovar",)),

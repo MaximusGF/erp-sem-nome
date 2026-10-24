@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useState } from 'react'
 import { api, brl, dataBR, hoje, MESES } from '../api'
+import DrillConta from '../components/DrillConta'
 import Modal from '../components/Modal'
 
 const inicioAno = () => `${hoje().slice(0, 4)}-01-01`
@@ -39,6 +40,8 @@ export function Lancamentos() {
   }, [periodo, origem])
   useEffect(() => { carregar() }, [carregar])
   useEffect(() => { api('/contabil/centros-custo').then(setCentros) }, [])
+  const [dimensoes, setDimensoes] = useState<any[]>([])
+  useEffect(() => { api<any[]>('/contabil/dimensoes').then(d => setDimensoes(d.filter(x => x.ativa))).catch(() => setDimensoes([])) }, [])
 
   const partidas: any[] = novo?.partidas ?? []
   const deb = partidas.filter(p => p.tipo === 'D').reduce((s, p) => s + Number(p.valor || 0), 0)
@@ -50,7 +53,8 @@ export function Lancamentos() {
     try {
       await api('/contabil/lancamentos', { body: { data: novo.data, historico: novo.historico,
         partidas: partidas.map(p => ({ conta_id: Number(p.conta_id), tipo: p.tipo, valor: Number(p.valor),
-          centro_custo_id: p.centro_custo_id ? Number(p.centro_custo_id) : null, historico: p.historico || null })) } })
+          centro_custo_id: p.centro_custo_id ? Number(p.centro_custo_id) : null, historico: p.historico || null,
+          dimensoes: Object.fromEntries(dimensoes.filter(d => p[`dim_${d.id}`]).map(d => [d.id, Number(p[`dim_${d.id}`])])) })) } })
       setNovo(null); carregar()
     } catch (e: any) { setErro(e.message) }
   }
@@ -95,7 +99,7 @@ export function Lancamentos() {
               <label className="span3">Histórico<input required value={novo.historico} onChange={e => setNovo({ ...novo, historico: e.target.value })} /></label>
             </div>
             <div className="tabela" style={{ marginTop: 12 }}><table>
-              <thead><tr><th>D/C</th><th>Conta</th><th>Centro de custo</th><th className="num">Valor</th><th /></tr></thead>
+              <thead><tr><th>D/C</th><th>Conta</th><th>Centro de custo</th>{dimensoes.map(d => <th key={d.id}>{d.descricao}</th>)}<th className="num">Valor</th><th /></tr></thead>
               <tbody>{partidas.map((p, i) => (
                 <tr key={i}>
                   <td><select value={p.tipo} onChange={e => setP(i, 'tipo', e.target.value)}><option>D</option><option>C</option></select></td>
@@ -103,6 +107,8 @@ export function Lancamentos() {
                     <option value="" />{contas.map(c => <option key={c.id} value={c.id}>{c.codigo} - {c.descricao}</option>)}</select></td>
                   <td><select value={p.centro_custo_id ?? ''} onChange={e => setP(i, 'centro_custo_id', e.target.value)}>
                     <option value="" />{centros.map(c => <option key={c.id} value={c.id}>{c.codigo} - {c.descricao}</option>)}</select></td>
+                  {dimensoes.map(d => <td key={d.id}><select value={p[`dim_${d.id}`] ?? ''} onChange={e => setP(i, `dim_${d.id}`, e.target.value)}>
+                    <option value="" />{d.valores.filter((v: any) => v.ativo).map((v: any) => <option key={v.id} value={v.id}>{v.codigo} - {v.descricao}</option>)}</select></td>)}
                   <td className="num"><input type="number" step="0.01" min="0.01" required style={{ width: 110 }} value={p.valor} onChange={e => setP(i, 'valor', e.target.value)} /></td>
                   <td>{partidas.length > 2 && <button type="button" className="pequeno perigo" onClick={() => setNovo({ ...novo, partidas: partidas.filter((_, j) => j !== i) })}>×</button>}</td>
                 </tr>
@@ -126,6 +132,7 @@ export function Lancamentos() {
 export function Balancete() {
   const [periodo, setPeriodo] = useState({ inicio: inicioAno(), fim: hoje() })
   const [linhas, setLinhas] = useState<any[]>([])
+  const [drill, setDrill] = useState<number | null>(null)
   useEffect(() => { api(`/contabil/balancete?inicio=${periodo.inicio}&fim=${periodo.fim}`).then(setLinhas) }, [periodo])
   return (
     <>
@@ -135,14 +142,16 @@ export function Balancete() {
         <thead><tr><th>Conta</th><th>Descrição</th><th className="num">Saldo anterior</th><th className="num">Débitos</th>
           <th className="num">Créditos</th><th className="num">Saldo atual</th></tr></thead>
         <tbody>{linhas.map(l => (
-          <tr key={l.conta_id} style={{ fontWeight: l.tipo === 'SINTETICA' ? 600 : 400 }}>
+          <tr key={l.conta_id} className="clicavel" title="Abrir os lançamentos e os documentos" onClick={() => setDrill(l.conta_id)}
+            style={{ fontWeight: l.tipo === 'SINTETICA' ? 600 : 400 }}>
             <td style={{ paddingLeft: 10 + (l.nivel - 1) * 14 }}>{l.codigo}</td><td>{l.descricao}</td>
             <td className="num">{sinal(l.saldo_anterior)}</td><td className="num">{brl(l.debitos)}</td>
             <td className="num">{brl(l.creditos)}</td><td className="num">{sinal(l.saldo_atual, l.tipo === 'ANALITICA' ? l.natureza : undefined)}</td>
           </tr>
         ))}</tbody>
       </table>{linhas.length === 0 && <div className="vazio">Sem movimento.</div>}</div>
-      <p className="muted">* saldo contrário à natureza da conta.</p>
+      <p className="muted">* saldo contrário à natureza da conta. Clique na conta para ver os lançamentos e abrir o documento de origem.</p>
+      {drill && <DrillConta contaId={drill} inicio={periodo.inicio} fim={periodo.fim} onFechar={() => setDrill(null)} />}
     </>
   )
 }

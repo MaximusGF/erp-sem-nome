@@ -436,20 +436,33 @@ def _contabilizar_baixa(db: Session, baixa: Baixa, conta: ContaBancaria) -> None
     contrapartida = _contrapartida_titulo(db, titulo, coligada_id)
     if contrapartida is None:
         return
-    encargos_ = baixa.juros + baixa.multa
-    if titulo.tipo == RECEBER:
-        partidas = [PartidaDados(banco, "D", baixa.valor_movimento), PartidaDados(contrapartida, "C", baixa.valor)]
-        if encargos_:
-            partidas.append(PartidaDados(_param_contabil(db, coligada_id, "JUROS_RECEBIDOS"), "C", encargos_))
-        if baixa.desconto:
-            partidas.append(PartidaDados(_param_contabil(db, coligada_id, "DESCONTOS_CONCEDIDOS"), "D", baixa.desconto))
-    else:
-        partidas = [PartidaDados(contrapartida, "D", baixa.valor), PartidaDados(banco, "C", baixa.valor_movimento)]
-        if encargos_:
-            partidas.append(PartidaDados(_param_contabil(db, coligada_id, "JUROS_PAGOS"), "D", encargos_))
-        if baixa.desconto:
-            partidas.append(PartidaDados(_param_contabil(db, coligada_id, "DESCONTOS_OBTIDOS"), "C", baixa.desconto))
+    # eventos de baixa (contabil/avancado): conta própria para principal, juros, multa e desconto
+    from app.modules.contabil import avancado
+    ev = {c: avancado.evento_baixa(db, coligada_id, titulo, baixa.forma_pagamento, c)
+          for c in ("PRINCIPAL", "JUROS", "MULTA", "DESCONTO")}
     verbo = "Recebimento" if titulo.tipo == RECEBER else "Pagamento"
+    ctx = {"verbo": verbo, "titulo": f"{titulo.prefixo}{titulo.numero}/{titulo.parcela}", "parceiro": titulo.parceiro.nome}
+
+    def _partida(campo: str, conta_padrao, tipo: str, valor):
+        e = ev[campo]
+        return PartidaDados(e.conta_id if e else conta_padrao, tipo, valor, e.centro_custo_id if e else None,
+                            historico=avancado.historico_evento(e, None, campo=campo.lower(), **ctx) if e else None)
+
+    receber = titulo.tipo == RECEBER
+    conta_juros = _param_contabil(db, coligada_id, "JUROS_RECEBIDOS" if receber else "JUROS_PAGOS") \
+        if (baixa.juros or baixa.multa) and not (ev["JUROS"] and (ev["MULTA"] or not baixa.multa)) else None
+    lado_principal, lado_banco, lado_encargo = ("C", "D", "C") if receber else ("D", "C", "D")
+    partidas = [PartidaDados(banco, lado_banco, baixa.valor_movimento),
+                _partida("PRINCIPAL", contrapartida, lado_principal, baixa.valor)]
+    if ev["MULTA"]:  # multa em conta própria; sem evento, vai junto com os juros
+        partidas.append(_partida("JUROS", conta_juros, lado_encargo, baixa.juros))
+        partidas.append(_partida("MULTA", conta_juros, lado_encargo, baixa.multa))
+    else:
+        partidas.append(_partida("JUROS", conta_juros, lado_encargo, baixa.juros + baixa.multa))
+    if baixa.desconto:
+        conta_desc = None if ev["DESCONTO"] else _param_contabil(
+            db, coligada_id, "DESCONTOS_CONCEDIDOS" if receber else "DESCONTOS_OBTIDOS")
+        partidas.append(_partida("DESCONTO", conta_desc, "D" if receber else "C", baixa.desconto))
     contabil.lancar(db, filial_id=titulo.filial_id, data=baixa.data_contabilizacao or baixa.data, origem="BAIXA",
                     origem_id=baixa.id, partidas=partidas,
                     historico=f"{verbo} {titulo.prefixo}{titulo.numero}/{titulo.parcela} - {titulo.parceiro.nome}")

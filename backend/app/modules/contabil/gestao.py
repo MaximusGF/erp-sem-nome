@@ -350,10 +350,13 @@ def consolidar(db: Session, coligadas: list[int], data: date, grupo: str = "PADR
                                                        "por_empresa": {}, "soma": ZERO, "eliminacao": ZERO})
             item["por_empresa"][col] = l["saldo_atual"]
             item["soma"] += l["saldo_atual"]
-    # intercompany: título entre empresas do grupo (parceiro com CNPJ de filial de outra coligada)
+    # intercompany: com espelhos gerados para a data, elimina os pares casados (os dois lados juntos);
+    # sem espelho, título a título (parceiro com CNPJ de filial de outra coligada)
+    from app.modules.contabil import avancado
+    espelhadas = avancado.eliminacoes_dos_espelhos(db, grupo, data)
     cnpjs = {f.cnpj: f.coligada_id for f in db.scalars(select(Filial).where(Filial.coligada_id.in_(coligadas)))}
-    eliminacoes = []
-    for col in coligadas:
+    eliminacoes = list(espelhadas or [])
+    for col in (coligadas if espelhadas is None else []):
         filiais = [f.id for f in db.scalars(select(Filial).where(Filial.coligada_id == col))]
         for t in db.scalars(select(Titulo).where(Titulo.filial_id.in_(filiais), Titulo.status.in_(("ABERTO", "PARCIAL")),
                                                  Titulo.emissao <= data)):

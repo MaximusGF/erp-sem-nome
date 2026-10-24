@@ -17,6 +17,7 @@ import Titulos from './pages/Titulos'
 import Extrato from './pages/Extrato'
 import FluxoCaixa from './pages/FluxoCaixa'
 import * as Ct from './pages/contabil'
+import * as CtA from './pages/contabil_avancado' // lane A
 import { Bens, Depreciacao } from './pages/patrimonio'
 import * as F from './pages/folha'
 import Cubos from './pages/Cubos'
@@ -109,6 +110,8 @@ const MENU: [string, Item[]][] = [
     ['/contabil/conciliacao', 'Conciliação contábil', 'CTB_RELATORIOS'], ['/contabil/fechamento', 'Fechamento contábil', 'CTB_PERIODOS'],
     ['/contabil/demonstracoes', 'DFC, DMPL, Diário e ECD', 'CTB_RELATORIOS'], ['/contabil/consolidacao', 'Consolidação', 'CTB_RELATORIOS'], ['/contabil/balancete', 'Balancete', 'CTB_RELATORIOS'],
     ['/contabil/razao', 'Razão', 'CTB_RELATORIOS'], ['/contabil/dre', 'DRE', 'CTB_RELATORIOS'],
+    ['/contabil/receitas', 'Reconhecimento de receita', 'CTB_RECEITAS'], ['/contabil/dimensoes', 'Dimensões de análise', 'CTB_DIMENSOES'],
+    ['/contabil/eventos-baixa', 'Eventos de baixa e encargos', 'CTB_PARAMETROS'], ['/contabil/espelhos', 'Espelhos intercompany', 'CTB_RELATORIOS'],
     ['/contabil/balanco', 'Balanço patrimonial', 'CTB_RELATORIOS'], ['/contabil/orcamento', 'Orçado x realizado', 'CTB_ORCAMENTO'],
     ['/contabil/periodos', 'Períodos e apuração', 'CTB_PERIODOS'], ['/contabil/plano', 'Plano de contas', 'CTB_PLANO'],
     ['/contabil/centros-custo', 'Centros de custo', 'CTB_PLANO'], ['/contabil/historicos', 'Históricos padrão', 'CTB_PLANO'],
@@ -243,6 +246,8 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/financeiro/encontros', <Fg.EncontroContas />], ['/financeiro/adiantamentos', <Fg.Adiantamentos />],
   ['/financeiro/renegociacao', <Fg.Renegociacao />], ['/financeiro/caixa', <Fg.Caixa />],
   ['/financeiro/aprovacoes', <Fg.AprovacoesFinanceiras />],
+  ['/contabil/receitas', <CtA.Receitas />], ['/contabil/dimensoes', <CtA.Dimensoes />], ['/contabil/eventos-baixa', <CtA.EventosBaixa />],
+  ['/contabil/espelhos', <CtA.EspelhosConsolidacao />],
   ['/contabil/lancamentos', <Ct.Lancamentos />], ['/contabil/balancete', <Ct.Balancete />], ['/contabil/razao', <Ct.Razao />],
   ['/contabil/dre', <Ct.Dre />], ['/contabil/balanco', <Ct.Balanco />], ['/contabil/orcamento', <Ct.Orcamento />],
   ['/contabil/periodos', <Ct.Periodos />], ['/contabil/plano', <C.PlanoContas />],

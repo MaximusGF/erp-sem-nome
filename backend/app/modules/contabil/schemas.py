@@ -56,6 +56,7 @@ class PartidaIn(BaseModel):
     valor: Money = Field(gt=0)
     centro_custo_id: int | None = None
     historico: str | None = Field(default=None, max_length=250)
+    dimensoes: dict[int, int] | None = None  # {dimensao_id: valor_id}
 
 
 class PartidaOut(PartidaIn, OrmModel):
