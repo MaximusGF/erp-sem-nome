@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.common import ZERO, RegraNegocio, q, ultimo_dia_mes
 from app.modules.cadastros.models import Parceiro, Produto
 from app.modules.core.models import Filial
-from app.modules.fiscal import calculo
+from app.modules.fiscal import calculo, reforma
 from app.modules.fiscal.models import AjusteApuracao, AliquotaUF, ApuracaoFiscal, RegraFiscal
 
 IMPOSTOS = ("ICMS", "ICMS_ST", "IPI", "PIS", "COFINS")
@@ -50,6 +50,7 @@ def resolver_regra(db: Session, *, operacao: str, tipo_id: int, uf_destino: str,
     if melhor is None:
         raise RegraNegocio(f"Nenhuma regra fiscal de {operacao.lower()} atende o produto {produto.codigo} "
                            f"(NCM {produto.ncm}) para {uf_destino}")
+    melhor._ncm_produto = produto.ncm  # transitório: regra_calculo leva o NCM para a redução de IBS/CBS
     return melhor
 
 
@@ -59,7 +60,8 @@ def regra_calculo(r: RegraFiscal) -> calculo.Regra:
         aliq_icms=r.aliq_icms, red_bc_icms=r.red_bc_icms, mva_st=r.mva_st, aliq_icms_st=r.aliq_icms_st,
         red_bc_st=r.red_bc_st, ajusta_mva=r.ajusta_mva, cst_ipi=r.cst_ipi, aliq_ipi=r.aliq_ipi, cst_pis=r.cst_pis,
         aliq_pis=r.aliq_pis, cst_cofins=r.cst_cofins, aliq_cofins=r.aliq_cofins, credita_icms=r.credita_icms,
-        credita_pis_cofins=r.credita_pis_cofins, p_cred_sn=r.p_cred_sn)
+        credita_pis_cofins=r.credita_pis_cofins, p_cred_sn=r.p_cred_sn,
+        ncm=getattr(r, "_ncm_produto", None))
 
 
 def contexto(db: Session, operacao: str, filial: Filial, parceiro: Parceiro) -> calculo.Contexto:
@@ -77,7 +79,8 @@ def contexto(db: Session, operacao: str, filial: Filial, parceiro: Parceiro) -> 
         aliq_interna_origem=origem.aliquota_interna if origem else None,
         aliq_interna_destino=destino.aliquota_interna if destino else None,
         fcp_destino=destino.fcp if destino else ZERO,
-        difal_base_dupla=destino.difal_base_dupla if destino else True)
+        difal_base_dupla=destino.difal_base_dupla if destino else True,
+        **reforma.campos_contexto(db, date.today()))
 
 
 # ---- Períodos e apuração ----------------------------------------------------

@@ -1,14 +1,15 @@
 """Geração dos arquivos do SPED a partir dos documentos e da apuração do ERP (Atlas ERP-0149 e ERP-0150).
 
 EFD ICMS/IPI: blocos 0, B, C (C100/C170/C190), D, E (E100/E110/E116 e E500/E510/E520 para contribuinte de IPI),
-G, H, K, 1 e 9. EFD-Contribuições: blocos 0, A, C (C010/C100/C170), D, F, I, M (M200/M600) e 9.
+G, H, K, 1 e 9. EFD-Contribuições: blocos 0, A, C (C010/C100/C170), D, F, I, M (M100/M105, M200/M210, M500/M505,
+M600/M610) e 9.
 
 O arquivo segue o leiaute do Guia Prático (campos separados por "|", datas DDMMAAAA, decimais com vírgula) e
 fecha a contagem do bloco 9. Ele **precisa ser validado no PVA da Receita** antes da transmissão: versão do
 leiaute (`cod_ver`), cadastro do contabilista, inventário (bloco H em fevereiro), CIAP (G) e produção (K) não são
 gerados pelo ERP e entram com indicador "sem dados".
 """
-from collections import Counter, OrderedDict
+from collections import Counter, OrderedDict, defaultdict
 from datetime import date
 from decimal import Decimal
 
@@ -242,17 +243,7 @@ def efd_contribuicoes(db: Session, filial: Filial, ano: int, mes: int, cod_ver: 
     for bloco in ("D", "F", "I"):
         arq.bloco_vazio(bloco)
     pis, cofins = service.apurar(db, filial, "PIS", ano, mes), service.apurar(db, filial, "COFINS", ano, mes)
-    arq.reg("M001", 0)
-    for registro, a in (("M200", pis), ("M600", cofins)):
-        contribuicao = q(a["debitos"] + a["ajustes_debito"])
-        creditos = q(a["creditos"] + a["ajustes_credito"]) if nao_cumulativo else ZERO
-        anterior = a["saldo_credor_anterior"] if nao_cumulativo else ZERO
-        if nao_cumulativo:
-            arq.reg(registro, _d(contribuicao), _d(creditos), _d(anterior), _d(a["a_recolher"]), _d(ZERO),
-                    _d(a["deducoes"]), _d(a["a_recolher"]), _d(ZERO), _d(ZERO), _d(ZERO), _d(ZERO), _d(a["a_recolher"]))
-        else:
-            arq.reg(registro, _d(ZERO), _d(ZERO), _d(ZERO), _d(ZERO), _d(ZERO), _d(ZERO), _d(ZERO),
-                    _d(contribuicao), _d(ZERO), _d(a["deducoes"]), _d(a["a_recolher"]), _d(a["a_recolher"]))
+    _bloco_m(arq, db, filial, ano, mes, docs, pis, cofins, nao_cumulativo)
     arq.fechar_bloco("M")
     arq.reg("1001", 1)
     arq.fechar_bloco("1")
@@ -278,3 +269,68 @@ def conferir(conteudo: str) -> dict:
             erros.append(f"Linha sem delimitação: {l[:40]}")
             break
     return {"linhas": len(linhas), "registros": dict(contagem), "valido": not erros, "erros": erros}
+
+
+def _bloco_m(arq: "Arquivo", db: Session, filial: Filial, ano: int, mes: int, docs, pis: dict, cofins: dict,
+             nao_cumulativo: bool) -> None:
+    """Créditos (M100/M105, M500/M505), contribuição (M200/M210, M600/M610).
+
+    O crédito descontado no mês é limitado à contribuição; o que sobra fica como saldo (SLD_CRED) e vai para o mês
+    seguinte pelo saldo credor da apuração."""
+    from app.modules.fiscal import creditos
+    bases = creditos.base_pis_cofins(db, filial, ano, mes) if nao_cumulativo else []
+    receitas = defaultdict(lambda: {"receita": ZERO, "base": ZERO, "pis": ZERO, "cofins": ZERO})
+    for ind_oper, mov in docs:
+        if ind_oper != "1" or mov.status == "CANCELADO":
+            continue
+        for it in mov.itens:
+            if it.valor_pis or it.valor_cofins:
+                r = receitas[(it.aliq_pis, it.aliq_cofins)]
+                r["receita"] += it.valor_total
+                r["base"] += it.bc_pis
+                r["pis"] += it.valor_pis
+                r["cofins"] += it.valor_cofins
+    arq.reg("M001", 0)
+    for imposto, a, reg_cred, reg_det, reg_cont, reg_cont_det in (("PIS", pis, "M100", "M105", "M200", "M210"),
+                                                                    ("COFINS", cofins, "M500", "M505", "M600", "M610")):
+        chave_cred = "credito_pis" if imposto == "PIS" else "credito_cofins"
+        chave_aliq = "aliq_pis" if imposto == "PIS" else "aliq_cofins"
+        chave_cst = "cst_pis" if imposto == "PIS" else "cst_cofins"
+        contribuicao = q(a["debitos"] + a["ajustes_debito"])
+        disponivel_mes = contribuicao
+        total_desc = ZERO
+        por_aliquota = defaultdict(list)
+        for b in bases:
+            por_aliquota[b[chave_aliq]].append(b)
+        ajuste_cred = a["ajustes_credito"]
+        for aliq, grupo in sorted(por_aliquota.items()):
+            credito = q(sum((g[chave_cred] for g in grupo), ZERO))
+            base = q(sum((g["base"] for g in grupo), ZERO))
+            acres, ajuste_cred = ajuste_cred, ZERO  # ajustes de crédito entram no primeiro M100/M500
+            disp = credito + acres
+            desc = min(disp, disponivel_mes)
+            disponivel_mes -= desc
+            total_desc += desc
+            arq.reg(reg_cred, "101", "0", _d(base), _d(aliq, 4), "", "", _d(credito), _d(acres), _d(ZERO), _d(ZERO),
+                    _d(disp), "0" if desc == disp else "1", _d(desc), _d(disp - desc))
+            for g in grupo:
+                arq.reg(reg_det, g["natureza"], g[chave_cst], _d(g["base_total"]), _d(ZERO), _d(g["base_total"]),
+                        _d(g["base"]), "", "", "")
+        anterior = a["saldo_credor_anterior"] if nao_cumulativo else ZERO
+        desc_ant = min(anterior, disponivel_mes)
+        devida = contribuicao - total_desc - desc_ant
+        recolher = max(ZERO, devida - a["deducoes"])
+        if nao_cumulativo:
+            arq.reg(reg_cont, _d(contribuicao), _d(total_desc), _d(desc_ant), _d(devida), _d(ZERO), _d(a["deducoes"]),
+                    _d(recolher), _d(ZERO), _d(ZERO), _d(ZERO), _d(ZERO), _d(recolher))
+        else:
+            arq.reg(reg_cont, _d(ZERO), _d(ZERO), _d(ZERO), _d(ZERO), _d(ZERO), _d(ZERO), _d(ZERO),
+                    _d(contribuicao), _d(ZERO), _d(a["deducoes"]), _d(recolher), _d(recolher))
+        ajuste_deb = a["ajustes_debito"]
+        for (aliq_p, aliq_c), r in sorted(receitas.items()):
+            aliq = aliq_p if imposto == "PIS" else aliq_c
+            valor = q(r["pis"] if imposto == "PIS" else r["cofins"])
+            acres, ajuste_deb = ajuste_deb, ZERO
+            arq.reg(reg_cont_det, "01" if nao_cumulativo else "51", _d(r["receita"]), _d(r["base"]), _d(ZERO),
+                    _d(ZERO), _d(r["base"]), _d(aliq, 4), "", "", _d(valor), _d(acres), _d(ZERO), _d(ZERO), _d(ZERO),
+                    _d(valor + acres))

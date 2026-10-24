@@ -8,6 +8,8 @@ from datetime import datetime
 from decimal import Decimal
 from xml.etree import ElementTree as ET
 
+from sqlalchemy.orm import object_session
+
 from app.common import CODIGO_UF, mod11_chave
 
 NS = "http://www.portalfiscal.inf.br/nfe"
@@ -110,6 +112,15 @@ def _contexto_nfce(mov, filial) -> dict:
             "consumidor": venda if venda and venda.cpf_cnpj else None}
 
 
+def _cbenef(db, ncm: str | None, data, operacao: str) -> str | None:
+    """Código de benefício fiscal (cBenef) da classificação fiscal vigente do NCM."""
+    if db is None or not ncm:
+        return None
+    from app.modules.cadastros.mestres import classificacao_vigente
+    c = classificacao_vigente(db, ncm, data, operacao)
+    return c.beneficio_fiscal if c and c.beneficio_fiscal else None
+
+
 def gerar_xml(mov, filial, chave: str, ambiente: int = 2, chave_referenciada: str | None = None) -> str:
     nfce = mov.tipo.modelo == "65"
     ctx65 = _contexto_nfce(mov, filial) if nfce else {}
@@ -189,6 +200,14 @@ def gerar_xml(mov, filial, chave: str, ambiente: int = 2, chave_referenciada: st
         if parceiro.contribuinte_icms == 1:
             _sub(dest, "IE", parceiro.inscricao_estadual)
 
+    db_sessao = object_session(mov)
+    param_reforma = None
+    if db_sessao is not None and not simples and any(i.bc_ibs_cbs for i in mov.itens):
+        from app.modules.fiscal import reforma
+        param_reforma = reforma.parametro(db_sessao, mov.data_emissao.year)
+        if not param_reforma.informar_no_xml:
+            param_reforma = None
+    detalhes_reforma = []
     for it in mov.itens:
         det = _sub(inf, "det")
         det.set("nItem", str(it.item))
@@ -207,6 +226,11 @@ def gerar_xml(mov, filial, chave: str, ambiente: int = 2, chave_referenciada: st
             cest = ET.Element(f"{{{NS}}}CEST")
             cest.text = p.cest
             prod.insert(4, cest)
+        beneficio = _cbenef(db_sessao, p.ncm, mov.data_emissao, "SAIDA" if saida else "ENTRADA")
+        if beneficio:  # cBenef vem depois do NCM/CEST e antes do CFOP
+            el = ET.Element(f"{{{NS}}}cBenef")
+            el.text = beneficio
+            prod.insert(5 if p.cest else 4, el)
         for tag, val in (("vFrete", it.valor_frete), ("vSeg", it.valor_seguro), ("vDesc", it.valor_desconto),
                          ("vOutro", it.valor_outras)):
             if val:
@@ -235,8 +259,14 @@ def gerar_xml(mov, filial, chave: str, ambiente: int = 2, chave_referenciada: st
                              ("pICMSInterPart", "100.0000"), ("vFCPUFDest", _v(it.valor_fcp_destino)),
                              ("vICMSUFDest", _v(it.valor_difal)), ("vICMSUFRemet", "0.00")):
                 _sub(dif, tag, val)
+        if param_reforma is not None:
+            from app.modules.fiscal import reforma
+            d = reforma.item(db_sessao, it, mov.data_emissao, param_reforma)
+            reforma.grupos_item(_sub, imposto, d)
+            detalhes_reforma.append(d)
 
-    tot = _sub(_sub(inf, "total"), "ICMSTot")
+    total_el = _sub(inf, "total")
+    tot = _sub(total_el, "ICMSTot")
     for tag, val in (
         ("vBC", mov.bc_icms), ("vICMS", mov.valor_icms), ("vICMSDeson", 0), ("vFCPUFDest", mov.valor_fcp_destino),
         ("vICMSUFDest", mov.valor_difal), ("vICMSUFRemet", 0), ("vFCP", 0), ("vBCST", mov.bc_icms_st),
@@ -246,6 +276,9 @@ def gerar_xml(mov, filial, chave: str, ambiente: int = 2, chave_referenciada: st
         ("vOutro", mov.valor_outras), ("vNF", mov.valor_total),
     ):
         _sub(tot, tag, _v(val))
+    if detalhes_reforma:
+        from app.modules.fiscal import reforma
+        reforma.grupos_total(_sub, total_el, detalhes_reforma)
 
     _sub(_sub(inf, "transp"), "modFrete", mov.modalidade_frete)
 
@@ -297,7 +330,7 @@ def gerar_xml(mov, filial, chave: str, ambiente: int = 2, chave_referenciada: st
     if simples:
         obs.append("DOCUMENTO EMITIDO POR ME OU EPP OPTANTE PELO SIMPLES NACIONAL. "
                    "NAO GERA DIREITO A CREDITO FISCAL DE IPI.")
-    if mov.valor_cbs or mov.valor_ibs:
+    if (mov.valor_cbs or mov.valor_ibs) and not detalhes_reforma:
         obs.append(f"IBS/CBS 2026 (informativo LC 214/2025): CBS {_v(mov.valor_cbs)} IBS {_v(mov.valor_ibs)}")
     if mov.observacao:
         obs.append(mov.observacao)

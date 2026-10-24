@@ -98,6 +98,10 @@ RECURSOS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "FIN_TITULOS": ("FINANCEIRO", "Contas a pagar e a receber",
                     ("consultar", "incluir", "alterar", "cancelar", "baixar", "estornar", "importar", "acordo", "aprovar")),
     "FIN_CONTAS": ("FINANCEIRO", "Contas/caixas", CRUD + ("fechar",)),
+    # lane A — apuração e conciliação fiscal
+    "FIS_REFORMA": ("FISCAL", "Reforma tributária: CBS, IBS e Imposto Seletivo", CRUD),
+    "FIS_CONCILIACAO": ("FISCAL", "Créditos, benefícios, conciliações e malha fiscal", ("consultar",)),
+    "FIS_ENTRADAS_XML": ("FISCAL", "Fila de XML de entrada e regras por fornecedor", CRUD + ("escriturar",)),
     # lane A — documentos fiscais
     "FIS_NFCE": ("FISCAL", "NFC-e (PDV, contingência e DANFE NFC-e)", CRUD),
     "FIS_NFSE": ("FISCAL", "NFS-e padrão nacional", CRUD),

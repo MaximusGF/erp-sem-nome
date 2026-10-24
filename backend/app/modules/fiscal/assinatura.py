@@ -63,7 +63,7 @@ def assinar(xml: str, ref_id: str, tag_assinada: str, private_key, cert, algorit
     raiz = etree.fromstring(xml.encode() if isinstance(xml, str) else xml)
     alvo = None
     for el in raiz.iter():
-        if etree.QName(el).localname == tag_assinada and el.get("Id") == ref_id:
+        if etree.QName(el).localname == tag_assinada and ref_id in (el.get("Id"), el.get("id")):  # Reinf usa "id"
             alvo = el
             break
     if alvo is None:

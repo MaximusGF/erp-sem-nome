@@ -11,7 +11,8 @@ Regras implementadas:
 - PIS/COFINS: cumulativo 0,65%/3% e não cumulativo 1,65%/7,6%, com exclusão do ICMS da base
   (RE 574.706 / Lei 14.592/2023, inclusive para créditos).
 - Simples Nacional: CSOSN, sem destaque de ICMS (exceto 900), crédito do art. 23 LC 123 no CSOSN 101.
-- IBS/CBS 2026 (LC 214/2025): valores informativos (CBS 0,9% e IBS 0,1%) para regime normal.
+- IBS/CBS (LC 214/2025): alíquotas do ano e reduções por NCM vêm do contexto (`reforma.campos_contexto`);
+  sem parâmetro, o ano-teste 2026 (CBS 0,9% e IBS 0,1%), informativo, só no regime normal.
 """
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -67,6 +68,9 @@ class Contexto:
     difal_base_dupla: bool = True
     calcula_ibs_cbs: bool = True
     dest_suframa: bool = False   # destinatário com inscrição SUFRAMA (ZFM / Área de Livre Comércio)
+    aliq_cbs: Decimal = CBS_2026
+    aliq_ibs: Decimal = IBS_2026  # UF + município
+    reducoes_ibs_cbs: tuple = ()  # ((prefixo NCM, % redução), ...) do mais longo ao mais curto
 
     @property
     def interestadual(self) -> bool:
@@ -96,6 +100,7 @@ class Regra:
     # Desoneração do ICMS (ZFM/SUFRAMA — Conv. ICM 65/88 — e demais isenções com motivo)
     desonera_icms: bool = False
     motivo_desoneracao: str | None = None
+    ncm: str | None = None  # NCM do produto (redução de IBS/CBS por classificação)
 
 
 @dataclass
@@ -282,11 +287,13 @@ def calcular(ctx: Contexto, regra: Regra, origem_produto: int, v: Valores) -> Re
         else:
             r.cst_pis = r.cst_cofins = "70" if ctx.regime_pis_cofins == "NAO_CUMULATIVO" else "98"
 
-    # IBS/CBS — ano-teste 2026 (informativo; não compõe o total da nota)
+    # IBS/CBS — alíquotas do ano, com a redução da classificação do NCM (informativo; não compõe o total da nota)
     if ctx.calcula_ibs_cbs and not filial_simples:
+        reducao = next((red for prefixo, red in ctx.reducoes_ibs_cbs if (regra.ncm or "").startswith(prefixo)), ZERO)
+        fator = (Decimal(100) - reducao) / 100
         r.bc_ibs_cbs = q(base_op - r.valor_icms - r.valor_pis - r.valor_cofins)
-        r.valor_cbs = q(r.bc_ibs_cbs * CBS_2026 / 100)
-        r.valor_ibs = q(r.bc_ibs_cbs * IBS_2026 / 100)
+        r.valor_cbs = q(r.bc_ibs_cbs * ctx.aliq_cbs * fator / 100)
+        r.valor_ibs = q(r.bc_ibs_cbs * ctx.aliq_ibs * fator / 100)
 
     r.valor_total = q(base_op + r.valor_ipi + r.valor_icms_st)
     return r

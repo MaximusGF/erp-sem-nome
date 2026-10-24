@@ -40,6 +40,7 @@ import * as Ctl from './pages/controladoria'
 import * as Tes from './pages/tesouraria'
 import CanaisBancarios from './pages/bancario_canais'
 import * as FDoc from './pages/fiscal_documentos'
+import * as FAp from './pages/fiscal_apuracao' // lane A
 import * as Corp from './pages/corporativo'
 import * as Mst from './pages/cadastros_mestres'
 import ConciliacaoBancaria from './pages/conciliacao'
@@ -78,7 +79,10 @@ const MENU: [string, Item[]][] = [
     ['/fiscal/certificados', 'Certificados digitais', 'FIS_CERTIFICADOS'],
     ['/fiscal/simulador', 'Simulador tributário', 'FIS_REGRAS'], ['/fiscal/auditoria', 'Auditoria fiscal', 'FIS_LIVROS'],
     ['/fiscal/retencoes', 'Retenções na fonte', 'FIS_RETENCOES'], ['/fiscal/obrigacoes', 'SPED e EFD-Reinf', 'FIS_SPED'],
-    ['/fiscal/recebidos', 'Documentos recebidos (DF-e)', 'FIS_RECEBIDOS']]],
+    ['/fiscal/recebidos', 'Documentos recebidos (DF-e)', 'FIS_RECEBIDOS'],
+    ['/fiscal/entradas-xml', 'Entrada de XML', 'FIS_ENTRADAS_XML'], ['/fiscal/reinf-envio', 'EFD-Reinf (envio)', 'FIS_SPED'],
+    ['/fiscal/reforma', 'Reforma tributária (CBS/IBS)', 'FIS_REFORMA'], ['/fiscal/creditos', 'Créditos e benefícios', 'FIS_CONCILIACAO'],
+    ['/fiscal/conciliacao', 'Conciliação fiscal', 'FIS_CONCILIACAO'], ['/fiscal/malha', 'Malha fiscal', 'FIS_CONCILIACAO']]],
   ['Financeiro', [['/financeiro/painel', 'Painel financeiro', 'FIN_TITULOS'],
     ['/financeiro/receber', 'Contas a receber', 'FIN_TITULOS'], ['/financeiro/pagar', 'Contas a pagar', 'FIN_TITULOS'],
     ['/financeiro/alocacao', 'Baixa com alocação', 'FIN_TITULOS'], ['/financeiro/encontros', 'Encontro de contas', 'FIN_TITULOS'],
@@ -246,6 +250,8 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/contabil/eventos', <C.EventosContabeis />], ['/contabil/parametros', <Ct.Parametros />],
   ['/bancario/canais', <CanaisBancarios />],
   ['/fiscal/nfce', <FDoc.NFCe />], ['/fiscal/nfse', <FDoc.NFSe />], ['/fiscal/cte', <FDoc.CTe />], ['/fiscal/mdfe', <FDoc.MDFe />],
+  ['/fiscal/entradas-xml', <FAp.EntradasXml />], ['/fiscal/reinf-envio', <FAp.ReinfEnvio />], ['/fiscal/reforma', <FAp.Reforma />],
+  ['/fiscal/creditos', <FAp.Creditos />], ['/fiscal/conciliacao', <FAp.ConciliacaoFiscal />], ['/fiscal/malha', <FAp.MalhaFiscal />],
   ['/fiscal/complementares', <FDoc.Complementares />], ['/fiscal/devolucoes', <FDoc.Devolucoes />], ['/fiscal/remessas', <FDoc.Remessas />],
   ['/tesouraria/posicao', <Tes.Posicao />], ['/tesouraria/aplicacoes', <Tes.Aplicacoes />], ['/tesouraria/cambio', <Tes.Cambio />],
   ['/tesouraria/recebiveis', <Tes.Recebiveis />], ['/tesouraria/intercompany', <Tes.Intercompany />], ['/tesouraria/garantias', <Tes.Garantias />],
