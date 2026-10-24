@@ -208,6 +208,8 @@ def criar_solicitacao_pagamento(db: Session, sistema: SistemaExterno, chave: Cha
     fornecedor = _parceiro(db, sistema, filial.coligada_id, dados.fornecedorId, "PAGAR")
     if fornecedor.bloqueado:
         raise RegraNegocio("Fornecedor bloqueado no ERP")
+    from app.modules.cadastros.mestres import fornecedor_apto
+    fornecedor_apto(db, fornecedor, "PAGAMENTO")
     natureza_id = _natureza(db, filial.coligada_id, dados.naturezaId)
     centro_custo_id = _centro_custo(db, filial.coligada_id, dados.centroCustoId)
     tecnico = conta_tecnica(db, sistema)

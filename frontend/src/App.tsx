@@ -38,12 +38,16 @@ import * as FisG from './pages/fiscal_gestao'
 import * as CtG from './pages/contabil_gestao'
 import * as Ctl from './pages/controladoria'
 import * as Corp from './pages/corporativo'
+import * as Mst from './pages/cadastros_mestres'
 import ConciliacaoBancaria from './pages/conciliacao'
 
 // [rota, nome, recurso]
 type Item = [string, string, string]
 const MENU: [string, Item[]][] = [
   ['Cadastros', [['/cadastros/parceiros', 'Clientes e fornecedores', 'CAD_PARCEIROS'],
+    ['/cadastros/fornecedores', 'Fornecedores — homologação', 'CAD_HOMOLOGACAO'], ['/cadastros/credito', 'Crédito de clientes', 'CAD_CREDITO'],
+    ['/cadastros/contatos', 'Contatos e endereços', 'CAD_PARCEIROS'], ['/cadastros/marcas', 'Marcas e famílias', 'CAD_PRODUTOS'],
+    ['/cadastros/unidades', 'Unidades de medida', 'CAD_PRODUTOS'], ['/cadastros/classificacoes-fiscais', 'Classificações fiscais', 'FIS_REGRAS'],
     ['/cadastros/produtos', 'Produtos', 'CAD_PRODUTOS'], ['/cadastros/grupos-estoque', 'Grupos de estoque', 'CAD_PRODUTOS'],
     ['/cadastros/grupos-parceiro', 'Grupos de clientes/fornec.', 'CAD_AUXILIARES'],
     ['/cadastros/regioes', 'Regiões', 'CAD_AUXILIARES'], ['/cadastros/produto-fornecedor', 'Produto x fornecedor', 'CAD_PRODUTOS'],
@@ -187,6 +191,9 @@ function Protegido({ children }: { children: React.ReactNode }) {
 
 const ROTAS: [string, React.ReactNode][] = [
   ['/', <Dashboard />],
+  ['/cadastros/fornecedores', <Mst.Fornecedores />], ['/cadastros/credito', <Mst.CreditoClientes />],
+  ['/cadastros/contatos', <Mst.ContatosEnderecos />], ['/cadastros/marcas', <Mst.MarcasFamilias />],
+  ['/cadastros/unidades', <Mst.Unidades />], ['/cadastros/classificacoes-fiscais', <Mst.ClassificacoesFiscais />],
   ['/cadastros/parceiros', <C.Parceiros />], ['/cadastros/produtos', <C.Produtos />],
   ['/cadastros/grupos-estoque', <C.GruposEstoque />], ['/cadastros/grupos-parceiro', <C.GruposParceiro />],
   ['/cadastros/regioes', <C.Regioes />], ['/cadastros/produto-fornecedor', <C.ProdutoFornecedor />],

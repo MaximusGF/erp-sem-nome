@@ -57,6 +57,8 @@ def programar(db: Session, *, titulo: Titulo, conta_bancaria_id: int, data_progr
         raise RegraNegocio(f"Título {titulo.status.lower()} não pode ser programado")
     if titulo.parceiro.bloqueado:
         raise RegraNegocio("Fornecedor bloqueado: libere o cadastro antes de programar o pagamento")
+    from app.modules.cadastros.mestres import fornecedor_apto
+    fornecedor_apto(db, titulo.parceiro, "PAGAMENTO")  # bloqueio de pagamento da homologação do fornecedor
     if data_programada < hoje:
         raise RegraNegocio("Data programada no passado")
     coligada_id = financeiro.coligada_de(db, titulo.filial_id)

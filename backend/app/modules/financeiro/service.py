@@ -44,23 +44,14 @@ def _param_contabil(db: Session, coligada_id: int, chave: str) -> int:
 
 # ---- Crédito ------------------------------------------------------------------
 
-def analisar_credito(db: Session, parceiro: Parceiro, valor: Decimal, hoje: date | None = None) -> None:
-    """Bloqueio manual, limite de crédito (títulos em aberto + novo valor) e títulos vencidos além da tolerância."""
-    hoje = hoje or date.today()
-    if parceiro.bloqueado:
-        raise RegraNegocio(f"Cliente {parceiro.nome} está bloqueado para vendas a prazo")
-    pendentes = (Titulo.parceiro_id == parceiro.id, Titulo.tipo == RECEBER, Titulo.status.in_(PENDENTES),
-                 Titulo.adiantamento.is_(False))
-    if parceiro.dias_tolerancia_atraso > 0:
-        vencido = db.scalar(select(func.min(Titulo.vencimento)).where(*pendentes))
-        if vencido and (hoje - vencido).days > parceiro.dias_tolerancia_atraso:
-            raise RegraNegocio(f"Cliente possui título vencido desde {vencido:%d/%m/%Y} "
-                               f"(tolerância de {parceiro.dias_tolerancia_atraso} dias)")
-    if parceiro.limite_credito > 0:
-        em_aberto = Decimal(db.scalar(select(func.coalesce(func.sum(Titulo.saldo), 0)).where(*pendentes)))
-        if q(em_aberto + valor) > parceiro.limite_credito:
-            raise RegraNegocio(f"Limite de crédito excedido: limite {parceiro.limite_credito}, "
-                               f"em aberto {q(em_aberto)}, operação {q(valor)}")
+def analisar_credito(db: Session, parceiro: Parceiro, valor: Decimal, hoje: date | None = None,
+                     condicao_id: int | None = None) -> None:
+    """Bloqueio manual, limites (geral, por condição e do grupo), vencidos além da tolerância e regras
+    parametrizadas do crédito (Cadastros → Crédito de clientes). Erra com o primeiro motivo."""
+    from app.modules.cadastros.mestres import motivos_credito
+    motivos = motivos_credito(db, parceiro, valor, condicao_id, hoje)
+    if motivos:
+        raise RegraNegocio(motivos[0])
 
 
 # ---- Validações de cadastro -----------------------------------------------------------
