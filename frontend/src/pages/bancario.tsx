@@ -452,6 +452,9 @@ function DetalheLote({ id, fechar, aoMudar }: { id: number; fechar: () => void; 
         {lote.estado === 'AUTORIZADO' &&
           <button className="primario" onClick={() => chamar(`/bancario/lotes/${lote.id}/remessa`, undefined, 'Remessa CNAB gerada')}>
             Gerar remessa CNAB 240</button>}
+        {['AUTORIZADO', 'ENVIADO'].includes(lote.estado) &&
+          <button onClick={() => chamar(`/bancario/canais/lotes/${lote.id}/transmitir-api`, undefined, 'Ordens enviadas pela API do banco')}>
+            Transmitir pela API do banco</button>}
       </div>
 
       {remessas.length > 0 && (
@@ -737,7 +740,7 @@ function DetalheOrdem({ ordem, fechar, aoMudar }: { ordem: Ordem; fechar: () => 
             <button className="primario" disabled={liquidacao.evidencia.trim().length < 3}
               onClick={() => chamar(`/bancario/ordens/${atual.id}/liquidar`, liquidacao, 'Liquidação confirmada')}>
               Confirmar liquidação</button>
-            <button onClick={() => chamar(`/bancario/ordens/${atual.id}/consultar`, undefined, 'Consulta registrada')}>
+            <button onClick={() => chamar(`/bancario/canais/ordens/${atual.id}/consultar`, undefined, 'Consulta feita')}>
               Consultar no banco</button>
           </div>
         </>

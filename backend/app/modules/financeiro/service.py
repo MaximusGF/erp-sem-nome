@@ -109,9 +109,27 @@ def _conta(db: Session, conta_id: int | None, coligada_id: int, filial_id: int |
 
 
 def exigir_conta_aberta(conta: ContaBancaria, data: date) -> None:
-    """Trava de fechamento de caixa: nada pode ser lançado/estornado até a data de fechamento."""
+    """Trava de fechamento de caixa: nada pode ser lançado/estornado até a data de fechamento da conta nem dentro
+    de um período financeiro fechado da coligada."""
     if conta.data_fechamento and data <= conta.data_fechamento:
         raise RegraNegocio(f"Conta/caixa {conta.descricao} fechada até {conta.data_fechamento:%d/%m/%Y}")
+    from sqlalchemy.orm import object_session
+    db = object_session(conta)
+    if db is not None:
+        exigir_periodo_aberto(db, conta.coligada_id, data)
+
+
+def periodo_fechado_ate(db: Session, coligada_id: int) -> date | None:
+    from app.modules.tesouraria.models import FechamentoFinanceiro
+    return db.scalar(select(func.max(FechamentoFinanceiro.data_ate)).where(
+        FechamentoFinanceiro.coligada_id == coligada_id, FechamentoFinanceiro.estado == "FECHADO"))
+
+
+def exigir_periodo_aberto(db: Session, coligada_id: int, data: date, operacao: str = "Lançamento") -> None:
+    fechado = periodo_fechado_ate(db, coligada_id)
+    if fechado and data <= fechado:
+        raise RegraNegocio(f"{operacao} em período financeiro fechado (até {fechado:%d/%m/%Y}): "
+                           "reabra o fechamento na Tesouraria")
 
 
 # ---- Títulos ------------------------------------------------------------------
@@ -164,6 +182,8 @@ def criar_titulo(db: Session, filial_id: int, dados: TituloIn, origem: str = "MA
     """`contabilizar=False`: título que substitui outro (desmembramento, agrupamento) e herda a provisão dele."""
     from app.modules.financeiro import ficha
     coligada_id = _validar_titulo(db, filial_id, dados)
+    if origem in ("MANUAL", "IMPORTACAO"):
+        exigir_periodo_aberto(db, coligada_id, dados.emissao, "Título com emissão")
     p = parametros(db, coligada_id)
     valores = dados.model_dump(exclude={"rateios", "confirmar_duplicidade"})
     valores["juros_mes"] = p.juros_mes_padrao if dados.juros_mes is None else dados.juros_mes
@@ -206,6 +226,28 @@ def atualizar_titulo(db: Session, titulo: Titulo, dados: TituloIn) -> Titulo:
     db.refresh(titulo)
     if titulo.status == ABERTO:
         _contabilizar_provisao(db, titulo)
+    return titulo
+
+
+def reajustar_valor(db: Session, titulo: Titulo, novo_valor: Decimal, motivo: str) -> Titulo:
+    """Novo valor de título ainda sem baixas (correção de empréstimo, reajuste): refaz a provisão contábil."""
+    from app.modules.financeiro import ficha
+    if titulo.status != ABERTO or titulo.valor_baixado > 0:
+        raise RegraNegocio(f"Título {titulo.prefixo}{titulo.numero}/{titulo.parcela} já tem baixa: não é reajustado")
+    novo_valor = q(novo_valor)
+    if novo_valor <= 0:
+        raise RegraNegocio("Valor reajustado deve ser positivo")
+    if novo_valor == titulo.valor:
+        return titulo
+    ficha.exigir_sem_remessa(db, titulo, "Reajuste")
+    ficha.registrar_versao(db, titulo, "REAJUSTE", motivo)
+    contabil.estornar_origem(db, "TITULO", titulo.id)
+    titulo.valor = titulo.saldo = novo_valor
+    if titulo.rateios:
+        for r, v in zip(titulo.rateios, ratear(novo_valor, [r.percentual for r in titulo.rateios])):
+            r.valor = v
+    db.flush()
+    _contabilizar_provisao(db, titulo)
     return titulo
 
 
@@ -363,6 +405,8 @@ def _titulo_provisionado(db: Session, titulo: Titulo) -> bool:
     if titulo.origem == "ACORDO":
         originais = db.scalars(select(Titulo).where(Titulo.acordo_id == titulo.origem_id))
         return any(_titulo_provisionado(db, o) for o in originais)
+    if titulo.origem == "INTERCOMPANY":
+        return True  # dívida/crédito entre coligadas: a contrapartida já está em clientes/fornecedores
     if titulo.origem in ("DESMEMBRAMENTO", "AGRUPAMENTO"):
         from app.modules.financeiro import ficha  # herda a provisão do(s) título(s) substituído(s)
         return any(_titulo_provisionado(db, o) for o in ficha.origens_substituidas(db, titulo))

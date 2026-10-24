@@ -249,6 +249,8 @@ def criar_cobranca_pix(db: Session, conv: ConvenioCobranca, titulo: Titulo, valo
                       expira_em=datetime.now() + timedelta(hours=validade_horas), usuario_id=usuario_id)
     db.add(cob)
     db.flush()
+    from app.modules.bancario import integracao
+    integracao.registrar_cob_no_psp(db, cob)  # com credencial de API do PSP: cobrança dinâmica (API Pix do Bacen)
     return cob
 
 

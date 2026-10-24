@@ -97,6 +97,8 @@ class ItemLoteIn(BaseModel):
     valor: Money | None = Field(default=None, gt=0)
     data_agendada: date | None = None
     historico: str | None = Field(default=None, max_length=200)
+    linha_digitavel: str | None = Field(default=None, max_length=60)  # boleto: vazio = da ficha do título
+    codigo_barras: str | None = Field(default=None, pattern=r"^\d{44}$")
 
     @model_validator(mode="after")
     def _validar(self):
@@ -131,7 +133,7 @@ def _ordem_out(o: OrdemBancaria, eventos: bool = False) -> dict:
         "ocorrencia_codigo": o.ocorrencia_codigo, "ocorrencia_mensagem": o.ocorrencia_mensagem,
         "data_liquidacao": o.data_liquidacao, "baixa_id": o.baixa_id, "movimento_id": o.movimento_id,
         "motivo_cancelamento": o.motivo_cancelamento, "historico": o.historico,
-        "sequencial_cnab": o.sequencial_cnab,
+        "sequencial_cnab": o.sequencial_cnab, "codigo_barras": o.codigo_barras, "linha_digitavel": o.linha_digitavel,
     }
     if eventos:
         dados["eventos"] = [{"data": e.data, "origem": e.origem, "estado": e.estado,

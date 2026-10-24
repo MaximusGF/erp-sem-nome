@@ -313,6 +313,16 @@ async def importar_cotacoes(moeda: str = Form(..., pattern=r"^[A-Za-z]{3}$"), ti
     return r
 
 
+@router.post("/cotacoes/{moeda}/bcb")
+def buscar_ptax(moeda: str, de: date, ate: date, ctx: Contexto = Depends(perm(MOE, "incluir")),
+                db: Session = Depends(get_db)):
+    if (ate - de).days > 366:
+        raise RegraNegocio("Busque até um ano por vez")
+    r = service.buscar_ptax(db, moeda, de, ate, ctx.usuario.id)
+    db.commit()
+    return r
+
+
 @router.get("/cambio/converter")
 def converter(valor: Decimal, origem: str, destino: str = "BRL", data: date | None = None, tipo: str = "PTAX",
               ctx: Contexto = Depends(perm(MOE, "consultar")), db: Session = Depends(get_db)):

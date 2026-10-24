@@ -60,11 +60,34 @@ def _expirar_pix(db: Session) -> str:
     return f"{expiradas} cobrança(s) Pix expirada(s)"
 
 
+def _regua_cobranca(db: Session) -> str:
+    from datetime import date
+
+    from app.modules.tesouraria import service as tesouraria
+    r = tesouraria.executar_reguas(db, date.today())
+    return f"régua de cobrança: {sum(r.values())} ação(ões) {r}" if r else "régua de cobrança: nada a fazer"
+
+
+def _coletar_retornos(db: Session) -> str:
+    from app.modules.bancario import integracao
+    r = integracao.coletar_todos(db)
+    return f"retornos bancários: {r['processados']} processado(s), {r['erros']} erro(s)"
+
+
+def _sincronizar_agregadores(db: Session) -> str:
+    from app.modules.bancario import integracao
+    r = integracao.sincronizar_todos_agregadores(db)
+    return f"Open Finance: {r['importadas']} transação(ões), {r['erros']} erro(s)"
+
+
 ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     "escalonar_workflow": ("Escalonar etapas de aprovação vencidas", _escalonar_workflow),
     "avisar_atrasos": ("Avisar aprovadores de prazos vencidos", _avisar_atrasos),
     "entregar_outbox": ("Entregar eventos e webhooks pendentes", _entregar_outbox),
     "expirar_pix": ("Expirar cobranças Pix vencidas", _expirar_pix),
+    "regua_cobranca": ("Executar a régua de cobrança do dia", _regua_cobranca),
+    "coletar_retornos": ("Coletar retornos bancários nas pastas/SFTP", _coletar_retornos),
+    "sincronizar_agregadores": ("Buscar extrato pelo agregador de Open Finance", _sincronizar_agregadores),
 }
 
 

@@ -101,13 +101,15 @@ class ItemPagamento:
     def __init__(self, seu_numero: str, favorecido_nome: str, favorecido_documento: str, meio: str,
                  data_pagamento: date, valor: Decimal, codigo_banco: str | None = None,
                  agencia: str | None = None, agencia_dv: str = "", conta: str | None = None,
-                 conta_dv: str = "", chave_pix: str | None = None, historico: str = ""):
+                 conta_dv: str = "", chave_pix: str | None = None, historico: str = "",
+                 codigo_barras: str | None = None, vencimento: date | None = None, valor_titulo: Decimal | None = None):
         self.seu_numero, self.favorecido_nome = seu_numero, favorecido_nome
         self.favorecido_documento, self.meio = favorecido_documento, meio
         self.data_pagamento, self.valor = data_pagamento, valor
         self.codigo_banco, self.agencia, self.agencia_dv = codigo_banco, agencia, agencia_dv
         self.conta, self.conta_dv = conta, conta_dv
         self.chave_pix, self.historico = chave_pix, historico
+        self.codigo_barras, self.vencimento, self.valor_titulo = codigo_barras, vencimento, valor_titulo
 
 
 def header_arquivo(e: Empresa, sequencial: int, versao: str, geracao: datetime) -> str:
@@ -150,6 +152,20 @@ def segmento_a(e: Empresa, lote: int, sequencial: int, item: ItemPagamento) -> s
         + _texto("", 20) + _data(None) + _num(0, 15)
         + _texto(item.historico, 40)
         + "00" + _texto(FINALIDADE_TED.get(item.meio, ""), 5) + " " * 5 + "0" + " " * 10)
+    return _validar(linha)
+
+
+def segmento_j(e: Empresa, lote: int, sequencial: int, item: ItemPagamento) -> str:
+    """Pagamento de boleto (título de cobrança): código de barras de 44 posições, vencimento e valores."""
+    if not item.codigo_barras or len(item.codigo_barras) != 44:
+        raise RegraNegocio(f"Ordem {item.seu_numero}: boleto sem código de barras de 44 dígitos")
+    titulo = item.valor_titulo if item.valor_titulo is not None else item.valor
+    linha = (
+        _num(e.codigo_banco, 3) + _num(lote, 4) + "3" + _num(sequencial, 5) + "J" + "0" + "00"
+        + _num(item.codigo_barras, 44) + _texto(item.favorecido_nome, 30) + _data(item.vencimento or item.data_pagamento)
+        + _num(titulo, 15, 2) + _num(max(titulo - item.valor, 0), 15, 2) + _num(max(item.valor - titulo, 0), 15, 2)
+        + _data(item.data_pagamento) + _num(item.valor, 15, 2) + _num(0, 15) + _texto(item.seu_numero, 20)
+        + _texto("", 20) + "09" + " " * 6 + " " * 10)
     return _validar(linha)
 
 
@@ -209,7 +225,8 @@ def gerar(e: Empresa, itens: list[ItemPagamento], sequencial: int, tipo_servico:
         total_lote = Decimal(0)
         for item in grupo:
             sequencial_registro += 1
-            linhas.append(segmento_a(e, numero_lote, sequencial_registro, item))
+            linhas.append(segmento_j(e, numero_lote, sequencial_registro, item) if item.meio == "BOLETO"
+                          else segmento_a(e, numero_lote, sequencial_registro, item))
             if item.meio == "PIX" and item.chave_pix:
                 sequencial_registro += 1
                 linhas.append(segmento_b(e, numero_lote, sequencial_registro, item))
@@ -224,9 +241,24 @@ def gerar(e: Empresa, itens: list[ItemPagamento], sequencial: int, tipo_servico:
 
 
 def ler_retorno(conteudo: str) -> list[dict]:
-    """Extrai de cada segmento A o nosso número, o valor efetivado, a data e a ocorrência do banco."""
+    """Extrai de cada segmento A (transferências) e J (boletos) o seu número, o valor efetivado, a data e a
+    ocorrência do banco."""
     itens = []
     for linha in conteudo.replace("\r", "").split("\n"):
+        if len(linha) >= 240 and linha[7] == "3" and linha[13] == "J":
+            ocorrencias = linha[230:240].strip()
+            codigo = ocorrencias[:2] if ocorrencias else ""
+            estado, mensagem = OCORRENCIAS.get(codigo, ("RESULTADO_DESCONHECIDO",
+                                                        f"Ocorrência {codigo or '(vazia)'} não mapeada"))
+            itens.append({
+                "lote": int(linha[3:7] or 0), "sequencial": int(linha[8:13] or 0),
+                "seu_numero": linha[182:202].strip(), "favorecido": linha[61:91].strip(),
+                "data_pagamento": linha[144:152], "valor": Decimal(linha[152:167] or 0) / 100,
+                "data_efetiva": linha[144:152], "valor_efetivo": Decimal(linha[152:167] or 0) / 100,
+                "nosso_numero": linha[202:222].strip(), "ocorrencias": ocorrencias, "codigo_barras": linha[17:61],
+                "codigo": codigo, "estado": estado, "mensagem": mensagem,
+            })
+            continue
         if len(linha) < 240 or linha[7] != "3" or linha[13] != "A":
             continue
         ocorrencias = linha[230:240].strip()

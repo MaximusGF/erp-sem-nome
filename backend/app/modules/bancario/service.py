@@ -166,11 +166,23 @@ def montar_lote(db: Session, *, coligada_id: int, convenio_id: int, data_alvo: d
         if favorecido is None or favorecido.coligada_id != coligada_id:
             raise RegraNegocio("Favorecido não encontrado nesta coligada")
         validar_favorecido(db, favorecido, meio)
+        barras = linha = None
+        if meio == "BOLETO":
+            from app.modules.bancario import integracao
+            lido = None
+            if item.get("linha_digitavel") or item.get("codigo_barras"):
+                from app.modules.cobranca.service import ler_boleto_para_pagamento
+                lido = ler_boleto_para_pagamento(item.get("linha_digitavel") or item["codigo_barras"])
+            elif titulo is not None:
+                lido = integracao.boleto_do_titulo(db, titulo)  # gravado na ficha do título (aba Integrações)
+            if lido is None:
+                raise RegraNegocio("Pagamento de boleto exige a linha digitável (na ficha do título ou no item)")
+            barras, linha = lido["codigo_barras"], lido["linha_digitavel"]
         ordem = OrdemBancaria(
             coligada_id=coligada_id, convenio_id=c.id, lote_id=lote.id,
             titulo_id=titulo.id if titulo else None, favorecido_id=favorecido.id, meio=meio,
             data_agendada=item.get("data_agendada") or data_alvo, valor=valor, estado=PREPARADA,
-            seu_numero=f"ORD{lote.numero:05d}{len(lote.ordens) + 1:03d}",
+            seu_numero=f"ORD{lote.numero:05d}{len(lote.ordens) + 1:03d}", codigo_barras=barras, linha_digitavel=linha,
             historico=item.get("historico") or (f"{titulo.numero}/{titulo.parcela}" if titulo else "Pagamento"))
         db.add(ordem)
         db.flush()
@@ -277,7 +289,8 @@ def gerar_remessa(db: Session, lote: LotePagamento, usuario_id: int) -> RemessaB
             valor=ordem.valor, codigo_banco=favorecido.codigo_banco, agencia=favorecido.agencia,
             agencia_dv=favorecido.agencia_dv or "", conta=favorecido.conta,
             conta_dv=favorecido.conta_dv or "", chave_pix=favorecido.chave_pix,
-            historico=ordem.historico or ""))
+            historico=ordem.historico or "", codigo_barras=ordem.codigo_barras,
+            vencimento=db.get(Titulo, ordem.titulo_id).vencimento if ordem.titulo_id else None))
     c.sequencial_remessa += 1
     conteudo, meta = cnab240.gerar(empresa, itens, sequencial=c.sequencial_remessa,
                                    tipo_servico=c.tipo_servico, versao_arquivo=c.versao_layout,
@@ -312,6 +325,9 @@ def transmitir(db: Session, remessa: RemessaBancaria, usuario_id: int, enviar=No
         raise RegraNegocio("Lote da remessa não está pronto para transmissão")
     c = db.get(ConvenioBancario, remessa.convenio_id)
     remessa.tentativas += 1
+    if enviar is None:
+        from app.modules.bancario import integracao
+        enviar = integracao.transmissor(db, remessa.convenio_id)  # canal PASTA/SFTP configurado no convênio
     if enviar is not None:
         protocolo, mensagem = enviar(remessa, remessa.conteudo)
     elif settings.fiscal_sefaz_modo == "REAL":

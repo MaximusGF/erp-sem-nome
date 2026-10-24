@@ -1,5 +1,6 @@
 """Administração corporativa: grupo econômico, unidades, centros de resultado, câmbio, calendário, sequências e políticas."""
 from datetime import date, timedelta
+from decimal import Decimal
 
 HOJE = date.today()
 
@@ -209,3 +210,11 @@ def test_politica_versionada_com_aprovador_designado_e_ciencia(client):
     assert p["estado"] == "VIGENTE" and p["revisao_vigente"] == 2
     assert [v["estado"] for v in p["versoes"]] == ["SUBSTITUIDA", "APROVADA"]
     assert client.get("/api/corporativo/minhas-politicas").json()[0]["pendente"] is True
+
+
+def test_leitura_da_ptax_do_bacen_usa_o_boletim_de_fechamento():
+    from app.modules.corporativo.service import ler_ptax_olinda
+    texto = """{"value": [
+      {"cotacaoCompra": 5.1, "cotacaoVenda": 5.11, "dataHoraCotacao": "2026-10-20 10:09:00.0", "tipoBoletim": "Abertura"},
+      {"cotacaoCompra": 5.2, "cotacaoVenda": 5.21, "dataHoraCotacao": "2026-10-20 13:09:00.0", "tipoBoletim": "Fechamento"}]}"""
+    assert ler_ptax_olinda(texto) == [(date(2026, 10, 20), Decimal("5.2"), Decimal("5.21"))]

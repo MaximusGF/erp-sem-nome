@@ -268,6 +268,8 @@ def gerar_recorrentes(db: Session, filiais: list[int], competencia: str) -> list
             continue
         if ((ano * 12 + mes) - (m.inicio.year * 12 + m.inicio.month)) % PERIODICIDADES[m.periodicidade]:
             continue
+        from app.modules.tesouraria.service import reajuste_devido
+        reajuste_devido(db, m, competencia)  # no mês de aniversário aplica o índice acumulado (Tesouraria)
         vencimento = _ajustar_dia_util(db, m.filial_id, date(ano, mes, min(m.dia_vencimento, fim_mes.day)),
                                        m.regra_feriado)
         titulo = financeiro.criar_titulo(db, m.filial_id, TituloIn(

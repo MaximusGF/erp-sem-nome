@@ -205,6 +205,36 @@ def importar_cotacoes(db: Session, moeda: str, texto: str, tipo: str, usuario_id
     return {"importadas": lidas, "erros": erros}
 
 
+def ler_ptax_olinda(texto: str) -> list[tuple[date, Decimal, Decimal]]:
+    """Resposta da API PTAX do Bacen (Olinda): só o boletim de fechamento de cada dia → (data, compra, venda)."""
+    saida = {}
+    for v in json.loads(texto).get("value", []):
+        if v.get("tipoBoletim") not in (None, "Fechamento", "Fechamento PTAX"):
+            continue
+        d = datetime.strptime(v["dataHoraCotacao"][:10], "%Y-%m-%d").date()
+        saida[d] = (d, Decimal(str(v["cotacaoCompra"])), Decimal(str(v["cotacaoVenda"])))
+    return [saida[k] for k in sorted(saida)]
+
+
+def buscar_ptax(db: Session, moeda: str, de: date, ate: date, usuario_id: int | None) -> dict:
+    """PTAX oficial (venda = PTAX, compra registrada à parte) pela API pública do Bacen; não exige credencial."""
+    import urllib.request
+    moeda = moeda.upper()
+    url = ("https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/CotacaoMoedaPeriodo(moeda=@moeda,"
+           f"dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)?@moeda='{moeda}'&@dataInicial='{de:%m-%d-%Y}'"
+           f"&@dataFinalCotacao='{ate:%m-%d-%Y}'&$format=json")
+    try:
+        with urllib.request.urlopen(url, timeout=20) as r:  # noqa: S310 — URL fixa do Bacen
+            texto = r.read().decode("utf-8")
+    except OSError as e:
+        raise RegraNegocio(f"Não foi possível consultar o Bacen: {e}") from None
+    linhas = ler_ptax_olinda(texto)
+    for d, compra, venda in linhas:
+        registrar_cotacao(db, moeda, "BRL", d, "PTAX", venda, "BCB_PTAX", usuario_id)
+        registrar_cotacao(db, moeda, "BRL", d, "COMPRA", compra, "BCB_PTAX", usuario_id)
+    return {"importadas": len(linhas)}
+
+
 # ---- calendário corporativo (ERP-0009) ------------------------------------------------------
 
 def _datas_do_ano(db: Session, filial: Filial | None, ano: int) -> list[dict]:

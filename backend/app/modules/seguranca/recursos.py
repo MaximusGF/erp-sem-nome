@@ -98,6 +98,18 @@ RECURSOS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "FIN_TITULOS": ("FINANCEIRO", "Contas a pagar e a receber",
                     ("consultar", "incluir", "alterar", "cancelar", "baixar", "estornar", "importar", "acordo", "aprovar")),
     "FIN_CONTAS": ("FINANCEIRO", "Contas/caixas", CRUD + ("fechar",)),
+    # lane A — canais bancários
+    "BAN_CANAIS": ("FINANCEIRO", "Canais com o banco: SFTP/VAN, API e Open Finance", CRUD),
+    # lane A — tesouraria
+    "TES_INDICES": ("FINANCEIRO", "Índices econômicos, empréstimo pós-fixado e reajuste de recorrentes", CRUD),
+    "TES_APLICACOES": ("FINANCEIRO", "Aplicações financeiras", CRUD),
+    "TES_CAMBIO": ("FINANCEIRO", "Contratos de câmbio e variação cambial", CRUD),
+    "TES_INTERCOMPANY": ("FINANCEIRO", "Pagamentos entre coligadas e cash pooling", CRUD),
+    "TES_RECEBIVEIS": ("FINANCEIRO", "Cessão e antecipação de recebíveis", CRUD),
+    "TES_GARANTIAS": ("FINANCEIRO", "Garantias prestadas e recebidas", CRUD),
+    "TES_FECHAMENTO": ("FINANCEIRO", "Fechamento financeiro diário e do período", CRUD + ("reabrir",)),
+    "TES_POSICAO": ("FINANCEIRO", "Tesouraria intradia e fluxo projetado", ("consultar",)),
+    "TES_REGUA": ("FINANCEIRO", "Régua de cobrança", CRUD),
     "FIN_EXTRATO": ("FINANCEIRO", "Extrato de caixa", ("consultar", "incluir", "estornar", "conciliar", "transferir")),
     "FIN_FLUXO": ("FINANCEIRO", "Fluxo de caixa", ("consultar",)),
     "FIN_PARAMETROS": ("FINANCEIRO", "Parâmetros e tipos de documento", CRUD),

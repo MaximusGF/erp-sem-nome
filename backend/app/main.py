@@ -13,6 +13,7 @@ from app.config import settings
 from app.database import Base, SessionLocal, engine
 from app.modules import dashboard
 from app.modules.atlas.router import router as atlas_router
+from app.modules.bancario.integracao_router import router as bancario_canais_router
 from app.modules.bancario.router import router as bancario_router
 from app.modules.cadastros.router import router as cadastros_router
 from app.modules.cobranca.router import publica as cobranca_publica
@@ -22,6 +23,7 @@ from app.modules.consultas.router import router as consultas_router
 from app.modules.contabil.router import router as contabil_router
 from app.modules.cadastros.mestres_router import router as mestres_router
 from app.modules.controladoria.router import router as controladoria_router
+from app.modules.tesouraria.router import router as tesouraria_router
 from app.modules.corporativo.router import router as corporativo_router
 from app.modules.core.router import router as core_router
 from app.modules.estoque.router import router as estoque_router
@@ -74,10 +76,10 @@ async def _integridade(_: Request, exc: IntegrityError):
 
 api = APIRouter(prefix="/api")
 for r in (seguranca_router, core_router, mestres_router, cadastros_router, movimentos_router, compras_router, estoque_router,
-          fiscal_router, financeiro_router, financeiro_gestao_router, contabil_router, controladoria_router, corporativo_router,
+          fiscal_router, financeiro_router, financeiro_gestao_router, tesouraria_router, contabil_router, controladoria_router, corporativo_router,
           patrimonio_router,
           folha_router, consultas_router, atlas_router, workflow_router, integracoes_router, integracoes_publica,
-          importacao_router, bancario_router, cobranca_router, cobranca_publica, portal_router, formalizacao_router,
+          importacao_router, bancario_canais_router, bancario_router, cobranca_router, cobranca_publica, portal_router, formalizacao_router,
           dashboard.router):
     api.include_router(r)
 

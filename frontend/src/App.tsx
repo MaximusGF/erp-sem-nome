@@ -37,6 +37,8 @@ import * as Cob from './pages/cobranca'
 import * as FisG from './pages/fiscal_gestao'
 import * as CtG from './pages/contabil_gestao'
 import * as Ctl from './pages/controladoria'
+import * as Tes from './pages/tesouraria'
+import CanaisBancarios from './pages/bancario_canais'
 import * as Corp from './pages/corporativo'
 import * as Mst from './pages/cadastros_mestres'
 import ConciliacaoBancaria from './pages/conciliacao'
@@ -90,7 +92,7 @@ const MENU: [string, Item[]][] = [
   ['Bancário', [['/bancario/pagamentos', 'Fábrica de pagamentos', 'BAN_PAGAMENTOS'],
     ['/bancario/retornos', 'Retornos e conciliação', 'BAN_PAGAMENTOS'],
     ['/bancario/convenios', 'Convênios e favorecidos', 'BAN_CONVENIOS'],
-    ['/bancario/conciliacao', 'Conciliação bancária (OFX)', 'FIN_EXTRATO']]],
+    ['/bancario/conciliacao', 'Conciliação bancária (OFX)', 'FIN_EXTRATO'], ['/bancario/canais', 'Canais com o banco (SFTP, API, Open Finance)', 'BAN_CANAIS']]],
   ['Cobrança', [['/cobranca/boletos', 'Boletos', 'COB_BOLETOS'], ['/cobranca/pix', 'Recebimento Pix', 'COB_PIX'],
     ['/cobranca/cartoes', 'Cartões e adquirentes', 'COB_CARTOES'],
     ['/cobranca/convenios', 'Convênios de cobrança', 'COB_CONVENIOS']]],
@@ -103,6 +105,11 @@ const MENU: [string, Item[]][] = [
     ['/contabil/periodos', 'Períodos e apuração', 'CTB_PERIODOS'], ['/contabil/plano', 'Plano de contas', 'CTB_PLANO'],
     ['/contabil/centros-custo', 'Centros de custo', 'CTB_PLANO'], ['/contabil/historicos', 'Históricos padrão', 'CTB_PLANO'],
     ['/contabil/eventos', 'Eventos de integração', 'CTB_PARAMETROS'], ['/contabil/parametros', 'Parâmetros de integração', 'CTB_PARAMETROS']]],
+  ['Tesouraria', [['/tesouraria/posicao', 'Posição e fluxo projetado', 'TES_POSICAO'], ['/tesouraria/aplicacoes', 'Aplicações financeiras', 'TES_APLICACOES'],
+    ['/tesouraria/cambio', 'Câmbio e variação cambial', 'TES_CAMBIO'], ['/tesouraria/recebiveis', 'Cessão e antecipação', 'TES_RECEBIVEIS'],
+    ['/tesouraria/intercompany', 'Intercompany e pooling', 'TES_INTERCOMPANY'], ['/tesouraria/garantias', 'Garantias', 'TES_GARANTIAS'],
+    ['/tesouraria/fechamento', 'Fechamento financeiro', 'TES_FECHAMENTO'], ['/tesouraria/indices', 'Índices, pós-fixado e reajuste', 'TES_INDICES'],
+    ['/tesouraria/regua', 'Régua de cobrança', 'TES_REGUA']]],
   ['Controladoria', [['/controladoria/orcamento', 'Orçamento empresarial', 'CTL_ORCAMENTO'],
     ['/controladoria/propostas', 'Propostas orçamentárias', 'CTL_ORCAMENTO'], ['/controladoria/rentabilidade', 'Rentabilidade por segmento', 'CTL_ORCAMENTO'],
     ['/controladoria/capex', 'CAPEX', 'CTL_CAPEX'], ['/controladoria/rateios', 'Custos e rateios', 'CTL_RATEIOS'],
@@ -233,6 +240,10 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/contabil/periodos', <Ct.Periodos />], ['/contabil/plano', <C.PlanoContas />],
   ['/contabil/centros-custo', <C.CentrosCusto />], ['/contabil/historicos', <C.Historicos />],
   ['/contabil/eventos', <C.EventosContabeis />], ['/contabil/parametros', <Ct.Parametros />],
+  ['/bancario/canais', <CanaisBancarios />],
+  ['/tesouraria/posicao', <Tes.Posicao />], ['/tesouraria/aplicacoes', <Tes.Aplicacoes />], ['/tesouraria/cambio', <Tes.Cambio />],
+  ['/tesouraria/recebiveis', <Tes.Recebiveis />], ['/tesouraria/intercompany', <Tes.Intercompany />], ['/tesouraria/garantias', <Tes.Garantias />],
+  ['/tesouraria/fechamento', <Tes.Fechamentos />], ['/tesouraria/indices', <Tes.Indices />], ['/tesouraria/regua', <Tes.Regua />],
   ['/controladoria/orcamento', <Ctl.Orcamento />], ['/controladoria/propostas', <Ctl.Propostas />],
   ['/controladoria/rentabilidade', <Ctl.Rentabilidade />], ['/controladoria/capex', <Ctl.Capex />],
   ['/controladoria/rateios', <Ctl.Rateios />], ['/controladoria/indicadores', <Ctl.Indicadores />],
