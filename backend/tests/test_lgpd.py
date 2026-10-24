@@ -6,7 +6,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 
 from app.database import SessionLocal
-from app.modules.core.models import Coligada
+from app.modules.core.models import Coligada, Filial
 from app.modules.lgpd.models import EventoPrivacidade, Tratamento
 from app.modules.lgpd.router import _salvar
 from app.modules.lgpd.schemas import TratamentoEdicao
@@ -150,7 +150,10 @@ def test_lgpd_isola_listagem_detalhe_acao_e_relacao_por_empresa(client):
     t = _tratamento(client)
     with SessionLocal() as db:
         outra = Coligada(codigo=951, razao_social="Outra empresa", cnpj="12345678000100")
-        db.add(outra); db.commit(); outra_id = outra.id
+        db.add(outra); db.flush()
+        db.add(Filial(coligada_id=outra.id, codigo="01", razao_social="Outra empresa", cnpj="12345678000280",
+                      cidade="Manaus", uf="AM", codigo_ibge="1302603"))
+        db.commit(); outra_id = outra.id
     h = {"X-Coligada-Id": str(outra_id)}
     assert client.get("/api/lgpd/tratamentos", headers=h).json() == []
     assert client.get(f"/api/lgpd/tratamentos/{t['id']}", headers=h).status_code == 404
