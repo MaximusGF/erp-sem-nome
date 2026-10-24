@@ -30,6 +30,7 @@ import * as WkfEd from './pages/workflow_editor'
 import Notificacoes from './components/Notificacoes'
 import * as Int from './pages/integracoes'
 import Importacao from './pages/importacao'
+import * as ImpA from './pages/importacao_avancada' // lane A
 import * as Ban from './pages/bancario'
 import Portal from './pages/portal'
 import * as Cml from './pages/comercial'
@@ -83,7 +84,8 @@ const MENU: [string, Item[]][] = [
     ['/fiscal/recebidos', 'Documentos recebidos (DF-e)', 'FIS_RECEBIDOS'],
     ['/fiscal/entradas-xml', 'Entrada de XML', 'FIS_ENTRADAS_XML'], ['/fiscal/reinf-envio', 'EFD-Reinf (envio)', 'FIS_SPED'],
     ['/fiscal/reforma', 'Reforma tributária (CBS/IBS)', 'FIS_REFORMA'], ['/fiscal/creditos', 'Créditos e benefícios', 'FIS_CONCILIACAO'],
-    ['/fiscal/conciliacao', 'Conciliação fiscal', 'FIS_CONCILIACAO'], ['/fiscal/malha', 'Malha fiscal', 'FIS_CONCILIACAO']]],
+    ['/fiscal/conciliacao', 'Conciliação fiscal', 'FIS_CONCILIACAO'], ['/fiscal/malha', 'Malha fiscal', 'FIS_CONCILIACAO'],
+    ['/fiscal/obrigacoes-acessorias', 'Obrigações acessórias', 'FIS_OBRIGACOES']]],
   ['Financeiro', [['/financeiro/painel', 'Painel financeiro', 'FIN_TITULOS'],
     ['/financeiro/receber', 'Contas a receber', 'FIN_TITULOS'], ['/financeiro/pagar', 'Contas a pagar', 'FIN_TITULOS'],
     ['/financeiro/alocacao', 'Baixa com alocação', 'FIN_TITULOS'], ['/financeiro/encontros', 'Encontro de contas', 'FIN_TITULOS'],
@@ -143,7 +145,9 @@ const MENU: [string, Item[]][] = [
     ['/integracoes/monitor', 'Monitor de integrações', 'INT_MONITOR'],
     ['/integracoes/catalogo', 'Catálogo de APIs', 'INT_SISTEMAS'], ['/integracoes/mapeamentos', 'Mapeamentos', 'INT_SISTEMAS'],
     ['/integracoes/webhooks', 'Webhooks', 'INT_SISTEMAS'],
-    ['/importacao', 'Central de importações', 'IMP_CARGAS']]],
+    ['/importacao', 'Central de importações', 'IMP_CARGAS'], ['/importacao/conectores', 'Conectores e agendamentos', 'IMP_CONECTORES'],
+    ['/importacao/pendencias', 'Pendências e de-para', 'IMP_CARGAS'], ['/importacao/aprovacoes', 'Aprovação de cargas', 'IMP_CARGAS'],
+    ['/importacao/historico', 'Histórico do legado', 'IMP_CARGAS'], ['/importacao/ponto', 'Marcações de ponto', 'IMP_CARGAS']]],
   ['Atlas do ERP', [['/atlas/telas', 'Telas e campos', 'ATLAS'],
     ['/atlas/campos', 'Contrato de campos', 'ATLAS'],
     ['/atlas/regras', 'Regras e integrações', 'ATLAS']]],
@@ -257,6 +261,7 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/fiscal/nfce', <FDoc.NFCe />], ['/fiscal/nfse', <FDoc.NFSe />], ['/fiscal/cte', <FDoc.CTe />], ['/fiscal/mdfe', <FDoc.MDFe />],
   ['/fiscal/entradas-xml', <FAp.EntradasXml />], ['/fiscal/reinf-envio', <FAp.ReinfEnvio />], ['/fiscal/reforma', <FAp.Reforma />],
   ['/fiscal/creditos', <FAp.Creditos />], ['/fiscal/conciliacao', <FAp.ConciliacaoFiscal />], ['/fiscal/malha', <FAp.MalhaFiscal />],
+  ['/fiscal/obrigacoes-acessorias', <FAp.ObrigacoesAcessorias />],
   ['/fiscal/complementares', <FDoc.Complementares />], ['/fiscal/devolucoes', <FDoc.Devolucoes />], ['/fiscal/remessas', <FDoc.Remessas />],
   ['/tesouraria/posicao', <Tes.Posicao />], ['/tesouraria/aplicacoes', <Tes.Aplicacoes />], ['/tesouraria/cambio', <Tes.Cambio />],
   ['/tesouraria/recebiveis', <Tes.Recebiveis />], ['/tesouraria/intercompany', <Tes.Intercompany />], ['/tesouraria/garantias', <Tes.Garantias />],
@@ -285,7 +290,8 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/integracoes/sistemas', <Int.Sistemas />], ['/integracoes/monitor', <Int.Monitor />],
   ['/integracoes/catalogo', <Int.CatalogoApis />], ['/integracoes/mapeamentos', <Int.Mapeamentos />],
   ['/integracoes/webhooks', <Int.Webhooks />],
-  ['/importacao', <Importacao />],
+  ['/importacao', <Importacao />], ['/importacao/conectores', <ImpA.Conectores />], ['/importacao/pendencias', <ImpA.PendenciasImportacao />],
+  ['/importacao/aprovacoes', <ImpA.AprovacoesCarga />], ['/importacao/historico', <ImpA.HistoricoLegado />], ['/importacao/ponto', <ImpA.MarcacoesPonto />],
   ['/bancario/convenios', <Ban.Convenios />], ['/bancario/pagamentos', <Ban.Pagamentos />],
   ['/bancario/retornos', <Ban.Retornos />], ['/bancario/conciliacao', <ConciliacaoBancaria />],
   ['/cobranca/boletos', <Cob.Boletos />], ['/cobranca/pix', <Cob.PixCobranca />], ['/cobranca/cartoes', <Cob.Cartoes />],

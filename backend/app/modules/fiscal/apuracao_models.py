@@ -127,3 +127,36 @@ class EntradaXml(Timestamped, Base):
     regra_id: Mapped[int | None] = mapped_column(ForeignKey("fis_regras_entrada.id"))
     movimento_id: Mapped[int | None] = mapped_column(ForeignKey("movimentos.id"))
     motivo: Mapped[str | None] = mapped_column(String(300))
+
+
+# ---- calendário de obrigações acessórias ---------------------------------------------------------
+
+class ObrigacaoAcessoria(Timestamped, Base):
+    """Declaração a entregar (EFD, Reinf, DCTFWeb, GIA, DeSTDA, ECD, ECF...) com a regra do prazo."""
+    __tablename__ = "fis_obrigacoes"
+    __table_args__ = (UniqueConstraint("filial_id", "codigo", name="uq_obrigacao_filial"),)
+
+    filial_id: Mapped[int] = mapped_column(ForeignKey("filiais.id"), index=True)
+    codigo: Mapped[str] = mapped_column(String(20))
+    descricao: Mapped[str] = mapped_column(String(120))
+    esfera: Mapped[str] = mapped_column(String(9))  # FEDERAL | ESTADUAL | MUNICIPAL
+    periodicidade: Mapped[str] = mapped_column(String(10))  # MENSAL | TRIMESTRAL | ANUAL
+    dia_vencimento: Mapped[int]
+    meses_apos: Mapped[int] = mapped_column(default=1)  # prazo no mês seguinte (1) ou mais adiante
+    mes_vencimento: Mapped[int | None]  # anual: mês do prazo (ex.: ECD em maio = 5)
+    responsavel_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    ativo: Mapped[bool] = mapped_column(default=True)
+
+
+class EntregaObrigacao(Base):
+    __tablename__ = "fis_obrigacoes_entregas"
+    __table_args__ = (UniqueConstraint("obrigacao_id", "competencia", name="uq_entrega_competencia"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    obrigacao_id: Mapped[int] = mapped_column(ForeignKey("fis_obrigacoes.id", ondelete="CASCADE"), index=True)
+    competencia: Mapped[str] = mapped_column(String(7))  # AAAA-MM (anual: AAAA-12; trimestral: último mês)
+    prazo: Mapped[date] = mapped_column(Date)
+    entregue_em: Mapped[date | None] = mapped_column(Date)
+    recibo: Mapped[str | None] = mapped_column(String(80))
+    observacao: Mapped[str | None] = mapped_column(String(300))
+    usuario_id: Mapped[int | None]

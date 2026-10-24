@@ -74,6 +74,7 @@ class Entidade:
     reverter: Callable[[Ctx, int, dict], str] | None = None
     exige_filial: bool = False
     modos: tuple[str, ...] = field(default_factory=lambda: MODOS_CADASTRO)
+    reverte_atualizacao: bool = False  # a reversão também devolve o que a carga atualizou (configurações)
 
 
 # ---- conversões --------------------------------------------------------------------
@@ -435,11 +436,16 @@ def _executar_lancamento(ctx: Ctx, dados: dict) -> tuple[int | None, str, str, D
                                  origem="IMPORTACAO")
     if lancamento is None:
         raise LinhaInvalida("lançamento sem partidas válidas")
+    lancamento.origem_id = lancamento.id  # a reversão estorna pela origem
     return lancamento.id, "LANCAMENTO", "CRIADA", dados["valor"]
 
 
 def _reverter_lancamento(ctx: Ctx, registro_id: int, dados: dict) -> str:
-    contabil.estornar_origem(ctx.db, "IMPORTACAO", registro_id)
+    from app.modules.contabil.models import Lancamento
+    lanc = ctx.db.get(Lancamento, registro_id)
+    if lanc is None or lanc.estornado:
+        return "lançamento já estornado"
+    contabil.estornar(ctx.db, lanc)
     return f"lançamento {registro_id} estornado por partida inversa"
 
 

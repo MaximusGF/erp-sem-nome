@@ -451,3 +451,90 @@ def reabrir_entrada(id: int, ctx: Contexto = Depends(perm(ENTRADAS, "alterar")),
 @router.get("/entradas-xml/{id}/xml")
 def xml_entrada(id: int, ctx: Contexto = Depends(perm(ENTRADAS, "consultar")), db: Session = Depends(get_db)):
     return {"xml": _entrada(db, id, ctx).xml}
+
+
+# ---- calendário de obrigações acessórias --------------------------------------------------------
+
+OBRIG = "FIS_OBRIGACOES"
+
+
+class ObrigacaoIn(BaseModel):
+    codigo: str = Field(min_length=2, max_length=20)
+    descricao: str = Field(min_length=3, max_length=120)
+    esfera: str = "FEDERAL"
+    periodicidade: str = "MENSAL"
+    dia_vencimento: int = Field(ge=1, le=31)
+    meses_apos: int = Field(default=1, ge=0, le=12)
+    mes_vencimento: int | None = Field(default=None, ge=1, le=12)
+    responsavel_id: int | None = None
+    ativo: bool = True
+
+
+def _obrigacao(db: Session, id: int, ctx: Contexto):
+    from app.modules.fiscal.apuracao_models import ObrigacaoAcessoria
+    o = db.get(ObrigacaoAcessoria, id)
+    if o is None or o.filial_id not in ctx.filiais_ids:
+        raise HTTPException(404, "Obrigação não encontrada")
+    return o
+
+
+@router.get("/obrigacoes-acessorias")
+def listar_obrigacoes(ctx: Contexto = Depends(perm(OBRIG, "consultar")), db: Session = Depends(get_db)):
+    from app.modules.fiscal.apuracao_models import ObrigacaoAcessoria
+    return [_linha(o) for o in db.scalars(select(ObrigacaoAcessoria).where(
+        ObrigacaoAcessoria.filial_id == ctx.exigir_filial().id).order_by(ObrigacaoAcessoria.codigo))]
+
+
+@router.post("/obrigacoes-acessorias", status_code=201)
+def criar_obrigacao(dados: ObrigacaoIn, ctx: Contexto = Depends(perm(OBRIG, "incluir")), db: Session = Depends(get_db)):
+    from app.modules.fiscal import obrigacoes
+    from app.modules.fiscal.apuracao_models import ObrigacaoAcessoria
+    valores = {**dados.model_dump(), "codigo": dados.codigo.upper(), "esfera": dados.esfera.upper(),
+               "periodicidade": dados.periodicidade.upper()}
+    obrigacoes.validar(valores)
+    filial = ctx.exigir_filial()
+    if db.scalar(select(ObrigacaoAcessoria.id).where(ObrigacaoAcessoria.filial_id == filial.id,
+                                                     ObrigacaoAcessoria.codigo == valores["codigo"])):
+        raise RegraNegocio("Obrigação já cadastrada na filial")
+    o = ObrigacaoAcessoria(filial_id=filial.id, **valores)
+    db.add(o)
+    db.commit()
+    return _linha(o)
+
+
+@router.put("/obrigacoes-acessorias/{id}")
+def alterar_obrigacao(id: int, dados: ObrigacaoIn, ctx: Contexto = Depends(perm(OBRIG, "alterar")),
+                      db: Session = Depends(get_db)):
+    from app.modules.fiscal import obrigacoes
+    o = _obrigacao(db, id, ctx)
+    valores = {**dados.model_dump(), "codigo": o.codigo, "esfera": dados.esfera.upper(),
+               "periodicidade": dados.periodicidade.upper()}
+    obrigacoes.validar(valores)
+    for k, v in valores.items():
+        setattr(o, k, v)
+    db.commit()
+    return _linha(o)
+
+
+@router.get("/obrigacoes-acessorias/calendario")
+def calendario_obrigacoes(inicio: date, fim: date, ctx: Contexto = Depends(perm(OBRIG, "consultar")),
+                          db: Session = Depends(get_db)):
+    from app.modules.fiscal import obrigacoes
+    return obrigacoes.calendario(db, ctx.exigir_filial().id, inicio, fim)
+
+
+class EntregaIn(BaseModel):
+    competencia: str = Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
+    entregue_em: date
+    recibo: str | None = Field(default=None, max_length=80)
+    observacao: str | None = Field(default=None, max_length=300)
+
+
+@router.post("/obrigacoes-acessorias/{id}/entregas")
+def registrar_entrega(id: int, dados: EntregaIn, ctx: Contexto = Depends(perm(OBRIG, "alterar")),
+                      db: Session = Depends(get_db)):
+    from app.modules.fiscal import obrigacoes
+    e = obrigacoes.registrar_entrega(db, _obrigacao(db, id, ctx), dados.competencia, dados.entregue_em, dados.recibo,
+                                     dados.observacao, db.info.get("usuario_id"))
+    db.commit()
+    return _linha(e)

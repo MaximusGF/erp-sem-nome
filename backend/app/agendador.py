@@ -80,6 +80,12 @@ def _sincronizar_agregadores(db: Session) -> str:
     return f"Open Finance: {r['importadas']} transação(ões), {r['erros']} erro(s)"
 
 
+def _importacoes_agendadas(db: Session) -> str:
+    from app.modules.importacao import extra
+    r = extra.executar_agendados(db)
+    return f"importações agendadas: {r['conectores']} conector(es), {r['erros']} erro(s)"
+
+
 ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     "escalonar_workflow": ("Escalonar etapas de aprovação vencidas", _escalonar_workflow),
     "avisar_atrasos": ("Avisar aprovadores de prazos vencidos", _avisar_atrasos),
@@ -88,6 +94,7 @@ ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     "regua_cobranca": ("Executar a régua de cobrança do dia", _regua_cobranca),
     "coletar_retornos": ("Coletar retornos bancários nas pastas/SFTP", _coletar_retornos),
     "sincronizar_agregadores": ("Buscar extrato pelo agregador de Open Finance", _sincronizar_agregadores),
+    "importacoes_agendadas": ("Rodar os conectores de importação agendados", _importacoes_agendadas),
 }
 
 

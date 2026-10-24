@@ -20,7 +20,9 @@ def test_catalogo_de_entidades_e_planilha_modelo(client):
     entidades = client.get("/api/importacao/entidades").json()
     chaves = {e["entidade"] for e in entidades}
     assert chaves == {"USUARIOS", "PARCEIROS", "PRODUTOS", "TITULOS", "BAIXAS", "LANCAMENTOS",
-                      "SALDOS_ESTOQUE", "FUNCIONARIOS"}
+                      "SALDOS_ESTOQUE", "FUNCIONARIOS", "FILIAIS", "PLANO_CONTAS", "CENTROS_CUSTO",
+                      "SALDOS_CONTABEIS", "REGRAS_FISCAIS", "OBRIGACOES", "PROCESSOS", "CONFIGURACOES",
+                      "HISTORICO_LEGADO", "MARCACOES_PONTO", "NFE_ENTRADA"}
     titulos = next(e for e in entidades if e["entidade"] == "TITULOS")
     assert titulos["modos"] == ["OPERACIONAL", "ABERTURA", "HISTORICA"]
     assert titulos["reversivel"] is True
@@ -227,7 +229,7 @@ def test_idempotencia_da_carga_e_reconciliacao(client):
     assert rec["checksum"] and rec["executado_em"]
 
     painel = client.get("/api/importacao/painel").json()
-    assert painel["jobs"] >= 1 and painel["entidades_suportadas"] == 8
+    assert painel["jobs"] >= 1 and painel["entidades_suportadas"] == 19
     assert painel["linhas_rejeitadas"] >= 1
 
 
@@ -266,3 +268,5 @@ def test_lancamentos_contabeis_importados_respeitam_partida_dobrada(client):
     resultado = client.post(f"/api/importacao/jobs/{job['id']}/reverter",
                             json={"motivo": "Lançamento de migração indevido"}).json()
     assert resultado["revertidas"] == 1
+    importados = client.get(f"/api/contabil/lancamentos?de={HOJE}&ate={HOJE}&origem=IMPORTACAO").json()
+    assert importados and all(l["estornado"] for l in importados if l["historico"] == "Ajuste de migração")

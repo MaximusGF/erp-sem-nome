@@ -327,3 +327,37 @@ def test_escrituracao_automatica_e_importacao_da_dfe(client):
         rec = db.query(DocumentoRecebido).filter_by(chave=chave).one()
         assert rec.movimento_id is not None
     assert client.post("/api/fiscal/entradas-xml/dfe").json()["trazidas"] == []
+
+
+# ---- obrigações acessórias ------------------------------------------------------------------------
+
+def test_calendario_de_obrigacoes_entrega_e_malha(client):
+    from datetime import timedelta
+    r = client.post("/api/fiscal/obrigacoes-acessorias", json={"codigo": "efd-contrib", "descricao": "EFD-Contribuições",
+                                                                "dia_vencimento": 10, "meses_apos": 2})
+    assert r.status_code == 201, r.text
+    efd = r.json()
+    assert efd["codigo"] == "EFD-CONTRIB"
+    assert client.post("/api/fiscal/obrigacoes-acessorias", json={"codigo": "ECD", "descricao": "ECD", "periodicidade": "ANUAL",
+                                                                   "dia_vencimento": 31}).status_code == 422  # anual sem mês
+    ecd = client.post("/api/fiscal/obrigacoes-acessorias", json={"codigo": "ECD", "descricao": "ECD", "periodicidade": "ANUAL",
+                                                                  "dia_vencimento": 31, "mes_vencimento": 6, "meses_apos": 0}).json()
+    gia = client.post("/api/fiscal/obrigacoes-acessorias", json={"codigo": "GIA", "descricao": "GIA mensal", "esfera": "ESTADUAL",
+                                                                  "dia_vencimento": 1, "meses_apos": 0}).json()
+    inicio, fim = HOJE - timedelta(days=60), HOJE + timedelta(days=400)
+    cal = client.get(f"/api/fiscal/obrigacoes-acessorias/calendario?inicio={inicio}&fim={fim}").json()
+    assert all(c["prazo"][8:] == "10" for c in cal if c["codigo"] == "EFD-CONTRIB")
+    ecds = [c for c in cal if c["codigo"] == "ECD"]
+    assert ecds and all(c["prazo"][5:] == "06-30" and c["competencia"].endswith("-12") for c in ecds)  # 31 vira 30 em junho
+    vencida = next(c for c in cal if c["codigo"] == "GIA" and c["situacao"] == "VENCIDA")
+    malha = client.get(f"/api/fiscal/malha?inicio={inicio}&fim={HOJE}").json()
+    assert any(a["regra"] == "OBRIGACAO_NAO_ENTREGUE" and vencida["competencia"] in a["referencia"] for a in malha["achados"])
+    r = client.post(f"/api/fiscal/obrigacoes-acessorias/{gia['id']}/entregas",
+                    json={"competencia": vencida["competencia"], "entregue_em": str(HOJE), "recibo": "GIA-123"})
+    assert r.status_code == 200, r.text
+    cal = client.get(f"/api/fiscal/obrigacoes-acessorias/calendario?inicio={inicio}&fim={fim}").json()
+    assert next(c for c in cal if c["codigo"] == "GIA" and c["competencia"] == vencida["competencia"])["situacao"] == "ENTREGUE_ATRASO"
+    assert client.post(f"/api/fiscal/obrigacoes-acessorias/{ecd['id']}/entregas",
+                       json={"competencia": f"{HOJE.year}-05", "entregue_em": str(HOJE)}).status_code == 422  # anual é dezembro
+    assert client.post(f"/api/fiscal/obrigacoes-acessorias/{efd['id']}/entregas",
+                       json={"competencia": f"{HOJE:%Y-%m}", "entregue_em": str(HOJE + timedelta(days=3))}).status_code == 422

@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.common import RegraNegocio, ZERO, q
 from app.modules.importacao import entidades as ent
+from app.modules.importacao import entidades_extra  # noqa: F401 — registra as entidades de migração
 from app.modules.importacao.models import (
     CARREGADO, CONCLUIDO, L_ATUALIZADA, L_CRIADA, L_IGNORADA, L_INVALIDA, L_REVERTIDA, L_VALIDA, PARCIAL,
     REJEITADO, REVERTIDO, SIMULADO, VALIDADO, ImportacaoJob, ImportacaoLinha, ModeloImportacao,
@@ -35,7 +36,14 @@ def ler(nome: str, conteudo: bytes, separador: str | None = None, codificacao: s
     """(formato, linhas). Aceita CSV (separador detectado ou informado) e XLSX."""
     if len(conteudo) > MAX_BYTES:
         raise RegraNegocio(f"Arquivo maior que {MAX_BYTES // (1024 * 1024)} MB")
-    if nome.lower().endswith((".xlsx", ".xlsm")):
+    baixo = nome.lower()
+    if baixo.endswith(".xml"):
+        return "XML", [{"arquivo": nome, "xml": conteudo.decode("utf-8", errors="replace")}]
+    if baixo.endswith(".zip"):
+        return "ZIP", _ler_zip(conteudo)
+    if baixo.endswith((".afd", ".txt")) and _parece_afd(conteudo):
+        return "AFD", ler_afd(conteudo)
+    if baixo.endswith((".xlsx", ".xlsm")):
         wb = load_workbook(io.BytesIO(conteudo), read_only=True, data_only=True)
         ws = wb[aba] if aba and aba in wb.sheetnames else wb.worksheets[0]
         bruto = [linha for linha in ws.iter_rows(values_only=True)]
@@ -62,6 +70,65 @@ def ler(nome: str, conteudo: bytes, separador: str | None = None, codificacao: s
                    for linha in leitor if any((v or "").strip() for v in linha.values() if v is not None)]
 
 
+def _ler_zip(conteudo: bytes) -> list[dict]:
+    import zipfile
+    try:
+        arq = zipfile.ZipFile(io.BytesIO(conteudo))
+    except zipfile.BadZipFile as exc:
+        raise RegraNegocio("Arquivo não é um ZIP válido") from exc
+    itens = [i for i in arq.infolist() if not i.is_dir() and i.filename.lower().endswith(".xml")]
+    if sum(i.file_size for i in itens) > 100 * 1024 * 1024:
+        raise RegraNegocio("ZIP descompactado passa de 100 MB")
+    if len(itens) > MAX_LINHAS:
+        raise RegraNegocio(f"Máximo de {MAX_LINHAS} arquivos por carga")
+    return [{"arquivo": i.filename, "xml": arq.read(i).decode("utf-8", errors="replace")} for i in itens]
+
+
+def _parece_afd(conteudo: bytes) -> bool:
+    primeira = conteudo[:200].decode("latin-1", errors="replace").lstrip("\ufeff").splitlines()[:1]
+    return bool(primeira) and len(primeira[0]) > 10 and primeira[0][:9].isdigit() and primeira[0][9] == "1"
+
+
+def ler_afd(conteudo: bytes) -> list[dict]:
+    """Marcações (registro tipo 3) do AFD do REP.
+
+    Portaria 671/2021: NSR(9) tipo(1) data-hora ISO(24) CPF(12) CRC(4).
+    Portaria 1510/2009: NSR(9) tipo(1) data DDMMAAAA(8) hora HHMM(4) PIS(12).
+    O número de fabricação do REP vem do cabeçalho (tipo 1), quando presente."""
+    linhas, rep = [], None
+    for bruta in conteudo.decode("latin-1", errors="replace").lstrip("\ufeff").splitlines():
+        if len(bruta) < 10 or not bruta[:9].isdigit():
+            continue
+        tipo = bruta[9]
+        if tipo == "1" and len(bruta) >= 204:
+            rep = bruta[187:204].strip() or None
+        if tipo != "3":
+            continue
+        nsr = bruta[:9]
+        if len(bruta) >= 46 and bruta[14] == "-" and "T" in bruta[10:34]:  # 671: 2026-10-24T08:01:00-0300
+            data_hora = bruta[10:29]
+            cpf = bruta[34:46].strip()
+            linhas.append({"nsr": nsr, "data_hora": data_hora, "cpf": cpf, "rep": rep, "_afd": True})
+        elif len(bruta) >= 34:
+            d, h = bruta[10:18], bruta[18:22]
+            linhas.append({"nsr": nsr, "data_hora": f"{d[4:8]}-{d[2:4]}-{d[0:2]} {h[0:2]}:{h[2:4]}",
+                           "pis": bruta[22:34].strip(), "rep": rep, "_afd": True})
+    return linhas
+
+
+def aplicar_depara(db: Session, job: ImportacaoJob, dados: dict) -> dict:
+    """Troca os valores da origem que têm de-para cadastrado (resolução de pendências)."""
+    from app.modules.importacao.extra_models import DeParaImportacao
+    regras = getattr(job, "_depara_cache", None)
+    if regras is None:
+        regras = {(r.campo, r.valor_origem): r.valor_destino for r in db.scalars(select(DeParaImportacao).where(
+            DeParaImportacao.coligada_id == job.coligada_id, DeParaImportacao.entidade.in_((job.entidade, "*"))))}
+        job._depara_cache = regras
+    if not regras:
+        return dados
+    return {k: regras.get((k, str(v).strip()), v) if v not in (None, "") else v for k, v in dados.items()}
+
+
 def aplicar_mapeamento(linha: dict, mapeamento: dict[str, str] | None,
                        padroes: dict[str, object] | None = None) -> dict:
     """Renomeia coluna de origem → campo do ERP e aplica valores fixos (ERP-0315)."""
@@ -86,7 +153,8 @@ def criar_job(db: Session, *, coligada_id: int, filial_id: int | None, entidade:
               arquivo_nome: str, conteudo: bytes, idempotency_key: str, usuario_id: int,
               mapeamento: dict | None = None, padroes: dict | None = None, competencia: date | None = None,
               sistema_id: int | None = None, separador: str | None = None, codificacao: str = "utf-8-sig",
-              aba: str | None = None, linha_cabecalho: int = 1) -> ImportacaoJob:
+              aba: str | None = None, linha_cabecalho: int = 1, linhas_lidas: list[dict] | None = None,
+              formato_lido: str | None = None) -> ImportacaoJob:
     e = ent.entidade(entidade)
     if modo not in e.modos:
         raise RegraNegocio(f"{e.nome} aceita os modos {', '.join(e.modos)}")
@@ -100,7 +168,10 @@ def criar_job(db: Session, *, coligada_id: int, filial_id: int | None, entidade:
     mesmo_arquivo = db.scalar(select(ImportacaoJob).where(
         ImportacaoJob.coligada_id == coligada_id, ImportacaoJob.entidade == e.chave,
         ImportacaoJob.checksum == checksum, ImportacaoJob.estado.in_((CONCLUIDO, PARCIAL))))
-    formato, linhas = ler(arquivo_nome, conteudo, separador, codificacao, aba, linha_cabecalho)
+    if linhas_lidas is not None:  # conector de banco/API: as linhas já vêm prontas
+        formato, linhas = formato_lido or "API", linhas_lidas
+    else:
+        formato, linhas = ler(arquivo_nome, conteudo, separador, codificacao, aba, linha_cabecalho)
     if not linhas:
         raise RegraNegocio("Arquivo sem linhas de dados")
     if len(linhas) > MAX_LINHAS:
@@ -141,7 +212,7 @@ def validar(db: Session, job: ImportacaoJob, usuario_id: int) -> ImportacaoJob:
     for linha in job.linhas:
         if linha.estado in (L_CRIADA, L_ATUALIZADA):
             continue
-        dados = json.loads(linha.dados)
+        dados = aplicar_depara(db, job, json.loads(linha.dados))
         try:
             normalizado = e.validar(ctx, dados)
             chave = e.chave_externa(normalizado)
@@ -185,7 +256,7 @@ def simular(db: Session, job: ImportacaoJob, usuario_id: int, atualizar: bool = 
         for linha in job.linhas:
             if linha.estado != L_VALIDA:
                 continue
-            dados = json.loads(linha.dados)
+            dados = aplicar_depara(db, job, json.loads(linha.dados))
             try:
                 normalizado = e.validar(ctx, dados)
                 _, _, estado, _ = e.executar(ctx, normalizado)
@@ -210,6 +281,8 @@ def executar(db: Session, job: ImportacaoJob, usuario_id: int, atualizar: bool =
         validar(db, job, usuario_id)
     if not job.validas:
         raise RegraNegocio("Nenhuma linha válida para executar")
+    from app.modules.importacao import extra
+    extra.exigir_aprovacao(db, job)
     e = ent.entidade(job.entidade)
     ctx = _ctx(db, job, usuario_id, atualizar)
     criadas = atualizadas = ignoradas = 0
@@ -221,12 +294,15 @@ def executar(db: Session, job: ImportacaoJob, usuario_id: int, atualizar: bool =
             continue
         if linha.estado != L_VALIDA:
             continue
-        dados = json.loads(linha.dados)
+        dados = aplicar_depara(db, job, json.loads(linha.dados))
         ponto = db.begin_nested()
         try:
             normalizado = e.validar(ctx, dados)
             registro_id, tipo, estado, valor = e.executar(ctx, normalizado)
             ponto.commit()
+            if normalizado.get("_anterior") is not None:  # valor anterior para a reversão devolver
+                linha.dados = json.dumps({**json.loads(linha.dados), "_anterior": normalizado["_anterior"]},
+                                         ensure_ascii=False, default=str)
             linha.registro_id = registro_id
             linha.registro_tipo = tipo
             linha.estado = {"CRIADA": L_CRIADA, "ATUALIZADA": L_ATUALIZADA, "IGNORADA": L_IGNORADA}[estado]
@@ -266,12 +342,13 @@ def reverter(db: Session, job: ImportacaoJob, usuario_id: int, motivo: str) -> d
         raise RegraNegocio(f"Job em {job.estado} não tem o que reverter")
     ctx = _ctx(db, job, usuario_id)
     revertidas, bloqueadas = [], []
+    reverte = (L_CRIADA, L_ATUALIZADA) if e.reverte_atualizacao else (L_CRIADA,)
     for linha in job.linhas:
-        if linha.estado != L_CRIADA or not linha.registro_id:
+        if linha.estado not in reverte or (not linha.registro_id and not e.reverte_atualizacao):
             continue
         ponto = db.begin_nested()
         try:
-            dados = e.validar(ctx, json.loads(linha.dados))
+            dados = e.validar(ctx, aplicar_depara(db, job, json.loads(linha.dados)))
             resultado = e.reverter(ctx, linha.registro_id, dados)
             ponto.commit()
             linha.estado = L_REVERTIDA

@@ -351,6 +351,12 @@ def malha(db: Session, filial, inicio: date, fim: date, hoje: date | None = None
                 achados.append(_achado("MEDIA", "APURACAO_ABERTA", f"Apuração de {m:%m/%Y} aberta: "
                                        f"{', '.join(abertas)}", f"{m:%Y-%m}", "/fiscal/apuracao"))
         m = (m + timedelta(days=32)).replace(day=1)
+    # 4b) obrigações acessórias com prazo no período e não entregues
+    from app.modules.fiscal import obrigacoes
+    for o in (obrigacoes.vencidas(db, filial.id, inicio, min(fim, hoje), hoje) if hoje >= inicio else []):
+        achados.append(_achado("ALTA", "OBRIGACAO_NAO_ENTREGUE", f"{o['codigo']} de {o['competencia']} venceu em "
+                               f"{o['prazo']:%d/%m/%Y} sem entrega registrada", f"{o['codigo']} {o['competencia']}",
+                               "/fiscal/obrigacoes-acessorias"))
     # 5) crédito em uso e consumo / crédito de PIS-COFINS no regime cumulativo
     from app.modules.fiscal.creditos import SEM_CREDITO_CFOP
     for mov in service._documentos(db, filial.id, "ENTRADA", inicio, fim):

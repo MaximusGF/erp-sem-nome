@@ -328,3 +328,58 @@ export function EntradasXml() {
     </>
   )
 }
+
+// ---- obrigações acessórias ------------------------------------------------------------------------
+
+const SITUACAO_CLASSE: Record<string, string> = { ENTREGUE: 'FATURADO', ENTREGUE_ATRASO: 'ABERTO', VENCIDA: 'CANCELADO', VENCE_HOJE: 'CANCELADO', A_ENTREGAR: 'ABERTO' }
+
+export function ObrigacoesAcessorias() {
+  const [p, setP] = useState({ inicio: inicioMes(), fim: new Date(Date.now() + 90 * 864e5).toISOString().slice(0, 10) })
+  const lista = useDado<any[]>('/fiscal/obrigacoes-acessorias')
+  const cal = useDado<any[]>(`/fiscal/obrigacoes-acessorias/calendario?inicio=${p.inicio}&fim=${p.fim}`)
+  const [erro, setErro] = useState('')
+  const [edit, setEdit] = useState<any | null>(null)
+  const [entrega, setEntrega] = useState<any | null>(null)
+  const recarregar = () => { lista.recarregar(); cal.recarregar() }
+  return (
+    <>
+      <div className="topo"><h1>Obrigações acessórias</h1>
+        <button className="primario" onClick={() => setEdit({ codigo: '', descricao: '', esfera: 'FEDERAL', periodicidade: 'MENSAL', dia_vencimento: 15, meses_apos: 1, mes_vencimento: '', ativo: true })}>Nova obrigação</button></div>
+      {(erro || cal.erro) && <div className="erro">{erro || cal.erro}</div>}
+      <p className="muted">O prazo cai no dia de vencimento do mês "competência + meses após" (EFD-Contribuições: dia 10, 2 meses após); a anual vence no mês informado do
+        ano seguinte. Obrigação vencida sem entrega aparece na malha fiscal.</p>
+      <div className="card form"><Periodo p={p} set={setP} /></div>
+      <div className="tabela"><table><thead><tr><th>Prazo</th><th>Obrigação</th><th>Competência</th><th>Situação</th><th>Entrega</th><th /></tr></thead>
+        <tbody>{(cal.dado ?? []).map(c => <tr key={`${c.obrigacao_id}-${c.competencia}`} className={c.situacao === 'VENCIDA' ? 'alerta' : ''}>
+          <td>{dataBR(c.prazo)}{!c.entregue_em && c.dias_para_prazo >= 0 && <div className="muted">em {c.dias_para_prazo} dia(s)</div>}</td><td>{c.codigo} — {c.descricao}</td><td>{c.competencia}</td>
+          <td><span className={`status ${SITUACAO_CLASSE[c.situacao]}`}>{c.situacao.replace('_', ' ')}</span></td>
+          <td>{c.entregue_em ? `${dataBR(c.entregue_em)}${c.recibo ? ` · recibo ${c.recibo}` : ''}` : '—'}</td>
+          <td>{!c.entregue_em && <button className="pequeno" onClick={() => setEntrega({ id: c.obrigacao_id, codigo: c.codigo, competencia: c.competencia, entregue_em: hoje(), recibo: '', observacao: '' })}>Registrar entrega</button>}</td></tr>)}</tbody></table>
+        {cal.dado?.length === 0 && <div className="vazio">Nenhum prazo no período.</div>}</div>
+      <h2>Cadastro</h2>
+      <div className="tabela"><table><thead><tr><th>Código</th><th>Descrição</th><th>Esfera</th><th>Periodicidade</th><th>Prazo</th><th /></tr></thead>
+        <tbody>{(lista.dado ?? []).map(o => <tr key={o.id} className={o.ativo ? '' : 'muted'}><td>{o.codigo}</td><td>{o.descricao}</td><td>{o.esfera}</td><td>{o.periodicidade}</td>
+          <td>dia {o.dia_vencimento}{o.periodicidade === 'ANUAL' ? ` de ${o.mes_vencimento}` : `, ${o.meses_apos} mês(es) após`}</td>
+          <td><button className="pequeno" onClick={() => setEdit({ ...o, mes_vencimento: o.mes_vencimento ?? '' })}>Editar</button></td></tr>)}</tbody></table></div>
+      {edit && <Modal titulo={edit.id ? `Obrigação ${edit.codigo}` : 'Nova obrigação'} onFechar={() => setEdit(null)}><div className="form">
+        <label>Código<input value={edit.codigo} disabled={!!edit.id} onChange={e => setEdit({ ...edit, codigo: e.target.value })} /></label>
+        <label className="span3">Descrição<input value={edit.descricao} onChange={e => setEdit({ ...edit, descricao: e.target.value })} /></label>
+        <label>Esfera<select value={edit.esfera} onChange={e => setEdit({ ...edit, esfera: e.target.value })}><option>FEDERAL</option><option>ESTADUAL</option><option>MUNICIPAL</option></select></label>
+        <label>Periodicidade<select value={edit.periodicidade} onChange={e => setEdit({ ...edit, periodicidade: e.target.value })}><option>MENSAL</option><option>TRIMESTRAL</option><option>ANUAL</option></select></label>
+        <label>Dia do prazo<input type="number" min={1} max={31} value={edit.dia_vencimento} onChange={e => setEdit({ ...edit, dia_vencimento: e.target.value })} /></label>
+        {edit.periodicidade === 'ANUAL' ? <label>Mês do prazo<input type="number" min={1} max={12} value={edit.mes_vencimento} onChange={e => setEdit({ ...edit, mes_vencimento: e.target.value })} /></label>
+          : <label>Meses após a competência<input type="number" min={0} max={12} value={edit.meses_apos} onChange={e => setEdit({ ...edit, meses_apos: e.target.value })} /></label>}
+        <label className="check"><input type="checkbox" checked={edit.ativo} onChange={e => setEdit({ ...edit, ativo: e.target.checked })} /> Ativa</label>
+        <div className="botoes span4"><button className="primario" onClick={() => tentar(() => {
+          const body = { ...edit, dia_vencimento: Number(edit.dia_vencimento), meses_apos: Number(edit.meses_apos), mes_vencimento: Number(edit.mes_vencimento) || null, responsavel_id: edit.responsavel_id ?? null }
+          return edit.id ? api(`/fiscal/obrigacoes-acessorias/${edit.id}`, { method: 'PUT', body }) : api('/fiscal/obrigacoes-acessorias', { body })
+        }, setErro, () => { setEdit(null); recarregar() })}>Salvar</button></div></div></Modal>}
+      {entrega && <Modal titulo={`Entrega ${entrega.codigo} ${entrega.competencia}`} onFechar={() => setEntrega(null)} estreito><div className="form">
+        <label>Entregue em<input type="date" value={entrega.entregue_em} onChange={e => setEntrega({ ...entrega, entregue_em: e.target.value })} /></label>
+        <label className="span3">Recibo<input value={entrega.recibo} onChange={e => setEntrega({ ...entrega, recibo: e.target.value })} /></label>
+        <label className="span4">Observação<input value={entrega.observacao} onChange={e => setEntrega({ ...entrega, observacao: e.target.value })} /></label>
+        <div className="botoes span4"><button className="primario" onClick={() => tentar(() => api(`/fiscal/obrigacoes-acessorias/${entrega.id}/entregas`, { body: {
+          competencia: entrega.competencia, entregue_em: entrega.entregue_em, recibo: entrega.recibo || null, observacao: entrega.observacao || null } }), setErro, () => { setEntrega(null); recarregar() })}>Registrar</button></div></div></Modal>}
+    </>
+  )
+}

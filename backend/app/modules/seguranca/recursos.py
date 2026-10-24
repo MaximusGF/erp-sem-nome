@@ -51,7 +51,10 @@ RECURSOS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "INT_MONITOR": ("GLOBAIS", "Monitor de integrações, fila de eventos e reprocessamento",
                     ("consultar", "reprocessar")),
     "IMP_CARGAS": ("GLOBAIS", "Central de importações e migrações",
-                   ("consultar", "incluir", "validar", "executar", "reverter")),
+                   ("consultar", "incluir", "validar", "executar", "reverter", "aprovar")),
+    # lane A — conectores de origem e obrigações acessórias
+    "IMP_CONECTORES": ("GLOBAIS", "Conectores de importação (banco legado e API) e agendamentos", CRUD + ("executar",)),
+    "FIS_OBRIGACOES": ("FISCAL", "Calendário de obrigações acessórias", CRUD),
     "POR_SOLICITACOES": ("GLOBAIS", "Portal do solicitante (compras, despesas, reembolsos)",
                          CRUD + ("enviar", "cancelar", "receber")),
 

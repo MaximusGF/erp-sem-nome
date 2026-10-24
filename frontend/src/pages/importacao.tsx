@@ -106,7 +106,7 @@ export default function Importacao() {
           </select>
         </label>
         <label>Arquivo (CSV ou XLSX)
-          <input ref={entrada} type="file" accept=".csv,.xlsx,.xlsm"
+          <input ref={entrada} type="file" accept=".csv,.xlsx,.xlsm,.xml,.zip,.txt,.afd"
             onChange={e => setArquivo(e.target.files?.[0] ?? null)} />
         </label>
         <button className="primario" onClick={enviar}>Carregar e validar</button>
@@ -176,8 +176,10 @@ function DetalheJob({ id, fechar, aoMudar }: { id: number; fechar: () => void; a
   const [erro, setErro] = useState('')
   const [ok, setOk] = useState('')
 
+  const [aprovacao, setAprovacao] = useState<any | null>(null)
   const carregar = useCallback(() => {
     api<Job>(`/importacao/jobs/${id}`).then(setJob).catch(e => setErro(e.message))
+    api(`/importacao/jobs/${id}/aprovacao`).then(setAprovacao).catch(() => setAprovacao(null))
   }, [id])
   useEffect(() => { carregar() }, [carregar])
 
@@ -211,6 +213,14 @@ function DetalheJob({ id, fechar, aoMudar }: { id: number; fechar: () => void; a
         {job.revertido_em && <> · revertida em {quando(job.revertido_em)}: {job.motivo_reversao}</>}
       </p>
 
+      {aprovacao?.exige && (
+        <div className="aviso">Esta carga exige aprovação de outra pessoa antes de executar ·{' '}
+          {aprovacao.aprovacao ? <>situação <b>{aprovacao.aprovacao.estado}</b>{aprovacao.aprovacao.comentario ? ` — ${aprovacao.aprovacao.comentario}` : ''}</> : 'ainda não solicitada'}
+          {' '}<button className="pequeno" onClick={() => chamar(`/importacao/jobs/${job.id}/aprovacao/solicitar`)}>Solicitar aprovação</button>
+          {aprovacao.aprovacao?.estado === 'PENDENTE' && <>
+            <button className="pequeno" onClick={() => chamar(`/importacao/jobs/${job.id}/aprovacao/decidir`, { aprovar: true })}>Aprovar</button>
+            <button className="pequeno perigo" onClick={() => { const c = prompt('Motivo da rejeição:'); if (c) chamar(`/importacao/jobs/${job.id}/aprovacao/decidir`, { aprovar: false, comentario: c }) }}>Rejeitar</button></>}
+        </div>)}
       <div className="filtros">
         <label className="inline"><input type="checkbox" checked={atualizar}
           onChange={e => setAtualizar(e.target.checked)} /> Atualizar registros existentes</label>

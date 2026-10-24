@@ -35,6 +35,7 @@ from app.modules.fiscal.documentos_router import router as fiscal_documentos_rou
 from app.modules.fiscal.router import router as fiscal_router
 from app.modules.folha.router import router as folha_router
 from app.modules.formalizacao.router import router as formalizacao_router
+from app.modules.importacao.extra_router import router as importacao_extra_router  # lane A
 from app.modules.importacao.router import router as importacao_router
 from app.modules.integracoes.router import publica as integracoes_publica
 from app.modules.integracoes.router import router as integracoes_router
@@ -62,6 +63,7 @@ docs = settings.habilitar_docs
 app = FastAPI(title="ERP", version="0.3.0", lifespan=lifespan, docs_url="/api/docs" if docs else None,
               redoc_url=None, openapi_url="/api/openapi.json" if docs else None)
 app.add_middleware(AuditoriaMiddleware)
+
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=True,
                    allow_methods=["*"], allow_headers=["*"])
 
@@ -82,7 +84,7 @@ for r in (seguranca_router, core_router, mestres_router, cadastros_router, movim
           fiscal_apuracao_router, fiscal_documentos_router, fiscal_router, financeiro_router, financeiro_gestao_router, tesouraria_router, contabil_avancado_router, contabil_router, controladoria_router, corporativo_router,
           patrimonio_router,
           folha_router, consultas_router, atlas_router, workflow_router, integracoes_router, integracoes_publica,
-          importacao_router, bancario_canais_router, bancario_router, cobranca_router, cobranca_publica, portal_router, formalizacao_router,
+          importacao_extra_router, importacao_router, bancario_canais_router, bancario_router, cobranca_router, cobranca_publica, portal_router, formalizacao_router,
           dashboard.router):
     api.include_router(r)
 
