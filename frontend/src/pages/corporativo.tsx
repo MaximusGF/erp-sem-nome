@@ -382,7 +382,7 @@ export function Sequencias() {
   const enc = encodeURIComponent
   const confirmar = () => {
     const base = `/corporativo/sequencias/${enc(acao.escopo)}`
-    const req = acao.tipo === 'config' ? api(`${base}/config`, { method: 'PUT', body: { descricao: acao.descricao || null, prefixo: acao.prefixo, sufixo: acao.sufixo, tamanho: Number(acao.tamanho) } })
+    const req = acao.tipo === 'config' ? api(`${base}/config`, { method: 'PUT', body: { descricao: acao.descricao || null, prefixo: acao.prefixo, sufixo: acao.sufixo, tamanho: Number(acao.tamanho), reinicio: acao.reinicio } })
       : acao.tipo === 'avancar' ? api(`${base}/avancar`, { body: { novo_ultimo: Number(acao.novo_ultimo), motivo: acao.motivo } })
         : api(`${base}/reservas`, { body: { inicio: Number(acao.inicio), fim: Number(acao.fim), motivo: acao.motivo, expira_em: acao.expira_em || null } })
     return tentar(() => req, setErro, () => { setAcao(null); carregar() })
@@ -400,7 +400,7 @@ export function Sequencias() {
             <td className="num">{s.ultimo}</td><td className="num">{s.proximo_formatado}</td>
             <td>{s.reservas.map((r: any) => <div key={r.id}>{r.inicio}–{r.fim}: {r.motivo}{r.expira_em && ` (até ${dataBR(r.expira_em)})`} <button className="pequeno" onClick={() => tentar(() => api(`/corporativo/sequencias/reservas/${r.id}`, { method: 'DELETE' }), setErro, carregar)}>Cancelar</button></div>)}</td>
             <td className="acoes">
-              <button className="pequeno" onClick={() => setAcao({ tipo: 'config', escopo: s.escopo, descricao: s.descricao ?? '', prefixo: s.prefixo, sufixo: s.sufixo, tamanho: s.tamanho })}>Formato</button>
+              {!s.periodo && <button className="pequeno" onClick={() => setAcao({ tipo: 'config', escopo: s.escopo, descricao: s.descricao ?? '', prefixo: s.prefixo, sufixo: s.sufixo, tamanho: s.tamanho, reinicio: s.reinicio ?? 'NUNCA' })}>Formato</button>}
               <button className="pequeno" onClick={() => setAcao({ tipo: 'reserva', escopo: s.escopo, inicio: s.proximo, fim: s.proximo + 99, motivo: '', expira_em: '' })}>Reservar faixa</button>
               <button className="pequeno" onClick={() => setAcao({ tipo: 'avancar', escopo: s.escopo, novo_ultimo: s.ultimo + 1, motivo: '' })}>Avançar</button></td></tr>
         ))}</tbody>
@@ -412,7 +412,9 @@ export function Sequencias() {
             <label className="span4">Descrição<input value={acao.descricao} onChange={e => setAcao({ ...acao, descricao: e.target.value })} /></label>
             <label>Prefixo<input value={acao.prefixo} onChange={e => setAcao({ ...acao, prefixo: e.target.value })} /></label>
             <label>Sufixo<input value={acao.sufixo} onChange={e => setAcao({ ...acao, sufixo: e.target.value })} /></label>
-            <label>Tamanho (zeros à esquerda)<input type="number" min={0} max={15} value={acao.tamanho} onChange={e => setAcao({ ...acao, tamanho: e.target.value })} /></label></>}
+            <label>Tamanho (zeros à esquerda)<input type="number" min={0} max={15} value={acao.tamanho} onChange={e => setAcao({ ...acao, tamanho: e.target.value })} /></label>
+            <label>Reinício da numeração<select value={acao.reinicio} onChange={e => setAcao({ ...acao, reinicio: e.target.value })}>
+              <option value="NUNCA">Nunca (contínua)</option><option value="ANUAL">A cada exercício (ano)</option><option value="MENSAL">A cada mês</option></select></label></>}
           {acao.tipo === 'avancar' && <label>Novo último número<input type="number" value={acao.novo_ultimo} onChange={e => setAcao({ ...acao, novo_ultimo: e.target.value })} /></label>}
           {acao.tipo === 'reserva' && <>
             <label>Número inicial<input type="number" value={acao.inicio} onChange={e => setAcao({ ...acao, inicio: e.target.value })} /></label>
@@ -553,6 +555,68 @@ export function MinhasPoliticas() {
           {aberta.pendente && <button className="primario" onClick={() => tentar(() => api(`/corporativo/politicas/${aberta.id}/ciencia`, { method: 'POST' }), setErro, () => { setAberta(null); carregar() })}>Li e estou ciente</button>}
         </div>
       </Modal>}
+    </>
+  )
+}
+
+// ---- Organograma e hierarquia de chefias (ERP-0005) -----------------------------------------
+
+const TIPOS_NO = ['PRESIDENCIA', 'DIRETORIA', 'GERENCIA', 'COORDENACAO', 'SETOR', 'EQUIPE']
+
+function NoArvore({ n, nivel, editar, cadeia }: { n: any; nivel: number; editar: (n: any) => void; cadeia: (n: any) => void }) {
+  return <>
+    <tr className={n.ativo ? '' : 'muted'}><td style={{ paddingLeft: 8 + nivel * 22 }}>{nivel > 0 && '└ '}<b>{n.nome}</b> <span className="muted">{n.codigo} · {n.tipo.toLowerCase()}</span></td>
+      <td>{n.chefe ?? <span className="status CANCELADO">sem chefe</span>}{n.substituto && <div className="muted">substituto: {n.substituto}</div>}</td>
+      <td className="num">{n.pessoas}</td><td className="num">{n.pessoas_total}</td>
+      <td><button className="pequeno" onClick={() => editar(n)}>Editar</button><button className="pequeno" onClick={() => cadeia(n)}>Cadeia de chefia</button></td></tr>
+    {n.filhos.map((f: any) => <NoArvore key={f.id} n={f} nivel={nivel + 1} editar={editar} cadeia={cadeia} />)}
+  </>
+}
+
+export function Organograma() {
+  const usuarios = useLista('/usuarios')
+  const departamentos = useLista('/folha/departamentos')
+  const centros = useLista('/contabil/centros-custo')
+  const [arvore, setArvore] = useState<any[]>([])
+  const [form, setForm] = useState<any | null>(null)
+  const [cadeia, setCadeia] = useState<any | null>(null)
+  const [erro, setErro] = useState('')
+  const carregar = useCallback(() => { api<any[]>('/corporativo/organograma').then(setArvore).catch(e => setErro(e.message)) }, [])
+  useEffect(carregar, [carregar])
+  const todos: any[] = []
+  const achatar = (ns: any[]) => ns.forEach(n => { todos.push(n); achatar(n.filhos) })
+  achatar(arvore)
+  const salvar = () => tentar(() => {
+    const body = { ...form, pai_id: Number(form.pai_id) || null, chefe_id: Number(form.chefe_id) || null, substituto_id: Number(form.substituto_id) || null,
+      departamento_id: Number(form.departamento_id) || null, centro_custo_id: Number(form.centro_custo_id) || null, ordem: Number(form.ordem) || 0 }
+    return form.id ? api(`/corporativo/organograma/${form.id}`, { method: 'PUT', body }) : api('/corporativo/organograma', { body })
+  }, setErro, () => { setForm(null); carregar() })
+  const sel = (campo: string, lista: any[], rotulo: (x: any) => string) =>
+    <select value={form[campo] ?? ''} onChange={e => setForm({ ...form, [campo]: e.target.value })}><option value="">—</option>{lista.map(x => <option key={x.id} value={x.id}>{rotulo(x)}</option>)}</select>
+  return (
+    <>
+      <div className="topo"><h1>Organograma</h1><button className="primario" onClick={() => setForm({ codigo: '', nome: '', tipo: todos.length ? 'SETOR' : 'PRESIDENCIA', pai_id: todos[0]?.id ?? '', chefe_id: '', substituto_id: '', departamento_id: '', centro_custo_id: '', ordem: 0, ativo: true })}>Nova área</button></div>
+      {erro && <div className="erro">{erro}</div>}
+      <p className="muted">Áreas da empresa com chefe e substituto. O quadro de pessoas vem do departamento da folha; a cadeia de chefia sobe até o topo e, quando a
+        área está sem chefe, o substituto (ou o nível de cima) responde.</p>
+      <div className="tabela"><table><thead><tr><th>Área</th><th>Chefe</th><th className="num">Pessoas</th><th className="num">Com subordinadas</th><th /></tr></thead>
+        <tbody>{arvore.map(n => <NoArvore key={n.id} n={n} nivel={0} editar={x => setForm({ ...x, pai_id: x.pai_id ?? '', chefe_id: x.chefe_id ?? '', substituto_id: x.substituto_id ?? '', departamento_id: x.departamento_id ?? '', centro_custo_id: x.centro_custo_id ?? '' })}
+          cadeia={x => tentar(async () => setCadeia({ area: x.nome, niveis: await api(`/corporativo/organograma/${x.id}/cadeia`) }), setErro)} />)}</tbody></table>
+        {arvore.length === 0 && <div className="vazio">Comece pela área do topo (presidência ou diretoria geral).</div>}</div>
+      {form && <Modal titulo={form.id ? `Área ${form.nome}` : 'Nova área'} onFechar={() => setForm(null)}><div className="form">
+        <label>Código<input value={form.codigo} disabled={!!form.id} onChange={e => setForm({ ...form, codigo: e.target.value })} /></label>
+        <label className="span2">Nome<input value={form.nome} onChange={e => setForm({ ...form, nome: e.target.value })} /></label>
+        <label>Tipo<select value={form.tipo} onChange={e => setForm({ ...form, tipo: e.target.value })}>{TIPOS_NO.map(t => <option key={t}>{t}</option>)}</select></label>
+        <label className="span2">Área superior{sel('pai_id', todos.filter(x => x.id !== form.id), x => `${x.codigo} ${x.nome}`)}</label>
+        <label>Chefe{sel('chefe_id', usuarios, x => x.nome)}</label>
+        <label>Substituto{sel('substituto_id', usuarios, x => x.nome)}</label>
+        <label className="span2">Departamento (folha){sel('departamento_id', departamentos, x => `${x.codigo} ${x.descricao}`)}</label>
+        <label className="span2">Centro de custo{sel('centro_custo_id', centros, x => `${x.codigo} ${x.descricao}`)}</label>
+        <label>Ordem<input type="number" value={form.ordem} onChange={e => setForm({ ...form, ordem: e.target.value })} /></label>
+        <label className="check"><input type="checkbox" checked={form.ativo} onChange={e => setForm({ ...form, ativo: e.target.checked })} /> Ativa</label>
+        <div className="botoes span4"><button className="primario" onClick={salvar}>Salvar</button></div></div></Modal>}
+      {cadeia && <Modal titulo={`Cadeia de chefia — ${cadeia.area}`} onFechar={() => setCadeia(null)} estreito>
+        <ol>{cadeia.niveis.map((n: any) => <li key={n.no_id}><b>{n.area}</b> ({n.tipo.toLowerCase()}): {n.responsavel ?? <span className="status CANCELADO">vago</span>}{n.e_substituto && ' (substituto)'}</li>)}</ol></Modal>}
     </>
   )
 }

@@ -401,14 +401,120 @@ def catalogo(db: Session, coligada_id: int, filial_id: int, q_busca: str | None 
                           .join(LocalEstoque, LocalEstoque.id == SaldoEstoque.local_id)
                           .where(SaldoEstoque.produto_id == produto.id,
                                  LocalEstoque.filial_id == filial_id)) or ZERO
+        from app.modules.cadastros import mestres
+        ficha = mestres.ficha_produto(db, produto.id)
         saida.append({
             "produto_id": produto.id, "codigo": produto.codigo, "descricao": produto.descricao,
             "unidade": produto.unidade, "preco_referencia": produto.preco_venda,
             "custo_referencia": produto.custo, "controla_estoque": produto.controla_estoque,
             "saldo_disponivel": q(Decimal(str(saldo)), 4),
             "disponivel_no_estoque": Decimal(str(saldo)) > 0,
+            "tem_ficha_tecnica": bool(ficha["ficha"]), "variantes": len(ficha["variantes"]),
+            "variante_de": ficha["variante_de"], "atributos_variante": ficha["atributos_variante"],
         })
     return saida
+
+
+def detalhe_catalogo(db: Session, filial_id: int, produto_id: int) -> dict:
+    """ERP-0027: ficha técnica, variantes com saldo e preço, e as imagens do produto."""
+    from app.modules.cadastros import mestres
+    from app.modules.cadastros.mestres_models import ImagemProduto
+    produto = db.get(Produto, produto_id)
+    if produto is None or not produto.ativo:
+        raise RegraNegocio("Produto não encontrado no catálogo")
+    ficha = mestres.ficha_produto(db, produto.id)
+
+    def saldo(pid):
+        v = db.scalar(select(func.coalesce(func.sum(SaldoEstoque.quantidade), 0)).select_from(SaldoEstoque)
+                      .join(LocalEstoque, LocalEstoque.id == SaldoEstoque.local_id)
+                      .where(SaldoEstoque.produto_id == pid, LocalEstoque.filial_id == filial_id)) or ZERO
+        return q(Decimal(str(v)), 4)
+    for v in ficha["variantes"]:
+        v["saldo_disponivel"] = saldo(v["produto_id"])
+    imagens = [{"id": i.id, "nome": i.nome, "principal": i.principal} for i in db.scalars(
+        select(ImagemProduto).where(ImagemProduto.produto_id == produto.id).order_by(ImagemProduto.principal.desc()))]
+    return {"produto_id": produto.id, "codigo": produto.codigo, "descricao": produto.descricao, "unidade": produto.unidade,
+            "preco_referencia": produto.preco_venda, "saldo_disponivel": saldo(produto.id), "ncm": produto.ncm,
+            **{k: ficha[k] for k in ("ficha", "eixos", "variantes", "variante_de", "atributos_variante")}, "imagens": imagens}
+
+
+# ---- carrinho (ERP-0028) --------------------------------------------------------------------------
+
+def carrinho(db: Session, coligada_id: int, usuario_id: int) -> dict:
+    from app.modules.portal.models import ItemCarrinho
+    itens = list(db.scalars(select(ItemCarrinho).where(ItemCarrinho.coligada_id == coligada_id,
+                                                       ItemCarrinho.usuario_id == usuario_id).order_by(ItemCarrinho.id)))
+    produtos = {p.id: p for p in db.scalars(select(Produto).where(Produto.id.in_([i.produto_id for i in itens if i.produto_id] or [0])))}
+    linhas = [{"id": i.id, "produto_id": i.produto_id, "codigo": produtos[i.produto_id].codigo if i.produto_id in produtos else None,
+               "descricao": produtos[i.produto_id].descricao if i.produto_id in produtos else i.descricao,
+               "unidade": i.unidade, "quantidade": i.quantidade, "valor_estimado": i.valor_estimado,
+               "total": q(i.quantidade * i.valor_estimado), "observacao": i.observacao, "atualizado_em": i.atualizado_em}
+              for i in itens]
+    return {"itens": linhas, "total": q(sum((l["total"] for l in linhas), ZERO)), "quantidade_itens": len(linhas)}
+
+
+def adicionar_ao_carrinho(db: Session, coligada_id: int, usuario_id: int, dados) -> None:
+    from app.modules.portal.models import ItemCarrinho
+    agora = datetime.now()
+    if dados.produto_id:
+        produto = db.get(Produto, dados.produto_id)
+        if produto is None or not produto.ativo:
+            raise RegraNegocio("Produto não disponível no catálogo")
+        existente = db.scalar(select(ItemCarrinho).where(ItemCarrinho.coligada_id == coligada_id, ItemCarrinho.usuario_id == usuario_id,
+                                                         ItemCarrinho.produto_id == produto.id))
+        if existente:  # mesmo produto soma a quantidade
+            existente.quantidade += dados.quantidade
+            existente.atualizado_em = agora
+            if dados.observacao:
+                existente.observacao = dados.observacao
+            db.flush()
+            return
+        db.add(ItemCarrinho(usuario_id=usuario_id, coligada_id=coligada_id, produto_id=produto.id, unidade=produto.unidade,
+                            quantidade=dados.quantidade, valor_estimado=dados.valor_estimado or produto.preco_venda or ZERO,
+                            observacao=dados.observacao, criado_em=agora, atualizado_em=agora))
+    else:
+        if not (dados.descricao or "").strip():
+            raise RegraNegocio("Informe o produto do catálogo ou descreva o item")
+        db.add(ItemCarrinho(usuario_id=usuario_id, coligada_id=coligada_id, descricao=dados.descricao.strip(), unidade=dados.unidade,
+                            quantidade=dados.quantidade, valor_estimado=dados.valor_estimado or ZERO, observacao=dados.observacao,
+                            criado_em=agora, atualizado_em=agora))
+    db.flush()
+
+
+def item_do_carrinho(db: Session, coligada_id: int, usuario_id: int, item_id: int):
+    from app.modules.portal.models import ItemCarrinho
+    i = db.get(ItemCarrinho, item_id)
+    if i is None or i.usuario_id != usuario_id or i.coligada_id != coligada_id:
+        raise RegraNegocio("Item não está no seu carrinho")
+    return i
+
+
+def esvaziar_carrinho(db: Session, coligada_id: int, usuario_id: int) -> int:
+    from app.modules.portal.models import ItemCarrinho
+    n = 0
+    for i in db.scalars(select(ItemCarrinho).where(ItemCarrinho.coligada_id == coligada_id, ItemCarrinho.usuario_id == usuario_id)):
+        db.delete(i)
+        n += 1
+    db.flush()
+    return n
+
+
+def finalizar_carrinho(db: Session, coligada_id: int, filial, usuario_id: int, cabecalho: dict):
+    """Vira uma solicitação de compra com os itens do carrinho; o carrinho fica vazio."""
+    from app.modules.portal.models import ItemCarrinho
+    from app.modules.portal.router import ItemIn, SolicitacaoIn
+    itens = list(db.scalars(select(ItemCarrinho).where(ItemCarrinho.coligada_id == coligada_id, ItemCarrinho.usuario_id == usuario_id)
+                            .order_by(ItemCarrinho.id)))
+    if not itens:
+        raise RegraNegocio("Carrinho vazio")
+    dados = SolicitacaoIn(tipo="COMPRA", **cabecalho, itens=[
+        ItemIn(produto_id=i.produto_id, descricao=i.descricao, unidade=i.unidade, quantidade=i.quantidade,
+               valor_estimado=i.valor_estimado, observacao=i.observacao) for i in itens])
+    s = salvar(db, coligada_id=coligada_id, filial=filial, dados=dados, usuario_id=usuario_id)
+    for i in itens:
+        db.delete(i)
+    db.flush()
+    return s
 
 
 def painel(db: Session, coligada_id: int, usuario_id: int) -> dict:

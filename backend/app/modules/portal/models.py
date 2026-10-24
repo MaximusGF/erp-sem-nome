@@ -136,3 +136,20 @@ class ConfirmacaoRecebimento(Timestamped, Base):
     observacao_divergencia: Mapped[str | None] = mapped_column(String(255))
     evidencia: Mapped[str | None] = mapped_column(String(255))
     usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+
+
+class ItemCarrinho(Base):
+    """Carrinho do portal (ERP-0028): fica guardado por usuário até virar solicitação."""
+    __tablename__ = "por_carrinho_itens"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"), index=True)
+    coligada_id: Mapped[int] = mapped_column(ForeignKey("coligadas.id"), index=True)
+    produto_id: Mapped[int | None] = mapped_column(ForeignKey("produtos.id"))
+    descricao: Mapped[str | None] = mapped_column(String(200))
+    unidade: Mapped[str | None] = mapped_column(String(6))
+    quantidade: Mapped[Decimal] = mapped_column(Numeric(15, 4))
+    valor_estimado: Mapped[Decimal] = mapped_column(Numeric(15, 2), default=0)
+    observacao: Mapped[str | None] = mapped_column(String(255))
+    criado_em: Mapped[datetime] = mapped_column(DateTime)
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime)

@@ -139,7 +139,7 @@ def registrar(db: Session, sistema: SistemaExterno, chave: ChaveApi, tipo: str, 
     op = OperacaoIntegracao(
         sistema_id=sistema.id, chave_id=chave.id, coligada_id=chave.coligada_id, tipo=tipo,
         idempotency_key=idempotency_key, external_id=str(external_id) if external_id else None,
-        correlation_id=secrets.token_hex(8), payload_hash=digest,
+        correlation_id=(_trace_atual() or (secrets.token_hex(8),))[0], payload_hash=digest,
         payload=json.dumps(payload, ensure_ascii=False, default=str), estado=RECEBIDA,
         recebida_em=datetime.now())
     db.add(op)
@@ -157,7 +157,21 @@ def concluir(db: Session, op: OperacaoIntegracao, documento_tipo: str, documento
     op.concluida_em = datetime.now()
     op.duracao_ms = int((op.concluida_em - op.recebida_em).total_seconds() * 1000)
     db.flush()
+    _span_operacao(db, op)
     return op
+
+
+def _trace_atual():
+    from app.modules.integracoes import trace
+    return trace.atual()
+
+
+def _span_operacao(db: Session, op: OperacaoIntegracao) -> None:
+    from app.modules.integracoes import trace
+    trace.registrar_span(db, nome=f"operação {op.tipo} → {op.estado}", tipo="OPERACAO", inicio=op.recebida_em,
+                         status="ERRO" if op.estado == REJEITADA else "OK", referencia=f"OPERACAO:{op.id}",
+                         atributos={"operacao_id": op.id, "estado": op.estado, "external_id": op.external_id,
+                                    "documento": op.documento_tipo, "erro": op.erro})
 
 
 def pendenciar(db: Session, op: OperacaoIntegracao, motivo: str) -> OperacaoIntegracao:
@@ -165,6 +179,7 @@ def pendenciar(db: Session, op: OperacaoIntegracao, motivo: str) -> OperacaoInte
     op.estado = PENDENTE
     op.erro = motivo
     db.flush()
+    _span_operacao(db, op)
     return op
 
 
@@ -173,6 +188,7 @@ def rejeitar(db: Session, op: OperacaoIntegracao, motivo: str) -> OperacaoIntegr
     op.erro = motivo
     op.concluida_em = datetime.now()
     db.flush()
+    _span_operacao(db, op)
     return op
 
 
@@ -192,11 +208,17 @@ def resposta(op: OperacaoIntegracao, reaproveitada: bool = False) -> dict:
 
 def publicar(db: Session, tipo: str, chave_agregado: str, payload: dict) -> EventoSaida:
     """Grava o evento na mesma transação do documento (transactional outbox)."""
+    from app.modules.integracoes import trace
+    ctx = trace.atual()
+    if ctx and "traceId" not in payload:
+        payload = {**payload, "traceId": ctx[0]}  # o assinante continua o trace
     evento = EventoSaida(tipo=tipo, chave_agregado=chave_agregado,
                          payload=json.dumps(payload, ensure_ascii=False, default=str),
                          estado=E_PENDENTE, proxima_tentativa=datetime.now(), criado_em=datetime.now())
     db.add(evento)
     db.flush()
+    trace.registrar_span(db, nome=f"evento {tipo}", tipo="EVENTO", inicio=evento.criado_em, referencia=f"EVENTO:{evento.id}",
+                         atributos={"evento_id": evento.id, "agregado": chave_agregado})
     return evento
 
 
@@ -232,19 +254,30 @@ def entregar_pendentes(db: Session, limite: int = 50, enviar=None) -> dict:
             continue
         evento.tentativas += 1
         ok_todos = True
+        from app.modules.integracoes import trace
+        from app.modules.integracoes.resolucao_models import SpanTrace
+        pai = db.scalar(select(SpanTrace).where(SpanTrace.referencia == f"EVENTO:{evento.id}"))
         for a in destinos:
             corpo = evento.payload
             assinatura = assinar_payload(a.segredo, corpo)
+            cabecalhos = {"X-ERP-Event": evento.tipo, "X-ERP-Signature": assinatura}
+            span_id = trace.novo_span_id()
+            if pai is not None:
+                cabecalhos["traceparent"] = trace.montar_traceparent(pai.trace_id, span_id)
+            inicio = datetime.now()
             if enviar is None:
                 status, texto = 200, "entrega simulada"
             else:
                 try:
-                    status, texto = enviar(a.url, corpo,
-                                           {"X-ERP-Event": evento.tipo, "X-ERP-Signature": assinatura},
-                                           a.timeout_segundos)
+                    status, texto = enviar(a.url, corpo, cabecalhos, a.timeout_segundos)
                 except Exception as exc:  # falha de rede não derruba a fila
                     status, texto = 0, f"{type(exc).__name__}: {exc}"[:500]
             sucesso = 200 <= (status or 0) < 300
+            if pai is not None:
+                trace.registrar_span(db, nome=f"webhook {evento.tipo} → {a.url}"[:200], tipo="WEBHOOK", inicio=inicio,
+                                     status="OK" if sucesso else "ERRO", trace_id=pai.trace_id, span_id=span_id,
+                                     parent_span_id=pai.span_id, referencia=f"EVENTO:{evento.id}",
+                                     atributos={"http_status": status, "tentativa": evento.tentativas, "url": a.url})
             ok_todos = ok_todos and sucesso
             db.add(EntregaWebhook(evento_id=evento.id, assinatura_id=a.id, tentativa=evento.tentativas,
                                   data=datetime.now(), sucesso=sucesso, http_status=status,

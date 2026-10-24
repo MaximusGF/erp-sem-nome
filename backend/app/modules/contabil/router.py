@@ -149,6 +149,11 @@ def listar_lancamentos(de: date | None = None, ate: date | None = None, origem: 
 
 @router.post("/lancamentos", response_model=LancamentoOut, status_code=201)
 def criar_lancamento(dados: LancamentoIn, ctx: Contexto = Depends(LANC), db: Session = Depends(get_db)):
+    from app.modules.plataforma import service as plataforma  # motor de regras no lançamento manual
+    codigos = [c.codigo for c in db.scalars(select(PlanoConta).where(PlanoConta.id.in_([p.conta_id for p in dados.partidas])))]
+    plataforma.aplicar(db, ctx.coligada.id, "LANCAMENTO_MANUAL", {
+        "valor": sum((p.valor for p in dados.partidas if p.tipo == "D"), 0), "contas": codigos, "historico": dados.historico,
+        "data": dados.data.isoformat(), "filial": ctx.filial.codigo if ctx.filial else None}, ctx.usuario.id)
     lanc = service.lancar(db, coligada_id=ctx.coligada.id, filial_id=ctx.filial.id if ctx.filial else None,
                           data=dados.data, historico=dados.historico,
                           partidas=[service.PartidaDados(**p.model_dump()) for p in dados.partidas])

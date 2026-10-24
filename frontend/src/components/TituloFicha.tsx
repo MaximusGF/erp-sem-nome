@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, brl, dataBR, getToken, hoje } from '../api'
+import LinhaDoTempo from './LinhaDoTempo'
 import Modal from './Modal'
 
 const ABAS = [['identificacao', 'Identificação'], ['parcelas', 'Parcelas'], ['baixas', 'Baixas'], ['cobranca', 'Cobrança'],
   ['contabil', 'Contábil'], ['integracoes', 'Integrações'], ['documentos', 'Documentos'], ['auditoria', 'Auditoria e versões'],
-  ['relacionamentos', 'Relacionamentos']] as const
+  ['relacionamentos', 'Relacionamentos'], ['linha', 'Linha do tempo']] as const
 
 async function abrirAnexo(id: number) {
   const r = await fetch(`/api/financeiro/titulos/anexos/${id}`, { headers: { Authorization: `Bearer ${getToken()}` } })
@@ -138,6 +139,7 @@ export default function TituloFicha({ id, onFechar, onMudou }: { id: number; onF
           <tbody>{f.auditoria.map((a: any, i: number) => <tr key={i}><td>{dataBR(a.data_hora)}</td><td>{a.usuario_id}</td><td>{a.operacao}</td><td>{a.campo}</td><td>{a.de}</td><td>{a.para}</td></tr>)}</tbody></table></div>
       </>}
 
+      {aba === 'linha' && <LinhaDoTempo entidade="TITULO" id={id} />}
       {aba === 'relacionamentos' && <div className="tabela"><table><thead><tr><th>Vínculo</th><th>Sentido</th><th>Título</th><th className="num">Valor</th><th>Status</th></tr></thead>
         <tbody>{f.relacionamentos.map((r: any, i: number) => <tr key={i}><td>{r.tipo}</td><td>{r.sentido === 'ORIGEM' ? 'veio de' : 'gerou'}</td>
           <td>{r.titulo ? `${r.titulo.documento} — ${r.titulo.parceiro}` : `acordo ${r.acordo_id}`}</td><td className="num">{brl(r.valor)}</td><td>{r.titulo?.status}</td></tr>)}</tbody></table>

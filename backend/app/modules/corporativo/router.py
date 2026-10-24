@@ -415,6 +415,7 @@ class SequenciaConfigIn(BaseModel):
     prefixo: str = Field(default="", max_length=10)
     sufixo: str = Field(default="", max_length=10)
     tamanho: int = Field(default=0, ge=0, le=15)
+    reinicio: Literal["NUNCA", "ANUAL", "MENSAL"] = "NUNCA"
 
 
 class AvancoIn(BaseModel):
@@ -446,7 +447,7 @@ def listar_sequencias(ctx: Contexto = Depends(perm(SEQ, "consultar")), db: Sessi
         desc = service.descrever_escopo(db, s.escopo)
         if desc.get("coligada_id") not in permitidas:
             continue
-        cfg = cfgs.get(s.escopo)
+        cfg = cfgs.get(s.escopo.split("#")[0])
         reservas = reservas_vigentes(db, s.escopo)
         proximo = s.ultimo + 1
         for r in reservas:
@@ -455,7 +456,8 @@ def listar_sequencias(ctx: Contexto = Depends(perm(SEQ, "consultar")), db: Sessi
         saida.append({"escopo": s.escopo, **desc, "descricao": cfg.descricao if cfg else None, "ultimo": s.ultimo,
                       "proximo": proximo, "proximo_formatado": service.formatar(cfg, proximo),
                       "prefixo": cfg.prefixo if cfg else "", "sufixo": cfg.sufixo if cfg else "",
-                      "tamanho": cfg.tamanho if cfg else 0,
+                      "tamanho": cfg.tamanho if cfg else 0, "reinicio": cfg.reinicio if cfg else "NUNCA",
+                      "periodo": desc.get("periodo"),
                       "reservas": [_linha(r) for r in reservas]})
     return saida
 
@@ -464,6 +466,11 @@ def listar_sequencias(ctx: Contexto = Depends(perm(SEQ, "consultar")), db: Sessi
 def configurar_sequencia(escopo: str, dados: SequenciaConfigIn, ctx: Contexto = Depends(perm(SEQ, "alterar")),
                          db: Session = Depends(get_db)):
     _seq(db, escopo, ctx)
+    if "#" in escopo:
+        raise RegraNegocio("Configure a sequência base (sem o exercício)")
+    chave = escopo.split(":", 1)[-1]
+    if dados.reinicio != "NUNCA" and chave.startswith(("NFE-", "NFCE", "CTE", "MDFE", "NFSE", "DPS")):
+        raise RegraNegocio("Numeração de documento fiscal é contínua por série: não reinicia por exercício")
     cfg = db.scalar(select(SequenciaConfig).where(SequenciaConfig.escopo == escopo))
     if cfg is None:
         cfg = SequenciaConfig(escopo=escopo)
@@ -663,3 +670,75 @@ def dar_ciencia(id: int, ctx: Contexto = Depends(get_ctx), db: Session = Depends
     c = service.registrar_ciencia(db, _politica(db, id), ctx.usuario.id)
     db.commit()
     return {"versao_id": c.versao_id, "em": c.em}
+
+
+# ---- organograma e hierarquia de chefias (ERP-0005) -----------------------------------------------
+
+ORG = "CORP_ORGANOGRAMA"
+
+
+class NoIn(BaseModel):
+    codigo: str = Field(min_length=1, max_length=20)
+    nome: str = Field(min_length=2, max_length=120)
+    tipo: str = "SETOR"
+    pai_id: int | None = None
+    chefe_id: int | None = None
+    substituto_id: int | None = None
+    departamento_id: int | None = None
+    centro_custo_id: int | None = None
+    filial_id: int | None = None
+    ordem: int = 0
+    ativo: bool = True
+
+
+def _no(db: Session, id: int, ctx: Contexto):
+    from app.modules.corporativo.models import NoOrganograma
+    n = db.get(NoOrganograma, id)
+    if n is None or n.coligada_id != ctx.coligada.id:
+        raise HTTPException(404, "Área não encontrada")
+    return n
+
+
+@router.get("/organograma")
+def organograma(incluir_inativos: bool = False, ctx: Contexto = Depends(perm(ORG, "consultar")), db: Session = Depends(get_db)):
+    return service.arvore_organograma(db, ctx.coligada.id, incluir_inativos)
+
+
+@router.post("/organograma", status_code=201)
+def criar_no(dados: NoIn, ctx: Contexto = Depends(perm(ORG, "incluir")), db: Session = Depends(get_db)):
+    from app.modules.corporativo.models import NoOrganograma
+    valores = {**dados.model_dump(), "codigo": dados.codigo.upper(), "tipo": dados.tipo.upper()}
+    if db.scalar(select(NoOrganograma.id).where(NoOrganograma.coligada_id == ctx.coligada.id,
+                                                NoOrganograma.codigo == valores["codigo"])):
+        raise RegraNegocio("Já existe área com esse código")
+    n = NoOrganograma(coligada_id=ctx.coligada.id)
+    service.validar_no(db, n, valores)
+    for k, v in valores.items():
+        setattr(n, k, v)
+    db.add(n)
+    db.commit()
+    return _linha(n)
+
+
+@router.put("/organograma/{id}")
+def alterar_no(id: int, dados: NoIn, ctx: Contexto = Depends(perm(ORG, "alterar")), db: Session = Depends(get_db)):
+    from app.modules.corporativo.models import NoOrganograma
+    n = _no(db, id, ctx)
+    valores = {**dados.model_dump(), "codigo": n.codigo, "tipo": dados.tipo.upper()}
+    service.validar_no(db, n, valores)
+    if not dados.ativo and db.scalar(select(NoOrganograma.id).where(NoOrganograma.pai_id == n.id, NoOrganograma.ativo.is_(True))):
+        raise RegraNegocio("Inative ou mova as áreas subordinadas antes")
+    for k, v in valores.items():
+        setattr(n, k, v)
+    db.commit()
+    return _linha(n)
+
+
+@router.get("/organograma/{id}/cadeia")
+def cadeia(id: int, ctx: Contexto = Depends(perm(ORG, "consultar")), db: Session = Depends(get_db)):
+    return service.cadeia_de_chefia(db, _no(db, id, ctx).id)
+
+
+@router.get("/organograma/superior/{usuario_id}")
+def superior(usuario_id: int, ctx: Contexto = Depends(perm(ORG, "consultar")), db: Session = Depends(get_db)):
+    return service.superior_imediato(db, ctx.coligada.id, usuario_id)

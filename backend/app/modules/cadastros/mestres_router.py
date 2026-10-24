@@ -759,3 +759,53 @@ router.include_router(crud_router(model=ClassificacaoFiscal, schema_in=Classific
                                   prefix="/classificacoes-fiscais", tag="Cadastros mestres", recurso=CLAS,
                                   busca=("codigo", "ncm", "descricao"), ordem=ClassificacaoFiscal.ncm,
                                   validar=lambda db, ctx, c: mestres.validar_classificacao(db, c)))
+
+
+# ---- ficha técnica e variantes (ERP-0027) -------------------------------------------------------
+
+class AtributoIn(BaseModel):
+    grupo: str | None = Field(default=None, max_length=60)
+    nome: str = Field(min_length=1, max_length=80)
+    valor: str = Field(min_length=1, max_length=200)
+    unidade: str | None = Field(default=None, max_length=20)
+
+
+class VarianteIn(BaseModel):
+    produto_id: int
+    atributos: dict[str, str] = Field(min_length=1)
+
+
+def _produto_ficha(db: Session, id: int):
+    from app.modules.cadastros.models import Produto
+    p = db.get(Produto, id)
+    if p is None:
+        raise HTTPException(404, "Produto não encontrado")
+    return p
+
+
+@router.get("/produtos/{id}/ficha-tecnica")
+def ficha_tecnica(id: int, ctx: Contexto = Depends(perm(PROD, "consultar")), db: Session = Depends(get_db)):
+    return mestres.ficha_produto(db, _produto_ficha(db, id).id)
+
+
+@router.put("/produtos/{id}/ficha-tecnica")
+def salvar_ficha_tecnica(id: int, atributos: list[AtributoIn], ctx: Contexto = Depends(perm(PROD, "alterar")),
+                         db: Session = Depends(get_db)):
+    mestres.salvar_ficha(db, _produto_ficha(db, id).id, [a.model_dump() for a in atributos])
+    db.commit()
+    return mestres.ficha_produto(db, id)
+
+
+@router.post("/produtos/{id}/variantes", status_code=201)
+def incluir_variante(id: int, dados: VarianteIn, ctx: Contexto = Depends(perm(PROD, "alterar")), db: Session = Depends(get_db)):
+    mestres.incluir_variante(db, _produto_ficha(db, id).id, dados.produto_id, dados.atributos)
+    db.commit()
+    return mestres.ficha_produto(db, id)
+
+
+@router.delete("/produtos/{id}/variantes/{variante_produto_id}")
+def remover_variante(id: int, variante_produto_id: int, ctx: Contexto = Depends(perm(PROD, "alterar")),
+                     db: Session = Depends(get_db)):
+    mestres.remover_variante(db, _produto_ficha(db, id).id, variante_produto_id)
+    db.commit()
+    return mestres.ficha_produto(db, id)

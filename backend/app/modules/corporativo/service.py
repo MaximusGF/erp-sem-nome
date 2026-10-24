@@ -5,7 +5,7 @@ from calendar import monthrange
 from datetime import date, datetime, timedelta
 from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.common import ZERO, RegraNegocio, feriados_nacionais, q
@@ -327,6 +327,10 @@ def calendario(db: Session, filial_id: int | None, ano: int) -> dict:
 # ---- central de sequências (ERP-0010) ------------------------------------------------------
 
 def descrever_escopo(db: Session, escopo: str) -> dict:
+    base, _, periodo = escopo.partition("#")  # `#AAAA`: sequência do exercício (reinício anual/mensal)
+    if periodo:
+        d = descrever_escopo(db, base)
+        return {**d, "documento": f"{d['documento']} — exercício {periodo}", "periodo": periodo, "escopo_base": base}
     m = re.match(r"^([FC])(\d+):(.+)$", escopo)
     if not m:
         return {"empresa": None, "filial": None, "documento": escopo}
@@ -478,3 +482,87 @@ def pendentes_do_usuario(db: Session, usuario_id: int) -> list[dict]:
 
 def unidades_da_politica(p: Politica) -> list[int]:
     return json.loads(p.unidades or "[]")
+
+
+# ---- organograma (ERP-0005) -----------------------------------------------------------------------
+
+def validar_no(db: Session, no, dados: dict) -> None:
+    from app.modules.corporativo.models import TIPOS_NO, NoOrganograma
+    if dados["tipo"] not in TIPOS_NO:
+        raise RegraNegocio(f"Tipo deve ser {', '.join(TIPOS_NO)}")
+    if dados.get("chefe_id") and dados.get("chefe_id") == dados.get("substituto_id"):
+        raise RegraNegocio("Chefe e substituto devem ser pessoas diferentes")
+    pai_id = dados.get("pai_id")
+    if pai_id:
+        pai = db.get(NoOrganograma, pai_id)
+        if pai is None or pai.coligada_id != no.coligada_id:
+            raise RegraNegocio("Área superior não encontrada na coligada")
+        atual, vistos = pai, set()
+        while atual is not None:  # sem ciclo: a área não pode ficar abaixo de si mesma
+            if no.id and atual.id == no.id:
+                raise RegraNegocio("A área não pode ficar subordinada a ela mesma ou a uma subordinada sua")
+            if atual.id in vistos:
+                break
+            vistos.add(atual.id)
+            atual = db.get(NoOrganograma, atual.pai_id) if atual.pai_id else None
+    elif db.scalar(select(NoOrganograma.id).where(NoOrganograma.coligada_id == no.coligada_id, NoOrganograma.pai_id.is_(None),
+                                                  NoOrganograma.ativo.is_(True), NoOrganograma.id != (no.id or 0))):
+        raise RegraNegocio("O organograma já tem a área do topo: informe a área superior")
+
+
+def arvore_organograma(db: Session, coligada_id: int, incluir_inativos: bool = False) -> list[dict]:
+    from app.modules.core.models import Usuario
+    from app.modules.corporativo.models import NoOrganograma
+    from app.modules.folha.models import Funcionario
+    stmt = select(NoOrganograma).where(NoOrganograma.coligada_id == coligada_id)
+    if not incluir_inativos:
+        stmt = stmt.where(NoOrganograma.ativo.is_(True))
+    nos = list(db.scalars(stmt.order_by(NoOrganograma.ordem, NoOrganograma.nome)))
+    usuarios = {u.id: u.nome for u in db.scalars(select(Usuario).where(Usuario.id.in_(
+        {n.chefe_id for n in nos if n.chefe_id} | {n.substituto_id for n in nos if n.substituto_id} or {0})))}
+    quadro = dict(db.execute(select(Funcionario.departamento_id, func.count()).where(Funcionario.situacao == "ATIVO")
+                             .group_by(Funcionario.departamento_id)).all())
+    itens = {n.id: {"id": n.id, "codigo": n.codigo, "nome": n.nome, "tipo": n.tipo, "pai_id": n.pai_id, "ativo": n.ativo,
+                    "chefe_id": n.chefe_id, "chefe": usuarios.get(n.chefe_id), "substituto_id": n.substituto_id,
+                    "substituto": usuarios.get(n.substituto_id), "departamento_id": n.departamento_id,
+                    "centro_custo_id": n.centro_custo_id, "filial_id": n.filial_id, "ordem": n.ordem,
+                    "pessoas": quadro.get(n.departamento_id, 0) if n.departamento_id else 0, "filhos": []} for n in nos}
+    raiz = []
+    for item in itens.values():
+        (itens[item["pai_id"]]["filhos"] if item["pai_id"] in itens else raiz).append(item)
+
+    def total(item):
+        item["pessoas_total"] = item["pessoas"] + sum(total(f) for f in item["filhos"])
+        item["sem_chefe"] = item["chefe_id"] is None
+        return item["pessoas_total"]
+    for r in raiz:
+        total(r)
+    return raiz
+
+
+def cadeia_de_chefia(db: Session, no_id: int) -> list[dict]:
+    """Da área para o topo: quem responde por cada nível (o substituto quando não há chefe)."""
+    from app.modules.core.models import Usuario
+    from app.modules.corporativo.models import NoOrganograma
+    saida, atual, vistos = [], db.get(NoOrganograma, no_id), set()
+    while atual is not None and atual.id not in vistos:
+        vistos.add(atual.id)
+        responsavel = atual.chefe_id or atual.substituto_id
+        u = db.get(Usuario, responsavel) if responsavel else None
+        saida.append({"no_id": atual.id, "area": atual.nome, "tipo": atual.tipo, "responsavel_id": responsavel,
+                      "responsavel": u.nome if u else None, "e_substituto": not atual.chefe_id and bool(atual.substituto_id)})
+        atual = db.get(NoOrganograma, atual.pai_id) if atual.pai_id else None
+    return saida
+
+
+def superior_imediato(db: Session, coligada_id: int, usuario_id: int) -> dict | None:
+    """Chefe de quem chefia: para o chefe de uma área, o responsável pela área superior."""
+    from app.modules.corporativo.models import NoOrganograma
+    no = db.scalar(select(NoOrganograma).where(NoOrganograma.coligada_id == coligada_id, NoOrganograma.ativo.is_(True),
+                                               NoOrganograma.chefe_id == usuario_id))
+    if no is None:
+        return None
+    for nivel in cadeia_de_chefia(db, no.id)[1:]:
+        if nivel["responsavel_id"] and nivel["responsavel_id"] != usuario_id:
+            return nivel
+    return None

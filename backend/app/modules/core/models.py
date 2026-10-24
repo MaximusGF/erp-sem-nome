@@ -87,6 +87,7 @@ class SequenciaConfig(Base):
     prefixo: Mapped[str] = mapped_column(String(10), default="")
     sufixo: Mapped[str] = mapped_column(String(10), default="")
     tamanho: Mapped[int] = mapped_column(default=0)  # 0 = sem zeros à esquerda
+    reinicio: Mapped[str] = mapped_column(String(7), default="NUNCA")  # NUNCA | ANUAL | MENSAL (por exercício)
 
 
 class ReservaNumeracao(Base):

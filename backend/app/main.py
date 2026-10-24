@@ -38,9 +38,11 @@ from app.modules.formalizacao.router import router as formalizacao_router
 from app.modules.importacao.extra_router import router as importacao_extra_router  # lane A
 from app.modules.importacao.router import router as importacao_router
 from app.modules.integracoes.router import publica as integracoes_publica
+from app.modules.integracoes.resolucao_router import router as integracoes_resolucao_router  # lane A
 from app.modules.integracoes.router import router as integracoes_router
 from app.modules.movimentos.router import router as movimentos_router
 from app.modules.patrimonio.router import router as patrimonio_router
+from app.modules.plataforma.router import router as plataforma_router  # lane A
 from app.modules.portal.router import router as portal_router
 from app.modules.seguranca.router import router as seguranca_router
 from app.modules.workflow.router import router as workflow_router
@@ -64,6 +66,34 @@ app = FastAPI(title="ERP", version="0.3.0", lifespan=lifespan, docs_url="/api/do
               redoc_url=None, openapi_url="/api/openapi.json" if docs else None)
 app.add_middleware(AuditoriaMiddleware)
 
+
+@app.middleware("http")
+async def trace_api_publica(request, call_next):  # lane A — trace distribuído da API pública (ERP-0340)
+    if not request.url.path.startswith("/api/v1/"):
+        return await call_next(request)
+    from datetime import datetime as _dt
+
+    from app.database import SessionLocal
+    from app.modules.integracoes import trace
+    recebido = trace.ler_traceparent(request.headers.get("traceparent"))
+    trace_id, pai = (recebido if recebido else (trace.novo_trace_id(), None))
+    span_id = trace.novo_span_id()
+    token = trace.definir(trace_id, span_id)
+    inicio, status = _dt.now(), 500
+    try:
+        resposta = await call_next(request)
+        status = resposta.status_code
+        resposta.headers["traceparent"] = trace.montar_traceparent(trace_id, span_id)
+        resposta.headers["X-Trace-Id"] = trace_id
+        return resposta
+    finally:
+        trace.restaurar(token)
+        with SessionLocal() as db:
+            trace.registrar_span(db, nome=f"{request.method} {request.url.path}", tipo="HTTP_ENTRADA", inicio=inicio,
+                                 status="OK" if status < 500 and status not in (401, 403, 409, 422) else "ERRO",
+                                 trace_id=trace_id, span_id=span_id, parent_span_id=pai,
+                                 atributos={"http_status": status, "origem_externa": bool(recebido)})
+            db.commit()
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=True,
                    allow_methods=["*"], allow_headers=["*"])
 
@@ -83,7 +113,8 @@ api = APIRouter(prefix="/api")
 for r in (seguranca_router, core_router, mestres_router, cadastros_router, movimentos_router, compras_router, estoque_router,
           fiscal_apuracao_router, fiscal_documentos_router, fiscal_router, financeiro_router, financeiro_gestao_router, tesouraria_router, contabil_avancado_router, contabil_router, controladoria_router, corporativo_router,
           patrimonio_router,
-          folha_router, consultas_router, atlas_router, workflow_router, integracoes_router, integracoes_publica,
+          folha_router, consultas_router, atlas_router, workflow_router, integracoes_resolucao_router, integracoes_router,
+          plataforma_router, integracoes_publica,
           importacao_extra_router, importacao_router, bancario_canais_router, bancario_router, cobranca_router, cobranca_publica, portal_router, formalizacao_router,
           dashboard.router):
     api.include_router(r)

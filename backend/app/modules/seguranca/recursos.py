@@ -37,6 +37,7 @@ RECURSOS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "CORP_CALENDARIO": ("GLOBAIS", "Calendário corporativo e feriados", CRUD),
     "CORP_SEQUENCIAS": ("GLOBAIS", "Central de sequências e reservas de numeração", CRUD),
     "CORP_POLITICAS": ("GLOBAIS", "Políticas corporativas", CRUD + ("aprovar",)),
+    "CORP_ORGANOGRAMA": ("GLOBAIS", "Organograma e hierarquia de chefias", CRUD),
     "CONSULTAS_SQL": ("GLOBAIS", "Consultas SQL", CRUD + ("executar",)),
     "CUBOS": ("GLOBAIS", "Cubos (análise)", CRUD + ("executar",)),
     "RELATORIOS": ("GLOBAIS", "Exportação de relatórios (PDF/Excel)", ("consultar", "exportar")),
@@ -52,6 +53,11 @@ RECURSOS: dict[str, tuple[str, str, tuple[str, ...]]] = {
                     ("consultar", "reprocessar")),
     "IMP_CARGAS": ("GLOBAIS", "Central de importações e migrações",
                    ("consultar", "incluir", "validar", "executar", "reverter", "aprovar")),
+    # lane A — plataforma
+    "PLT_PARAMETROS": ("GLOBAIS", "Central de parâmetros", ("consultar", "alterar")),
+    "PLT_REGRAS": ("GLOBAIS", "Motor de regras de negócio", CRUD),
+    "PLT_TABELAS": ("GLOBAIS", "Tabelas de referência", CRUD),
+    "PLT_LINHA_TEMPO": ("GLOBAIS", "Linha do tempo dos documentos", ("consultar",)),
     # lane A — conectores de origem e obrigações acessórias
     "IMP_CONECTORES": ("GLOBAIS", "Conectores de importação (banco legado e API) e agendamentos", CRUD + ("executar",)),
     "FIS_OBRIGACOES": ("FISCAL", "Calendário de obrigações acessórias", CRUD),

@@ -29,6 +29,10 @@ import * as Wkf from './pages/workflow'
 import * as WkfEd from './pages/workflow_editor'
 import Notificacoes from './components/Notificacoes'
 import * as Int from './pages/integracoes'
+import * as IntA from './pages/integracoes_avancada' // lane A
+import * as Plt from './pages/plataforma' // lane A
+import * as PorC from './pages/portal_carrinho' // lane A
+import FichaTecnicaProdutos from './pages/produto_ficha' // lane A
 import Importacao from './pages/importacao'
 import * as ImpA from './pages/importacao_avancada' // lane A
 import * as Ban from './pages/bancario'
@@ -54,7 +58,7 @@ const MENU: [string, Item[]][] = [
     ['/cadastros/fornecedores', 'Fornecedores — homologação', 'CAD_HOMOLOGACAO'], ['/cadastros/credito', 'Crédito de clientes', 'CAD_CREDITO'],
     ['/cadastros/contatos', 'Contatos e endereços', 'CAD_PARCEIROS'], ['/cadastros/marcas', 'Marcas e famílias', 'CAD_PRODUTOS'],
     ['/cadastros/unidades', 'Unidades de medida', 'CAD_PRODUTOS'], ['/cadastros/classificacoes-fiscais', 'Classificações fiscais', 'FIS_REGRAS'],
-    ['/cadastros/produtos', 'Produtos', 'CAD_PRODUTOS'], ['/cadastros/grupos-estoque', 'Grupos de estoque', 'CAD_PRODUTOS'],
+    ['/cadastros/produtos', 'Produtos', 'CAD_PRODUTOS'], ['/cadastros/ficha-tecnica', 'Ficha técnica e variantes', 'CAD_PRODUTOS'], ['/cadastros/grupos-estoque', 'Grupos de estoque', 'CAD_PRODUTOS'],
     ['/cadastros/grupos-parceiro', 'Grupos de clientes/fornec.', 'CAD_AUXILIARES'],
     ['/cadastros/regioes', 'Regiões', 'CAD_AUXILIARES'], ['/cadastros/produto-fornecedor', 'Produto x fornecedor', 'CAD_PRODUTOS'],
     ['/cadastros/vendedores', 'Vendedores', 'CAD_AUXILIARES'], ['/cadastros/condicoes', 'Condições de pagamento', 'CAD_AUXILIARES'],
@@ -135,14 +139,15 @@ const MENU: [string, Item[]][] = [
     ['/folha/eventos', 'Eventos (verbas)', 'RH_CADASTROS'], ['/folha/feriados', 'Feriados', 'RH_CADASTROS'],
     ['/folha/tabelas', 'Tabelas INSS/IRRF', 'RH_TABELAS']]],
   ['Análise', [['/cubos', 'Cubos', 'CUBOS'], ['/consultas-sql', 'Consultas SQL', 'CONSULTAS_SQL']]],
-  ['Portal', [['/portal', 'Minhas solicitações', 'POR_SOLICITACOES'], ['/portal/politicas', 'Políticas da empresa', 'PAINEL']]],
+  ['Portal', [['/portal', 'Minhas solicitações', 'POR_SOLICITACOES'], ['/portal/carrinho', 'Catálogo e carrinho', 'POR_SOLICITACOES'], ['/portal/politicas', 'Políticas da empresa', 'PAINEL']]],
   ['Aprovações', [['/workflow/tarefas', 'Central de tarefas', 'WKF_TAREFAS'],
     ['/workflow/processos', 'Processos e alçadas', 'WKF_PROCESSOS'],
     ['/workflow/delegacoes', 'Delegações', 'WKF_DELEGACOES'],
     ['/workflow/fluxos', 'Editor de fluxos', 'WKF_PROCESSOS'], ['/workflow/formularios', 'Formulários', 'WKF_PROCESSOS'],
     ['/workflow/excecoes', 'Exceções autorizadas', 'WKF_PROCESSOS'], ['/workflow/rotinas', 'Rotinas agendadas', 'WKF_PROCESSOS']]],
   ['Integrações', [['/integracoes/sistemas', 'Sistemas e credenciais', 'INT_SISTEMAS'],
-    ['/integracoes/monitor', 'Monitor de integrações', 'INT_MONITOR'],
+    ['/integracoes/monitor', 'Monitor de integrações', 'INT_MONITOR'], ['/integracoes/resolucao', 'Resolução cadastral', 'INT_MONITOR'],
+    ['/integracoes/traces', 'Trace das integrações', 'INT_MONITOR'],
     ['/integracoes/catalogo', 'Catálogo de APIs', 'INT_SISTEMAS'], ['/integracoes/mapeamentos', 'Mapeamentos', 'INT_SISTEMAS'],
     ['/integracoes/webhooks', 'Webhooks', 'INT_SISTEMAS'],
     ['/importacao', 'Central de importações', 'IMP_CARGAS'], ['/importacao/conectores', 'Conectores e agendamentos', 'IMP_CONECTORES'],
@@ -156,10 +161,11 @@ const MENU: [string, Item[]][] = [
     ['/seguranca/auditoria', 'Auditoria', 'SEG_AUDITORIA']]],
   ['Corporativo', [['/corporativo/grupos', 'Grupo econômico', 'CORP_GRUPOS'], ['/corporativo/unidades', 'Unidades de negócio', 'CORP_UNIDADES'],
     ['/corporativo/centros-resultado', 'Centros de resultado', 'CORP_UNIDADES'], ['/corporativo/moedas', 'Moedas e câmbio', 'CORP_MOEDAS'],
-    ['/corporativo/calendario', 'Calendário corporativo', 'CORP_CALENDARIO'], ['/corporativo/sequencias', 'Central de sequências', 'CORP_SEQUENCIAS'],
+    ['/corporativo/calendario', 'Calendário corporativo', 'CORP_CALENDARIO'], ['/corporativo/sequencias', 'Central de sequências', 'CORP_SEQUENCIAS'], ['/corporativo/organograma', 'Organograma', 'CORP_ORGANOGRAMA'],
     ['/corporativo/politicas', 'Políticas corporativas', 'CORP_POLITICAS']]],
   ['Configurações', [['/config/coligadas', 'Coligadas', 'CFG_COLIGADAS'], ['/config/filiais', 'Filiais', 'CFG_FILIAIS'],
-    ['/config/tipos-movimento', 'Tipos de movimento', 'CFG_TIPOS_MOV']]],
+    ['/config/tipos-movimento', 'Tipos de movimento', 'CFG_TIPOS_MOV'], ['/config/parametros', 'Central de parâmetros', 'PLT_PARAMETROS'],
+    ['/config/regras', 'Regras de negócio', 'PLT_REGRAS'], ['/config/tabelas', 'Tabelas de referência', 'PLT_TABELAS']]],
 ]
 
 function Layout({ children }: { children: React.ReactNode }) {
@@ -278,16 +284,18 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/folha/departamentos', <C.Departamentos />], ['/folha/eventos', <C.EventosFolha />], ['/folha/feriados', <C.Feriados />],
   ['/folha/tabelas', <F.TabelasLegais />],
   ['/cubos', <Cubos />], ['/consultas-sql', <ConsultasSQL />],
-  ['/portal', <Portal />], ['/portal/politicas', <Corp.MinhasPoliticas />],
+  ['/portal', <Portal />], ['/portal/carrinho', <PorC.Carrinho />], ['/cadastros/ficha-tecnica', <FichaTecnicaProdutos />], ['/portal/politicas', <Corp.MinhasPoliticas />],
   ['/corporativo/grupos', <Corp.Grupos />], ['/corporativo/unidades', <Corp.Unidades />],
   ['/corporativo/centros-resultado', <Corp.CentrosResultado />], ['/corporativo/moedas', <Corp.Moedas />],
-  ['/corporativo/calendario', <Corp.Calendario />], ['/corporativo/sequencias', <Corp.Sequencias />],
+  ['/corporativo/calendario', <Corp.Calendario />], ['/corporativo/sequencias', <Corp.Sequencias />], ['/corporativo/organograma', <Corp.Organograma />],
   ['/corporativo/politicas', <Corp.Politicas />],
   ['/workflow/tarefas', <Wkf.Tarefas />], ['/workflow/processos', <Wkf.Processos />],
   ['/workflow/delegacoes', <Wkf.Delegacoes />],
   ['/workflow/fluxos', <WkfEd.EditorFluxos />], ['/workflow/formularios', <WkfEd.DesignerFormularios />],
   ['/workflow/excecoes', <WkfEd.Excecoes />], ['/workflow/rotinas', <WkfEd.Rotinas />],
   ['/integracoes/sistemas', <Int.Sistemas />], ['/integracoes/monitor', <Int.Monitor />],
+  ['/integracoes/resolucao', <IntA.ResolucaoCadastral />], ['/integracoes/traces', <IntA.Traces />],
+  ['/config/parametros', <Plt.CentralParametros />], ['/config/regras', <Plt.MotorRegras />], ['/config/tabelas', <Plt.TabelasReferencia />],
   ['/integracoes/catalogo', <Int.CatalogoApis />], ['/integracoes/mapeamentos', <Int.Mapeamentos />],
   ['/integracoes/webhooks', <Int.Webhooks />],
   ['/importacao', <Importacao />], ['/importacao/conectores', <ImpA.Conectores />], ['/importacao/pendencias', <ImpA.PendenciasImportacao />],

@@ -15,13 +15,27 @@ def reservas_vigentes(db: Session, escopo: str) -> list[ReservaNumeracao]:
             if r.expira_em is None or r.expira_em >= hoje]
 
 
-def _proximo(db: Session, escopo: str) -> int:
-    seq = db.scalar(select(SequenciaDocumento).where(SequenciaDocumento.escopo == escopo).with_for_update())
+def escopo_fisico(db: Session, escopo: str, data=None) -> str:
+    """Sequência que reinicia por exercício (ERP-0010) numera em `escopo#AAAA` (ou `#AAAA-MM`), a partir de 1."""
+    from datetime import date as _date
+
+    from app.modules.core.models import SequenciaConfig
+    cfg = db.scalar(select(SequenciaConfig).where(SequenciaConfig.escopo == escopo))
+    if cfg is None or cfg.reinicio == "NUNCA":
+        return escopo
+    d = data or _date.today()
+    return f"{escopo}#{d:%Y}" if cfg.reinicio == "ANUAL" else f"{escopo}#{d:%Y-%m}"
+
+
+def _proximo(db: Session, escopo: str, data=None) -> int:
+    fisico = escopo_fisico(db, escopo, data)
+    seq = db.scalar(select(SequenciaDocumento).where(SequenciaDocumento.escopo == fisico).with_for_update())
     if seq is None:
-        seq = SequenciaDocumento(escopo=escopo, ultimo=0)
+        seq = SequenciaDocumento(escopo=fisico, ultimo=0)
         db.add(seq)
     seq.ultimo += 1
-    for r in reservas_vigentes(db, escopo):  # salta as faixas reservadas
+    reservas = reservas_vigentes(db, escopo) + (reservas_vigentes(db, fisico) if fisico != escopo else [])
+    for r in sorted(reservas, key=lambda r: r.inicio):  # salta as faixas reservadas
         if r.inicio <= seq.ultimo <= r.fim:
             seq.ultimo = r.fim + 1
     db.flush()

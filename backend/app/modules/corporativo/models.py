@@ -219,3 +219,27 @@ class CienciaPolitica(Base):
     versao_id: Mapped[int] = mapped_column(ForeignKey("corp_politica_versoes.id", ondelete="CASCADE"), index=True)
     usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
     em: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+
+
+# ---- organograma e hierarquia de chefias (ERP-0005) -----------------------------------------------
+
+TIPOS_NO = ("PRESIDENCIA", "DIRETORIA", "GERENCIA", "COORDENACAO", "SETOR", "EQUIPE")
+
+
+class NoOrganograma(Timestamped, Base):
+    """Caixa do organograma: área com chefe e substituto; o departamento da folha dá o quadro de pessoas."""
+    __tablename__ = "corp_organograma"
+    __table_args__ = (UniqueConstraint("coligada_id", "codigo", name="uq_no_organograma"),)
+
+    coligada_id: Mapped[int] = mapped_column(ForeignKey("coligadas.id"), index=True)
+    codigo: Mapped[str] = mapped_column(String(20))
+    nome: Mapped[str] = mapped_column(String(120))
+    tipo: Mapped[str] = mapped_column(String(12))
+    pai_id: Mapped[int | None] = mapped_column(ForeignKey("corp_organograma.id"), index=True)
+    chefe_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    substituto_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    departamento_id: Mapped[int | None] = mapped_column(ForeignKey("departamentos.id"))
+    centro_custo_id: Mapped[int | None] = mapped_column(ForeignKey("centros_custo.id"))
+    filial_id: Mapped[int | None] = mapped_column(ForeignKey("filiais.id"))
+    ordem: Mapped[int] = mapped_column(default=0)
+    ativo: Mapped[bool] = mapped_column(default=True)

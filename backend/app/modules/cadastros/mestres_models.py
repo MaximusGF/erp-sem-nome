@@ -283,3 +283,28 @@ class RegraUfClassificacao(Base):
     mva: Mapped[Decimal | None] = mapped_column(Numeric(7, 4))
     fcp: Mapped[Decimal | None] = mapped_column(Numeric(7, 4))
     excecao: Mapped[str | None] = mapped_column(String(200))
+
+
+# ---- ficha técnica e variantes (ERP-0027) -------------------------------------------------------
+
+class AtributoProduto(Base):
+    """Linha da ficha técnica: característica, valor e unidade, agrupadas (Dimensões, Elétrica...)."""
+    __tablename__ = "cad_produto_atributos"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    produto_id: Mapped[int] = mapped_column(ForeignKey("produtos.id", ondelete="CASCADE"), index=True)
+    grupo: Mapped[str | None] = mapped_column(String(60))
+    nome: Mapped[str] = mapped_column(String(80))
+    valor: Mapped[str] = mapped_column(String(200))
+    unidade: Mapped[str | None] = mapped_column(String(20))
+    ordem: Mapped[int] = mapped_column(default=0)
+
+
+class VarianteProduto(Base):
+    """SKU que é variação de um produto modelo (cor, tamanho, voltagem): cada variante tem código, estoque e preço."""
+    __tablename__ = "cad_produto_variantes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    produto_pai_id: Mapped[int] = mapped_column(ForeignKey("produtos.id"), index=True)
+    produto_id: Mapped[int] = mapped_column(ForeignKey("produtos.id"), unique=True)
+    atributos: Mapped[str] = mapped_column(String(500))  # JSON {"cor": "azul", "voltagem": "220V"}

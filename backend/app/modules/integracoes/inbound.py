@@ -27,7 +27,14 @@ from app.modules.workflow.models import ProcessoWorkflow
 
 
 class ReferenciaPendente(Exception):
-    """Falta cadastro/mapeamento: a operação é preservada para correção, não rejeitada."""
+    """Falta cadastro/mapeamento: a operação é preservada para correção, não rejeitada.
+
+    `entidade` e `id_externo` alimentam a fila de resolução cadastral (integracoes/resolucao.py)."""
+
+    def __init__(self, mensagem: str, entidade: str | None = None, id_externo: str | None = None,
+                 sugestao: dict | None = None):
+        super().__init__(mensagem)
+        self.entidade, self.id_externo, self.sugestao = entidade, id_externo, sugestao or {}
 
 
 def _filial(db: Session, sistema: SistemaExterno, chave: ChaveApi, filial_externa: str) -> Filial:
@@ -42,7 +49,7 @@ def _filial(db: Session, sistema: SistemaExterno, chave: ChaveApi, filial_extern
         candidata = db.get(Filial, int(filial_externa))
         filial = candidata if candidata and candidata.coligada_id == chave.coligada_id else None
     if filial is None:
-        raise ReferenciaPendente(f"Filial '{filial_externa}' não encontrada ou não mapeada")
+        raise ReferenciaPendente(f"Filial '{filial_externa}' não encontrada ou não mapeada", "FILIAL", str(filial_externa))
     # isolamento por empresa: a credencial da coligada 3 não lança na coligada 1
     if filial.coligada_id != chave.coligada_id:
         raise RegraNegocio("Filial pertence a outra coligada: credencial não autorizada")
@@ -62,26 +69,35 @@ def _parceiro(db: Session, sistema: SistemaExterno, coligada_id: int, externo: s
     if parceiro is None:
         raise ReferenciaPendente(
             f"{'Fornecedor' if tipo == 'PAGAR' else 'Cliente'} '{externo}' não cadastrado: "
-            "encaminhado para resolução cadastral")
+            "encaminhado para resolução cadastral", "PARCEIRO", str(externo),
+            {"documento": "".join(c for c in str(externo) if c.isdigit()),
+             "papel": "FORNECEDOR" if tipo == "PAGAR" else "CLIENTE"})
     return parceiro
 
 
-def _natureza(db: Session, coligada_id: int, codigo: str | None) -> int | None:
+def _natureza(db: Session, coligada_id: int, codigo: str | None, sistema_id: int | None = None) -> int | None:
     if not codigo:
         return None
+    mapeada = service.resolver(db, sistema_id, "NATUREZA", codigo) if sistema_id else None
+    if mapeada:
+        return mapeada
     n = db.scalar(select(NaturezaFinanceira).where(NaturezaFinanceira.codigo == str(codigo)))
     if n is None:
-        raise ReferenciaPendente(f"Natureza financeira '{codigo}' inexistente")
+        raise ReferenciaPendente(f"Natureza financeira '{codigo}' inexistente", "NATUREZA", str(codigo))
     return n.id
 
 
-def _centro_custo(db: Session, coligada_id: int, codigo: str | None) -> int | None:
+def _centro_custo(db: Session, coligada_id: int, codigo: str | None, sistema_id: int | None = None) -> int | None:
     if not codigo:
         return None
+    mapeado = service.resolver(db, sistema_id, "CENTRO_CUSTO", codigo) if sistema_id else None
+    if mapeado:
+        return mapeado
     cc = db.scalar(select(CentroCusto).where(CentroCusto.coligada_id == coligada_id,
                                              CentroCusto.codigo == str(codigo)))
     if cc is None:
-        raise ReferenciaPendente(f"Centro de custo '{codigo}' inexistente: encaminhar para mapeamento")
+        raise ReferenciaPendente(f"Centro de custo '{codigo}' inexistente: encaminhar para mapeamento",
+                                 "CENTRO_CUSTO", str(codigo))
     return cc.id
 
 
@@ -112,9 +128,9 @@ def criar_titulo(db: Session, sistema: SistemaExterno, chave: ChaveApi, dados: T
     """Uma parcela do contrato = um título. Soma das parcelas já foi conferida contra o valor original."""
     filial = _filial(db, sistema, chave, dados.filialId)
     parceiro = _parceiro(db, sistema, filial.coligada_id, dados.parceiro_externo, dados.tipo)
-    natureza_id = _natureza(db, filial.coligada_id, dados.naturezaId)
-    centro_custo_id = _centro_custo(db, filial.coligada_id, dados.centroCustoId)
-    rateios = [RateioIn(centro_custo_id=_centro_custo(db, filial.coligada_id, r.centroCustoId),
+    natureza_id = _natureza(db, filial.coligada_id, dados.naturezaId, sistema.id)
+    centro_custo_id = _centro_custo(db, filial.coligada_id, dados.centroCustoId, sistema.id)
+    rateios = [RateioIn(centro_custo_id=_centro_custo(db, filial.coligada_id, r.centroCustoId, sistema.id),
                         percentual=r.percentual) for r in dados.rateios]
 
     criados: list[Titulo] = []

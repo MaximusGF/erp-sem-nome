@@ -152,6 +152,86 @@ def catalogo(q: str | None = None, limite: int = Query(100, le=500),
     return service.catalogo(db, ctx.coligada.id, ctx.exigir_filial().id, q, limite)
 
 
+@router.get("/catalogo/{produto_id}")
+def detalhe_catalogo(produto_id: int, ctx: Contexto = Depends(perm(POR, "consultar")), db: Session = Depends(get_db)):
+    """Ficha técnica, variantes com saldo e imagens (ERP-0027)."""
+    return service.detalhe_catalogo(db, ctx.exigir_filial().id, produto_id)
+
+
+class ItemCarrinhoIn(BaseModel):
+    produto_id: int | None = None
+    descricao: str | None = Field(default=None, max_length=200)
+    unidade: str | None = Field(default=None, max_length=6)
+    quantidade: Money = Field(gt=0)
+    valor_estimado: Money | None = Field(default=None, ge=0)
+    observacao: str | None = Field(default=None, max_length=255)
+
+
+class QuantidadeIn(BaseModel):
+    quantidade: Money = Field(gt=0)
+    observacao: str | None = Field(default=None, max_length=255)
+
+
+class FinalizarCarrinhoIn(BaseModel):
+    titulo: str = Field(min_length=3, max_length=150)
+    justificativa: str = Field(min_length=10)
+    prioridade: Literal["NORMAL", "URGENTE", "EMERGENCIA"] = "NORMAL"
+    motivo_urgencia: str | None = Field(default=None, max_length=255)
+    centro_custo_id: int | None = None
+    data_necessidade: date | None = None
+    endereco_entrega: str | None = Field(default=None, max_length=200)
+    enviar: bool = False
+
+
+@router.get("/carrinho")
+def ver_carrinho(ctx: Contexto = Depends(perm(POR, "incluir")), db: Session = Depends(get_db)):
+    return service.carrinho(db, ctx.coligada.id, ctx.usuario.id)
+
+
+@router.post("/carrinho/itens", status_code=201)
+def adicionar_carrinho(dados: ItemCarrinhoIn, ctx: Contexto = Depends(perm(POR, "incluir")), db: Session = Depends(get_db)):
+    service.adicionar_ao_carrinho(db, ctx.coligada.id, ctx.usuario.id, dados)
+    db.commit()
+    return service.carrinho(db, ctx.coligada.id, ctx.usuario.id)
+
+
+@router.put("/carrinho/itens/{item_id}")
+def alterar_carrinho(item_id: int, dados: QuantidadeIn, ctx: Contexto = Depends(perm(POR, "incluir")),
+                     db: Session = Depends(get_db)):
+    from datetime import datetime
+    i = service.item_do_carrinho(db, ctx.coligada.id, ctx.usuario.id, item_id)
+    i.quantidade, i.atualizado_em = dados.quantidade, datetime.now()
+    if dados.observacao is not None:
+        i.observacao = dados.observacao
+    db.commit()
+    return service.carrinho(db, ctx.coligada.id, ctx.usuario.id)
+
+
+@router.delete("/carrinho/itens/{item_id}")
+def remover_carrinho(item_id: int, ctx: Contexto = Depends(perm(POR, "incluir")), db: Session = Depends(get_db)):
+    db.delete(service.item_do_carrinho(db, ctx.coligada.id, ctx.usuario.id, item_id))
+    db.commit()
+    return service.carrinho(db, ctx.coligada.id, ctx.usuario.id)
+
+
+@router.delete("/carrinho")
+def esvaziar_carrinho(ctx: Contexto = Depends(perm(POR, "incluir")), db: Session = Depends(get_db)):
+    n = service.esvaziar_carrinho(db, ctx.coligada.id, ctx.usuario.id)
+    db.commit()
+    return {"removidos": n}
+
+
+@router.post("/carrinho/finalizar", status_code=201)
+def finalizar_carrinho(dados: FinalizarCarrinhoIn, ctx: Contexto = Depends(perm(POR, "incluir")), db: Session = Depends(get_db)):
+    cab = dados.model_dump(exclude={"enviar"})
+    s = service.finalizar_carrinho(db, ctx.coligada.id, ctx.exigir_filial(), ctx.usuario.id, cab)
+    if dados.enviar:
+        service.enviar(db, s, ctx.usuario.id)
+    db.commit()
+    db.refresh(s)
+    return _out(s, detalhe=True)
+
+
 @router.get("/solicitacoes")
 def listar(minhas: bool = True, estado: str | None = None, tipo: str | None = None,
            limit: int = Query(200, le=2000), ctx: Contexto = Depends(perm(POR, "consultar")),

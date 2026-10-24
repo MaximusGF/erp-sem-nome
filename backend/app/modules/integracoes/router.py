@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.common import OrmModel, RegraNegocio
 from app.database import get_db
+from app.modules.integracoes import resolucao  # lane A
 from app.modules.integracoes import inbound, plataforma, service
 from app.modules.integracoes.models import (
     AssinaturaWebhook, ChaveApi, EventoSaida, MapeamentoCampo, OperacaoIntegracao, ReferenciaExterna,
@@ -88,6 +89,7 @@ def _criar_titulo(tipo: str, dados: TituloInboundIn, cred: Credencial, idempoten
         db.rollback()
         op = db.get(OperacaoIntegracao, op.id)
         service.pendenciar(db, op, str(exc))
+        resolucao.registrar(db, op, exc)  # lane A — fila de resolução cadastral
         db.commit()
         return service.resposta(op)
     except RegraNegocio as exc:
@@ -149,6 +151,7 @@ def criar_requisicao(dados: RequisicaoInboundIn, cred: Credencial = Depends(cred
         db.rollback()
         op = db.get(OperacaoIntegracao, op.id)
         service.pendenciar(db, op, str(exc))
+        resolucao.registrar(db, op, exc)  # lane A — fila de resolução cadastral
         db.commit()
         return service.resposta(op)
     except RegraNegocio as exc:
@@ -285,6 +288,7 @@ def reprocessar_operacao(id: int, ctx: Contexto = Depends(perm(MON, "reprocessar
         db.rollback()
         op = db.get(OperacaoIntegracao, id)
         service.pendenciar(db, op, str(exc))
+        resolucao.registrar(db, op, exc)
         db.commit()
         return service.resposta(op)
     db.commit()
@@ -403,6 +407,7 @@ def _processar(db: Session, cred: Credencial, tipo: str, idempotencia: str, payl
         db.rollback()
         op = db.get(OperacaoIntegracao, op.id)
         service.pendenciar(db, op, str(exc))
+        resolucao.registrar(db, op, exc)  # lane A — fila de resolução cadastral
         db.commit()
         return service.resposta(op)
     except RegraNegocio as exc:

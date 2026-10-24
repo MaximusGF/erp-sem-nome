@@ -397,3 +397,74 @@ def produtos_sem_classificacao(db: Session, data: date | None = None) -> list[di
             saida.append({"produto_id": p.id, "codigo": p.codigo, "descricao": p.descricao, "ncm": p.ncm,
                           "problema": "NCM sem classificação vigente"})
     return saida
+
+
+# ---- ficha técnica e variantes (ERP-0027) -------------------------------------------------------
+
+def ficha_produto(db: Session, produto_id: int) -> dict:
+    import json
+
+    from app.modules.cadastros.mestres_models import AtributoProduto, VarianteProduto
+    atributos = list(db.scalars(select(AtributoProduto).where(AtributoProduto.produto_id == produto_id)
+                                .order_by(AtributoProduto.ordem, AtributoProduto.id)))
+    variantes = list(db.scalars(select(VarianteProduto).where(VarianteProduto.produto_pai_id == produto_id)))
+    pai = db.scalar(select(VarianteProduto).where(VarianteProduto.produto_id == produto_id))
+    produtos = {p.id: p for p in db.scalars(select(Produto).where(Produto.id.in_([v.produto_id for v in variantes] or [0])))}
+    eixos = sorted({k for v in variantes for k in json.loads(v.atributos)})
+    return {"produto_id": produto_id,
+            "ficha": [{"grupo": a.grupo, "nome": a.nome, "valor": a.valor, "unidade": a.unidade} for a in atributos],
+            "eixos": eixos,
+            "variantes": [{"produto_id": v.produto_id, "codigo": produtos[v.produto_id].codigo,
+                           "descricao": produtos[v.produto_id].descricao, "preco": produtos[v.produto_id].preco_venda,
+                           "ativo": produtos[v.produto_id].ativo, "atributos": json.loads(v.atributos)}
+                          for v in variantes if v.produto_id in produtos],
+            "variante_de": pai.produto_pai_id if pai else None,
+            "atributos_variante": json.loads(pai.atributos) if pai else None}
+
+
+def salvar_ficha(db: Session, produto_id: int, atributos: list[dict]) -> None:
+    from app.modules.cadastros.mestres_models import AtributoProduto
+    nomes = [(a.get("grupo") or "", a["nome"].strip().lower()) for a in atributos]
+    if len(set(nomes)) != len(nomes):
+        raise RegraNegocio("Característica repetida no mesmo grupo da ficha técnica")
+    for antigo in db.scalars(select(AtributoProduto).where(AtributoProduto.produto_id == produto_id)):
+        db.delete(antigo)
+    db.flush()
+    for ordem, a in enumerate(atributos):
+        db.add(AtributoProduto(produto_id=produto_id, ordem=ordem, **a))
+    db.flush()
+
+
+def incluir_variante(db: Session, pai_id: int, produto_id: int, atributos: dict) -> None:
+    import json
+
+    from app.modules.cadastros.mestres_models import VarianteProduto
+    if pai_id == produto_id:
+        raise RegraNegocio("O produto não é variante de si mesmo")
+    if db.get(Produto, produto_id) is None:
+        raise RegraNegocio("Produto da variante não encontrado")
+    if db.scalar(select(VarianteProduto.id).where(VarianteProduto.produto_id == pai_id)):
+        raise RegraNegocio("O modelo é ele próprio uma variante: use o produto modelo")
+    if db.scalar(select(VarianteProduto.id).where(VarianteProduto.produto_pai_id == produto_id)):
+        raise RegraNegocio("Esse produto é modelo de outras variantes")
+    if db.scalar(select(VarianteProduto.id).where(VarianteProduto.produto_id == produto_id)):
+        raise RegraNegocio("Esse produto já é variante de um modelo")
+    normalizado = {k.strip().lower(): str(v).strip() for k, v in atributos.items() if str(v).strip()}
+    if not normalizado:
+        raise RegraNegocio("Informe ao menos um atributo da variante (cor, tamanho...)")
+    existentes = [json.loads(v.atributos) for v in db.scalars(select(VarianteProduto).where(VarianteProduto.produto_pai_id == pai_id))]
+    if existentes and set(existentes[0]) != set(normalizado):
+        raise RegraNegocio(f"As variantes deste modelo usam os atributos {', '.join(sorted(existentes[0]))}")
+    if normalizado in existentes:
+        raise RegraNegocio("Já existe variante com essa combinação")
+    db.add(VarianteProduto(produto_pai_id=pai_id, produto_id=produto_id, atributos=json.dumps(normalizado, ensure_ascii=False)))
+    db.flush()
+
+
+def remover_variante(db: Session, pai_id: int, produto_id: int) -> None:
+    from app.modules.cadastros.mestres_models import VarianteProduto
+    v = db.scalar(select(VarianteProduto).where(VarianteProduto.produto_pai_id == pai_id, VarianteProduto.produto_id == produto_id))
+    if v is None:
+        raise RegraNegocio("Variante não encontrada")
+    db.delete(v)
+    db.flush()

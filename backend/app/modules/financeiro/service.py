@@ -197,7 +197,10 @@ def criar_titulo(db: Session, filial_id: int, dados: TituloIn, origem: str = "MA
     db.refresh(titulo)
     if origem in ("MANUAL", "IMPORTACAO"):
         ficha.verificar_duplicidade(db, titulo, p.bloquear_duplicidade, dados.confirmar_duplicidade)
-    if ficha.exige_aprovacao(db, titulo):
+    from app.modules.plataforma import service as plataforma  # motor de regras (bloqueia, avisa ou pede aprovação)
+    regras = plataforma.aplicar(db, coligada_id, "TITULO_INCLUIR", plataforma.contexto_titulo(db, titulo),
+                                db.info.get("usuario_id"))
+    if ficha.exige_aprovacao(db, titulo) or regras["exige_aprovacao"]:
         ficha.colocar_em_aprovacao(db, titulo)  # a provisão contábil sai na aprovação
     elif contabilizar:
         _contabilizar_provisao(db, titulo)
@@ -485,6 +488,8 @@ def baixar(db: Session, titulo: Titulo, dados: BaixaIn, usuario_id: int | None =
     data_ctb = dados.data_contabilizacao or (dados.data if p.contabiliza_baixa_por == "DATA_BAIXA" else date.today())
     if data_ctb < dados.data:
         raise RegraNegocio("Data de contabilização anterior à data da baixa")
+    from app.modules.plataforma import service as plataforma
+    plataforma.aplicar(db, coligada_id, "BAIXA_INCLUIR", plataforma.contexto_baixa(db, titulo, dados, conta), usuario_id)
 
     baixa = Baixa(titulo=titulo, tipo="NORMAL", forma_pagamento=dados.forma_pagamento,
                   numero_documento=dados.numero_documento, conta_bancaria_id=conta.id, lote_id=lote.id if lote else None,
