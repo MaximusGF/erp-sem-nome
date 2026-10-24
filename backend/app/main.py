@@ -55,10 +55,11 @@ instalar_log_alteracoes()
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI):
-    Base.metadata.create_all(engine)
-    with SessionLocal() as db:
-        seed.executar(db)
+async def lifespan(aplicacao: FastAPI):
+    if not getattr(aplicacao.state, "banco_pronto", False):  # os testes restauram um banco já montado
+        Base.metadata.create_all(engine)
+        with SessionLocal() as db:
+            seed.executar(db)
     tarefa = asyncio.create_task(agendador.laco()) if settings.agendador_ativo else None
     yield
     if tarefa:
