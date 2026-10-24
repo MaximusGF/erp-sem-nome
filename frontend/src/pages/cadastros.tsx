@@ -370,6 +370,8 @@ const PARAMS_FIN: [string, string, 'number' | 'checkbox' | 'select'][] = [
   ['aprova_estorno', 'Estorno de baixa exige aprovação', 'checkbox'],
   ['aprova_acordo', 'Renegociação (acordo) exige aprovação', 'checkbox'],
   ['aprova_baixa_lote', 'Baixa em lote exige aprovação', 'checkbox'],
+  ['aprova_titulo_acima', 'Título manual acima deste valor exige aprovação (vazio = não exige)', 'number'],
+  ['bloquear_duplicidade', 'Bloquear título possivelmente duplicado (senão só alerta)', 'checkbox'],
 ]
 
 export function ParametrosFinanceiros() {
@@ -382,7 +384,8 @@ export function ParametrosFinanceiros() {
     setMsg(''); setErro('')
     try {
       const corpo = { ...p, juros_mes_padrao: Number(p.juros_mes_padrao), multa_padrao: Number(p.multa_padrao),
-        dias_carencia_padrao: Number(p.dias_carencia_padrao) }
+        dias_carencia_padrao: Number(p.dias_carencia_padrao),
+        aprova_titulo_acima: p.aprova_titulo_acima === '' || p.aprova_titulo_acima == null ? null : Number(p.aprova_titulo_acima) }
       await api('/financeiro/parametros', { method: 'PUT', body: corpo })
       setMsg('Parâmetros salvos.')
     } catch (e: any) { setErro(e.message) }
@@ -400,7 +403,7 @@ export function ParametrosFinanceiros() {
             <select value={p[k]} onChange={e => setP({ ...p, [k]: e.target.value })}>
               <option value="DATA_BAIXA">Data da baixa</option><option value="DATA_ATUAL">Data atual do sistema</option></select></label>
         ) : (
-          <label key={k} className="span2">{label}<input type="number" step="0.0001" value={p[k]} onChange={e => setP({ ...p, [k]: e.target.value })} /></label>
+          <label key={k} className="span2">{label}<input type="number" step="0.0001" value={p[k] ?? ''} onChange={e => setP({ ...p, [k]: e.target.value })} /></label>
         ))}
         <div className="span4 botoes"><button className="primario">Salvar</button></div>
       </form>

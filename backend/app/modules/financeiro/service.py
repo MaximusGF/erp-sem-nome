@@ -13,7 +13,7 @@ from app.modules.contabil.models import CentroCusto
 from app.modules.contabil.service import PartidaDados
 from app.modules.core.models import Filial
 from app.modules.financeiro.models import (
-    ABERTO, ACORDO, BAIXADO, CANCELADO, CREDITO, DEBITO, PAGAR, PARCIAL, PENDENTES, RECEBER,
+    ABERTO, ACORDO, APROVACAO, BAIXADO, CANCELADO, CREDITO, DEBITO, PAGAR, PARCIAL, PENDENTES, RECEBER,
     Acordo, Baixa, ContaBancaria, LoteBaixa, MovimentoBancario, ParametroFinanceiro, TipoDocumento, Titulo,
     TituloRateio,
 )
@@ -159,10 +159,13 @@ def _validar_titulo(db: Session, filial_id: int, dados: TituloIn) -> int:
     return coligada_id
 
 
-def criar_titulo(db: Session, filial_id: int, dados: TituloIn, origem: str = "MANUAL") -> Titulo:
+def criar_titulo(db: Session, filial_id: int, dados: TituloIn, origem: str = "MANUAL",
+                 contabilizar: bool = True) -> Titulo:
+    """`contabilizar=False`: título que substitui outro (desmembramento, agrupamento) e herda a provisão dele."""
+    from app.modules.financeiro import ficha
     coligada_id = _validar_titulo(db, filial_id, dados)
     p = parametros(db, coligada_id)
-    valores = dados.model_dump(exclude={"rateios"})
+    valores = dados.model_dump(exclude={"rateios", "confirmar_duplicidade"})
     valores["juros_mes"] = p.juros_mes_padrao if dados.juros_mes is None else dados.juros_mes
     valores["multa_percentual"] = p.multa_padrao if dados.multa_percentual is None else dados.multa_percentual
     valores["dias_carencia"] = p.dias_carencia_padrao if dados.dias_carencia is None else dados.dias_carencia
@@ -172,7 +175,12 @@ def criar_titulo(db: Session, filial_id: int, dados: TituloIn, origem: str = "MA
     _aplicar_rateios(db, titulo, dados.rateios, coligada_id)
     db.flush()
     db.refresh(titulo)
-    _contabilizar_provisao(db, titulo)
+    if origem in ("MANUAL", "IMPORTACAO"):
+        ficha.verificar_duplicidade(db, titulo, p.bloquear_duplicidade, dados.confirmar_duplicidade)
+    if ficha.exige_aprovacao(db, titulo):
+        ficha.colocar_em_aprovacao(db, titulo)  # a provisão contábil sai na aprovação
+    elif contabilizar:
+        _contabilizar_provisao(db, titulo)
     return titulo
 
 
@@ -180,20 +188,24 @@ def atualizar_titulo(db: Session, titulo: Titulo, dados: TituloIn) -> Titulo:
     if titulo.origem not in ("MANUAL", "IMPORTACAO"):
         raise RegraNegocio(f"Título gerado pelo módulo de origem ({titulo.origem}) não pode ser alterado aqui; "
                            "use a alteração de datas")
-    if titulo.status != ABERTO or titulo.saldo != titulo.valor:
+    if titulo.status not in (ABERTO, APROVACAO) or titulo.saldo != titulo.valor:
         raise RegraNegocio("Somente títulos em aberto e sem baixas podem ser alterados")
     if dados.tipo != titulo.tipo:
         raise RegraNegocio("Não é possível alterar o tipo do título")
+    from app.modules.financeiro import ficha
+    ficha.exigir_sem_remessa(db, titulo, "Alteração")
     coligada_id = _validar_titulo(db, titulo.filial_id, dados)
+    ficha.registrar_versao(db, titulo, "ALTERACAO", db.info.pop("motivo_alteracao", None))
     contabil.estornar_origem(db, "TITULO", titulo.id)
-    for campo, valor in dados.model_dump(exclude={"rateios"}).items():
+    for campo, valor in dados.model_dump(exclude={"rateios", "confirmar_duplicidade"}).items():
         if valor is not None or campo not in ("juros_mes", "multa_percentual", "dias_carencia"):
             setattr(titulo, campo, valor)
     titulo.saldo = dados.valor
     _aplicar_rateios(db, titulo, dados.rateios, coligada_id)
     db.flush()
     db.refresh(titulo)
-    _contabilizar_provisao(db, titulo)
+    if titulo.status == ABERTO:
+        _contabilizar_provisao(db, titulo)
     return titulo
 
 
@@ -201,6 +213,10 @@ def alterar_datas(db: Session, titulo: Titulo, vencimento: date | None, previsao
     """Prorrogação de vencimento / previsão de baixa (permitida em títulos pendentes, inclusive integrados)."""
     if titulo.status not in PENDENTES:
         raise RegraNegocio("Somente títulos pendentes podem ter as datas alteradas")
+    from app.modules.financeiro import ficha
+    if vencimento and vencimento != titulo.vencimento:
+        ficha.exigir_sem_remessa(db, titulo, "Prorrogação")
+    ficha.registrar_versao(db, titulo, "DATAS", db.info.pop("motivo_alteracao", None))
     if vencimento:
         if vencimento < titulo.emissao:
             raise RegraNegocio("Vencimento anterior à emissão")
@@ -236,6 +252,9 @@ def cancelar_titulo(db: Session, titulo: Titulo, motivo: str, data: date) -> Tit
         raise RegraNegocio("Título já está cancelado")
     if data < titulo.emissao:
         raise RegraNegocio("Data do cancelamento anterior à emissão")
+    from app.modules.financeiro import ficha
+    ficha.exigir_sem_remessa(db, titulo, "Cancelamento")
+    ficha.registrar_versao(db, titulo, "CANCELAMENTO", motivo)
     _cancelar(titulo, motivo, data)
     contabil.estornar_origem(db, "TITULO", titulo.id, data)
     return titulo
@@ -344,6 +363,9 @@ def _titulo_provisionado(db: Session, titulo: Titulo) -> bool:
     if titulo.origem == "ACORDO":
         originais = db.scalars(select(Titulo).where(Titulo.acordo_id == titulo.origem_id))
         return any(_titulo_provisionado(db, o) for o in originais)
+    if titulo.origem in ("DESMEMBRAMENTO", "AGRUPAMENTO"):
+        from app.modules.financeiro import ficha  # herda a provisão do(s) título(s) substituído(s)
+        return any(_titulo_provisionado(db, o) for o in ficha.origens_substituidas(db, titulo))
     if titulo.origem == "CARTAO":
         # recebível da adquirente herda a provisão do título do cliente que ele substituiu
         b = db.scalar(select(Baixa).where(Baixa.tipo == "CARTAO", Baixa.movimento_id == titulo.origem_id))

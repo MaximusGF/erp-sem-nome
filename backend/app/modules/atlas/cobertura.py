@@ -69,9 +69,8 @@ COBERTURA: dict[str, tuple[str, str, str]] = {
                  "ocorrência registrada na execução; falta tratativa com transportadora"),
     "ERP-0089": ("parcial", "/comercial/formalizacoes", "aceite com evidência; falta POD assinado digitalmente"),
     "ERP-0092": ("implementado", "/financeiro/painel", ""),
-    "ERP-0093": ("parcial", "/financeiro/pagar",
-                 "identificação, valores, encargos e baixas; faltam abas de integração bancária, fiscal, folha e "
-                 "LCDPR"),
+    "ERP-0093": ("implementado", "/financeiro/receber",
+                 "ficha com 8 abas: integração bancária/fiscal/folha, LCDPR, parcelas, cobrança, contábil, documentos, auditoria e relacionamentos"),
     "ERP-0094": ("implementado", "/financeiro/pagar", ""),
     "ERP-0095": ("implementado", "/financeiro/receber", ""),
     "ERP-0096": ("implementado", "/financeiro/programacao",

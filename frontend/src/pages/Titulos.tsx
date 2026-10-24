@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, brl, dataBR, hoje } from '../api'
 import Modal from '../components/Modal'
+import TituloFicha from '../components/TituloFicha'
 
 type Props = { tipo: 'RECEBER' | 'PAGAR' }
 
@@ -15,6 +16,8 @@ export default function Titulos({ tipo }: Props) {
   const [baixando, setBaixando] = useState<any | null>(null)
   const [detalhe, setDetalhe] = useState<any | null>(null)
   const [novo, setNovo] = useState<any | null>(null)
+  const [ficha, setFicha] = useState<number | null>(null)
+  const [marcados, setMarcados] = useState<number[]>([])
 
   const carregar = useCallback(() => {
     const qs = new URLSearchParams({ tipo })
@@ -59,7 +62,7 @@ export default function Titulos({ tipo }: Props) {
         <label>Status
           <select value={filtro.status} onChange={e => setFiltro({ ...filtro, status: e.target.value })}>
             <option value="PENDENTE">Pendentes</option><option value="">Todos</option>
-            <option>ABERTO</option><option>PARCIAL</option><option>BAIXADO</option><option>CANCELADO</option>
+            <option>ABERTO</option><option>PARCIAL</option><option>BAIXADO</option><option>CANCELADO</option><option value="APROVACAO">Aguardando aprovação</option>
           </select>
         </label>
         <label>Vencimento de<input type="date" value={filtro.de} onChange={e => setFiltro({ ...filtro, de: e.target.value })} /></label>
@@ -69,13 +72,14 @@ export default function Titulos({ tipo }: Props) {
       <div className="tabela">
         <table>
           <thead>
-            <tr><th>Título</th><th>{receber ? 'Cliente' : 'Fornecedor'}</th><th>Emissão</th><th>Vencimento</th><th>Status</th><th>Origem</th><th className="num">Valor</th><th className="num">Saldo</th><th /></tr>
+            <tr><th></th><th>Título</th><th>{receber ? 'Cliente' : 'Fornecedor'}</th><th>Emissão</th><th>Vencimento</th><th>Status</th><th>Origem</th><th className="num">Valor</th><th className="num">Saldo</th><th /></tr>
           </thead>
           <tbody>
             {linhas.map(t => {
               const pendente = t.status === 'ABERTO' || t.status === 'PARCIAL'
               return (
                 <tr key={t.id}>
+                  <td>{pendente && <input type="checkbox" checked={marcados.includes(t.id)} onChange={e => setMarcados(e.target.checked ? [...marcados, t.id] : marcados.filter(x => x !== t.id))} />}</td>
                   <td>{t.prefixo}{t.numero}/{t.parcela}</td>
                   <td>{t.parceiro_nome}</td>
                   <td>{dataBR(t.emissao)}</td>
@@ -89,9 +93,10 @@ export default function Titulos({ tipo }: Props) {
                       setErro('')
                       setBaixando({ titulo: t, conta_bancaria_id: contas[0]?.id ?? '', data: hj, valor: t.saldo, juros: 0, multa: 0, desconto: 0, historico: '' })
                     }}>{receber ? 'Receber' : 'Pagar'}</button>}
-                    <button className="pequeno" onClick={() => abrirDetalhe(t.id)}>Detalhes</button>
-                    {t.origem === 'MANUAL' && t.status === 'ABERTO' && (
-                      <button className="pequeno perigo" onClick={() => confirm('Cancelar este título?') && executar(() => api(`/financeiro/titulos/${t.id}/cancelar`, { method: 'POST' }))}>Cancelar</button>
+                    <button className="pequeno" onClick={() => setFicha(t.id)}>Ficha</button>
+                    <button className="pequeno" onClick={() => abrirDetalhe(t.id)}>Baixas</button>
+                    {t.origem === 'MANUAL' && ['ABERTO', 'APROVACAO'].includes(t.status) && (
+                      <button className="pequeno perigo" onClick={() => { const motivo = prompt('Motivo do cancelamento:'); if (motivo) executar(() => api(`/financeiro/titulos/${t.id}/cancelar`, { body: { motivo, data: hj } })) }}>Cancelar</button>
                     )}
                   </td>
                 </tr>
@@ -99,11 +104,19 @@ export default function Titulos({ tipo }: Props) {
             })}
           </tbody>
           {linhas.length > 0 && (
-            <tfoot><tr><td colSpan={7}><strong>Saldo total ({linhas.length} títulos)</strong></td><td className="num"><strong>{brl(total)}</strong></td><td /></tr></tfoot>
+            <tfoot><tr><td colSpan={8}><strong>Saldo total ({linhas.length} títulos)</strong></td><td className="num"><strong>{brl(total)}</strong></td><td /></tr></tfoot>
           )}
         </table>
         {linhas.length === 0 && <div className="vazio">Nenhum título encontrado.</div>}
       </div>
+
+      {marcados.length >= 2 && <div className="botoes">
+        <button className="primario" onClick={() => {
+          const numero = prompt('Número do título agrupado:'); if (!numero) return
+          const venc = prompt('Vencimento (AAAA-MM-DD):', hj); if (!venc) return
+          executar(() => api('/financeiro/titulos/agrupar', { body: { titulos: marcados, numero, vencimento: venc } }), () => setMarcados([]))
+        }}>Agrupar {marcados.length} títulos</button></div>}
+      {ficha && <TituloFicha id={ficha} onFechar={() => setFicha(null)} onMudou={carregar} />}
 
       {baixando && (
         <Modal estreito titulo={`${receber ? 'Recebimento' : 'Pagamento'} — ${baixando.titulo.prefixo}${baixando.titulo.numero}/${baixando.titulo.parcela}`} onFechar={() => setBaixando(null)}>

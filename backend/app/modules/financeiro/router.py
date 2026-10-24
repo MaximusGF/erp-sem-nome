@@ -1,7 +1,10 @@
 from datetime import date, timedelta
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from typing import Literal
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
@@ -192,6 +195,12 @@ def criar_titulo(dados: TituloIn, ctx: Contexto = Depends(perm(TIT)), db: Sessio
     return titulo
 
 
+@router.get("/titulos/duplicidades")
+def duplicidades(ctx: Contexto = Depends(perm(TIT)), db: Session = Depends(get_db)):
+    from app.modules.financeiro import ficha
+    return ficha.duplicidades_pendentes(db, ctx.filiais_ids)
+
+
 @router.get("/titulos/{id}", response_model=TituloDetalhe)
 def obter_titulo(id: int, ctx: Contexto = Depends(perm(TIT)), db: Session = Depends(get_db)):
     _titulo(db, id, ctx)
@@ -199,7 +208,9 @@ def obter_titulo(id: int, ctx: Contexto = Depends(perm(TIT)), db: Session = Depe
 
 
 @router.put("/titulos/{id}", response_model=TituloOut)
-def atualizar_titulo(id: int, dados: TituloIn, ctx: Contexto = Depends(perm(TIT)), db: Session = Depends(get_db)):
+def atualizar_titulo(id: int, dados: TituloIn, motivo: str | None = Query(None, max_length=250),
+                     ctx: Contexto = Depends(perm(TIT)), db: Session = Depends(get_db)):
+    db.info["motivo_alteracao"] = motivo
     titulo = service.atualizar_titulo(db, _titulo(db, id, ctx), dados)
     db.commit()
     return titulo
@@ -207,7 +218,9 @@ def atualizar_titulo(id: int, dados: TituloIn, ctx: Contexto = Depends(perm(TIT)
 
 @router.patch("/titulos/{id}/datas", response_model=TituloOut)
 def alterar_datas(id: int, vencimento: date | None = None, previsao_baixa: date | None = None,
+                  motivo: str | None = Query(None, max_length=250),
                   ctx: Contexto = Depends(perm(TIT, "alterar")), db: Session = Depends(get_db)):
+    db.info["motivo_alteracao"] = motivo
     titulo = service.alterar_datas(db, _titulo(db, id, ctx), vencimento, previsao_baixa)
     db.commit()
     return titulo
@@ -230,7 +243,11 @@ def simular_baixa(id: int, data: date | None = None, valor: Decimal | None = Non
 
 @router.post("/titulos/{id}/baixas", response_model=BaixaOut, status_code=201)
 def baixar_titulo(id: int, dados: BaixaIn, ctx: Contexto = Depends(perm(TIT)), db: Session = Depends(get_db)):
-    baixa = service.baixar(db, _titulo(db, id, ctx), dados, ctx.usuario.id)
+    from app.modules.financeiro import ficha
+    titulo = _titulo(db, id, ctx)
+    if titulo.tipo == "PAGAR":
+        ficha.exigir_sem_remessa(db, titulo, "Baixa manual")  # evita pagar duas vezes o que já foi ao banco
+    baixa = service.baixar(db, titulo, dados, ctx.usuario.id)
     db.commit()
     return baixa
 
@@ -365,6 +382,13 @@ def conciliar(id: int, conciliado: bool = True, ctx: Contexto = Depends(perm(EXT
     mov = _mov(db, id, ctx)
     if conciliado and not mov.compensado:
         raise RegraNegocio("Somente lançamentos compensados podem ser conciliados")
+    if not conciliado:
+        from app.modules.bancario.models import LinhaExtrato
+        for linha in db.scalars(select(LinhaExtrato).where(LinhaExtrato.conta_bancaria_id == mov.conta_bancaria_id,
+                                                           LinhaExtrato.movimentos.is_not(None))):
+            if str(mov.id) in linha.movimentos.split(","):
+                raise RegraNegocio("Movimento conciliado com o extrato do banco: desconcilie a linha em "
+                                   "Bancário → Conciliação bancária (OFX)")
     mov.conciliado = conciliado
     db.commit()
     return mov
@@ -382,3 +406,179 @@ def fluxo_caixa(inicio: date | None = None, fim: date | None = None, ctx: Contex
                 db: Session = Depends(get_db)):
     inicio = inicio or date.today()
     return service.fluxo_caixa(db, ctx.coligada.id, ctx.filiais_ids, inicio, fim or inicio + timedelta(days=30))
+
+
+# ---- ficha completa do título (ERP-0093) -----------------------------------------------------------
+
+class ComplementoIn(BaseModel):
+    codigo_barras: str | None = Field(default=None, pattern=r"^\d{44}$")
+    linha_digitavel: str | None = Field(default=None, max_length=60)  # com ou sem pontuação
+    pix_copia_cola: str | None = Field(default=None, max_length=500)
+    pix_e2e_id: str | None = Field(default=None, max_length=40)
+    instrucao_bancaria: str | None = Field(default=None, max_length=30)
+    autenticacao_bancaria: str | None = Field(default=None, max_length=60)
+    codigo_retorno_bancario: str | None = Field(default=None, max_length=10)
+    remessa_externa: str | None = Field(default=None, max_length=40)
+    classificacao_fiscal: str | None = Field(default=None, max_length=40)
+    natureza_receita: str | None = Field(default=None, max_length=10)
+    classificacao_pagamento: str | None = Field(default=None, max_length=40)
+    funcionario_id: int | None = None
+    tomador: str | None = Field(default=None, max_length=120)
+    cei_obra: str | None = Field(default=None, max_length=14)
+    contrato: str | None = Field(default=None, max_length=40)
+    tipo_contabil: str | None = Field(default=None, max_length=30)
+    reembolsavel: bool = False
+    vendedor_id: int | None = None
+    departamento: str | None = Field(default=None, max_length=60)
+    competencia: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}$")
+    moeda: str = Field(default="BRL", min_length=3, max_length=3)
+    indexador: str | None = Field(default=None, max_length=10)
+    data_opcional: date | None = None
+    alfa_opcional: str | None = Field(default=None, max_length=60)
+    tabela_opcional: str | None = Field(default=None, max_length=30)
+    data_baixa_externa: date | None = None
+    lcdpr_classificacao: str | None = Field(default=None, max_length=3)
+    lcdpr_participante: str | None = Field(default=None, pattern=r"^\d{11}$|^\d{14}$")
+    lcdpr_tipo_lancamento: Literal["1", "2", "3"] | None = None
+    lcdpr_modalidade: str | None = Field(default=None, max_length=2)
+
+
+class DuplicarIn(BaseModel):
+    numero: str | None = Field(default=None, max_length=20)
+    vencimento: date
+    emissao: date | None = None
+    valor: Decimal | None = Field(default=None, gt=0)
+
+
+class ParcelaIn(BaseModel):
+    vencimento: date
+    valor: Decimal = Field(gt=0)
+
+
+class DesmembrarIn(BaseModel):
+    parcelas: list[ParcelaIn] = Field(min_length=2, max_length=120)
+
+
+class AgruparIn(BaseModel):
+    titulos: list[int] = Field(min_length=2)
+    numero: str = Field(min_length=1, max_length=20)
+    vencimento: date
+
+
+class MotivoIn(BaseModel):
+    motivo: str = Field(min_length=3, max_length=200)
+
+
+@router.post("/titulos/duplicidades/{id}/resolver")
+def resolver_duplicidade(id: int, dados: MotivoIn, ctx: Contexto = Depends(perm(TIT, "alterar")),
+                         db: Session = Depends(get_db)):
+    from app.modules.financeiro import ficha
+    from app.modules.financeiro.models import AlertaDuplicidade
+    a = db.get(AlertaDuplicidade, id)
+    if a is None:
+        raise HTTPException(404, "Alerta não encontrado")
+    _titulo(db, a.titulo_id, ctx)
+    ficha.resolver_alerta(db, a, dados.motivo)
+    db.commit()
+    return {"id": a.id, "resolvido": True}
+
+
+@router.post("/titulos/agrupar", response_model=TituloOut, status_code=201)
+def agrupar(dados: AgruparIn, ctx: Contexto = Depends(perm(TIT, "incluir")), db: Session = Depends(get_db)):
+    from app.modules.financeiro import ficha
+    novo = ficha.agrupar(db, [_titulo(db, i, ctx) for i in dict.fromkeys(dados.titulos)], dados.numero, dados.vencimento)
+    db.commit()
+    return novo
+
+
+@router.get("/titulos/{id}/ficha")
+def ficha_titulo(id: int, ctx: Contexto = Depends(perm(TIT)), db: Session = Depends(get_db)):
+    from app.modules.financeiro import ficha
+    return ficha.ficha(db, _titulo(db, id, ctx))
+
+
+@router.put("/titulos/{id}/complemento")
+def salvar_complemento(id: int, dados: ComplementoIn, ctx: Contexto = Depends(perm(TIT, "alterar")),
+                       db: Session = Depends(get_db)):
+    from app.modules.financeiro.models import TituloComplemento
+    titulo = _titulo(db, id, ctx)
+    c = db.scalar(select(TituloComplemento).where(TituloComplemento.titulo_id == id))
+    if c is None:
+        c = TituloComplemento(titulo_id=titulo.id)
+        db.add(c)
+    valores = dados.model_dump()
+    if valores["linha_digitavel"]:
+        digitos = "".join(ch for ch in valores["linha_digitavel"] if ch.isdigit())
+        if len(digitos) not in (47, 48):
+            raise RegraNegocio("Linha digitável com 47 (boleto) ou 48 (concessionária) dígitos")
+        valores["linha_digitavel"] = digitos
+    for campo, valor in valores.items():
+        setattr(c, campo, valor.upper() if campo == "moeda" else valor)
+    db.commit()
+    return {k.key: getattr(c, k.key) for k in c.__mapper__.column_attrs}
+
+
+@router.post("/titulos/{id}/duplicar", response_model=TituloOut, status_code=201)
+def duplicar(id: int, dados: DuplicarIn, ctx: Contexto = Depends(perm(TIT, "incluir")), db: Session = Depends(get_db)):
+    from app.modules.financeiro import ficha
+    novo = ficha.duplicar(db, _titulo(db, id, ctx), dados.numero, dados.vencimento, dados.emissao, dados.valor)
+    db.commit()
+    return novo
+
+
+@router.post("/titulos/{id}/desmembrar", response_model=list[TituloOut], status_code=201)
+def desmembrar(id: int, dados: DesmembrarIn, ctx: Contexto = Depends(perm(TIT, "incluir")),
+               db: Session = Depends(get_db)):
+    from app.modules.financeiro import ficha
+    novos = ficha.desmembrar(db, _titulo(db, id, ctx), [p.model_dump() for p in dados.parcelas])
+    db.commit()
+    return novos
+
+
+@router.post("/titulos/{id}/aprovar", response_model=TituloOut)
+def aprovar_titulo(id: int, ctx: Contexto = Depends(perm(TIT, "aprovar")), db: Session = Depends(get_db)):
+    from app.modules.financeiro import ficha
+    t = ficha.aprovar_titulo(db, _titulo(db, id, ctx), ctx.usuario.id)
+    db.commit()
+    return t
+
+
+@router.post("/titulos/{id}/reprovar", response_model=TituloOut)
+def reprovar_titulo(id: int, dados: MotivoIn, ctx: Contexto = Depends(perm(TIT, "aprovar")),
+                    db: Session = Depends(get_db)):
+    from app.modules.financeiro import ficha
+    t = ficha.reprovar_titulo(db, _titulo(db, id, ctx), ctx.usuario.id, dados.motivo)
+    db.commit()
+    return t
+
+
+@router.post("/titulos/{id}/anexos", status_code=201)
+async def anexar(id: int, arquivo: UploadFile = File(...), tipo: str = Form("OUTRO", max_length=20),
+                 ctx: Contexto = Depends(perm(TIT, "alterar")), db: Session = Depends(get_db)):
+    from app.modules.financeiro import ficha
+    a = ficha.anexar(db, _titulo(db, id, ctx), arquivo.filename or "anexo", tipo.upper(), arquivo.content_type,
+                     await arquivo.read())
+    db.commit()
+    return {"id": a.id, "nome": a.nome, "hash_sha256": a.hash_sha256, "tamanho": a.tamanho}
+
+
+@router.get("/titulos/anexos/{id}")
+def baixar_anexo(id: int, ctx: Contexto = Depends(perm(TIT)), db: Session = Depends(get_db)):
+    from app.modules.financeiro.models import TituloAnexo
+    a = db.get(TituloAnexo, id)
+    if a is None:
+        raise HTTPException(404, "Anexo não encontrado")
+    _titulo(db, a.titulo_id, ctx)
+    return Response(a.conteudo, media_type=a.conteudo_tipo or "application/octet-stream",
+                    headers={"Content-Disposition": f'inline; filename="{a.nome}"'})
+
+
+@router.delete("/titulos/anexos/{id}", status_code=204)
+def excluir_anexo(id: int, ctx: Contexto = Depends(perm(TIT, "alterar")), db: Session = Depends(get_db)):
+    from app.modules.financeiro.models import TituloAnexo
+    a = db.get(TituloAnexo, id)
+    if a is None:
+        raise HTTPException(404, "Anexo não encontrado")
+    _titulo(db, a.titulo_id, ctx)
+    db.delete(a)
+    db.commit()

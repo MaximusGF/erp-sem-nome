@@ -85,7 +85,8 @@ def test_cobertura_aponta_a_rota_no_sistema(client):
     telas = {t["id"]: t for t in client.get("/api/atlas/telas").json()}
     assert telas["ERP-0094"]["situacao"] == "implementado"
     assert telas["ERP-0094"]["rota"] == "/financeiro/pagar"
-    assert telas["ERP-0093"]["situacao"] == "parcial"
+    assert telas["ERP-0093"]["situacao"] == "implementado"
+    assert telas["ERP-0183"]["situacao"] == "parcial"
     assert telas["ERP-0415"]["situacao"] == "nao_iniciado"
 
     somente_parciais = client.get("/api/atlas/telas", params={"situacao": "parcial"}).json()

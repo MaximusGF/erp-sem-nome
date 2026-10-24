@@ -96,7 +96,7 @@ RECURSOS: dict[str, tuple[str, str, tuple[str, ...]]] = {
                       ("consultar", "incluir")),
 
     "FIN_TITULOS": ("FINANCEIRO", "Contas a pagar e a receber",
-                    ("consultar", "incluir", "alterar", "cancelar", "baixar", "estornar", "importar", "acordo")),
+                    ("consultar", "incluir", "alterar", "cancelar", "baixar", "estornar", "importar", "acordo", "aprovar")),
     "FIN_CONTAS": ("FINANCEIRO", "Contas/caixas", CRUD + ("fechar",)),
     "FIN_EXTRATO": ("FINANCEIRO", "Extrato de caixa", ("consultar", "incluir", "estornar", "conciliar", "transferir")),
     "FIN_FLUXO": ("FINANCEIRO", "Fluxo de caixa", ("consultar",)),

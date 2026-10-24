@@ -33,6 +33,8 @@ class ParametroFinanceiroIn(BaseModel):
     aprova_estorno: bool = False
     aprova_acordo: bool = False
     aprova_baixa_lote: bool = False
+    aprova_titulo_acima: Money | None = Field(default=None, gt=0)
+    bloquear_duplicidade: bool = False
 
 
 class ContaBancariaIn(BaseModel):
@@ -93,6 +95,7 @@ class TituloIn(BaseModel):
     adiantamento: bool = False
     historico: str | None = Field(default=None, max_length=200)
     rateios: list[RateioIn] = []
+    confirmar_duplicidade: bool = False  # inclui mesmo com título parecido (parâmetro bloquear_duplicidade)
 
     @model_validator(mode="after")
     def _validar(self):

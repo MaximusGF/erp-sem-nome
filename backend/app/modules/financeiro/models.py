@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import DateTime, ForeignKey, Numeric, String, UniqueConstraint
+from sqlalchemy import DateTime, ForeignKey, LargeBinary, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base, Timestamped
@@ -9,6 +9,7 @@ from app.modules.cadastros.models import Parceiro
 
 RECEBER, PAGAR = "RECEBER", "PAGAR"
 ABERTO, PARCIAL, BAIXADO, CANCELADO, ACORDO = "ABERTO", "PARCIAL", "BAIXADO", "CANCELADO", "ACORDO"
+APROVACAO = "APROVACAO"  # título manual aguardando liberação (não baixa, não programa, não entra no fluxo)
 PENDENTES = (ABERTO, PARCIAL)
 CREDITO, DEBITO = "CREDITO", "DEBITO"
 FORMAS_PAGAMENTO = ("DINHEIRO", "CHEQUE", "TED", "PIX", "BOLETO", "CARTAO", "DEBITO_AUTOMATICO", "COMPENSACAO",
@@ -42,6 +43,9 @@ class ParametroFinanceiro(Base):
     aprova_estorno: Mapped[bool] = mapped_column(default=False)
     aprova_acordo: Mapped[bool] = mapped_column(default=False)
     aprova_baixa_lote: Mapped[bool] = mapped_column(default=False)
+    # título manual acima do valor fica em APROVACAO até outro usuário (ou o workflow) liberar; vazio = não exige
+    aprova_titulo_acima: Mapped[Decimal | None] = mapped_column(Numeric(15, 2))
+    bloquear_duplicidade: Mapped[bool] = mapped_column(default=False)  # falso = só alerta
 
 
 class ContaBancaria(Timestamped, Base):
@@ -200,3 +204,103 @@ class MovimentoBancario(Timestamped, Base):
     usuario_id: Mapped[int | None]
 
     baixa: Mapped[Baixa | None] = relationship(foreign_keys=[baixa_id])
+
+
+# ---- ficha completa do título (ERP-0093) --------------------------------------------------------------
+
+class TituloComplemento(Base):
+    """Abas de integração bancária, fiscal e folha, dados adicionais, campos opcionais e LCDPR do título."""
+    __tablename__ = "titulo_complementos"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    titulo_id: Mapped[int] = mapped_column(ForeignKey("titulos.id", ondelete="CASCADE"), unique=True)
+    # integração bancária
+    codigo_barras: Mapped[str | None] = mapped_column(String(44))
+    linha_digitavel: Mapped[str | None] = mapped_column(String(48))
+    pix_copia_cola: Mapped[str | None] = mapped_column(String(500))
+    pix_e2e_id: Mapped[str | None] = mapped_column(String(40))
+    instrucao_bancaria: Mapped[str | None] = mapped_column(String(30))
+    autenticacao_bancaria: Mapped[str | None] = mapped_column(String(60))
+    codigo_retorno_bancario: Mapped[str | None] = mapped_column(String(10))
+    remessa_externa: Mapped[str | None] = mapped_column(String(40))
+    # integração fiscal
+    classificacao_fiscal: Mapped[str | None] = mapped_column(String(40))
+    natureza_receita: Mapped[str | None] = mapped_column(String(10))  # tabela 4.3.x da EFD-Contribuições
+    classificacao_pagamento: Mapped[str | None] = mapped_column(String(40))
+    # integração folha
+    funcionario_id: Mapped[int | None]
+    tomador: Mapped[str | None] = mapped_column(String(120))
+    cei_obra: Mapped[str | None] = mapped_column(String(14))
+    # dados adicionais
+    contrato: Mapped[str | None] = mapped_column(String(40))
+    tipo_contabil: Mapped[str | None] = mapped_column(String(30))
+    reembolsavel: Mapped[bool] = mapped_column(default=False)
+    vendedor_id: Mapped[int | None] = mapped_column(ForeignKey("vendedores.id"))
+    departamento: Mapped[str | None] = mapped_column(String(60))
+    competencia: Mapped[str | None] = mapped_column(String(7))
+    moeda: Mapped[str] = mapped_column(String(3), default="BRL")
+    indexador: Mapped[str | None] = mapped_column(String(10))
+    data_opcional: Mapped[date | None]
+    alfa_opcional: Mapped[str | None] = mapped_column(String(60))
+    tabela_opcional: Mapped[str | None] = mapped_column(String(30))
+    data_baixa_externa: Mapped[date | None]
+    # LCDPR (livro caixa digital do produtor rural)
+    lcdpr_classificacao: Mapped[str | None] = mapped_column(String(3))
+    lcdpr_participante: Mapped[str | None] = mapped_column(String(14))
+    lcdpr_tipo_lancamento: Mapped[str | None] = mapped_column(String(1))  # 1 receita | 2 despesa | 3 receita da atividade...
+    lcdpr_modalidade: Mapped[str | None] = mapped_column(String(2))
+
+
+class TituloVersao(Base):
+    """Fotografia do título antes de cada alteração, com o motivo."""
+    __tablename__ = "titulo_versoes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    titulo_id: Mapped[int] = mapped_column(ForeignKey("titulos.id", ondelete="CASCADE"), index=True)
+    versao: Mapped[int]
+    operacao: Mapped[str] = mapped_column(String(20))  # ALTERACAO | DATAS | CANCELAMENTO | APROVACAO
+    motivo: Mapped[str | None] = mapped_column(String(250))
+    dados: Mapped[str] = mapped_column(Text)  # JSON dos campos antes da operação
+    usuario_id: Mapped[int | None]
+    criada_em: Mapped[datetime] = mapped_column(DateTime)
+
+
+class TituloRelacao(Base):
+    """Vínculo entre títulos: duplicado, desmembrado, agrupado (de onde veio e para onde foi)."""
+    __tablename__ = "titulo_relacoes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    origem_id: Mapped[int] = mapped_column(ForeignKey("titulos.id"), index=True)
+    destino_id: Mapped[int] = mapped_column(ForeignKey("titulos.id"), index=True)
+    tipo: Mapped[str] = mapped_column(String(14))  # DUPLICADO | DESMEMBRADO | AGRUPADO
+    valor: Mapped[Decimal] = mapped_column(Numeric(15, 2))
+    criada_em: Mapped[datetime] = mapped_column(DateTime)
+    usuario_id: Mapped[int | None]
+
+
+class TituloAnexo(Base):
+    __tablename__ = "titulo_anexos"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    titulo_id: Mapped[int] = mapped_column(ForeignKey("titulos.id", ondelete="CASCADE"), index=True)
+    tipo: Mapped[str] = mapped_column(String(20), default="OUTRO")  # NOTA | BOLETO | COMPROVANTE | CONTRATO | OUTRO
+    nome: Mapped[str] = mapped_column(String(150))
+    conteudo_tipo: Mapped[str | None] = mapped_column(String(80))
+    hash_sha256: Mapped[str] = mapped_column(String(64), index=True)
+    tamanho: Mapped[int]
+    conteudo: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
+    usuario_id: Mapped[int | None]
+    criado_em: Mapped[datetime] = mapped_column(DateTime)
+
+
+class AlertaDuplicidade(Base):
+    """Título parecido com outro já existente (mesmo parceiro, valor e vencimento próximo ou mesmo documento)."""
+    __tablename__ = "titulo_alertas_duplicidade"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    titulo_id: Mapped[int] = mapped_column(ForeignKey("titulos.id", ondelete="CASCADE"), index=True)
+    semelhante_id: Mapped[int] = mapped_column(ForeignKey("titulos.id"))
+    motivo: Mapped[str] = mapped_column(String(120))
+    resolvido: Mapped[bool] = mapped_column(default=False)
+    resolucao: Mapped[str | None] = mapped_column(String(200))
+    criado_em: Mapped[datetime] = mapped_column(DateTime)
