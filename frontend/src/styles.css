@@ -185,3 +185,4 @@ label.botao:hover { background: #f5f6f8; }
 .abas button { border: none; background: none; padding: 8px 14px; border-bottom: 2px solid transparent; border-radius: 0; color: var(--muted); }
 .abas button.ativa { border-bottom-color: var(--primary); color: var(--text); font-weight: 600; }
 tr.alerta td { background: #fff4f2; }
+.filtros label.check { display: flex; align-items: center; gap: 6px; font-size: 14px; }

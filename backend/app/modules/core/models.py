@@ -74,3 +74,32 @@ class SequenciaDocumento(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     escopo: Mapped[str] = mapped_column(String(40), unique=True)
     ultimo: Mapped[int] = mapped_column(default=0)
+
+
+class SequenciaConfig(Base):
+    """Apresentação da sequência na central de numeração (ERP-0010): prefixo, sufixo e tamanho para exibir e
+    exportar. O documento continua guardando o número inteiro."""
+    __tablename__ = "sequencias_config"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    escopo: Mapped[str] = mapped_column(String(40), unique=True)
+    descricao: Mapped[str | None] = mapped_column(String(120))
+    prefixo: Mapped[str] = mapped_column(String(10), default="")
+    sufixo: Mapped[str] = mapped_column(String(10), default="")
+    tamanho: Mapped[int] = mapped_column(default=0)  # 0 = sem zeros à esquerda
+
+
+class ReservaNumeracao(Base):
+    """Faixa reservada (contingência, talão manual, migração): a numeração automática salta a faixa enquanto ela
+    estiver vigente."""
+    __tablename__ = "sequencias_reservas"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    escopo: Mapped[str] = mapped_column(String(40), index=True)
+    inicio: Mapped[int]
+    fim: Mapped[int]
+    motivo: Mapped[str] = mapped_column(String(200))
+    expira_em: Mapped[date | None]
+    cancelada: Mapped[bool] = mapped_column(default=False)
+    usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    criada_em: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)

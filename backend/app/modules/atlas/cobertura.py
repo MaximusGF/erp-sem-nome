@@ -6,13 +6,20 @@ o que não está aqui conta como `nao_iniciado`. Revisar sempre que uma tela nov
 """
 # tela_id: (situação, rota do frontend, o que falta / observação)
 COBERTURA: dict[str, tuple[str, str, str]] = {
+    "ERP-0001": ("implementado", "/corporativo/grupos", "integrantes com participação; consolidação com não controladores"),
     "ERP-0002": ("implementado", "/config/coligadas", ""),
     "ERP-0003": ("implementado", "/config/filiais", ""),
+    "ERP-0004": ("implementado", "/corporativo/unidades", "empresas vinculadas com rateio e vigência"),
     "ERP-0005": ("parcial", "/folha/departamentos", "sem organograma nem hierarquia de chefias"),
     "ERP-0006": ("implementado", "/contabil/centros-custo", ""),
-    "ERP-0009": ("parcial", "/folha/feriados", "calendário de feriados; falta calendário por filial e expediente"),
-    "ERP-0010": ("parcial", "/config/tipos-movimento",
-                 "numeração por tipo de movimento; falta central de sequências"),
+    "ERP-0007": ("implementado", "/corporativo/centros-resultado",
+                 "hierarquia, centros de custo, metas e desempenho pela rentabilidade"),
+    "ERP-0008": ("implementado", "/corporativo/moedas", "cotações por tipo, validade, conversão direta/inversa/triangulada"),
+    "ERP-0009": ("implementado", "/corporativo/calendario",
+                 "nacionais calculados, RH, estaduais, municipais e da filial; expediente e exceção bancária"),
+    "ERP-0010": ("parcial", "/corporativo/sequencias",
+                 "central com formato, avanço auditado e faixas reservadas; falta reinício por exercício"),
+    "ERP-0011": ("implementado", "/corporativo/politicas", "revisões com aprovação segregada, anexo e ciência"),
     "ERP-0012": ("implementado", "/cadastros/parceiros", ""),
     "ERP-0013": ("parcial", "/cadastros/parceiros", "sem homologação, avaliação e documentos do fornecedor"),
     "ERP-0014": ("parcial", "/cadastros/parceiros",

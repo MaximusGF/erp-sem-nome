@@ -58,7 +58,7 @@ COBERTURA_CADERNOS: dict[str, dict[str, list[tuple[str, str, str, str]]]] = {
         (P, "A", "/cadastros/parceiros", "limite de crédito e bloqueio no parceiro; falta análise de crédito"),
         (I, "A", "/financeiro/emprestimos", "Price e SAC"),
         (N, "A", "", "aplicações financeiras"),
-        (N, "A", "", "operações de câmbio"),
+        (P, "A", "/corporativo/moedas", "cotações e conversão; falta contrato de câmbio e variação cambial"),
         (I, "A", "/financeiro/prestacoes", "despesa e reembolso no portal, prestação de contas do adiantamento"),
         (I, "A", "/financeiro/painel", ""),
         (N, "A", "", "fechamento financeiro do período"),

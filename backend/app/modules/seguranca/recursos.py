@@ -30,6 +30,13 @@ RECURSOS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "CFG_COLIGADAS": ("GLOBAIS", "Coligadas", CRUD),
     "CFG_FILIAIS": ("GLOBAIS", "Filiais", CRUD),
     "CFG_TIPOS_MOV": ("GLOBAIS", "Tipos de movimento", CRUD),
+    # lane A — administração corporativa
+    "CORP_GRUPOS": ("GLOBAIS", "Grupo econômico e consolidação do grupo", CRUD),
+    "CORP_UNIDADES": ("GLOBAIS", "Unidades de negócio e centros de resultado", CRUD),
+    "CORP_MOEDAS": ("GLOBAIS", "Moedas e câmbio", CRUD),
+    "CORP_CALENDARIO": ("GLOBAIS", "Calendário corporativo e feriados", CRUD),
+    "CORP_SEQUENCIAS": ("GLOBAIS", "Central de sequências e reservas de numeração", CRUD),
+    "CORP_POLITICAS": ("GLOBAIS", "Políticas corporativas", CRUD + ("aprovar",)),
     "CONSULTAS_SQL": ("GLOBAIS", "Consultas SQL", CRUD + ("executar",)),
     "CUBOS": ("GLOBAIS", "Cubos (análise)", CRUD + ("executar",)),
     "RELATORIOS": ("GLOBAIS", "Exportação de relatórios (PDF/Excel)", ("consultar", "exportar")),

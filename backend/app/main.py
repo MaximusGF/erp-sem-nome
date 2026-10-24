@@ -21,6 +21,7 @@ from app.modules.compras.router import router as compras_router
 from app.modules.consultas.router import router as consultas_router
 from app.modules.contabil.router import router as contabil_router
 from app.modules.controladoria.router import router as controladoria_router
+from app.modules.corporativo.router import router as corporativo_router
 from app.modules.core.router import router as core_router
 from app.modules.estoque.router import router as estoque_router
 from app.modules.financeiro.router import router as financeiro_router
@@ -72,7 +73,7 @@ async def _integridade(_: Request, exc: IntegrityError):
 
 api = APIRouter(prefix="/api")
 for r in (seguranca_router, core_router, cadastros_router, movimentos_router, compras_router, estoque_router,
-          fiscal_router, financeiro_router, financeiro_gestao_router, contabil_router, controladoria_router,
+          fiscal_router, financeiro_router, financeiro_gestao_router, contabil_router, controladoria_router, corporativo_router,
           patrimonio_router,
           folha_router, consultas_router, atlas_router, workflow_router, integracoes_router, integracoes_publica,
           importacao_router, bancario_router, cobranca_router, cobranca_publica, portal_router, formalizacao_router,

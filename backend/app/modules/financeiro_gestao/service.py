@@ -10,7 +10,7 @@ from decimal import Decimal
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.common import RegraNegocio, dividir, feriados_nacionais, q
+from app.common import RegraNegocio, dividir, q
 from app.modules.cadastros.models import Parceiro
 from app.modules.core.models import Usuario
 from app.modules.financeiro import service as financeiro
@@ -245,16 +245,10 @@ def _competencia(texto: str) -> tuple[int, int]:
     return ano, mes
 
 
-def _ajustar_dia_util(db: Session, dia: date, regra: str) -> date:
-    if regra == "MANTER":
-        return dia
-    from app.modules.folha.models import Feriado  # leitura do calendário mantido pelo RH
-    passo = timedelta(days=1 if regra == "POSTERGAR" else -1)
-    extras = set(db.scalars(select(Feriado.data).where(Feriado.data.between(dia - timedelta(days=10),
-                                                                              dia + timedelta(days=10)))))
-    while dia.weekday() >= 5 or dia in feriados_nacionais(dia.year) or dia in extras:
-        dia += passo
-    return dia
+def _ajustar_dia_util(db: Session, filial_id: int, dia: date, regra: str) -> date:
+    """Pagamento cai em dia útil bancário do calendário corporativo da filial (nacionais, RH e locais)."""
+    from app.modules.corporativo.service import ajustar_dia_util
+    return ajustar_dia_util(db, filial_id, dia, regra, bancario=True)
 
 
 def gerar_recorrentes(db: Session, filiais: list[int], competencia: str) -> list[Titulo]:
@@ -272,7 +266,8 @@ def gerar_recorrentes(db: Session, filiais: list[int], competencia: str) -> list
             continue
         if ((ano * 12 + mes) - (m.inicio.year * 12 + m.inicio.month)) % PERIODICIDADES[m.periodicidade]:
             continue
-        vencimento = _ajustar_dia_util(db, date(ano, mes, min(m.dia_vencimento, fim_mes.day)), m.regra_feriado)
+        vencimento = _ajustar_dia_util(db, m.filial_id, date(ano, mes, min(m.dia_vencimento, fim_mes.day)),
+                                       m.regra_feriado)
         titulo = financeiro.criar_titulo(db, m.filial_id, TituloIn(
             tipo=m.tipo, prefixo="REC", numero=f"{m.id}-{ano}{mes:02d}", parceiro_id=m.parceiro_id,
             natureza_id=m.natureza_id, centro_custo_id=m.centro_custo_id, emissao=min(inicio_mes, date.today()),

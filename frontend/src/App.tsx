@@ -37,6 +37,7 @@ import * as Cob from './pages/cobranca'
 import * as FisG from './pages/fiscal_gestao'
 import * as CtG from './pages/contabil_gestao'
 import * as Ctl from './pages/controladoria'
+import * as Corp from './pages/corporativo'
 import ConciliacaoBancaria from './pages/conciliacao'
 
 // [rota, nome, recurso]
@@ -110,7 +111,7 @@ const MENU: [string, Item[]][] = [
     ['/folha/eventos', 'Eventos (verbas)', 'RH_CADASTROS'], ['/folha/feriados', 'Feriados', 'RH_CADASTROS'],
     ['/folha/tabelas', 'Tabelas INSS/IRRF', 'RH_TABELAS']]],
   ['Análise', [['/cubos', 'Cubos', 'CUBOS'], ['/consultas-sql', 'Consultas SQL', 'CONSULTAS_SQL']]],
-  ['Portal', [['/portal', 'Minhas solicitações', 'POR_SOLICITACOES']]],
+  ['Portal', [['/portal', 'Minhas solicitações', 'POR_SOLICITACOES'], ['/portal/politicas', 'Políticas da empresa', 'PAINEL']]],
   ['Aprovações', [['/workflow/tarefas', 'Central de tarefas', 'WKF_TAREFAS'],
     ['/workflow/processos', 'Processos e alçadas', 'WKF_PROCESSOS'],
     ['/workflow/delegacoes', 'Delegações', 'WKF_DELEGACOES'],
@@ -127,6 +128,10 @@ const MENU: [string, Item[]][] = [
   ['Segurança', [['/seguranca/usuarios', 'Usuários e acessos', 'SEG_USUARIOS'], ['/seguranca/perfis', 'Perfis', 'SEG_PERFIS'],
     ['/seguranca/politica', 'Política de senhas', 'SEG_POLITICA'], ['/seguranca/sessoes', 'Usuários conectados', 'SEG_SESSOES'],
     ['/seguranca/auditoria', 'Auditoria', 'SEG_AUDITORIA']]],
+  ['Corporativo', [['/corporativo/grupos', 'Grupo econômico', 'CORP_GRUPOS'], ['/corporativo/unidades', 'Unidades de negócio', 'CORP_UNIDADES'],
+    ['/corporativo/centros-resultado', 'Centros de resultado', 'CORP_UNIDADES'], ['/corporativo/moedas', 'Moedas e câmbio', 'CORP_MOEDAS'],
+    ['/corporativo/calendario', 'Calendário corporativo', 'CORP_CALENDARIO'], ['/corporativo/sequencias', 'Central de sequências', 'CORP_SEQUENCIAS'],
+    ['/corporativo/politicas', 'Políticas corporativas', 'CORP_POLITICAS']]],
   ['Configurações', [['/config/coligadas', 'Coligadas', 'CFG_COLIGADAS'], ['/config/filiais', 'Filiais', 'CFG_FILIAIS'],
     ['/config/tipos-movimento', 'Tipos de movimento', 'CFG_TIPOS_MOV']]],
 ]
@@ -233,7 +238,11 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/folha/departamentos', <C.Departamentos />], ['/folha/eventos', <C.EventosFolha />], ['/folha/feriados', <C.Feriados />],
   ['/folha/tabelas', <F.TabelasLegais />],
   ['/cubos', <Cubos />], ['/consultas-sql', <ConsultasSQL />],
-  ['/portal', <Portal />],
+  ['/portal', <Portal />], ['/portal/politicas', <Corp.MinhasPoliticas />],
+  ['/corporativo/grupos', <Corp.Grupos />], ['/corporativo/unidades', <Corp.Unidades />],
+  ['/corporativo/centros-resultado', <Corp.CentrosResultado />], ['/corporativo/moedas', <Corp.Moedas />],
+  ['/corporativo/calendario', <Corp.Calendario />], ['/corporativo/sequencias', <Corp.Sequencias />],
+  ['/corporativo/politicas', <Corp.Politicas />],
   ['/workflow/tarefas', <Wkf.Tarefas />], ['/workflow/processos', <Wkf.Processos />],
   ['/workflow/delegacoes', <Wkf.Delegacoes />],
   ['/workflow/fluxos', <WkfEd.EditorFluxos />], ['/workflow/formularios', <WkfEd.DesignerFormularios />],
