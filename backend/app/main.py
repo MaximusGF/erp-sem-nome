@@ -27,6 +27,7 @@ from app.modules.controladoria.router import router as controladoria_router
 from app.modules.tesouraria.router import router as tesouraria_router
 from app.modules.corporativo.router import router as corporativo_router
 from app.modules.core.router import router as core_router
+from app.modules.documentos.router import router as documentos_router  # lane B
 from app.modules.estoque.router import router as estoque_router
 from app.modules.financeiro.router import router as financeiro_router
 from app.modules.financeiro_gestao.router import router as financeiro_gestao_router
@@ -40,6 +41,7 @@ from app.modules.importacao.router import router as importacao_router
 from app.modules.integracoes.router import publica as integracoes_publica
 from app.modules.integracoes.resolucao_router import router as integracoes_resolucao_router  # lane A
 from app.modules.integracoes.router import router as integracoes_router
+from app.modules.lgpd.router import router as lgpd_router  # lane B
 from app.modules.movimentos.router import router as movimentos_router
 from app.modules.patrimonio.router import router as patrimonio_router
 from app.modules.plataforma.router import router as plataforma_router  # lane A
@@ -116,7 +118,8 @@ for r in (seguranca_router, core_router, mestres_router, cadastros_router, movim
           folha_router, consultas_router, atlas_router, workflow_router, integracoes_resolucao_router, integracoes_router,
           plataforma_router, integracoes_publica,
           importacao_extra_router, importacao_router, bancario_canais_router, bancario_router, cobranca_router, cobranca_publica, portal_router, formalizacao_router,
-          dashboard.router):
+          dashboard.router,
+          documentos_router, lgpd_router):  # lane B
     api.include_router(r)
 
 

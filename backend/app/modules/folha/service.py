@@ -135,10 +135,17 @@ def validar_funcionario(db: Session, f: Funcionario) -> None:
 # ---- Folha mensal e demais períodos -----------------------------------------
 
 def _ativos(db: Session, filial_id: int, ano: int, mes: int) -> list[Funcionario]:
+    from app.modules.folha.governanca import funcionario_na_competencia
+    from app.modules.folha.models import MovimentacaoFuncionario
     fim = ultimo_dia_mes(ano, mes)
-    return list(db.scalars(select(Funcionario).where(
-        Funcionario.filial_id == filial_id, Funcionario.data_admissao <= fim,
-        (Funcionario.data_demissao.is_(None)) | (Funcionario.data_demissao > fim)).order_by(Funcionario.matricula)))
+    ids_historicos = select(MovimentacaoFuncionario.funcionario_id).where(
+        MovimentacaoFuncionario.filial_origem_id == filial_id, MovimentacaoFuncionario.status == "APLICADA")
+    candidatos = db.scalars(select(Funcionario).where(
+        (Funcionario.filial_id == filial_id) | Funcionario.id.in_(ids_historicos),
+        Funcionario.data_admissao <= fim,
+        (Funcionario.data_demissao.is_(None)) | (Funcionario.data_demissao > fim)).order_by(Funcionario.matricula))
+    snapshots = [funcionario_na_competencia(db, f, date(ano, mes, 1)) for f in candidatos]
+    return [f for f in snapshots if f.filial_id == filial_id]
 
 
 def _mensal(db: Session, folha: Folha, f: Funcionario, t: Tabelas) -> Holerite:
@@ -269,8 +276,6 @@ def calcular_folha(db: Session, filial: Filial, ano: int, mes: int, tipo: str, d
         db.execute(Holerite.__table__.delete().where(Holerite.folha_id == folha.id))
     t = Tabelas(db, date(ano, mes, 1))
     for f in _ativos(db, filial.id, ano, mes):
-        if f.situacao == "DEMITIDO":
-            continue
         h = {"MENSAL": lambda: _mensal(db, folha, f, t), "ADIANTAMENTO": lambda: _adiantamento(folha, f),
              "DECIMO_1": lambda: _decimo_1(folha, f, t), "DECIMO_2": lambda: _decimo_2(db, folha, f, t)}[tipo]()
         if h is not None:

@@ -66,8 +66,12 @@ Os conectores trazem as linhas direto do sistema antigo, sem arquivo:
   - DSN do SQLAlchemy, guardado cifrado.
   - Só aceita uma instrução SELECT/WITH, sem comandos de alteração.
   - Roda em transação somente leitura (PostgreSQL, SQLite, MySQL) e com limite de linhas.
-  - Drivers: PostgreSQL e SQLite já vêm no container. Oracle, SQL Server e MySQL precisam do driver instalado
-    (`oracledb`, `pyodbc`, `pymysql`).
+  - Drivers no container: PostgreSQL, SQLite, Oracle (`oracledb`, modo thin, sem Oracle Client), SQL Server
+    (`pymssql`) e MySQL/MariaDB (`pymysql`).
+  - DSN de exemplo:
+    - Oracle: `oracle+oracledb://usuario:senha@host:1521/?service_name=ORCL`;
+    - SQL Server: `mssql+pymssql://usuario:senha@host:1433/banco`;
+    - MySQL/MariaDB: `mysql+pymysql://usuario:senha@host:3306/banco`.
 - **API:**
   - GET com cabeçalhos guardados cifrados (token).
   - A lista vem do caminho informado no JSON (ex.: `dados.itens`), com paginação pela URL da próxima página (até

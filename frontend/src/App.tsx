@@ -50,6 +50,9 @@ import * as FAp from './pages/fiscal_apuracao' // lane A
 import * as Corp from './pages/corporativo'
 import * as Mst from './pages/cadastros_mestres'
 import ConciliacaoBancaria from './pages/conciliacao'
+// lane B
+import { Documentos } from './pages/documentos'
+import { LGPD } from './pages/lgpd'
 
 // [rota, nome, recurso]
 type Item = [string, string, string]
@@ -137,7 +140,16 @@ const MENU: [string, Item[]][] = [
     ['/folha/calculo', 'Cálculo da folha', 'RH_FOLHA'], ['/folha/ferias', 'Férias', 'RH_FERIAS'], ['/folha/rescisoes', 'Rescisões', 'RH_RESCISOES'],
     ['/folha/cargos', 'Cargos', 'RH_CADASTROS'], ['/folha/departamentos', 'Departamentos', 'RH_CADASTROS'],
     ['/folha/eventos', 'Eventos (verbas)', 'RH_CADASTROS'], ['/folha/feriados', 'Feriados', 'RH_CADASTROS'],
-    ['/folha/tabelas', 'Tabelas INSS/IRRF', 'RH_TABELAS']]],
+    ['/folha/tabelas', 'Tabelas INSS/IRRF', 'RH_TABELAS'],
+    // lane B
+    ['/folha/movimentacoes', 'Movimentações e histórico', 'RH_MOVIMENTACOES'],
+    ['/folha/identidades', 'Identidades e desligamento', 'RH_IDENTIDADES']]],
+  // lane B
+  ['Documentos', [['/documentos', 'Biblioteca documental', 'DOC_DOCUMENTOS']]],
+  ['Privacidade', [['/lgpd', 'Tratamentos de dados', 'LGPD_TRATAMENTOS'],
+    ['/lgpd/consentimentos', 'Consentimentos', 'LGPD_CONSENTIMENTOS'],
+    ['/lgpd/solicitacoes', 'Solicitações de titulares', 'LGPD_SOLICITACOES'],
+    ['/lgpd/incidentes', 'Incidentes', 'LGPD_INCIDENTES']]],
   ['Análise', [['/cubos', 'Cubos', 'CUBOS'], ['/consultas-sql', 'Consultas SQL', 'CONSULTAS_SQL']]],
   ['Portal', [['/portal', 'Minhas solicitações', 'POR_SOLICITACOES'], ['/portal/carrinho', 'Catálogo e carrinho', 'POR_SOLICITACOES'], ['/portal/politicas', 'Políticas da empresa', 'PAINEL']]],
   ['Aprovações', [['/workflow/tarefas', 'Central de tarefas', 'WKF_TAREFAS'],
@@ -283,6 +295,11 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/folha/ferias', <F.FeriasPage />], ['/folha/rescisoes', <F.Rescisoes />], ['/folha/cargos', <C.Cargos />],
   ['/folha/departamentos', <C.Departamentos />], ['/folha/eventos', <C.EventosFolha />], ['/folha/feriados', <C.Feriados />],
   ['/folha/tabelas', <F.TabelasLegais />],
+  // lane B
+  ['/folha/movimentacoes', <F.MovimentacoesRH />], ['/folha/identidades', <F.IdentidadesRH />],
+  ['/documentos', <Documentos />],
+  ['/lgpd', <LGPD />], ['/lgpd/consentimentos', <LGPD />],
+  ['/lgpd/solicitacoes', <LGPD />], ['/lgpd/incidentes', <LGPD />],
   ['/cubos', <Cubos />], ['/consultas-sql', <ConsultasSQL />],
   ['/portal', <Portal />], ['/portal/carrinho', <PorC.Carrinho />], ['/cadastros/ficha-tecnica', <FichaTecnicaProdutos />], ['/portal/politicas', <Corp.MinhasPoliticas />],
   ['/corporativo/grupos', <Corp.Grupos />], ['/corporativo/unidades', <Corp.Unidades />],

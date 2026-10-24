@@ -14,3 +14,7 @@ openpyxl>=3.1
 reportlab>=4.2
 paramiko>=3.4
 pypdf>=4.2
+# conectores de banco legado (importação): Oracle (modo thin, sem client), SQL Server e MySQL/MariaDB
+oracledb>=2.4
+pymssql>=2.3
+pymysql>=1.1
