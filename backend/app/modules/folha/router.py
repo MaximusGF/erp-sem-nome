@@ -11,11 +11,12 @@ from app.common import Money, OrmModel, RegraNegocio, cpf_valido, pis_valido, so
 from app.crud import crud_router
 from app.database import get_db
 from app.modules.core.models import Filial
-from app.modules.seguranca.service import get_filial, perm_rotas
-from app.modules.folha import service
+from app.modules.seguranca.service import Contexto, get_ctx, get_filial, perm, perm_rotas
+from app.modules.folha import service, governanca
 from app.modules.folha.models import (
     Cargo, Departamento, EventoFolha, FaixaINSS, FaixaIRRF, Feriado, Ferias, Folha, Funcionario, Holerite,
     LancamentoFolha, ParametroFolha, Rescisao,
+    MovimentacaoFuncionario, IdentidadeFuncionario, EventoControleFolha,
 )
 
 router = APIRouter(prefix="/folha", tags=["RH / Folha"], dependencies=[Depends(perm_rotas({
@@ -23,6 +24,7 @@ router = APIRouter(prefix="/folha", tags=["RH / Folha"], dependencies=[Depends(p
     "/folha/eventos": "RH_CADASTROS", "/folha/funcionarios": "RH_FUNCIONARIOS", "/folha/tabelas": "RH_TABELAS",
     "/folha/lancamentos": "RH_LANCAMENTOS", "/folha/folhas": "RH_FOLHA", "/folha/ferias": "RH_FERIAS",
     "/folha/rescisoes": "RH_RESCISOES",
+    "/folha/movimentacoes": "*", "/folha/identidades": "*",
 }))])
 
 
@@ -345,6 +347,9 @@ def atualizar_funcionario(id: int, dados: FuncionarioIn, filial: Filial = Depend
     f = _funcionario(db, id, filial)
     if f.situacao != "ATIVO":
         raise RegraNegocio("Funcionário desligado não pode ser alterado")
+    if any(getattr(dados, campo) != getattr(f, campo) for campo in governanca.CAMPOS_CONTRATUAIS
+           if campo != "filial_id"):
+        raise RegraNegocio("Alterações contratuais exigem uma movimentação funcional com vigência e aprovação")
     if dados.salario < f.salario and dados.tipo_salario == f.tipo_salario:
         raise RegraNegocio("Redução salarial é vedada (CF art. 7º VI), salvo acordo coletivo")
     with db.no_autoflush:
@@ -475,17 +480,41 @@ def holerites(id: int, filial: Filial = Depends(get_filial), db: Session = Depen
 
 
 @router.post("/folhas/{id}/fechar", response_model=FolhaOut)
-def fechar(id: int, filial: Filial = Depends(get_filial), db: Session = Depends(get_db)):
+def fechar(id: int, filial: Filial = Depends(get_filial), ctx: Contexto = Depends(get_ctx),
+           db: Session = Depends(get_db)):
     folha = service.fechar_folha(db, _folha(db, id, filial))
+    db.add(EventoControleFolha(folha_id=folha.id, usuario_id=ctx.usuario.id,
+                              acao="FECHAMENTO", motivo="Conferência e fechamento da folha"))
     db.commit()
     return folha
+
+
+class MotivoIn(BaseModel):
+    motivo: str = Field(min_length=10, max_length=2000)
+
+    @model_validator(mode="after")
+    def _motivo(self):
+        self.motivo = self.motivo.strip()
+        if len(self.motivo) < 10:
+            raise ValueError("Informe uma justificativa com ao menos 10 caracteres")
+        return self
 
 
 @router.post("/folhas/{id}/reabrir", response_model=FolhaOut)
-def reabrir(id: int, filial: Filial = Depends(get_filial), db: Session = Depends(get_db)):
+def reabrir(id: int, dados: MotivoIn, filial: Filial = Depends(get_filial),
+            ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
     folha = service.reabrir_folha(db, _folha(db, id, filial))
+    db.add(EventoControleFolha(folha_id=folha.id, usuario_id=ctx.usuario.id,
+                              acao="REABERTURA", motivo=dados.motivo))
     db.commit()
     return folha
+
+
+@router.get("/folhas/{id}/historico")
+def historico_folha(id: int, filial: Filial = Depends(get_filial), db: Session = Depends(get_db)):
+    _folha(db, id, filial)
+    return db.scalars(select(EventoControleFolha).where(EventoControleFolha.folha_id == id)
+                      .order_by(EventoControleFolha.id)).all()
 
 
 @router.get("/ferias", response_model=list[FeriasOut])
@@ -504,16 +533,18 @@ def calcular_ferias(dados: FeriasIn, filial: Filial = Depends(get_filial), db: S
 
 
 @router.get("/ferias/{id}/recibo", response_model=HoleriteOut)
-def recibo_ferias(id: int, db: Session = Depends(get_db)):
-    h = db.scalar(select(Holerite).where(Holerite.ferias_id == id))
+def recibo_ferias(id: int, filial: Filial = Depends(get_filial), db: Session = Depends(get_db)):
+    h = db.scalar(select(Holerite).join(Funcionario).where(Holerite.ferias_id == id,
+                                                         Funcionario.filial_id == filial.id))
     if h is None:
         raise HTTPException(404, "Recibo não encontrado")
     return h
 
 
 @router.post("/ferias/{id}/cancelar", response_model=FeriasOut)
-def cancelar_ferias(id: int, db: Session = Depends(get_db)):
-    ferias = db.get(Ferias, id)
+def cancelar_ferias(id: int, filial: Filial = Depends(get_filial), db: Session = Depends(get_db)):
+    ferias = db.scalar(select(Ferias).join(Funcionario).where(Ferias.id == id,
+                                                            Funcionario.filial_id == filial.id))
     if ferias is None or ferias.status != "CALCULADA":
         raise HTTPException(404, "Férias não encontradas")
     service.cancelar_ferias(db, ferias)
@@ -528,27 +559,148 @@ def listar_rescisoes(filial: Filial = Depends(get_filial), db: Session = Depends
 
 
 @router.post("/rescisoes", response_model=RescisaoOut, status_code=201)
-def calcular_rescisao(dados: RescisaoIn, filial: Filial = Depends(get_filial), db: Session = Depends(get_db)):
+def calcular_rescisao(dados: RescisaoIn, filial: Filial = Depends(get_filial),
+                      ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
     f = _funcionario(db, dados.funcionario_id, filial)
     resc = service.calcular_rescisao(db, f, dados.data_desligamento, dados.tipo, dados.aviso,
                                      dados.data_pagamento or dados.data_desligamento, dados.saldo_fgts,
                                      dados.faltas_periodo)
+    governanca.revogar_identidade(db, f.id, ctx.usuario.id, f"Desligamento em {dados.data_desligamento}")
     db.commit()
     return resc
 
 
 @router.get("/rescisoes/{id}/recibo", response_model=HoleriteOut)
-def recibo_rescisao(id: int, db: Session = Depends(get_db)):
-    h = db.scalar(select(Holerite).where(Holerite.rescisao_id == id))
+def recibo_rescisao(id: int, filial: Filial = Depends(get_filial), db: Session = Depends(get_db)):
+    h = db.scalar(select(Holerite).join(Funcionario).where(Holerite.rescisao_id == id,
+                                                         Funcionario.filial_id == filial.id))
     if h is None:
         raise HTTPException(404, "Recibo não encontrado")
     return h
 
 
 @router.delete("/rescisoes/{id}", status_code=204)
-def estornar_rescisao(id: int, db: Session = Depends(get_db)):
-    resc = db.get(Rescisao, id)
+def estornar_rescisao(id: int, filial: Filial = Depends(get_filial), db: Session = Depends(get_db)):
+    resc = db.scalar(select(Rescisao).join(Funcionario).where(Rescisao.id == id,
+                                                            Funcionario.filial_id == filial.id))
     if resc is None:
         raise HTTPException(404, "Rescisão não encontrada")
     service.estornar_rescisao(db, resc)
     db.commit()
+
+
+# lane B — aprovações e identidade do colaborador.
+class MovimentacaoIn(MotivoIn):
+    funcionario_id: int
+    tipo: Literal["TRANSFERENCIA", "PROMOCAO", "SALARIO"]
+    vigencia: date
+    filial_destino_id: int
+    cargo_id: int
+    departamento_id: int
+    salario: Money = Field(gt=0)
+
+
+class IdentidadeIn(MotivoIn):
+    funcionario_id: int
+    usuario_id: int
+
+
+@router.get("/movimentacoes")
+def listar_movimentacoes(ctx: Contexto = Depends(perm("RH_MOVIMENTACOES", "consultar")),
+                         db: Session = Depends(get_db)):
+    filial_id = ctx.exigir_filial().id
+    # Histórico visível na lotação de origem e na lotação atual do funcionário.
+    return db.scalars(select(MovimentacaoFuncionario).join(Funcionario).where(
+        (MovimentacaoFuncionario.filial_origem_id == filial_id) | (Funcionario.filial_id == filial_id))
+        .order_by(MovimentacaoFuncionario.id.desc())).all()
+
+
+@router.get("/movimentacoes/{id}")
+def obter_movimentacao(id: int, ctx: Contexto = Depends(perm("RH_MOVIMENTACOES", "consultar")),
+                       db: Session = Depends(get_db)):
+    return governanca.movimento(db, id, ctx)
+
+
+@router.post("/movimentacoes", status_code=201)
+def criar_movimentacao(dados: MovimentacaoIn,
+                       ctx: Contexto = Depends(perm("RH_MOVIMENTACOES", "incluir")), db: Session = Depends(get_db)):
+    m = governanca.salvar_movimento(db, dados, ctx)
+    db.commit()
+    return m
+
+
+@router.put("/movimentacoes/{id}")
+def alterar_movimentacao(id: int, dados: MovimentacaoIn,
+                         ctx: Contexto = Depends(perm("RH_MOVIMENTACOES", "alterar")), db: Session = Depends(get_db)):
+    m = governanca.salvar_movimento(db, dados, ctx, governanca.movimento(db, id, ctx))
+    db.commit()
+    return m
+
+
+@router.post("/movimentacoes/{id}/aprovar")
+def aprovar_movimentacao(id: int, ctx: Contexto = Depends(perm("RH_MOVIMENTACOES", "aprovar")),
+                         db: Session = Depends(get_db)):
+    m = governanca.aprovar_movimento(db, governanca.movimento(db, id, ctx), ctx)
+    db.commit()
+    return m
+
+
+@router.post("/movimentacoes/{id}/executar")
+def aplicar_movimentacao(id: int, ctx: Contexto = Depends(perm("RH_MOVIMENTACOES", "executar")),
+                         db: Session = Depends(get_db)):
+    m = governanca.aplicar_movimento(db, governanca.movimento(db, id, ctx), ctx)
+    db.commit()
+    return m
+
+
+@router.post("/movimentacoes/{id}/cancelar")
+def cancelar_movimentacao(id: int, dados: MotivoIn,
+                          ctx: Contexto = Depends(perm("RH_MOVIMENTACOES", "cancelar")), db: Session = Depends(get_db)):
+    m = governanca.movimento(db, id, ctx)
+    if m.status not in ("RASCUNHO", "APROVADA"):
+        raise RegraNegocio("Movimentação aplicada ou cancelada não pode ser cancelada")
+    m.status, m.cancelado_por_id, m.cancelamento_motivo = "CANCELADA", ctx.usuario.id, dados.motivo
+    db.commit()
+    return m
+
+
+@router.get("/identidades")
+def listar_identidades(ctx: Contexto = Depends(perm("RH_IDENTIDADES", "consultar")), db: Session = Depends(get_db)):
+    from app.modules.core.models import Usuario
+    rows = db.execute(select(IdentidadeFuncionario, Funcionario, Usuario).join(
+        Funcionario, Funcionario.id == IdentidadeFuncionario.funcionario_id).join(
+        Usuario, Usuario.id == IdentidadeFuncionario.usuario_id).where(Funcionario.filial_id == ctx.exigir_filial().id))
+    return [{**{c.key: getattr(v, c.key) for c in v.__table__.columns},
+             "funcionario_nome": f.nome, "usuario_nome": u.nome, "usuario_email": u.email,
+             "usuario_ativo": u.ativo} for v, f, u in rows]
+
+
+@router.get("/identidades/usuarios")
+def usuarios_vinculaveis(ctx: Contexto = Depends(perm("RH_IDENTIDADES", "incluir")), db: Session = Depends(get_db)):
+    from app.modules.core.models import Usuario
+    from app.modules.seguranca.models import UsuarioAcesso
+    ctx.exigir("SEG_USUARIOS", "alterar")
+    users = db.scalars(select(Usuario).where(Usuario.ativo, Usuario.admin.is_(False), Usuario.id.in_(
+        select(UsuarioAcesso.usuario_id).where(UsuarioAcesso.coligada_id == ctx.coligada.id))))
+    return [{"id": u.id, "nome": u.nome, "email": u.email} for u in users]
+
+
+@router.post("/identidades", status_code=201)
+def criar_identidade(dados: IdentidadeIn, ctx: Contexto = Depends(perm("RH_IDENTIDADES", "incluir")),
+                     db: Session = Depends(get_db)):
+    v = governanca.vincular_identidade(db, dados, ctx)
+    db.commit()
+    return v
+
+
+@router.post("/identidades/{id}/revogar")
+def revogar_identidade(id: int, dados: MotivoIn, ctx: Contexto = Depends(perm("RH_IDENTIDADES", "revogar")),
+                       db: Session = Depends(get_db)):
+    ctx.exigir("SEG_USUARIOS", "alterar")
+    v = db.get(IdentidadeFuncionario, id)
+    if v is None:
+        raise HTTPException(404, "Vínculo não encontrado")
+    governanca.funcionario(db, v.funcionario_id, ctx)
+    v = governanca.revogar_identidade(db, v.funcionario_id, ctx.usuario.id, dados.motivo)
+    db.commit()
+    return v

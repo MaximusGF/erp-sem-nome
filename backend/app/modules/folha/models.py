@@ -1,7 +1,7 @@
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import ForeignKey, Numeric, String, UniqueConstraint
+from sqlalchemy import ForeignKey, Numeric, String, UniqueConstraint, JSON, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base, Timestamped
@@ -234,3 +234,48 @@ class HoleriteItem(Base):
     tipo: Mapped[str] = mapped_column(String(11))
     referencia: Mapped[Decimal] = mapped_column(Numeric(15, 4), default=0)
     valor: Mapped[Decimal] = mapped_column(Numeric(15, 2))
+
+
+# lane B — registros de processo preservam o antes/depois, sem alterar tabelas legadas.
+class MovimentacaoFuncionario(Timestamped, Base):
+    __tablename__ = "rh_movimentacoes"
+
+    funcionario_id: Mapped[int] = mapped_column(ForeignKey("funcionarios.id"), index=True)
+    filial_origem_id: Mapped[int] = mapped_column(ForeignKey("filiais.id"))
+    tipo: Mapped[str] = mapped_column(String(20))
+    vigencia: Mapped[date]
+    motivo: Mapped[str] = mapped_column(Text)
+    anterior: Mapped[dict] = mapped_column(JSON)
+    novo: Mapped[dict] = mapped_column(JSON)
+    status: Mapped[str] = mapped_column(String(12), default="RASCUNHO")
+    solicitante_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
+    aprovador_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    aprovado_em: Mapped[datetime | None]
+    aplicado_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    aplicado_em: Mapped[datetime | None]
+    cancelado_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    cancelamento_motivo: Mapped[str | None] = mapped_column(Text)
+
+
+class IdentidadeFuncionario(Timestamped, Base):
+    __tablename__ = "rh_identidades"
+
+    funcionario_id: Mapped[int] = mapped_column(ForeignKey("funcionarios.id"), unique=True)
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"), unique=True)
+    vinculado_por_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
+    motivo: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(12), default="VINCULADA")
+    revogado_em: Mapped[datetime | None]
+    revogado_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    motivo_revogacao: Mapped[str | None] = mapped_column(Text)
+    acessos_revogados: Mapped[list] = mapped_column(JSON, default=list)
+    sessoes_revogadas: Mapped[int] = mapped_column(default=0)
+
+
+class EventoControleFolha(Timestamped, Base):
+    __tablename__ = "rh_controle_folha"
+
+    folha_id: Mapped[int] = mapped_column(ForeignKey("folhas.id"), index=True)
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
+    acao: Mapped[str] = mapped_column(String(20))
+    motivo: Mapped[str] = mapped_column(Text)

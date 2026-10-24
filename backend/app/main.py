@@ -18,6 +18,7 @@ from app.modules.compras.router import router as compras_router
 from app.modules.consultas.router import router as consultas_router
 from app.modules.contabil.router import router as contabil_router
 from app.modules.core.router import router as core_router
+from app.modules.documentos.router import router as documentos_router  # lane B
 from app.modules.estoque.router import router as estoque_router
 from app.modules.financeiro.router import router as financeiro_router
 from app.modules.fiscal.router import router as fiscal_router
@@ -26,6 +27,7 @@ from app.modules.formalizacao.router import router as formalizacao_router
 from app.modules.importacao.router import router as importacao_router
 from app.modules.integracoes.router import publica as integracoes_publica
 from app.modules.integracoes.router import router as integracoes_router
+from app.modules.lgpd.router import router as lgpd_router  # lane B
 from app.modules.movimentos.router import router as movimentos_router
 from app.modules.patrimonio.router import router as patrimonio_router
 from app.modules.portal.router import router as portal_router
@@ -66,7 +68,8 @@ api = APIRouter(prefix="/api")
 for r in (seguranca_router, core_router, cadastros_router, movimentos_router, compras_router, estoque_router,
           fiscal_router, financeiro_router, contabil_router, patrimonio_router, folha_router, consultas_router,
           atlas_router, workflow_router, integracoes_router, integracoes_publica, importacao_router,
-          bancario_router, portal_router, formalizacao_router, dashboard.router):
+          bancario_router, portal_router, formalizacao_router, dashboard.router,
+          documentos_router, lgpd_router):  # lane B
     api.include_router(r)
 
 

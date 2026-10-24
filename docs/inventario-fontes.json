@@ -1,0 +1,1022 @@
+{
+  "fontes": [
+    {
+      "arquivo": "Atlas_ERP_360_Manual_Implementacao.md",
+      "bytes": 2138354,
+      "sha256": "da7095d0d9ea84aa41c079be43987d632d4f9b9014f093a082c919bf4d62e70f",
+      "linhas": 22031,
+      "secoes": [
+        "# Atlas funcional ERP 360 — manual de implementação e homologação",
+        "## Como ler as especificações",
+        "## Regras de UX, segurança e transação para todas as telas",
+        "## Convenções sugeridas de dados compartilhados",
+        "## Fluxos interdepartamentais e seus vínculos",
+        "## Telas transversais que não podem ser apenas formulários de cadastro",
+        "## Catálogo completo — cada tela e cada ocorrência de campo",
+        "## Administração corporativa — 11 telas",
+        "## Cadastros mestres — 13 telas",
+        "## Portal do solicitante — 12 telas",
+        "## Compras e suprimentos — 18 telas",
+        "## Portal de fornecedores — 8 telas",
+        "## Estoque e WMS — 17 telas",
+        "## Logística e transportes — 12 telas",
+        "## Financeiro — 24 telas",
+        "## Bancário e pagamentos — 16 telas",
+        "## Fiscal brasileiro — 22 telas",
+        "## Contabilidade — 16 telas",
+        "## Controladoria e orçamento — 10 telas",
+        "## Comercial, CRM e vendas — 17 telas",
+        "## RH, DP e folha — 23 telas",
+        "## Patrimônio e ativo imobilizado — 12 telas",
+        "## Projetos e obras — 12 telas",
+        "## Produção e MRP — 14 telas",
+        "## Qualidade e conformidade — 11 telas",
+        "## Manutenção e facilities — 10 telas",
+        "## Serviços e assistência técnica — 12 telas",
+        "## Portal do cliente e e-commerce — 11 telas",
+        "## Contratos e jurídico — 10 telas",
+        "## Importação migração e saneamento — 16 telas",
+        "## Integrações APIs e eventos — 15 telas",
+        "## Workflow BPM e aprovações — 12 telas",
+        "## Segurança e identidades — 14 telas",
+        "## Administração técnica — 15 telas",
+        "## BI analytics e inteligência — 13 telas",
+        "## Gestão documental e assinaturas — 9 telas",
+        "## LGPD governança e compliance — 10 telas",
+        "## Matriz de exceções e reversões intermodulares",
+        "## Catálogo de importações",
+        "## APIs propostas para ligação com sistemas externos",
+        "## Fontes consultadas para referências contextuais"
+      ]
+    },
+    {
+      "arquivo": "Atlas_ERP_360_Pacote_Completo/Atlas_ERP_360_Especificacao.json",
+      "bytes": 19385682,
+      "sha256": "87a96a43e60ad1f8f6130fc06e4b714bb2f1c54d00bda077fc4e7073d9324568",
+      "linhas": 1,
+      "estrutura": [
+        "metadata",
+        "fontes",
+        "dominios",
+        "telas",
+        "campos",
+        "relacionamentos",
+        "abas",
+        "regras",
+        "testes",
+        "fluxos",
+        "importacoes",
+        "apis"
+      ]
+    },
+    {
+      "arquivo": "Atlas_ERP_360_Pacote_Completo/Atlas_ERP_360_Manual_Implementacao.md",
+      "bytes": 2138354,
+      "sha256": "da7095d0d9ea84aa41c079be43987d632d4f9b9014f093a082c919bf4d62e70f",
+      "linhas": 22031,
+      "secoes": [
+        "# Atlas funcional ERP 360 — manual de implementação e homologação",
+        "## Como ler as especificações",
+        "## Regras de UX, segurança e transação para todas as telas",
+        "## Convenções sugeridas de dados compartilhados",
+        "## Fluxos interdepartamentais e seus vínculos",
+        "## Telas transversais que não podem ser apenas formulários de cadastro",
+        "## Catálogo completo — cada tela e cada ocorrência de campo",
+        "## Administração corporativa — 11 telas",
+        "## Cadastros mestres — 13 telas",
+        "## Portal do solicitante — 12 telas",
+        "## Compras e suprimentos — 18 telas",
+        "## Portal de fornecedores — 8 telas",
+        "## Estoque e WMS — 17 telas",
+        "## Logística e transportes — 12 telas",
+        "## Financeiro — 24 telas",
+        "## Bancário e pagamentos — 16 telas",
+        "## Fiscal brasileiro — 22 telas",
+        "## Contabilidade — 16 telas",
+        "## Controladoria e orçamento — 10 telas",
+        "## Comercial, CRM e vendas — 17 telas",
+        "## RH, DP e folha — 23 telas",
+        "## Patrimônio e ativo imobilizado — 12 telas",
+        "## Projetos e obras — 12 telas",
+        "## Produção e MRP — 14 telas",
+        "## Qualidade e conformidade — 11 telas",
+        "## Manutenção e facilities — 10 telas",
+        "## Serviços e assistência técnica — 12 telas",
+        "## Portal do cliente e e-commerce — 11 telas",
+        "## Contratos e jurídico — 10 telas",
+        "## Importação migração e saneamento — 16 telas",
+        "## Integrações APIs e eventos — 15 telas",
+        "## Workflow BPM e aprovações — 12 telas",
+        "## Segurança e identidades — 14 telas",
+        "## Administração técnica — 15 telas",
+        "## BI analytics e inteligência — 13 telas",
+        "## Gestão documental e assinaturas — 9 telas",
+        "## LGPD governança e compliance — 10 telas",
+        "## Matriz de exceções e reversões intermodulares",
+        "## Catálogo de importações",
+        "## APIs propostas para ligação com sistemas externos",
+        "## Fontes consultadas para referências contextuais"
+      ]
+    },
+    {
+      "arquivo": "Atlas_ERP_360_Pacote_Completo/Atlas_ERP_360_Navegavel.html",
+      "bytes": 8097242,
+      "sha256": "3f481a5def0b5df20a52ddd943dfe0e017ccd90a2baf295944deda332f9c04c2",
+      "linhas": 22
+    },
+    {
+      "arquivo": "Atlas_ERP_360_Pacote_Completo/Atlas_ERP_Abas.csv",
+      "bytes": 654420,
+      "sha256": "99cda43dae7d5bc9341c2efd56ccd1d1415d25a08a7499217448d3894f76e326",
+      "linhas": 3485,
+      "registros": 3484,
+      "colunas": [
+        "tela_id",
+        "dominio",
+        "tela",
+        "aba",
+        "conteudo",
+        "regra_navegacao"
+      ]
+    },
+    {
+      "arquivo": "Atlas_ERP_360_Pacote_Completo/Atlas_ERP_Contrato_Campos.csv",
+      "bytes": 9999949,
+      "sha256": "13683a5a0afe43489ef30b66583a3c7da6aab66d25775bf506e5e7a3d9c93d23",
+      "linhas": 9331,
+      "registros": 9330,
+      "colunas": [
+        "id",
+        "tela_id",
+        "dominio",
+        "tela",
+        "rota",
+        "aba",
+        "subformulario",
+        "campo",
+        "campo_api_sugerido",
+        "controle",
+        "sql_sugerido",
+        "obrigatoriedade",
+        "condicao",
+        "visibilidade",
+        "editabilidade",
+        "formato",
+        "valor_padrao",
+        "validacao",
+        "entidade",
+        "chave_relacao",
+        "cardinalidade",
+        "efeito",
+        "perfis",
+        "privacidade",
+        "auditoria",
+        "exemplo",
+        "nivel_evidencia",
+        "fonte_contextual",
+        "verificacao_pendente"
+      ]
+    },
+    {
+      "arquivo": "Atlas_ERP_360_Pacote_Completo/Atlas_ERP_Contrato_Campos_Part_1.xlsx",
+      "bytes": 216313,
+      "sha256": "eb978adedbd6bea9ccd82ef68726affac3b450ded1a35d2030ec7148d87797ed",
+      "abas": [
+        {
+          "aba": "Campos",
+          "linhas_com_cabecalho": 2401,
+          "celulas": 43218
+        }
+      ]
+    },
+    {
+      "arquivo": "Atlas_ERP_360_Pacote_Completo/Atlas_ERP_Contrato_Campos_Part_2.xlsx",
+      "bytes": 217147,
+      "sha256": "ede5e35d9dfd1f70ad94d4196f5e5d0d4cf6f060936391aca4a01578579958ff",
+      "abas": [
+        {
+          "aba": "Campos",
+          "linhas_com_cabecalho": 2401,
+          "celulas": 43218
+        }
+      ]
+    },
+    {
+      "arquivo": "Atlas_ERP_360_Pacote_Completo/Atlas_ERP_Contrato_Campos_Part_3.xlsx",
+      "bytes": 211818,
+      "sha256": "9a305c70c09f679822863caaf9992db8493ba5192b2377143b86522a265b9866",
+      "abas": [
+        {
+          "aba": "Campos",
+          "linhas_com_cabecalho": 2401,
+          "celulas": 43218
+        }
+      ]
+    },
+    {
+      "arquivo": "Atlas_ERP_360_Pacote_Completo/Atlas_ERP_Contrato_Campos_Part_4.xlsx",
+      "bytes": 192971,
+      "sha256": "f2d2e4e4c8a752f6a81f44372c6e90565940dfc03ad12ecfe45e15ff8b6291f2",
+      "abas": [
+        {
+          "aba": "Campos",
+          "linhas_com_cabecalho": 2131,
+          "celulas": 38358
+        }
+      ]
+    },
+    {
+      "arquivo": "Atlas_ERP_360_Pacote_Completo/Atlas_ERP_Indices_Processos.xlsx",
+      "bytes": 33999,
+      "sha256": "7b94c42f26f8e29023130bee4c9a5a0e5322f8e8878f30f399b64bf7f8ca6445",
+      "abas": [
+        {
+          "aba": "Telas",
+          "linhas_com_cabecalho": 416,
+          "celulas": 2496
+        },
+        {
+          "aba": "Modulos",
+          "linhas_com_cabecalho": 31,
+          "celulas": 62
+        },
+        {
+          "aba": "Importacoes",
+          "linhas_com_cabecalho": 52,
+          "celulas": 312
+        },
+        {
+          "aba": "APIs",
+          "linhas_com_cabecalho": 17,
+          "celulas": 119
+        },
+        {
+          "aba": "Fluxos",
+          "linhas_com_cabecalho": 54,
+          "celulas": 324
+        },
+        {
+          "aba": "Fontes",
+          "linhas_com_cabecalho": 12,
+          "celulas": 36
+        }
+      ]
+    },
+    {
+      "arquivo": "Atlas_ERP_360_Pacote_Completo/Atlas_ERP_Matriz_Regras.csv",
+      "bytes": 1488735,
+      "sha256": "f9177571b55ed297508ae72ef8eb3f0899f3c1a43aef384bb27a1185414618cc",
+      "linhas": 3541,
+      "registros": 3540,
+      "colunas": [
+        "id",
+        "tela_id",
+        "dominio",
+        "entidade",
+        "estado_atual",
+        "acao",
+        "pre_condicao",
+        "proximo_estado",
+        "efeito",
+        "proibicao",
+        "reversao",
+        "evidencia"
+      ]
+    },
+    {
+      "arquivo": "Atlas_ERP_360_Pacote_Completo/Atlas_ERP_Matriz_Regras_Testes.xlsx",
+      "bytes": 262341,
+      "sha256": "0d873e6d07e4bd240b1292959946fafc9dcb1537a0237bc5503f54e3b37de752",
+      "abas": [
+        {
+          "aba": "Regras",
+          "linhas_com_cabecalho": 3541,
+          "celulas": 38951
+        },
+        {
+          "aba": "Testes",
+          "linhas_com_cabecalho": 2491,
+          "celulas": 17437
+        }
+      ]
+    },
+    {
+      "arquivo": "Atlas_ERP_360_Pacote_Completo/Atlas_ERP_Relacionamentos.csv",
+      "bytes": 925134,
+      "sha256": "1cc2a0640d0918f015a81b81a1b1937f5225347d0ff97ed7fe102638687c7edd",
+      "linhas": 3659,
+      "registros": 3658,
+      "colunas": [
+        "tela_id",
+        "campo_id",
+        "campo",
+        "entidade_origem",
+        "cardinalidade",
+        "regra_integridade",
+        "efeito",
+        "fonte"
+      ]
+    },
+    {
+      "arquivo": "Atlas_ERP_360_Pacote_Completo/Atlas_ERP_Relacionamentos.xlsx",
+      "bytes": 139889,
+      "sha256": "77e0dea2b042abdaae09fb2b678111d95a830d71b59271b16b6439dc96a02331",
+      "abas": [
+        {
+          "aba": "Relacionamentos",
+          "linhas_com_cabecalho": 3659,
+          "celulas": 29272
+        }
+      ]
+    },
+    {
+      "arquivo": "Atlas_ERP_360_Pacote_Completo/Atlas_ERP_Testes.csv",
+      "bytes": 518761,
+      "sha256": "147f5dacb516ff28f60c60b0a448ac880945370f538ef09dccd4bbb67724cca1",
+      "linhas": 2491,
+      "registros": 2490,
+      "colunas": [
+        "id",
+        "tela_id",
+        "dominio",
+        "tela",
+        "cenario",
+        "resultado_esperado",
+        "natureza",
+        "status"
+      ]
+    },
+    {
+      "arquivo": "Atlas_ERP_360_Pacote_Completo.zip",
+      "bytes": 2576472,
+      "sha256": "fcdf3de65f5e5a0d52c50af1e2647d4c57e9f1b43f9af1a55972f92db8996fc4",
+      "membros": [
+        {
+          "arquivo": "Atlas_ERP_360_Navegavel.html",
+          "bytes": 8097242,
+          "sha256": "3f481a5def0b5df20a52ddd943dfe0e017ccd90a2baf295944deda332f9c04c2",
+          "linhas": 22
+        },
+        {
+          "arquivo": "Atlas_ERP_360_Manual_Implementacao.md",
+          "bytes": 2138354,
+          "sha256": "da7095d0d9ea84aa41c079be43987d632d4f9b9014f093a082c919bf4d62e70f",
+          "linhas": 22031,
+          "secoes": [
+            "# Atlas funcional ERP 360 — manual de implementação e homologação",
+            "## Como ler as especificações",
+            "## Regras de UX, segurança e transação para todas as telas",
+            "## Convenções sugeridas de dados compartilhados",
+            "## Fluxos interdepartamentais e seus vínculos",
+            "## Telas transversais que não podem ser apenas formulários de cadastro",
+            "## Catálogo completo — cada tela e cada ocorrência de campo",
+            "## Administração corporativa — 11 telas",
+            "## Cadastros mestres — 13 telas",
+            "## Portal do solicitante — 12 telas",
+            "## Compras e suprimentos — 18 telas",
+            "## Portal de fornecedores — 8 telas",
+            "## Estoque e WMS — 17 telas",
+            "## Logística e transportes — 12 telas",
+            "## Financeiro — 24 telas",
+            "## Bancário e pagamentos — 16 telas",
+            "## Fiscal brasileiro — 22 telas",
+            "## Contabilidade — 16 telas",
+            "## Controladoria e orçamento — 10 telas",
+            "## Comercial, CRM e vendas — 17 telas",
+            "## RH, DP e folha — 23 telas",
+            "## Patrimônio e ativo imobilizado — 12 telas",
+            "## Projetos e obras — 12 telas",
+            "## Produção e MRP — 14 telas",
+            "## Qualidade e conformidade — 11 telas",
+            "## Manutenção e facilities — 10 telas",
+            "## Serviços e assistência técnica — 12 telas",
+            "## Portal do cliente e e-commerce — 11 telas",
+            "## Contratos e jurídico — 10 telas",
+            "## Importação migração e saneamento — 16 telas",
+            "## Integrações APIs e eventos — 15 telas",
+            "## Workflow BPM e aprovações — 12 telas",
+            "## Segurança e identidades — 14 telas",
+            "## Administração técnica — 15 telas",
+            "## BI analytics e inteligência — 13 telas",
+            "## Gestão documental e assinaturas — 9 telas",
+            "## LGPD governança e compliance — 10 telas",
+            "## Matriz de exceções e reversões intermodulares",
+            "## Catálogo de importações",
+            "## APIs propostas para ligação com sistemas externos",
+            "## Fontes consultadas para referências contextuais"
+          ]
+        },
+        {
+          "arquivo": "Atlas_ERP_360_Especificacao.json",
+          "bytes": 19385682,
+          "sha256": "87a96a43e60ad1f8f6130fc06e4b714bb2f1c54d00bda077fc4e7073d9324568",
+          "linhas": 1,
+          "estrutura": [
+            "metadata",
+            "fontes",
+            "dominios",
+            "telas",
+            "campos",
+            "relacionamentos",
+            "abas",
+            "regras",
+            "testes",
+            "fluxos",
+            "importacoes",
+            "apis"
+          ]
+        },
+        {
+          "arquivo": "Atlas_ERP_Indices_Processos.xlsx",
+          "bytes": 33999,
+          "sha256": "7b94c42f26f8e29023130bee4c9a5a0e5322f8e8878f30f399b64bf7f8ca6445",
+          "abas": [
+            {
+              "aba": "Telas",
+              "linhas_com_cabecalho": 416,
+              "celulas": 2496
+            },
+            {
+              "aba": "Modulos",
+              "linhas_com_cabecalho": 31,
+              "celulas": 62
+            },
+            {
+              "aba": "Importacoes",
+              "linhas_com_cabecalho": 52,
+              "celulas": 312
+            },
+            {
+              "aba": "APIs",
+              "linhas_com_cabecalho": 17,
+              "celulas": 119
+            },
+            {
+              "aba": "Fluxos",
+              "linhas_com_cabecalho": 54,
+              "celulas": 324
+            },
+            {
+              "aba": "Fontes",
+              "linhas_com_cabecalho": 12,
+              "celulas": 36
+            }
+          ]
+        },
+        {
+          "arquivo": "Atlas_ERP_Contrato_Campos_Part_1.xlsx",
+          "bytes": 216313,
+          "sha256": "eb978adedbd6bea9ccd82ef68726affac3b450ded1a35d2030ec7148d87797ed",
+          "abas": [
+            {
+              "aba": "Campos",
+              "linhas_com_cabecalho": 2401,
+              "celulas": 43218
+            }
+          ]
+        },
+        {
+          "arquivo": "Atlas_ERP_Contrato_Campos_Part_2.xlsx",
+          "bytes": 217147,
+          "sha256": "ede5e35d9dfd1f70ad94d4196f5e5d0d4cf6f060936391aca4a01578579958ff",
+          "abas": [
+            {
+              "aba": "Campos",
+              "linhas_com_cabecalho": 2401,
+              "celulas": 43218
+            }
+          ]
+        },
+        {
+          "arquivo": "Atlas_ERP_Contrato_Campos_Part_3.xlsx",
+          "bytes": 211818,
+          "sha256": "9a305c70c09f679822863caaf9992db8493ba5192b2377143b86522a265b9866",
+          "abas": [
+            {
+              "aba": "Campos",
+              "linhas_com_cabecalho": 2401,
+              "celulas": 43218
+            }
+          ]
+        },
+        {
+          "arquivo": "Atlas_ERP_Contrato_Campos_Part_4.xlsx",
+          "bytes": 192971,
+          "sha256": "f2d2e4e4c8a752f6a81f44372c6e90565940dfc03ad12ecfe45e15ff8b6291f2",
+          "abas": [
+            {
+              "aba": "Campos",
+              "linhas_com_cabecalho": 2131,
+              "celulas": 38358
+            }
+          ]
+        },
+        {
+          "arquivo": "Atlas_ERP_Matriz_Regras_Testes.xlsx",
+          "bytes": 262341,
+          "sha256": "0d873e6d07e4bd240b1292959946fafc9dcb1537a0237bc5503f54e3b37de752",
+          "abas": [
+            {
+              "aba": "Regras",
+              "linhas_com_cabecalho": 3541,
+              "celulas": 38951
+            },
+            {
+              "aba": "Testes",
+              "linhas_com_cabecalho": 2491,
+              "celulas": 17437
+            }
+          ]
+        },
+        {
+          "arquivo": "Atlas_ERP_Relacionamentos.xlsx",
+          "bytes": 139889,
+          "sha256": "77e0dea2b042abdaae09fb2b678111d95a830d71b59271b16b6439dc96a02331",
+          "abas": [
+            {
+              "aba": "Relacionamentos",
+              "linhas_com_cabecalho": 3659,
+              "celulas": 29272
+            }
+          ]
+        },
+        {
+          "arquivo": "Atlas_ERP_Abas.csv",
+          "bytes": 654420,
+          "sha256": "99cda43dae7d5bc9341c2efd56ccd1d1415d25a08a7499217448d3894f76e326",
+          "linhas": 3485,
+          "registros": 3484,
+          "colunas": [
+            "tela_id",
+            "dominio",
+            "tela",
+            "aba",
+            "conteudo",
+            "regra_navegacao"
+          ]
+        },
+        {
+          "arquivo": "Atlas_ERP_Contrato_Campos.csv",
+          "bytes": 9999949,
+          "sha256": "13683a5a0afe43489ef30b66583a3c7da6aab66d25775bf506e5e7a3d9c93d23",
+          "linhas": 9331,
+          "registros": 9330,
+          "colunas": [
+            "id",
+            "tela_id",
+            "dominio",
+            "tela",
+            "rota",
+            "aba",
+            "subformulario",
+            "campo",
+            "campo_api_sugerido",
+            "controle",
+            "sql_sugerido",
+            "obrigatoriedade",
+            "condicao",
+            "visibilidade",
+            "editabilidade",
+            "formato",
+            "valor_padrao",
+            "validacao",
+            "entidade",
+            "chave_relacao",
+            "cardinalidade",
+            "efeito",
+            "perfis",
+            "privacidade",
+            "auditoria",
+            "exemplo",
+            "nivel_evidencia",
+            "fonte_contextual",
+            "verificacao_pendente"
+          ]
+        },
+        {
+          "arquivo": "Atlas_ERP_Matriz_Regras.csv",
+          "bytes": 1488735,
+          "sha256": "f9177571b55ed297508ae72ef8eb3f0899f3c1a43aef384bb27a1185414618cc",
+          "linhas": 3541,
+          "registros": 3540,
+          "colunas": [
+            "id",
+            "tela_id",
+            "dominio",
+            "entidade",
+            "estado_atual",
+            "acao",
+            "pre_condicao",
+            "proximo_estado",
+            "efeito",
+            "proibicao",
+            "reversao",
+            "evidencia"
+          ]
+        },
+        {
+          "arquivo": "Atlas_ERP_Relacionamentos.csv",
+          "bytes": 925134,
+          "sha256": "1cc2a0640d0918f015a81b81a1b1937f5225347d0ff97ed7fe102638687c7edd",
+          "linhas": 3659,
+          "registros": 3658,
+          "colunas": [
+            "tela_id",
+            "campo_id",
+            "campo",
+            "entidade_origem",
+            "cardinalidade",
+            "regra_integridade",
+            "efeito",
+            "fonte"
+          ]
+        },
+        {
+          "arquivo": "Atlas_ERP_Testes.csv",
+          "bytes": 518761,
+          "sha256": "147f5dacb516ff28f60c60b0a448ac880945370f538ef09dccd4bbb67724cca1",
+          "linhas": 2491,
+          "registros": 2490,
+          "colunas": [
+            "id",
+            "tela_id",
+            "dominio",
+            "tela",
+            "cenario",
+            "resultado_esperado",
+            "natureza",
+            "status"
+          ]
+        }
+      ]
+    },
+    {
+      "arquivo": "Atlas_ERP_Contrato_Campos_Part_1.xlsx",
+      "bytes": 216313,
+      "sha256": "eb978adedbd6bea9ccd82ef68726affac3b450ded1a35d2030ec7148d87797ed",
+      "abas": [
+        {
+          "aba": "Campos",
+          "linhas_com_cabecalho": 2401,
+          "celulas": 43218
+        }
+      ]
+    },
+    {
+      "arquivo": "Atlas_ERP_Contrato_Campos_Part_2.xlsx",
+      "bytes": 217147,
+      "sha256": "ede5e35d9dfd1f70ad94d4196f5e5d0d4cf6f060936391aca4a01578579958ff",
+      "abas": [
+        {
+          "aba": "Campos",
+          "linhas_com_cabecalho": 2401,
+          "celulas": 43218
+        }
+      ]
+    },
+    {
+      "arquivo": "Atlas_ERP_Contrato_Campos_Part_3.xlsx",
+      "bytes": 211818,
+      "sha256": "9a305c70c09f679822863caaf9992db8493ba5192b2377143b86522a265b9866",
+      "abas": [
+        {
+          "aba": "Campos",
+          "linhas_com_cabecalho": 2401,
+          "celulas": 43218
+        }
+      ]
+    },
+    {
+      "arquivo": "Atlas_ERP_Contrato_Campos_Part_4.xlsx",
+      "bytes": 192971,
+      "sha256": "f2d2e4e4c8a752f6a81f44372c6e90565940dfc03ad12ecfe45e15ff8b6291f2",
+      "abas": [
+        {
+          "aba": "Campos",
+          "linhas_com_cabecalho": 2131,
+          "celulas": 38358
+        }
+      ]
+    },
+    {
+      "arquivo": "Atlas_ERP_Indices_Processos.xlsx",
+      "bytes": 33999,
+      "sha256": "7b94c42f26f8e29023130bee4c9a5a0e5322f8e8878f30f399b64bf7f8ca6445",
+      "abas": [
+        {
+          "aba": "Telas",
+          "linhas_com_cabecalho": 416,
+          "celulas": 2496
+        },
+        {
+          "aba": "Modulos",
+          "linhas_com_cabecalho": 31,
+          "celulas": 62
+        },
+        {
+          "aba": "Importacoes",
+          "linhas_com_cabecalho": 52,
+          "celulas": 312
+        },
+        {
+          "aba": "APIs",
+          "linhas_com_cabecalho": 17,
+          "celulas": 119
+        },
+        {
+          "aba": "Fluxos",
+          "linhas_com_cabecalho": 54,
+          "celulas": 324
+        },
+        {
+          "aba": "Fontes",
+          "linhas_com_cabecalho": 12,
+          "celulas": 36
+        }
+      ]
+    },
+    {
+      "arquivo": "Atlas_ERP_Matriz_Regras_Testes.xlsx",
+      "bytes": 262341,
+      "sha256": "0d873e6d07e4bd240b1292959946fafc9dcb1537a0237bc5503f54e3b37de752",
+      "abas": [
+        {
+          "aba": "Regras",
+          "linhas_com_cabecalho": 3541,
+          "celulas": 38951
+        },
+        {
+          "aba": "Testes",
+          "linhas_com_cabecalho": 2491,
+          "celulas": 17437
+        }
+      ]
+    },
+    {
+      "arquivo": "Atlas_ERP_Relacionamentos.xlsx",
+      "bytes": 139889,
+      "sha256": "77e0dea2b042abdaae09fb2b678111d95a830d71b59271b16b6439dc96a02331",
+      "abas": [
+        {
+          "aba": "Relacionamentos",
+          "linhas_com_cabecalho": 3659,
+          "celulas": 29272
+        }
+      ]
+    },
+    {
+      "arquivo": "docs/arquitetura-modulos.md",
+      "bytes": 8884,
+      "sha256": "e12f88ecb4ef606286f9ba98f626701a083e6c3457ba4c01756804d3715d925d",
+      "linhas": 100,
+      "secoes": [
+        "# Arquitetura e integração dos módulos",
+        "## Princípios",
+        "## Mapa de ligação entre módulos",
+        "## Regras por módulo e fonte",
+        "## O usuário não altera o sistema"
+      ]
+    },
+    {
+      "arquivo": "docs/atlas-erp.md",
+      "bytes": 10022,
+      "sha256": "23f18b8c697e87bf18f4aa1fdb0991cbb20499b6808de7f65ed1656d3253c9e2",
+      "linhas": 150,
+      "secoes": [
+        "# Atlas do ERP — catálogo funcional de telas, campos e regras",
+        "## De onde vêm os dados",
+        "## As 18 colunas de cada campo",
+        "## Cobertura: o que destas 415 telas já existe",
+        "## Telas do Atlas no sistema",
+        "## API",
+        "## Como usar para construir",
+        "## Limites"
+      ]
+    },
+    {
+      "arquivo": "docs/comercial-ijp.md",
+      "bytes": 10208,
+      "sha256": "7f34d8bba5018c37dc94b0ffd81df35066dccd07e80b90fd0e59df1ca02873c3",
+      "linhas": 155,
+      "secoes": [
+        "# Central de Formalizações e Carteira de Vendas — Grupo IJP",
+        "## 1. Estrutura",
+        "## 2. Fluxo por linha de negócio",
+        "## 3. A regra que muda a arquitetura",
+        "## 4. Matriz de validações (seção 6.1 do briefing)",
+        "## 5. Integração com Salesforce e Focco Lojas",
+        "## 6. Pendências entre setores",
+        "## 7. Comissões",
+        "## 8. Permissões",
+        "## 9. O que ainda depende de decisão interna do grupo"
+      ]
+    },
+    {
+      "arquivo": "docs/divisao-trabalho.md",
+      "bytes": 11433,
+      "sha256": "697f0faaba68d4ad60c99e006672709cd5970a9c662ff6ad4f593fbc6cd13258",
+      "linhas": 209,
+      "secoes": [
+        "# Divisão de trabalho — fechamento do sistema (Claude × Codex)",
+        "## 1. O que já está feito",
+        "## 2. O que falta",
+        "## 3. Divisão",
+        "## 4. Medição comum",
+        "## 5. Critério de pronto",
+        "## 6. Regras para trabalhar ao mesmo tempo",
+        "## 7. Ciclo de entrega",
+        "## 8. Briefing para colar no Codex",
+        "## 9. Tamanho real"
+      ]
+    },
+    {
+      "arquivo": "docs/modulos-transversais.md",
+      "bytes": 9918,
+      "sha256": "0695d8999a124d6e9179e18f919c512835e4cf2b52c4de2285dbc83ef39a47b3",
+      "linhas": 146,
+      "secoes": [
+        "# Módulos transversais e portal: workflow, integrações, importações, bancário e solicitante",
+        "## 1. Workflow: um motor de aprovação para o ERP inteiro",
+        "## 2. Integrações: o ERP como plataforma",
+        "## 3. Central de importações",
+        "## 4. Central bancária",
+        "## 5. Portal do solicitante",
+        "## Permissões novas",
+        "## O que ainda precisa de homologação externa"
+      ]
+    },
+    {
+      "arquivo": "Engenharia reversa de ERPs profissi.txt",
+      "bytes": 132995,
+      "sha256": "622b0b3f600189f371d6d916dd2dfea2085ef67e48ff31844940a4090427e35b",
+      "linhas": 5119
+    },
+    {
+      "arquivo": "engreversa.html",
+      "bytes": 1345594,
+      "sha256": "0f1e93599ecd61813317575de11dcb6311280dcf8a5697a6b4d4a814683af15d",
+      "linhas": 341
+    },
+    {
+      "arquivo": "IJP_One_Backlog_Implementacao.csv",
+      "bytes": 13708,
+      "sha256": "cdfea140440371738d332395e2928ff8b222d599f719b52ede52b0e6dd8493dc",
+      "linhas": 58,
+      "registros": 57,
+      "colunas": [
+        "id",
+        "fase",
+        "tipo",
+        "titulo",
+        "descricao",
+        "dependencia",
+        "aceite",
+        "prioridade",
+        "status",
+        "responsavel_sugerido"
+      ]
+    },
+    {
+      "arquivo": "IJP_One_Contratos_Exemplo.json",
+      "bytes": 3188,
+      "sha256": "9297b24b6aba033ea81d7f25e99e6601d75525c309caa40031f09eb6040d3772",
+      "linhas": 103,
+      "estrutura": [
+        "metadata",
+        "event_envelope",
+        "create_formalization_request",
+        "create_formalization_response",
+        "error_contract",
+        "commitment_example",
+        "impact_simulation_request",
+        "integration_operation_states"
+      ]
+    },
+    {
+      "arquivo": "IJP_One_Matriz_Transicoes.csv",
+      "bytes": 3605,
+      "sha256": "c253fccfaec384b0a1ce4a51ad586ee35882bfe92a1971d98105fd06afd2c501",
+      "linhas": 32,
+      "registros": 31,
+      "colunas": [
+        "entidade",
+        "estado",
+        "acao",
+        "guardas",
+        "proximo_estado",
+        "efeito"
+      ]
+    },
+    {
+      "arquivo": "IJP_One_Novas_Telas_Campos.csv",
+      "bytes": 78085,
+      "sha256": "b4d3947a250c5dcae7ffbb844e285a9c5e73fe2978c4753da25008cd21cfc2f7",
+      "linhas": 403,
+      "registros": 402,
+      "colunas": [
+        "tela_id",
+        "dominio",
+        "tela",
+        "rota",
+        "aba",
+        "campo",
+        "api",
+        "tipo",
+        "obrigatoriedade",
+        "origem",
+        "validacao_efeito"
+      ]
+    },
+    {
+      "arquivo": "README.md",
+      "bytes": 11123,
+      "sha256": "bfde12ee91abf3ff6c218ec28e2f5628a628df4070cb24f7b495473073ffc44b",
+      "linhas": 97,
+      "secoes": [
+        "# ERP",
+        "## Como rodar",
+        "## Módulos do RM x este ERP",
+        "## Atlas do ERP (catálogo funcional)",
+        "## Estrutura",
+        "## Próximos passos técnicos"
+      ]
+    },
+    {
+      "arquivo": "anexo/Pasted text.txt",
+      "bytes": 39518,
+      "sha256": "d8ce5e8ff2e9034b33f236ee48826fd0d15f635fb9576269e3a5a1072d6d2057",
+      "linhas": 439
+    }
+  ],
+  "duplicados_identicos": [
+    [
+      "Atlas_ERP_360_Manual_Implementacao.md",
+      "Atlas_ERP_360_Pacote_Completo/Atlas_ERP_360_Manual_Implementacao.md"
+    ],
+    [
+      "Atlas_ERP_360_Pacote_Completo/Atlas_ERP_Contrato_Campos_Part_1.xlsx",
+      "Atlas_ERP_Contrato_Campos_Part_1.xlsx"
+    ],
+    [
+      "Atlas_ERP_360_Pacote_Completo/Atlas_ERP_Contrato_Campos_Part_2.xlsx",
+      "Atlas_ERP_Contrato_Campos_Part_2.xlsx"
+    ],
+    [
+      "Atlas_ERP_360_Pacote_Completo/Atlas_ERP_Contrato_Campos_Part_3.xlsx",
+      "Atlas_ERP_Contrato_Campos_Part_3.xlsx"
+    ],
+    [
+      "Atlas_ERP_360_Pacote_Completo/Atlas_ERP_Contrato_Campos_Part_4.xlsx",
+      "Atlas_ERP_Contrato_Campos_Part_4.xlsx"
+    ],
+    [
+      "Atlas_ERP_360_Pacote_Completo/Atlas_ERP_Indices_Processos.xlsx",
+      "Atlas_ERP_Indices_Processos.xlsx"
+    ],
+    [
+      "Atlas_ERP_360_Pacote_Completo/Atlas_ERP_Matriz_Regras_Testes.xlsx",
+      "Atlas_ERP_Matriz_Regras_Testes.xlsx"
+    ],
+    [
+      "Atlas_ERP_360_Pacote_Completo/Atlas_ERP_Relacionamentos.xlsx",
+      "Atlas_ERP_Relacionamentos.xlsx"
+    ]
+  ],
+  "atlas": {
+    "telas": 415,
+    "campos": 9330,
+    "dominios": {
+      "Administração corporativa": 11,
+      "Cadastros mestres": 13,
+      "Portal do solicitante": 12,
+      "Compras e suprimentos": 18,
+      "Portal de fornecedores": 8,
+      "Estoque e WMS": 17,
+      "Logística e transportes": 12,
+      "Financeiro": 24,
+      "Bancário e pagamentos": 16,
+      "Fiscal brasileiro": 22,
+      "Contabilidade": 16,
+      "Controladoria e orçamento": 10,
+      "Comercial, CRM e vendas": 17,
+      "RH, DP e folha": 23,
+      "Patrimônio e ativo imobilizado": 12,
+      "Projetos e obras": 12,
+      "Produção e MRP": 14,
+      "Qualidade e conformidade": 11,
+      "Manutenção e facilities": 10,
+      "Serviços e assistência técnica": 12,
+      "Portal do cliente e e-commerce": 11,
+      "Contratos e jurídico": 10,
+      "Importação migração e saneamento": 16,
+      "Integrações APIs e eventos": 15,
+      "Workflow BPM e aprovações": 12,
+      "Segurança e identidades": 14,
+      "Administração técnica": 15,
+      "BI analytics e inteligência": 13,
+      "Gestão documental e assinaturas": 9,
+      "LGPD governança e compliance": 10
+    }
+  },
+  "criterio": "Leitura estrutural e integral dos bytes; não comprova implementação nem homologação das regras. Revisão semântica por domínio nos levantamentos das lanes."
+}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, brl, dataBR, hoje, MESES, num } from '../api'
 import Modal from '../components/Modal'
+import { useAuth } from '../auth'
 
 const anoAtual = Number(hoje().slice(0, 4))
 const mesAtual = Number(hoje().slice(5, 7))
@@ -100,11 +101,14 @@ export function Lancamentos() {
 }
 
 export function Calculo() {
+  const { pode } = useAuth()
   const [folhas, setFolhas] = useState<any[]>([])
   const [form, setForm] = useState({ ano: anoAtual, mes: mesAtual, tipo: 'MENSAL', data_pagamento: '' })
   const [sel, setSel] = useState<any | null>(null)
   const [resumo, setResumo] = useState<any | null>(null)
   const [holerites, setHolerites] = useState<any[]>([])
+  const [historico, setHistorico] = useState<any[]>([])
+  const [motivoReabertura, setMotivoReabertura] = useState<string | null>(null)
   const [erro, setErro] = useState('')
   const carregar = () => api('/folha/folhas').then(setFolhas)
   useEffect(() => { carregar() }, [])
@@ -112,6 +116,7 @@ export function Calculo() {
     setSel(f)
     setResumo(await api(`/folha/folhas/${f.id}/resumo`))
     setHolerites(await api(`/folha/folhas/${f.id}/holerites`))
+    setHistorico(await api(`/folha/folhas/${f.id}/historico`))
   }
   const calcular = async () => {
     setErro('')
@@ -122,7 +127,11 @@ export function Calculo() {
   }
   const acao = async (nome: string) => {
     setErro('')
-    try { const f = await api(`/folha/folhas/${sel.id}/${nome}`, { method: 'POST' }); await carregar(); abrir(f) } catch (e: any) { setErro(e.message) }
+    try {
+      const f = await api(`/folha/folhas/${sel.id}/${nome}`, {
+        method: 'POST', ...(nome === 'reabrir' ? { body: { motivo: motivoReabertura } } : {}) })
+      setMotivoReabertura(null); await carregar(); await abrir(f)
+    } catch (e: any) { setErro(e.message) }
   }
   return (
     <>
@@ -155,12 +164,25 @@ export function Calculo() {
             ))}
           </div>
           <div className="botoes" style={{ justifyContent: 'flex-start' }}>
-            {sel.status === 'ABERTA' ? <button className="primario" onClick={() => acao('fechar')}>Fechar folha e contabilizar</button>
-              : <button onClick={() => acao('reabrir')}>Reabrir folha</button>}
+            {sel.status === 'ABERTA' ? pode('RH_FOLHA', 'fechar') && <button className="primario" onClick={() => acao('fechar')}>Fechar folha e contabilizar</button>
+              : pode('RH_FOLHA', 'reabrir') && <button onClick={() => setMotivoReabertura('')}>Reabrir folha</button>}
           </div>
+          {historico.length > 0 && <div className="card"><h2>Histórico de controle</h2>
+            {historico.map(h => <p key={h.id}>{h.acao} · {dataBR(h.criado_em)} · Responsável #{h.usuario_id}: {h.motivo}</p>)}
+          </div>}
           {holerites.map(h => <Holerite key={h.id} h={h} />)}
         </>
       )}
+      {motivoReabertura !== null && <Modal titulo="Reabrir folha" onFechar={() => setMotivoReabertura(null)}>
+        <p>Informe o ajuste necessário. A reabertura registra o responsável e estorna a contabilização original.</p>
+        {erro && <div className="erro">{erro}</div>}
+        <form onSubmit={e => { e.preventDefault(); acao('reabrir') }}>
+          <label>Justificativa<textarea required minLength={10} maxLength={2000} value={motivoReabertura}
+            onChange={e => setMotivoReabertura(e.target.value)} /></label>
+          <div className="botoes"><button type="button" onClick={() => setMotivoReabertura(null)}>Cancelar</button>
+            <button className="primario">Confirmar reabertura</button></div>
+        </form>
+      </Modal>}
     </>
   )
 }
@@ -334,4 +356,179 @@ export function TabelasLegais() {
       ))}
     </>
   )
+}
+
+// lane B — movimentações com aprovação, vigência e histórico funcional.
+export function MovimentacoesRH() {
+  const { me, pode } = useAuth()
+  const [lista, setLista] = useState<any[]>([])
+  const [funcionarios, setFuncionarios] = useState<any[]>([])
+  const [cargos, setCargos] = useState<any[]>([])
+  const [departamentos, setDepartamentos] = useState<any[]>([])
+  const [form, setForm] = useState<any | null>(null)
+  const [detalhe, setDetalhe] = useState<any | null>(null)
+  const [cancelamento, setCancelamento] = useState<any | null>(null)
+  const [erro, setErro] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  const carregar = useCallback(async () => {
+    const [movs, funcs, cs, ds] = await Promise.all([api('/folha/movimentacoes'), api('/folha/funcionarios'),
+      api('/folha/cargos'), api('/folha/departamentos')])
+    setLista(movs); setFuncionarios(funcs); setCargos(cs); setDepartamentos(ds)
+  }, [])
+  useEffect(() => { carregar().catch(e => setErro(e.message)) }, [carregar])
+  const funcionario = (id: any) => funcionarios.find(f => String(f.id) === String(id))
+  const selecionar = (id: string) => {
+    const f = funcionario(id)
+    setForm({ ...form, funcionario_id: id, filial_destino_id: f?.filial_id ?? me.filial_id,
+      cargo_id: f?.cargo_id ?? '', departamento_id: f?.departamento_id ?? '', salario: f?.salario ?? '' })
+  }
+  const salvar = async (e: React.FormEvent) => {
+    e.preventDefault(); setErro(''); setOcupado(true)
+    try {
+      const body = { ...form, funcionario_id: Number(form.funcionario_id), cargo_id: Number(form.cargo_id),
+        filial_destino_id: Number(form.filial_destino_id), departamento_id: Number(form.departamento_id), salario: Number(form.salario) }
+      await api(`/folha/movimentacoes${form.id ? `/${form.id}` : ''}`, { method: form.id ? 'PUT' : 'POST', body })
+      setForm(null); await carregar()
+    } catch (e: any) { setErro(e.message) } finally { setOcupado(false) }
+  }
+  const acao = async (m: any, nome: string, motivo?: string) => {
+    setErro(''); setOcupado(true)
+    try {
+      const novo = await api(`/folha/movimentacoes/${m.id}/${nome}`, { method: 'POST', ...(motivo ? { body: { motivo } } : {}) })
+      setDetalhe(novo); setCancelamento(null); await carregar()
+    } catch (e: any) { setErro(e.message) } finally { setOcupado(false) }
+  }
+  const editar = (m: any) => {
+    setErro(''); setDetalhe(null)
+    setForm({ id: m.id, funcionario_id: m.funcionario_id, tipo: m.tipo, vigencia: m.vigencia, motivo: m.motivo,
+      filial_destino_id: m.novo.filial_id, cargo_id: m.novo.cargo_id, departamento_id: m.novo.departamento_id, salario: m.novo.salario })
+  }
+  const campos: [string, string, (v: any) => string][] = [
+    ['filial_id', 'Filial', v => me.filiais.find(f => f.id === v)?.nome ?? `Filial ${v}`],
+    ['cargo_id', 'Cargo', v => cargos.find(c => c.id === v)?.descricao ?? String(v)],
+    ['departamento_id', 'Departamento', v => departamentos.find(d => d.id === v)?.descricao ?? String(v)],
+    ['salario', 'Salário', v => brl(v)], ['tipo_salario', 'Modalidade salarial', String], ['horas_mensais', 'Horas mensais', String],
+  ]
+  return <>
+    <div className="topo"><h1>Contratos e movimentações</h1>
+      {pode('RH_MOVIMENTACOES', 'incluir') && <button className="primario" onClick={() => {
+        setErro(''); setForm({ funcionario_id: '', tipo: 'SALARIO', vigencia: `${hoje().slice(0, 7)}-01`, motivo: '',
+          filial_destino_id: me.filial_id, cargo_id: '', departamento_id: '', salario: '' })
+      }}>Nova movimentação</button>}
+    </div>
+    <p className="muted">Salário, cargo e lotação são preservados por competência. A aprovação exige outro responsável; a aplicação ocorre a partir da vigência.</p>
+    {erro && !form && !detalhe && !cancelamento && <div className="erro">{erro}</div>}
+    <div className="tabela"><table><thead><tr><th>Funcionário</th><th>Tipo</th><th>Vigência</th><th>Situação</th><th>Motivo</th><th /></tr></thead>
+      <tbody>{lista.map(m => <tr key={m.id}><td>{funcionario(m.funcionario_id)?.nome ?? `Funcionário ${m.funcionario_id}`}</td>
+        <td>{m.tipo}</td><td>{dataBR(m.vigencia)}</td><td>{m.status}</td><td>{m.motivo}</td>
+        <td><button onClick={() => { setErro(''); setDetalhe(m) }}>Consultar</button></td></tr>)}</tbody>
+    </table>{!lista.length && <div className="vazio">Nenhuma movimentação registrada nesta filial.</div>}</div>
+    {form && <Modal titulo={form.id ? 'Editar movimentação' : 'Nova movimentação'} onFechar={() => setForm(null)}>
+      {erro && <div className="erro">{erro}</div>}
+      <form onSubmit={salvar}><h2>Contexto corporativo</h2><div className="form">
+        <label className="span4">Funcionário<select required disabled={!!form.id} value={form.funcionario_id} onChange={e => selecionar(e.target.value)}>
+          <option value="" />{funcionarios.filter(f => f.situacao === 'ATIVO').map(f => <option value={f.id} key={f.id}>{f.matricula} — {f.nome}</option>)}
+        </select></label>
+        <label className="span2">Filial de destino<select required value={form.filial_destino_id ?? ''} onChange={e => setForm({ ...form, filial_destino_id: e.target.value })}>
+          <option value="" />{me.filiais.map(f => <option value={f.id} key={f.id}>{f.nome}</option>)}
+        </select></label>
+        <label className="span2">Departamento de destino<select required value={form.departamento_id} onChange={e => setForm({ ...form, departamento_id: e.target.value })}>
+          <option value="" />{departamentos.map(d => <option value={d.id} key={d.id}>{d.descricao}</option>)}
+        </select></label>
+      </div><h2>Identificação e operação</h2><div className="form">
+        <label className="span2">Tipo<select value={form.tipo} onChange={e => setForm({ ...form, tipo: e.target.value })}>
+          <option value="SALARIO">Alteração salarial</option><option value="PROMOCAO">Promoção</option><option value="TRANSFERENCIA">Transferência</option>
+        </select></label>
+        <label className="span2">Cargo de destino<select required value={form.cargo_id} onChange={e => setForm({ ...form, cargo_id: e.target.value })}>
+          <option value="" />{cargos.map(c => <option value={c.id} key={c.id}>{c.descricao}</option>)}
+        </select></label>
+        <label className="span2">Novo salário<input type="number" min="0.01" step="0.01" required value={form.salario} onChange={e => setForm({ ...form, salario: e.target.value })} /></label>
+        <label className="span2">Vigência (primeiro dia do mês)<input type="date" required value={form.vigencia} onChange={e => setForm({ ...form, vigencia: e.target.value })} /></label>
+      </div><h2>Processo e aprovação</h2>
+      <label>Justificativa<textarea required minLength={10} maxLength={2000} value={form.motivo} onChange={e => setForm({ ...form, motivo: e.target.value })} /></label>
+      <div className="botoes"><button type="button" onClick={() => setForm(null)}>Cancelar</button><button disabled={ocupado} className="primario">Salvar rascunho</button></div></form>
+    </Modal>}
+    {detalhe && !cancelamento && <Modal titulo={`Movimentação ${detalhe.id} — ${detalhe.status}`} onFechar={() => setDetalhe(null)}>
+      {erro && <div className="erro">{erro}</div>}
+      <p>{detalhe.motivo} · Vigência: {dataBR(detalhe.vigencia)}</p>
+      <div className="tabela"><table><thead><tr><th>Histórico funcional</th><th>Anterior</th><th>Novo</th></tr></thead>
+        <tbody>{campos.map(([campo, label, exibir]) => <tr key={campo}><td>{label}</td><td>{exibir(detalhe.anterior[campo])}</td><td>{exibir(detalhe.novo[campo])}</td></tr>)}</tbody></table></div>
+      <p>Solicitante #{detalhe.solicitante_id}{detalhe.aprovador_id && ` · Aprovador #${detalhe.aprovador_id}`}{detalhe.aplicado_em && ` · Aplicada em ${dataBR(detalhe.aplicado_em)}`}</p>
+      {detalhe.cancelamento_motivo && <p>Cancelamento: {detalhe.cancelamento_motivo}</p>}
+      <div className="botoes">
+        {detalhe.status === 'RASCUNHO' && pode('RH_MOVIMENTACOES', 'alterar') && <button disabled={ocupado} onClick={() => editar(detalhe)}>Editar</button>}
+        {detalhe.status === 'RASCUNHO' && pode('RH_MOVIMENTACOES', 'aprovar') && detalhe.solicitante_id !== me.usuario.id &&
+          <button disabled={ocupado} onClick={() => acao(detalhe, 'aprovar')}>Aprovar</button>}
+        {detalhe.status === 'APROVADA' && pode('RH_MOVIMENTACOES', 'executar') && <button disabled={ocupado} className="primario" onClick={() => acao(detalhe, 'executar')}>Aplicar na vigência</button>}
+        {['RASCUNHO', 'APROVADA'].includes(detalhe.status) && pode('RH_MOVIMENTACOES', 'cancelar') && <button disabled={ocupado} onClick={() => setCancelamento({ id: detalhe.id, motivo: '' })}>Cancelar movimentação</button>}
+      </div>
+    </Modal>}
+    {cancelamento && <Modal titulo="Cancelar movimentação" onFechar={() => setCancelamento(null)}>
+      {erro && <div className="erro">{erro}</div>}
+      <form onSubmit={e => { e.preventDefault(); acao(cancelamento, 'cancelar', cancelamento.motivo) }}>
+        <label>Justificativa<textarea required minLength={10} maxLength={2000} value={cancelamento.motivo} onChange={e => setCancelamento({ ...cancelamento, motivo: e.target.value })} /></label>
+        <div className="botoes"><button type="button" onClick={() => setCancelamento(null)}>Voltar</button><button disabled={ocupado}>Confirmar cancelamento</button></div>
+      </form></Modal>}
+  </>
+}
+
+export function IdentidadesRH() {
+  const { pode } = useAuth()
+  const [lista, setLista] = useState<any[]>([])
+  const [funcionarios, setFuncionarios] = useState<any[]>([])
+  const [usuarios, setUsuarios] = useState<any[]>([])
+  const [form, setForm] = useState<any | null>(null)
+  const [revogacao, setRevogacao] = useState<any | null>(null)
+  const [detalhe, setDetalhe] = useState<any | null>(null)
+  const [erro, setErro] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  const carregar = useCallback(async () => { setLista(await api('/folha/identidades')) }, [])
+  useEffect(() => { carregar().catch(e => setErro(e.message)) }, [carregar])
+  const novo = async () => {
+    setErro('')
+    try {
+      const [fs, us] = await Promise.all([api('/folha/funcionarios?situacao=ATIVO'), api('/folha/identidades/usuarios')])
+      setFuncionarios(fs); setUsuarios(us); setForm({ funcionario_id: '', usuario_id: '', motivo: '' })
+    } catch (e: any) { setErro(e.message) }
+  }
+  const salvar = async (e: React.FormEvent) => {
+    e.preventDefault(); setErro(''); setOcupado(true)
+    try {
+      if (revogacao) await api(`/folha/identidades/${revogacao.id}/revogar`, { body: { motivo: revogacao.motivo } })
+      else await api('/folha/identidades', { body: { ...form, funcionario_id: Number(form.funcionario_id), usuario_id: Number(form.usuario_id) } })
+      setForm(null); setRevogacao(null); await carregar()
+    } catch (e: any) { setErro(e.message) } finally { setOcupado(false) }
+  }
+  return <>
+    <div className="topo"><h1>Identidades e desligamento</h1>
+      {pode('RH_IDENTIDADES', 'incluir') && pode('SEG_USUARIOS', 'alterar') && <button className="primario" onClick={novo}>Vincular usuário</button>}
+    </div>
+    <p className="muted">O vínculo identifica a conta corporativa do funcionário. A rescisão revoga suas sessões e acessos; estornar a rescisão mantém a conta revogada.</p>
+    {erro && !form && !revogacao && <div className="erro">{erro}</div>}
+    <div className="tabela"><table><thead><tr><th>Funcionário</th><th>Conta</th><th>Situação</th><th>Sessões revogadas</th><th /></tr></thead>
+      <tbody>{lista.map(v => <tr key={v.id}><td>{v.funcionario_nome}</td><td>{v.usuario_nome}<br />{v.usuario_email}</td><td>{v.status}</td><td>{v.sessoes_revogadas}</td>
+        <td className="acoes"><button onClick={() => setDetalhe(v)}>Histórico</button>
+          {v.status === 'VINCULADA' && pode('RH_IDENTIDADES', 'revogar') && pode('SEG_USUARIOS', 'alterar') && <button className="perigo" onClick={() => { setErro(''); setRevogacao({ ...v, motivo: '' }) }}>Revogar</button>}
+        </td></tr>)}</tbody></table>{!lista.length && <div className="vazio">Nenhuma conta vinculada nesta filial.</div>}</div>
+    {form && <Modal titulo="Vincular conta do funcionário" onFechar={() => setForm(null)}>
+      {erro && <div className="erro">{erro}</div>}
+      <form onSubmit={salvar} className="form"><label className="span4">Funcionário<select required value={form.funcionario_id} onChange={e => setForm({ ...form, funcionario_id: e.target.value })}>
+        <option value="" />{funcionarios.map(f => <option key={f.id} value={f.id}>{f.matricula} — {f.nome}</option>)}</select></label>
+        <label className="span4">Usuário<select required value={form.usuario_id} onChange={e => setForm({ ...form, usuario_id: e.target.value })}>
+          <option value="" />{usuarios.map(u => <option key={u.id} value={u.id}>{u.nome} — {u.email}</option>)}</select></label>
+        <label className="span4">Justificativa<textarea required minLength={10} maxLength={2000} value={form.motivo} onChange={e => setForm({ ...form, motivo: e.target.value })} /></label>
+        <div className="span4 botoes"><button type="button" onClick={() => setForm(null)}>Cancelar</button><button disabled={ocupado} className="primario">Vincular</button></div>
+      </form></Modal>}
+    {revogacao && <Modal titulo={`Revogar acesso — ${revogacao.funcionario_nome}`} onFechar={() => setRevogacao(null)}>
+      <p>A conta ficará inativa e todas as sessões abertas serão encerradas.</p>{erro && <div className="erro">{erro}</div>}
+      <form onSubmit={salvar}><label>Justificativa<textarea required minLength={10} maxLength={2000} value={revogacao.motivo} onChange={e => setRevogacao({ ...revogacao, motivo: e.target.value })} /></label>
+        <div className="botoes"><button type="button" onClick={() => setRevogacao(null)}>Cancelar</button><button disabled={ocupado} className="perigo">Confirmar revogação</button></div>
+      </form></Modal>}
+    {detalhe && <Modal titulo={`Histórico — ${detalhe.funcionario_nome}`} onFechar={() => setDetalhe(null)}>
+      <p>Vínculo: {dataBR(detalhe.criado_em)} · Responsável #{detalhe.vinculado_por_id}<br />{detalhe.motivo}</p>
+      {detalhe.revogado_em && <><p>Revogação: {dataBR(detalhe.revogado_em)} · Responsável #{detalhe.revogado_por_id}<br />{detalhe.motivo_revogacao}</p>
+        <p>{detalhe.sessoes_revogadas} sessão(ões) encerrada(s). {detalhe.acessos_revogados.length} acesso(s) removido(s).</p>
+        <ul>{detalhe.acessos_revogados.map((a: any, i: number) => <li key={i}>{a.sistema} · Perfil {a.perfil_id ?? 'supervisor'}</li>)}</ul></>}
+    </Modal>}
+  </>
 }
