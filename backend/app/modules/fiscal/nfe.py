@@ -93,8 +93,27 @@ def _grupo_pis_cofins(imposto, nome, cst, bc, aliq, valor):
     _sub(s, f"v{sufixo}", _v(valor))
 
 
+def _contexto_nfce(mov, filial) -> dict:
+    """Pagamentos do PDV, consumidor identificado ou não e dados de contingência (modelo 65)."""
+    from sqlalchemy import select
+    from sqlalchemy.orm import object_session
+
+    from app.modules.fiscal.documentos_models import ConfigNFCe, PagamentoNFCe, VendaNFCe
+    db = object_session(mov)
+    if db is None:
+        return {"pagamentos": [], "anonimo": False, "contingencia": None, "consumidor": None}
+    cfg = db.scalar(select(ConfigNFCe).where(ConfigNFCe.filial_id == filial.id))
+    pags = list(db.scalars(select(PagamentoNFCe).where(PagamentoNFCe.movimento_id == mov.id).order_by(PagamentoNFCe.id)))
+    venda = db.scalar(select(VendaNFCe).where(VendaNFCe.movimento_id == mov.id))
+    anonimo = bool(cfg and mov.parceiro_id == cfg.parceiro_consumidor_id)
+    return {"pagamentos": pags, "anonimo": anonimo, "contingencia": venda if venda and venda.contingencia else None,
+            "consumidor": venda if venda and venda.cpf_cnpj else None}
+
+
 def gerar_xml(mov, filial, chave: str, ambiente: int = 2, chave_referenciada: str | None = None) -> str:
-    parceiro = mov.parceiro
+    nfce = mov.tipo.modelo == "65"
+    ctx65 = _contexto_nfce(mov, filial) if nfce else {}
+    parceiro = None if ctx65.get("anonimo") else mov.parceiro
     saida = mov.tipo.efeito_fiscal == "SAIDA"
     simples = filial.crt in (1, 2)
     interestadual = parceiro is not None and parceiro.uf != filial.uf
@@ -111,12 +130,18 @@ def gerar_xml(mov, filial, chave: str, ambiente: int = 2, chave_referenciada: st
         ("dhEmi", f"{mov.data_emissao}T{emissao:%H:%M:%S}-03:00"),
         ("dhSaiEnt", f"{mov.data_entrada_saida}T{emissao:%H:%M:%S}-03:00"),
         ("tpNF", 1 if saida else 0), ("idDest", 2 if interestadual else 1), ("cMunFG", filial.codigo_ibge),
-        ("tpImp", 1), ("tpEmis", 1), ("cDV", chave[-1]), ("tpAmb", ambiente),
+        ("tpImp", 4 if nfce else 1), ("tpEmis", int(chave[34])), ("cDV", chave[-1]), ("tpAmb", ambiente),
         ("finNFe", 4 if mov.tipo.devolucao else 1),
-        ("indFinal", 1 if parceiro and parceiro.consumidor_final else 0),
+        ("indFinal", 1 if nfce or (parceiro and parceiro.consumidor_final) else 0),
         ("indPres", 0 if mov.tipo.devolucao else 1), ("procEmi", 0), ("verProc", "ERP 1.0"),
     ):
+        if nfce and tag == "dhSaiEnt":
+            continue  # NFC-e não tem data de saída
         _sub(ide, tag, val)
+    cont = ctx65.get("contingencia")
+    if cont is not None:
+        _sub(ide, "dhCont", f"{cont.contingencia_em:%Y-%m-%dT%H:%M:%S}-03:00")
+        _sub(ide, "xJust", cont.justificativa_contingencia or "Falha de comunicacao com a SEFAZ")
     if chave_referenciada:
         _sub(_sub(ide, "NFref"), "refNFe", chave_referenciada)
 
@@ -134,11 +159,25 @@ def gerar_xml(mov, filial, chave: str, ambiente: int = 2, chave_referenciada: st
     _sub(emit, "IE", filial.inscricao_estadual or "ISENTO")
     _sub(emit, "CRT", filial.crt)
 
+    consumidor = ctx65.get("consumidor")
+    if nfce and consumidor is not None:  # consumidor identificado no PDV: só documento e nome
+        dest = _sub(inf, "dest")
+        _sub(dest, "CPF" if len(consumidor.cpf_cnpj) == 11 else "CNPJ", consumidor.cpf_cnpj)
+        if consumidor.nome or ambiente == 2:
+            _sub(dest, "xNome", "NF-E EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL" if ambiente == 2
+                 else consumidor.nome)
+        _sub(dest, "indIEDest", 9)
     if parceiro:
         dest = _sub(inf, "dest")
         _sub(dest, "CPF" if parceiro.tipo_pessoa == "F" else "CNPJ", parceiro.cpf_cnpj)
         _sub(dest, "xNome", "NF-E EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL" if ambiente == 2
              else parceiro.nome)
+        if nfce:  # consumidor identificado: só documento e nome (sem endereço)
+            _sub(dest, "indIEDest", 9)
+            parceiro_endereco = False
+        else:
+            parceiro_endereco = True
+    if parceiro and parceiro_endereco:
         ender = _sub(dest, "enderDest")
         for tag, val in (("xLgr", parceiro.logradouro or "NAO INFORMADO"), ("nro", parceiro.numero or "S/N"),
                          ("xBairro", parceiro.bairro or "NAO INFORMADO"),
@@ -155,7 +194,10 @@ def gerar_xml(mov, filial, chave: str, ambiente: int = 2, chave_referenciada: st
         det.set("nItem", str(it.item))
         prod = _sub(det, "prod")
         p = it.produto
-        for tag, val in (("cProd", p.codigo), ("cEAN", p.gtin or "SEM GTIN"), ("xProd", p.descricao),
+        descricao = p.descricao
+        if nfce and ambiente == 2 and it.item == 1:  # regra da NFC-e em homologação (rejeição 373)
+            descricao = "NOTA FISCAL EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL"
+        for tag, val in (("cProd", p.codigo), ("cEAN", p.gtin or "SEM GTIN"), ("xProd", descricao),
                          ("NCM", p.ncm), ("CFOP", it.cfop), ("uCom", p.unidade), ("qCom", _v(it.quantidade, 4)),
                          ("vUnCom", _v(it.preco_unitario, 4)), ("vProd", _v(it.valor_bruto)),
                          ("cEANTrib", p.gtin or "SEM GTIN"), ("uTrib", p.unidade), ("qTrib", _v(it.quantidade, 4)),
@@ -208,7 +250,7 @@ def gerar_xml(mov, filial, chave: str, ambiente: int = 2, chave_referenciada: st
     _sub(_sub(inf, "transp"), "modFrete", mov.modalidade_frete)
 
     cond = mov.condicao_pagamento
-    if cond and not mov.tipo.devolucao and mov.tipo.efeito_financeiro != "NENHUM" and not cond.a_vista:
+    if not nfce and cond and not mov.tipo.devolucao and mov.tipo.efeito_financeiro != "NENHUM" and not cond.a_vista:
         cobr = _sub(inf, "cobr")
         fat = _sub(cobr, "fat")
         for tag, val in (("nFat", mov.numero), ("vOrig", _v(mov.valor_total)), ("vDesc", "0.00"),
@@ -222,8 +264,28 @@ def gerar_xml(mov, filial, chave: str, ambiente: int = 2, chave_referenciada: st
             _sub(dup, "dVenc", venc.isoformat())
             _sub(dup, "vDup", _v(valor))
     pag = _sub(inf, "pag")
-    det_pag = _sub(pag, "detPag")
-    if mov.tipo.devolucao or mov.tipo.efeito_financeiro == "NENHUM" or cond is None:
+    if nfce and ctx65.get("pagamentos"):
+        troco = Decimal(0)
+        for pg in ctx65["pagamentos"]:
+            dp = _sub(pag, "detPag")
+            _sub(dp, "indPag", 0)
+            _sub(dp, "tPag", pg.forma)
+            _sub(dp, "vPag", _v(pg.valor))
+            if pg.forma in ("03", "04", "17") and pg.bandeira:
+                card = _sub(dp, "card")
+                _sub(card, "tpIntegra", 2)
+                _sub(card, "tBand", pg.bandeira)
+                if pg.autorizacao:
+                    _sub(card, "cAut", pg.autorizacao)
+            troco += pg.troco or 0
+        if troco:
+            _sub(pag, "vTroco", _v(troco))
+        det_pag = None
+    else:
+        det_pag = _sub(pag, "detPag")
+    if det_pag is None:
+        pass
+    elif mov.tipo.devolucao or mov.tipo.efeito_financeiro == "NENHUM" or cond is None:
         _sub(det_pag, "tPag", "90")
         _sub(det_pag, "vPag", "0.00")
     else:

@@ -31,6 +31,11 @@ _AM = {2: "https://homnfe.sefaz.am.gov.br/services2/services",
 _SVRS = {2: "https://nfe-homologacao.svrs.rs.gov.br/ws",
          1: "https://nfe.svrs.rs.gov.br/ws"}
 AUTORIZADORES = {"AM": _AM, "SVRS": _SVRS}
+# NFC-e (modelo 65) tem webservices próprios
+_AM_NFCE = {2: "https://homnfce.sefaz.am.gov.br/nfce-services/services",
+            1: "https://nfce.sefaz.am.gov.br/nfce-services/services"}
+_SVRS_NFCE = {2: "https://nfce-homologacao.svrs.rs.gov.br/ws", 1: "https://nfce.svrs.rs.gov.br/ws"}
+AUTORIZADORES_NFCE = {"AM": _AM_NFCE, "SVRS": _SVRS_NFCE}
 # UF -> autorizador (apenas AM é próprio aqui; as demais seguem para o SVRS neste ERP).
 UF_PARA_AUTORIZADOR = {"AM": "AM"}
 
@@ -76,8 +81,10 @@ def _elemento(raiz, local: str):
     return achados[0] if achados else None
 
 
-def _base_url(uf: str, ambiente: int) -> str:
+def _base_url(uf: str, ambiente: int, modelo: str = "55") -> str:
     aut = settings.fiscal_uf_autorizador or UF_PARA_AUTORIZADOR.get(uf, "SVRS")
+    if modelo == "65":
+        return AUTORIZADORES_NFCE.get(aut, _SVRS_NFCE)[ambiente]
     base = AUTORIZADORES.get(aut, _SVRS)
     return base[ambiente]
 
@@ -95,7 +102,10 @@ def _soap(ns_wsdl: str, payload: str) -> str:
 def _enviar_real(servico: str, payload: str, uf: str, ambiente: int, pfx_bytes: bytes, senha: str) -> str:
     import httpx  # import tardio: só o modo REAL depende de rede
     sufixo, ns = SERVICOS[servico]
-    url = f"{_base_url(uf, ambiente)}/{sufixo}"
+    import re
+    chave = re.search(r"(?<!\d)(\d{44})(?!\d)", payload)  # modelo nas posições 21-22 da chave
+    modelo = "65" if "<mod>65</mod>" in payload or (chave and chave.group(1)[20:22] == "65") else "55"
+    url = f"{_base_url(uf, ambiente, modelo)}/{sufixo}"
     ctx = _contexto_tls(pfx_bytes, senha)
     with httpx.Client(verify=ctx, timeout=settings.fiscal_timeout) as cli:
         resp = cli.post(url, content=_soap(ns, payload).encode("utf-8"),

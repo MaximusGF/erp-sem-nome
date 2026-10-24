@@ -135,6 +135,24 @@ def livro(db: Session, filial_id: int, operacao: str, inicio: date, fim: date) -
             if not cancelado:
                 for k in ("valor_contabil", "bc_icms", "icms", "isentas", "outras", "ipi", "icms_st"):
                     por_cfop[cfop][k] += g[k]
+    from app.modules.fiscal.documentos_service import complementares_periodo
+    from app.modules.movimentos.models import Movimento
+    for c in complementares_periodo(db, filial_id, inicio, fim):  # NF-e complementar entra no livro da operação
+        origem = db.get(Movimento, c.movimento_origem_id)
+        if origem.tipo.efeito_fiscal != operacao:
+            continue
+        cancelado = c.estado == "CANCELADO"
+        valores = {"valor_contabil": c.valor_total, "bc_icms": c.bc_icms, "icms": c.valor_icms, "isentas": ZERO,
+                   "outras": ZERO, "ipi": c.valor_ipi, "icms_st": c.valor_icms_st}
+        if cancelado:
+            valores = {k: ZERO for k in valores}
+        linhas.append({"data": c.autorizado_em.date(), "especie": "NFE", "serie": c.serie, "numero": c.numero,
+                       "chave": c.chave, "parceiro": origem.parceiro_nome, "uf": origem.parceiro.uf if origem.parceiro else None,
+                       "cfop": c.cfop, "aliquota": None, "cancelado": cancelado, "complementar": True,
+                       **{k: q(v) for k, v in valores.items()}})
+        if not cancelado:
+            for k, v in valores.items():
+                por_cfop[c.cfop][k] += v
     resumo = [{"cfop": c, **{k: q(v) for k, v in vals.items()}} for c, vals in sorted(por_cfop.items())]
     return {"linhas": linhas, "resumo_cfop": resumo}
 
@@ -155,6 +173,15 @@ def _valores_periodo(db: Session, filial: Filial, imposto: str, inicio: date, fi
                 creditos += it.valor_ipi
             elif imposto in ("PIS", "COFINS") and it.credito_pis_cofins:
                 creditos += it.valor_pis if imposto == "PIS" else it.valor_cofins
+    from app.modules.fiscal.documentos_service import complementares_periodo
+    from app.modules.movimentos.models import Movimento
+    for c in complementares_periodo(db, filial.id, inicio, fim):
+        if c.estado != "AUTORIZADO":
+            continue
+        saida = db.get(Movimento, c.movimento_origem_id).tipo.efeito_fiscal == "SAIDA"
+        valor = {"ICMS": c.valor_icms, "ICMS_ST": c.valor_icms_st, "IPI": c.valor_ipi}.get(imposto, ZERO)
+        if saida:
+            debitos += valor
     if imposto == "IPI" and not filial.contribuinte_ipi:
         debitos = ZERO
     return q(debitos), q(creditos)

@@ -98,6 +98,14 @@ RECURSOS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "FIN_TITULOS": ("FINANCEIRO", "Contas a pagar e a receber",
                     ("consultar", "incluir", "alterar", "cancelar", "baixar", "estornar", "importar", "acordo", "aprovar")),
     "FIN_CONTAS": ("FINANCEIRO", "Contas/caixas", CRUD + ("fechar",)),
+    # lane A — documentos fiscais
+    "FIS_NFCE": ("FISCAL", "NFC-e (PDV, contingência e DANFE NFC-e)", CRUD),
+    "FIS_NFSE": ("FISCAL", "NFS-e padrão nacional", CRUD),
+    "FIS_CTE": ("FISCAL", "CT-e (conhecimento de transporte)", CRUD),
+    "FIS_MDFE": ("FISCAL", "MDF-e (manifesto de documentos)", CRUD),
+    "FIS_COMPLEMENTAR": ("FISCAL", "NF-e complementar", CRUD),
+    "FIS_DEVOLUCOES": ("FISCAL", "Devoluções fiscais", CRUD),
+    "FIS_REMESSAS": ("FISCAL", "Controle de remessas e retornos", CRUD),
     # lane A — canais bancários
     "BAN_CANAIS": ("FINANCEIRO", "Canais com o banco: SFTP/VAN, API e Open Finance", CRUD),
     # lane A — tesouraria

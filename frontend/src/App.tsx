@@ -39,6 +39,7 @@ import * as CtG from './pages/contabil_gestao'
 import * as Ctl from './pages/controladoria'
 import * as Tes from './pages/tesouraria'
 import CanaisBancarios from './pages/bancario_canais'
+import * as FDoc from './pages/fiscal_documentos'
 import * as Corp from './pages/corporativo'
 import * as Mst from './pages/cadastros_mestres'
 import ConciliacaoBancaria from './pages/conciliacao'
@@ -67,7 +68,10 @@ const MENU: [string, Item[]][] = [
   ['Vendas', [['/vendas', 'Pedidos e notas de venda', 'MOV_VENDA'], ['/vendas/tabelas', 'Tabelas de preço', 'COM_TABELAS']]],
   ['Estoque', [['/estoque/saldos', 'Saldos', 'EST_CONSULTAS'], ['/estoque/kardex', 'Kardex', 'EST_CONSULTAS'],
     ['/estoque/movimentos', 'Ajustes e transferências', 'MOV_ESTOQUE'], ['/estoque/locais', 'Locais de estoque', 'EST_LOCAIS']]],
-  ['Fiscal', [['/fiscal/painel', 'Painel fiscal', 'FIS_LIVROS'], ['/fiscal/nfe', 'Monitor de NF-e', 'FIS_NFE'], ['/fiscal/inutilizacoes', 'Inutilização de numeração', 'FIS_NFE'],
+  ['Fiscal', [['/fiscal/painel', 'Painel fiscal', 'FIS_LIVROS'], ['/fiscal/nfe', 'Monitor de NF-e', 'FIS_NFE'],
+    ['/fiscal/nfce', 'NFC-e (PDV)', 'FIS_NFCE'], ['/fiscal/nfse', 'NFS-e', 'FIS_NFSE'], ['/fiscal/cte', 'CT-e', 'FIS_CTE'],
+    ['/fiscal/mdfe', 'MDF-e', 'FIS_MDFE'], ['/fiscal/complementares', 'NF-e complementar', 'FIS_COMPLEMENTAR'],
+    ['/fiscal/devolucoes', 'Devoluções fiscais', 'FIS_DEVOLUCOES'], ['/fiscal/remessas', 'Remessas e retornos', 'FIS_REMESSAS'], ['/fiscal/inutilizacoes', 'Inutilização de numeração', 'FIS_NFE'],
     ['/fiscal/livros', 'Livros fiscais', 'FIS_LIVROS'], ['/fiscal/apuracao', 'Apuração de impostos', 'FIS_APURACAO'],
     ['/fiscal/difal', 'DIFAL por UF', 'FIS_LIVROS'], ['/fiscal/regras', 'Regras de tributação', 'FIS_REGRAS'],
     ['/fiscal/aliquotas', 'Alíquotas por UF', 'FIS_REGRAS'],
@@ -241,6 +245,8 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/contabil/centros-custo', <C.CentrosCusto />], ['/contabil/historicos', <C.Historicos />],
   ['/contabil/eventos', <C.EventosContabeis />], ['/contabil/parametros', <Ct.Parametros />],
   ['/bancario/canais', <CanaisBancarios />],
+  ['/fiscal/nfce', <FDoc.NFCe />], ['/fiscal/nfse', <FDoc.NFSe />], ['/fiscal/cte', <FDoc.CTe />], ['/fiscal/mdfe', <FDoc.MDFe />],
+  ['/fiscal/complementares', <FDoc.Complementares />], ['/fiscal/devolucoes', <FDoc.Devolucoes />], ['/fiscal/remessas', <FDoc.Remessas />],
   ['/tesouraria/posicao', <Tes.Posicao />], ['/tesouraria/aplicacoes', <Tes.Aplicacoes />], ['/tesouraria/cambio', <Tes.Cambio />],
   ['/tesouraria/recebiveis', <Tes.Recebiveis />], ['/tesouraria/intercompany', <Tes.Intercompany />], ['/tesouraria/garantias', <Tes.Garantias />],
   ['/tesouraria/fechamento', <Tes.Fechamentos />], ['/tesouraria/indices', <Tes.Indices />], ['/tesouraria/regua', <Tes.Regua />],

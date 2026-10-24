@@ -48,9 +48,12 @@ def transmitir(db: Session, filial: Filial, mov) -> "Retorno":  # noqa: F821 (mo
         raise RegraNegocio("Conclua o documento antes de transmitir a NF-e")
     if not (mov.chave_acesso and mov.xml_nfe):
         raise RegraNegocio("NF-e ainda não foi gerada para este documento")
-    if mov.status_nfe not in (GERADA, REJEITADA):
+    if mov.status_nfe not in (GERADA, REJEITADA, "CONTINGENCIA"):
         raise RegraNegocio(f"NF-e não pode ser transmitida: situação atual {mov.status_nfe}")
     assinado = _assinar_nfe(db, filial.id, mov.xml_nfe, mov.chave_acesso)
+    if mov.tipo.modelo == "65":  # NFC-e: QR Code e URL de consulta depois da assinatura
+        from app.modules.fiscal import nfce
+        assinado = nfce.inserir_suplemento(db, filial, mov, assinado, _ambiente())
     ret = sefaz.autorizar(assinado, mov.chave_acesso, filial.uf, _ambiente(), _credencial(db, filial.id))
     mov.cstat_nfe = ret.cstat
     mov.motivo_nfe = (ret.motivo or "")[:255]
