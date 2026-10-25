@@ -56,6 +56,8 @@ import ConciliacaoBancaria from './pages/conciliacao'
 // lane B
 import { Documentos } from './pages/documentos'
 import { LGPD } from './pages/lgpd'
+import * as DocG from './pages/documentos_gestao' // lane B
+import { AuditoriaCompliance, BasesLegais, Operadores, RelatorioImpacto, RetencaoAnonimizacao, TerceirosAnticorrupcao } from './pages/lgpd_compliance' // lane B
 
 // [rota, nome, recurso]
 type Item = [string, string, string]
@@ -169,11 +171,24 @@ const MENU: [string, Item[]][] = [
     ['/folha/desempenho', 'Avaliação de desempenho', 'RH_DESEMPENHO'], ['/folha/portal', 'Portal do colaborador', 'RH_PORTAL'],
     ['/folha/atendimento', 'Atendimento do RH', 'RH_ATENDIMENTO']]],
   // lane B
-  ['Documentos', [['/documentos', 'Biblioteca documental', 'DOC_DOCUMENTOS']]],
+  ['Documentos', [['/documentos', 'Biblioteca documental', 'DOC_DOCUMENTOS'],
+    ['/documentos/modelos', 'Modelos e templates', 'DOC_MODELOS'],
+    ['/documentos/geracao', 'Geração automática', 'DOC_GERACAO'],
+    ['/documentos/assinaturas', 'Assinaturas eletrônicas', 'DOC_ASSINATURAS'],
+    ['/documentos/versoes', 'Gestão de versões', 'DOC_DOCUMENTOS'],
+    ['/documentos/temporalidade', 'Prazo de guarda e descarte', 'DOC_TEMPORALIDADE'],
+    ['/documentos/pesquisa', 'Pesquisa e auditoria', 'DOC_AUDITORIA'],
+    ['/documentos/fiscal', 'Repositório fiscal eletrônico', 'DOC_FISCAL']]],
   ['Privacidade', [['/lgpd', 'Tratamentos de dados', 'LGPD_TRATAMENTOS'],
     ['/lgpd/consentimentos', 'Consentimentos', 'LGPD_CONSENTIMENTOS'],
     ['/lgpd/solicitacoes', 'Solicitações de titulares', 'LGPD_SOLICITACOES'],
-    ['/lgpd/incidentes', 'Incidentes', 'LGPD_INCIDENTES']]],
+    ['/lgpd/incidentes', 'Incidentes', 'LGPD_INCIDENTES'],
+    ['/lgpd/bases', 'Bases legais e finalidades', 'LGPD_BASES'],
+    ['/lgpd/operadores', 'Operadores', 'LGPD_OPERADORES'],
+    ['/lgpd/retencao', 'Retenção e anonimização', 'LGPD_RETENCAO'],
+    ['/lgpd/ripd', 'Relatório de impacto (RIPD)', 'LGPD_RIPD'],
+    ['/lgpd/auditorias', 'Auditoria de compliance', 'LGPD_AUDITORIAS'],
+    ['/lgpd/terceiros', 'Anticorrupção e terceiros', 'LGPD_TERCEIROS']]],
   ['Análise', [['/cubos', 'Cubos', 'CUBOS'], ['/consultas-sql', 'Consultas SQL', 'CONSULTAS_SQL']]],
   ['Portal', [['/portal', 'Minhas solicitações', 'POR_SOLICITACOES'], ['/portal/carrinho', 'Catálogo e carrinho', 'POR_SOLICITACOES'], ['/portal/politicas', 'Políticas da empresa', 'PAINEL']]],
   ['Aprovações', [['/workflow/tarefas', 'Central de tarefas', 'WKF_TAREFAS'],
@@ -340,6 +355,12 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/documentos', <Documentos />],
   ['/lgpd', <LGPD />], ['/lgpd/consentimentos', <LGPD />],
   ['/lgpd/solicitacoes', <LGPD />], ['/lgpd/incidentes', <LGPD />],
+  ['/documentos/modelos', <DocG.Modelos />], ['/documentos/geracao', <DocG.GeracaoDocumentos />],
+  ['/documentos/assinaturas', <DocG.Assinaturas />], ['/documentos/versoes', <DocG.VersoesDocumentos />],
+  ['/documentos/temporalidade', <DocG.Temporalidade />], ['/documentos/pesquisa', <DocG.PesquisaDocumental />],
+  ['/documentos/fiscal', <DocG.RepositorioFiscal />],
+  ['/lgpd/bases', <BasesLegais />], ['/lgpd/operadores', <Operadores />], ['/lgpd/retencao', <RetencaoAnonimizacao />],
+  ['/lgpd/ripd', <RelatorioImpacto />], ['/lgpd/auditorias', <AuditoriaCompliance />], ['/lgpd/terceiros', <TerceirosAnticorrupcao />],
   ['/cubos', <Cubos />], ['/consultas-sql', <ConsultasSQL />],
   ['/portal', <Portal />], ['/portal/carrinho', <PorC.Carrinho />], ['/cadastros/ficha-tecnica', <FichaTecnicaProdutos />], ['/portal/politicas', <Corp.MinhasPoliticas />],
   ['/corporativo/grupos', <Corp.Grupos />], ['/corporativo/unidades', <Corp.Unidades />],
@@ -372,6 +393,8 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/assinar/:token" element={<DocG.AssinaturaPublica />} />{/* lane B: páginas públicas */}
+      <Route path="/verificar-assinatura/:codigo" element={<DocG.VerificacaoAssinatura />} />
       {ROTAS.map(([rota, el]) => <Route key={rota} path={rota} element={<Protegido>{el}</Protegido>} />)}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
