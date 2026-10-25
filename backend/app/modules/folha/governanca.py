@@ -55,6 +55,11 @@ def validar_destino(db: Session, f: Funcionario, dados, ctx) -> dict:
         raise RegraNegocio("Redução salarial exige processo específico com fundamento e autorização")
     if dados.salario * (f.horas_mensais if f.tipo_salario == "HORISTA" else 1) < cargo.piso_salarial:
         raise RegraNegocio("Salário abaixo do piso do cargo de destino")
+    from app.modules.folha import pessoas
+    salario_mensal = dados.salario * (f.horas_mensais if f.tipo_salario == "HORISTA" else 1)
+    pessoas.validar_faixa(db, cargo, f.nivel_salarial if cargo.id == f.cargo_id else None, salario_mensal,
+                          dados.vigencia)
+    pessoas.validar_sindicato(db, f.sindicato_id, salario_mensal, f.horas_mensais)
     novo = {**snapshot(f), "filial_id": filial.id, "cargo_id": cargo.id,
             "departamento_id": dados.departamento_id, "salario": str(dados.salario)}
     if novo == snapshot(f):
@@ -133,6 +138,8 @@ def aplicar_movimento(db: Session, m, ctx):
     service.validar_funcionario(db, f)
     m.status, m.aplicado_por_id, m.aplicado_em = "APLICADA", ctx.usuario.id, agora()
     db.flush()
+    from app.modules.folha import esocial
+    esocial.alteracao_contratual(db, f, m.vigencia, m.id)
     # Qualquer folha aberta afetada é recalculada dentro da mesma transação.
     for folha in sorted(afetadas, key=lambda x: (x.ano, x.mes, x.tipo)):
         service.calcular_folha(db, db.get(Filial, folha.filial_id), folha.ano, folha.mes,

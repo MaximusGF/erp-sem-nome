@@ -71,7 +71,7 @@ def _outra_filial():
         origem = db.scalar(select(Filial).order_by(Filial.id))
         dados = {c.key: getattr(origem, c.key) for c in Filial.__table__.columns
                  if c.key not in ("id", "criado_em", "atualizado_em")}
-        f = Filial(**{**dados, "codigo": "0099", "cnpj": "11444777000161", "razao_social": "Filial de teste"})
+        f = Filial(**{**dados, "codigo": "99", "cnpj": "11444777000161", "razao_social": "Filial de teste"})
         db.add(f)
         db.commit()
         return f.id

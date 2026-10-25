@@ -212,6 +212,26 @@ RECURSOS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "RH_FERIAS": ("RH", "Férias", ("consultar", "incluir", "cancelar")),
     "RH_RESCISOES": ("RH", "Rescisões", ("consultar", "incluir", "excluir")),
     "RH_TABELAS": ("RH", "Tabelas legais (INSS/IRRF)", ("consultar", "alterar")),
+    # lane B — RH
+    "RH_PAINEL": ("RH", "Painel de RH", ("consultar",)),
+    "RH_VAGAS": ("RH", "Quadro de lotação e requisições de vaga", CRUD + ("enviar", "aprovar", "cancelar")),
+    "RH_RECRUTAMENTO": ("RH", "Recrutamento e seleção", CRUD + ("avancar", "reprovar", "contratar")),
+    "RH_ADMISSOES": ("RH", "Admissões", CRUD + ("efetivar", "cancelar")),
+    "RH_REMUNERACAO": ("RH", "Cargos, faixas salariais, sindicatos e organograma", CRUD),
+    "RH_ESCALAS": ("RH", "Escalas e jornadas", CRUD),
+    "RH_PONTO": ("RH", "Ponto eletrônico: marcações e ajustes", ("consultar", "incluir", "aprovar")),
+    "RH_APURACAO": ("RH", "Tratamento de ponto e banco de horas",
+                    ("consultar", "calcular", "aprovar", "integrar", "reabrir")),
+    "RH_AFASTAMENTOS": ("RH", "Afastamentos e licenças", CRUD + ("encerrar", "cancelar")),
+    "RH_BENEFICIOS": ("RH", "Benefícios", CRUD + ("encerrar",)),
+    "RH_ESOCIAL": ("RH", "Eventos do eSocial", ("consultar", "transmitir", "retificar")),
+    "RH_SST": ("RH", "SST e medicina do trabalho", CRUD),
+    "RH_TREINAMENTOS": ("RH", "Treinamentos", CRUD + ("concluir", "cancelar")),
+    "RH_DESEMPENHO": ("RH", "Avaliação de desempenho", CRUD + ("concluir", "cancelar")),
+    "RH_PORTAL": ("RH", "Portal do colaborador (autoatendimento)", ("consultar", "incluir")),
+    "RH_ATENDIMENTO": ("RH", "Atendimento do portal e comunicados", ("consultar", "incluir", "atender")),
+    "RH_INTEGRACAO": ("RH", "Integração da folha com o contas a pagar", ("consultar", "alterar")),
+    "RH_AUDITORIA": ("RH", "Auditoria trabalhista", ("consultar",)),
 }
 
 RECURSO_MOVIMENTO = {"VENDA": "MOV_VENDA", "COMPRA": "MOV_COMPRA", "ESTOQUE": "MOV_ESTOQUE"}

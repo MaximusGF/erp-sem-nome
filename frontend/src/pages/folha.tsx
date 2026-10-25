@@ -5,7 +5,7 @@ import { useAuth } from '../auth'
 
 const anoAtual = Number(hoje().slice(0, 4))
 const mesAtual = Number(hoje().slice(5, 7))
-const TIPOS_FOLHA: Record<string, string> = { MENSAL: 'Folha mensal', ADIANTAMENTO: 'Adiantamento', DECIMO_1: '13º - 1ª parcela', DECIMO_2: '13º - 2ª parcela' }
+const TIPOS_FOLHA: Record<string, string> = { MENSAL: 'Folha mensal', ADIANTAMENTO: 'Adiantamento', DECIMO_1: '13º - 1ª parcela', DECIMO_2: '13º - 2ª parcela', DECIMO_COMPL: '13º - complemento' }
 
 function useFuncionarios(situacao = 'ATIVO') {
   const [lista, setLista] = useState<any[]>([])
@@ -205,7 +205,7 @@ export function FeriasPage() {
     e.preventDefault()
     try {
       const f = await api('/folha/ferias', { body: { funcionario_id: Number(novo.funcionario_id), inicio_gozo: novo.inicio_gozo, dias: Number(novo.dias),
-        abono_dias: Number(novo.abono_dias || 0), faltas_periodo: Number(novo.faltas_periodo || 0), data_pagamento: novo.data_pagamento || null } })
+        abono_dias: Number(novo.abono_dias || 0), faltas_periodo: Number(novo.faltas_periodo || 0), data_pagamento: novo.data_pagamento || null, adiantar_13: !!novo.adiantar_13 } })
       setNovo(null); carregar(); setRecibo(await api(`/folha/ferias/${f.id}/recibo`))
     } catch (e: any) { setErro(e.message) }
   }
@@ -241,6 +241,7 @@ export function FeriasPage() {
               <label className="span1">Abono (dias vendidos)<input type="number" min="0" max="10" value={novo.abono_dias} onChange={e => setNovo({ ...novo, abono_dias: e.target.value })} /></label>
               <label className="span1">Faltas no período<input type="number" min="0" value={novo.faltas_periodo} onChange={e => setNovo({ ...novo, faltas_periodo: e.target.value })} /></label>
               <label className="span2">Data de pagamento (padrão: 2 dias antes)<input type="date" value={novo.data_pagamento} onChange={e => setNovo({ ...novo, data_pagamento: e.target.value })} /></label>
+              <label className="check span2"><input type="checkbox" checked={!!novo.adiantar_13} onChange={e => setNovo({ ...novo, adiantar_13: e.target.checked })} /> Adiantar a 1ª parcela do 13º com as férias</label>
             </div>
             {periodos.length > 0 && (
               <div className="tabela" style={{ marginTop: 12 }}><table>
@@ -370,6 +371,11 @@ export function MovimentacoesRH() {
   const [cancelamento, setCancelamento] = useState<any | null>(null)
   const [erro, setErro] = useState('')
   const [ocupado, setOcupado] = useState(false)
+  const [historico, setHistorico] = useState<any[]>([])
+  useEffect(() => {
+    if (detalhe?.funcionario_id) api(`/folha/funcionarios/${detalhe.funcionario_id}/historico-funcional`).then(setHistorico).catch(() => setHistorico([]))
+    else setHistorico([])
+  }, [detalhe?.funcionario_id])
   const carregar = useCallback(async () => {
     const [movs, funcs, cs, ds] = await Promise.all([api('/folha/movimentacoes'), api('/folha/funcionarios'),
       api('/folha/cargos'), api('/folha/departamentos')])
@@ -455,6 +461,9 @@ export function MovimentacoesRH() {
         <tbody>{campos.map(([campo, label, exibir]) => <tr key={campo}><td>{label}</td><td>{exibir(detalhe.anterior[campo])}</td><td>{exibir(detalhe.novo[campo])}</td></tr>)}</tbody></table></div>
       <p>Solicitante #{detalhe.solicitante_id}{detalhe.aprovador_id && ` · Aprovador #${detalhe.aprovador_id}`}{detalhe.aplicado_em && ` · Aplicada em ${dataBR(detalhe.aplicado_em)}`}</p>
       {detalhe.cancelamento_motivo && <p>Cancelamento: {detalhe.cancelamento_motivo}</p>}
+      {historico.length > 0 && <div className="tabela"><table><thead><tr><th>Data</th><th>Tipo</th><th>Descrição</th><th className="num">Valor anterior</th><th className="num">Novo valor</th></tr></thead>
+        <tbody>{historico.map((h, i) => <tr key={i}><td>{dataBR(h.data)}</td><td>{h.tipo}</td><td>{h.descricao}</td>
+          <td className="num">{h.valor_anterior != null ? brl(h.valor_anterior) : ''}</td><td className="num">{h.novo_valor != null ? brl(h.novo_valor) : ''}</td></tr>)}</tbody></table></div>}
       <div className="botoes">
         {detalhe.status === 'RASCUNHO' && pode('RH_MOVIMENTACOES', 'alterar') && <button disabled={ocupado} onClick={() => editar(detalhe)}>Editar</button>}
         {detalhe.status === 'RASCUNHO' && pode('RH_MOVIMENTACOES', 'aprovar') && detalhe.solicitante_id !== me.usuario.id &&
