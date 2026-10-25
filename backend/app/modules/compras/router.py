@@ -14,7 +14,7 @@ from app.modules.compras.models import (
 )
 from app.modules.compras.schemas import (
     AlcadaIn, AlcadaOut, CancelamentoIn, CotacaoIn, CotacaoOut, DecisaoIn, EmitirOrdemIn, OrdemCompraOut,
-    RequisicaoDetalhe, RequisicaoIn, RequisicaoOut,
+    RequisicaoDetalhe, RequisicaoIn, RequisicaoOut, VotoOut,
 )
 from app.modules.consultas import exportacao
 from app.modules.core.models import Filial, Usuario
@@ -39,6 +39,13 @@ def _validar_alcada(db: Session, ctx: Contexto, obj: AlcadaAprovacao) -> None:
         raise RegraNegocio("Aprovador informado não existe")
     if obj.perfil_id is None and obj.aprovador_id is None:
         raise RegraNegocio("Informe um perfil ou um aprovador para a alçada")
+    if obj.substituto_id is not None:
+        if db.get(Usuario, obj.substituto_id) is None:
+            raise RegraNegocio("Substituto informado não existe")
+        if obj.substituto_id == obj.aprovador_id:
+            raise RegraNegocio("O substituto deve ser diferente do aprovador")
+        if obj.aprovador_id is None:
+            raise RegraNegocio("Substituto vale para alçada com aprovador específico")
 
 
 router.include_router(crud_router(
@@ -64,6 +71,8 @@ def _cotacao(db: Session, req: Requisicao, cotacao_id: int) -> Cotacao:
 
 def _detalhe(db: Session, req: Requisicao) -> RequisicaoDetalhe:
     out = RequisicaoDetalhe.model_validate(req)
+    out.votos = [VotoOut.model_validate(v) for v in service.votos(db, req)]
+    out.ordens = [OrdemCompraOut.model_validate(o) for o in service.ordens_da_requisicao(db, req)]
     out.cotacoes = [CotacaoOut.model_validate(c) for c in db.scalars(
         select(Cotacao).where(Cotacao.requisicao_id == req.id).order_by(Cotacao.valor_total))]
     if req.ordem_compra_id:
@@ -75,10 +84,17 @@ def _detalhe(db: Session, req: Requisicao) -> RequisicaoDetalhe:
 
 @router.get("/requisicoes", response_model=list[RequisicaoOut])
 def listar_requisicoes(status: str | None = None, q: str | None = None, limit: int = Query(500, le=2000),
+                       triagem: str | None = None, categoria_id: int | None = None, comprador_id: int | None = None,
                        ctx: Contexto = Depends(perm(REQ, "consultar")), db: Session = Depends(get_db)):
     stmt = select(Requisicao).where(Requisicao.filial_id.in_(ctx.filiais_ids))
     if status:
-        stmt = stmt.where(Requisicao.status == status)
+        stmt = stmt.where(Requisicao.status.in_(status.split(",")))
+    if triagem:
+        stmt = stmt.where(Requisicao.triagem == triagem)
+    if categoria_id:
+        stmt = stmt.where(Requisicao.categoria_id == categoria_id)
+    if comprador_id:
+        stmt = stmt.where(Requisicao.comprador_id == comprador_id)
     if q:
         stmt = stmt.where(Requisicao.titulo.ilike(f"%{q}%"))
     return db.scalars(stmt.order_by(Requisicao.id.desc()).limit(limit)).all()
@@ -205,7 +221,7 @@ def emitir_ordem(id: int, dados: EmitirOrdemIn, ctx: Contexto = Depends(perm(REQ
                  db: Session = Depends(get_db)):
     req = _req(db, id, ctx)
     service.emitir_ordem(db, req, ctx.usuario.id, dados.data_emissao or date.today(), dados.natureza_id,
-                         dados.condicao_pagamento_id, dados.gerar_titulo)
+                         dados.condicao_pagamento_id, dados.gerar_titulo, dados.local_id, dados.taxa_cambio)
     db.commit()
     return _detalhe(db, req)
 
@@ -226,14 +242,23 @@ def exportar_ordem(id: int, formato: str = "pdf", ctx: Contexto = Depends(perm(R
                {"chave": "preco", "rotulo": "Preço unit.", "tipo": "moeda"},
                {"chave": "total", "rotulo": "Total", "tipo": "moeda"}]
     linhas = []
-    for ci in cot.itens:
-        ri = itens_req.get(ci.requisicao_item_id)
-        linhas.append({"item": ri.item if ri else "", "descricao": ri.descricao if ri else "",
-                       "unidade": ri.unidade if ri else "", "quantidade": float(ri.quantidade) if ri else None,
-                       "preco": float(ci.preco_unitario), "total": float(ci.valor_total)})
-    if oc.valor_total != cot.valor_total or cot.valor_frete:
+    if oc.itens:
+        for oi in oc.itens:
+            linhas.append({"item": oi.item, "descricao": oi.descricao, "unidade": oi.unidade,
+                           "quantidade": float(oi.quantidade), "preco": float(oi.preco_unitario),
+                           "total": float(oi.quantidade * oi.preco_unitario)})
+    else:
+        for ci in cot.itens:
+            ri = itens_req.get(ci.requisicao_item_id)
+            linhas.append({"item": ri.item if ri else "", "descricao": ri.descricao if ri else "",
+                           "unidade": ri.unidade if ri else "", "quantidade": float(ri.quantidade) if ri else None,
+                           "preco": float(ci.preco_unitario), "total": float(ci.valor_total)})
+    if oc.valor_frete:
         linhas.append({"item": "", "descricao": "Frete", "unidade": "", "quantidade": None, "preco": None,
-                       "total": float(cot.valor_frete)})
+                       "total": float(oc.valor_frete)})
+    if oc.valor_ipi:
+        linhas.append({"item": "", "descricao": "IPI", "unidade": "", "quantidade": None, "preco": None,
+                       "total": float(oc.valor_ipi)})
     subtitulo = (f"Fornecedor: {fornecedor.nome} · Emissão: {oc.data_emissao:%d/%m/%Y} · "
                  f"Condição: {cond.descricao if cond else '-'} · Prazo entrega: {cot.prazo_entrega_dias} dias · "
                  f"Requisição nº {req.numero} ({req.titulo})")
@@ -241,3 +266,9 @@ def exportar_ordem(id: int, formato: str = "pdf", ctx: Contexto = Depends(perm(R
         f"Ordem de compra {oc.numero}", subtitulo, colunas, linhas, formato, ctx.usuario.nome,
         totais={"total": float(oc.valor_total)})
     return Response(conteudo, media_type=tipo, headers={"Content-Disposition": f'attachment; filename="{nome}"'})
+
+
+# ---- Ciclo P2P (RFQ, contratos, recebimento, nota, gestão) ---------------------
+from app.modules.compras.router_p2p import router as _p2p  # noqa: E402
+
+router.include_router(_p2p)
