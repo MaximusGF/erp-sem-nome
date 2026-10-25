@@ -53,6 +53,9 @@ import ConciliacaoBancaria from './pages/conciliacao'
 // lane B
 import { Documentos } from './pages/documentos'
 import { LGPD } from './pages/lgpd'
+// lane D
+import * as Log from './pages/logistica'
+import * as Srv from './pages/servicos'
 
 // [rota, nome, recurso]
 type Item = [string, string, string]
@@ -78,6 +81,20 @@ const MENU: [string, Item[]][] = [
   ['Vendas', [['/vendas', 'Pedidos e notas de venda', 'MOV_VENDA'], ['/vendas/tabelas', 'Tabelas de preço', 'COM_TABELAS']]],
   ['Estoque', [['/estoque/saldos', 'Saldos', 'EST_CONSULTAS'], ['/estoque/kardex', 'Kardex', 'EST_CONSULTAS'],
     ['/estoque/movimentos', 'Ajustes e transferências', 'MOV_ESTOQUE'], ['/estoque/locais', 'Locais de estoque', 'EST_LOCAIS']]],
+  // lane D — logística e serviços
+  ['Logística', [['/logistica/painel', 'Painel logístico', 'LOG_INDICADORES'],
+    ['/logistica/fretes', 'Contratação de frete', 'LOG_FRETES'], ['/logistica/ordens', 'Ordens de transporte', 'LOG_TRANSPORTES'],
+    ['/logistica/roteirizacao', 'Roteirização', 'LOG_TRANSPORTES'], ['/logistica/romaneios', 'Romaneio de carga', 'LOG_TRANSPORTES'],
+    ['/logistica/rastreamento', 'Rastreamento de cargas', 'LOG_TRANSPORTES'], ['/logistica/consolidacao', 'Consolidação de cargas', 'LOG_TRANSPORTES'],
+    ['/logistica/containers', 'Containers', 'LOG_CONTAINERS'], ['/logistica/ocorrencias', 'Ocorrências de transporte', 'LOG_ENTREGAS'],
+    ['/logistica/comprovantes', 'Comprovantes de entrega', 'LOG_ENTREGAS'], ['/logistica/custos', 'Fretes e custos', 'LOG_CUSTOS'],
+    ['/logistica/indicadores', 'Indicadores de entrega', 'LOG_INDICADORES']]],
+  ['Serviços', [['/servicos/chamados', 'Chamados (kanban)', 'SRV_CHAMADOS'], ['/servicos/triagem', 'Triagem técnica', 'SRV_CHAMADOS'],
+    ['/servicos/orcamentos', 'Orçamentos de serviço', 'SRV_ORCAMENTOS'], ['/servicos/ordens', 'Ordens de serviço', 'SRV_ORDENS'],
+    ['/servicos/agenda', 'Agenda de técnicos', 'SRV_AGENDA'], ['/servicos/execucao', 'Execução e checklist', 'SRV_ORDENS'],
+    ['/servicos/faturamento', 'Faturamento de serviços', 'SRV_FATURAMENTO'], ['/servicos/garantias', 'Garantias', 'SRV_GARANTIAS'],
+    ['/servicos/sla', 'SLA e escalonamento', 'SRV_SLA'], ['/servicos/catalogo', 'Catálogo de serviços', 'SRV_CATALOGO'],
+    ['/servicos/portal', 'Portal de atendimento', 'SRV_PORTAL']]],
   ['Fiscal', [['/fiscal/painel', 'Painel fiscal', 'FIS_LIVROS'], ['/fiscal/nfe', 'Monitor de NF-e', 'FIS_NFE'],
     ['/fiscal/nfce', 'NFC-e (PDV)', 'FIS_NFCE'], ['/fiscal/nfse', 'NFS-e', 'FIS_NFSE'], ['/fiscal/cte', 'CT-e', 'FIS_CTE'],
     ['/fiscal/mdfe', 'MDF-e', 'FIS_MDFE'], ['/fiscal/complementares', 'NF-e complementar', 'FIS_COMPLEMENTAR'],
@@ -300,6 +317,19 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/documentos', <Documentos />],
   ['/lgpd', <LGPD />], ['/lgpd/consentimentos', <LGPD />],
   ['/lgpd/solicitacoes', <LGPD />], ['/lgpd/incidentes', <LGPD />],
+  // lane D — logística e serviços
+  ['/logistica/painel', <Log.PainelLogistico />], ['/logistica/fretes', <Log.ContratacaoFrete />],
+  ['/logistica/ordens', <Log.OrdensTransporte />], ['/logistica/roteirizacao', <Log.Roteirizacao />],
+  ['/logistica/romaneios', <Log.Romaneios />], ['/logistica/rastreamento', <Log.Rastreamento />],
+  ['/logistica/containers', <Log.Containers />], ['/logistica/consolidacao', <Log.Consolidacao />],
+  ['/logistica/ocorrencias', <Log.Ocorrencias />], ['/logistica/comprovantes', <Log.Comprovantes />],
+  ['/logistica/custos', <Log.CustosFrete />], ['/logistica/indicadores', <Log.IndicadoresEntrega />],
+  ['/servicos/catalogo', <Srv.CatalogoServicos />], ['/servicos/chamados', <Srv.Chamados />],
+  ['/servicos/triagem', <Srv.Triagem />], ['/servicos/orcamentos', <Srv.OrcamentosServico />],
+  ['/servicos/ordens', <Srv.OrdensServico />], ['/servicos/agenda', <Srv.AgendaTecnicos />],
+  ['/servicos/execucao', <Srv.ExecucaoChecklist />], ['/servicos/faturamento', <Srv.FaturamentoServicos />],
+  ['/servicos/garantias', <Srv.Garantias />], ['/servicos/sla', <Srv.SlaEscalonamento />],
+  ['/servicos/portal', <Srv.PortalAtendimento />],
   ['/cubos', <Cubos />], ['/consultas-sql', <ConsultasSQL />],
   ['/portal', <Portal />], ['/portal/carrinho', <PorC.Carrinho />], ['/cadastros/ficha-tecnica', <FichaTecnicaProdutos />], ['/portal/politicas', <Corp.MinhasPoliticas />],
   ['/corporativo/grupos', <Corp.Grupos />], ['/corporativo/unidades', <Corp.Unidades />],
