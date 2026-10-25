@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { api, dataBR, hoje } from '../api'
 import { useAuth } from '../auth'
 import Modal from '../components/Modal'
+import { EvidenciasLgpd } from './lgpd_compliance'
 
 type Entidade = 'tratamentos' | 'consentimentos' | 'solicitacoes' | 'incidentes'
 type Campo = { chave: string; nome: string; tipo?: 'texto' | 'data' | 'numero' | 'longo'; opcoes?: string[]; opcional?: boolean; aba?: number }
@@ -158,7 +159,9 @@ export function LGPD() {
           <tbody>{detalhe.providencias.map((p: any) => <tr key={p.id}><td>{p.sistema}</td><td>{p.acao}</td><td>{p.responsavel_id}</td><td>{p.evidencia ?? '—'}</td>
             <td>{p.concluida ? 'Concluída' : botaoAcao(`providencias/${p.id}/concluir`, 'Concluir', 'alterar')}</td></tr>)}</tbody></table></div>
         {detalhe.resultado && <p>Resposta: {detalhe.resultado}<br />Evidência: {detalhe.evidencia_resposta}</p>}</>}
-      {tipo === 'incidentes' && <p>Contenção: {detalhe.medidas_contencao || 'Pendente'}<br />Avaliação de comunicação: {detalhe.avaliacao_comunicacao || 'Pendente'}<br />Evidência: {detalhe.evidencia || '—'}</p>}
+      {tipo === 'incidentes' && <><p>Contenção: {detalhe.medidas_contencao || 'Pendente'}<br />Avaliação de comunicação: {detalhe.avaliacao_comunicacao || 'Pendente'}<br />Evidência: {detalhe.evidencia || '—'}
+        <br />Prazo de referência para comunicar a ANPD e os titulares, se houver risco relevante: <strong>{dataBR(detalhe.prazo_comunicacao_anpd)}</strong> (3 dias úteis da ciência)</p>
+        <EvidenciasLgpd entidade="incidentes" recurso="LGPD_INCIDENTES" d={detalhe} atualizar={d => { setDetalhe(d); void carregar() }} /></>}
       <h2>Histórico</h2><div className="tabela"><table><thead><tr><th>Quando</th><th>Autor</th><th>Ação</th><th>Estado</th><th>Motivo</th><th>Evidência</th></tr></thead>
         <tbody>{detalhe.historico.map((h: any) => <tr key={h.id}><td>{datas(h.ocorrido_em)}</td><td>{h.usuario_id}</td><td>{h.acao}</td><td>{h.estado_anterior ?? 'Novo'} → {h.estado_posterior}</td><td>{h.motivo}</td><td>{h.evidencia ?? '—'}</td></tr>)}</tbody></table></div>
     </Modal>}

@@ -13,6 +13,7 @@ from sqlalchemy import or_, select, update
 from app.common import RegraNegocio
 from app.modules.core.models import Usuario
 from app.modules.seguranca.models import UsuarioAcesso
+from app.modules.documentos import pesquisa
 from app.modules.documentos.models import Acesso, Documento, Evento, Versao
 
 LIMITE_ARQUIVO = 10 * 1024 * 1024
@@ -84,7 +85,7 @@ def salvar(db, ctx, dados, doc=None):
     return doc
 
 
-def adicionar_versao(db, doc, usuario_id, nome, conteudo, motivo):
+def adicionar_versao(db, doc, usuario_id, nome, conteudo, motivo, categoria="OUTRO"):
     if doc.estado not in ("RASCUNHO", "PUBLICADO"):
         raise RegraNegocio("Uma versão só pode ser enviada em rascunho ou após publicação")
     if not conteudo or len(conteudo) > LIMITE_ARQUIVO:
@@ -106,9 +107,12 @@ def adicionar_versao(db, doc, usuario_id, nome, conteudo, motivo):
     v = Versao(documento_id=doc.id, numero=doc.versao_atual, nome=nome, mime=MIMES[ext],
                tamanho=len(conteudo), sha256=digest, conteudo=conteudo,
                motivo=motivo.strip(), editor_id=usuario_id, criado_em=agora())
+    if categoria not in pesquisa.CATEGORIAS_MOTIVO:
+        raise RegraNegocio("Categoria do motivo inválida")
     db.add(v)
-    evento(db, doc, usuario_id, "VERSAO_ENVIADA", motivo.strip())
+    evento(db, doc, usuario_id, "VERSAO_ENVIADA", f"[{categoria}] {motivo.strip()}")
     db.flush()
+    pesquisa.indexar(db, doc, v, conteudo, categoria)
     return v
 
 
@@ -165,8 +169,7 @@ def transicao(db, doc, usuario_id, acao, motivo):
             raise RegraNegocio("Descarte exige aprovação de outra pessoa")
         # Não copiar bytes descartados para o log genérico de antes/depois.
         # O evento documental conserva ator, versão, motivo e os hashes originais.
-        db.execute(update(Versao).where(Versao.documento_id == doc.id).values(conteudo=None))
-        doc.estado = "DESCARTADO"
+        eliminar_conteudo(db, doc)
     elif acao == "cancelar-descarte":
         if doc.estado != "EM_DESCARTE":
             raise RegraNegocio("Não há descarte solicitado")
@@ -174,6 +177,13 @@ def transicao(db, doc, usuario_id, acao, motivo):
     else:
         raise RegraNegocio("Ação documental desconhecida")
     evento(db, doc, usuario_id, acao.upper().replace("-", "_"), motivo)
+
+
+def eliminar_conteudo(db, doc):
+    """Apaga bytes e texto indexado de todas as versões; hashes, eventos e metadados permanecem."""
+    db.execute(update(Versao).where(Versao.documento_id == doc.id).values(conteudo=None))
+    pesquisa.apagar_textos(db, doc.id)
+    doc.estado = "DESCARTADO"
 
 
 def validar_descarte(doc):

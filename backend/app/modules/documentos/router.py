@@ -1,13 +1,14 @@
 from typing import Literal
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.modules.core.models import Usuario
-from app.modules.documentos import service
+from app.database import SessionLocal
+from app.modules.documentos import pesquisa, service
 from app.modules.documentos.models import Acesso, Documento, Evento, Versao
 from app.modules.documentos.schemas import AcessoIn, DocumentoIn, MotivoIn, RetencaoIn
 from app.modules.seguranca.models import UsuarioAcesso
@@ -27,6 +28,23 @@ def _out(d):
 def _versao(v):
     return {k: getattr(v, k) for k in ("id", "numero", "nome", "mime", "tamanho", "sha256", "motivo",
                                       "editor_id", "criado_em", "aprovado_por", "aprovado_em")}
+
+
+def _ip(request: Request) -> str | None:
+    return request.client.host if request.client else None
+
+
+def _obter_registrando(db, id, ctx, request, operacao, versao=None, download=False):
+    """Obtém o documento; tentativa negada (fora do escopo ou sem papel) fica na trilha, em transação própria."""
+    try:
+        return service.obter(db, id, ctx)
+    except HTTPException as exc:
+        with SessionLocal() as outra:
+            pesquisa.registrar(outra, coligada_id=ctx.coligada.id, usuario_id=ctx.usuario.id, recurso="DOCUMENTO",
+                               operacao=operacao, documento_id=id, referencia=f"Documento {id}", versao=versao,
+                               download=download, resultado="NEGADO", motivo=str(exc.detail), ip=_ip(request))
+            outra.commit()
+        raise
 
 
 def _detalhe(db, d, ctx):
@@ -68,9 +86,12 @@ def criar(dados: DocumentoIn, ctx: Contexto = Depends(perm(DOC, "incluir")), db:
 
 
 @router.get("/{id}")
-def obter(id: int, ctx: Contexto = Depends(perm(DOC, "consultar")), db: Session = Depends(get_db)):
-    doc = service.obter(db, id, ctx)
+def obter(id: int, request: Request, ctx: Contexto = Depends(perm(DOC, "consultar")), db: Session = Depends(get_db)):
+    doc = _obter_registrando(db, id, ctx, request, "CONSULTA")
     service.evento(db, doc, ctx.usuario.id, "CONSULTADO")
+    pesquisa.registrar(db, coligada_id=ctx.coligada.id, usuario_id=ctx.usuario.id, recurso="DOCUMENTO",
+                       operacao="CONSULTA", documento_id=doc.id, referencia=doc.titulo, versao=doc.versao_atual,
+                       ip=_ip(request))
     db.commit()
     return _detalhe(db, doc, ctx)
 
@@ -85,12 +106,12 @@ def editar(id: int, dados: DocumentoIn, ctx: Contexto = Depends(perm(DOC, "alter
 
 
 @router.post("/{id}/versoes", status_code=201)
-async def enviar_versao(id: int, arquivo: UploadFile = File(...), motivo: str = Form(...),
+async def enviar_versao(id: int, arquivo: UploadFile = File(...), motivo: str = Form(...), categoria: str = Form("OUTRO"),
                        ctx: Contexto = Depends(perm(DOC, "alterar")), db: Session = Depends(get_db)):
     doc = service.obter(db, id, ctx, "editar", bloquear=True)
     try:
         conteudo = await arquivo.read(service.LIMITE_ARQUIVO + 1)
-        service.adicionar_versao(db, doc, ctx.usuario.id, arquivo.filename, conteudo, motivo)
+        service.adicionar_versao(db, doc, ctx.usuario.id, arquivo.filename, conteudo, motivo, categoria)
     finally:
         await arquivo.close()
     db.commit()
@@ -98,11 +119,15 @@ async def enviar_versao(id: int, arquivo: UploadFile = File(...), motivo: str = 
 
 
 @router.get("/{id}/versoes/{numero}/arquivo")
-def baixar(id: int, numero: int, ctx: Contexto = Depends(perm(DOC, "baixar")), db: Session = Depends(get_db)):
-    doc = service.obter(db, id, ctx)
+def baixar(id: int, numero: int, request: Request, ctx: Contexto = Depends(perm(DOC, "baixar")),
+           db: Session = Depends(get_db)):
+    doc = _obter_registrando(db, id, ctx, request, "DOWNLOAD", numero, True)
     v = service.versao(db, doc, numero)
     conteudo = service.conteudo_integro(v)
     service.evento(db, doc, ctx.usuario.id, "DOWNLOAD", f"Versão {numero}; SHA-256 {v.sha256}")
+    pesquisa.registrar(db, coligada_id=ctx.coligada.id, usuario_id=ctx.usuario.id, recurso="DOCUMENTO",
+                       operacao="DOWNLOAD", documento_id=doc.id, referencia=doc.titulo, versao=numero,
+                       download=True, ip=_ip(request))
     db.commit()
     return Response(conteudo, media_type="application/octet-stream", headers={
         "Content-Disposition": f'attachment; filename="{quote(v.nome, safe="")}"',

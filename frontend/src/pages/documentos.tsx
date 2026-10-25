@@ -22,6 +22,8 @@ export function Documentos() {
   const [usuarios, setUsuarios] = useState<any[]>([])
   const [acesso, setAcesso] = useState({ usuario_id: '', papel: 'REVISOR' })
   const [retencao, setRetencao] = useState<any>({})
+  const [categoria, setCategoria] = useState('OUTRO')
+  const [lote, setLote] = useState<any>(null)
   const carregar = async () => setLista(await api(`/documentos?q=${encodeURIComponent(q)}&estado=${estado}`))
   useEffect(() => { carregar().catch(e => setErro(e.message)) }, [estado])
   useEffect(() => {
@@ -58,7 +60,30 @@ export function Documentos() {
   return <>
     <div className="topo"><h1>Biblioteca documental</h1>{pode('DOC_DOCUMENTOS', 'incluir') && <button className="primario" onClick={() => {
       setDoc(null); setForm(novo()); setAba('Identificação'); setErro(''); setMotivo(''); setArquivo(null)
-    }}>Novo documento</button>}</div>
+    }}>Novo documento</button>}{pode('DOC_DOCUMENTOS', 'incluir') && <button onClick={() => setLote({ tipo: 'Anexo', area: '', tags: '', classificacao: 'RESTRITO', reter_ate: hoje(365 * 5), base_retencao: '', arquivo: null, resultado: null })}>Carga em lote (ZIP)</button>}</div>
+    {lote && <Modal titulo="Carga de anexos em lote" onFechar={() => { setLote(null); setErro('') }}>
+      {erro && <div className="erro" role="alert">{erro}</div>}
+      <form className="form" onSubmit={e => {
+        e.preventDefault(); executar(async () => {
+          if (!lote.arquivo) throw new Error('Selecione o arquivo ZIP.')
+          const envio = new FormData()
+          for (const k of ['tipo', 'area', 'tags', 'classificacao', 'reter_ate', 'base_retencao']) envio.append(k, lote[k])
+          envio.append('arquivo', lote.arquivo)
+          setLote({ ...lote, resultado: await api('/documentos/lote', { form: envio }) })
+        })
+      }}>
+        <label className="span4">Arquivo ZIP (até 50 arquivos e 50 MB)<input type="file" accept=".zip" required onChange={e => setLote({ ...lote, arquivo: e.target.files?.[0] ?? null })} /></label>
+        <label className="span2">Tipo documental<input required value={lote.tipo} onChange={e => setLote({ ...lote, tipo: e.target.value })} /></label>
+        <label className="span2">Área<input value={lote.area} onChange={e => setLote({ ...lote, area: e.target.value })} /></label>
+        <label className="span2">Tags<input value={lote.tags} onChange={e => setLote({ ...lote, tags: e.target.value })} /></label>
+        <label className="span2">Classificação<select value={lote.classificacao} onChange={e => setLote({ ...lote, classificacao: e.target.value })}><option>RESTRITO</option><option>INTERNO</option></select></label>
+        <label className="span2">Guardar até<input type="date" required value={lote.reter_ate} onChange={e => setLote({ ...lote, reter_ate: e.target.value })} /></label>
+        <label className="span4">Fundamento da retenção<input required minLength={5} value={lote.base_retencao} onChange={e => setLote({ ...lote, base_retencao: e.target.value })} /></label>
+        <div className="span4 botoes"><button className="primario" disabled={ocupado}>Importar</button></div>
+      </form>
+      {lote.resultado && <><p>{lote.resultado.criados.length} documento(s) criado(s) em rascunho.</p>
+        {lote.resultado.recusados.map((r: any) => <p key={r.nome} className="aviso">{r.nome}: {r.motivo}</p>)}</>}
+    </Modal>}
     {erro && !form && <div className="erro" role="alert">{erro}</div>}
     <form className="filtros" onSubmit={e => { e.preventDefault(); executar(carregar) }}>
       <label>Pesquisar por título, tipo ou tag<input value={q} onChange={e => setQ(e.target.value)} /></label>
@@ -89,12 +114,13 @@ export function Documentos() {
           e.preventDefault(); executar(async () => {
             if (!arquivo) throw new Error('Selecione o arquivo.')
             if (arquivo.size > 10 * 1024 * 1024) throw new Error('Arquivo maior que 10 MB.')
-            const envio = new FormData(); envio.append('arquivo', arquivo); envio.append('motivo', motivo)
+            const envio = new FormData(); envio.append('arquivo', arquivo); envio.append('motivo', motivo); envio.append('categoria', categoria)
             selecionar(await api(`/documentos/${doc.id}/versoes`, { form: envio })); setArquivo(null); setMotivo('')
           })
         }}>
           <label className="span4">Arquivo da nova versão (até 10 MB)<input type="file" required accept=".pdf,.txt,.csv,.xml,.png,.jpg,.jpeg,.docx,.xlsx" onChange={e => setArquivo(e.target.files?.[0] ?? null)} /></label>
-          <label className="span4">Motivo da versão<input required minLength={5} maxLength={255} value={motivo} onChange={e => setMotivo(e.target.value)} /></label>
+          <label>Categoria<select value={categoria} onChange={e => setCategoria(e.target.value)}>{['OUTRO', 'CORRECAO', 'ATUALIZACAO_LEGAL', 'REVISAO_PERIODICA', 'MELHORIA'].map(c => <option key={c}>{c}</option>)}</select></label>
+          <label className="span3">Motivo da versão<input required minLength={5} maxLength={255} value={motivo} onChange={e => setMotivo(e.target.value)} /></label>
           <button className="primario" disabled={ocupado}>Enviar nova versão</button>
         </form>}
         <div className="tabela"><table><thead><tr><th>Versão / arquivo</th><th>Integridade</th><th>Revisão</th><th>Ações</th></tr></thead><tbody>{doc.versoes.map((v: any) => <tr key={v.id}>
