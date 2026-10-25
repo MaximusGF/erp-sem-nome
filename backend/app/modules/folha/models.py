@@ -13,6 +13,9 @@ class Departamento(Timestamped, Base):
     codigo: Mapped[str] = mapped_column(String(10), unique=True)
     descricao: Mapped[str] = mapped_column(String(80))
     centro_custo_id: Mapped[int | None] = mapped_column(ForeignKey("centros_custo.id"))
+    # lane B — organograma de departamentos
+    pai_id: Mapped[int | None] = mapped_column(ForeignKey("departamentos.id"))
+    responsavel_id: Mapped[int | None] = mapped_column(ForeignKey("funcionarios.id", use_alter=True))
 
 
 class Cargo(Timestamped, Base):
@@ -22,6 +25,11 @@ class Cargo(Timestamped, Base):
     descricao: Mapped[str] = mapped_column(String(80))
     cbo: Mapped[str] = mapped_column(String(6))
     piso_salarial: Mapped[Decimal] = mapped_column(Numeric(15, 2), default=0)
+    # lane B — cargos e remuneração
+    nivel_hierarquico: Mapped[str | None] = mapped_column(String(15))  # OPERACIONAL | TECNICO | GERENCIAL...
+    salario_referencia: Mapped[Decimal | None] = mapped_column(Numeric(15, 2))
+    unidade_negocio: Mapped[str | None] = mapped_column(String(80))
+    competencias_exigidas: Mapped[str | None] = mapped_column(Text)
 
 
 class Funcionario(Timestamped, Base):
@@ -54,9 +62,15 @@ class Funcionario(Timestamped, Base):
     saldo_fgts_anterior: Mapped[Decimal] = mapped_column(Numeric(15, 2), default=0)
     situacao: Mapped[str] = mapped_column(String(8), default="ATIVO")  # ATIVO | DEMITIDO
     data_demissao: Mapped[date | None]
+    # lane B — remuneração, sindicato e favorecido do líquido no contas a pagar
+    nivel_salarial: Mapped[str | None] = mapped_column(String(10))
+    sindicato_id: Mapped[int | None] = mapped_column(ForeignKey("rh_sindicatos.id"))
+    parceiro_id: Mapped[int | None] = mapped_column(ForeignKey("parceiros.id"))
+    email: Mapped[str | None] = mapped_column(String(160))
+    telefone: Mapped[str | None] = mapped_column(String(30))
 
     cargo: Mapped[Cargo] = relationship(lazy="joined")
-    departamento: Mapped[Departamento] = relationship(lazy="joined")
+    departamento: Mapped[Departamento] = relationship(lazy="joined", foreign_keys=[departamento_id])
 
     @property
     def salario_mensal(self) -> Decimal:
@@ -94,6 +108,9 @@ class LancamentoFolha(Timestamped, Base):
     evento_id: Mapped[int] = mapped_column(ForeignKey("eventos_folha.id"))
     referencia: Mapped[Decimal] = mapped_column(Numeric(15, 4), default=0)
     valor: Mapped[Decimal] = mapped_column(Numeric(15, 2), default=0)
+    # lane B — lançamentos gerados pela apuração de ponto (MANUAL | PONTO)
+    origem: Mapped[str] = mapped_column(String(8), default="MANUAL")
+    apuracao_id: Mapped[int | None] = mapped_column(ForeignKey("rh_apuracoes_ponto.id", ondelete="SET NULL"))
 
     evento: Mapped[EventoFolha] = relationship(lazy="joined")
 
@@ -173,6 +190,7 @@ class Ferias(Timestamped, Base):
     data_pagamento: Mapped[date]
     em_dobro: Mapped[bool] = mapped_column(default=False)
     status: Mapped[str] = mapped_column(String(9), default="CALCULADA")  # CALCULADA | CANCELADA
+    adiantamento_13: Mapped[bool] = mapped_column(default=False)  # 1ª parcela do 13º paga com as férias
 
 
 class Rescisao(Timestamped, Base):
@@ -279,3 +297,7 @@ class EventoControleFolha(Timestamped, Base):
     usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
     acao: Mapped[str] = mapped_column(String(20))
     motivo: Mapped[str] = mapped_column(Text)
+
+
+# tabelas do ciclo de pessoas referenciadas acima (sindicato) precisam estar no metadata
+from app.modules.folha import rh_models  # noqa: E402,F401

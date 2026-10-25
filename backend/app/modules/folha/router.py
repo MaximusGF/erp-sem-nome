@@ -12,7 +12,7 @@ from app.crud import crud_router
 from app.database import get_db
 from app.modules.core.models import Filial
 from app.modules.seguranca.service import Contexto, get_ctx, get_filial, perm, perm_rotas
-from app.modules.folha import service, governanca
+from app.modules.folha import dp, esocial, pessoas, service, governanca
 from app.modules.folha.models import (
     Cargo, Departamento, EventoFolha, FaixaINSS, FaixaIRRF, Feriado, Ferias, Folha, Funcionario, Holerite,
     LancamentoFolha, ParametroFolha, Rescisao,
@@ -34,6 +34,8 @@ class DepartamentoIn(BaseModel):
     codigo: str = Field(min_length=1, max_length=10)
     descricao: str = Field(min_length=1, max_length=80)
     centro_custo_id: int | None = None
+    pai_id: int | None = None
+    responsavel_id: int | None = None
 
 
 class DepartamentoOut(DepartamentoIn, OrmModel):
@@ -92,6 +94,12 @@ class FuncionarioIn(BaseModel):
     agencia: str | None = None
     conta: str | None = None
     saldo_fgts_anterior: Money = Field(default=Decimal(0), ge=0)
+    # lane B — remuneração, sindicato, favorecido do líquido e contato
+    nivel_salarial: str | None = Field(default=None, max_length=10)
+    sindicato_id: int | None = None
+    parceiro_id: int | None = None
+    email: str | None = Field(default=None, max_length=160)
+    telefone: str | None = Field(default=None, max_length=30)
 
     @model_validator(mode="after")
     def _validar(self):
@@ -178,7 +186,7 @@ class TabelasIn(BaseModel):
 class FolhaIn(BaseModel):
     ano: int = Field(ge=2000, le=2100)
     mes: int = Field(ge=1, le=12)
-    tipo: Literal["MENSAL", "ADIANTAMENTO", "DECIMO_1", "DECIMO_2"]
+    tipo: Literal["MENSAL", "ADIANTAMENTO", "DECIMO_1", "DECIMO_2", "DECIMO_COMPL"]
     data_pagamento: date | None = None
 
 
@@ -226,6 +234,7 @@ class FeriasIn(BaseModel):
     abono_dias: int = Field(default=0, ge=0, le=10)
     faltas_periodo: int = Field(default=0, ge=0)
     data_pagamento: date | None = None
+    adiantar_13: bool = False  # 1ª parcela do 13º paga com as férias
 
 
 class FeriasOut(OrmModel):
@@ -239,6 +248,7 @@ class FeriasOut(OrmModel):
     data_pagamento: date
     em_dobro: bool
     status: str
+    adiantamento_13: bool = False
 
 
 class RescisaoIn(BaseModel):
@@ -278,7 +288,8 @@ class FeriadoOut(FeriadoIn, OrmModel):
 # ---- Cadastros --------------------------------------------------------------
 
 router.include_router(crud_router(model=Departamento, schema_in=DepartamentoIn, schema_out=DepartamentoOut,
-                                  prefix="/departamentos", tag="RH / Folha", recurso="RH_CADASTROS", busca=("codigo", "descricao")))
+                                  prefix="/departamentos", tag="RH / Folha", recurso="RH_CADASTROS", busca=("codigo", "descricao"),
+                                  validar=pessoas.validar_departamento))
 router.include_router(crud_router(model=Cargo, schema_in=CargoIn, schema_out=CargoOut, prefix="/cargos",
                                   tag="RH / Folha", recurso="RH_CADASTROS", busca=("codigo", "descricao", "cbo")))
 router.include_router(crud_router(model=Feriado, schema_in=FeriadoIn, schema_out=FeriadoOut, prefix="/feriados",
@@ -318,6 +329,16 @@ def _funcionario(db: Session, id: int, filial: Filial) -> Funcionario:
     return f
 
 
+def _validar_remuneracao(db: Session, f: Funcionario) -> None:
+    pessoas.validar_faixa(db, f.cargo, f.nivel_salarial, f.salario_mensal, max(f.data_admissao, date.today()))
+    pessoas.validar_sindicato(db, f.sindicato_id, f.salario_mensal, f.horas_mensais)
+    if f.parceiro_id:
+        from app.modules.cadastros.models import Parceiro
+        p = db.get(Parceiro, f.parceiro_id)
+        if p is None or p.cpf_cnpj != f.cpf or not p.eh_fornecedor:
+            raise RegraNegocio("Favorecido do líquido deve ser o cadastro de fornecedor com o CPF do funcionário")
+
+
 @router.get("/funcionarios", response_model=list[FuncionarioOut])
 def listar_funcionarios(situacao: str | None = None, q: str | None = None, filial: Filial = Depends(get_filial),
                         db: Session = Depends(get_db)):
@@ -336,7 +357,10 @@ def criar_funcionario(dados: FuncionarioIn, filial: Filial = Depends(get_filial)
     if f.cargo is None or db.get(Departamento, dados.departamento_id) is None:
         raise RegraNegocio("Cargo ou departamento inválido")
     service.validar_funcionario(db, f)
+    _validar_remuneracao(db, f)
     db.add(f)
+    db.flush()
+    esocial.admissao(db, f, "CADASTRO", f.id)
     db.commit()
     return f
 
@@ -357,6 +381,7 @@ def atualizar_funcionario(id: int, dados: FuncionarioIn, filial: Filial = Depend
             setattr(f, campo, valor)
         f.cargo = db.get(Cargo, dados.cargo_id)
         service.validar_funcionario(db, f)
+        _validar_remuneracao(db, f)
     db.commit()
     return f
 
@@ -485,6 +510,12 @@ def fechar(id: int, filial: Filial = Depends(get_filial), ctx: Contexto = Depend
     folha = service.fechar_folha(db, _folha(db, id, filial))
     db.add(EventoControleFolha(folha_id=folha.id, usuario_id=ctx.usuario.id,
                               acao="FECHAMENTO", motivo="Conferência e fechamento da folha"))
+    # folha fechada → títulos a pagar (líquido e guias) e eventos periódicos do eSocial
+    dp.gerar_titulos_folha(db, folha)
+    if folha.tipo in ("MENSAL", "DECIMO_2", "DECIMO_COMPL"):
+        for h in db.scalars(select(Holerite).where(Holerite.folha_id == folha.id)):
+            esocial.remuneracao(db, folha, h, db.get(Funcionario, h.funcionario_id))
+        esocial.fechamento(db, folha)
     db.commit()
     return folha
 
@@ -503,7 +534,17 @@ class MotivoIn(BaseModel):
 @router.post("/folhas/{id}/reabrir", response_model=FolhaOut)
 def reabrir(id: int, dados: MotivoIn, filial: Filial = Depends(get_filial),
             ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
-    folha = service.reabrir_folha(db, _folha(db, id, filial))
+    folha = _folha(db, id, filial)
+    dp.cancelar_titulos_folha(db, folha)  # título já pago impede a reabertura
+    from app.modules.folha.rh_models import EventoESocial
+    fechado = db.scalar(select(EventoESocial).where(EventoESocial.origem == "FOLHA", EventoESocial.origem_id == folha.id,
+                                                    EventoESocial.tipo == "S-1299")
+                        .order_by(EventoESocial.id.desc()).limit(1))
+    if fechado is not None and fechado.status in ("ENVIADO", "PROCESSADO"):
+        esocial.fechamento(db, folha, reabertura=True)
+    else:
+        esocial.cancelar_pendentes_da_origem(db, "FOLHA", folha.id)
+    folha = service.reabrir_folha(db, folha)
     db.add(EventoControleFolha(folha_id=folha.id, usuario_id=ctx.usuario.id,
                               acao="REABERTURA", motivo=dados.motivo))
     db.commit()
@@ -527,7 +568,7 @@ def listar_ferias(filial: Filial = Depends(get_filial), db: Session = Depends(ge
 def calcular_ferias(dados: FeriasIn, filial: Filial = Depends(get_filial), db: Session = Depends(get_db)):
     f = _funcionario(db, dados.funcionario_id, filial)
     ferias = service.calcular_ferias(db, f, dados.inicio_gozo, dados.dias, dados.abono_dias, dados.faltas_periodo,
-                                     dados.data_pagamento)
+                                     dados.data_pagamento, dados.adiantar_13)
     db.commit()
     return ferias
 
@@ -566,6 +607,7 @@ def calcular_rescisao(dados: RescisaoIn, filial: Filial = Depends(get_filial),
                                      dados.data_pagamento or dados.data_desligamento, dados.saldo_fgts,
                                      dados.faltas_periodo)
     governanca.revogar_identidade(db, f.id, ctx.usuario.id, f"Desligamento em {dados.data_desligamento}")
+    esocial.desligamento(db, f, resc)
     db.commit()
     return resc
 
@@ -585,6 +627,11 @@ def estornar_rescisao(id: int, filial: Filial = Depends(get_filial), db: Session
                                                             Funcionario.filial_id == filial.id))
     if resc is None:
         raise HTTPException(404, "Rescisão não encontrada")
+    from app.modules.folha.rh_models import EventoESocial
+    if db.scalar(select(EventoESocial.id).where(EventoESocial.origem == "RESCISAO", EventoESocial.origem_id == resc.id,
+                                                EventoESocial.status.in_(("ENVIADO", "PROCESSADO")))):
+        raise RegraNegocio("Desligamento já enviado ao eSocial: registre a exclusão (S-3000) antes de estornar")
+    esocial.cancelar_pendentes_da_origem(db, "RESCISAO", resc.id)
     service.estornar_rescisao(db, resc)
     db.commit()
 

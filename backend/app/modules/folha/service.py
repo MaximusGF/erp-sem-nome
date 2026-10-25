@@ -16,7 +16,7 @@ from app.modules.folha.models import (
 )
 
 P, D, I = "PROVENTO", "DESCONTO", "INFORMATIVO"
-TIPOS_FOLHA = ("MENSAL", "ADIANTAMENTO", "DECIMO_1", "DECIMO_2")
+TIPOS_FOLHA = ("MENSAL", "ADIANTAMENTO", "DECIMO_1", "DECIMO_2", "DECIMO_COMPL")
 CODIGOS_FIXOS = {"001", "005", "006", "007", "060", "061", "062", "063"}
 
 
@@ -157,9 +157,18 @@ def _mensal(db: Session, folha: Folha, f: Funcionario, t: Tabelas) -> Holerite:
     dias = calc.dias_comerciais_trabalhados(f.data_admissao, ano, mes)
     ferias = _ferias_no_mes(db, f, ano, mes)
     dias_ferias = sum(calc.dias_ferias_no_mes(fe.inicio_gozo, fe.dias, ano, mes) for fe in ferias)
-    dias_trab = max(0, dias - dias_ferias)
+    from app.modules.folha import dp
+    afast = dp.dias_afastamento_no_mes(db, f, ano, mes)
+    dias_trab = max(0, dias - dias_ferias - afast["NAO_PAGOS"] - afast["MATERNIDADE"])
     sal = f.salario_mensal
     rec.add("001", "Salário", P, dias_trab, sal / 30 * dias_trab, True, True, True)
+    if afast["MATERNIDADE"]:  # pago pela empresa e compensado na guia do INSS (Lei 8.213 art. 72 §1º)
+        rec.add("015", "Salário-maternidade", P, afast["MATERNIDADE"], sal / 30 * afast["MATERNIDADE"],
+                True, True, True)
+    if afast["FGTS_DEVIDO"]:  # acidente de trabalho e serviço militar: FGTS continua devido (Lei 8.036 art. 15 §5º)
+        base = q(sal / 30 * afast["FGTS_DEVIDO"])
+        rec.add("016", "Base FGTS no afastamento (informativo)", I, afast["FGTS_DEVIDO"], base)
+        rec.base_fgts += base
     if f.insalubridade_grau:
         rec.add("006", f"Insalubridade {f.insalubridade_grau}%", P, f.insalubridade_grau,
                 t.par.salario_minimo * f.insalubridade_grau / 100 * dias_trab / 30, True, True, True)
@@ -190,8 +199,17 @@ def _mensal(db: Session, folha: Folha, f: Funcionario, t: Tabelas) -> Holerite:
     rec.add("062", "INSS", D, 0, inss)
     ir = t.irrf_de(max(rec.base_irrf, ZERO), inss, f.dependentes_irrf)
     rec.add("063", "IRRF" + (" (desc. simplificado)" if ir.simplificado else ""), D, 0, ir.irrf)
-    if f.vale_transporte > 0:
-        rec.add("061", "Vale-transporte (6%)", D, 6, min(q(sal * dias_trab / 30 * Decimal("0.06")), f.vale_transporte))
+    beneficios = dp.beneficios_na_competencia(db, f, ano, mes)
+    vt = next((b for b in beneficios if b.tipo == "VALE_TRANSPORTE"), None)
+    custo_vt = vt.valor_empresa if vt else f.vale_transporte
+    if custo_vt > 0:
+        rec.add("061", "Vale-transporte (6%)", D, 6, min(q(sal * dias_trab / 30 * Decimal("0.06")), custo_vt))
+    for b in beneficios:
+        if b.tipo == "AUXILIO_CRECHE" and b.valor_empresa:  # reembolso-creche: indenizatório, sem incidências
+            rec.add("071", "Reembolso-creche", P, 0, b.valor_empresa)
+        elif b.tipo in dp.CODIGO_DESCONTO and dp.valor_desconto(b):
+            codigo, descricao = dp.CODIGO_DESCONTO[b.tipo]
+            rec.add(codigo, f"{descricao} — {b.plano}"[:80], D, 0, dp.valor_desconto(b))
     adiant = db.scalar(select(Holerite.liquido).where(Holerite.funcionario_id == f.id, Holerite.tipo == "ADIANTAMENTO",
                                                       Holerite.ano == ano, Holerite.mes == mes))
     if adiant:
@@ -212,10 +230,18 @@ def _adiantamento(folha: Folha, f: Funcionario) -> Holerite | None:
     return rec.holerite(f, "ADIANTAMENTO", folha.ano, folha.mes, folha_id=folha.id)
 
 
-def _decimo_1(folha: Folha, f: Funcionario, t: Tabelas) -> Holerite | None:
+def primeira_parcela_paga(db: Session, funcionario_id: int, ano: int, exceto_folha: int | None = None) -> Decimal:
+    """1ª parcela do 13º já paga no ano: na folha DECIMO_1 ou adiantada com as férias (item 080)."""
+    valores = db.scalars(select(HoleriteItem.valor).join(Holerite).where(
+        Holerite.funcionario_id == funcionario_id, Holerite.ano == ano, HoleriteItem.codigo == "080",
+        Holerite.tipo.in_(("DECIMO_1", "FERIAS")), Holerite.folha_id.is_distinct_from(exceto_folha)))
+    return q(sum(valores, ZERO))
+
+
+def _decimo_1(db: Session, folha: Folha, f: Funcionario, t: Tabelas) -> Holerite | None:
     avos = calc.avos_13(f.data_admissao, folha.ano, date(folha.ano, 12, 31))
-    if not avos:
-        return None
+    if not avos or primeira_parcela_paga(db, f.id, folha.ano, folha.id):
+        return None  # já adiantada com as férias (Lei 4.749/65 art. 2º §2º)
     rec = Recibo()
     rec.add("080", "13º salário - 1ª parcela", P, avos, f.salario_mensal * avos / 12 / 2, fgts=True)
     h = rec.holerite(f, "DECIMO_1", folha.ano, folha.mes, folha_id=folha.id)
@@ -229,8 +255,7 @@ def _decimo_2(db: Session, folha: Folha, f: Funcionario, t: Tabelas) -> Holerite
         return None
     media = _media_variaveis(db, f, folha.ano, 11, 11)
     integral = q((f.salario_mensal + media) * avos / 12)
-    primeira = db.scalar(select(Holerite.liquido).where(Holerite.funcionario_id == f.id,
-                                                        Holerite.tipo == "DECIMO_1", Holerite.ano == folha.ano)) or ZERO
+    primeira = primeira_parcela_paga(db, f.id, folha.ano)
     rec = Recibo()
     rec.add("081", "13º salário", P, avos, integral, True, True, True)
     rec.add("082", "Desconto 1ª parcela 13º", D, 0, primeira, fgts=True)
@@ -240,6 +265,36 @@ def _decimo_2(db: Session, folha: Folha, f: Funcionario, t: Tabelas) -> Holerite
     rec.add("084", "IRRF sobre 13º", D, 0, ir.irrf)
     h = rec.holerite(f, "DECIMO_2", folha.ano, folha.mes, folha_id=folha.id)
     h.base_inss, h.base_irrf, h.inss, h.irrf = integral, integral, inss, ir.irrf
+    h.fgts = q(h.base_fgts * t.fgts_aliquota(f) / 100)
+    return h
+
+
+def _decimo_complementar(db: Session, folha: Folha, f: Funcionario, t: Tabelas) -> Holerite | None:
+    """Revisão do 13º do ano anterior com as variáveis de dezembro (Decreto 57.155/65 art. 2º parágrafo único):
+    a diferença entre o integral recalculado (média de 12 meses) e o pago na 2ª parcela, com INSS e IRRF sobre o
+    total, abatido o já retido."""
+    ano_ref = folha.ano - 1
+    pago = db.scalar(select(Holerite).where(Holerite.funcionario_id == f.id, Holerite.tipo == "DECIMO_2",
+                                            Holerite.ano == ano_ref))
+    if pago is None:
+        return None
+    itens = {i.codigo: i.valor for i in pago.itens}
+    avos = calc.avos_13(f.data_admissao, ano_ref, date(ano_ref, 12, 31))
+    media = _media_variaveis(db, f, ano_ref, 12, 12)
+    integral = q((f.salario_mensal + media) * avos / 12)
+    diferenca = q(integral - itens.get("081", ZERO))
+    if diferenca <= 0:
+        return None
+    rec = Recibo()
+    rec.add("085", f"Complemento 13º salário {ano_ref}", P, avos, diferenca, True, True, True)
+    inss_total = t.inss_de(integral)
+    inss = max(ZERO, inss_total - itens.get("083", ZERO))
+    rec.add("086", "INSS sobre complemento do 13º", D, 0, inss)
+    ir = t.irrf_de(integral, inss_total, f.dependentes_irrf, simplificado=False)
+    irrf = max(ZERO, ir.irrf - itens.get("084", ZERO))
+    rec.add("087", "IRRF sobre complemento do 13º", D, 0, irrf)
+    h = rec.holerite(f, "DECIMO_COMPL", folha.ano, folha.mes, folha_id=folha.id)
+    h.base_inss, h.base_irrf, h.inss, h.irrf = diferenca, diferenca, inss, irrf
     h.fgts = q(h.base_fgts * t.fgts_aliquota(f) / 100)
     return h
 
@@ -263,13 +318,27 @@ def calcular_folha(db: Session, filial: Filial, ano: int, mes: int, tipo: str, d
     if tipo == "DECIMO_2" and db.scalar(select(func.count()).select_from(Folha).where(
             Folha.filial_id == filial.id, Folha.ano == ano, Folha.tipo == "DECIMO_1", Folha.status != "FECHADA")):
         raise RegraNegocio("Feche antes a folha da 1ª parcela do 13º")
+    if tipo == "DECIMO_COMPL":
+        if mes != 1:
+            raise RegraNegocio("O complemento do 13º é calculado na competência janeiro do ano seguinte")
+        if not db.scalar(select(func.count()).select_from(Folha).where(
+                Folha.filial_id == filial.id, Folha.ano == ano - 1, Folha.tipo == "DECIMO_2",
+                Folha.status == "FECHADA")):
+            raise RegraNegocio(f"Feche antes a 2ª parcela do 13º de {ano - 1}")
+        if not db.scalar(select(func.count()).select_from(Folha).where(
+                Folha.filial_id == filial.id, Folha.ano == ano - 1, Folha.mes == 12, Folha.tipo == "MENSAL",
+                Folha.status == "FECHADA")):
+            raise RegraNegocio(f"Feche antes a folha mensal de 12/{ano - 1} (base das variáveis de dezembro)")
     padrao = {"MENSAL": ultimo_dia_mes(ano, mes) + timedelta(days=5), "ADIANTAMENTO": date(ano, mes, 20),
-              "DECIMO_1": date(ano, 11, 30), "DECIMO_2": date(ano, 12, 20)}[tipo]
+              "DECIMO_1": date(ano, 11, 30), "DECIMO_2": date(ano, 12, 20),
+              "DECIMO_COMPL": date(ano, 1, 10)}[tipo]
     data_pagamento = data_pagamento or padrao
     if tipo == "DECIMO_1" and data_pagamento > date(ano, 11, 30):
         raise RegraNegocio("1ª parcela do 13º deve ser paga até 30 de novembro")
     if tipo == "DECIMO_2" and data_pagamento > date(ano, 12, 20):
         raise RegraNegocio("2ª parcela do 13º deve ser paga até 20 de dezembro")
+    if tipo == "DECIMO_COMPL" and data_pagamento > date(ano, 1, 10):
+        raise RegraNegocio("Diferenças do 13º devem ser pagas até 10 de janeiro (Decreto 57.155/65)")
     if folha is None:
         folha = Folha(filial_id=filial.id, ano=ano, mes=mes, tipo=tipo, data_pagamento=data_pagamento)
         db.add(folha)
@@ -280,7 +349,8 @@ def calcular_folha(db: Session, filial: Filial, ano: int, mes: int, tipo: str, d
     t = Tabelas(db, date(ano, mes, 1))
     for f in _ativos(db, filial.id, ano, mes):
         h = {"MENSAL": lambda: _mensal(db, folha, f, t), "ADIANTAMENTO": lambda: _adiantamento(folha, f),
-             "DECIMO_1": lambda: _decimo_1(folha, f, t), "DECIMO_2": lambda: _decimo_2(db, folha, f, t)}[tipo]()
+             "DECIMO_1": lambda: _decimo_1(db, folha, f, t), "DECIMO_2": lambda: _decimo_2(db, folha, f, t),
+             "DECIMO_COMPL": lambda: _decimo_complementar(db, folha, f, t)}[tipo]()
         if h is not None:
             db.add(h)
     db.flush()
@@ -293,7 +363,7 @@ def resumo(db: Session, folha: Folha) -> dict:
     t = Tabelas(db, date(folha.ano, folha.mes, 1))
     filial = db.get(Filial, folha.filial_id)
     patronal = ZERO
-    if filial.crt == 3 and folha.tipo in ("MENSAL", "DECIMO_2"):
+    if filial.crt == 3 and folha.tipo in ("MENSAL", "DECIMO_2", "DECIMO_COMPL"):
         patronal = q(soma("base_inss") * (t.par.inss_patronal + t.par.rat + t.par.terceiros) / 100)
     return {"funcionarios": len(hs), "proventos": soma("proventos"), "descontos": soma("descontos"),
             "liquido": soma("liquido"), "inss": soma("inss"), "irrf": soma("irrf"), "fgts": soma("fgts"),
@@ -308,7 +378,7 @@ def fechar_folha(db: Session, folha: Folha) -> Folha:
         raise RegraNegocio("Folha sem funcionários calculados")
     # adiantamento e 1ª parcela do 13º são antecipações: a despesa é reconhecida na mensal e na 2ª parcela
     coligada_id = db.get(Filial, folha.filial_id).coligada_id
-    if folha.tipo in ("MENSAL", "DECIMO_2") and contabil.conta_parametro(db, coligada_id, "DESPESA_SALARIOS"):
+    if folha.tipo in ("MENSAL", "DECIMO_2", "DECIMO_COMPL") and contabil.conta_parametro(db, coligada_id, "DESPESA_SALARIOS"):
         def p(chave):
             conta = contabil.conta_parametro(db, coligada_id, chave)
             if conta is None:
@@ -369,9 +439,14 @@ def periodos_aquisitivos(db: Session, f: Funcionario, ate: date) -> list[dict]:
 
 
 def calcular_ferias(db: Session, f: Funcionario, inicio_gozo: date, dias: int, abono_dias: int, faltas: int,
-                    data_pagamento: date | None) -> Ferias:
+                    data_pagamento: date | None, adiantar_13: bool = False) -> Ferias:
     if f.situacao != "ATIVO":
         raise RegraNegocio("Funcionário desligado")
+    from app.modules.folha.ponto import sobreposicao_afastamento
+    afast = sobreposicao_afastamento(db, f.id, inicio_gozo, inicio_gozo + timedelta(days=dias - 1))
+    if afast:
+        raise RegraNegocio(f"Férias coincidem com afastamento ({afast.tipo.lower()}) iniciado em "
+                           f"{afast.data_inicio:%d/%m/%Y}")
     periodo = next((p for p in periodos_aquisitivos(db, f, inicio_gozo) if p["completo"] and p["saldo"] > 0), None)
     if periodo is None:
         raise RegraNegocio("Não há período aquisitivo completo com saldo de férias "
@@ -416,13 +491,22 @@ def calcular_ferias(db: Session, f: Funcionario, inicio_gozo: date, dias: int, a
     if abono_dias:  # abono pecuniário e seu 1/3: sem incidências
         abono = rec.add("092", "Abono pecuniário", P, abono_dias, base / 30 * abono_dias)
         rec.add("093", "1/3 sobre abono pecuniário", P, 0, abono / 3)
+    if adiantar_13:  # 1ª parcela do 13º com as férias, a pedido do empregado (Lei 4.749/65 art. 2º §2º)
+        ano13 = data_pagamento.year
+        if primeira_parcela_paga(db, f.id, ano13):
+            raise RegraNegocio(f"1ª parcela do 13º de {ano13} já paga")
+        if data_pagamento.month == 12:
+            raise RegraNegocio("Em dezembro o 13º é pago na 2ª parcela, não como adiantamento")
+        avos = calc.avos_13(f.data_admissao, ano13, date(ano13, 12, 31))
+        rec.add("080", "13º salário - 1ª parcela (adiantamento nas férias)", P, avos,
+                f.salario_mensal * avos / 12 / 2, fgts=True)
     inss = t.inss_de(rec.base_inss)
     rec.add("094", "INSS sobre férias", D, 0, inss)
     ir = t.irrf_de(rec.base_irrf, inss, f.dependentes_irrf)
     rec.add("095", "IRRF sobre férias", D, 0, ir.irrf)
     ferias = Ferias(funcionario_id=f.id, aquisitivo_inicio=periodo["inicio"], aquisitivo_fim=periodo["fim"],
                     inicio_gozo=inicio_gozo, dias=dias, abono_dias=abono_dias, faltas_periodo=faltas,
-                    data_pagamento=data_pagamento, em_dobro=em_dobro)
+                    data_pagamento=data_pagamento, em_dobro=em_dobro, adiantamento_13=adiantar_13)
     db.add(ferias)
     db.flush()
     h = rec.holerite(f, "FERIAS", data_pagamento.year, data_pagamento.month, ferias_id=ferias.id)
@@ -466,6 +550,11 @@ def calcular_rescisao(db: Session, f: Funcionario, data: date, tipo: str, aviso:
         raise RegraNegocio("Funcionário não está em contrato de experiência")
     if tipo == "TERMINO_EXPERIENCIA" and data != f.data_fim_experiencia:
         raise RegraNegocio("Término de experiência deve ocorrer na data final do contrato")
+    if tipo in ("SEM_JUSTA_CAUSA", "ANTECIPADA_EXPERIENCIA"):
+        from app.modules.folha import dp
+        motivo = dp.estabilidade(db, f, data)
+        if motivo:
+            raise RegraNegocio(f"Dispensa sem justa causa vedada: {motivo}")
     if db.scalar(select(func.count()).select_from(Holerite).where(
             Holerite.funcionario_id == f.id, Holerite.tipo == "MENSAL", Holerite.ano == data.year,
             Holerite.mes == data.month)):
@@ -511,8 +600,7 @@ def calcular_rescisao(db: Session, f: Funcionario, data: date, tipo: str, aviso:
         decimo = q(sal * avos / 12)
         if decimo:
             rec_13 = rec.add("102", "13º salário proporcional", P, avos, decimo, fgts=True)
-            primeira = db.scalar(select(Holerite.liquido).where(
-                Holerite.funcionario_id == f.id, Holerite.tipo == "DECIMO_1", Holerite.ano == data.year)) or ZERO
+            primeira = primeira_parcela_paga(db, f.id, data.year)
             rec.add("082", "Desconto 1ª parcela 13º", D, 0, min(primeira, rec_13), fgts=True)
             inss13 = t.inss_de(decimo)
             rec.add("109", "INSS sobre 13º", D, 0, inss13)

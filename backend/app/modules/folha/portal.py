@@ -1,0 +1,278 @@
+"""Portal do colaborador (autoatendimento pelo vínculo usuário ↔ funcionário), painel de RH e auditoria
+trabalhista. Sem commit (a rota confirma)."""
+from datetime import date, datetime, timedelta
+from decimal import Decimal
+
+from fastapi import HTTPException
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.common import ZERO, RegraNegocio, q, ultimo_dia_mes
+from app.modules.folha.models import (
+    Ferias, Folha, Funcionario, Holerite, IdentidadeFuncionario, LancamentoFolha, Rescisao,
+)
+from app.modules.folha.rh_comum import motivo_valido, somar_meses
+from app.modules.folha.rh_models import (
+    Afastamento, ApuracaoPonto, AvaliacaoDesempenho, BancoHoras, Beneficio, Comunicado, EventoESocial,
+    ExameOcupacional, RequisicaoVaga, ResultadoTreinamento, SolicitacaoColaborador,
+)
+
+TIPOS_SOLICITACAO = ("FERIAS", "ALTERACAO_CADASTRAL", "DECLARACAO", "ABONO_PONTO", "DUVIDA_HOLERITE", "OUTROS")
+CAMPOS_EDITAVEIS = ("banco", "agencia", "conta", "telefone", "email", "dependentes_irrf")
+
+
+# ---- portal do colaborador ------------------------------------------------------------------------
+
+def meu_funcionario(db: Session, ctx) -> Funcionario:
+    v = db.scalar(select(IdentidadeFuncionario).where(IdentidadeFuncionario.usuario_id == ctx.usuario.id,
+                                                      IdentidadeFuncionario.status == "VINCULADA"))
+    if v is None:
+        raise RegraNegocio("Seu usuário não está vinculado a um funcionário (Identidades e desligamento)")
+    return db.get(Funcionario, v.funcionario_id)
+
+
+def holerites_disponiveis(db: Session, f: Funcionario) -> list[Holerite]:
+    """Recibos publicados: folhas fechadas, férias e rescisão (folha aberta ainda pode mudar)."""
+    hs = db.scalars(select(Holerite).outerjoin(Folha, Folha.id == Holerite.folha_id).where(
+        Holerite.funcionario_id == f.id, (Holerite.folha_id.is_(None)) | (Folha.status == "FECHADA"))
+        .order_by(Holerite.ano.desc(), Holerite.mes.desc(), Holerite.id.desc()))
+    return list(hs)
+
+
+def saldo_ferias(db: Session, f: Funcionario) -> dict:
+    from app.modules.folha import calculo as calc
+    from app.modules.folha.service import periodos_aquisitivos
+    periodos = periodos_aquisitivos(db, f, date.today())
+    vencido = sum(p["saldo"] for p in periodos if p["completo"])
+    aberto = next((p for p in periodos if not p["completo"]), None)
+    proporcional = Decimal(0)
+    if aberto:
+        proporcional = q(Decimal(calc.dias_ferias_direito(0)) * calc.avos_ferias(aberto["inicio"], date.today()) / 12)
+    return {"dias_vencidos": vencido, "dias_proporcionais": float(proporcional),
+            "proximo_concessivo": next((p["concessivo_fim"] for p in periodos if p["completo"] and p["saldo"] > 0),
+                                       None)}
+
+
+def meu_resumo(db: Session, ctx) -> dict:
+    f = meu_funcionario(db, ctx)
+    hoje = date.today()
+    solicitacoes = list(db.scalars(select(SolicitacaoColaborador).where(SolicitacaoColaborador.funcionario_id == f.id)
+                                   .order_by(SolicitacaoColaborador.id.desc())))
+    comunicados = db.scalars(select(Comunicado).where(
+        Comunicado.coligada_id == ctx.coligada.id, (Comunicado.filial_id.is_(None)) | (Comunicado.filial_id == f.filial_id),
+        Comunicado.publicado_em <= hoje, (Comunicado.expira_em.is_(None)) | (Comunicado.expira_em >= hoje))
+        .order_by(Comunicado.publicado_em.desc()))
+    beneficios = db.scalars(select(Beneficio).where(Beneficio.funcionario_id == f.id, Beneficio.status == "ATIVO"))
+    avaliacoes = db.scalars(select(AvaliacaoDesempenho).where(AvaliacaoDesempenho.funcionario_id == f.id,
+                                                              AvaliacaoDesempenho.status.in_(("CONCLUIDA", "CIENTE"))))
+    return {
+        "funcionario": {"id": f.id, "matricula": f.matricula, "nome": f.nome, "cargo": f.cargo.descricao,
+                        "departamento": f.departamento.descricao, "admissao": f.data_admissao, "banco": f.banco,
+                        "agencia": f.agencia, "conta": f.conta, "telefone": f.telefone, "email": f.email,
+                        "dependentes_irrf": f.dependentes_irrf},
+        "holerites": [{"id": h.id, "tipo": h.tipo, "ano": h.ano, "mes": h.mes, "liquido": float(h.liquido)}
+                      for h in holerites_disponiveis(db, f)],
+        "solicitacoes_abertas": sum(1 for s in solicitacoes if s.estado == "ABERTA"),
+        "solicitacoes": [solicitacao_out(s) for s in solicitacoes],
+        "beneficios": [{"id": b.id, "tipo": b.tipo, "plano": b.plano, "operadora": b.operadora,
+                        "valor_empregado": float(b.valor_empregado)} for b in beneficios],
+        "comunicados": [{"id": c.id, "titulo": c.titulo, "texto": c.texto, "publicado_em": c.publicado_em}
+                        for c in comunicados],
+        "avaliacoes": [{"id": a.id, "ciclo": a.ciclo, "nota_final": float(a.nota_final or 0),
+                        "classificacao": a.classificacao, "feedback": a.feedback, "status": a.status}
+                       for a in avaliacoes],
+        "saldo_ferias": saldo_ferias(db, f),
+    }
+
+
+def solicitacao_out(s: SolicitacaoColaborador) -> dict:
+    return {c.key: getattr(s, c.key) for c in SolicitacaoColaborador.__table__.columns}
+
+
+def abrir_solicitacao(db: Session, ctx, dados) -> SolicitacaoColaborador:
+    f = meu_funcionario(db, ctx)
+    if f.situacao != "ATIVO":
+        raise RegraNegocio("Funcionário desligado")
+    extra = dict(dados.dados or {})
+    if dados.tipo == "ALTERACAO_CADASTRAL":
+        invalidos = set(extra) - set(CAMPOS_EDITAVEIS)
+        if not extra or invalidos:
+            raise RegraNegocio(f"Campos alteráveis pelo portal: {', '.join(CAMPOS_EDITAVEIS)}")
+        if "banco" in extra and (not str(extra["banco"]).isdigit() or len(str(extra["banco"])) != 3):
+            raise RegraNegocio("Banco deve ter 3 dígitos")
+    if dados.tipo == "FERIAS":
+        try:
+            inicio = date.fromisoformat(str(extra.get("inicio")))
+            dias = int(extra.get("dias"))
+        except (TypeError, ValueError):
+            raise RegraNegocio("Informe início (aaaa-mm-dd) e dias das férias")
+        if inicio <= date.today():
+            raise RegraNegocio("Início das férias deve ser futuro")
+        if dias < 5:
+            raise RegraNegocio("Período mínimo de férias: 5 dias (CLT art. 134 §1º)")
+        if dias > saldo_ferias(db, f)["dias_vencidos"]:
+            raise RegraNegocio("Dias solicitados acima do saldo de férias adquirido")
+    s = SolicitacaoColaborador(filial_id=f.filial_id, funcionario_id=f.id, tipo=dados.tipo, data=date.today(),
+                               descricao=motivo_valido(dados.descricao, "Descrição", 5), dados=extra or None,
+                               estado="ABERTA")
+    db.add(s)
+    db.flush()
+    return s
+
+
+def cancelar_solicitacao(db: Session, ctx, s: SolicitacaoColaborador) -> SolicitacaoColaborador:
+    f = meu_funcionario(db, ctx)
+    if s.funcionario_id != f.id:
+        raise HTTPException(404, "Solicitação não encontrada")
+    if s.estado != "ABERTA":
+        raise RegraNegocio("Solicitação já atendida ou encerrada")
+    s.estado = "CANCELADA"
+    db.flush()
+    return s
+
+
+def atender(db: Session, ctx, s: SolicitacaoColaborador, aprovar: bool, resposta: str) -> SolicitacaoColaborador:
+    if s.estado != "ABERTA":
+        raise RegraNegocio("Solicitação não está aberta")
+    proprio = db.scalar(select(IdentidadeFuncionario.id).where(
+        IdentidadeFuncionario.funcionario_id == s.funcionario_id, IdentidadeFuncionario.usuario_id == ctx.usuario.id))
+    if proprio:
+        raise RegraNegocio("O colaborador não atende a própria solicitação")
+    if aprovar and s.tipo == "ALTERACAO_CADASTRAL":
+        f = db.get(Funcionario, s.funcionario_id)
+        for campo, valor in (s.dados or {}).items():
+            setattr(f, campo, int(valor) if campo == "dependentes_irrf" else valor)
+    s.estado = "ATENDIDA" if aprovar else "RECUSADA"
+    s.resposta, s.atendente_id, s.atendido_em = motivo_valido(resposta, "Resposta", 5), ctx.usuario.id, datetime.now()
+    db.flush()
+    return s
+
+
+# ---- painel de RH ------------------------------------------------------------------------------------
+
+def painel(db: Session, filiais: list[int], ano: int, mes: int) -> dict:
+    ini, fim = date(ano, mes, 1), ultimo_dia_mes(ano, mes)
+    base = select(func.count()).select_from(Funcionario).where(Funcionario.filial_id.in_(filiais))
+    headcount = db.scalar(base.where(Funcionario.data_admissao <= fim,
+                                     (Funcionario.data_demissao.is_(None)) | (Funcionario.data_demissao > fim))) or 0
+    admissoes = db.scalar(base.where(Funcionario.data_admissao.between(ini, fim))) or 0
+    desligamentos = db.scalar(base.where(Funcionario.data_demissao.between(ini, fim))) or 0
+    ferias = db.scalars(select(Ferias).join(Funcionario).where(
+        Funcionario.filial_id.in_(filiais), Ferias.status == "CALCULADA",
+        Ferias.inicio_gozo <= fim + timedelta(days=60), Ferias.inicio_gozo >= ini))
+    afastados = db.scalar(select(func.count()).select_from(Afastamento).where(
+        Afastamento.filial_id.in_(filiais), Afastamento.status != "CANCELADO", Afastamento.data_inicio <= fim,
+        (Afastamento.data_retorno.is_(None)) | (Afastamento.data_retorno > ini))) or 0
+    from app.modules.folha.models import EventoFolha
+    horas_extras = db.scalar(select(func.coalesce(func.sum(LancamentoFolha.referencia), 0))
+                             .join(Funcionario, Funcionario.id == LancamentoFolha.funcionario_id)
+                             .join(EventoFolha, EventoFolha.id == LancamentoFolha.evento_id)
+                             .where(Funcionario.filial_id.in_(filiais), LancamentoFolha.ano == ano,
+                                    LancamentoFolha.mes == mes, EventoFolha.codigo.in_(("002", "003")))) or 0
+    ativos = list(db.scalars(select(Funcionario).where(Funcionario.filial_id.in_(filiais),
+                                                       Funcionario.situacao == "ATIVO")))
+    salarios = sum((f.salario_mensal for f in ativos), ZERO)
+    encargos = q(salarios * Decimal("0.358"))  # INSS patronal 20% + RAT 2% + terceiros 5,8% + FGTS 8%
+    provisoes = q(salarios / 12 + salarios / 12 * Decimal(4) / 3)  # 13º + férias com 1/3 por mês
+    folha_calc = db.scalar(select(func.coalesce(func.sum(Holerite.proventos), 0)).join(Folha).where(
+        Folha.filial_id.in_(filiais), Folha.ano == ano, Folha.mes == mes, Folha.tipo == "MENSAL")) or 0
+    indicadores = []
+    for k in range(5, -1, -1):
+        ref = somar_meses(ini, -k)
+        f_ref = ultimo_dia_mes(ref.year, ref.month)
+        hc = db.scalar(base.where(Funcionario.data_admissao <= f_ref,
+                                  (Funcionario.data_demissao.is_(None)) | (Funcionario.data_demissao > f_ref))) or 0
+        des = db.scalar(base.where(Funcionario.data_demissao.between(ref, f_ref))) or 0
+        adm = db.scalar(base.where(Funcionario.data_admissao.between(ref, f_ref))) or 0
+        periodo = f"{ref:%m/%Y}"
+        indicadores += [{"metrica": "Headcount", "periodo": periodo, "quantidade": hc},
+                        {"metrica": "Admissões", "periodo": periodo, "quantidade": adm},
+                        {"metrica": "Desligamentos", "periodo": periodo, "quantidade": des},
+                        {"metrica": "Turnover %", "periodo": periodo,
+                         "quantidade": float(q(Decimal((adm + des) / 2) * 100 / hc)) if hc else 0}]
+    return {"competencia": f"{mes:02d}/{ano}", "headcount": headcount, "admissoes_mes": admissoes,
+            "desligamentos": desligamentos, "ferias_previstas": len(list(ferias)), "afastamentos": afastados,
+            "horas_extras": float(horas_extras), "folha_prevista": float(q(salarios + encargos + provisoes)),
+            "folha_calculada": float(folha_calc), "salarios": float(salarios), "encargos_estimados": float(encargos),
+            "provisoes_estimadas": float(provisoes),
+            "vagas_abertas": db.scalar(select(func.count()).select_from(RequisicaoVaga).where(
+                RequisicaoVaga.filial_id.in_(filiais), RequisicaoVaga.status.in_(("EM_APROVACAO", "APROVADA")))) or 0,
+            "indicadores": indicadores}
+
+
+# ---- auditoria trabalhista --------------------------------------------------------------------------
+
+def auditoria(db: Session, filiais: list[int]) -> list[dict]:
+    """Pendências de conformidade trabalhista calculadas dos dados do RH."""
+    from app.modules.folha.service import periodos_aquisitivos
+    hoje = date.today()
+    pend = []
+
+    def add(gravidade, tipo, f, descricao, data=None):
+        pend.append({"gravidade": gravidade, "tipo": tipo, "funcionario_id": f.id if f else None,
+                     "funcionario": f.nome if f else None, "descricao": descricao, "data": data})
+
+    ativos = list(db.scalars(select(Funcionario).where(Funcionario.filial_id.in_(filiais),
+                                                       Funcionario.situacao == "ATIVO")))
+    for f in ativos:
+        for p in periodos_aquisitivos(db, f, hoje):
+            if p["completo"] and p["saldo"] > 0:
+                if p["concessivo_fim"] < hoje:
+                    add("ALTA", "FERIAS_VENCIDAS", f, f"Férias do período {p['inicio']:%d/%m/%Y} vencidas: pagamento em "
+                        "dobro (CLT art. 137)", p["concessivo_fim"])
+                elif p["concessivo_fim"] <= hoje + timedelta(days=60):
+                    add("MEDIA", "FERIAS_A_VENCER", f, f"Concessivo do período {p['inicio']:%d/%m/%Y} termina em "
+                        f"{p['concessivo_fim']:%d/%m/%Y}", p["concessivo_fim"])
+        if f.tipo_contrato == "EXPERIENCIA" and f.data_fim_experiencia and \
+                hoje <= f.data_fim_experiencia <= hoje + timedelta(days=15):
+            add("MEDIA", "EXPERIENCIA_A_VENCER", f, f"Contrato de experiência termina em {f.data_fim_experiencia:%d/%m/%Y}; "
+                "sem ação, vira prazo indeterminado (CLT art. 451)", f.data_fim_experiencia)
+        exame = db.scalars(select(ExameOcupacional).where(ExameOcupacional.funcionario_id == f.id,
+                                                          ExameOcupacional.status == "VALIDO",
+                                                          ExameOcupacional.tipo_exame != "DEMISSIONAL")
+                           .order_by(ExameOcupacional.data_exame.desc())).first()
+        if exame is None:
+            add("ALTA", "SEM_ASO", f, "Sem ASO registrado (NR-7)")
+        elif exame.validade and exame.validade < hoje:
+            add("ALTA", "ASO_VENCIDO", f, f"Exame periódico vencido em {exame.validade:%d/%m/%Y} (NR-7)", exame.validade)
+        saldo_banco = q(sum(db.scalars(select(BancoHoras.horas).where(BancoHoras.funcionario_id == f.id)), ZERO))
+        vencendo = db.scalar(select(func.count()).select_from(BancoHoras).where(
+            BancoHoras.funcionario_id == f.id, BancoHoras.horas > 0, BancoHoras.validade.between(hoje, hoje + timedelta(days=30))))
+        if saldo_banco > 0 and vencendo:
+            add("MEDIA", "BANCO_HORAS_A_VENCER", f, f"Saldo de {saldo_banco}h no banco com créditos vencendo em 30 dias")
+        if not db.scalar(select(EventoESocial.id).where(EventoESocial.funcionario_id == f.id,
+                                                        EventoESocial.tipo == "S-2200").limit(1)) \
+                and f.data_admissao >= date(2021, 7, 1):
+            add("MEDIA", "SEM_S2200", f, "Admissão sem evento S-2200 gerado no eSocial")
+        for t in db.scalars(select(ResultadoTreinamento).where(
+                ResultadoTreinamento.funcionario_id == f.id, ResultadoTreinamento.certificado_validade.isnot(None),
+                ResultadoTreinamento.certificado_validade < hoje + timedelta(days=30))):
+            add("MEDIA", "CERTIFICADO_VENCENDO", f, f"Certificado de treinamento vence em {t.certificado_validade:%d/%m/%Y}",
+                t.certificado_validade)
+    for ap in db.scalars(select(ApuracaoPonto).where(ApuracaoPonto.filial_id.in_(filiais),
+                                                     ApuracaoPonto.ano * 100 + ApuracaoPonto.mes >=
+                                                     somar_meses(hoje.replace(day=1), -3).year * 100 +
+                                                     somar_meses(hoje.replace(day=1), -3).month)):
+        f = db.get(Funcionario, ap.funcionario_id)
+        for o in ap.ocorrencias:
+            if o.tipo == "INTERJORNADA":
+                add("ALTA", "INTERJORNADA", f, f"Descanso entre jornadas inferior a 11h em {o.data:%d/%m/%Y} (CLT art. 66)",
+                    o.data)
+            elif o.tipo == "HE_ACIMA_LIMITE":
+                add("ALTA", "HORA_EXTRA_LIMITE", f, f"Mais de 2h extras em {o.data:%d/%m/%Y} (CLT art. 59)", o.data)
+            elif o.tipo == "INTERVALO_SUPRIMIDO":
+                add("MEDIA", "INTERVALO", f, f"Intervalo intrajornada reduzido em {o.data:%d/%m/%Y} (CLT art. 71)", o.data)
+    for r in db.scalars(select(Rescisao).join(Funcionario).where(Funcionario.filial_id.in_(filiais),
+                                                                 Rescisao.data_desligamento >= hoje - timedelta(days=90))):
+        f = db.get(Funcionario, r.funcionario_id)
+        exame = db.scalars(select(ExameOcupacional).where(ExameOcupacional.funcionario_id == f.id,
+                                                          ExameOcupacional.status == "VALIDO")
+                           .order_by(ExameOcupacional.data_exame.desc())).first()
+        if exame is None or (exame.tipo_exame != "DEMISSIONAL" and (r.data_desligamento - exame.data_exame).days > 135):
+            add("ALTA", "SEM_DEMISSIONAL", f, "Desligado sem ASO demissional nem exame nos últimos 135 dias (NR-7)",
+                r.data_desligamento)
+        if r.data_pagamento > r.data_limite_pagamento:
+            add("ALTA", "VERBAS_EM_ATRASO", f, "Verbas rescisórias pagas após 10 dias: multa do art. 477 §8º",
+                r.data_pagamento)
+    ordem = {"ALTA": 0, "MEDIA": 1, "BAIXA": 2}
+    return sorted(pend, key=lambda p: (ordem[p["gravidade"]], p["tipo"], p["funcionario"] or ""))
