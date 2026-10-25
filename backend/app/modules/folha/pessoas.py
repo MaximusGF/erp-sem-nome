@@ -371,7 +371,7 @@ def _provisionar_acesso(db: Session, ctx, a: Admissao, f: Funcionario) -> tuple[
     perfil = db.get(Perfil, a.perfil_acesso_id)
     if perfil is None or not perfil.ativo:
         raise RegraNegocio("Perfil de acesso inválido ou inativo")
-    senha = "Rh@" + secrets.token_urlsafe(9)
+    senha = f"Rh@{secrets.token_urlsafe(9)}7"
     user = Usuario(nome=f.nome, email=email, senha_hash="", ativo=True, admin=False, trocar_senha=True,
                    acesso_inicio=a.data_admissao)
     seg.validar_senha(db, None, senha, f.nome, email)
@@ -412,9 +412,8 @@ def efetivar_admissao(db: Session, ctx, a: Admissao) -> dict:
                     nivel_salarial=a.nivel_salarial, sindicato_id=a.sindicato_id, email=a.email_acesso,
                     situacao="ATIVO")
     f.cargo, f.departamento = cargo, db.get(Departamento, a.departamento_id)
-    service.validar_funcionario(db, f, max(a.data_admissao, date.today()) if a.data_admissao > date.today()
-                                else a.data_admissao)
-    validar_faixa(db, cargo, a.nivel_salarial, f.salario_mensal, a.data_admissao)
+    service.validar_funcionario(db, f)
+    validar_faixa(db, cargo, a.nivel_salarial, f.salario_mensal, max(a.data_admissao, date.today()))
     validar_sindicato(db, a.sindicato_id, f.salario_mensal, f.horas_mensais)
     db.add(f)
     db.flush()

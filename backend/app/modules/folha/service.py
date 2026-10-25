@@ -232,10 +232,12 @@ def _adiantamento(folha: Folha, f: Funcionario) -> Holerite | None:
 
 def primeira_parcela_paga(db: Session, funcionario_id: int, ano: int, exceto_folha: int | None = None) -> Decimal:
     """1ª parcela do 13º já paga no ano: na folha DECIMO_1 ou adiantada com as férias (item 080)."""
-    valores = db.scalars(select(HoleriteItem.valor).join(Holerite).where(
+    stmt = select(HoleriteItem.valor).join(Holerite).where(
         Holerite.funcionario_id == funcionario_id, Holerite.ano == ano, HoleriteItem.codigo == "080",
-        Holerite.tipo.in_(("DECIMO_1", "FERIAS")), Holerite.folha_id.is_distinct_from(exceto_folha)))
-    return q(sum(valores, ZERO))
+        Holerite.tipo.in_(("DECIMO_1", "FERIAS")))
+    if exceto_folha:
+        stmt = stmt.where((Holerite.folha_id.is_(None)) | (Holerite.folha_id != exceto_folha))
+    return q(sum(db.scalars(stmt), ZERO))
 
 
 def _decimo_1(db: Session, folha: Folha, f: Funcionario, t: Tabelas) -> Holerite | None:

@@ -20,6 +20,7 @@ import * as Ct from './pages/contabil'
 import * as CtA from './pages/contabil_avancado' // lane A
 import { Bens, Depreciacao } from './pages/patrimonio'
 import * as F from './pages/folha'
+import * as RH from './pages/rh' // lane B — RH
 import Cubos from './pages/Cubos'
 import ConsultasSQL from './pages/ConsultasSQL'
 import Certificados from './pages/Certificados'
@@ -138,12 +139,22 @@ const MENU: [string, Item[]][] = [
     ['/patrimonio/grupos', 'Grupos patrimoniais', 'PAT_GRUPOS']]],
   ['RH / Folha', [['/folha/funcionarios', 'Funcionários', 'RH_FUNCIONARIOS'], ['/folha/lancamentos', 'Lançamentos do mês', 'RH_LANCAMENTOS'],
     ['/folha/calculo', 'Cálculo da folha', 'RH_FOLHA'], ['/folha/ferias', 'Férias', 'RH_FERIAS'], ['/folha/rescisoes', 'Rescisões', 'RH_RESCISOES'],
-    ['/folha/cargos', 'Cargos', 'RH_CADASTROS'], ['/folha/departamentos', 'Departamentos', 'RH_CADASTROS'],
+    ['/folha/cargos', 'Cargos e remuneração', 'RH_REMUNERACAO'], ['/folha/departamentos', 'Departamentos', 'RH_CADASTROS'],
     ['/folha/eventos', 'Eventos (verbas)', 'RH_CADASTROS'], ['/folha/feriados', 'Feriados', 'RH_CADASTROS'],
     ['/folha/tabelas', 'Tabelas INSS/IRRF', 'RH_TABELAS'],
     // lane B
     ['/folha/movimentacoes', 'Movimentações e histórico', 'RH_MOVIMENTACOES'],
-    ['/folha/identidades', 'Identidades e desligamento', 'RH_IDENTIDADES']]],
+    ['/folha/identidades', 'Identidades e desligamento', 'RH_IDENTIDADES'],
+    // lane B — RH
+    ['/folha/painel', 'Painel de RH', 'RH_PAINEL'], ['/folha/auditoria', 'Auditoria trabalhista', 'RH_AUDITORIA'],
+    ['/folha/vagas', 'Requisição de vaga', 'RH_VAGAS'], ['/folha/recrutamento', 'Recrutamento e seleção', 'RH_RECRUTAMENTO'],
+    ['/folha/admissoes', 'Admissão', 'RH_ADMISSOES'], ['/folha/escalas', 'Escalas e jornadas', 'RH_ESCALAS'],
+    ['/folha/ponto', 'Ponto eletrônico', 'RH_PONTO'], ['/folha/ponto/apuracao', 'Tratamento de ponto', 'RH_APURACAO'],
+    ['/folha/afastamentos', 'Afastamentos e licenças', 'RH_AFASTAMENTOS'], ['/folha/beneficios', 'Benefícios', 'RH_BENEFICIOS'],
+    ['/folha/decimo-terceiro', '13º salário', 'RH_FOLHA'], ['/folha/esocial', 'Eventos eSocial', 'RH_ESOCIAL'],
+    ['/folha/sst', 'SST e medicina', 'RH_SST'], ['/folha/treinamentos', 'Treinamentos', 'RH_TREINAMENTOS'],
+    ['/folha/desempenho', 'Avaliação de desempenho', 'RH_DESEMPENHO'], ['/folha/portal', 'Portal do colaborador', 'RH_PORTAL'],
+    ['/folha/atendimento', 'Atendimento do RH', 'RH_ATENDIMENTO']]],
   // lane B
   ['Documentos', [['/documentos', 'Biblioteca documental', 'DOC_DOCUMENTOS']]],
   ['Privacidade', [['/lgpd', 'Tratamentos de dados', 'LGPD_TRATAMENTOS'],
@@ -292,11 +303,18 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/contabil/demonstracoes', <CtG.Demonstracoes />], ['/contabil/consolidacao', <CtG.Consolidacao />],
   ['/patrimonio/bens', <Bens />], ['/patrimonio/depreciacao', <Depreciacao />], ['/patrimonio/grupos', <C.GruposPatrimoniais />],
   ['/folha/funcionarios', <C.Funcionarios />], ['/folha/lancamentos', <F.Lancamentos />], ['/folha/calculo', <F.Calculo />],
-  ['/folha/ferias', <F.FeriasPage />], ['/folha/rescisoes', <F.Rescisoes />], ['/folha/cargos', <C.Cargos />],
+  ['/folha/ferias', <F.FeriasPage />], ['/folha/rescisoes', <F.Rescisoes />], ['/folha/cargos', <RH.CargosRemuneracao />],
   ['/folha/departamentos', <C.Departamentos />], ['/folha/eventos', <C.EventosFolha />], ['/folha/feriados', <C.Feriados />],
   ['/folha/tabelas', <F.TabelasLegais />],
   // lane B
   ['/folha/movimentacoes', <F.MovimentacoesRH />], ['/folha/identidades', <F.IdentidadesRH />],
+  // lane B — RH
+  ['/folha/painel', <RH.PainelRH />], ['/folha/auditoria', <RH.AuditoriaTrabalhista />], ['/folha/vagas', <RH.Vagas />],
+  ['/folha/recrutamento', <RH.Recrutamento />], ['/folha/admissoes', <RH.Admissoes />], ['/folha/escalas', <RH.Escalas />],
+  ['/folha/ponto', <RH.PontoEletronico />], ['/folha/ponto/apuracao', <RH.TratamentoPonto />], ['/folha/afastamentos', <RH.Afastamentos />],
+  ['/folha/beneficios', <RH.Beneficios />], ['/folha/decimo-terceiro', <RH.DecimoTerceiro />], ['/folha/esocial', <RH.ESocial />],
+  ['/folha/sst', <RH.SST />], ['/folha/treinamentos', <RH.Treinamentos />], ['/folha/desempenho', <RH.Desempenho />],
+  ['/folha/portal', <RH.PortalColaborador />], ['/folha/atendimento', <RH.AtendimentoRH />],
   ['/documentos', <Documentos />],
   ['/lgpd', <LGPD />], ['/lgpd/consentimentos', <LGPD />],
   ['/lgpd/solicitacoes', <LGPD />], ['/lgpd/incidentes', <LGPD />],
