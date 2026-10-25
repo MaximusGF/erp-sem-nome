@@ -11,3 +11,6 @@ Atlas_ERP_360_Pacote_Completo/
 frontend/node_modules/
 backend/tests;C/
 .worktrees/
+
+# worktrees das frentes paralelas
+.claude/
