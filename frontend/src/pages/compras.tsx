@@ -19,6 +19,9 @@ export function Requisicoes() {
   const [condicoes, setCondicoes] = useState<any[]>([])
   const [naturezas, setNaturezas] = useState<any[]>([])
   const [produtos, setProdutos] = useState<any[]>([])
+  const [categorias, setCategorias] = useState<any[]>([])
+  const [centros, setCentros] = useState<any[]>([])
+  const [locais, setLocais] = useState<any[]>([])
   const [erro, setErro] = useState('')
   const [form, setForm] = useState<any | null>(null)      // nova/editar requisição
   const [detalhe, setDetalhe] = useState<any | null>(null)
@@ -40,6 +43,9 @@ export function Requisicoes() {
     api('/cadastros/condicoes-pagamento?ativo=true').then(setCondicoes).catch(() => {})
     api('/cadastros/naturezas?ativo=true').then(ns => setNaturezas(ns.filter((n: any) => n.tipo === 'DESPESA'))).catch(() => {})
     api('/cadastros/produtos?ativo=true').then(setProdutos).catch(() => {})
+    api('/compras/categorias?ativo=true').then(setCategorias).catch(() => {})
+    api('/contabil/centros-custo').then(setCentros).catch(() => {})
+    api('/estoque/locais').then(setLocais).catch(() => {})
   }, [])
 
   const executar = async (fn: () => Promise<unknown>, depois?: () => void) => {
@@ -53,6 +59,9 @@ export function Requisicoes() {
     const corpo = {
       titulo: f.titulo, setor: f.setor || null, categoria: f.categoria || null, justificativa: f.justificativa || null,
       urgente: !!f.urgente, data_necessidade: f.data_necessidade || null, observacao: f.observacao || null,
+      prioridade: f.prioridade || 'MEDIA', tipo_necessidade: f.tipo_necessidade || 'MATERIAL',
+      categoria_id: f.categoria_id ? Number(f.categoria_id) : null, centro_custo_id: f.centro_custo_id ? Number(f.centro_custo_id) : null,
+      natureza_id: f.natureza_id ? Number(f.natureza_id) : null,
       itens: f.itens.map((i: Item) => ({
         produto_id: i.produto_id ? Number(i.produto_id) : null, descricao: i.descricao, unidade: i.unidade,
         quantidade: Number(i.quantidade), valor_estimado: Number(i.valor_estimado),
@@ -65,6 +74,8 @@ export function Requisicoes() {
   const abrirEdicao = (r: any) => setForm({
     id: r.id, titulo: r.titulo, setor: r.setor ?? '', categoria: r.categoria ?? '', justificativa: r.justificativa ?? '',
     urgente: r.urgente, data_necessidade: r.data_necessidade ?? '', observacao: r.observacao ?? '',
+    prioridade: r.prioridade, tipo_necessidade: r.tipo_necessidade, categoria_id: r.categoria_id ?? '',
+    centro_custo_id: r.centro_custo_id ?? '', natureza_id: r.natureza_id ?? '',
     itens: r.itens.map((i: any) => ({ produto_id: i.produto_id ? String(i.produto_id) : '', descricao: i.descricao,
       unidade: i.unidade, quantidade: String(i.quantidade), valor_estimado: String(i.valor_estimado) })),
   })
@@ -74,7 +85,7 @@ export function Requisicoes() {
       <div className="topo">
         <h1>Requisições de compra</h1>
         {pode('CMP_COTACOES', 'incluir') && (
-          <button className="primario" onClick={() => { setErro(''); setForm({ titulo: '', setor: '', categoria: '', justificativa: '', urgente: false, data_necessidade: '', observacao: '', itens: [{ ...ITEM_VAZIO }] }) }}>
+          <button className="primario" onClick={() => { setErro(''); setForm({ titulo: '', setor: '', categoria: '', justificativa: '', urgente: false, data_necessidade: '', observacao: '', prioridade: 'MEDIA', tipo_necessidade: 'MATERIAL', categoria_id: '', centro_custo_id: '', natureza_id: '', itens: [{ ...ITEM_VAZIO }] }) }}>
             Nova requisição
           </button>
         )}
@@ -118,6 +129,11 @@ export function Requisicoes() {
               <label className="span1">Categoria<input maxLength={80} value={form.categoria} onChange={e => setForm({ ...form, categoria: e.target.value })} /></label>
               <label className="span2">Data necessidade<input type="date" value={form.data_necessidade} onChange={e => setForm({ ...form, data_necessidade: e.target.value })} /></label>
               <label className="check span2"><input type="checkbox" checked={form.urgente} onChange={e => setForm({ ...form, urgente: e.target.checked })} /> Urgente</label>
+              <label className="span1">Prioridade<select value={form.prioridade} onChange={e => setForm({ ...form, prioridade: e.target.value })}>{['BAIXA', 'MEDIA', 'ALTA', 'URGENTE'].map(p => <option key={p}>{p}</option>)}</select></label>
+              <label className="span1">Tipo de necessidade<select value={form.tipo_necessidade} onChange={e => setForm({ ...form, tipo_necessidade: e.target.value })}>{['MATERIAL', 'SERVICO', 'ATIVO'].map(p => <option key={p}>{p}</option>)}</select></label>
+              <label className="span2">Categoria de compra<select value={form.categoria_id} onChange={e => setForm({ ...form, categoria_id: e.target.value })}><option value="" />{categorias.map(c => <option key={c.id} value={c.id}>{c.codigo} - {c.nome}</option>)}</select></label>
+              <label className="span2">Centro de custo<select value={form.centro_custo_id} onChange={e => setForm({ ...form, centro_custo_id: e.target.value })}><option value="" />{centros.map(c => <option key={c.id} value={c.id}>{c.codigo} - {c.descricao}</option>)}</select></label>
+              <label className="span2">Natureza (orçamento)<select value={form.natureza_id} onChange={e => setForm({ ...form, natureza_id: e.target.value })}><option value="" />{naturezas.map(n => <option key={n.id} value={n.id}>{n.codigo} - {n.descricao}</option>)}</select></label>
               <label className="span4">Justificativa<textarea rows={2} value={form.justificativa} onChange={e => setForm({ ...form, justificativa: e.target.value })} /></label>
             </div>
             <h2 style={{ marginTop: 16 }}>Itens</h2>
@@ -162,7 +178,7 @@ export function Requisicoes() {
           acao={(fn: () => Promise<unknown>, depois?: () => void) => executar(fn, () => { depois?.(); recarregarDetalhe(detalhe.id) })}
           abrirEdicao={() => { abrirEdicao(detalhe); setDetalhe(null) }}
           abrirCotacao={() => setCotando({ req: detalhe, fornecedor_id: '', condicao_pagamento_id: '', prazo_entrega_dias: '7', valor_frete: '0', observacao: '', precos: Object.fromEntries(detalhe.itens.map((i: any) => [i.id, ''])) })}
-          abrirEmissao={() => setEmitindo({ req: detalhe, data_emissao: hoje(), condicao_pagamento_id: '', natureza_id: '', gerar_titulo: true })}
+          abrirEmissao={() => setEmitindo({ req: detalhe, data_emissao: hoje(), condicao_pagamento_id: '', natureza_id: '', gerar_titulo: false, local_id: '', taxa_cambio: '', moeda: detalhe.cotacoes.find((c: any) => c.vencedora)?.moeda ?? 'BRL' })}
         />
       )}
 
@@ -173,9 +189,10 @@ export function Requisicoes() {
             e.preventDefault()
             const corpo = {
               fornecedor_id: Number(cotando.fornecedor_id), condicao_pagamento_id: cotando.condicao_pagamento_id ? Number(cotando.condicao_pagamento_id) : null,
+              validade: cotando.validade || null, moeda: cotando.moeda || 'BRL',
               prazo_entrega_dias: Number(cotando.prazo_entrega_dias || 0), valor_frete: Number(cotando.valor_frete || 0),
               observacao: cotando.observacao || null,
-              itens: cotando.req.itens.map((i: any) => ({ requisicao_item_id: i.id, preco_unitario: Number(cotando.precos[i.id] || 0) })),
+              itens: cotando.req.itens.filter((i: any) => i.quantidade - (i.quantidade_atendida_estoque || 0) > 0).map((i: any) => ({ requisicao_item_id: i.id, preco_unitario: Number(cotando.precos[i.id] || 0), aliquota_ipi: Number(cotando.ipi?.[i.id] || 0) })),
             }
             executar(() => api(`/compras/requisicoes/${cotando.req.id}/cotacoes`, { body: corpo }),
               () => { setCotando(null); recarregarDetalhe(cotando.req.id) })
@@ -193,16 +210,19 @@ export function Requisicoes() {
               </label>
               <label className="span1">Prazo entrega (dias)<input type="number" min="0" value={cotando.prazo_entrega_dias} onChange={e => setCotando({ ...cotando, prazo_entrega_dias: e.target.value })} /></label>
               <label className="span1">Frete<input type="number" step="0.01" min="0" value={cotando.valor_frete} onChange={e => setCotando({ ...cotando, valor_frete: e.target.value })} /></label>
+              <label className="span1">Validade<input type="date" value={cotando.validade ?? ''} onChange={e => setCotando({ ...cotando, validade: e.target.value })} /></label>
+              <label className="span1">Moeda<select value={cotando.moeda ?? 'BRL'} onChange={e => setCotando({ ...cotando, moeda: e.target.value })}>{['BRL', 'USD', 'EUR'].map(m => <option key={m}>{m}</option>)}</select></label>
               <label className="span2">Observação<input maxLength={255} value={cotando.observacao} onChange={e => setCotando({ ...cotando, observacao: e.target.value })} /></label>
             </div>
             <div className="tabela" style={{ marginTop: 12 }}>
               <table>
-                <thead><tr><th>Item</th><th className="num">Qtd.</th><th className="num">Preço unit.</th><th className="num">Total</th></tr></thead>
+                <thead><tr><th>Item</th><th className="num">Qtd.</th><th className="num">Preço unit.</th><th className="num">IPI %</th><th className="num">Total</th></tr></thead>
                 <tbody>
                   {cotando.req.itens.map((i: any) => (
                     <tr key={i.id}>
                       <td>{i.descricao}</td><td className="num">{num(i.quantidade, 2)} {i.unidade}</td>
                       <td className="num"><input type="number" step="0.01" min="0" value={cotando.precos[i.id]} onChange={e => setCotando({ ...cotando, precos: { ...cotando.precos, [i.id]: e.target.value } })} style={{ width: 110, textAlign: 'right' }} /></td>
+                      <td className="num"><input type="number" step="0.01" min="0" value={cotando.ipi?.[i.id] ?? ''} onChange={e => setCotando({ ...cotando, ipi: { ...(cotando.ipi ?? {}), [i.id]: e.target.value } })} style={{ width: 70, textAlign: 'right' }} /></td>
                       <td className="num">{brl(Number(i.quantidade) * Number(cotando.precos[i.id] || 0))}</td>
                     </tr>
                   ))}
@@ -223,6 +243,7 @@ export function Requisicoes() {
             executar(() => api(`/compras/requisicoes/${emitindo.req.id}/ordem`, { body: {
               data_emissao: emitindo.data_emissao || null, condicao_pagamento_id: emitindo.condicao_pagamento_id ? Number(emitindo.condicao_pagamento_id) : null,
               natureza_id: emitindo.natureza_id ? Number(emitindo.natureza_id) : null, gerar_titulo: !!emitindo.gerar_titulo,
+              local_id: emitindo.local_id ? Number(emitindo.local_id) : null, taxa_cambio: emitindo.taxa_cambio ? Number(emitindo.taxa_cambio) : null,
             } }), () => { setEmitindo(null); recarregarDetalhe(emitindo.req.id) })
           }}>
             <div className="form">
@@ -237,7 +258,9 @@ export function Requisicoes() {
                   <option value="" />{naturezas.map(n => <option key={n.id} value={n.id}>{n.codigo} - {n.descricao}</option>)}
                 </select>
               </label>
-              <label className="check span4"><input type="checkbox" checked={emitindo.gerar_titulo} onChange={e => setEmitindo({ ...emitindo, gerar_titulo: e.target.checked })} /> Gerar título a pagar no financeiro</label>
+              <label className="span2">Almoxarifado de entrega<select value={emitindo.local_id} onChange={e => setEmitindo({ ...emitindo, local_id: e.target.value })}><option value="" />{locais.map(l => <option key={l.id} value={l.id}>{l.codigo} - {l.descricao}</option>)}</select></label>
+              {emitindo.moeda !== 'BRL' && <label className="span2">Taxa de câmbio {emitindo.moeda} (vazio = cotação do dia)<input type="number" step="0.000001" min="0" value={emitindo.taxa_cambio} onChange={e => setEmitindo({ ...emitindo, taxa_cambio: e.target.value })} /></label>}
+              <label className="check span4"><input type="checkbox" checked={emitindo.gerar_titulo} onChange={e => setEmitindo({ ...emitindo, gerar_titulo: e.target.checked })} /> Gerar o título na emissão (sem três vias). Desmarcado, o título sai da nota conferida em Compras → Notas do fornecedor.</label>
             </div>
             <div className="botoes"><button type="button" onClick={() => setEmitindo(null)}>Cancelar</button><button type="submit" className="primario">Emitir ordem</button></div>
           </form>
@@ -313,11 +336,14 @@ function DetalheRequisicao({ r, erro, pode, fornecedorNome, onFechar, acao, abri
         </>
       )}
 
+      {r.votos?.length > 0 && <p className="muted">Decisões individuais (aprovação paralela/substituto): {r.votos.map((v: any) => `nível ${v.ordem}: ${v.decisao.toLowerCase()} por #${v.usuario_id}${v.substituindo_id ? ` (substituindo #${v.substituindo_id})` : ''}`).join('; ')}</p>}
+      {r.ordens?.length > 1 && <p className="muted">Requisição dividida em {r.ordens.length} OCs: {r.ordens.map((o: any) => `${o.numero} (${fornecedorNome(o.fornecedor_id)} · ${brl(o.valor_total)})`).join('; ')}</p>}
       {r.ordem_compra && (
         <div className="aviso" style={{ marginTop: 16 }}>
           Ordem de compra nº {r.ordem_compra.numero} emitida em {dataBR(r.ordem_compra.data_emissao)} · {brl(r.ordem_compra.valor_total)}
           {' · '}<a href="#" onClick={e => { e.preventDefault(); baixar(`/compras/ordens/${r.ordem_compra.id}/exportar?formato=pdf`) }}>PDF</a>
           {' · '}<a href="#" onClick={e => { e.preventDefault(); baixar(`/compras/ordens/${r.ordem_compra.id}/exportar?formato=xlsx`) }}>Excel</a>
+          {' · '}<a href="/compras/p2p">Visão P2P</a>
         </div>
       )}
 
@@ -346,17 +372,21 @@ export function Alcadas() {
   const { pode } = useAuth()
   const [linhas, setLinhas] = useState<any[]>([])
   const [perfis, setPerfis] = useState<any[]>([])
+  const [usuarios, setUsuarios] = useState<any[]>([])
   const [erro, setErro] = useState('')
   const [form, setForm] = useState<any | null>(null)
+  const nomeUsuario = (id: number | null) => usuarios.find(u => u.id === id)?.nome ?? (id ? `Usuário #${id}` : '')
   const podeEditar = pode('CMP_ALCADAS', 'incluir')
 
   const carregar = useCallback(() => { api('/compras/alcadas').then(setLinhas).catch(e => setErro(e.message)) }, [])
   useEffect(() => { carregar() }, [carregar])
   useEffect(() => { api('/perfis').then((ps: any[]) => setPerfis(ps.filter(p => p.sistema === 'COMPRAS'))).catch(() => {}) }, [])
+  useEffect(() => { api('/usuarios').then(setUsuarios).catch(() => {}) }, [])
 
   const salvar = (f: any) => {
     const corpo = { ordem: Number(f.ordem), descricao: f.descricao, valor_minimo: Number(f.valor_minimo || 0),
-      perfil_id: f.perfil_id ? Number(f.perfil_id) : null, aprovador_id: null, ativo: !!f.ativo }
+      perfil_id: f.perfil_id ? Number(f.perfil_id) : null, aprovador_id: f.aprovador_id ? Number(f.aprovador_id) : null, ativo: !!f.ativo,
+      quorum: Number(f.quorum || 1), substituto_id: f.substituto_id ? Number(f.substituto_id) : null, substituto_ate: f.substituto_ate || null }
     const req = f.id ? api(`/compras/alcadas/${f.id}`, { method: 'PUT', body: corpo }) : api('/compras/alcadas', { body: corpo })
     req.then(() => { setErro(''); setForm(null); carregar() }).catch(e => setErro(e.message))
   }
@@ -366,21 +396,23 @@ export function Alcadas() {
     <>
       <div className="topo">
         <h1>Alçadas de aprovação de compras</h1>
-        {podeEditar && <button className="primario" onClick={() => { setErro(''); setForm({ ordem: (linhas.at(-1)?.ordem ?? 0) + 1, descricao: '', valor_minimo: '0', perfil_id: '', ativo: true }) }}>Nova alçada</button>}
+        {podeEditar && <button className="primario" onClick={() => { setErro(''); setForm({ ordem: (linhas.at(-1)?.ordem ?? 0) + 1, descricao: '', valor_minimo: '0', perfil_id: '', aprovador_id: '', quorum: 1, substituto_id: '', substituto_ate: '', ativo: true }) }}>Nova alçada</button>}
       </div>
-      <p className="muted">Níveis em sequência (release strategy): a requisição passa por cada alçada cujo valor mínimo seja atingido, na ordem crescente.</p>
+      <p className="muted">Níveis em sequência (release strategy): a requisição passa por cada alçada cujo valor mínimo seja atingido, na ordem crescente.
+        Quórum maior que 1 exige aprovação paralela de aprovadores distintos; o substituto (ou a delegação vigente do workflow) decide pelo aprovador ausente.</p>
       {erro && !form && <div className="erro">{erro}</div>}
       <div className="tabela">
         <table>
-          <thead><tr><th>Ordem</th><th>Descrição</th><th className="num">Valor mínimo</th><th>Perfil aprovador</th><th>Ativa</th><th /></tr></thead>
+          <thead><tr><th>Ordem</th><th>Descrição</th><th className="num">Valor mínimo</th><th>Perfil aprovador</th><th>Quórum</th><th>Substituto</th><th>Ativa</th><th /></tr></thead>
           <tbody>
             {linhas.map(a => (
               <tr key={a.id}>
                 <td>{a.ordem}</td><td>{a.descricao}</td><td className="num">{brl(a.valor_minimo)}</td>
-                <td>{perfis.find(p => p.id === a.perfil_id)?.nome ?? (a.aprovador_id ? `Usuário #${a.aprovador_id}` : '—')}</td>
+                <td>{perfis.find(p => p.id === a.perfil_id)?.nome ?? (a.aprovador_id ? nomeUsuario(a.aprovador_id) : '—')}</td>
+                <td>{a.quorum ?? 1}</td><td>{a.substituto_id ? `${nomeUsuario(a.substituto_id)}${a.substituto_ate ? ` até ${dataBR(a.substituto_ate)}` : ''}` : ''}</td>
                 <td>{a.ativo ? 'Sim' : 'Não'}</td>
                 <td className="acoes">{podeEditar && <>
-                  <button className="pequeno" onClick={() => { setErro(''); setForm({ id: a.id, ordem: a.ordem, descricao: a.descricao, valor_minimo: String(a.valor_minimo), perfil_id: a.perfil_id ? String(a.perfil_id) : '', ativo: a.ativo }) }}>Editar</button>
+                  <button className="pequeno" onClick={() => { setErro(''); setForm({ id: a.id, ordem: a.ordem, descricao: a.descricao, valor_minimo: String(a.valor_minimo), perfil_id: a.perfil_id ? String(a.perfil_id) : '', aprovador_id: a.aprovador_id ? String(a.aprovador_id) : '', quorum: a.quorum ?? 1, substituto_id: a.substituto_id ? String(a.substituto_id) : '', substituto_ate: a.substituto_ate ?? '', ativo: a.ativo }) }}>Editar</button>
                   <button className="pequeno perigo" onClick={() => excluir(a.id)}>Excluir</button>
                 </>}</td>
               </tr>
@@ -398,11 +430,23 @@ export function Alcadas() {
               <label className="span1">Ordem *<input type="number" min="1" required value={form.ordem} onChange={e => setForm({ ...form, ordem: e.target.value })} /></label>
               <label className="span3">Descrição *<input required maxLength={80} value={form.descricao} onChange={e => setForm({ ...form, descricao: e.target.value })} /></label>
               <label className="span2">Valor mínimo<input type="number" step="0.01" min="0" value={form.valor_minimo} onChange={e => setForm({ ...form, valor_minimo: e.target.value })} /></label>
-              <label className="span2">Perfil aprovador *
-                <select required value={form.perfil_id} onChange={e => setForm({ ...form, perfil_id: e.target.value })}>
+              <label className="span2">Perfil aprovador
+                <select value={form.perfil_id} onChange={e => setForm({ ...form, perfil_id: e.target.value })}>
                   <option value="" />{perfis.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}
                 </select>
               </label>
+              <label className="span2">ou aprovador específico
+                <select value={form.aprovador_id} onChange={e => setForm({ ...form, aprovador_id: e.target.value })}>
+                  <option value="" />{usuarios.map(u => <option key={u.id} value={u.id}>{u.nome}</option>)}
+                </select>
+              </label>
+              <label className="span1">Quórum (aprovação paralela)<input type="number" min="1" max="10" value={form.quorum} onChange={e => setForm({ ...form, quorum: e.target.value })} /></label>
+              <label className="span2">Substituto do aprovador
+                <select value={form.substituto_id} onChange={e => setForm({ ...form, substituto_id: e.target.value })}>
+                  <option value="" />{usuarios.map(u => <option key={u.id} value={u.id}>{u.nome}</option>)}
+                </select>
+              </label>
+              <label className="span1">Substituto até<input type="date" value={form.substituto_ate} onChange={e => setForm({ ...form, substituto_ate: e.target.value })} /></label>
               <label className="check span4"><input type="checkbox" checked={form.ativo} onChange={e => setForm({ ...form, ativo: e.target.checked })} /> Ativa</label>
             </div>
             <div className="botoes"><button type="button" onClick={() => setForm(null)}>Cancelar</button><button type="submit" className="primario">Salvar</button></div>

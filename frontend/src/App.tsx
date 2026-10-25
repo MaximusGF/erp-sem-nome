@@ -9,6 +9,8 @@ import Movimentos from './pages/Movimentos'
 import MovimentoForm from './pages/MovimentoForm'
 import ImportarXml from './pages/ImportarXml'
 import { Requisicoes, Alcadas } from './pages/compras'
+import * as CmpS from './pages/compras_sourcing' // lane C
+import * as CmpE from './pages/compras_execucao' // lane C
 import { MonitorNFe, Inutilizacoes } from './pages/nfe'
 import TabelasPreco from './pages/TabelasPreco'
 import { Kardex, Saldos } from './pages/estoque'
@@ -69,7 +71,18 @@ const MENU: [string, Item[]][] = [
   ['Compras', [['/compras', 'Pedidos e notas de compra', 'MOV_COMPRA'],
     ['/compras/requisicoes', 'Requisições de compra', 'CMP_COTACOES'],
     ['/compras/alcadas', 'Alçadas de aprovação', 'CMP_ALCADAS'],
-    ['/compras/importar-xml', 'Importar XML de NF-e', 'CMP_IMPORTAR_XML']]],
+    ['/compras/importar-xml', 'Importar XML de NF-e', 'CMP_IMPORTAR_XML'],
+    // lane C — compras
+    ['/compras/painel', 'Painel de compras', 'CMP_PAINEL'], ['/compras/fila', 'Fila de requisições', 'CMP_TRIAGEM'],
+    ['/compras/triagem', 'Triagem e validação', 'CMP_TRIAGEM'], ['/compras/categorias', 'Categorias de compra', 'CMP_CATEGORIAS'],
+    ['/compras/rfq', 'Solicitação de cotação (RFQ)', 'CMP_RFQ'], ['/compras/propostas', 'Propostas recebidas', 'CMP_RFQ'],
+    ['/compras/mapa', 'Mapa comparativo', 'CMP_RFQ'], ['/compras/negociacao', 'Negociação e rodadas', 'CMP_RFQ'],
+    ['/compras/aprovacao', 'Aprovação da compra', 'CMP_COTACOES'], ['/compras/ordens', 'Acompanhamento de OCs', 'CMP_ORDENS'],
+    ['/compras/contratos', 'Compras por contrato', 'CMP_CONTRATOS'], ['/compras/emergenciais', 'Compras emergenciais', 'CMP_EMERGENCIAIS'],
+    ['/compras/recebimentos', 'Conferência de recebimento', 'CMP_RECEBIMENTOS'], ['/compras/notas', 'Notas do fornecedor (três vias)', 'CMP_NOTAS'],
+    ['/compras/divergencias', 'Gestão de divergências', 'CMP_NOTAS'], ['/compras/devolucoes', 'Devolução ao fornecedor', 'CMP_DEVOLUCOES'],
+    ['/compras/homologacao', 'Homologação de fornecedores', 'CMP_HOMOLOGACAO'], ['/compras/avaliacao', 'Avaliação de fornecedores', 'CMP_AVALIACAO'],
+    ['/compras/savings', 'Savings e resultados', 'CMP_SAVINGS'], ['/compras/p2p', 'Visão P2P', 'CMP_COTACOES']]],
   ['Comercial IJP', [['/comercial/painel', 'Carteira e pendências', 'CML_FORMALIZACOES'],
     ['/comercial/formalizacoes', 'Formalização de vendas', 'CML_FORMALIZACOES'],
     ['/comercial/dossies', 'Dossiês de projeto', 'CML_DOSSIES'],
@@ -243,6 +256,15 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/compras/requisicoes', <Requisicoes />],
   ['/compras/alcadas', <Alcadas />],
   ['/compras/importar-xml', <ImportarXml />],
+  // lane C — compras
+  ['/compras/painel', <CmpS.PainelCompras />], ['/compras/fila', <CmpS.FilaRequisicoes />], ['/compras/triagem', <CmpS.Triagem />],
+  ['/compras/categorias', <CmpS.CategoriasCompra />], ['/compras/rfq', <CmpS.Rfqs />], ['/compras/propostas', <CmpS.Propostas />],
+  ['/compras/mapa', <CmpS.MapaComparativo />], ['/compras/negociacao', <CmpS.Negociacao />], ['/compras/aprovacao', <CmpE.AprovacaoCompra />],
+  ['/compras/ordens', <CmpE.AcompanhamentoOcs />], ['/compras/contratos', <CmpS.ContratosFornecimento />],
+  ['/compras/emergenciais', <CmpS.ComprasEmergenciais />], ['/compras/recebimentos', <CmpE.Recebimentos />],
+  ['/compras/notas', <CmpE.NotasFornecedor />], ['/compras/divergencias', <CmpE.Divergencias />], ['/compras/devolucoes', <CmpE.Devolucoes />],
+  ['/compras/homologacao', <CmpE.Homologacoes />], ['/compras/avaliacao', <CmpE.AvaliacoesFornecedor />], ['/compras/savings', <CmpE.Savings />],
+  ['/compras/p2p', <CmpE.VisaoP2P />],
   ['/comercial/painel', <Cml.PainelComercial />],
   ['/comercial/formalizacoes', <Cml.Formalizacoes />], ['/comercial/dossies', <Cml.Dossies />],
   ['/comercial/orcamentos', <Cml.OrcamentosExternos />], ['/comercial/marcas', <Cml.Marcas />],
