@@ -1,0 +1,103 @@
+# Serviços e assistência técnica — chamados, OS, agenda, garantia e faturamento
+
+Arquivos em `backend/app/modules/servicos` (`models.py`, `service.py`, `router.py`); tela em
+`frontend/src/pages/servicos.tsx`; testes em `backend/tests/test_servicos.py`. Cobre as telas do Atlas ERP-0279 a
+ERP-0290 (a ERP-0286, aceite, já existia na formalização; aqui o aceite também fecha a OS).
+
+Fluxo: chamado (SLA por prioridade) → triagem técnica → orçamento ou OS em garantia → agenda do técnico → execução
+com checklist e consumo de peças → aceite do cliente (gera a garantia) → faturamento (NFS-e ou recibo).
+
+| Tela | Menu | API (`/api/servicos/...`) | Permissão |
+|---|---|---|---|
+| Catálogo de serviços (ERP-0279) | Serviços → Catálogo de serviços | `catalogo`, `checklists` | `SRV_CATALOGO` |
+| Chamados de assistência (ERP-0280) | Serviços → Chamados (kanban) | `chamados`, `chamados/kanban`, `chamados/{id}/mover`, `chamados/{id}/eventos` | `SRV_CHAMADOS` |
+| Triagem técnica (ERP-0281) | Serviços → Triagem técnica | `triagens`, `triagens/{id}/concluir` | `SRV_CHAMADOS` |
+| Orçamento de serviços (ERP-0282) | Serviços → Orçamentos de serviço | `orcamentos` (`enviar`, `aprovar`, `reprovar`, `cancelar`) | `SRV_ORCAMENTOS` |
+| Ordem de serviço (ERP-0283) | Serviços → Ordens de serviço (kanban) | `ordens` (`agendar`, `iniciar`, `atividades/{id}`, `consumir`, `devolver-material`, `aceitar`, `cancelar`) | `SRV_ORDENS` |
+| Agenda de técnicos (ERP-0284) | Serviços → Agenda de técnicos | `tecnicos`, `tecnicos/{id}/disponibilidade`, `visitas`, `visitas/{id}/cancelar` | `SRV_AGENDA` |
+| Execução e checklist (ERP-0285) | Serviços → Execução e checklist | `execucoes`, `execucoes/{id}/concluir` | `SRV_ORDENS` |
+| Faturamento de serviços (ERP-0287) | Serviços → Faturamento de serviços | `faturamentos`, `faturamentos/pendentes`, `faturamentos/{id}/emitir`, `faturamentos/{id}/cancelar` | `SRV_FATURAMENTO` |
+| Garantias de serviços (ERP-0288) | Serviços → Garantias | `garantias`, `garantias/elegibilidade`, `garantias/{id}/ocorrencias`, `.../decidir`, `garantias/{id}/cancelar` | `SRV_GARANTIAS` |
+| SLA e escalonamento (ERP-0289) | Serviços → SLA e escalonamento | `sla/politicas`, `sla/painel`, `sla/verificar`, `sla/simular`, `chamados/{id}/escalonar` | `SRV_SLA` |
+| Portal atendimento cliente (ERP-0290) | Serviços → Portal de atendimento | `portal/{cliente_id}`, `portal/{cliente_id}/chamados` | `SRV_PORTAL` |
+
+Tabelas (prefixo `srv_`): `catalogo`, `catalogo_componentes`, `checklists`, `sla_politicas`, `chamados`,
+`chamado_eventos`, `escalonamentos`, `triagens`, `triagem_criterios`, `orcamentos`, `orcamento_itens`, `tecnicos`,
+`visitas`, `ordens`, `os_atividades`, `os_materiais`, `execucoes`, `execucao_itens`, `faturamentos`,
+`faturamento_itens`, `garantias`, `garantia_ocorrencias`.
+
+## Regras
+
+- **Catálogo:** código único por coligada; categoria controlada; cTribNac com 6 dígitos (LC 116), NBS com 9; ISS
+  entre 2% e 5%. Componentes de material (custo do produto) e mão de obra; o preço base não pode ficar abaixo do
+  custo dos componentes. Serviço já usado em chamado, orçamento ou OS não se exclui: inative.
+- **Checklist configurável:** critérios OK/NOK ou medição com faixa (mínimo/máximo e unidade), obrigatoriedade e
+  evidência exigida por item. O serviço do catálogo aponta o checklist padrão.
+- **SLA:** política por coligada, opcionalmente de um cliente (contrato). Uma regra por prioridade (crítica, alta,
+  média, baixa), com primeira resposta ≤ resolução e prioridade mais alta nunca com prazo maior que a mais baixa.
+  - Prazos em horas úteis: expediente da política e dias úteis da filial pelo calendário corporativo
+    (`corporativo.service.nao_uteis`: fins de semana, feriados nacionais, estaduais, municipais e da filial).
+    A política 24×7 conta horas corridas.
+  - Sem política, vale o padrão: crítica 1/8 h, alta 4/16 h, média 8/40 h, baixa 16/80 h, 08–18 h em dias úteis.
+  - O relógio para enquanto o chamado aguarda o cliente; ao retomar, a pausa (em horas úteis) empurra o prazo de
+    resolução.
+  - Escalonamento: níveis com percentual crescente do prazo de resolução consumido. `sla/verificar` escala cada
+    chamado aberto ao maior nível atingido, uma vez por nível, com evento no chamado; escalonamento manual sobe um
+    nível com motivo.
+- **Chamados:** número por filial; cliente da coligada; nota fiscal de origem precisa ser venda concluída do mesmo
+  cliente e conter o produto informado; formalização (assistência da venda IJP) do mesmo cliente. Abertura retroativa
+  até 30 dias.
+  - Kanban: `ABERTO → EM_TRIAGEM → EM_ATENDIMENTO ⇄ AGUARDANDO_CLIENTE → RESOLVIDO → ENCERRADO`, cancelamento em
+    aberto/triagem/aguardando; reabertura de resolvido volta para atendimento. Transição fora do mapa dá 422.
+  - Resolver ou cancelar exige texto e nenhuma OS em aberto. Sair de `ABERTO` ou registrar resposta marca a primeira
+    resposta.
+- **Triagem:** critérios (padrão: produto identificado, prazo de garantia, mau uso, peças disponíveis) com resultado
+  obrigatório antes de concluir. Elegibilidade de garantia: garantia vigente do cliente por série, produto ou serviço;
+  ou garantia legal de 90 dias (CDC, art. 26) a partir da NF de origem.
+  - Garantia: exige elegibilidade e nenhum mau uso; gera OS `GARANTIA` sem cobrança e ocorrência coberta na garantia.
+  - Orçamento: gera o orçamento com o serviço do chamado e as peças; o chamado aguarda o cliente (SLA pausado).
+  - Improcedente: exige justificativa e resolve o chamado.
+- **Orçamento:** itens de serviço (preço do catálogo, horas pela unidade de cobrança) e de material (preço de venda);
+  desconto até o subtotal; ISS estimado pelos serviços, proporcional ao desconto. Rascunho → enviado (validade futura)
+  → aprovado (gera a OS com atividades e materiais; o chamado volta ao atendimento) ou reprovado com motivo. Aprovar
+  depois da validade dá 422.
+- **Ordem de serviço:** tipos avulsa, contrato, orçamento e garantia; local de estoque da filial.
+  - Agendar confere a disponibilidade dos materiais no local (`estoque.quantidade_disponivel`) e cria a visita do
+    técnico; reagendar cancela a visita anterior.
+  - Iniciar abre a execução com o checklist; apontamento de horas por atividade.
+  - Consumo de peças: `estoque.saida` pelo custo médio; devolução de peça não aplicada: `estoque.entrada` pelo custo
+    do consumo, limitada ao consumido líquido.
+  - Aceite: responsável e assinatura do cliente; cria a garantia pelo prazo do serviço (se > 0 e fora de garantia) e
+    resolve o chamado. OS em garantia encerra no aceite.
+  - Cancelamento: com motivo, devolve ao estoque tudo o que foi consumido e cancela as visitas.
+- **Agenda de técnicos:** visita dentro da jornada, no mesmo dia, com deslocamento antes do início também dentro da
+  jornada; dia útil da filial (fim de semana só para quem atende); UF na região do técnico; categoria do serviço nas
+  habilidades; sem sobreposição com outra visita agendada, considerando o deslocamento das duas. A disponibilidade
+  mostra as janelas livres do dia.
+- **Execução e checklist:** chegada e saída (saída depois), procedimentos obrigatórios; medição fora da faixa reprova o
+  item automaticamente; item obrigatório pendente, sem evidência exigida ou reprovado impede concluir. As horas da
+  execução são rateadas nas atividades sem apontamento.
+- **Faturamento:** só OS aceita e fora de garantia, uma vez por OS (enquanto não cancelado).
+  - Itens: do orçamento aprovado (com o desconto) ou das atividades (hora realizada × preço, ou quantidade × preço) e
+    dos materiais cobráveis consumidos.
+  - Município do ISS: o do cliente em instalação/montagem (LC 116, art. 3º), senão o da filial.
+  - Retenções sugeridas para tomador PJ: IRRF 1,5% e PIS/COFINS/CSLL 4,65%, cada grupo dispensado abaixo de R$ 10;
+    INSS 11% na cessão de mão de obra; ISS retido conforme o catálogo. Ajustáveis no rascunho.
+  - NFS-e: `fiscal.documentos_service.criar_nfse` e `emitir_nfse` — o título a receber nasce na autorização, pelo
+    Fiscal. Rejeição deixa o faturamento `REJEITADO` para nova tentativa.
+  - Recibo: exige condição de pagamento; `financeiro.service.gerar_titulos` gera as parcelas (origem `SERVICOS`).
+  - Cancelamento (justificativa ≥ 15 caracteres): NFS-e pelo evento de cancelamento do Fiscal; recibo cancela os
+    títulos sem baixa e estorna a contabilização. A OS volta a `ACEITA`.
+- **Garantias:** criadas no aceite ou manualmente (serviço ou produto, cobertura obrigatória). Situação calculada:
+  futura, vigente, expirada, cancelada. Ocorrência fora da vigência já nasce não coberta; cobrir ocorrência de
+  garantia expirada dá 422; negar exige justificativa; cancelar exige decidir as ocorrências em análise.
+- **Portal:** visão por cliente com chamados, garantias vigentes, visitas futuras e títulos a receber em aberto da
+  filial; abre chamado pelo canal `PORTAL` com o mesmo SLA.
+
+## Lacunas
+
+- Portal operado pelo atendimento: não há login externo do cliente nem titularidade por documento (portal do cliente
+  é escopo separado da lane D).
+- Retenções são sugestão parametrizada no código; não usam as regras de retenção do Fiscal (que são para pagamentos).
+- Assinatura do aceite é texto/imagem informada, sem certificado digital.
+- A verificação de SLA é sob demanda (`sla/verificar`); falta agendar a rotina no agendador.

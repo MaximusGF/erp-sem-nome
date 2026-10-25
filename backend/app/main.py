@@ -53,6 +53,8 @@ from app.modules.plataforma.router import router as plataforma_router  # lane A
 from app.modules.portal.router import router as portal_router
 from app.modules.seguranca.router import router as seguranca_router
 from app.modules.workflow.router import router as workflow_router
+from app.modules.logistica.router import router as logistica_router  # lane D
+from app.modules.servicos.router import router as servicos_router  # lane D
 
 instalar_log_alteracoes()
 
@@ -126,7 +128,8 @@ for r in (seguranca_router, core_router, mestres_router, cadastros_router, movim
           importacao_extra_router, importacao_router, bancario_canais_router, bancario_router, cobranca_router, cobranca_publica, portal_router, formalizacao_router,
           dashboard.router,
           documentos_gestao_router, documentos_router, documentos_publico_router, lgpd_router,  # lane B
-          folha_rh_router, folha_ponto_router, folha_dp_router):  # lane B — RH
+          folha_rh_router, folha_ponto_router, folha_dp_router,  # lane B — RH
+          logistica_router, servicos_router):  # lane D
     api.include_router(r)
 
 
