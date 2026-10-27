@@ -37,6 +37,12 @@ As entidades novas seguem as mesmas regras das já existentes:
 | `HISTORICO_LEGADO` | Registro do sistema antigo, só para consulta. Colunas extras vão para os detalhes | exclui |
 | `MARCACOES_PONTO` | Marcação do relógio (ver abaixo) | exclui |
 | `NFE_ENTRADA` | XML avulso ou ZIP (ver abaixo) | cancela o movimento e rejeita a entrada |
+| `PERFIS` | Uma linha por perfil × recurso. As ações são conferidas no catálogo de recursos e somadas às existentes (a carga nunca tira acesso) | devolve as ações anteriores; permissão nova é retirada |
+| `FOLHA_HISTORICA` (histórica) | Holerite de mês já encerrado, achado por matrícula ou CPF. Confere líquido = proventos − descontos; não recalcula | exclui |
+| `FERIAS_RESCISOES` (histórica) | `evento` FERIAS (período aquisitivo de até 12 meses, gozo + abono até 30 dias) ou RESCISAO (marca o funcionário como demitido) | exclui; a rescisão reativa o funcionário |
+| `PRECOS` | Preço por tabela e produto (SKU). Cria a tabela se não existir; altera preço só com "atualizar existentes" | devolve o preço anterior; preço novo é retirado |
+| `FORNECEDORES` | Parceiro como fornecedor; um cliente já cadastrado ganha o papel de fornecedor | exclui o que a carga criou |
+| `COMPRAS_HISTORICO`, `VENDAS_HISTORICO`, `ORCAMENTOS_HISTORICO` (histórica) | Documento do sistema antigo guardado para consulta pelo CPF/CNPJ do parceiro. Não gera OC, movimento nem título | exclui |
 
 - **`CONFIGURACOES`:** grava três tipos de parâmetro:
   - `CONTABIL`: parâmetro → conta;

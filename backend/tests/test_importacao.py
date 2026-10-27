@@ -22,7 +22,9 @@ def test_catalogo_de_entidades_e_planilha_modelo(client):
     assert chaves == {"USUARIOS", "PARCEIROS", "PRODUTOS", "TITULOS", "BAIXAS", "LANCAMENTOS",
                       "SALDOS_ESTOQUE", "FUNCIONARIOS", "FILIAIS", "PLANO_CONTAS", "CENTROS_CUSTO",
                       "SALDOS_CONTABEIS", "REGRAS_FISCAIS", "OBRIGACOES", "PROCESSOS", "CONFIGURACOES",
-                      "HISTORICO_LEGADO", "MARCACOES_PONTO", "NFE_ENTRADA"}
+                      "HISTORICO_LEGADO", "MARCACOES_PONTO", "NFE_ENTRADA", "PERFIS", "FOLHA_HISTORICA",
+                      "FERIAS_RESCISOES", "PRECOS", "FORNECEDORES", "COMPRAS_HISTORICO", "VENDAS_HISTORICO",
+                      "ORCAMENTOS_HISTORICO"}
     titulos = next(e for e in entidades if e["entidade"] == "TITULOS")
     assert titulos["modos"] == ["OPERACIONAL", "ABERTURA", "HISTORICA"]
     assert titulos["reversivel"] is True
@@ -229,7 +231,7 @@ def test_idempotencia_da_carga_e_reconciliacao(client):
     assert rec["checksum"] and rec["executado_em"]
 
     painel = client.get("/api/importacao/painel").json()
-    assert painel["jobs"] >= 1 and painel["entidades_suportadas"] == 19
+    assert painel["jobs"] >= 1 and painel["entidades_suportadas"] == 27
     assert painel["linhas_rejeitadas"] >= 1
 
 

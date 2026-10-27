@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.common import RegraNegocio, ZERO, q
 from app.modules.importacao import entidades as ent
-from app.modules.importacao import entidades_extra  # noqa: F401 — registra as entidades de migração
+from app.modules.importacao import entidades_extra, entidades_lanes  # noqa: F401 — registra as entidades de migração
 from app.modules.importacao.models import (
     CARREGADO, CONCLUIDO, L_ATUALIZADA, L_CRIADA, L_IGNORADA, L_INVALIDA, L_REVERTIDA, L_VALIDA, PARCIAL,
     REJEITADO, REVERTIDO, SIMULADO, VALIDADO, ImportacaoJob, ImportacaoLinha, ModeloImportacao,
