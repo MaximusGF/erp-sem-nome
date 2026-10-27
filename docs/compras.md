@@ -121,6 +121,9 @@ compra emergencial (aprovação extraordinária).
   (`fiscal.importacao.ler_xml`, itens casados por produto).
   - Recusa duplicidade (fornecedor + número + série, ou chave), chave inválida, chave de outro CNPJ ou com outro
     número, e total que não fecha com itens + IPI + frete.
+  - Entrada em dobro: a NF-e registrada numa OC não é escriturada na fila do Fiscal com tipo que movimenta
+    estoque ou financeiro (o estoque sai do aceite do recebimento e o título da liberação); e a NF-e já
+    escriturada no Fiscal com esses efeitos não é registrada na OC sem cancelar o movimento.
   - Conferência por item: quantidade faturada × aceita ainda não faturada; preço × OC (tolerância da categoria);
     alíquotas de IPI e ICMS × OC.
   - Cada diferença vira divergência com tratamento proposto e decisão (aceitar, recusar, devolver, cobrar o
@@ -213,4 +216,5 @@ OCs emitidas antes desta versão não têm itens em `cmp_oc_itens`: seguem no fl
 - Envio real do convite da RFQ por e-mail e portal do fornecedor para responder a proposta: a proposta é
   registrada pelo comprador.
 - A NF de devolução é informada (número/chave); a emissão fica no módulo Fiscal.
-- Importação de preços, compras e fornecedores pela central de importação depende da lane A.
+- Importação: preços (`PRECOS`), fornecedores (`FORNECEDORES`) e histórico de pedidos (`COMPRAS_HISTORICO`)
+  entram pela central de importações; pedidos antigos ficam só para consulta, não viram OC.

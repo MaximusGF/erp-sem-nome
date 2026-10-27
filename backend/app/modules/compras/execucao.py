@@ -418,6 +418,19 @@ def _itens_do_xml(db: Session, oc: OrdemCompra, entrada_xml_id: int) -> tuple[li
     return itens, cab
 
 
+def _exigir_xml_nao_escriturado_com_estoque(db: Session, chave: str) -> None:
+    """Contraparte da trava do Fiscal: a NF-e já escriturada na fila de entradas com tipo que movimentou estoque ou
+    financeiro não entra de novo pela OC."""
+    from app.modules.fiscal.apuracao_models import EntradaXml
+    from app.modules.movimentos.models import Movimento
+    e = db.scalar(select(EntradaXml).where(EntradaXml.chave == chave, EntradaXml.estado == "ESCRITURADA"))
+    mov = db.get(Movimento, e.movimento_id) if e is not None and e.movimento_id else None
+    if mov is not None and mov.status != "CANCELADO" and (mov.tipo.efeito_estoque != "NENHUM"
+                                                        or mov.tipo.efeito_financeiro != "NENHUM"):
+        raise RegraNegocio(f"NF-e já escriturada no Fiscal (movimento {mov.numero}) com estoque/financeiro: cancele o "
+                           "movimento antes de registrá-la na OC")
+
+
 def registrar_nota(db: Session, oc: OrdemCompra, dados, usuario_id: int) -> NotaFornecedor:
     if oc.status in (OC_CANCELADA, OC_RECUSADA):
         raise RegraNegocio(f"OC {oc.status.lower()} não recebe nota")
@@ -442,6 +455,8 @@ def registrar_nota(db: Session, oc: OrdemCompra, dados, usuario_id: int) -> Nota
             raise RegraNegocio("Chave de acesso não pertence ao CNPJ do fornecedor da OC")
         if int(chave[25:34]) != int(numero):
             raise RegraNegocio("Número da nota diferente do número contido na chave")
+    if chave:
+        _exigir_xml_nao_escriturado_com_estoque(db, chave)
     mesma = and_(NotaFornecedor.numero == numero, NotaFornecedor.serie == serie)
     dup = db.scalars(select(NotaFornecedor).where(
         NotaFornecedor.fornecedor_id == oc.fornecedor_id, NotaFornecedor.status != "CANCELADA",

@@ -140,8 +140,10 @@ def test_sla_horas_uteis_escalonamento_e_kanban(client):
     r = client.post(f"{API}/chamados/{c['id']}/mover", json={"estado": "RESOLVIDO", "observacao": "x"})
     assert r.status_code == 422 and "não permitida" in r.json()["detail"]
 
-    esc = client.post(f"{API}/sla/verificar").json()["escalonados"]
-    assert esc == [{"chamado_id": c["id"], "numero": c["numero"], "nivel": 1, "responsavel": "Coordenação"}]
+    rodada = client.post("/api/workflow/rotinas/sla_chamados/executar").json()  # a mesma verificação, pelo agendador
+    assert rodada["sucesso"] and rodada["resultado"].startswith("1 chamado"), rodada
+    hist = client.get(f"{API}/chamados/{c['id']}").json()
+    assert hist["nivel_escalonamento"] == 1
     assert client.post(f"{API}/sla/verificar").json()["escalonados"] == []  # não repete o nível
 
     c = client.post(f"{API}/chamados/{c['id']}/mover", json={"estado": "EM_TRIAGEM"}).json()

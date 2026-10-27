@@ -86,6 +86,17 @@ def _importacoes_agendadas(db: Session) -> str:
     return f"importações agendadas: {r['conectores']} conector(es), {r['erros']} erro(s)"
 
 
+def _verificar_sla_chamados(db: Session) -> str:
+    from app.modules.core.models import Coligada, Filial
+    from app.modules.servicos import service as servicos
+    total = 0
+    for coligada_id in db.scalars(select(Coligada.id)):
+        filiais = list(db.scalars(select(Filial.id).where(Filial.coligada_id == coligada_id)))
+        if filiais:
+            total += len(servicos.verificar_sla(db, coligada_id, filiais))
+    return f"{total} chamado(s) escalonado(s) por SLA"
+
+
 ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     "escalonar_workflow": ("Escalonar etapas de aprovação vencidas", _escalonar_workflow),
     "avisar_atrasos": ("Avisar aprovadores de prazos vencidos", _avisar_atrasos),
@@ -95,6 +106,7 @@ ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     "coletar_retornos": ("Coletar retornos bancários nas pastas/SFTP", _coletar_retornos),
     "sincronizar_agregadores": ("Buscar extrato pelo agregador de Open Finance", _sincronizar_agregadores),
     "importacoes_agendadas": ("Rodar os conectores de importação agendados", _importacoes_agendadas),
+    "sla_chamados": ("Escalonar chamados de serviço pelo SLA", _verificar_sla_chamados),
 }
 
 

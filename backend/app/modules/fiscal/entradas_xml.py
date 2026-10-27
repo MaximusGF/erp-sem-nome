@@ -213,6 +213,20 @@ def amarrar(db: Session, filial, e: EntradaXml, codigo_fornecedor: str, produto_
     return classificar(db, filial, e)
 
 
+def _exigir_fora_do_compras(db: Session, e: EntradaXml, tipo_id: int) -> None:
+    """A NF-e já registrada numa OC do Compras tem estoque (aceite do recebimento) e título (três vias) lançados lá:
+    escriturá-la aqui com tipo que movimenta estoque ou financeiro lançaria tudo em dobro."""
+    from app.modules.compras.models_p2p import NotaFornecedor
+    from app.modules.movimentos.models import TipoMovimento
+    nota = db.scalar(select(NotaFornecedor).where(NotaFornecedor.status != "CANCELADA",
+                                                  (NotaFornecedor.entrada_xml_id == e.id) | (NotaFornecedor.chave == e.chave)))
+    tipo = db.get(TipoMovimento, tipo_id)
+    if nota is not None and tipo is not None and (tipo.efeito_estoque != "NENHUM" or tipo.efeito_financeiro != "NENHUM"):
+        raise RegraNegocio(f"NF-e registrada na OC do Compras (nota {nota.numero}/{nota.serie}): estoque e título saem "
+                           "pelo recebimento e pela conferência de três vias. Escriture com um tipo só fiscal ou "
+                           "rejeite esta entrada")
+
+
 def escriturar(db: Session, filial, e: EntradaXml):
     if e.estado != "CLASSIFICADA":
         raise RegraNegocio("Só se escritura entrada classificada e sem pendências")
@@ -220,6 +234,7 @@ def escriturar(db: Session, filial, e: EntradaXml):
     from app.modules.movimentos import service as movimentos
     from app.modules.movimentos.schemas import MovimentoIn
     dados = json.loads(e.classificacao)["movimento"]
+    _exigir_fora_do_compras(db, e, dados["tipo_id"])
     mov = movimentos.salvar(db, filial, MovimentoIn(**dados))
     if mov.tipo.exige_aprovacao:
         movimentos.aprovar(db, mov)

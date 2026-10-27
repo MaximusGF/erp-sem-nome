@@ -581,3 +581,29 @@ def test_acompanhamento_internacional_e_painel(client):
     kpi = next(k for k in p["kpis"] if k["indicador"] == "ENTREGAS_ATRASADAS")
     assert kpi["meta"] == 0 and kpi["atingida"] is True
     assert p["indicadores"]["VALOR_COMPRADO"] >= 300
+
+
+def test_nfe_nao_entra_em_dobro_pelo_compras_e_pelo_fiscal(client):
+    from tests.test_apuracao_fiscal import _xml_fornecedor
+    produto = _produto(client)
+    tipo = next(t["id"] for t in client.get("/api/movimentos/tipos").json() if t["codigo"] == "1.2.01")
+    _ok(client.post("/api/fiscal/regras-entrada", json={"descricao": "Beta: insumos", "parceiro_id": _fornecedor(client),
+                                                        "tipo_movimento_id": tipo, "condicao_id": _cond(client)}))
+
+    def fila(numero):
+        _, xml = _xml_fornecedor(numero, cprod="CIM-OC")
+        e = _ok(client.post("/api/fiscal/entradas-xml", files={"arquivo": ("n.xml", xml, "application/xml")}))["recebidas"][0]
+        return _ok(client.post(f"/api/fiscal/entradas-xml/{e['id']}/amarrar",
+                               json={"codigo_fornecedor": "CIM-OC", "produto_id": produto}))
+
+    # registrada na OC: a fila não escritura com tipo que movimenta estoque
+    _, oc = _oc_simples(client, produto, quantidade=10, preco=30)
+    e = fila(7001)
+    _ok(client.post("/api/compras/notas", json={"ordem_id": oc["id"], "entrada_xml_id": e["id"]}), 201)
+    _erro(client.post(f"/api/fiscal/entradas-xml/{e['id']}/escriturar"), "Compras")
+
+    # escriturada no Fiscal: a OC não aceita a mesma chave
+    _, oc2 = _oc_simples(client, produto, quantidade=10, preco=30)
+    e2 = fila(7002)
+    _ok(client.post(f"/api/fiscal/entradas-xml/{e2['id']}/escriturar"))
+    _erro(client.post("/api/compras/notas", json={"ordem_id": oc2["id"], "entrada_xml_id": e2["id"]}), "já escriturada")
