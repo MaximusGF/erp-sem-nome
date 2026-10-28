@@ -138,6 +138,26 @@ RECURSOS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "EST_REPOSICAO": ("ESTOQUE", "Reposição (mínimo/máximo e ponto de pedido)",
                       ("consultar", "incluir", "alterar", "calcular", "requisitar")),
     "EST_VALORIZACAO": ("ESTOQUE", "Valorização e reavaliação de custo", ("consultar", "incluir", "alterar", "aprovar")),
+    # claude-2 — qualidade
+    "QUA_PAINEL": ("QUALIDADE", "Painel da qualidade", ("consultar",)),
+    "QUA_PLANOS": ("QUALIDADE", "Plano de controle da qualidade", ("consultar", "incluir", "alterar", "aprovar", "revisar")),
+    "QUA_INSPECOES": ("QUALIDADE", "Inspeção em estoque, em processo e final",
+                      ("consultar", "incluir", "alterar", "inspecionar", "concluir", "cancelar")),
+    "QUA_NC": ("QUALIDADE", "Não conformidades", ("consultar", "incluir", "alterar", "analisar", "encerrar", "cancelar")),
+    "QUA_QUARENTENA": ("QUALIDADE", "Quarentena e liberação de lotes",
+                       ("consultar", "incluir", "alterar", "decidir", "cancelar")),
+    "QUA_CAPA": ("QUALIDADE", "Ação corretiva e preventiva (CAPA)",
+                 ("consultar", "incluir", "alterar", "executar", "verificar", "cancelar")),
+    "QUA_AUDITORIAS": ("QUALIDADE", "Auditorias internas",
+                       ("consultar", "incluir", "alterar", "executar", "concluir", "encerrar", "cancelar")),
+    "QUA_HOMOLOGACAO": ("QUALIDADE", "Homologação de fornecedores (qualidade)",
+                        ("consultar", "incluir", "alterar", "avaliar", "suspender")),
+    "QUA_CALIBRACAO": ("QUALIDADE", "Instrumentos, certificações e calibrações",
+                       ("consultar", "incluir", "alterar", "efetivar", "bloquear")),
+    "QUA_RECLAMACOES": ("QUALIDADE", "Reclamações de cliente e garantia",
+                        ("consultar", "incluir", "alterar", "analisar", "responder", "encerrar", "cancelar")),
+    "QUA_INDICADORES": ("QUALIDADE", "Indicadores da qualidade e planos de melhoria",
+                        ("consultar", "incluir", "alterar", "apurar")),
 
     "FIS_REGRAS": ("FISCAL", "Regras de tributação e alíquotas", CRUD),
     "FIS_LIVROS": ("FISCAL", "Livros fiscais", ("consultar",)),
@@ -306,6 +326,8 @@ RECURSOS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "RH_INTEGRACAO": ("RH", "Integração da folha com o contas a pagar", ("consultar", "alterar")),
     "RH_AUDITORIA": ("RH", "Auditoria trabalhista", ("consultar",)),
 }
+
+SISTEMAS["QUALIDADE"] = "Qualidade e conformidade"  # claude-2 — qualidade
 
 RECURSO_MOVIMENTO = {"VENDA": "MOV_VENDA", "COMPRA": "MOV_COMPRA", "ESTOQUE": "MOV_ESTOQUE"}
 

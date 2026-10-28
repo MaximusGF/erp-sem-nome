@@ -57,6 +57,7 @@ from app.modules.workflow.router import router as workflow_router
 from app.modules.logistica.router import router as logistica_router  # lane D
 from app.modules.servicos.router import router as servicos_router  # lane D
 from app.modules.contratos.router import router as contratos_router  # lane D  # claude-1
+from app.modules.qualidade.router import router as qualidade_router  # claude-2 — qualidade
 
 instalar_log_alteracoes()
 
@@ -135,6 +136,7 @@ for r in (seguranca_router, core_router, mestres_router, cadastros_router, movim
           contratos_router):  # lane D — contratos e jurídico  # claude-1
     api.include_router(r)
 api.include_router(estoque_wms_router)  # claude-2 — estoque e WMS
+api.include_router(qualidade_router)  # claude-2 — qualidade
 
 
 @api.get("/health", tags=["Core"])
