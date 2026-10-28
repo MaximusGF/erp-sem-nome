@@ -764,7 +764,7 @@ def _hash_evento(e: LogImutavel) -> str:
 
 
 def _ultimo(db: Session) -> LogImutavel | None:
-    return db.scalars(select(LogImutavel).order_by(LogImutavel.sequencia.desc())).first()
+    return db.scalars(select(LogImutavel).order_by(LogImutavel.sequencia.desc()).limit(1)).first()
 
 
 def _anexar(db: Session, **campos) -> LogImutavel:
@@ -802,7 +802,7 @@ def registrar_evento(db: Session, *, entidade: str, tipo_evento: str, justificat
                    campos_alterados=_canon(campos), documento_id=documento_id)
 
 
-def selar(db: Session, limite: int = 5000) -> dict:
+def selar(db: Session, limite: int = 1000) -> dict:  # lotes curtos: o atraso alcança em poucas rodadas
     """Copia para o livro encadeado as alterações de dados ainda não seladas (agrupadas por registro e instante)."""
     desde = db.scalar(select(func.max(LogImutavel.origem_ate))) or 0
     linhas = list(db.scalars(select(AuditoriaAlteracao).where(AuditoriaAlteracao.id > desde,
