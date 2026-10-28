@@ -1,0 +1,259 @@
+# Roteiro de teste manual de ponta a ponta
+
+Ordem para testar o ERP inteiro à mão, do zero até o fechamento do mês. Cada fase usa o que a anterior criou, então
+siga na ordem. Em cada passo há o caminho no menu, o que fazer e o que deve acontecer. Marque ✅ ou ❌ e, no ❌,
+anote a mensagem e o print.
+
+Os casos feitos para tentar quebrar o sistema estão em [casos-de-teste.md](casos-de-teste.md). Rode-os ao fim de
+cada fase, depois que o caminho feliz passar.
+
+---
+
+## Fase 0 — Preparação (15 min)
+
+| # | Passo | Resultado esperado |
+|---|---|---|
+| 0.1 | Abra `http://localhost:8080` (ou o endereço da nuvem) | Tela de login |
+| 0.2 | Entre com o seu usuário administrador | Painel inicial; no topo, a coligada e a filial ativas |
+| 0.3 | Troque a filial no seletor do topo e volte | Os dados das telas mudam com a filial |
+| 0.4 | Abra **Atlas do ERP → Telas e campos** | Contagem de telas implementadas, parciais e não iniciadas. Anote os números: servem de linha de base |
+
+Use a empresa de demonstração. Ela já traz:
+
+| Dado | Exemplo |
+|---|---|
+| Fornecedor | Distribuidora Beta Ltda (CNPJ 12.345.678/0001-95) |
+| Clientes | Construtora Alfa Ltda; Maria da Silva (pessoa física) |
+| Produtos | 1001 Cimento CP II 50kg; 2001 Tinta |
+| Condições de pagamento | 002 à vista; 003 30 dias; 004 3 parcelas |
+| Tipos de movimento | 1.1.01 pedido de compra; 1.2.01 nota de compra; 2.1.01 pedido de venda; 2.2.01 nota de venda |
+| Conta bancária | Banco do Brasil |
+| Funcionários | 0001 Carlos Pereira; 0002 Ana Souza |
+
+> Não teste num banco com dados reais da empresa: as fases criam, cancelam e estornam documentos.
+
+---
+
+## Fase 1 — Segurança e acessos (30 min)
+
+Objetivo: provar que cada pessoa só vê e faz o que o perfil permite.
+
+| # | Caminho | Passo | Resultado esperado |
+|---|---|---|---|
+| 1.1 | Segurança → Política de senhas | Confira tamanho mínimo 8, maiúscula, minúscula, número, 5 tentativas, 60 min de inatividade | Valores salvos |
+| 1.2 | Segurança → Usuários e acessos | Crie o usuário "Vendedor Teste" com e-mail próprio e senha `Teste@1234`, com o perfil VENDEDOR no sistema COMERCIAL | Usuário criado |
+| 1.3 | (janela anônima) | Entre como Vendedor Teste | Pede a troca de senha (primeiro acesso) |
+| 1.4 | | Troque para uma senha fraca, `abc` | Recusa, dizendo a regra que faltou |
+| 1.5 | | Troque para uma senha válida | Entra. O menu mostra **só** Vendas e o que o perfil libera |
+| 1.6 | Vendas → Pedidos | Crie um pedido e tente aprová-lo | Cria; **não** aprova (o perfil VENDEDOR não tem aprovar) |
+| 1.7 | (administrador) Segurança → Usuários conectados | Encerre a sessão do Vendedor Teste | Na janela anônima, o próximo clique volta ao login |
+| 1.8 | Segurança → Auditoria | Filtre pelo Vendedor Teste | Aparecem o login, a criação do pedido e a tentativa de aprovação |
+| 1.9 | (janela anônima) | Erre a senha 5 vezes | Usuário bloqueado por 15 min, com mensagem clara |
+
+---
+
+## Fase 2 — Estrutura e cadastros (40 min)
+
+| # | Caminho | Passo | Resultado esperado |
+|---|---|---|---|
+| 2.1 | Configurações → Filiais | Confira CNPJ, endereço e código IBGE da filial | Dados completos (a NF-e depende disso) |
+| 2.2 | Corporativo → Calendário corporativo | Confira os feriados nacionais do ano | Feriados listados |
+| 2.3 | Cadastros → Clientes e fornecedores | Crie uma PJ contribuinte do ICMS **sem** inscrição estadual | Recusa: contribuinte exige IE |
+| 2.4 | | Crie com CNPJ alfanumérico `12.ABC.345/01DE-35`, UF SP, IE `110.042.490.114` | Cria e grava o CNPJ sem máscara |
+| 2.5 | Cadastros → Produtos | Crie um produto sem NCM | Recusa |
+| 2.6 | | Crie um produto com NCM `25232910` e preço de venda | Cria |
+| 2.7 | Cadastros → Condições de pagamento | Abra a 004 | 3 parcelas com dias e percentuais |
+| 2.8 | Fiscal → Regras de tributação | Abra a regra de saída interna | CFOP 5102 interno, 6102 interestadual |
+| 2.9 | Contábil → Plano de contas | Tente criar a conta `6.1.05.001` debaixo da conta analítica 6.1.05 | Recusa: conta analítica não tem filha |
+
+---
+
+## Fase 3 — Compra até o estoque e o contas a pagar (45 min)
+
+Fluxo: pedido de compra → aprovação → nota do fornecedor → estoque, título e contabilidade.
+
+| # | Caminho | Passo | Resultado esperado |
+|---|---|---|---|
+| 3.1 | Compras → Pedidos e notas de compra | Novo pedido tipo 1.1.01, fornecedor Distribuidora Beta, condição 003, 200 × produto 1001 a R$ 30,00 | Pedido ABERTO; ICMS de prévia R$ 1.080,00 |
+| 3.2 | | Tente faturar antes de aprovar | Recusa: exige aprovação |
+| 3.3 | | Aprove e fature informando número 123, série 1 e a chave de acesso da nota do fornecedor | Nota CONCLUÍDA de R$ 6.000,00; pedido ATENDIDO |
+| 3.4 | Estoque → Saldos | Procure o produto 1001 | 200 unidades; custo médio = (6.000 − 1.080 ICMS − 81,18 PIS − 373,92 COFINS) ÷ 200 = **R$ 22,3245** |
+| 3.5 | Estoque → Kardex | Produto 1001 | Uma entrada de 200 com o custo acima |
+| 3.6 | Financeiro → Contas a pagar | Título da Distribuidora Beta | R$ 6.000,00 vencendo em 30 dias |
+| 3.7 | Contábil → Lançamentos | Filtre a origem MOVIMENTO | Lançamento com débitos de R$ 6.000,00 e partidas que fecham |
+| 3.8 | Compras → Pedidos e notas | Lance outra nota com a **mesma** chave | Recusa: "já foi lançada" |
+| 3.9 | | Lance a nota número 124 com a chave da 123 | Recusa: chave inconsistente com o número |
+
+### Fase 3B — Compras com requisição, cotação e três vias
+
+| # | Caminho | Passo | Resultado esperado |
+|---|---|---|---|
+| 3B.1 | Compras → Requisições de compra | Crie a requisição "Cimento para obra", 100 sacos, valor estimado R$ 30,00; submeta | Vai para aprovação conforme as alçadas |
+| 3B.2 | Aprovações → Central de tarefas | Aprove (com outro usuário, se houver segregação) | Requisição APROVADA |
+| 3B.3 | Compras → Solicitação de cotação (RFQ) | Cote com 2 fornecedores; abra o Mapa comparativo | Mapa mostra o menor preço total e o prazo |
+| 3B.4 | | Escolha a vencedora e gere a OC sem título na emissão | OC emitida |
+| 3B.5 | Compras → Conferência de recebimento | Receba 100, aceite 95 (5 avariados) | Estoque entra com 95 **uma única vez** |
+| 3B.6 | Compras → Notas do fornecedor (três vias) | Registre a nota com 100 unidades | Divergência: faturado 100 × aceito 95 |
+| 3B.7 | Compras → Gestão de divergências | Trate (recusar ou cobrar o fornecedor) e libere | Título a pagar gerado só depois da liberação |
+| 3B.8 | Fiscal → Entrada de XML | Escriture com tipo que movimenta estoque o XML da nota que você registrou na OC | Recusa: a NF-e está na OC do Compras (evita estoque em dobro) |
+
+---
+
+## Fase 4 — Venda, NF-e, devolução e cancelamento (45 min)
+
+| # | Caminho | Passo | Resultado esperado |
+|---|---|---|---|
+| 4.1 | Vendas → Pedidos e notas de venda | Pedido 2.1.01 para Construtora Alfa, condição 004, frete R$ 30,00, 100 × 1001 com 5% de desconto | Produtos R$ 4.290,00; desconto R$ 214,50 |
+| 4.2 | | Aprove e fature **60** das 100 unidades | NF nº 1 com chave de 44 dígitos, CFOP 5102, frete proporcional R$ 18,00; pedido ATENDIDO_PARCIAL |
+| 4.3 | Financeiro → Contas a receber | Títulos da NF | 3 parcelas |
+| 4.4 | Estoque → Saldos | Produto 1001 | 140 (200 − 60) |
+| 4.5 | Vendas → (NF) → XML | Baixe o XML | Contém a chave, `<CFOP>5102</CFOP>` e `<indIEDest>1</indIEDest>` |
+| 4.6 | Vendas → Pedido | Tente faturar mais 41 | Recusa: acima do saldo pendente (40) |
+| 4.7 | Vendas → NF → Devolver | Devolva 10 unidades | Devolução com CFOP 1202; estoque volta a 150; 1ª parcela fica PARCIAL |
+| 4.8 | | Cancele a NF com a devolução ativa | Recusa |
+| 4.9 | | Cancele a devolução com o motivo "curto" | Recusa: motivo curto demais |
+| 4.10 | | Cancele a devolução e depois a NF, com motivo de 15+ caracteres | Estoque volta a 200; títulos CANCELADOS; pedido volta a APROVADO; 2 estornos contábeis |
+| 4.11 | Fiscal → Monitor de NF-e | Emita uma NF-e (modo SIMULADO) e gere o DANFE | Autorizada; DANFE em PDF |
+| 4.12 | Fiscal → Monitor de NF-e | Carta de correção e cancelamento | Eventos registrados com protocolo |
+
+### Bloqueios de venda
+
+| # | Passo | Resultado esperado |
+|---|---|---|
+| 4.13 | Nota de venda direta (2.2.01) de 5 unidades de um produto **sem** estoque; concluir | Recusa: "Estoque insuficiente" |
+| 4.14 | Pedido de 2.500 unidades para Construtora Alfa; aprovar | Recusa: "Limite de crédito" |
+| 4.15 | Pedido com vendedor e 15% de desconto | Recusa: desconto acima do permitido ao vendedor |
+
+---
+
+## Fase 5 — Fiscal: DIFAL, livros e apuração (30 min)
+
+| # | Caminho | Passo | Resultado esperado |
+|---|---|---|---|
+| 5.1 | Fiscal → Alíquotas por UF | MG: alíquota interna 18%, FCP 2% | Salvo |
+| 5.2 | Cadastros → Clientes | Pessoa física "João de Minas", CPF 123.456.789-09, Belo Horizonte/MG (IBGE 3106200) | Criado |
+| 5.3 | Vendas | Nota 2.2.01 para João, 10 × 1001 a R$ 100,00, à vista; concluir | CFOP 6102, ICMS 12% = R$ 120,00, DIFAL R$ 73,17, FCP R$ 21,46 |
+| 5.4 | Fiscal → DIFAL por UF | Mês atual | MG: DIFAL 73,17 e FCP 21,46 |
+| 5.5 | Fiscal → Livros fiscais | Livro de saídas | Resumo por CFOP com 6102 e ICMS 120 |
+| 5.6 | Fiscal → Apuração de impostos | ICMS do mês | Débitos 120, créditos 1.080 (da compra), saldo credor a transportar 960 |
+| 5.7 | | Feche a apuração e tente cancelar a NF do João | Recusa: período fiscal fechado |
+| 5.8 | | Reabra a apuração | Volta a permitir |
+| 5.9 | Fiscal → Regras de tributação | Regra de SAÍDA com CFOP 1102 | Recusa: CFOP de entrada numa saída |
+| 5.10 | | Regra com CST 20 sem percentual de redução | Recusa: CST 20 exige redução |
+| 5.11 | Fiscal → Entrada de XML | Suba um XML de fornecedor; crie a regra de entrada; amarre o produto; escriture | RECEBIDA → CLASSIFICADA → ESCRITURADA; o mesmo XML de novo é recusado |
+
+---
+
+## Fase 6 — Financeiro, bancos e cobrança (45 min)
+
+| # | Caminho | Passo | Resultado esperado |
+|---|---|---|---|
+| 6.1 | Financeiro → Contas a pagar | Baixe R$ 1.000,00 com R$ 10,00 de juros do título de R$ 6.000,00, pelo Banco do Brasil | Saldo R$ 5.000,00; lançamento D fornecedores 1.000, D juros 10, C banco 1.010 |
+| 6.2 | | Estorne a baixa com motivo | Saldo volta a 6.000; lançamento estornado |
+| 6.3 | | Título manual "ALUGUEL" R$ 2.500,00 com natureza 2.02 (despesa) | Criado, com provisão contábil |
+| 6.4 | | Título a pagar com natureza 1.01 (de receita) | Recusa: natureza incompatível |
+| 6.5 | Financeiro → Renegociação | Junte 2 títulos do **mesmo** cliente num acordo de 3 parcelas | Originais baixados; 3 parcelas novas |
+| 6.6 | | Junte títulos de clientes diferentes | Recusa |
+| 6.7 | Financeiro → Adiantamentos | Adiantamento recebido de R$ 500,00; compense um título | Saldo do título cai R$ 500,00 |
+| 6.8 | Financeiro → Extrato de caixa | Lançamento manual, conciliação e estorno | Saldo do extrato bate |
+| 6.9 | Financeiro → Fluxo de caixa | Próximos 90 dias | Entradas e saídas dos títulos criados |
+| 6.10 | Bancário → Convênios e favorecidos | Convênio de pagamento; favorecido com conta | Favorecido exige aprovação |
+| 6.11 | Bancário → Fábrica de pagamentos | Lote com o título da Beta; autorize e gere o CNAB 240 | Arquivo gerado; lote TRANSMITIDO |
+| 6.12 | Bancário → Retornos e conciliação | Importe o retorno com liquidação | Título baixado pelo retorno |
+| 6.13 | Bancário → Conciliação bancária (OFX) | Importe um OFX do banco | Lançamentos casados com o extrato |
+| 6.14 | Cobrança → Boletos | Boleto de um título a receber; gere a remessa | Nosso número e linha digitável |
+| 6.15 | Cobrança → Recebimento Pix | Cobrança Pix | QR Code; expira no prazo (rotina `expirar_pix`) |
+
+---
+
+## Fase 7 — Contabilidade e fechamento (30 min)
+
+| # | Caminho | Passo | Resultado esperado |
+|---|---|---|---|
+| 7.1 | Contábil → Lançamentos | Manual: D 6.1.05 R$ 100,00 / C 1.1.01.001 R$ 90,00 | Recusa: desbalanceado |
+| 7.2 | | D na conta sintética 6.1 | Recusa: conta sintética |
+| 7.3 | | D 6.1.05 / C 1.1.01.001, R$ 100,00, "Material de escritório" | Lançado |
+| 7.4 | Contábil → Balancete | 1º de janeiro até hoje | A soma das contas de nível 1 dá **zero** |
+| 7.5 | Contábil → DRE e Balanço | Mesmo período | DRE com o resultado; balanço fechado (ativo = passivo + PL) |
+| 7.6 | Contábil → Períodos e apuração | Apuração do resultado | Resultado não apurado = 0 |
+| 7.7 | | Feche o mês atual com meses anteriores abertos | Recusa: fechamento sequencial |
+| 7.8 | | Feche em ordem e tente lançar no mês fechado | Recusa: período fechado |
+| 7.9 | Contábil → Orçado x realizado | Orçamento de uma conta de despesa | Mostra o realizado contra o orçado |
+
+---
+
+## Fase 8 — Patrimônio (15 min)
+
+| # | Caminho | Passo | Resultado esperado |
+|---|---|---|---|
+| 8.1 | Patrimônio → Bens | Bem "Balcão", plaqueta PAT-001, grupo 01 (10% a.a.), R$ 12.000,00, adquirido no dia 1º do mês passado | Criado |
+| 8.2 | Patrimônio → Cálculo de depreciação | Calcule o mês passado | R$ 100,00 (12.000 × 10% ÷ 12) |
+| 8.3 | | Calcule janeiro do ano que vem | Recusa: cálculo sequencial |
+| 8.4 | Patrimônio → Bens → Baixar | Venda por R$ 11.000,00 | Valor contábil 11.900; resultado −900; lançamento BAIXA_BEM |
+
+---
+
+## Fase 9 — RH e folha (60 min)
+
+| # | Caminho | Passo | Resultado esperado |
+|---|---|---|---|
+| 9.1 | RH / Folha → Funcionários | Admissão com PIS de dígito errado (12052235674) | Recusa |
+| 9.2 | | Salário abaixo do mínimo; nascimento há 15 anos; insalubridade + periculosidade; experiência de 95 dias | Cada um é recusado com a regra (CLT) |
+| 9.3 | | Admissão válida: CPF 529.982.247-25, PIS 120.52235.67-3, salário R$ 2.000,00 | Criada |
+| 9.4 | RH / Folha → Lançamentos do mês | 10 horas extras (evento 002) para o Carlos (0001) | Lançado |
+| 9.5 | RH / Folha → Cálculo da folha | Calcule o ADIANTAMENTO; tente a MENSAL antes de fechá-lo | Recusa: adiantamento aberto |
+| 9.6 | | Feche o adiantamento e calcule a mensal | Carlos: salário 3.000, HE 204,55, DSR, adiantamento 1.200, VT 180; Ana: INSS 711,51 |
+| 9.7 | | Feche a folha | FECHADA; 1 lançamento contábil de folha |
+| 9.8 | RH / Folha → Férias | Início numa sexta | Recusa: art. 134 (não pode começar 2 dias antes de feriado ou DSR) |
+| 9.9 | | 10 dias + 10 de abono | Recusa: um período precisa ter 14 dias ou mais |
+| 9.10 | | 20 dias + 10 de abono, começando numa segunda | Criadas; pagamento 2 dias antes; recibo com 1/3 |
+| 9.11 | RH / Folha → Rescisões | Ana, sem justa causa, aviso indenizado | Aviso de 30 + 3 por ano; multa FGTS de 40%; Ana DEMITIDA |
+| 9.12 | RH / Folha → Ponto eletrônico / Tratamento de ponto | Importe marcações (Integrações → Marcações de ponto) e apure | Horas extras e faltas apuradas |
+| 9.13 | RH / Folha → Eventos eSocial | Gere os eventos da admissão | Evento S-2200 validado (o envio ao governo é lacuna conhecida) |
+
+---
+
+## Fase 10 — Logística e serviços (40 min)
+
+| # | Caminho | Passo | Resultado esperado |
+|---|---|---|---|
+| 10.1 | Logística → Contratação de frete | Cote o frete de uma NF de venda | Transportadoras comparadas |
+| 10.2 | Logística → Ordens de transporte / Romaneio | Crie a ordem e o romaneio; despache | Carga em trânsito |
+| 10.3 | Logística → Comprovantes de entrega | Registre a entrega com comprovante | Entrega concluída; indicador de prazo atualizado |
+| 10.4 | Serviços → Chamados (kanban) | Abra um chamado de cliente com política de SLA | Prazos de resposta e solução calculados em horas úteis |
+| 10.5 | | Mova de ABERTO direto para RESOLVIDO | Recusa: transição não permitida |
+| 10.6 | Aprovações → Rotinas agendadas | Execute `sla_chamados` com o chamado vencido | Chamado escalonado para o nível 1 |
+| 10.7 | Serviços → Orçamentos → Ordens → Execução → Faturamento | Orçamento aprovado → OS → checklist → faturamento | Título a receber gerado |
+
+---
+
+## Fase 11 — Documentos, LGPD, aprovações, integrações e importação (45 min)
+
+| # | Caminho | Passo | Resultado esperado |
+|---|---|---|---|
+| 11.1 | Documentos → Biblioteca | Suba um contrato; gere nova versão | Versões com hash |
+| 11.2 | Documentos → Assinaturas eletrônicas | Envie para assinatura; abra o link público | Assinatura registrada; código de verificação válido |
+| 11.3 | Privacidade → Solicitações de titulares | Pedido de acesso a dados: triar, registrar providências, concluí-las e atender | Cada etapa fica no histórico; não atende com providência em aberto |
+| 11.4 | Aprovações → Processos e alçadas | Processo com segregação; o solicitante tenta aprovar | Recusa: quem solicita não aprova |
+| 11.5 | Integrações → Sistemas e credenciais | Crie um sistema externo; guarde a chave | A chave aparece uma única vez |
+| 11.6 | Integrações → Central de importações | Importe parceiros por CSV (com 1 linha de CNPJ inválido) | Linha inválida rejeitada sozinha; as outras entram |
+| 11.7 | | Simule; execute; reverta com motivo | Simulação não grava; reversão desfaz o que a carga criou |
+| 11.8 | | Importe "Tabelas de preço" e depois a mesma com preço novo e "atualizar existentes"; reverta | Preço volta ao anterior |
+
+---
+
+## Fase 12 — Módulos novos
+
+<!-- ROTEIRO-NOVOS: fases dos módulos integrados no fechamento (segurança/identidades, administração técnica,
+comercial/CRM, contratos, portais, BI, estoque/WMS, patrimônio, manutenção, qualidade, produção, projetos) -->
+
+---
+
+## Fase final — Conferência
+
+| # | Passo | Resultado esperado |
+|---|---|---|
+| F.1 | Atlas do ERP → Telas e campos | Contagem subiu em relação à Fase 0 |
+| F.2 | Segurança → Auditoria | Toda ação do roteiro está registrada com usuário e horário |
+| F.3 | Aprovações → Rotinas agendadas → Execuções | Nenhuma rotina com erro |
+| F.4 | Contábil → Balancete | Soma zero (partidas dobradas) depois de tudo |
