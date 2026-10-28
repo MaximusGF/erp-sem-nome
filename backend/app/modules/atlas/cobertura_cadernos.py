@@ -190,7 +190,7 @@ COBERTURA_CADERNOS: dict[str, dict[str, list[tuple[str, str, str, str]]]] = {
         (I, "D", "/servicos/chamados", "chamado com SLA, triagem, OS, garantia e faturamento; vínculo à formalização"),
         (P, "D", "/comercial/formalizacoes", "apuração por formalização; falta extrato e pagamento"),
         (N, "D", "", "metas comerciais"),
-        (P, "D", "/comercial/formalizacoes", "contrato da formalização; falta contrato recorrente"),
+        (I, "D", "/contratos/contratos", "contrato recorrente com cronograma de faturamento, reajuste e renovação"),  # claude-1
         (P, "D", "/cubos", "cubos; falta relatórios comerciais prontos"),
         (N, "D", "", "catálogo B2B"),
         (P, "D", "/comercial/formalizacoes", "margem por formalização; falta gestão consolidada"),
@@ -270,7 +270,7 @@ COBERTURA_CADERNOS: dict[str, dict[str, list[tuple[str, str, str, str]]]] = {
         (I, "B", "/folha/cargos", "sindicatos com piso; jornadas em /folha/escalas"),
         (I, "A", "/config/parametros", "central de parâmetros (financeiro, contábil, crédito; fiscal e sistema para consulta) com histórico"),
         # Outros módulos
-        (N, "D", "", "contratos"),
+        (I, "D", "/contratos/central", "ciclo do contrato, obrigações, aditivos, medições, garantias, rescisão e contencioso"),  # claude-1
         (N, "D", "", "projetos"),
         (I, "D", "/servicos/ordens", "catálogo, orçamento, OS com apontamento e peças, agenda, checklist e NFS-e"),
         (N, "C", "", "produção"),

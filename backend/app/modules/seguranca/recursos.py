@@ -202,6 +202,17 @@ RECURSOS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "SRV_GARANTIAS": ("COMERCIAL", "Garantias de serviços", CRUD),
     "SRV_SLA": ("COMERCIAL", "Políticas de SLA e escalonamento", CRUD),
     "SRV_PORTAL": ("COMERCIAL", "Portal de atendimento ao cliente", ("consultar", "incluir")),
+    # lane D — contratos e jurídico  # claude-1
+    "CTR_CONTRATOS": ("JURIDICO", "Contratos: minuta, aprovação, assinatura e faturamento recorrente",
+                      CRUD + ("aprovar", "assinar", "faturar", "cancelar", "encerrar")),
+    "CTR_CLAUSULAS": ("JURIDICO", "Biblioteca de cláusulas e obrigações contratuais", CRUD),
+    "CTR_ADITIVOS": ("JURIDICO", "Aditivos e reajustes por índice", CRUD + ("aprovar",)),
+    "CTR_MEDICOES": ("JURIDICO", "Medições contratuais", CRUD + ("aprovar", "faturar")),
+    "CTR_RENOVACOES": ("JURIDICO", "Renovações, vencimentos e alertas", CRUD),
+    "CTR_GARANTIAS": ("JURIDICO", "Garantias e seguros contratuais", CRUD + ("executar",)),
+    "CTR_RESCISOES": ("JURIDICO", "Rescisão contratual e multa", CRUD + ("aprovar", "efetivar")),
+    "JUR_PROCESSOS": ("JURIDICO", "Processos judiciais, prazos, audiências e provisão", CRUD + ("provisionar", "encerrar")),
+    "JUR_PROCURACOES": ("JURIDICO", "Procurações", CRUD + ("revogar",)),
 
     "PAT_BENS": ("PATRIMONIO", "Bens patrimoniais", ("consultar", "incluir", "alterar", "baixar", "estornar")),
     "PAT_DEPRECIACAO": ("PATRIMONIO", "Cálculo de depreciação", ("consultar", "calcular", "estornar")),
