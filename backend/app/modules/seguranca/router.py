@@ -1,7 +1,7 @@
 import re
 from datetime import date, datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import func, select
@@ -30,7 +30,8 @@ class Orm(BaseModel):
 # ---- Autenticação -----------------------------------------------------------------
 
 @router.post("/auth/login")
-def login(request: Request, form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
+def login(request: Request, form: OAuth2PasswordRequestForm = Depends(), codigo_mfa: str | None = Form(default=None),
+          db: Session = Depends(get_db)):
     email = form.username.strip().lower()
     user = db.scalar(select(Usuario).where(Usuario.email == email))
     ip = request.client.host if request.client else None
@@ -52,13 +53,41 @@ def login(request: Request, form: OAuth2PasswordRequestForm = Depends(), db: Ses
     if (user.acesso_inicio and hoje < user.acesso_inicio) or (user.acesso_fim and hoje > user.acesso_fim):
         registrar(401, "fora do período de acesso")
         raise HTTPException(401, MSG_LOGIN)
+    # política de acesso, manutenção, dispositivo e segundo fator (ERP-0360/0364)
+    from app.modules.administracao.service import manutencao_ativa
+    from app.modules.seguranca import autenticacao as aut
+    pol_acesso = db.get(aut.PoliticaAcesso, 1)
+    if pol_acesso and pol_acesso.metodo == "SSO" and not user.admin:
+        registrar(401, "login por senha desabilitado pela política (somente SSO)")
+        raise HTTPException(401, "Login por senha desabilitado: entre pelo SSO da empresa")
+    manutencao = manutencao_ativa(db)
+    if manutencao and not user.admin:
+        registrar(503, "sistema em manutenção")
+        raise HTTPException(503, manutencao.mensagem)
+    dispositivo = aut.dispositivo_do_login(db, user, request.headers.get("user-agent"), ip)
+    if dispositivo.bloqueado:
+        registrar(401, "dispositivo bloqueado")
+        raise HTTPException(401, "Dispositivo bloqueado pela segurança; procure o administrador")
+    metodo = "SENHA"
+    if aut.mfa_ativo(db, user.id) and not aut.dispositivo_confiavel(dispositivo):
+        if not codigo_mfa:
+            registrar(401, "código MFA não informado")
+            raise HTTPException(401, "Informe o código de verificação (MFA)", headers={"X-MFA-Requerido": "1"})
+        if not aut.validar_segundo_fator(db, user, codigo_mfa):
+            seg.registrar_falha_login(db, user)
+            registrar(401, "código MFA inválido")
+            raise HTTPException(401, "Código de verificação (MFA) inválido", headers={"X-MFA-Requerido": "1"})
+        metodo = "SENHA_MFA"
     user.tentativas_falhas, user.bloqueado_ate = 0, None
     politica = seg.politica(db)
-    escopo = "TROCAR_SENHA" if seg.senha_expirada(db, user) else "COMPLETO"
-    token = criar_sessao(db, user.id, escopo, ip, 10 if escopo == "TROCAR_SENHA" else politica.sessao_minutos)
+    escopo = ("TROCAR_SENHA" if seg.senha_expirada(db, user)
+              else "MFA_PENDENTE" if aut.precisa_cadastrar_mfa(db, user) else "COMPLETO")
+    token = criar_sessao(db, user.id, escopo, ip, politica.sessao_minutos if escopo == "COMPLETO" else 10)
+    aut.registrar_sessao(db, token, dispositivo, ip, metodo)
     user.ultimo_acesso = agora()
     registrar(200, f"login {escopo.lower()}")
     return {"access_token": token, "token_type": "bearer", "trocar_senha": escopo == "TROCAR_SENHA",
+            "mfa_pendente": escopo == "MFA_PENDENTE",
             "usuario": {"id": user.id, "nome": user.nome, "email": user.email, "admin": user.admin}}
 
 
@@ -76,10 +105,13 @@ def trocar_senha(dados: TrocaSenhaIn, request: Request, sessao=Depends(get_user_
     seg.definir_senha(db, user, dados.nova_senha)
     for s in db.scalars(select(Sessao).where(Sessao.usuario_id == user.id, Sessao.revogada.is_(False))):
         s.revogada = True
-    token = criar_sessao(db, user.id, "COMPLETO", request.client.host if request.client else None,
-                         seg.politica(db).sessao_minutos)
+    from app.modules.seguranca import autenticacao as aut
+    pendente = aut.precisa_cadastrar_mfa(db, user)
+    token = criar_sessao(db, user.id, "MFA_PENDENTE" if pendente else "COMPLETO",
+                         request.client.host if request.client else None,
+                         10 if pendente else seg.politica(db).sessao_minutos)
     db.commit()
-    return {"access_token": token, "token_type": "bearer"}
+    return {"access_token": token, "token_type": "bearer", "mfa_pendente": pendente}
 
 
 @router.post("/auth/logout", status_code=204)
@@ -261,10 +293,18 @@ def salvar_acessos(id: int, dados: AcessosIn, ctx: seg.Contexto = Depends(seg.pe
                 raise RegraNegocio(f"Perfil não pertence ao sistema {a.sistema}")
         if not a.perfil_id and not a.supervisor:
             raise RegraNegocio(f"Informe perfil ou supervisor para {a.sistema}")
+    from app.modules.seguranca import governanca as gov
+    for coligada_id in {a.coligada_id for a in dados.acessos}:  # segregação de funções (ERP-0358)
+        gov.exigir_sem_conflito(db, alvo, coligada_id, gov.perms_projetadas(
+            db, id, coligada_id, [(a.sistema, a.perfil_id, a.supervisor) for a in dados.acessos
+                                  if a.coligada_id == coligada_id]))
+    antes = [(a.coligada_id, a.sistema, a.perfil_id, a.supervisor) for a in atuais]
     for a in atuais:
         db.delete(a)
     db.flush()
     db.add_all(UsuarioAcesso(usuario_id=id, **a.model_dump()) for a in dados.acessos)
+    gov.registrar_diferenca_acessos(db, id, antes, [(a.coligada_id, a.sistema, a.perfil_id, a.supervisor)
+                                                    for a in dados.acessos])
     coligadas_ok = {a.coligada_id for a in dados.acessos}
     for f_id in dados.filiais:
         filial = db.get(Filial, f_id)
@@ -319,6 +359,8 @@ def _salvar_perfil(db: Session, ctx: seg.Contexto, dados: PerfilIn, perfil: Perf
         invalidas = set(p.acoes) - set(acoes)
         if invalidas:
             raise RegraNegocio(f"Ações inválidas para {p.recurso}: {', '.join(sorted(invalidas))}")
+    from app.modules.seguranca.governanca import exigir_perfil_sem_conflito
+    exigir_perfil_sem_conflito(db, dados.sistema, [(p.recurso, p.acoes) for p in dados.permissoes])
     if perfil is None:
         perfil = Perfil(sistema=dados.sistema)
         db.add(perfil)
@@ -393,10 +435,18 @@ def salvar_politica(dados: PoliticaIn, _: Usuario = Depends(require_admin), db: 
 @router.get("/seguranca/sessoes")
 def sessoes(_: seg.Contexto = Depends(seg.perm("SEG_SESSOES")), db: Session = Depends(get_db)):
     agora_ = agora()
-    linhas = db.execute(select(Sessao, Usuario).join(Usuario, Usuario.id == Sessao.usuario_id).where(
+    from app.modules.seguranca.autenticacao import ip_truncado
+    from app.modules.seguranca.identidades_models import Dispositivo, SessaoDetalhe
+    linhas = db.execute(select(Sessao, Usuario, SessaoDetalhe, Dispositivo).join(Usuario, Usuario.id == Sessao.usuario_id)
+                        .outerjoin(SessaoDetalhe, SessaoDetalhe.sessao_id == Sessao.id)
+                        .outerjoin(Dispositivo, Dispositivo.id == SessaoDetalhe.dispositivo_id).where(
         Sessao.revogada.is_(False), Sessao.expira_em > agora_).order_by(Sessao.ultimo_uso.desc()))
     return [{"id": s.id, "usuario": u.nome, "email": u.email, "ip": s.ip, "inicio": s.criada_em,
-             "ultimo_uso": s.ultimo_uso, "expira_em": s.expira_em} for s, u in linhas]
+             "ultimo_uso": s.ultimo_uso, "expira_em": s.expira_em, "escopo": s.escopo,
+             "dispositivo": d.descricao if d else None, "dispositivo_id": d.id if d else None,
+             "local_aproximado": det.local_aproximado if det else ip_truncado(s.ip),
+             "metodo": det.metodo if det else "SENHA", "token_id_hash": det.token_id_hash if det else None}
+            for s, u, det, d in linhas]
 
 
 @router.delete("/seguranca/sessoes/{id}", status_code=204)
@@ -404,7 +454,8 @@ def derrubar_sessao(id: int, _: seg.Contexto = Depends(seg.perm("SEG_SESSOES")),
     s = db.get(Sessao, id)
     if s is None:
         raise HTTPException(404, "Sessão não encontrada")
-    s.revogada = True
+    from app.modules.seguranca.autenticacao import revogar_sessao
+    revogar_sessao(db, s, db.info.get("usuario_id"), "encerrada pelo administrador")
     db.commit()
 
 

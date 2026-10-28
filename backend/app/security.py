@@ -80,6 +80,8 @@ def _sessao(request: Request, token: str, db: Session):
 def get_current_user(request: Request, token: str = Depends(oauth2), db: Session = Depends(get_db)):
     """Usuário com sessão completa (sessões restritas à troca de senha são recusadas)."""
     user, sessao = _sessao(request, token, db)
+    if sessao.escopo == "MFA_PENDENTE":
+        raise HTTPException(403, "Cadastre a autenticação em dois fatores (MFA) para continuar")
     if sessao.escopo != "COMPLETO":
         raise HTTPException(403, "Troque a senha para continuar")
     return user

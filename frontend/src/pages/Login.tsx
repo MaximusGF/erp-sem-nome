@@ -1,10 +1,13 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, setToken } from '../api'
+import { BotoesSso, MeuMfa } from './seguranca_identidades' // claude-1: SSO e MFA
 
 export default function Login() {
   const navigate = useNavigate()
-  const [etapa, setEtapa] = useState<'login' | 'trocar'>('login')
+  const [etapa, setEtapa] = useState<'login' | 'trocar' | 'mfa'>('login')
+  const [codigoMfa, setCodigoMfa] = useState('')
+  const [pedirMfa, setPedirMfa] = useState(false)
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
   const [nova, setNova] = useState('')
@@ -17,15 +20,20 @@ export default function Login() {
     setEnviando(true)
     setErro('')
     try {
-      const r = await api('/auth/login', { form: new URLSearchParams({ username: email, password: senha }) })
+      const campos: Record<string, string> = { username: email, password: senha }
+      if (codigoMfa) campos.codigo_mfa = codigoMfa
+      const r = await api('/auth/login', { form: new URLSearchParams(campos) })
       setToken(r.access_token)
       if (r.trocar_senha) {
         setEtapa('trocar')  // o token atual só serve para trocar a senha
+      } else if (r.mfa_pendente) {
+        setEtapa('mfa')  // a política exige MFA: o token só serve para cadastrá-lo
       } else {
         navigate('/')
       }
     } catch (e: any) {
       setErro(e.message)
+      if (String(e.message).includes('MFA')) setPedirMfa(true)
     } finally {
       setEnviando(false)
     }
@@ -42,7 +50,8 @@ export default function Login() {
     try {
       const r = await api('/auth/trocar-senha', { body: { senha_atual: senha, nova_senha: nova } })
       setToken(r.access_token)
-      navigate('/')
+      if (r.mfa_pendente) setEtapa('mfa')
+      else navigate('/')
     } catch (e: any) {
       setErro(e.message)
     } finally {
@@ -58,8 +67,12 @@ export default function Login() {
           {erro && <div className="erro">{erro}</div>}
           <input type="email" placeholder="E-mail" autoFocus required value={email} onChange={e => setEmail(e.target.value)} />
           <input type="password" placeholder="Senha" required value={senha} onChange={e => setSenha(e.target.value)} />
+          {pedirMfa && <input inputMode="numeric" placeholder="Código MFA ou de recuperação" autoFocus value={codigoMfa} onChange={e => setCodigoMfa(e.target.value)} />}
           <button className="primario" disabled={enviando}>{enviando ? 'Entrando…' : 'Entrar'}</button>
+          <BotoesSso />
         </form>
+      ) : etapa === 'mfa' ? (
+        <MeuMfa aoConcluir={() => navigate('/')} />
       ) : (
         <form className="card" onSubmit={trocar}>
           <h1>Troca de senha obrigatória</h1>
