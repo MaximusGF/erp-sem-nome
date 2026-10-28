@@ -14,6 +14,7 @@ import * as CmpE from './pages/compras_execucao' // lane C
 import { MonitorNFe, Inutilizacoes } from './pages/nfe'
 import TabelasPreco from './pages/TabelasPreco'
 import { Kardex, Saldos } from './pages/estoque'
+import * as Wms from './pages/estoque_wms' // claude-2
 import { Apuracao, Difal, Livros, AliquotasUF } from './pages/fiscal'
 import Titulos from './pages/Titulos'
 import Extrato from './pages/Extrato'
@@ -96,7 +97,17 @@ const MENU: [string, Item[]][] = [
     ['/comercial/marcas', 'Marcas e fluxos', 'CML_ESTRUTURA']]],
   ['Vendas', [['/vendas', 'Pedidos e notas de venda', 'MOV_VENDA'], ['/vendas/tabelas', 'Tabelas de preço', 'COM_TABELAS']]],
   ['Estoque', [['/estoque/saldos', 'Saldos', 'EST_CONSULTAS'], ['/estoque/kardex', 'Kardex', 'EST_CONSULTAS'],
-    ['/estoque/movimentos', 'Ajustes e transferências', 'MOV_ESTOQUE'], ['/estoque/locais', 'Locais de estoque', 'EST_LOCAIS']]],
+    ['/estoque/movimentos', 'Ajustes e transferências', 'MOV_ESTOQUE'], ['/estoque/locais', 'Locais de estoque', 'EST_LOCAIS'],
+    // claude-2 — estoque e WMS
+    ['/estoque/painel', 'Painel de estoque', 'EST_PAINEL'], ['/estoque/parametros', 'Parâmetros do estoque', 'EST_PARAMETROS'],
+    ['/estoque/enderecos', 'Endereçamento', 'EST_ENDERECOS'], ['/estoque/reservas', 'Reservas', 'EST_RESERVAS'],
+    ['/estoque/entradas', 'Entrada de materiais', 'EST_ENTRADAS'], ['/estoque/requisicoes', 'Requisição de consumo', 'EST_REQUISICOES'],
+    ['/estoque/conferencias', 'Conferência física', 'EST_CONFERENCIAS'], ['/estoque/separacao', 'Separação (picking)', 'EST_SEPARACAO'],
+    ['/estoque/expedicao', 'Packing e expedição', 'EST_EXPEDICAO'], ['/estoque/transferencias-filiais', 'Transferência entre filiais', 'EST_TRANSFERENCIAS'],
+    ['/estoque/inventarios', 'Inventário', 'EST_INVENTARIO'], ['/estoque/ajustes', 'Ajuste de inventário', 'EST_AJUSTES'],
+    ['/estoque/lotes', 'Lotes e rastreabilidade', 'EST_LOTES'], ['/estoque/series', 'Números de série', 'EST_SERIES'],
+    ['/estoque/qualidade', 'Qualidade de recebimento', 'EST_QUALIDADE'], ['/estoque/reposicao', 'Reposição', 'EST_REPOSICAO'],
+    ['/estoque/valorizacao', 'Valorização', 'EST_VALORIZACAO']]],
   // lane D — logística e serviços
   ['Logística', [['/logistica/painel', 'Painel logístico', 'LOG_INDICADORES'],
     ['/logistica/fretes', 'Contratação de frete', 'LOG_FRETES'], ['/logistica/ordens', 'Ordens de transporte', 'LOG_TRANSPORTES'],
@@ -316,6 +327,13 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/estoque/movimentos', <Movimentos key="ESTOQUE" classe="ESTOQUE" titulo="Ajustes e transferências de estoque" />],
   ['/movimentos/:id', <MovimentoForm />],
   ['/estoque/saldos', <Saldos />], ['/estoque/kardex', <Kardex />], ['/estoque/locais', <C.Locais />],
+  // claude-2 — estoque e WMS
+  ['/estoque/painel', <Wms.PainelEstoque />], ['/estoque/parametros', <Wms.ParametrosEstoque />], ['/estoque/enderecos', <Wms.Enderecos />],
+  ['/estoque/reservas', <Wms.Reservas />], ['/estoque/entradas', <Wms.EntradasMateriais />], ['/estoque/requisicoes', <Wms.RequisicoesConsumo />],
+  ['/estoque/conferencias', <Wms.ConferenciasFisicas />], ['/estoque/separacao', <Wms.Separacoes />], ['/estoque/expedicao', <Wms.Expedicoes />],
+  ['/estoque/transferencias-filiais', <Wms.TransferenciasFiliais />], ['/estoque/inventarios', <Wms.Inventarios />],
+  ['/estoque/ajustes', <Wms.AjustesInventario />], ['/estoque/lotes', <Wms.Lotes />], ['/estoque/series', <Wms.NumerosSerie />],
+  ['/estoque/qualidade', <Wms.QualidadeRecebimento />], ['/estoque/reposicao', <Wms.Reposicao />], ['/estoque/valorizacao', <Wms.Valorizacao />],
   ['/fiscal/nfe', <MonitorNFe />], ['/fiscal/inutilizacoes', <Inutilizacoes />],
   ['/fiscal/livros', <Livros />], ['/fiscal/apuracao', <Apuracao />], ['/fiscal/difal', <Difal />],
   ['/fiscal/regras', <C.RegrasFiscais />], ['/fiscal/aliquotas', <AliquotasUF />],

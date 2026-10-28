@@ -1,12 +1,23 @@
-"""Saldos e custo médio ponderado móvel."""
+"""Saldos e custo médio ponderado móvel.
+
+`entrada`, `saida`, `quantidade_disponivel`, `custo_medio`, `validar_local` e `estornar_movimento` são a interface
+dos outros módulos (movimentos, compras, portal, importação) e mantêm as assinaturas. Sobre elas o WMS acrescenta:
+
+- `quantidade_disponivel` = físico − reservado − bloqueado (lote em quarentena/bloqueado/vencido ou endereço
+  bloqueado);
+- `saida` recusa consumir saldo reservado por outro documento ("Estoque reservado") e consome a reserva do próprio
+  pedido; baixa as posições na ordem expedição → FEFO → não endereçado;
+- o estorno de uma saída devolve as posições (lote/endereço) consumidas.
+"""
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.common import ZERO, RegraNegocio, q
 from app.modules.cadastros.models import Produto
+from app.modules.estoque import nucleo
 from app.modules.estoque.models import Kardex, LocalEstoque, SaldoEstoque
 
 
@@ -20,9 +31,52 @@ def _saldo(db: Session, produto_id: int, local_id: int) -> SaldoEstoque:
     return saldo
 
 
-def quantidade_disponivel(db: Session, produto_id: int, local_id: int) -> Decimal:
+def quantidade_fisica(db: Session, produto_id: int, local_id: int) -> Decimal:
     return db.scalar(select(SaldoEstoque.quantidade).where(
         SaldoEstoque.produto_id == produto_id, SaldoEstoque.local_id == local_id)) or ZERO
+
+
+def quantidade_disponivel(db: Session, produto_id: int, local_id: int) -> Decimal:
+    """Saldo que pode ser consumido: físico menos reservas ativas e quantidades bloqueadas."""
+    fisico = quantidade_fisica(db, produto_id, local_id)
+    if fisico <= 0:
+        return fisico
+    retido = nucleo.quantidade_reservada(db, produto_id, local_id) + nucleo.quantidade_bloqueada(
+        db, produto_id, local_id)
+    return fisico - min(fisico, retido)
+
+
+def disponivel_a_prometer(db: Session, produto_id: int, local_id: int, data: date | None = None) -> dict:
+    """ATP do produto no local até `data`: disponível hoje + transferências em trânsito para o local + saldo
+    pendente das ordens de compra abertas com entrega prevista até a data (sem previsão não entra).
+
+    Interface do comercial (orçamento e reserva comercial); só lê, não reserva.
+    """
+    from app.modules.compras.models import OC_ABERTAS, OrdemCompra
+    from app.modules.compras.models_p2p import OrdemCompraItem
+    from app.modules.estoque.models_wms import Transferencia, TransferenciaItem
+
+    data = data or date.today()
+    fisico = quantidade_fisica(db, produto_id, local_id)
+    reservado = nucleo.quantidade_reservada(db, produto_id, local_id)
+    bloqueado = nucleo.quantidade_bloqueada(db, produto_id, local_id)
+    disponivel = quantidade_disponivel(db, produto_id, local_id)
+    transito = db.scalar(select(func.coalesce(func.sum(TransferenciaItem.quantidade), 0)).join(
+        Transferencia, Transferencia.id == TransferenciaItem.transferencia_id).where(
+        TransferenciaItem.produto_id == produto_id, Transferencia.local_destino_id == local_id,
+        Transferencia.status == "EM_TRANSITO")) or ZERO
+    compras = ZERO
+    for item, oc in db.execute(select(OrdemCompraItem, OrdemCompra).join(
+            OrdemCompra, OrdemCompra.id == OrdemCompraItem.ordem_id).where(
+            OrdemCompraItem.produto_id == produto_id, OrdemCompra.local_id == local_id,
+            OrdemCompra.status.in_(OC_ABERTAS))):
+        previsao = item.data_prevista or oc.data_prometida
+        if previsao is not None and previsao <= data:
+            compras += item.saldo_pendente
+    return {"produto_id": produto_id, "local_id": local_id, "data": data, "fisico": fisico,
+            "reservado": reservado, "bloqueado": bloqueado, "disponivel": disponivel,
+            "em_transito": Decimal(transito), "compras_previstas": compras,
+            "atp": disponivel + Decimal(transito) + compras}
 
 
 def custo_medio(db: Session, produto_id: int, local_id: int) -> Decimal:
@@ -59,13 +113,35 @@ def entrada(db: Session, *, produto: Produto, local_id: int, data: date, quantid
                custo_medio=saldo.custo_medio, movimento_id=movimento_id, movimento_item_id=item_id, estorno=estorno,
                historico=historico[:200])
     db.add(k)
+    if estorno and movimento_id is not None:
+        # estorno de saída de um movimento: o saldo volta para os mesmos lotes/endereços
+        nucleo.restaurar(db, "MOVIMENTO", movimento_id, item_id, local_id)
     return k
 
 
-def saida(db: Session, *, produto: Produto, local_id: int, data: date, quantidade: Decimal, historico: str,
-          permite_negativo: bool = False, movimento_id: int | None = None, item_id: int | None = None,
-          custo_unitario: Decimal | None = None, estorno: bool = False) -> Kardex:
-    """Baixa pelo custo médio vigente (ou pelo custo informado, nos estornos de entrada)."""
+def _movimentos_do_documento(db: Session, movimento_id: int | None) -> set[int]:
+    """O documento e o pedido que o originou (a nota faturada consome a reserva do pedido)."""
+    if movimento_id is None:
+        return set()
+    from app.modules.movimentos.models import Movimento
+    mov = db.get(Movimento, movimento_id)
+    ids = {movimento_id}
+    if mov is not None and mov.movimento_origem_id:
+        ids.add(mov.movimento_origem_id)
+    return ids
+
+
+def baixar(db: Session, *, produto: Produto, local_id: int, data: date, quantidade: Decimal, historico: str,
+           permite_negativo: bool = False, movimento_id: int | None = None, item_id: int | None = None,
+           custo_unitario: Decimal | None = None, estorno: bool = False, reservas: set[int] | None = None,
+           ignorar_reservas: bool = False, lote_id: int | None = None, endereco_id: int | None = None,
+           documento: tuple | None = None, parceiro_id: int | None = None, forcar: bool = False,
+           exata: bool = False) -> Kardex:
+    """Saída completa: saldo físico, reservas de terceiros, bloqueios, posições (FEFO) e consumo da reserva própria.
+
+    `forcar` (ajuste de inventário aprovado): só exige o saldo físico e pode baixar posição bloqueada.
+    `exata`: baixa só da posição informada; sem lote e sem endereço, baixa do saldo não endereçado.
+    """
     if not produto.controla_estoque:
         raise RegraNegocio(f"Produto {produto.codigo} não controla estoque")
     if quantidade <= 0:
@@ -74,6 +150,24 @@ def saida(db: Session, *, produto: Produto, local_id: int, data: date, quantidad
     if not permite_negativo and saldo.quantidade < quantidade:
         raise RegraNegocio(f"Estoque insuficiente de {produto.codigo} - {produto.descricao}: "
                            f"disponível {q(saldo.quantidade, 4).normalize()}, solicitado {q(quantidade, 4).normalize()}")
+    movimentos = _movimentos_do_documento(db, movimento_id)
+    if lote_id is not None and not (estorno or forcar):
+        from app.modules.estoque.models_wms import Lote
+        motivo = nucleo.lote_bloqueado(db.get(Lote, lote_id))
+        if motivo:
+            raise RegraNegocio(f"Saída recusada: {motivo}")
+    if not permite_negativo and not estorno and not forcar:
+        reservado = ZERO if ignorar_reservas else nucleo.quantidade_reservada(
+            db, produto.id, local_id, movimentos=movimentos, reservas=reservas)
+        bloqueado = nucleo.quantidade_bloqueada(db, produto.id, local_id)
+        livre = saldo.quantidade - reservado - bloqueado
+        if livre < quantidade:
+            raise RegraNegocio(
+                f"Estoque reservado ou bloqueado de {produto.codigo} - {produto.descricao}: livre "
+                f"{q(max(livre, ZERO), 4).normalize()} (físico {q(saldo.quantidade, 4).normalize()}, reservado "
+                f"{q(reservado, 4).normalize()}, bloqueado {q(bloqueado, 4).normalize()}), solicitado "
+                f"{q(quantidade, 4).normalize()}")
+    fisico_antes = saldo.quantidade
     custo = saldo.custo_medio if custo_unitario is None else custo_unitario
     nova_qtd = saldo.quantidade - quantidade
     if custo_unitario is not None and nova_qtd > 0:
@@ -85,7 +179,40 @@ def saida(db: Session, *, produto: Produto, local_id: int, data: date, quantidad
                custo_medio=saldo.custo_medio, movimento_id=movimento_id, movimento_item_id=item_id, estorno=estorno,
                historico=historico[:200])
     db.add(k)
+    if documento is None:
+        tipo_doc = "ESTORNO_MOV" if estorno else "MOVIMENTO"
+        documento = (tipo_doc, movimento_id, item_id, historico) if movimento_id else ("SAIDA", None, None, historico)
+    if not (exata and lote_id is None and endereco_id is None):
+        nucleo.consumir(db, produto.id, local_id, quantidade, documento=documento, lote_id=lote_id,
+                        endereco_id=endereco_id, incluir_bloqueadas=estorno or permite_negativo or forcar,
+                        parceiro_id=parceiro_id, fisico_antes=fisico_antes)
+    if not estorno:
+        nucleo.consumir_reservas(db, produto.id, local_id, quantidade, movimentos=movimentos, reservas=reservas)
     return k
+
+
+def saida(db: Session, *, produto: Produto, local_id: int, data: date, quantidade: Decimal, historico: str,
+          permite_negativo: bool = False, movimento_id: int | None = None, item_id: int | None = None,
+          custo_unitario: Decimal | None = None, estorno: bool = False) -> Kardex:
+    """Baixa pelo custo médio vigente (ou pelo custo informado, nos estornos de entrada)."""
+    return baixar(db, produto=produto, local_id=local_id, data=data, quantidade=quantidade, historico=historico,
+                  permite_negativo=permite_negativo, movimento_id=movimento_id, item_id=item_id,
+                  custo_unitario=custo_unitario, estorno=estorno)
+
+
+def reavaliar(db: Session, *, produto_id: int, local_id: int, data: date, custo_novo: Decimal,
+              historico: str) -> tuple[Decimal, Decimal, Decimal]:
+    """Troca o custo médio do saldo e registra a linha R no kardex. Devolve (quantidade, custo anterior, diferença)."""
+    saldo = _saldo(db, produto_id, local_id)
+    if saldo.quantidade <= 0:
+        raise RegraNegocio("Sem saldo no local para reavaliar")
+    anterior = saldo.custo_medio
+    diferenca = q(saldo.quantidade * (q(custo_novo, 4) - anterior))
+    saldo.custo_medio = q(custo_novo, 4)
+    db.add(Kardex(produto_id=produto_id, local_id=local_id, data=data, tipo="R", quantidade=ZERO,
+                  custo_unitario=q(custo_novo, 4), valor=diferenca, saldo_quantidade=saldo.quantidade,
+                  custo_medio=saldo.custo_medio, historico=historico[:200]))
+    return saldo.quantidade, anterior, diferenca
 
 
 def estornar_movimento(db: Session, movimento_id: int, data: date, historico: str) -> None:

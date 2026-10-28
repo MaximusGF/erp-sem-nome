@@ -31,6 +31,7 @@ from app.modules.documentos.router import router as documentos_router  # lane B
 from app.modules.documentos.router_gestao import router as documentos_gestao_router  # lane B
 from app.modules.documentos.router_publico import router as documentos_publico_router  # lane B
 from app.modules.estoque.router import router as estoque_router
+from app.modules.estoque.router_wms import router as estoque_wms_router  # claude-2 — estoque e WMS
 from app.modules.financeiro.router import router as financeiro_router
 from app.modules.financeiro_gestao.router import router as financeiro_gestao_router
 from app.modules.fiscal.apuracao_router import router as fiscal_apuracao_router  # lane A
@@ -131,6 +132,7 @@ for r in (seguranca_router, core_router, mestres_router, cadastros_router, movim
           folha_rh_router, folha_ponto_router, folha_dp_router,  # lane B — RH
           logistica_router, servicos_router):  # lane D
     api.include_router(r)
+api.include_router(estoque_wms_router)  # claude-2 — estoque e WMS
 
 
 @api.get("/health", tags=["Core"])
