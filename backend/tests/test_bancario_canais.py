@@ -128,7 +128,7 @@ def test_pix_dinamico_no_psp_pelo_padrao_bacen_e_baixa_pela_consulta(client):
                                              "location": "psp.exemplo/qr/v2/1"})
         if estado["pago"]:
             return httpx.Response(200, json={"txid": txid, "status": "CONCLUIDA", "pix": [
-                {"endToEndId": "E99999999202610240000XYZ", "valor": "320.00", "horario": "2026-10-24T10:00:00Z"}]})
+                {"endToEndId": "E99999999202610240000XYZ", "valor": "320.00", "horario": f"{date.today()}T10:00:00Z"}]})
         return httpx.Response(200, json={"txid": txid, "status": "ATIVA"})
     integracao.TRANSPORTES_TESTE[cred["id"]] = httpx.MockTransport(psp)
     try:
