@@ -125,6 +125,55 @@ parados, sem alteração pendente, e podem ser removidos com `git worktree remov
 > Portal de fornecedores → Serviços → BI. Você também integra: a cada aviso do Claude 2, merge do `claude-2`,
 > suíte completa, Docker e `GET /api/atlas/resumo` com o número subindo.
 
+### 0.8 Duas contas (2026-10-29) — onde o Claude 2 parou
+
+O Claude 1 e o Claude 2 rodavam na mesma conta e dividiam o mesmo limite de uso. A partir daqui, o
+**Claude 2 roda em outra conta**, com pasta de configuração própria (`CLAUDE_CONFIG_DIR`); ver 0.9.
+
+| Bloco do Claude 2 | Branch / worktree | Situação |
+|---|---|---|
+| Estoque e WMS (ERP-0063 a 0079) | `claude-2` → já na `claude-1` | **pronto**, 17 telas implementado |
+| Qualidade e conformidade (11 telas) | `c2-qualidade` / `.worktrees/c2-qualidade` | WIP `4e1113e`: backend + `tests/test_qualidade.py`; falta rodar testes, tela, Atlas e doc |
+| Projetos e obras (12 telas) | `c2-projetos` / `.worktrees/c2-projetos` | WIP `8ed54c3`: backend (~3.900 linhas); falta registro no `main.py`, permissões, testes, tela, Atlas e doc |
+| Produção e MRP (14 telas) | `c2-producao` / `.worktrees/c2-producao` | WIP `fc29e5f`: models + backend (~2.600 linhas); falta registro, permissões, testes, tela, Atlas e doc |
+| Patrimônio (10 telas) | `c2-patrimonio` / `.worktrees/c2-patrimonio` | WIP `00a56f0`: backend de gestão (~2.900 linhas); falta registro, permissões, testes, tela, Atlas e doc |
+| Manutenção e facilities (10 telas) | `c2-patrimonio` (mesma branch, depois de Patrimônio) | não iniciado |
+
+Os commits WIP **não** passaram pelo critério de pronto e não entram na `claude-1` até fecharem.
+
+**Ordem para a outra conta (um bloco por vez, para não estourar o limite):** Qualidade → Projetos →
+Produção → Patrimônio → Manutenção. Em cada um: `git merge claude-1` na branch antes de começar, terminar o
+que falta, commit, `git merge <branch>` na `claude-2` e avisar o Claude 1 com o hash.
+
+### 0.9 Como abrir o Claude 2 na outra conta
+
+Cada conta precisa de uma pasta de configuração própria; senão as duas sessões usam o mesmo login.
+
+1. Rodar `C:\Users\admin\Downloads\totvs-eng-revers\.worktrees\abrir-claude-2.ps1` (abre o Claude no worktree
+   `claude-2` com `CLAUDE_CONFIG_DIR=C:\Users\admin\.claude-conta2`).
+2. Na primeira vez, `/login` com a **outra** conta.
+3. Colar o briefing 0.10.
+
+O Claude 1 continua no VS Code, na pasta principal, com a conta atual. Não rodar `/login` com a outra conta
+no VS Code: isso troca o login de todas as sessões que usam `C:\Users\admin\.claude`.
+
+### 0.10 Briefing para colar no Claude 2 (outra conta)
+
+> Você é o Claude 2 do repositório `C:\Users\admin\Downloads\totvs-eng-revers`. Leia a seção 0 inteira de
+> `docs/divisao-trabalho.md` (principalmente 0.8) e `docs/padroes-desenvolvimento.md`; `docs/estoque-wms.md` é
+> o exemplo de bloco pronto. Trabalhe um bloco por vez, na ordem Qualidade → Projetos → Produção →
+> Patrimônio → Manutenção, cada um no próprio worktree (`.worktrees\c2-qualidade`, `c2-projetos`,
+> `c2-producao`, `c2-patrimonio`), continuando o commit WIP que já está lá — leia o que existe antes de
+> escrever. Antes de cada bloco, `git merge claude-1` na branch do bloco. Entregue cada tela e item de caderno
+> pelo critério da seção 5: rota, permissão (`# claude-2 — <módulo>` em `seguranca/recursos.py`), registro
+> no `main.py`, tela no `App.tsx`, teste com caminho feliz e erro 422, linha em `atlas/cobertura.py` /
+> `cobertura_cadernos.py` e `docs/<modulo>.md`. Testes na pasta `backend` do worktree:
+> `PYTHONIOENCODING=utf-8 ../../../backend/.venv/Scripts/python.exe -m pytest -q tests/test_<modulo>.py
+> tests/test_atlas.py tests/test_auditoria_rotas.py`; tipos em `frontend`: `npx tsc --noEmit -p .`. Não
+> suba Docker, não abra subagentes em paralelo e não escreva nas pastas do Claude 1. Ao fechar o bloco:
+> descarte `frontend/tsconfig.tsbuildinfo`, commit (sem "WIP"), `git merge <branch>` no worktree
+> `.worktrees\claude-2` e diga ao usuário o hash para ele repassar ao Claude 1.
+
 ## 1. O que já está feito
 
 ### 1.1 Módulos no ar
