@@ -39,6 +39,9 @@ class SaldoOut(OrmModel):
     valor: Money
     estoque_minimo: Money
     abaixo_minimo: bool
+    reservado: Money = 0
+    bloqueado: Money = 0
+    disponivel: Money = 0
 
 
 class KardexOut(OrmModel):
@@ -101,8 +104,12 @@ def saldos(q: str | None = None, local_id: int | None = None, somente_com_saldo:
         stmt = stmt.where(SaldoEstoque.local_id == local_id)
     if somente_com_saldo:
         stmt = stmt.where(SaldoEstoque.quantidade != 0)
+    from app.modules.estoque import nucleo
     linhas = []
     for s in db.scalars(stmt).unique():
+        reservado = nucleo.quantidade_reservada(db, s.produto_id, s.local_id)
+        bloqueado = nucleo.quantidade_bloqueada(db, s.produto_id, s.local_id)
+        disponivel = s.quantidade - min(s.quantidade, reservado + bloqueado) if s.quantidade > 0 else s.quantidade
         abaixo = s.quantidade < s.produto.estoque_minimo
         if abaixo_minimo and not abaixo:
             continue
@@ -110,7 +117,8 @@ def saldos(q: str | None = None, local_id: int | None = None, somente_com_saldo:
                                produto_descricao=s.produto.descricao, unidade=s.produto.unidade,
                                local_id=s.local_id, local_descricao=s.local.descricao, quantidade=s.quantidade,
                                custo_medio=s.custo_medio, valor=s.valor, estoque_minimo=s.produto.estoque_minimo,
-                               abaixo_minimo=abaixo))
+                               abaixo_minimo=abaixo, reservado=reservado, bloqueado=bloqueado,
+                               disponivel=disponivel))
     return linhas
 
 

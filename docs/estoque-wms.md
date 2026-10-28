@@ -1,0 +1,71 @@
+# Estoque e WMS (Atlas ERP-0063 a ERP-0079)
+
+Módulo `backend/app/modules/estoque`, frente do Claude 2. Telas em `frontend/src/pages/estoque_wms.tsx`,
+rotas da API em `/api/estoque/...`, testes em `backend/tests/test_estoque_wms.py`.
+
+## 1. Como o saldo é montado
+
+O saldo físico continua em `saldos_estoque` (produto × local) e o custo médio no `kardex`. O WMS acrescenta,
+por cima, sem mudar as assinaturas usadas por movimentos, compras, portal e importação:
+
+| Conceito | Onde | Regra |
+|---|---|---|
+| Posição | `est_posicoes` | saldo por endereço × lote; o que não está em posição é "não endereçado" |
+| Reservado | `est_reservas` / itens | reservas ativas e não vencidas; vencida deixa de bloquear e a rotina `expirar_reservas_estoque` a encerra |
+| Bloqueado | lote em quarentena, bloqueado ou vencido; endereço bloqueado | não pode ser consumido |
+| Disponível | `service.quantidade_disponivel` | físico − reservado − bloqueado |
+| ATP | `service.disponivel_a_prometer` | disponível + transferências em trânsito para o local + saldo pendente das OCs abertas com entrega prevista até a data |
+
+`service.saida` (e `baixar`) recusa consumir saldo reservado por outro documento ("Estoque reservado"),
+consome a reserva do próprio pedido (a nota faturada consome a reserva do pedido de origem) e baixa as
+posições na ordem expedição → FEFO → não endereçado. O estorno de uma saída devolve as mesmas posições.
+
+## 2. Telas
+
+| Tela | Rota | O que faz |
+|---|---|---|
+| ERP-0063 Painel | `/estoque/painel` | saldo, reservado, bloqueado, validade a vencer, abaixo do mínimo, trânsito, pendências |
+| ERP-0064 Saldos | `/estoque/saldos` | físico, reservado, bloqueado e disponível por local |
+| ERP-0065 Entrada de materiais | `/estoque/entradas` | avulsa ou do recebimento aceito em compras (sem lançar duas vezes); conferência cega; lote/série; armazenagem com sugestão de endereço |
+| ERP-0066 Requisição de consumo | `/estoque/requisicoes` | aprovação por outro usuário, reserva, baixa por centro de custo com lançamento contábil, estorno |
+| ERP-0067 Transferência interna | `/estoque/movimentos` | por movimento; entre endereços em `/estoque/enderecos` |
+| ERP-0068 Reservas | `/estoque/reservas` | parcial, prioridade, expiração, liberação com motivo |
+| ERP-0069 Conferência física | `/estoque/conferencias` | contagem cega, divergência, recontagem, aceite segregado |
+| ERP-0070 Endereçamento | `/estoque/enderecos` | zona/rua/nível/posição, capacidade, bloqueio, movimentação |
+| ERP-0071 Picking | `/estoque/separacao` | sugestão FEFO, coleta por endereço, divergência |
+| ERP-0072 Packing e expedição | `/estoque/expedicao` | volumes, fechamento, expedição com baixa, ocorrências e entrega |
+| — Transferência entre filiais | `/estoque/transferencias-filiais` | autorização, trânsito contábil, conferência e falta no recebimento |
+| ERP-0073 Inventário | `/estoque/inventarios` | rotativo ou geral, contagem, recontagem fora da tolerância |
+| ERP-0074 Ajuste | `/estoque/ajustes` | aprovado por usuário diferente de quem contou, com lançamento de perdas/sobras |
+| ERP-0075 Lotes | `/estoque/lotes` | validade, situação, rastreio da origem (fornecedor/recebimento) ao destino |
+| ERP-0076 Séries | `/estoque/series` | série única por produto, situação, garantia |
+| ERP-0077 Qualidade | `/estoque/qualidade` | plano de inspeção; quarentena bloqueia o disponível até a decisão |
+| ERP-0078 Reposição | `/estoque/reposicao` | mínimo/máximo e ponto de pedido; sugestão vira requisição de compra |
+| ERP-0079 Valorização | `/estoque/valorizacao` | valor por local; reavaliação de custo aprovada e contabilizada |
+
+## 3. Parâmetros
+
+`PUT /api/estoque/parametros` por coligada: contas de estoque, perdas, sobras, trânsito, reavaliação e
+consumo; tolerância do inventário; dias de alerta de validade; dias padrão da reserva. Controles por produto
+(lote, validade, série, inspeção, garantia) em `/api/estoque/produtos-wms/{produto_id}`.
+
+## 4. Interface para outros módulos
+
+| Para | Chame |
+|---|---|
+| Entrada/saída com custo médio | `estoque.service.entrada(...)`, `saida(...)` (assinaturas mantidas) |
+| Saldo que pode ser consumido | `estoque.service.quantidade_disponivel(db, produto_id, local_id)` |
+| Disponível a prometer (comercial) | `estoque.service.disponivel_a_prometer(db, produto_id, local_id, data=None)` → `{fisico, reservado, bloqueado, disponivel, em_transito, compras_previstas, atp}`; rota `GET /api/estoque/disponivel-a-prometer?produto_id=&local_id=&data=` |
+| Reservar | `POST /api/estoque/reservas` com `movimento_id` do pedido |
+
+## 5. Permissões
+
+`EST_PAINEL`, `EST_PARAMETROS`, `EST_ENDERECOS`, `EST_LOTES`, `EST_SERIES`, `EST_RESERVAS`, `EST_ENTRADAS`,
+`EST_REQUISICOES`, `EST_CONFERENCIAS`, `EST_SEPARACAO`, `EST_EXPEDICAO`, `EST_TRANSFERENCIAS`,
+`EST_INVENTARIO`, `EST_AJUSTES`, `EST_QUALIDADE`, `EST_REPOSICAO`, `EST_VALORIZACAO` (bloco `# claude-2` em
+`seguranca/recursos.py`). O ATP usa `EST_CONSULTAS`.
+
+## 6. O que fica de fora
+
+- Consignação (submódulo do caderno) não está implementada.
+- MRP (necessidade por estrutura de produto) fica em Produção e MRP.
