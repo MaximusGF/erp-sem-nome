@@ -61,6 +61,7 @@ import { AuditoriaCompliance, BasesLegais, Operadores, RelatorioImpacto, Retenca
 // lane D
 import * as Log from './pages/logistica'
 import * as Srv from './pages/servicos'
+import * as Ctr from './pages/contratos' // claude-1
 
 // [rota, nome, recurso]
 type Item = [string, string, string]
@@ -111,6 +112,14 @@ const MENU: [string, Item[]][] = [
     ['/servicos/faturamento', 'Faturamento de serviços', 'SRV_FATURAMENTO'], ['/servicos/garantias', 'Garantias', 'SRV_GARANTIAS'],
     ['/servicos/sla', 'SLA e escalonamento', 'SRV_SLA'], ['/servicos/catalogo', 'Catálogo de serviços', 'SRV_CATALOGO'],
     ['/servicos/portal', 'Portal de atendimento', 'SRV_PORTAL']]],
+  // lane D — contratos e jurídico  // claude-1
+  ['Contratos e jurídico', [['/contratos/central', 'Central de contratos', 'CTR_CONTRATOS'],
+    ['/contratos/contratos', 'Cadastro e minuta', 'CTR_CONTRATOS'], ['/contratos/obrigacoes', 'Cláusulas e obrigações', 'CTR_CLAUSULAS'],
+    ['/contratos/assinaturas', 'Aprovação e assinatura', 'CTR_CONTRATOS'], ['/contratos/aditivos', 'Aditivos', 'CTR_ADITIVOS'],
+    ['/contratos/reajustes', 'Reajuste e indexadores', 'CTR_ADITIVOS'], ['/contratos/medicoes', 'Medições contratuais', 'CTR_MEDICOES'],
+    ['/contratos/renovacoes', 'Renovações e vencimentos', 'CTR_RENOVACOES'], ['/contratos/garantias', 'Garantias e seguros', 'CTR_GARANTIAS'],
+    ['/contratos/rescisoes', 'Rescisão contratual', 'CTR_RESCISOES'], ['/juridico/processos', 'Processos judiciais', 'JUR_PROCESSOS'],
+    ['/juridico/procuracoes', 'Procurações', 'JUR_PROCURACOES']]],
   ['Fiscal', [['/fiscal/painel', 'Painel fiscal', 'FIS_LIVROS'], ['/fiscal/nfe', 'Monitor de NF-e', 'FIS_NFE'],
     ['/fiscal/nfce', 'NFC-e (PDV)', 'FIS_NFCE'], ['/fiscal/nfse', 'NFS-e', 'FIS_NFSE'], ['/fiscal/cte', 'CT-e', 'FIS_CTE'],
     ['/fiscal/mdfe', 'MDF-e', 'FIS_MDFE'], ['/fiscal/complementares', 'NF-e complementar', 'FIS_COMPLEMENTAR'],
@@ -391,6 +400,13 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/servicos/execucao', <Srv.ExecucaoChecklist />], ['/servicos/faturamento', <Srv.FaturamentoServicos />],
   ['/servicos/garantias', <Srv.Garantias />], ['/servicos/sla', <Srv.SlaEscalonamento />],
   ['/servicos/portal', <Srv.PortalAtendimento />],
+  // lane D — contratos e jurídico  // claude-1
+  ['/contratos/central', <Ctr.CentralContratos />], ['/contratos/contratos', <Ctr.CadastroContratos />],
+  ['/contratos/obrigacoes', <Ctr.ClausulasObrigacoes />], ['/contratos/assinaturas', <Ctr.AprovacaoAssinatura />],
+  ['/contratos/aditivos', <Ctr.Aditivos />], ['/contratos/reajustes', <Ctr.Reajustes />],
+  ['/contratos/medicoes', <Ctr.MedicoesContratuais />], ['/contratos/renovacoes', <Ctr.RenovacoesVencimentos />],
+  ['/contratos/garantias', <Ctr.GarantiasSeguros />], ['/contratos/rescisoes', <Ctr.RescisaoContratual />],
+  ['/juridico/processos', <Ctr.ProcessosJudiciais />], ['/juridico/procuracoes', <Ctr.Procuracoes />],
   ['/cubos', <Cubos />], ['/consultas-sql', <ConsultasSQL />],
   ['/portal', <Portal />], ['/portal/carrinho', <PorC.Carrinho />], ['/cadastros/ficha-tecnica', <FichaTecnicaProdutos />], ['/portal/politicas', <Corp.MinhasPoliticas />],
   ['/corporativo/grupos', <Corp.Grupos />], ['/corporativo/unidades', <Corp.Unidades />],

@@ -55,6 +55,7 @@ from app.modules.seguranca.router import router as seguranca_router
 from app.modules.workflow.router import router as workflow_router
 from app.modules.logistica.router import router as logistica_router  # lane D
 from app.modules.servicos.router import router as servicos_router  # lane D
+from app.modules.contratos.router import router as contratos_router  # lane D  # claude-1
 
 instalar_log_alteracoes()
 
@@ -129,7 +130,8 @@ for r in (seguranca_router, core_router, mestres_router, cadastros_router, movim
           dashboard.router,
           documentos_gestao_router, documentos_router, documentos_publico_router, lgpd_router,  # lane B
           folha_rh_router, folha_ponto_router, folha_dp_router,  # lane B — RH
-          logistica_router, servicos_router):  # lane D
+          logistica_router, servicos_router,  # lane D
+          contratos_router):  # lane D — contratos e jurídico  # claude-1
     api.include_router(r)
 
 
