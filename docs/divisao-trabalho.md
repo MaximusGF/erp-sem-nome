@@ -1,7 +1,129 @@
-# Divisão de trabalho — fechamento do sistema (Claude × Codex)
+# Divisão de trabalho — fechamento do sistema (Claude 1 × Claude 2)
 
-Fonte de verdade para as duas frentes trabalharem **ao mesmo tempo** sem se atropelar. Números medidos no
-sistema em 2026-10-22 (`GET /api/atlas/resumo` e `GET /api/atlas/referencias`).
+Fonte de verdade para as duas frentes trabalharem **ao mesmo tempo** sem se atropelar nem gastar token
+fazendo a mesma coisa. A seção 0 é a divisão vigente; as seções 1 a 9 são a divisão original (Claude × Codex,
+2026-10-22) e continuam valendo no que a seção 0 não muda: critério de pronto (5), regras de arquivos
+compartilhados (6) e ciclo de entrega (7).
+
+## 0. Divisão vigente — Claude 1 × Claude 2 (2026-10-28)
+
+### 0.1 Onde estamos
+
+Medido em 2026-10-28 com `catalogo.telas()` e `catalogo.cobertura_referencias()` na branch `lane-a`:
+
+| Lane do código | Telas em aberto (parcial + não iniciada) | Itens de caderno em aberto |
+|---|---:|---:|
+| A | 0 — fechada | 0 — fechada |
+| B | 24 (4 + 20) | 12 (7 + 5) |
+| C | 60 (10 + 50) | 32 (8 + 24) |
+| D | 65 (20 + 45) | 31 (16 + 15) |
+| **Total** | **149** | **75** |
+
+Já fechados desde a divisão original: RH/folha, LGPD, gestão documental, compras, logística, serviços (falta 1
+parcial) e toda a lane A.
+
+### 0.2 Quem faz o quê
+
+As letras A–D continuam no código (`LANE_POR_DOMINIO`, `cobertura_cadernos.py`) e servem de medição. A
+única exceção é **Projetos e obras**, que é `D` no código mas fica com o Claude 2 (depende de compras e
+estoque).
+
+| | Claude 1 — pessoas, cliente e análise + integração | Claude 2 — operação, suprimento e obra |
+|---|---|---|
+| Lanes do código | B inteira + D sem Projetos | C inteira + Projetos e obras |
+| Telas em aberto | **77** | **72** |
+| Itens de caderno | **38** | **37** |
+| Branch | `claude-1` (pasta principal) | `claude-2` (worktree `.worktrees/claude-2`) |
+
+**Claude 1 — telas, na ordem:**
+1. Segurança e identidades (3 parciais + 7) — escopo por registro, matriz de conflitos, permissão temporária,
+   histórico de concessões, SSO/SCIM, provisionamento automático.
+2. Administração técnica (1 parcial + 13) — extensões, execuções de rotinas, central de configurações,
+   operação (filas, agendamentos, saúde), incidentes, gestão de configurações.
+3. Comercial, CRM e vendas (9 parciais + 3) — leads, oportunidades (kanban), orçamento interno, política de
+   descontos, simulador de margem, trocas, metas, extrato e pagamento de comissão, catálogo B2B, RevOps.
+4. Contratos e jurídico (4 parciais + 6) — inclui contrato recorrente e importação de contratos.
+5. Portal do cliente e e-commerce (11).
+6. Portal de fornecedores (8) — lê cotações e pedidos por `compras.service`, **não edita** `compras`.
+7. Serviços e assistência técnica (1 parcial).
+8. BI analytics (1 parcial + 10) — **por último**, porque lê todos os módulos: painéis executivos,
+   relatórios gerenciais e agendados, construtor visual, desvios, auditoria de dados, rastreio até o
+   documento, previsão.
+
+**Claude 2 — telas, na ordem:**
+1. Estoque e WMS (7 parciais + 8) — primeiro, porque produção e qualidade dependem: separação, expedição,
+   saldo bloqueado e bloqueio de consumo do reservado, inventário com recontagem, lotes e séries, trânsito,
+   abastecimento, consignação, containers, rastreio por lote, **disponível a prometer** (interface que o
+   Claude 1 usa no comercial).
+2. Patrimônio (3 parciais + 7) — aquisição pela nota, incorporação por obra, amortização e exaustão,
+   transferências, benfeitorias, reavaliações, inventário patrimonial, seguros, relatórios.
+3. Manutenção e facilities (10) — padrão de tela **calendário** (preventiva); conexão Patrimônio → Manutenção.
+4. Qualidade e conformidade (11).
+5. Produção e MRP (14).
+6. Projetos e obras (5 parciais + 7) — conexões Projetos → Compras e Projetos → Financeiro, importação de
+   projetos.
+
+**Itens de caderno:** cada um fica com quem é dono da tela/domínio. Em `cobertura_cadernos.py`, o Claude 1
+edita as linhas `"B"` e `"D"`; o Claude 2 edita as linhas `"C"` **e** as linhas `"D"` de projetos (submódulo
+"projetos", conexões "projetos → compras" e "projetos → financeiro", importação "projetos") e a de
+"saldo; falta disponível a prometer".
+
+### 0.3 Pastas de cada um
+
+- **Claude 1:** `seguranca` (telas novas), `movimentos` (só vendas), `consultas`, `formalizacao`, `servicos`,
+  e as novas `administracao`, `comercial`, `contratos`, `portal_cliente`, `portal_fornecedor`, `bi`.
+  Também é dono da plataforma e dos módulos da antiga lane A (fechados): `core`, `security.py`,
+  `database.py`, `crud.py`, `common.py`, `financeiro`, `fiscal`, `contabil`, `bancario`, `integracoes`,
+  `workflow`, `atlas`.
+- **Claude 2:** `compras`, `estoque`, `patrimonio`, `logistica`, e as novas `producao`, `qualidade`,
+  `manutencao`, `projetos`.
+
+Se o Claude 2 precisar mudar algo da plataforma ou de `financeiro`/`contabil`, usa o serviço existente; se
+não houver, deixa a necessidade escrita na observação da cobertura e avisa no fim do bloco. O Claude 1 só
+mexe em `estoque.service` pedindo ao Claude 2.
+
+### 0.4 Regras para não gastar token em dobro
+
+- **Um só integra.** Só o Claude 1 faz merge na `main`, sobe o Docker e roda a validação ponta a ponta. O
+  Claude 2 não sobe Docker (evita portas em conflito e build repetido).
+- **Teste no tamanho certo.** Durante o trabalho, cada um roda só os testes do próprio módulo
+  (`pytest tests/test_<modulo>*.py`). Suíte completa e `npm run build` só no fim de cada bloco.
+- **Não reler o que não é seu.** Cada um lê esta seção, `docs/padroes-desenvolvimento.md` e o doc do módulo
+  em que está. Não abrir os módulos do outro além da assinatura do serviço que vai usar.
+- **Um bloco por vez, commit no fim.** Um domínio da lista por vez; commit na própria branch quando o bloco
+  passar no critério de pronto (seção 5). O Claude 1 faz merge do `claude-2` quando receber o aviso.
+- **Arquivos compartilhados** seguem a seção 6, com o comentário `# claude-1` ou `# claude-2` no bloco.
+
+### 0.5 Preparação (uma vez)
+
+```
+git add -A && git commit -m "Divisão Claude 1 × Claude 2"   # na lane-a
+git branch claude-1 lane-a
+git worktree add .worktrees/claude-2 -b claude-2 lane-a
+git checkout claude-1                                        # pasta principal
+```
+
+Os worktrees antigos do Codex (`.worktrees/codex-*`) e dos agentes (`.claude/worktrees/agent-*`) estão
+parados, sem alteração pendente, e podem ser removidos com `git worktree remove`.
+
+### 0.6 Briefing para colar no Claude 2
+
+> Você é o Claude 2 do repositório `C:\Users\admin\Downloads\totvs-eng-revers`. Trabalhe **só** no worktree
+> `.worktrees\claude-2`, branch `claude-2`. Leia a seção 0 de `docs/divisao-trabalho.md` (o que é seu, o que
+> não é e as regras para não gastar token em dobro), depois `docs/padroes-desenvolvimento.md`. Siga a sua
+> ordem: Estoque e WMS → Patrimônio → Manutenção → Qualidade → Produção e MRP → Projetos e obras. Para cada
+> tela e item de caderno seu, entregue rota, permissão, tela, teste e a linha em `atlas/cobertura.py` ou
+> `atlas/cobertura_cadernos.py` (critério de pronto, seção 5). Só escreva nas suas pastas; nos arquivos
+> compartilhados, só blocos marcados `# claude-2`. Não suba Docker e não faça merge na `main`. Durante o
+> trabalho rode só os testes do módulo; no fim de cada bloco, `pytest` completo e `npm run build`, commit e
+> um resumo de quantas telas e itens fecharam.
+
+### 0.7 Briefing para o Claude 1
+
+> Você é o Claude 1 do mesmo repositório, na pasta principal, branch `claude-1`. Mesmo procedimento, na sua
+> ordem: Segurança e identidades → Administração técnica → Comercial/CRM → Contratos → Portal do cliente →
+> Portal de fornecedores → Serviços → BI. Você também integra: a cada aviso do Claude 2, merge do `claude-2`,
+> suíte completa, Docker e `GET /api/atlas/resumo` com o número subindo.
 
 ## 1. O que já está feito
 
@@ -196,7 +318,7 @@ A cada bloco (sugestão: um domínio por vez):
 Integração pela lane A: merge das quatro branches, suíte completa, Docker e
 `tools/demo_formalizacao_ijp.py`.
 
-## 8. Briefing para colar no Codex
+## 8. Briefing para colar no Codex (histórico — substituído pela seção 0.6)
 
 > Você é responsável pelas lanes B, C e D do repositório `C:\Users\admin\Downloads\totvs-eng-revers`.
 > Leia primeiro `docs/divisao-trabalho.md` (o que é seu, o que não é, critério de pronto e regras de
