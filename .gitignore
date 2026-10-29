@@ -14,3 +14,4 @@ backend/tests;C/
 
 # worktrees das frentes paralelas
 .claude/
+logs-validacao/
