@@ -273,7 +273,7 @@ COBERTURA_CADERNOS: dict[str, dict[str, list[tuple[str, str, str, str]]]] = {
         (I, "D", "/contratos/central", "ciclo do contrato, obrigações, aditivos, medições, garantias, rescisão e contencioso"),  # claude-1
         (I, "D", "/projetos/cadastro", "projeto, EAP, cronograma, alocação, horas, despesas, medição, escopo, riscos, entrega e encerramento"),  # claude-2
         (I, "D", "/servicos/ordens", "catálogo, orçamento, OS com apontamento e peças, agenda, checklist e NFS-e"),
-        (N, "C", "", "produção"),
+        (I, "C", "/producao/ordens", "engenharia, MPS/MRP, ordem, requisição, apontamento, paradas, inspeção, entrada, custeio, retrabalho e encerramento"),  # claude-2
         (I, "C", "/qualidade/painel", "planos de controle, inspeções, NC, quarentena, CAPA, auditorias, homologação, calibração, reclamações e indicadores"),  # claude-2
         (N, "C", "", "manutenção"),
         (I, "D", "/servicos/chamados", "central de atendimento: fila kanban, SLA em horas úteis e escalonamento"),
