@@ -124,7 +124,7 @@ Grupo `PATRIMONIO` em `seguranca/recursos.py`:
   - `PAT_SEGUROS` (ativar, renovar, cancelar);
   - `PAT_IMPORTACAO` (consultar, executar).
 
-## 7. O que fica de fora
+## 7. Lacunas conhecidas
 
 - **CIAP**: o crédito de ICMS do imobilizado em 1/48 não é controlado; o ICMS creditado na nota só fica fora do custo.
 - **Livro contábil do plano**: é informativo. Há um plano por bem, sem depreciação paralela por livro (societário ×
