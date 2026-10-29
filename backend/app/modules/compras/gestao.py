@@ -147,9 +147,12 @@ def apurar_metricas(db: Session, coligada_id: int, fornecedor_id: int, inicio: d
                    or r.data_conferencia <= ocs[r.ordem_id].data_prometida)
     entregue = sum((i.quantidade_entregue for r in recs for i in r.itens), ZERO)
     aceita = sum((i.quantidade_aceita for r in recs for i in r.itens), ZERO)
-    reincidencias = db.scalar(select(func.count()).select_from(Divergencia).where(
-        Divergencia.ordem_id.in_(list(ocs) or [0]), func.date(Divergencia.criado_em) >= inicio,
-        func.date(Divergencia.criado_em) <= fim)) or 0
+    # data do fato (conferência do recebimento ou emissão da nota), não o carimbo UTC da divergência
+    data_fato = func.coalesce(Recebimento.data_conferencia, NotaFornecedor.emissao)
+    reincidencias = db.scalar(select(func.count()).select_from(Divergencia)
+                              .outerjoin(Recebimento, Recebimento.id == Divergencia.recebimento_id)
+                              .outerjoin(NotaFornecedor, NotaFornecedor.id == Divergencia.nota_id).where(
+        Divergencia.ordem_id.in_(list(ocs) or [0]), data_fato >= inicio, data_fato <= fim)) or 0
     # preço competitivo: menor total ÷ total do fornecedor, nas RFQs (com 2+ propostas) que ele disputou
     razoes = []
     for rfq in db.scalars(select(Rfq).where(Rfq.filial_id.in_(filiais or [0]), Rfq.status == "ADJUDICADA",

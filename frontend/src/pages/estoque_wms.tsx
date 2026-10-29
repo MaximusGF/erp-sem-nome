@@ -6,31 +6,35 @@ import Modal from '../components/Modal'
 
 // ---- componentes comuns ------------------------------------------------------------------
 
-async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: (r: any) => void) {
+export async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: (r: any) => void) {
   try { setErro(''); const r = await f(); depois?.(r) } catch (e: any) { setErro(e.message) }
 }
 
 const VERDES = ['ARMAZENADA', 'CONFERIDA', 'ATENDIDA', 'APROVADO', 'APROVADA', 'LIBERADO', 'LIBERADA', 'SEPARADA', 'FECHADA',
-  'EXPEDIDA', 'ENTREGUE', 'RECEBIDA', 'CONTADO', 'AJUSTADO', 'APLICADA', 'EM_ESTOQUE', 'OK', 'REQUISITADA', 'CONSUMIDA']
+  'EXPEDIDA', 'ENTREGUE', 'RECEBIDA', 'CONTADO', 'AJUSTADO', 'APLICADA', 'EM_ESTOQUE', 'OK', 'REQUISITADA', 'CONSUMIDA',
+  'VIGENTE', 'CONFORME', 'ENCERRADA', 'CONCLUIDA', 'HOMOLOGADO', 'ATINGIDO', 'ATIVO',
+  'EM_ANDAMENTO', 'CONFIRMADA', 'LANCADA', 'BAIXADO', 'FATURADA', 'ACEITA', 'MITIGADO', 'ENCERRADO']
 const VERMELHOS = ['CANCELADA', 'CANCELADO', 'ESTORNADA', 'REJEITADO', 'REJEITADA', 'BLOQUEADO', 'QUARENTENA', 'DIVERGENTE',
-  'EXPIRADA', 'RECEBIDA_COM_DIVERGENCIA', 'NOK', 'BAIXADO', 'DESCARTADA']
+  'EXPIRADA', 'RECEBIDA_COM_DIVERGENCIA', 'NOK', 'BAIXADO', 'DESCARTADA',
+  'REPROVADA', 'REPROVADO', 'NAO_CONFORME', 'NAO_ATINGIDO', 'SUSPENSO', 'RETIDA', 'VENCIDO', 'CRITICA',
+  'RECUSADA', 'ESTORNADO']
 
 export const Situacao = ({ s }: { s?: string | null }) => s
   ? <span className={`status ${VERDES.includes(s) ? 'FATURADO' : VERMELHOS.includes(s) ? 'CANCELADO' : 'ABERTO'}`}>{s.replace(/_/g, ' ')}</span>
   : null
 
-const n = (v: any) => (v === '' || v === null || v === undefined ? null : Number(v))
+export const n = (v: any) => (v === '' || v === null || v === undefined ? null : Number(v))
 
-function Abas({ abas, ativa, onTrocar }: { abas: [string, string][]; ativa: string; onTrocar: (a: string) => void }) {
+export function Abas({ abas, ativa, onTrocar }: { abas: [string, string][]; ativa: string; onTrocar: (a: string) => void }) {
   return <div className="abas">{abas.map(([k, r]) => <button key={k} type="button" className={ativa === k ? 'ativa' : ''} onClick={() => onTrocar(k)}>{r}</button>)}</div>
 }
 
-function Sel({ itens, value, onChange, vazio = '', rotulo }: { itens: any[]; value: any; onChange: (v: string) => void; vazio?: string; rotulo: (i: any) => string }) {
+export function Sel({ itens, value, onChange, vazio = '', rotulo }: { itens: any[]; value: any; onChange: (v: string) => void; vazio?: string; rotulo: (i: any) => string }) {
   return <select value={value ?? ''} onChange={e => onChange(e.target.value)}><option value="">{vazio}</option>
     {itens.map(i => <option key={i.id ?? i.produto_id} value={i.id ?? i.produto_id}>{rotulo(i)}</option>)}</select>
 }
 
-function useCad() {
+export function useCad() {
   const [produtos, setProdutos] = useState<any[]>([])
   const [locais, setLocais] = useState<any[]>([])
   const [parceiros, setParceiros] = useState<any[]>([])
@@ -48,16 +52,16 @@ function useCad() {
     nomeUsuario: (id: number | null) => usuarios.find(u => u.id === id)?.nome ?? (id ? `#${id}` : '—') }
 }
 
-function Eventos({ eventos }: { eventos?: any[] }) {
+export function Eventos({ eventos }: { eventos?: any[] }) {
   if (!eventos?.length) return null
   return <><h2>Trilha</h2><div className="tabela"><table><thead><tr><th>Quando</th><th>Ação</th><th>Descrição</th></tr></thead>
     <tbody>{eventos.map(e => <tr key={e.id}><td>{dataBR(e.data_hora)} {String(e.data_hora).slice(11, 16)}</td><td>{e.acao}</td><td>{e.descricao}</td></tr>)}</tbody></table></div></>
 }
 
-type Coluna = { campo: string; rotulo: string; tipo?: 'produto' | 'numero' | 'data' | 'texto' | 'lote' | 'endereco' | 'series' }
+export type Coluna = { campo: string; rotulo: string; tipo?: 'produto' | 'numero' | 'data' | 'texto' | 'lote' | 'endereco' | 'series' | 'usuario' | 'check'; opcoes?: string[]; itens?: any[]; rotulo_item?: (i: any) => string }
 
 /** Grade editável de linhas (itens de documento). */
-function Grade({ linhas, setLinhas, colunas, cad, lotes = [], enderecos = [], nova }: {
+export function Grade({ linhas, setLinhas, colunas, cad, lotes = [], enderecos = [], nova }: {
   linhas: any[]; setLinhas: (l: any[]) => void; colunas: Coluna[]; cad: ReturnType<typeof useCad>; lotes?: any[]; enderecos?: any[]; nova: any
 }) {
   const muda = (i: number, campo: string, v: any) => setLinhas(linhas.map((l, j) => (j === i ? { ...l, [campo]: v } : l)))
@@ -65,7 +69,11 @@ function Grade({ linhas, setLinhas, colunas, cad, lotes = [], enderecos = [], no
     <div className="tabela"><table>
       <thead><tr>{colunas.map(c => <th key={c.campo}>{c.rotulo}</th>)}<th /></tr></thead>
       <tbody>{linhas.map((l, i) => <tr key={i}>{colunas.map(c => <td key={c.campo}>
-        {c.tipo === 'produto' ? <Sel itens={cad.produtos} value={l[c.campo]} rotulo={cad.rotProduto} onChange={v => muda(i, c.campo, v)} />
+        {c.itens ? <Sel itens={c.itens} value={l[c.campo]} rotulo={c.rotulo_item ?? (x => x.nome)} onChange={v => muda(i, c.campo, v)} />
+          : c.opcoes ? <select value={l[c.campo] ?? ''} onChange={e => muda(i, c.campo, e.target.value)}>{c.opcoes.map(o => <option key={o}>{o}</option>)}</select>
+          : c.tipo === 'usuario' ? <Sel itens={cad.usuarios} value={l[c.campo]} rotulo={u => u.nome} onChange={v => muda(i, c.campo, v)} />
+          : c.tipo === 'check' ? <input type="checkbox" checked={!!l[c.campo]} onChange={e => muda(i, c.campo, e.target.checked)} />
+          : c.tipo === 'produto' ? <Sel itens={cad.produtos} value={l[c.campo]} rotulo={cad.rotProduto} onChange={v => muda(i, c.campo, v)} />
           : c.tipo === 'lote' ? <Sel itens={lotes.filter(x => !l.produto_id || x.produto_id === Number(l.produto_id))} value={l[c.campo]} rotulo={x => `${x.numero}${x.data_validade ? ' · ' + dataBR(x.data_validade) : ''}`} onChange={v => muda(i, c.campo, v)} />
           : c.tipo === 'endereco' ? <Sel itens={enderecos} value={l[c.campo]} vazio="(sugestão)" rotulo={x => x.codigo} onChange={v => muda(i, c.campo, v)} />
           : c.tipo === 'series' ? <textarea rows={1} placeholder="uma por linha" value={l[c.campo] ?? ''} onChange={e => muda(i, c.campo, e.target.value)} />
@@ -75,7 +83,7 @@ function Grade({ linhas, setLinhas, colunas, cad, lotes = [], enderecos = [], no
   )
 }
 
-function useLista(url: string) {
+export function useLista(url: string) {
   const [lista, setLista] = useState<any[]>([])
   const [erro, setErro] = useState('')
   const carregar = useCallback(() => { api<any[]>(url).then(setLista).catch(e => setErro(e.message)) }, [url])
@@ -83,7 +91,7 @@ function useLista(url: string) {
   return { lista, carregar, erro, setErro }
 }
 
-function pedirMotivo(texto: string): string | null {
+export function pedirMotivo(texto: string): string | null {
   const m = prompt(texto)
   return m && m.trim().length >= 3 ? m.trim() : null
 }

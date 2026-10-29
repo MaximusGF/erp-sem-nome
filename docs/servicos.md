@@ -19,7 +19,7 @@ com checklist e consumo de peças → aceite do cliente (gera a garantia) → fa
 | Faturamento de serviços (ERP-0287) | Serviços → Faturamento de serviços | `faturamentos`, `faturamentos/pendentes`, `faturamentos/{id}/emitir`, `faturamentos/{id}/cancelar` | `SRV_FATURAMENTO` |
 | Garantias de serviços (ERP-0288) | Serviços → Garantias | `garantias`, `garantias/elegibilidade`, `garantias/{id}/ocorrencias`, `.../decidir`, `garantias/{id}/cancelar` | `SRV_GARANTIAS` |
 | SLA e escalonamento (ERP-0289) | Serviços → SLA e escalonamento | `sla/politicas`, `sla/painel`, `sla/verificar`, `sla/simular`, `chamados/{id}/escalonar` | `SRV_SLA` |
-| Portal atendimento cliente (ERP-0290) | Serviços → Portal de atendimento | `portal/{cliente_id}`, `portal/{cliente_id}/chamados` | `SRV_PORTAL` |
+| Portal atendimento cliente (ERP-0290) | Serviços → Portal de atendimento (visão do atendimento); acesso do cliente em `/portal-cliente/chamados` | `portal/{cliente_id}`, `portal/{cliente_id}/chamados`; externo: `/api/portal-cliente/chamados` | `SRV_PORTAL`; externo: conta do portal do cliente |
 
 Tabelas (prefixo `srv_`): `catalogo`, `catalogo_componentes`, `checklists`, `sla_politicas`, `chamados`,
 `chamado_eventos`, `escalonamentos`, `triagens`, `triagem_criterios`, `orcamentos`, `orcamento_itens`, `tecnicos`,
@@ -93,11 +93,20 @@ Tabelas (prefixo `srv_`): `catalogo`, `catalogo_componentes`, `checklists`, `sla
   garantia expirada dá 422; negar exige justificativa; cancelar exige decidir as ocorrências em análise.
 - **Portal:** visão por cliente com chamados, garantias vigentes, visitas futuras e títulos a receber em aberto da
   filial; abre chamado pelo canal `PORTAL` com o mesmo SLA.
+- **Acesso externo do cliente (ERP-0290):** pelo portal do cliente (`docs/portais.md`), o cliente entra com a conta
+  externa (escopo `PORTAL_CLIENTE`) e:
+  - abre chamado pelo `service.abrir_chamado` (canal `PORTAL`, filial da conta);
+  - vê só os próprios chamados e os eventos, exceto escalonamentos;
+  - responde: o evento vai com o nome do cliente e, se o chamado aguardava o cliente, volta ao atendimento
+    (`mover_chamado`);
+  - confirma a solução (encerra) ou reabre com motivo quando o chamado está resolvido.
+
+  Avaliação com nota baixa e pedido de reagendamento de entrega também abrem chamado por aqui.
 
 ## Lacunas
 
-- Portal operado pelo atendimento: não há login externo do cliente nem titularidade por documento (portal do cliente
-  é escopo separado da lane D).
+- Portal do cliente: o login externo está no portal do cliente (`docs/portais.md`). Avisos por e-mail ou SMS ao
+  cliente sobre o chamado ainda não existem; o cliente acompanha pelo portal.
 - Retenções são sugestão parametrizada no código; não usam as regras de retenção do Fiscal (que são para pagamentos).
 - Assinatura do aceite é texto/imagem informada, sem certificado digital.
 - A verificação de SLA é sob demanda (`sla/verificar`); falta agendar a rotina no agendador.

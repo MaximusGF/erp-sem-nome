@@ -186,3 +186,22 @@ label.botao:hover { background: #f5f6f8; }
 .abas button.ativa { border-bottom-color: var(--primary); color: var(--text); font-weight: 600; }
 tr.alerta td { background: #fff4f2; }
 .filtros label.check { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+
+/* claude-1 — BI: gráficos em SVG/CSS (série 1 azul, série 2 laranja; passos próprios no tema escuro) */
+:root { --bi-serie-1: #2a78d6; --bi-serie-2: #eb6834; --bi-grade: #e6e3da; --bi-faixa: rgba(42, 120, 214, .14); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bi-serie-1: #3987e5; --bi-serie-2: #d95926; } }
+:root[data-theme="dark"] { --bi-serie-1: #3987e5; --bi-serie-2: #d95926; --bi-grade: #3a3934; --bi-faixa: rgba(57, 135, 229, .22); }
+.bi-grafico { width: 100%; height: auto; display: block; color: var(--text); }
+.bi-grafico text { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.bi-grafico .alvo:hover { fill-opacity: .85; }
+.bi-barras { display: grid; gap: 6px; }
+.bi-barras .linha { display: grid; grid-template-columns: minmax(120px, 30%) 1fr auto; gap: 8px; align-items: center; font-size: 13px; }
+.bi-barras .trilho { background: var(--surface-2); border-radius: 4px; height: 10px; overflow: hidden; }
+.bi-barras .barra { height: 100%; background: var(--bi-serie-1); border-radius: 0 4px 4px 0; }
+.bi-barras .barra.negativa { background: var(--danger); }
+.bi-legenda { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin: 4px 0 8px; flex-wrap: wrap; }
+.bi-legenda i { display: inline-block; width: 12px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+.bi-grade { display: grid; gap: 12px; }
+.bi-modulo h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 18px 0 8px; }
+.kpi .variacao { font-size: 12px; margin-top: 2px; color: var(--muted); }
+.kpi.clicavel { cursor: pointer; }
