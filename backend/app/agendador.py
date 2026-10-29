@@ -97,6 +97,42 @@ def _verificar_sla_chamados(db: Session) -> str:
     return f"{total} chamado(s) escalonado(s) por SLA"
 
 
+# claude-1 — lane B: segurança e administração técnica
+def _seguranca_expirar_acessos(db: Session) -> str:
+    from app.modules.seguranca import governanca
+    r = governanca.expirar_vencidos(db)
+    incidentes = governanca.detectar_forca_bruta(db)
+    return (f"{r['temporarios']} acesso(s) temporário(s), {r['excecoes_sod']} exceção(ões) SoD e "
+            f"{r['credenciais']} credencial(is) expirado(s); {incidentes} incidente(s) de força bruta")
+
+
+def _seguranca_selar_logs(db: Session) -> str:
+    from app.modules.seguranca import governanca
+    r = governanca.selar(db)
+    return f"{r['eventos_selados']} evento(s) selado(s) no log imutável"
+
+
+def _administracao_operacao(db: Session) -> str:
+    from app.modules.administracao import service as adm
+    metricas = len(adm.coletar_metricas(db))
+    backups = adm.backups_vencidos(db)
+    licencas = adm.expirar_licencas(db)
+    return f"{metricas} métrica(s) do banco, {backups} backup(s) executado(s), {licencas} licença(s) expirada(s)"
+
+
+# claude-1 — BI
+def _bi_relatorios_agendados(db: Session) -> str:
+    from app.modules.bi import inteligencia
+    r = inteligencia.executar_pendentes(db)
+    return f"relatórios agendados: {r['executados']} gerado(s), {r['erros']} com erro"
+
+
+def _bi_alertas(db: Session) -> str:
+    from app.modules.bi import inteligencia
+    r = inteligencia.avaliar_alertas_ativos(db)
+    return f"alertas gerenciais: {r['avaliados']} avaliado(s), {r['disparados']} disparado(s), {r['erros']} erro(s)"
+
+
 ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     "escalonar_workflow": ("Escalonar etapas de aprovação vencidas", _escalonar_workflow),
     "avisar_atrasos": ("Avisar aprovadores de prazos vencidos", _avisar_atrasos),
@@ -107,6 +143,16 @@ ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     "sincronizar_agregadores": ("Buscar extrato pelo agregador de Open Finance", _sincronizar_agregadores),
     "importacoes_agendadas": ("Rodar os conectores de importação agendados", _importacoes_agendadas),
     "sla_chamados": ("Escalonar chamados de serviço pelo SLA", _verificar_sla_chamados),
+    # claude-1 — lane B: segurança e administração técnica
+    "seguranca_expirar_acessos": ("Expirar acessos temporários, exceções e credenciais; detectar força bruta",
+                                  _seguranca_expirar_acessos),
+    "seguranca_selar_logs": ("Selar alterações de dados no log imutável encadeado", _seguranca_selar_logs),
+    "administracao_operacao": ("Coletar métricas do banco, rodar backups vencidos e expirar licenças",
+                               _administracao_operacao),
+    # claude-1 — BI
+    "bi_relatorios_agendados": ("Gerar os relatórios agendados do BI e avisar os destinatários",
+                                _bi_relatorios_agendados),
+    "bi_alertas": ("Avaliar os alertas gerenciais do BI e escalonar os não reconhecidos", _bi_alertas),
 }
 
 

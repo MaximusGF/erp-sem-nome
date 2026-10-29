@@ -52,11 +52,20 @@ from app.modules.movimentos.router import router as movimentos_router
 from app.modules.patrimonio.router import router as patrimonio_router
 from app.modules.plataforma.router import router as plataforma_router  # lane A
 from app.modules.portal.router import router as portal_router
+from app.modules.portal_cliente import router as portal_cliente  # claude-1 — portais
+from app.modules.portal_fornecedor import router as portal_fornecedor  # claude-1 — portais
 from app.modules.seguranca.router import router as seguranca_router
 from app.modules.workflow.router import router as workflow_router
 from app.modules.logistica.router import router as logistica_router  # lane D
 from app.modules.servicos.router import router as servicos_router  # lane D
 from app.modules.contratos.router import router as contratos_router  # lane D  # claude-1
+# claude-1 — lane B: segurança e identidades e administração técnica
+from app.modules.administracao.router import router as administracao_router  # claude-1
+from app.modules.administracao.router_gestao import router as administracao_gestao_router  # claude-1
+from app.modules.seguranca.identidades_router import router as seguranca_identidades_router  # claude-1
+from app.modules.seguranca.scim_router import router as seguranca_scim_router  # claude-1
+from app.modules.comercial.router import router as comercial_router  # claude-1 — comercial
+from app.modules.bi.router import router as bi_router  # claude-1 — BI
 
 instalar_log_alteracoes()
 
@@ -132,7 +141,13 @@ for r in (seguranca_router, core_router, mestres_router, cadastros_router, movim
           documentos_gestao_router, documentos_router, documentos_publico_router, lgpd_router,  # lane B
           folha_rh_router, folha_ponto_router, folha_dp_router,  # lane B — RH
           logistica_router, servicos_router,  # lane D
-          contratos_router):  # lane D — contratos e jurídico  # claude-1
+          contratos_router,  # lane D — contratos e jurídico  # claude-1
+          seguranca_identidades_router, seguranca_scim_router,  # claude-1
+          administracao_router, administracao_gestao_router,  # claude-1
+          comercial_router,  # claude-1 — comercial
+          bi_router,  # claude-1 — BI
+          portal_cliente.publico, portal_cliente.router, portal_cliente.interno,  # claude-1 — portais
+          portal_fornecedor.publico, portal_fornecedor.router, portal_fornecedor.interno):  # claude-1 — portais
     api.include_router(r)
 api.include_router(estoque_wms_router)  # claude-2 — estoque e WMS
 

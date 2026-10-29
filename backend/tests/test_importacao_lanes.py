@@ -123,3 +123,38 @@ def test_catalogo_inclui_as_entidades_novas(client):
     chaves = {e["entidade"] for e in client.get("/api/importacao/entidades").json()}
     assert {"PERFIS", "FOLHA_HISTORICA", "FERIAS_RESCISOES", "PRECOS", "FORNECEDORES", "COMPRAS_HISTORICO",
             "VENDAS_HISTORICO", "ORCAMENTOS_HISTORICO"} <= chaves
+
+
+def test_contratos_vigente_com_saldo_encerrado_no_historico_e_reversao(client):
+    cliente = next(p for p in client.get("/api/cadastros/parceiros?eh_cliente=true").json() if len(p["cpf_cnpj"]) == 14)
+    ini = HOJE.replace(day=1) - timedelta(days=200)
+    fim = HOJE + timedelta(days=200)
+    faturado_ate = f"{HOJE.replace(day=1) - timedelta(days=1):%Y-%m}"
+    csv_texto = ("numero_interno;tipo_contrato;objeto;cpf_cnpj;representante;vigencia_inicio;vigencia_fim;"
+                 "valor_contrato;valor_faturado;faturado_ate;periodicidade_faturamento\n"
+                 f"LEG-001;PRESTACAO_SERVICO;Manutenção predial;{cliente['cpf_cnpj']};Fulano de Tal;{ini:%d/%m/%Y};"
+                 f"{fim:%d/%m/%Y};12000,00;7000,00;{faturado_ate};MENSAL\n"
+                 f"LEG-002;TIPO_RUIM;X;{cliente['cpf_cnpj']};Fulano;{ini:%d/%m/%Y};{fim:%d/%m/%Y};100;;;\n"
+                 f"LEG-003;LOCACAO;Galpão;{cliente['cpf_cnpj']};Fulano;{ini:%d/%m/%Y};{HOJE - timedelta(days=5):%d/%m/%Y};"
+                 "5000;;;\n")
+    job, r = _executar(client, "CONTRATOS", csv_texto, "ctr-1")
+    assert job["validas"] == 1 and job["invalidas"] == 2 and r["criadas"] == 1
+    erros = " ".join(x["erros"] for x in client.get(f"/api/importacao/jobs/{job['id']}/rejeitados").json())
+    assert "tipo_contrato" in erros and "modo HISTORICA" in erros
+
+    c = next(x for x in client.get("/api/contratos/contratos").json() if x["numero_interno"] == "LEG-001")
+    c = client.get(f"/api/contratos/contratos/{c['id']}").json()
+    assert c["estado"] == "VIGENTE"
+    faturadas = [p for p in c["parcelas"] if p["estado"] == "FATURADA"]
+    previstas = [p for p in c["parcelas"] if p["estado"] == "PREVISTA"]
+    assert len(faturadas) == 1 and float(faturadas[0]["valor"]) == 7000 and faturadas[0]["competencia"] == faturado_ate
+    assert previstas and round(sum(float(p["valor"]) for p in previstas), 2) == 5000  # só o saldo
+    assert min(p["competencia"] for p in previstas) > faturado_ate
+
+    hist, rh = _executar(client, "CONTRATOS", csv_texto, "ctr-hist", modo="HISTORICA")
+    assert rh["criadas"] == 1  # LEG-003 encerrado; LEG-001 em vigor é recusado no histórico
+    encerrado = next(x for x in client.get("/api/contratos/contratos").json() if x["numero_interno"] == "LEG-003")
+    assert encerrado["estado"] == "ENCERRADO"
+
+    assert _reverter(client, job)["revertidas"] == 1
+    assert not any(x["numero_interno"] == "LEG-001" for x in client.get("/api/contratos/contratos").json())

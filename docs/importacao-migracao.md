@@ -43,6 +43,7 @@ As entidades novas seguem as mesmas regras das já existentes:
 | `PRECOS` | Preço por tabela e produto (SKU). Cria a tabela se não existir; altera preço só com "atualizar existentes" | devolve o preço anterior; preço novo é retirado |
 | `FORNECEDORES` | Parceiro como fornecedor; um cliente já cadastrado ganha o papel de fornecedor | exclui o que a carga criou |
 | `COMPRAS_HISTORICO`, `VENDAS_HISTORICO`, `ORCAMENTOS_HISTORICO` (histórica) | Documento do sistema antigo guardado para consulta pelo CPF/CNPJ do parceiro. Não gera OC, movimento nem título | exclui |
+| `CONTRATOS` | Contrato assinado no sistema antigo, sem minuta nem fluxo de aprovação. No modo operacional entra **vigente** (recusa o que já venceu); no histórico entra **encerrado** (recusa o que está em vigor). O já faturado lá (`valor_faturado` até a competência `faturado_ate`) vira uma parcela faturada sem título, e o cronograma gera só o saldo. Valida tipo, vigência, reajuste (12 meses no mínimo) e contraparte cadastrada | exclui; bloqueada se o contrato já tem título, aditivo, medição ou outro movimento no ERP |
 
 - **`CONFIGURACOES`:** grava três tipos de parâmetro:
   - `CONTABIL`: parâmetro → conta;

@@ -149,13 +149,21 @@ que falta, commit, `git merge <branch>` na `claude-2` e avisar o Claude 1 com o 
 
 Cada conta precisa de uma pasta de configuração própria; senão as duas sessões usam o mesmo login.
 
-1. Rodar `C:\Users\admin\Downloads\totvs-eng-revers\.worktrees\abrir-claude-2.ps1` (abre o Claude no worktree
-   `claude-2` com `CLAUDE_CONFIG_DIR=C:\Users\admin\.claude-conta2`).
-2. Na primeira vez, `/login` com a **outra** conta.
+**Pelo VS Code (recomendado):**
+
+1. Dar dois cliques em **Abrir VS Code - Claude 2.cmd**, na Área de Trabalho (cópia em `.worktrees\`). Ele
+   abre uma **segunda janela do VS Code, independente**, no worktree `claude-2`, com
+   `CLAUDE_CONFIG_DIR=C:\Users\admin\.claude-conta2` e perfil próprio
+   (`--user-data-dir C:\Users\admin\.vscode-conta2`). Sem o perfil próprio, a janela nova seria só mais uma
+   janela do VS Code já aberto e usaria o login da conta do Claude 1.
+2. Na primeira vez, abrir o painel do Claude nessa janela e entrar com a **outra** conta.
 3. Colar o briefing 0.10.
 
-O Claude 1 continua no VS Code, na pasta principal, com a conta atual. Não rodar `/login` com a outra conta
-no VS Code: isso troca o login de todas as sessões que usam `C:\Users\admin\.claude`.
+**Pelo terminal:** `.worktrees\abrir-claude-2.ps1` abre o Claude em modo texto com a mesma pasta de
+configuração.
+
+O Claude 1 continua na janela de sempre do VS Code, na pasta principal, com a conta atual. Não entrar com a
+outra conta nessa janela: isso troca o login de todas as sessões que usam `C:\Users\admin\.claude`.
 
 ### 0.10 Briefing para colar no Claude 2 (outra conta)
 
