@@ -488,12 +488,12 @@ def encerrar_nc(db: Session, nc: NaoConformidade, disposicao: str, custo: Decima
                 ) -> NaoConformidade:
     if nc.status not in ("EM_ANALISE", "EM_TRATAMENTO"):
         raise RegraNegocio("Analise a não conformidade (causa provável) antes de encerrar")
-    if not nc.evidencias:
-        raise RegraNegocio("Encerramento exige ao menos uma evidência")
     capas = capas_da_nc(db, nc.id)
     abertas = [c for c in capas if c.status not in ("ENCERRADA", "CANCELADA")]
     if abertas:
         raise RegraNegocio(f"CAPA {abertas[0].numero} em andamento: conclua a verificação de eficácia")
+    if not nc.evidencias:
+        raise RegraNegocio("Encerramento exige ao menos uma evidência")
     if nc.severidade in ("ALTA", "CRITICA") and not any(c.status == "ENCERRADA" and c.eficaz for c in capas):
         raise RegraNegocio("Não conformidade alta ou crítica exige ação corretiva (CAPA) encerrada e eficaz")
     if nc.quarentena_id:

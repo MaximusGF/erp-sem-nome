@@ -17,6 +17,7 @@ SISTEMAS = {
     "CONTABIL": "Contábil",
     "PATRIMONIO": "Patrimônio",
     "RH": "RH / Folha",
+    "QUALIDADE": "Qualidade",  # claude-2
 }
 
 # recurso: (sistema, descrição, ações)

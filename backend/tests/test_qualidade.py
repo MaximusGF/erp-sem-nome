@@ -37,7 +37,7 @@ def _segundo(client, email="qualidade2@erp.local"):
 
 
 def _eu(client):
-    return client.get("/api/auth/me").json()["id"]
+    return client.get("/api/auth/me").json()["usuario"]["id"]
 
 
 def _saldo(client, produto, local):
