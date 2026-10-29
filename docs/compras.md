@@ -187,6 +187,12 @@ compra emergencial (aprovação extraordinária).
     - O número do título leva o código da filial (`4401-01`), porque o número é único por fornecedor.
     - O rateio fica em `cmp_compartilhada_rateios`.
   - **Cancelamento:** só antes da OC. Cancela a consolidada e devolve as requisições de origem à fila, aprovadas.
+- **Pedido direto de outra origem** (`service.emitir_pedido_direto`): é usado pelo pedido ao fornecedor da
+  formalização do Comercial IJP.
+  - A requisição nasce aprovada ("Aprovada na origem", com a origem na justificativa), com a cotação do
+    fornecedor definido na venda.
+  - Seguem a escolha da vencedora e a OC sem título na emissão (três vias).
+  - O fornecedor passa pela mesma validação do Compras e a condição de pagamento é obrigatória.
 
 ## Integração
 

@@ -449,10 +449,11 @@ def pedido_fornecedor(id: int, dados: PedidoFornecedorIn, ctx: Contexto = Depend
     item = service.registrar_pedido_fornecedor(
         db, _formalizacao(db, id, ctx), item_numero=dados.item, identificador=dados.identificador,
         sistema_dono=dados.sistema_dono, fornecedor_id=dados.fornecedor_id, quantidade=dados.quantidade,
-        previsao=dados.previsao, usuario_id=ctx.usuario.id)
+        previsao=dados.previsao, usuario_id=ctx.usuario.id, condicao_pagamento_id=dados.condicao_pagamento_id,
+        preco_unitario=dados.preco_unitario, local_id=dados.local_id)
     db.commit()
     return {"item": item.item, "quantidade_comprada": item.quantidade_comprada,
-            "previsao_entrega": item.previsao_entrega}
+            "previsao_entrega": item.previsao_entrega, **service.ultimo_pedido_compra(db, item)}
 
 
 @router.post("/formalizacoes/{id}/reservar")

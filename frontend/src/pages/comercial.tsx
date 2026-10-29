@@ -459,6 +459,15 @@ function DetalheFormalizacao({ id, fechar, aoMudar }: { id: number; fechar: () =
   const [erro, setErro] = useState('')
   const [ok, setOk] = useState('')
   const [contrato, setContrato] = useState({ numero: '', modelo: '', sistema_dono: 'ERP', assinantes: '' })
+  // claude-1 — fechamento: pedido ao fornecedor (no ERP vira OC pelo Compras)
+  const [pedidoForn, setPedidoForn] = useState<any>({ item: 1, quantidade: 1, sistema_dono: 'ERP', identificador: '',
+    fornecedor_id: '', condicao_pagamento_id: '', preco_unitario: '', previsao: '' })
+  const [fornecedores, setFornecedores] = useState<any[]>([])
+  const [condicoesPag, setCondicoesPag] = useState<any[]>([])
+  useEffect(() => {
+    api<any[]>('/cadastros/parceiros?ativo=true&eh_fornecedor=true').then(setFornecedores).catch(() => undefined)
+    api<any[]>('/cadastros/condicoes-pagamento?ativo=true').then(setCondicoesPag).catch(() => undefined)
+  }, [])
   const [motivo, setMotivo] = useState('')
   const [autorizacao, setAutorizacao] = useState('')
   const [agendamento, setAgendamento] = useState({ tipo: 'ENTREGA', data_prevista: hoje(3), janela: '',
@@ -592,6 +601,45 @@ function DetalheFormalizacao({ id, fechar, aoMudar }: { id: number; fechar: () =
               </div>
             </>
           )}
+
+          {['LIBERADA', 'EM_SUPRIMENTOS', 'EM_EXPEDICAO', 'EM_ENTREGA', 'EM_MONTAGEM'].includes(f.estado) && <>
+            <h2 style={{ marginTop: 16 }}>Pedido ao fornecedor / fábrica</h2>
+            <div className="form">
+              <label className="span1">Item<input type="number" min={1} value={pedidoForn.item}
+                onChange={e => setPedidoForn({ ...pedidoForn, item: Number(e.target.value) })} /></label>
+              <label className="span1">Quantidade<input type="number" value={pedidoForn.quantidade}
+                onChange={e => setPedidoForn({ ...pedidoForn, quantidade: Number(e.target.value) })} /></label>
+              <label className="span1">Onde o pedido é feito
+                <select value={pedidoForn.sistema_dono} onChange={e => setPedidoForn({ ...pedidoForn, sistema_dono: e.target.value })}>
+                  <option value="ERP">ERP (gera OC no Compras)</option>{['FOCCO', 'FORNECEDOR', 'OUTRO'].map(s => <option key={s}>{s}</option>)}
+                </select></label>
+              <label className="span1">Previsão<input type="date" value={pedidoForn.previsao}
+                onChange={e => setPedidoForn({ ...pedidoForn, previsao: e.target.value })} /></label>
+              <label className="span2">Fornecedor/fábrica
+                <select value={pedidoForn.fornecedor_id} onChange={e => setPedidoForn({ ...pedidoForn, fornecedor_id: e.target.value })}>
+                  <option value="">o do item</option>{fornecedores.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}
+                </select></label>
+              {pedidoForn.sistema_dono === 'ERP' ? <>
+                <label className="span1">Condição de pagamento
+                  <select value={pedidoForn.condicao_pagamento_id} onChange={e => setPedidoForn({ ...pedidoForn, condicao_pagamento_id: e.target.value })}>
+                    <option value="">Selecione…</option>{condicoesPag.map(c => <option key={c.id} value={c.id}>{c.descricao}</option>)}
+                  </select></label>
+                <label className="span1">Preço unitário<input type="number" value={pedidoForn.preco_unitario} placeholder="custo do item"
+                  onChange={e => setPedidoForn({ ...pedidoForn, preco_unitario: e.target.value })} /></label>
+              </> : <label className="span2">Número do pedido no {pedidoForn.sistema_dono}<input value={pedidoForn.identificador}
+                onChange={e => setPedidoForn({ ...pedidoForn, identificador: e.target.value })} /></label>}
+            </div>
+            <div className="botoes">
+              <button className="primario" onClick={() => chamar(`${base}/pedido-fornecedor`, {
+                item: pedidoForn.item, quantidade: pedidoForn.quantidade, sistema_dono: pedidoForn.sistema_dono,
+                identificador: pedidoForn.identificador || null, previsao: pedidoForn.previsao || null,
+                fornecedor_id: pedidoForn.fornecedor_id ? Number(pedidoForn.fornecedor_id) : null,
+                condicao_pagamento_id: pedidoForn.condicao_pagamento_id ? Number(pedidoForn.condicao_pagamento_id) : null,
+                preco_unitario: pedidoForn.preco_unitario ? Number(pedidoForn.preco_unitario) : null,
+              }, pedidoForn.sistema_dono === 'ERP' ? 'Ordem de compra emitida no Compras' : 'Pedido registrado')}>
+                {pedidoForn.sistema_dono === 'ERP' ? 'Emitir ordem de compra' : 'Registrar pedido'}</button>
+            </div>
+          </>}
 
           <h2 style={{ marginTop: 16 }}>Contrato</h2>
           <div className="form">

@@ -496,3 +496,49 @@ def concluir(db: Session, req: Requisicao) -> Requisicao:
     req.status = CONCLUIDA
     db.flush()
     return req
+
+
+# ---- pedido direto de uma demanda aprovada na origem (claude-1 — fechamento) ------------------------
+
+def emitir_pedido_direto(db: Session, filial: Filial, *, fornecedor_id: int, condicao_pagamento_id: int | None,
+                         itens: list[dict], titulo: str, origem: str, usuario_id: int,
+                         data_necessidade: date | None = None, prazo_entrega_dias: int = 0,
+                         natureza_id: int | None = None, centro_custo_id: int | None = None,
+                         local_id: int | None = None) -> OrdemCompra:
+    """OC para uma demanda que já foi aprovada fora das alçadas de compra (pedido à fábrica de uma venda
+    formalizada). A requisição nasce aprovada com a aprovação herdada da origem, a cotação é a do fornecedor
+    definido na venda e a OC segue o fluxo normal (confirmação, recebimento e nota em três vias).
+
+    `itens`: [{produto_id, descricao, unidade, quantidade, preco_unitario}]."""
+    from types import SimpleNamespace
+    coligada = coligada_de(db, filial.id)
+    _validar_fornecedor(db, fornecedor_id, coligada)
+    if condicao_pagamento_id is None or db.get(CondicaoPagamento, condicao_pagamento_id) is None:
+        raise RegraNegocio("Informe a condição de pagamento do pedido ao fornecedor")
+    if not itens:
+        raise RegraNegocio("Informe ao menos um item")
+    for i in itens:
+        if Decimal(i["quantidade"]) <= 0:
+            raise RegraNegocio(f"{i['descricao']}: quantidade deve ser positiva")
+        if i.get("preco_unitario") is None or Decimal(i["preco_unitario"]) <= 0:
+            raise RegraNegocio(f"{i['descricao']}: informe o preço (custo) do fornecedor")
+    dados = SimpleNamespace(
+        titulo=titulo[:150], setor="Comercial", categoria=None, justificativa=origem, urgente=False,
+        data_necessidade=data_necessidade, observacao=origem, centro_custo_id=centro_custo_id, natureza_id=natureza_id,
+        itens=[SimpleNamespace(produto_id=i.get("produto_id"), descricao=i["descricao"][:200],
+                               unidade=(i.get("unidade") or "UN")[:6], quantidade=Decimal(i["quantidade"]),
+                               valor_estimado=Decimal(i["preco_unitario"])) for i in itens])
+    req = salvar(db, filial, dados, usuario_id)
+    req.status, req.nivel_atual, req.triagem = APROVADA, 0, "TRIADA"
+    req.aprovacoes.append(RequisicaoAprovacao(ordem=0, descricao="Aprovada na origem", decisao="APROVADO",
+                                              usuario_id=usuario_id, data_hora=datetime.now(),
+                                              observacao=origem[:255]))
+    evento(db, "REQUISICAO", req.id, "Criada pela origem", origem, filial_id=filial.id, requisicao_id=req.id,
+           usuario_id=usuario_id)
+    db.flush()
+    cot = criar_cotacao(db, req, fornecedor_id=fornecedor_id, condicao_pagamento_id=condicao_pagamento_id,
+                        precos={ri.id: (Decimal(i["preco_unitario"]), 0, 0) for ri, i in zip(req.itens, itens)},
+                        frete=ZERO, prazo_entrega_dias=prazo_entrega_dias, observacao=origem[:500])
+    escolher_vencedora(db, req, cot)
+    return emitir_ordem(db, req, usuario_id, date.today(), natureza_id, condicao_pagamento_id, gerar_titulo=False,
+                        local_id=local_id)

@@ -220,7 +220,7 @@ COBERTURA_CADERNOS: dict[str, dict[str, list[tuple[str, str, str, str]]]] = {
         (I, "C", "/compras/contratos", "liberação pela requisição sem nova cotação"),
         (I, "C", "/compras/emergenciais", "aprovação extraordinária com evidências"),
         (I, "C", "/compras/compartilhadas", "compras compartilhadas: requisições de várias filiais numa RFQ/OC, entrega e recebimento por filial, título rateado por filial"),
-        (P, "C", "/comercial/formalizacoes", "pedido ao fornecedor pela formalização"),
+        (I, "C", "/comercial/formalizacoes", "pedido ao fornecedor pela formalização vira OC real pelo Compras (emitir_pedido_direto), ligada de volta"),
         (I, "C", "/compras/divergencias", "divergência de preço, quantidade, tributo e avaria com decisão"),
         (I, "C", "/compras/ordens", "previsão, atraso e saldo por item"),
         (I, "C", "/compras/homologacao", "por categoria, com documentos e validade"),

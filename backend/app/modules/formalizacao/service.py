@@ -782,10 +782,13 @@ def _entrada_recebida(db: Session, f: Formalizacao) -> bool:
 
 # ---- suprimentos, estoque e faturamento ---------------------------------------------
 
-def registrar_pedido_fornecedor(db: Session, f: Formalizacao, *, item_numero: int, identificador: str,
+def registrar_pedido_fornecedor(db: Session, f: Formalizacao, *, item_numero: int, identificador: str | None,
                                 sistema_dono: str, fornecedor_id: int | None, quantidade: Decimal,
-                                previsao: date | None, usuario_id: int) -> FormalizacaoItem:
-    """Pedido à fábrica/fornecedor: pode ser nosso ou de outro sistema — aqui fica o vínculo e a previsão."""
+                                previsao: date | None, usuario_id: int, condicao_pagamento_id: int | None = None,
+                                preco_unitario: Decimal | None = None,
+                                local_id: int | None = None) -> FormalizacaoItem:
+    """Pedido à fábrica/fornecedor. No ERP vira uma OC real pelo Compras (`compras.service.emitir_pedido_direto`),
+    ligada de volta à formalização; em outro sistema (Focco, portal do fornecedor) fica o vínculo e a previsão."""
     if f.estado not in (LIBERADA, EM_SUPRIMENTOS, EM_EXPEDICAO, EM_ENTREGA, EM_MONTAGEM):
         raise RegraNegocio(f"Formalização em {f.estado} não permite pedido ao fornecedor")
     item = next((i for i in f.itens if i.item == item_numero), None)
@@ -794,14 +797,22 @@ def registrar_pedido_fornecedor(db: Session, f: Formalizacao, *, item_numero: in
     if quantidade <= 0 or quantidade > item.quantidade - item.quantidade_comprada:
         raise RegraNegocio(f"Quantidade inválida: pendente de compra é "
                            f"{item.quantidade - item.quantidade_comprada}")
+    fornecedor_id = fornecedor_id or item.fornecedor_id
+    registro_id = valor = None
+    if sistema_dono == "ERP":
+        oc = _emitir_oc(db, f, item, fornecedor_id, quantidade, previsao, usuario_id, condicao_pagamento_id,
+                        preco_unitario, local_id)
+        identificador, registro_id, valor = str(oc.numero), oc.id, oc.valor_total
+    elif not (identificador or "").strip():
+        raise RegraNegocio(f"Informe o número do pedido no {sistema_dono}")
     item.quantidade_comprada = q(item.quantidade_comprada + quantidade, 4)
-    item.fornecedor_id = fornecedor_id or item.fornecedor_id
+    item.fornecedor_id = fornecedor_id
     item.previsao_entrega = previsao or item.previsao_entrega
     f.pedido_compra_externo = identificador[:40]
     if f.estado == LIBERADA:
         f.estado = EM_SUPRIMENTOS
-    vincular_documento(db, f, "PEDIDO_COMPRA", identificador, sistema_dono, valor=None, data=date.today(),
-                       situacao="EMITIDO", observacao=f"Item {item_numero} · {quantidade}")
+    vincular_documento(db, f, "PEDIDO_COMPRA", identificador, sistema_dono, registro_id=registro_id, valor=valor,
+                       data=date.today(), situacao="EMITIDO", observacao=f"Item {item_numero} · {quantidade}")
     resolver_pendencias(db, f, setor="COMPRAS", tipo="PEDIDO_FORNECEDOR", usuario_id=usuario_id,
                         resolucao=f"Pedido {identificador} emitido")
     resolver_pendencias(db, f, setor="COMPRAS", tipo="PREVISAO_FORNECEDOR", usuario_id=usuario_id,
@@ -810,6 +821,35 @@ def registrar_pedido_fornecedor(db: Session, f: Formalizacao, *, item_numero: in
             motivo=f"Pedido {identificador} ({sistema_dono}) item {item_numero} qtd {quantidade}")
     db.flush()
     return item
+
+
+def _emitir_oc(db: Session, f: Formalizacao, item: FormalizacaoItem, fornecedor_id: int | None,
+               quantidade: Decimal, previsao: date | None, usuario_id: int, condicao_pagamento_id: int | None,
+               preco_unitario: Decimal | None, local_id: int | None):
+    """OC do item pelo Compras: fornecedor da venda, custo do item (ou o informado) e prazo pela previsão."""
+    from app.modules.compras import service as compras
+    if not fornecedor_id:
+        raise RegraNegocio(f"Item {item.item}: informe o fornecedor/fábrica do pedido")
+    preco = preco_unitario or item.custo_unitario
+    if not preco or preco <= 0:
+        raise RegraNegocio(f"Item {item.item}: sem custo unitário; informe o preço do fornecedor")
+    prazo = max((previsao - date.today()).days, 0) if previsao else 0
+    return compras.emitir_pedido_direto(
+        db, db.get(Filial, f.filial_id), fornecedor_id=fornecedor_id, condicao_pagamento_id=condicao_pagamento_id,
+        itens=[{"produto_id": item.produto_id, "descricao": item.descricao, "unidade": item.unidade,
+                "quantidade": quantidade, "preco_unitario": preco}],
+        titulo=f"Formalização {f.numero} — item {item.item}",
+        origem=f"Pedido ao fornecedor da formalização {f.numero} (id {f.id}), item {item.item}",
+        usuario_id=usuario_id, data_necessidade=previsao, prazo_entrega_dias=prazo, local_id=local_id)
+
+
+def ultimo_pedido_compra(db: Session, item: FormalizacaoItem) -> dict:
+    """OC do ERP gerada para o item (a mais recente), para a resposta da rota."""
+    doc = db.scalar(select(DocumentoVinculado).where(
+        DocumentoVinculado.formalizacao_id == item.formalizacao_id, DocumentoVinculado.tipo == "PEDIDO_COMPRA",
+        DocumentoVinculado.sistema_dono == "ERP", DocumentoVinculado.registro_id.is_not(None),
+        DocumentoVinculado.observacao.like(f"Item {item.item} ·%")).order_by(DocumentoVinculado.id.desc()).limit(1))
+    return {"ordem_compra_id": doc.registro_id, "ordem_compra_numero": doc.identificador} if doc else {}
 
 
 def reservar(db: Session, f: Formalizacao, usuario_id: int) -> dict:
@@ -1110,6 +1150,12 @@ def cancelar(db: Session, f: Formalizacao, motivo: str, usuario_id: int, autoriz
         abrir_pendencia(db, f, "FISCAL", "CANCELAR_MOVIMENTO",
                         f"Cancelar o pedido/nota {f.movimento_id} no ERP", "Cancelar documento de origem",
                         criticidade="ALTA")
+    ocs = [d.identificador for d in f.documentos
+           if d.tipo == "PEDIDO_COMPRA" and d.sistema_dono == "ERP" and d.registro_id]
+    if ocs:  # a OC tem custo com o fornecedor: o Compras decide cancelar ou renegociar
+        abrir_pendencia(db, f, "COMPRAS", "CANCELAR_OC",
+                        f"Cancelar ou renegociar a(s) OC(s) {', '.join(ocs)} no Compras",
+                        "Cancelar a OC no Compras", criticidade="ALTA")
     _evento(db, f, "CANCELAR", anterior, f.estado, usuario_id,
             motivo=motivo + (f" | autorização: {autorizacao}" if autorizacao else ""))
     db.flush()
@@ -1313,7 +1359,8 @@ def acompanhamento(db: Session, f: Formalizacao) -> dict:
         "etapa_atual": f.estado,
         "timeline": sorted(linha, key=lambda e: (e["data"] is None, e["data"])),
         "documentos": [{"tipo": d.tipo, "sistema_dono": d.sistema_dono, "identificador": d.identificador,
-                        "valor": d.valor, "data": d.data, "situacao": d.situacao} for d in f.documentos],
+                        "valor": d.valor, "data": d.data, "situacao": d.situacao, "registro_id": d.registro_id}
+                       for d in f.documentos],
         "pendencias": [{"setor": p.setor, "tipo": p.tipo, "descricao": p.descricao, "estado": p.estado,
                         "criticidade": p.criticidade, "proxima_acao": p.proxima_acao}
                        for p in f.pendencias],

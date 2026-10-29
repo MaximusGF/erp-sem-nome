@@ -201,11 +201,15 @@ class RevisaoIn(BaseModel):
 
 class PedidoFornecedorIn(BaseModel):
     item: int = Field(ge=1)
-    identificador: str = Field(min_length=1, max_length=40)
+    identificador: str | None = Field(default=None, max_length=40)  # obrigatório fora do ERP; no ERP é o nº da OC
     sistema_dono: Literal["ERP", "FOCCO", "FORNECEDOR", "OUTRO"] = "ERP"
     fornecedor_id: int | None = None
     quantidade: Money = Field(gt=0)
     previsao: date | None = None
+    # pedido no ERP: vira OC de verdade pelo Compras
+    condicao_pagamento_id: int | None = None
+    preco_unitario: Money | None = Field(default=None, gt=0)  # sem ele, o custo unitário do item
+    local_id: int | None = None
 
 
 class TituloExternoIn(BaseModel):

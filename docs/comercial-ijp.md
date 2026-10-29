@@ -64,6 +64,26 @@ responsável e a sua pendência:
 Divergência na revisão que exige contrato complementar trava a liberação até o aditivo existir
 (`exige_aditivo` → `aditivo_id`), exatamente como a documentação do Focco descreve.
 
+### Pedido ao fornecedor (depois da liberação)
+
+`POST /api/comercial/formalizacoes/{id}/pedido-fornecedor` (aba Fluxo, "Pedido ao fornecedor / fábrica"), por
+item e quantidade, nos estados `LIBERADA` a `EM_MONTAGEM`. A quantidade não passa do pendente de compra do item.
+
+- **No ERP** (`sistema_dono = ERP`): vira uma **ordem de compra de verdade** pelo Compras, com
+  `compras.service.emitir_pedido_direto`.
+  - O fornecedor é o informado ou o do item; a condição de pagamento é obrigatória.
+  - O preço é o informado ou o custo unitário do item. O prazo vem da previsão.
+  - A requisição nasce aprovada com a aprovação herdada da origem ("Aprovada na origem", com o número e o id da
+    formalização na justificativa), porque a venda já passou pelas liberações. Vêm em seguida a cotação do
+    fornecedor da venda, a escolha e a OC sem título na emissão.
+  - A OC segue o fluxo normal: confirmação, recebimento, nota em três vias e título.
+  - O fornecedor passa pela mesma checagem do Compras (ativo, apto, sem bloqueio).
+  - A formalização guarda o vínculo `PEDIDO_COMPRA` com o número da OC, o `registro_id` e o valor. A resposta traz
+    `ordem_compra_id` e `ordem_compra_numero`.
+- **Em outro sistema** (Focco, portal do fornecedor): continua só o vínculo, e o número do pedido é obrigatório.
+- **Cancelamento:** cancelar a formalização com OC do ERP abre a pendência `CANCELAR_OC` para o setor COMPRAS.
+  Cancelar a OC tem custo com o fornecedor, então quem decide é o Compras.
+
 ## 4. Matriz de validações (seção 6.1 do briefing)
 
 `GET /api/comercial/formalizacoes/{id}/validar` devolve bloqueios e avisos:
@@ -153,3 +173,12 @@ O briefing já alertava, e o código reflete isso: nada foi presumido sobre a in
    margens de 12% a 22%).
 5. **Contratos e documentos fiscais por empresa**: o modelo separa por coligada/filial, mas os modelos de
    contrato e a emissão por CNPJ precisam ser homologados com o jurídico e a contabilidade.
+
+## 10. Lacunas conhecidas
+
+- **OC do pedido ao fornecedor:**
+  - O recebimento da OC no Compras não atualiza sozinho a `quantidade_entregue` do item da formalização; a
+    entrega ao cliente segue pela execução.
+  - O cancelamento da formalização não cancela a OC: abre a pendência para o Compras.
+  - A OC sai sem RFQ e sem as alçadas de compra, porque a aprovação vem da venda. Se o grupo quiser alçada de
+    compra também aqui, a requisição pode passar a nascer em rascunho e seguir o fluxo normal.
