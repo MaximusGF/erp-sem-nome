@@ -51,6 +51,8 @@ from app.modules.movimentos.router import router as movimentos_router
 from app.modules.patrimonio.router import router as patrimonio_router
 from app.modules.plataforma.router import router as plataforma_router  # lane A
 from app.modules.portal.router import router as portal_router
+from app.modules.portal_cliente import router as portal_cliente  # claude-1 — portais
+from app.modules.portal_fornecedor import router as portal_fornecedor  # claude-1 — portais
 from app.modules.seguranca.router import router as seguranca_router
 from app.modules.workflow.router import router as workflow_router
 from app.modules.logistica.router import router as logistica_router  # lane D
@@ -129,7 +131,9 @@ for r in (seguranca_router, core_router, mestres_router, cadastros_router, movim
           dashboard.router,
           documentos_gestao_router, documentos_router, documentos_publico_router, lgpd_router,  # lane B
           folha_rh_router, folha_ponto_router, folha_dp_router,  # lane B — RH
-          logistica_router, servicos_router):  # lane D
+          logistica_router, servicos_router,  # lane D
+          portal_cliente.publico, portal_cliente.router, portal_cliente.interno,  # claude-1 — portais
+          portal_fornecedor.publico, portal_fornecedor.router, portal_fornecedor.interno):  # claude-1 — portais
     api.include_router(r)
 
 

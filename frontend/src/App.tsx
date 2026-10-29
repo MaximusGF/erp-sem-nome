@@ -61,6 +61,10 @@ import { AuditoriaCompliance, BasesLegais, Operadores, RelatorioImpacto, Retenca
 // lane D
 import * as Log from './pages/logistica'
 import * as Srv from './pages/servicos'
+// claude-1 — portais
+import * as Ptl from './pages/portais'
+import PortalCliente from './pages/portal_cliente'
+import PortalFornecedor from './pages/portal_fornecedor'
 
 // [rota, nome, recurso]
 type Item = [string, string, string]
@@ -111,6 +115,11 @@ const MENU: [string, Item[]][] = [
     ['/servicos/faturamento', 'Faturamento de serviços', 'SRV_FATURAMENTO'], ['/servicos/garantias', 'Garantias', 'SRV_GARANTIAS'],
     ['/servicos/sla', 'SLA e escalonamento', 'SRV_SLA'], ['/servicos/catalogo', 'Catálogo de serviços', 'SRV_CATALOGO'],
     ['/servicos/portal', 'Portal de atendimento', 'SRV_PORTAL']]],
+  // claude-1 — portais (retaguarda; o acesso externo é /portal-cliente e /portal-fornecedor)
+  ['Portais externos', [['/portais/contas', 'Contas dos portais', 'PTL_CONTAS'],
+    ['/portais/cadastros', 'Autocadastro e alterações', 'PTL_CONTAS'], ['/portais/ecommerce', 'E-commerce: configuração e pedidos', 'PTL_CLIENTE'],
+    ['/portais/devolucoes', 'Devoluções do portal', 'PTL_CLIENTE'], ['/portais/avaliacoes', 'Avaliações dos clientes', 'PTL_CLIENTE'],
+    ['/portais/fornecedores', 'Portal de fornecedores', 'PTL_FORNECEDOR']]],
   ['Fiscal', [['/fiscal/painel', 'Painel fiscal', 'FIS_LIVROS'], ['/fiscal/nfe', 'Monitor de NF-e', 'FIS_NFE'],
     ['/fiscal/nfce', 'NFC-e (PDV)', 'FIS_NFCE'], ['/fiscal/nfse', 'NFS-e', 'FIS_NFSE'], ['/fiscal/cte', 'CT-e', 'FIS_CTE'],
     ['/fiscal/mdfe', 'MDF-e', 'FIS_MDFE'], ['/fiscal/complementares', 'NF-e complementar', 'FIS_COMPLEMENTAR'],
@@ -391,6 +400,10 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/servicos/execucao', <Srv.ExecucaoChecklist />], ['/servicos/faturamento', <Srv.FaturamentoServicos />],
   ['/servicos/garantias', <Srv.Garantias />], ['/servicos/sla', <Srv.SlaEscalonamento />],
   ['/servicos/portal', <Srv.PortalAtendimento />],
+  // claude-1 — portais
+  ['/portais/contas', <Ptl.Contas />], ['/portais/cadastros', <Ptl.Cadastros />], ['/portais/ecommerce', <Ptl.Ecommerce />],
+  ['/portais/devolucoes', <Ptl.DevolucoesPortal />], ['/portais/avaliacoes', <Ptl.AvaliacoesPortal />],
+  ['/portais/fornecedores', <Ptl.FornecedoresPortal />],
   ['/cubos', <Cubos />], ['/consultas-sql', <ConsultasSQL />],
   ['/portal', <Portal />], ['/portal/carrinho', <PorC.Carrinho />], ['/cadastros/ficha-tecnica', <FichaTecnicaProdutos />], ['/portal/politicas', <Corp.MinhasPoliticas />],
   ['/corporativo/grupos', <Corp.Grupos />], ['/corporativo/unidades', <Corp.Unidades />],
@@ -425,6 +438,8 @@ export default function App() {
       <Route path="/login" element={<Login />} />
       <Route path="/assinar/:token" element={<DocG.AssinaturaPublica />} />{/* lane B: páginas públicas */}
       <Route path="/verificar-assinatura/:codigo" element={<DocG.VerificacaoAssinatura />} />
+      <Route path="/portal-cliente/*" element={<PortalCliente />} />{/* claude-1 — portais: acesso externo, fora do layout interno */}
+      <Route path="/portal-fornecedor/*" element={<PortalFornecedor />} />
       {ROTAS.map(([rota, el]) => <Route key={rota} path={rota} element={<Protegido>{el}</Protegido>} />)}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

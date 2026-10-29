@@ -40,19 +40,37 @@ def criar_sessao(db: Session, usuario_id: int, escopo: str, ip: str | None, minu
     db.add(Sessao(jti=jti, usuario_id=usuario_id, escopo=escopo, criada_em=inicio, expira_em=expira,
                   ultimo_uso=inicio, ip=ip))
     db.flush()
-    return jwt.encode({"sub": str(usuario_id), "jti": jti, "esc": escopo, "exp": expira.replace(tzinfo=timezone.utc)},
+    return emitir_token(usuario_id, jti, escopo, expira)
+
+
+# claude-1 — portais: o mesmo JWT serve às contas externas (portal do cliente e de fornecedores), com escopo próprio.
+# A sessão externa fica em `ptl_sessoes`; as rotas internas recusam esses escopos antes de procurar a sessão.
+ESCOPOS_EXTERNOS = ("PORTAL_CLIENTE", "PORTAL_FORNECEDOR")
+
+
+def emitir_token(sub: int, jti: str, escopo: str, expira: datetime) -> str:
+    return jwt.encode({"sub": str(sub), "jti": jti, "esc": escopo, "exp": expira.replace(tzinfo=timezone.utc)},
                       settings.secret_key, algorithm="HS256")
+
+
+def ler_token(token: str) -> dict:
+    """Decodifica e confere a assinatura e a validade; devolve as declarações (`sub`, `jti`, `esc`)."""
+    try:
+        dados = jwt.decode(token, settings.secret_key, algorithms=["HS256"])
+        int(dados["sub"]), dados["jti"]
+    except (jwt.PyJWTError, KeyError, ValueError, TypeError):
+        raise ERRO_SESSAO
+    return dados
 
 
 def _sessao(request: Request, token: str, db: Session):
     from app.modules.core.models import Usuario
     from app.modules.seguranca.models import PoliticaSenha, Sessao
 
-    try:
-        dados = jwt.decode(token, settings.secret_key, algorithms=["HS256"])
-        user_id, jti = int(dados["sub"]), dados["jti"]
-    except (jwt.PyJWTError, KeyError, ValueError):
-        raise ERRO_SESSAO
+    dados = ler_token(token)
+    if dados.get("esc") in ESCOPOS_EXTERNOS:  # claude-1 — portais: credencial externa não entra na API interna
+        raise HTTPException(403, "Credencial do portal externo não acessa as rotas internas")
+    user_id, jti = int(dados["sub"]), dados["jti"]
     sessao = db.scalar(select(Sessao).where(Sessao.jti == jti))
     if sessao is None or sessao.revogada or sessao.usuario_id != user_id or sessao.expira_em < agora():
         raise ERRO_SESSAO

@@ -279,7 +279,7 @@ COBERTURA_CADERNOS: dict[str, dict[str, list[tuple[str, str, str, str]]]] = {
         (I, "D", "/servicos/chamados", "central de atendimento: fila kanban, SLA em horas úteis e escalonamento"),
         (I, "B", "/documentos", "biblioteca, modelos, geração, assinaturas, versões, temporalidade e repositório fiscal"),
         (I, "A", "/workflow/processos", ""),
-        (P, "D", "/portal", "portal do solicitante interno; falta portais de cliente e fornecedor"),
+        (I, "D", "/portal-cliente", "portal do solicitante interno, do cliente (e-commerce) e de fornecedores com login externo"),  # claude-1 — portais
         (I, "A", "/integracoes/monitor", ""),
         (I, "B", "/lgpd/auditorias", "trilha documental com negados e auditoria de compliance com testes e evidências"),
         # BI
