@@ -174,27 +174,27 @@ COBERTURA_CADERNOS: dict[str, dict[str, list[tuple[str, str, str, str]]]] = {
         (I, "B", "/folha/treinamentos", "certificados com validade"),
         (I, "B", "/folha/vagas", "quadro previsto, ocupado e vagas; folha prevista no painel"),
         # Comercial
-        (N, "D", "", "leads"),
-        (N, "D", "", "oportunidades"),
+        (I, "D", "/crm/leads", "leads com atividades, qualificação e conversão"),
+        (I, "D", "/crm/oportunidades", "kanban por estágio; ganho gera pedido de venda"),
         (I, "D", "/cadastros/parceiros", ""),
-        (P, "D", "/comercial/formalizacoes", "orçamento externo do Salesforce/Focco; falta orçamento interno"),
+        (I, "D", "/crm/orcamentos", "orçamento interno com versões, além do externo do Salesforce/Focco"),
         (I, "D", "/vendas/tabelas", ""),
-        (P, "D", "/comercial/formalizacoes", "desconto com alçada de margem; falta política de descontos"),
-        (P, "D", "/comercial/formalizacoes", "margem por item; falta simulador avulso"),
+        (I, "D", "/crm/politicas-desconto", "política por produto, grupo, canal ou geral com alçadas por nível"),
+        (I, "D", "/crm/simulador", "simulador avulso de margem por cenários"),
         (I, "D", "/vendas", ""),
         (I, "D", "/estoque/disponivel-a-prometer", "livre hoje + trânsito + compras abertas até a data (claude-2)"),
         (I, "D", "/vendas", ""),
         (I, "D", "/logistica/romaneios", "romaneio com conferência de volumes, lacre e expedição que despacha a ordem"),
         (I, "D", "/vendas", ""),
-        (N, "D", "", "trocas"),
+        (I, "D", "/crm/trocas", "troca com devolução e nova entrega faturada"),
         (I, "D", "/servicos/chamados", "chamado com SLA, triagem, OS, garantia e faturamento; vínculo à formalização"),
-        (P, "D", "/comercial/formalizacoes", "apuração por formalização; falta extrato e pagamento"),
-        (N, "D", "", "metas comerciais"),
+        (I, "D", "/crm/comissoes", "extrato por beneficiário (vendas, devoluções, formalizações) e pagamento em título a pagar"),
+        (I, "D", "/crm/metas", "metas por vendedor ou equipe com realizado e projeção"),
         (I, "D", "/contratos/contratos", "contrato recorrente com cronograma de faturamento, reajuste e renovação"),  # claude-1
-        (P, "D", "/cubos", "cubos; falta relatórios comerciais prontos"),
-        (N, "D", "", "catálogo B2B"),
-        (P, "D", "/comercial/formalizacoes", "margem por formalização; falta gestão consolidada"),
-        (N, "D", "", "revenue operations"),
+        (I, "D", "/crm/revops", "relatórios prontos por vendedor, cliente, produto e curva ABC"),
+        (I, "D", "/crm/catalogo-b2b", "catálogo publicado por cliente, mínimos, múltiplos e pedido"),
+        (I, "D", "/crm/revops", "margem consolidada das vendas e das formalizações por marca"),
+        (I, "D", "/crm/revops", "funil, conversão, ciclo, previsão ponderada e cobertura da meta"),
         # Compras
         (I, "C", "/compras/requisicoes", ""),
         (I, "C", "/compras/requisicoes", ""),
@@ -262,7 +262,7 @@ COBERTURA_CADERNOS: dict[str, dict[str, list[tuple[str, str, str, str]]]] = {
         (I, "A", "/config/coligadas", ""),
         (I, "A", "/cadastros/parceiros", ""),
         (I, "A", "/cadastros/produtos", ""),
-        (P, "D", "/cadastros/vendedores", "vendedores e regiões; falta equipes e canais"),
+        (I, "D", "/crm/equipes", "equipes por canal e região, sobre vendedores e regiões"),
         (I, "A", "/cadastros/naturezas", ""),
         (I, "A", "/contabil/plano", ""),
         (I, "A", "/cadastros/classificacoes-fiscais", "classificações por NCM com vigência e regras por UF"),
@@ -271,53 +271,53 @@ COBERTURA_CADERNOS: dict[str, dict[str, list[tuple[str, str, str, str]]]] = {
         (I, "A", "/config/parametros", "central de parâmetros (financeiro, contábil, crédito; fiscal e sistema para consulta) com histórico"),
         # Outros módulos
         (I, "D", "/contratos/central", "ciclo do contrato, obrigações, aditivos, medições, garantias, rescisão e contencioso"),  # claude-1
-        (N, "D", "", "projetos"),
+        (I, "D", "/projetos/cadastro", "projeto, EAP, cronograma, alocação, horas, despesas, medição, escopo, riscos, entrega e encerramento"),  # claude-2
         (I, "D", "/servicos/ordens", "catálogo, orçamento, OS com apontamento e peças, agenda, checklist e NFS-e"),
         (N, "C", "", "produção"),
-        (N, "C", "", "qualidade"),
+        (I, "C", "/qualidade/painel", "planos de controle, inspeções, NC, quarentena, CAPA, auditorias, homologação, calibração, reclamações e indicadores"),  # claude-2
         (N, "C", "", "manutenção"),
         (I, "D", "/servicos/chamados", "central de atendimento: fila kanban, SLA em horas úteis e escalonamento"),
         (I, "B", "/documentos", "biblioteca, modelos, geração, assinaturas, versões, temporalidade e repositório fiscal"),
         (I, "A", "/workflow/processos", ""),
-        (P, "D", "/portal", "portal do solicitante interno; falta portais de cliente e fornecedor"),
+        (I, "D", "/portal-cliente", "portal do solicitante interno, do cliente (e-commerce) e de fornecedores com login externo"),  # claude-1 — portais
         (I, "A", "/integracoes/monitor", ""),
         (I, "B", "/lgpd/auditorias", "trilha documental com negados e auditoria de compliance com testes e evidências"),
         # BI
-        (P, "D", "/", "painel inicial; falta painéis executivos por módulo"),
-        (P, "D", "/cubos", "cubos e exportação; falta relatórios gerenciais prontos"),
+        (I, "D", "/bi/executivo", "painel por módulo (vendas, comercial, financeiro, fiscal, contábil, estoque, compras, RH, serviços e contratos)"),  # claude-1 — BI
+        (I, "D", "/bi/construtor", "aging, margem, projeção de caixa, indicadores e painel prontos, com modelos salvos e exportação"),  # claude-1 — BI
         (I, "D", "/cubos", ""),
-        (P, "D", "/consultas-sql", "consultas SQL; falta construtor visual"),
+        (I, "D", "/bi/construtor", "construtor visual sobre os cubos: campos, métricas, filtros, ordenação e gráfico"),  # claude-1 — BI
         (I, "D", "/consultas-sql", ""),
-        (N, "D", "", "relatórios agendados"),
-        (P, "D", "/contabil/orcamento", "orçado × realizado; falta análise de desvios geral"),
-        (N, "D", "", "auditoria de dados"),
+        (I, "D", "/bi/agendados", "cron com fuso, formatos, destinatários autorizados e histórico de execuções"),  # claude-1 — BI
+        (I, "D", "/bi/indicadores", "KPIs com fórmula, meta, tolerância e desvio mês a mês; previsto × realizado na previsão"),  # claude-1 — BI
+        (I, "D", "/bi/auditoria", "integridade, órfãos e diferenças por entidade, com tratamento"),  # claude-1 — BI
         (I, "D", "/cubos", "Excel, CSV e PDF"),
-        (N, "D", "", "inteligência e previsão"),
+        (I, "D", "/bi/previsoes", "previsão explicável, anomalias (z-score e duplicidade) e alertas com escalonamento"),  # claude-1 — BI
         # Segurança
         (I, "B", "/seguranca/usuarios", ""),
         (I, "B", "/seguranca/usuarios", "acesso por coligada e filial"),
         (N, "B", "", "escopo por registro"),
-        (P, "B", "/workflow/processos", "segregação no workflow; falta matriz de conflitos"),
-        (P, "B", "/workflow/processos", "exceções do workflow; falta permissão temporária"),
+        (I, "B", "/seguranca/sod", "matriz de conflitos com bloqueio, exceção aprovada e vigência (claude-1)"),
+        (I, "B", "/seguranca/concessoes", "acesso temporário até 90 dias com expiração pela rotina (claude-1)"),
         (I, "B", "/seguranca/politica", "política de senha e sessões"),
         (I, "B", "/seguranca/auditoria", ""),
-        (P, "B", "/seguranca/auditoria", "trilha de alterações; falta histórico de concessões"),
-        (P, "B", "/seguranca/usuarios", "usuários; falta SSO/SCIM"),
-        (P, "B", "/importacao", "importação de usuários; falta provisionamento automático"),
+        (I, "B", "/seguranca/concessoes", "histórico de concessões e revogações de todas as origens, com CSV (claude-1)"),
+        (I, "B", "/seguranca/sso", "SSO OIDC com PKCE e SCIM 2.0 em /api/scim/v2 (claude-1)"),
+        (I, "B", "/seguranca/sso", "provisionamento automático por SCIM (usuários e grupos) e JIT no SSO (claude-1)"),
         (I, "B", "/lgpd/consentimentos", "concessão com evidência, revogação e histórico por finalidade"),
         (I, "B", "/lgpd/auditorias", "planos de auditoria, testes, achados, evidências com hash e remediação"),
         # Administração
         (I, "A", "/config/coligadas", "coligadas e filiais"),
         (I, "A", "/config/regras", "motor de regras: condições, bloqueio, aviso e aprovação em título, baixa e lançamento"),
         (I, "A", "/config/tabelas", "tabelas de referência com vigência, oficiais e da empresa"),
-        (N, "B", "", "extensões"),
+        (I, "B", "/administracao/extensoes", "extensões com licença, validade, versão mínima e limite de usuários (claude-1)"),
         (I, "A", "/integracoes/monitor", ""),
-        (P, "B", "/seguranca/auditoria", "auditoria de requisições; falta execuções de rotinas"),
-        (P, "B", "/financeiro/parametros", "parâmetros por módulo; falta central de configurações"),
-        (N, "B", "", "operação (filas, agendamentos, saúde)"),
+        (I, "B", "/administracao/execucoes", "execuções de rotinas com erro sanitizado, tratativa e correlation id (claude-1)"),
+        (I, "B", "/administracao/configuracoes", "central de configurações versionada com valor por empresa/filial (claude-1)"),
+        (I, "B", "/administracao/saude", "saúde, filas, tarefas agendadas, banco e backup (claude-1)"),
         (I, "B", "/documentos/geracao", "modelos, geração, assinatura, anexos e classificação"),
-        (N, "B", "", "gerenciamento de incidentes"),
-        (N, "B", "", "gestão de configurações"),
+        (I, "B", "/administracao/incidentes", "incidente de TI com SLA → problema → mudança aprovada (claude-1)"),
+        (I, "B", "/administracao/incidentes", "itens de configuração (CMDB) com dependências ligados a incidentes e mudanças (claude-1)"),
         (I, "A", "/integracoes/monitor", ""),
     ]},
     "regras": {
@@ -393,7 +393,7 @@ COBERTURA_CADERNOS: dict[str, dict[str, list[tuple[str, str, str, str]]]] = {
         ],
     },
     "conexoes": {"conexoes": [
-        (P, "D", "/comercial/formalizacoes", "reserva comercial; falta prazo de disponibilidade"),
+        (I, "D", "/crm/reservas", "reserva comercial com validade, prorrogação e expiração"),
         (I, "D", "/vendas", "faturamento gera NF-e"),
         (I, "D", "/vendas", "faturamento gera títulos"),
         (I, "D", "/contabil/eventos", ""),
@@ -409,13 +409,13 @@ COBERTURA_CADERNOS: dict[str, dict[str, list[tuple[str, str, str, str]]]] = {
         (I, "B", "/folha/admissoes", "admissão cria acesso; rescisão revoga"),
         (I, "C", "/patrimonio/depreciacao", ""),
         (N, "C", "", "patrimônio → manutenção"),
-        (N, "D", "", "projetos → compras"),
-        (N, "D", "", "projetos → financeiro"),
+        (I, "D", "/projetos/cadastro", "requisição de compra do projeto pelo serviço de compras, com centro de custo e custo comprometido"),  # claude-2
+        (I, "D", "/projetos/medicoes", "título a receber da medição e a pagar da despesa pelo serviço financeiro"),  # claude-2
         (I, "A", "/bancario/pagamentos", ""),
         (I, "A", "/bancario/conciliacao", "retorno CNAB e extrato OFX"),
         (I, "A", "/contabil/eventos-baixa", "principal, juros, multa e desconto por tipo, natureza e forma de pagamento"),
         (I, "A", "/integracoes/monitor", ""),
-        (P, "D", "/cubos", "cubos; falta rastreio até o documento"),
+        (I, "D", "/bi/executivo", "métricas lidas de todos os módulos com rastreio de cada número até o documento"),  # claude-1 — BI
     ]},
     "importacoes": {
         "catalogo": [
@@ -445,8 +445,8 @@ COBERTURA_CADERNOS: dict[str, dict[str, list[tuple[str, str, str, str]]]] = {
             (I, "B", "/importacao/ponto", "marcações AFD/CSV apuradas no tratamento de ponto"),
             (I, "B", "/importacao", "férias gozadas e rescisões pagas"),
             (N, "C", "", "patrimônio"),
-            (N, "D", "", "projetos"),
-            (N, "D", "", "contratos"),
+            (I, "D", "/projetos/parametros", "importação de projetos e EAP por CSV com simulação e resultado por linha"),  # claude-2
+            (I, "D", "/importacao", "contratos vigentes com o saldo a faturar e encerrados para consulta"),
             (I, "A", "/importacao", "processos de aprovação e níveis de alçada"),
             (I, "A", "/importacao", "parâmetros contábeis, financeiros e alíquotas, com valor anterior devolvido na reversão"),
             (I, "A", "/importacao/historico", "histórico do legado só para consulta"),

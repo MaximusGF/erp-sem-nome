@@ -515,6 +515,65 @@ def atender(db: Session, filial: Filial, pedido: Movimento, dados: AtenderIn) ->
     return nota
 
 
+# claude-1 — comercial: faturamento agrupado (vários pedidos do mesmo cliente numa só nota)
+def atender_agrupado(db: Session, filial: Filial, pedidos: list[Movimento], data: date) -> Movimento:
+    """Fatura o saldo pendente de vários pedidos numa única nota. Cada item da nota aponta o item do seu pedido
+    (`item_origem_id`); o cancelamento da nota devolve o saldo a todos eles."""
+    if len(pedidos) < 2:
+        raise RegraNegocio("Selecione ao menos dois pedidos para o faturamento agrupado")
+    if len({p.id for p in pedidos}) != len(pedidos):
+        raise RegraNegocio("Pedido repetido na seleção")
+    base = pedidos[0]
+    for p in pedidos:
+        if p.filial_id != filial.id:
+            raise RegraNegocio(f"Pedido {p.numero} é de outra filial")
+        if not p.tipo.tipo_destino_id or p.tipo.classe != "VENDA":
+            raise RegraNegocio(f"Documento {p.numero} não é um pedido de venda faturável")
+        if p.status == ABERTO and p.tipo.exige_aprovacao:
+            raise RegraNegocio(f"Pedido {p.numero} precisa ser aprovado antes do faturamento")
+        if p.status not in (ABERTO, APROVADO, ATENDIDO_PARCIAL):
+            raise RegraNegocio(f"Pedido {p.numero} com status {p.status} não pode ser faturado")
+        for campo, nome in (("tipo_id", "tipo de movimento"), ("parceiro_id", "cliente"),
+                            ("condicao_pagamento_id", "condição de pagamento"), ("local_id", "local de estoque"),
+                            ("modalidade_frete", "modalidade de frete")):
+            if getattr(p, campo) != getattr(base, campo):
+                raise RegraNegocio(f"Pedido {p.numero} tem {nome} diferente do pedido {base.numero}: "
+                                   "só pedidos com as mesmas condições formam uma nota")
+    selecao = [(i, i.quantidade_pendente) for p in pedidos for i in p.itens if i.quantidade_pendente > 0]
+    if not selecao:
+        raise RegraNegocio("Nenhuma quantidade pendente para faturar")
+    frete = seguro = outras = ZERO
+    for p in pedidos:
+        pendente = sum((q(i.quantidade_pendente * i.preco_unitario) for i in p.itens), ZERO)
+        proporcao = pendente / p.valor_produtos if p.valor_produtos else ZERO
+        frete += q(p.valor_frete * proporcao)
+        seguro += q(p.valor_seguro * proporcao)
+        outras += q(p.valor_outras * proporcao)
+    destino = _tipo(db, base.tipo.tipo_destino_id)
+    numeros = ", ".join(str(p.numero) for p in pedidos)
+    dados_nf = MovimentoIn(
+        tipo_id=destino.id, data_emissao=data, data_entrada_saida=data, parceiro_id=base.parceiro_id,
+        vendedor_id=base.vendedor_id, condicao_pagamento_id=base.condicao_pagamento_id,
+        tabela_preco_id=base.tabela_preco_id, natureza_id=base.natureza_id or destino.natureza_id,
+        local_id=base.local_id, valor_frete=frete, valor_seguro=seguro, valor_outras=outras,
+        modalidade_frete=base.modalidade_frete, observacao=f"Ref. {base.tipo.descricao} {numeros}"[:2000],
+        itens=[ItemIn(produto_id=i.produto_id, quantidade=qtd, preco_unitario=i.preco_unitario,
+                      desconto_percentual=i.desconto_percentual) for i, qtd in selecao])
+    nota = salvar(db, filial, dados_nf)
+    nota.movimento_origem_id = base.id
+    for nf_item, (item, qtd) in zip(nota.itens, selecao):
+        nf_item.item_origem_id = item.id
+        item.quantidade_atendida += qtd
+    db.flush()
+    if destino.exige_aprovacao:
+        aprovar(db, nota)
+    concluir(db, filial, nota)
+    for p in pedidos:
+        p.status = _status_atendimento(p)
+    db.flush()
+    return nota
+
+
 def encerrar(db: Session, pedido: Movimento) -> Movimento:
     if not pedido.tipo.tipo_destino_id or pedido.status not in (ABERTO, APROVADO, ATENDIDO_PARCIAL):
         raise RegraNegocio("Somente pedidos pendentes podem ser encerrados")
@@ -602,16 +661,21 @@ def cancelar(db: Session, filial: Filial, mov: Movimento, motivo: str) -> Movime
         financeiro.cancelar_titulos_da_origem(db, ORIGEM, mov.id)
         contabil.estornar_origem(db, ORIGEM, mov.id)
         if mov.movimento_origem_id:
-            origem = _origem(db, mov)
-            por_id = {i.id: i for i in origem.itens}
+            _origem(db, mov)
+            # claude-1 — comercial: a nota agrupada aponta itens de vários pedidos; devolve o saldo a cada um
+            origens: dict[int, Movimento] = {}
             for it in mov.itens:
-                if it.item_origem_id in por_id:
-                    if tipo.devolucao:
-                        por_id[it.item_origem_id].quantidade_devolvida -= it.quantidade
-                    else:
-                        por_id[it.item_origem_id].quantidade_atendida -= it.quantidade
-            if not tipo.devolucao and origem.status in (ATENDIDO, ATENDIDO_PARCIAL, ENCERRADO):
-                origem.status = _status_atendimento(origem)
+                item_origem = db.get(MovimentoItem, it.item_origem_id) if it.item_origem_id else None
+                if item_origem is None:
+                    continue
+                if tipo.devolucao:
+                    item_origem.quantidade_devolvida -= it.quantidade
+                else:
+                    item_origem.quantidade_atendida -= it.quantidade
+                origens.setdefault(item_origem.movimento_id, db.get(Movimento, item_origem.movimento_id))
+            for origem in origens.values():
+                if not tipo.devolucao and origem.status in (ATENDIDO, ATENDIDO_PARCIAL, ENCERRADO):
+                    origem.status = _status_atendimento(origem)
     elif any(i.quantidade_atendida for i in mov.itens):
         raise RegraNegocio("Pedido já atendido parcialmente; use encerrar")
     mov.status = CANCELADO

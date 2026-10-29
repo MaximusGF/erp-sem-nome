@@ -15,6 +15,8 @@ import { MonitorNFe, Inutilizacoes } from './pages/nfe'
 import TabelasPreco from './pages/TabelasPreco'
 import { Kardex, Saldos } from './pages/estoque'
 import * as Wms from './pages/estoque_wms' // claude-2
+import * as Qua from './pages/qualidade' // claude-2
+import * as Prj from './pages/projetos' // claude-2
 import { Apuracao, Difal, Livros, AliquotasUF } from './pages/fiscal'
 import Titulos from './pages/Titulos'
 import Extrato from './pages/Extrato'
@@ -63,6 +65,15 @@ import { AuditoriaCompliance, BasesLegais, Operadores, RelatorioImpacto, Retenca
 import * as Log from './pages/logistica'
 import * as Srv from './pages/servicos'
 import * as Ctr from './pages/contratos' // claude-1
+// claude-1 — lane B: segurança e identidades e administração técnica
+import * as SegI from './pages/seguranca_identidades'
+import * as Adm from './pages/administracao'
+import * as Crm from './pages/crm' // claude-1 — comercial
+import * as Bi from './pages/bi' // claude-1 — BI
+// claude-1 — portais
+import * as Ptl from './pages/portais'
+import PortalCliente from './pages/portal_cliente'
+import PortalFornecedor from './pages/portal_fornecedor'
 
 // [rota, nome, recurso]
 type Item = [string, string, string]
@@ -97,6 +108,16 @@ const MENU: [string, Item[]][] = [
     ['/comercial/orcamentos', 'Orçamentos Salesforce/Focco', 'CML_FORMALIZACOES'],
     ['/comercial/marcas', 'Marcas e fluxos', 'CML_ESTRUTURA']]],
   ['Vendas', [['/vendas', 'Pedidos e notas de venda', 'MOV_VENDA'], ['/vendas/tabelas', 'Tabelas de preço', 'COM_TABELAS']]],
+  // claude-1 — comercial
+  ['CRM e vendas', [['/crm/leads', 'Leads', 'CRM_LEADS'], ['/crm/oportunidades', 'Oportunidades (kanban)', 'CRM_OPORTUNIDADES'],
+    ['/crm/carteira', 'Carteira de clientes', 'CRM_CARTEIRA'], ['/crm/orcamentos', 'Orçamentos de venda', 'CRM_ORCAMENTOS'],
+    ['/crm/politicas-desconto', 'Política de descontos', 'CRM_DESCONTOS'], ['/crm/simulador', 'Simulador de margem', 'CRM_SIMULADOR'],
+    ['/crm/metas', 'Metas de vendas', 'CRM_METAS'], ['/crm/reservas', 'Reserva e disponibilidade', 'CRM_RESERVAS'],
+    ['/crm/separacao', 'Separação de vendas', 'CRM_SEPARACAO'], ['/crm/faturamento', 'Faturamento agrupado', 'CRM_FATURAMENTO'],
+    ['/crm/expedicao', 'Expedição comercial', 'CRM_EXPEDICAO'], ['/crm/trocas', 'Devoluções e trocas', 'CRM_TROCAS'],
+    ['/crm/contratos', 'Contratos comerciais', 'CRM_CONTRATOS'], ['/crm/garantias', 'Pós-venda e garantia', 'CRM_GARANTIAS'],
+    ['/crm/comissoes', 'Extrato de comissões', 'CRM_COMISSOES'], ['/crm/catalogo-b2b', 'Catálogo B2B', 'CRM_CATALOGO'],
+    ['/crm/revops', 'Revenue operations', 'CRM_REVOPS'], ['/crm/equipes', 'Equipes e canais', 'CRM_EQUIPES']]],
   ['Estoque', [['/estoque/saldos', 'Saldos', 'EST_CONSULTAS'], ['/estoque/kardex', 'Kardex', 'EST_CONSULTAS'],
     ['/estoque/movimentos', 'Ajustes e transferências', 'MOV_ESTOQUE'], ['/estoque/locais', 'Locais de estoque', 'EST_LOCAIS'],
     // claude-2 — estoque e WMS
@@ -109,6 +130,21 @@ const MENU: [string, Item[]][] = [
     ['/estoque/lotes', 'Lotes e rastreabilidade', 'EST_LOTES'], ['/estoque/series', 'Números de série', 'EST_SERIES'],
     ['/estoque/qualidade', 'Qualidade de recebimento', 'EST_QUALIDADE'], ['/estoque/reposicao', 'Reposição', 'EST_REPOSICAO'],
     ['/estoque/valorizacao', 'Valorização', 'EST_VALORIZACAO']]],
+  // claude-2 — qualidade
+  ['Qualidade', [['/qualidade/painel', 'Painel da qualidade', 'QUA_PAINEL'], ['/qualidade/planos', 'Plano de controle', 'QUA_PLANOS'],
+    ['/qualidade/recebimento', 'Inspeção de recebimento', 'EST_QUALIDADE'], ['/qualidade/inspecoes', 'Inspeção em estoque', 'QUA_INSPECOES'],
+    ['/qualidade/nao-conformidades', 'Não conformidades', 'QUA_NC'], ['/qualidade/quarentenas', 'Quarentena e liberação', 'QUA_QUARENTENA'],
+    ['/qualidade/capas', 'Ação corretiva (CAPA)', 'QUA_CAPA'], ['/qualidade/auditorias', 'Auditorias internas', 'QUA_AUDITORIAS'],
+    ['/qualidade/homologacoes', 'Homologação de fornecedores', 'QUA_HOMOLOGACAO'], ['/qualidade/calibracoes', 'Certificações e calibrações', 'QUA_CALIBRACAO'],
+    ['/qualidade/reclamacoes', 'Reclamações e garantia', 'QUA_RECLAMACOES'], ['/qualidade/indicadores', 'Indicadores e melhorias', 'QUA_INDICADORES']]],
+  // claude-2 — projetos e obras
+  ['Projetos e obras', [['/projetos/portfolio', 'Portfólio de projetos', 'PRJ_PORTFOLIO'], ['/projetos/cadastro', 'Cadastro do projeto', 'PRJ_PROJETOS'],
+    ['/projetos/eap', 'Estrutura analítica (EAP)', 'PRJ_EAP'], ['/projetos/cronograma', 'Cronograma e marcos', 'PRJ_CRONOGRAMA'],
+    ['/projetos/alocacoes', 'Alocação de recursos', 'PRJ_ALOCACOES'], ['/projetos/apontamentos', 'Apontamento de horas', 'PRJ_APONTAMENTOS'],
+    ['/projetos/despesas', 'Despesas do projeto', 'PRJ_DESPESAS'], ['/projetos/consumos', 'Consumo de material', 'PRJ_CONSUMOS'],
+    ['/projetos/medicoes', 'Medição de obra e contrato', 'PRJ_MEDICOES'], ['/projetos/mudancas', 'Mudança de escopo', 'PRJ_MUDANCAS'],
+    ['/projetos/riscos', 'Riscos e impedimentos', 'PRJ_RISCOS'], ['/projetos/entregas', 'Entrega e aceite', 'PRJ_ENTREGAS'],
+    ['/projetos/encerramento', 'Encerramento do projeto', 'PRJ_ENCERRAMENTO'], ['/projetos/parametros', 'Parâmetros e importação', 'PRJ_PARAMETROS']]],
   // lane D — logística e serviços
   ['Logística', [['/logistica/painel', 'Painel logístico', 'LOG_INDICADORES'],
     ['/logistica/fretes', 'Contratação de frete', 'LOG_FRETES'], ['/logistica/ordens', 'Ordens de transporte', 'LOG_TRANSPORTES'],
@@ -131,6 +167,11 @@ const MENU: [string, Item[]][] = [
     ['/contratos/renovacoes', 'Renovações e vencimentos', 'CTR_RENOVACOES'], ['/contratos/garantias', 'Garantias e seguros', 'CTR_GARANTIAS'],
     ['/contratos/rescisoes', 'Rescisão contratual', 'CTR_RESCISOES'], ['/juridico/processos', 'Processos judiciais', 'JUR_PROCESSOS'],
     ['/juridico/procuracoes', 'Procurações', 'JUR_PROCURACOES']]],
+  // claude-1 — portais (retaguarda; o acesso externo é /portal-cliente e /portal-fornecedor)
+  ['Portais externos', [['/portais/contas', 'Contas dos portais', 'PTL_CONTAS'],
+    ['/portais/cadastros', 'Autocadastro e alterações', 'PTL_CONTAS'], ['/portais/ecommerce', 'E-commerce: configuração e pedidos', 'PTL_CLIENTE'],
+    ['/portais/devolucoes', 'Devoluções do portal', 'PTL_CLIENTE'], ['/portais/avaliacoes', 'Avaliações dos clientes', 'PTL_CLIENTE'],
+    ['/portais/fornecedores', 'Portal de fornecedores', 'PTL_FORNECEDOR']]],
   ['Fiscal', [['/fiscal/painel', 'Painel fiscal', 'FIS_LIVROS'], ['/fiscal/nfe', 'Monitor de NF-e', 'FIS_NFE'],
     ['/fiscal/nfce', 'NFC-e (PDV)', 'FIS_NFCE'], ['/fiscal/nfse', 'NFS-e', 'FIS_NFSE'], ['/fiscal/cte', 'CT-e', 'FIS_CTE'],
     ['/fiscal/mdfe', 'MDF-e', 'FIS_MDFE'], ['/fiscal/complementares', 'NF-e complementar', 'FIS_COMPLEMENTAR'],
@@ -227,6 +268,13 @@ const MENU: [string, Item[]][] = [
     ['/lgpd/auditorias', 'Auditoria de compliance', 'LGPD_AUDITORIAS'],
     ['/lgpd/terceiros', 'Anticorrupção e terceiros', 'LGPD_TERCEIROS']]],
   ['Análise', [['/cubos', 'Cubos', 'CUBOS'], ['/consultas-sql', 'Consultas SQL', 'CONSULTAS_SQL']]],
+  // claude-1 — BI
+  ['BI e inteligência', [['/bi/executivo', 'Painel executivo', 'BI_PAINEL'], ['/bi/indicadores', 'Indicadores e desvios', 'BI_INDICADORES'],
+    ['/bi/dashboards', 'Dashboards', 'BI_DASHBOARDS'], ['/bi/construtor', 'Construtor de relatórios', 'BI_RELATORIOS'],
+    ['/bi/aging', 'Aging gerencial', 'BI_AGING'], ['/bi/margem', 'Margem e rentabilidade', 'BI_MARGEM'],
+    ['/bi/fluxo', 'Projeção de caixa', 'BI_FLUXO'], ['/bi/previsoes', 'Previsão estatística', 'BI_PREVISOES'],
+    ['/bi/anomalias', 'Detecção de anomalias', 'BI_ANOMALIAS'], ['/bi/alertas', 'Alertas gerenciais', 'BI_ALERTAS'],
+    ['/bi/agendados', 'Relatórios agendados', 'BI_AGENDADOS'], ['/bi/auditoria', 'Auditoria de dados', 'BI_AUDITORIA']]],
   ['Portal', [['/portal', 'Minhas solicitações', 'POR_SOLICITACOES'], ['/portal/carrinho', 'Catálogo e carrinho', 'POR_SOLICITACOES'], ['/portal/politicas', 'Políticas da empresa', 'PAINEL']]],
   ['Aprovações', [['/workflow/tarefas', 'Central de tarefas', 'WKF_TAREFAS'],
     ['/workflow/processos', 'Processos e alçadas', 'WKF_PROCESSOS'],
@@ -245,8 +293,23 @@ const MENU: [string, Item[]][] = [
     ['/atlas/campos', 'Contrato de campos', 'ATLAS'],
     ['/atlas/regras', 'Regras e integrações', 'ATLAS']]],
   ['Segurança', [['/seguranca/usuarios', 'Usuários e acessos', 'SEG_USUARIOS'], ['/seguranca/perfis', 'Perfis', 'SEG_PERFIS'],
-    ['/seguranca/politica', 'Política de senhas', 'SEG_POLITICA'], ['/seguranca/sessoes', 'Usuários conectados', 'SEG_SESSOES'],
-    ['/seguranca/auditoria', 'Auditoria', 'SEG_AUDITORIA']]],
+    ['/seguranca/politica', 'Política de senha e MFA', 'SEG_POLITICA'], ['/seguranca/sessoes', 'Dispositivos e sessões', 'SEG_SESSOES'],
+    ['/seguranca/auditoria', 'Auditoria', 'SEG_AUDITORIA'],
+    // claude-1 — lane B: segurança e identidades
+    ['/seguranca/sod', 'Segregação de funções', 'SEG_SOD'], ['/seguranca/solicitacoes', 'Aprovação de acessos', 'SEG_SOLICITACOES'],
+    ['/seguranca/concessoes', 'Acessos temporários e concessões', 'SEG_CONCESSOES'], ['/seguranca/revisoes', 'Revisão periódica de acesso', 'SEG_REVISOES'],
+    ['/seguranca/desligamentos', 'Recertificação e desligamento', 'SEG_DESLIGAMENTOS'], ['/seguranca/sso', 'Login e SSO', 'SEG_SSO'],
+    ['/seguranca/credenciais', 'Credenciais técnicas', 'SEG_CREDENCIAIS'], ['/seguranca/logs-imutaveis', 'Logs imutáveis', 'SEG_LOGS'],
+    ['/seguranca/incidentes', 'Incidentes de segurança', 'SEG_INCIDENTES'], ['/seguranca/mfa', 'Meu MFA', 'PAINEL']]],
+  // claude-1 — lane B: administração técnica
+  ['Administração técnica', [['/administracao/saude', 'Saúde dos serviços', 'ADM_MONITOR'], ['/administracao/configuracoes', 'Configurações globais', 'ADM_CONFIG'],
+    ['/administracao/parametros-filial', 'Parâmetros por empresa/filial', 'ADM_CONFIG'], ['/administracao/feature-flags', 'Feature flags', 'ADM_FLAGS'],
+    ['/administracao/filas', 'Filas de processamento', 'ADM_OPERACAO'], ['/administracao/tarefas', 'Tarefas agendadas', 'ADM_OPERACAO'],
+    ['/administracao/execucoes', 'Histórico de execução', 'ADM_OPERACAO'], ['/administracao/banco', 'Monitor do banco', 'ADM_MONITOR'],
+    ['/administracao/backups', 'Backup e restauração', 'ADM_BACKUP'], ['/administracao/versoes', 'Versões', 'ADM_VERSOES'],
+    ['/administracao/parametros-integracao', 'Parâmetros de integração', 'ADM_INTEGRACAO'], ['/administracao/storage', 'Storage de documentos', 'ADM_MONITOR'],
+    ['/administracao/logs', 'Gerenciamento de logs', 'ADM_LOGS'], ['/administracao/homologacao', 'Homologação', 'ADM_HOMOLOGACAO'],
+    ['/administracao/incidentes', 'Incidentes, problemas e mudanças', 'ADM_ITSM'], ['/administracao/extensoes', 'Extensões e licenças', 'ADM_EXTENSOES']]],
   ['Corporativo', [['/corporativo/grupos', 'Grupo econômico', 'CORP_GRUPOS'], ['/corporativo/unidades', 'Unidades de negócio', 'CORP_UNIDADES'],
     ['/corporativo/centros-resultado', 'Centros de resultado', 'CORP_UNIDADES'], ['/corporativo/moedas', 'Moedas e câmbio', 'CORP_MOEDAS'],
     ['/corporativo/calendario', 'Calendário corporativo', 'CORP_CALENDARIO'], ['/corporativo/sequencias', 'Central de sequências', 'CORP_SEQUENCIAS'], ['/corporativo/organograma', 'Organograma', 'CORP_ORGANOGRAMA'],
@@ -307,6 +370,14 @@ function Protegido({ children }: { children: React.ReactNode }) {
 
 const ROTAS: [string, React.ReactNode][] = [
   ['/', <Dashboard />],
+  // claude-1 — comercial
+  ['/crm/leads', <Crm.Leads />], ['/crm/oportunidades', <Crm.Oportunidades />], ['/crm/carteira', <Crm.Carteira />],
+  ['/crm/orcamentos', <Crm.Orcamentos />], ['/crm/politicas-desconto', <Crm.PoliticasDesconto />],
+  ['/crm/simulador', <Crm.SimuladorMargem />], ['/crm/metas', <Crm.Metas />], ['/crm/reservas', <Crm.Reservas />],
+  ['/crm/separacao', <Crm.SeparacaoVendas />], ['/crm/faturamento', <Crm.FaturamentoAgrupado />],
+  ['/crm/expedicao', <Crm.Expedicao />], ['/crm/trocas', <Crm.Trocas />], ['/crm/contratos', <Crm.ContratosComerciais />],
+  ['/crm/garantias', <Crm.GarantiasItem />], ['/crm/comissoes', <Crm.ComissoesExtrato />],
+  ['/crm/catalogo-b2b', <Crm.CatalogoB2B />], ['/crm/revops', <Crm.RevOps />], ['/crm/equipes', <Crm.EquipesCanais />],
   ['/cadastros/fornecedores', <Mst.Fornecedores />], ['/cadastros/credito', <Mst.CreditoClientes />],
   ['/cadastros/contatos', <Mst.ContatosEnderecos />], ['/cadastros/marcas', <Mst.MarcasFamilias />],
   ['/cadastros/unidades', <Mst.Unidades />], ['/cadastros/classificacoes-fiscais', <Mst.ClassificacoesFiscais />],
@@ -343,6 +414,17 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/estoque/transferencias-filiais', <Wms.TransferenciasFiliais />], ['/estoque/inventarios', <Wms.Inventarios />],
   ['/estoque/ajustes', <Wms.AjustesInventario />], ['/estoque/lotes', <Wms.Lotes />], ['/estoque/series', <Wms.NumerosSerie />],
   ['/estoque/qualidade', <Wms.QualidadeRecebimento />], ['/estoque/reposicao', <Wms.Reposicao />], ['/estoque/valorizacao', <Wms.Valorizacao />],
+  // claude-2 — qualidade
+  ['/qualidade/painel', <Qua.PainelQualidade />], ['/qualidade/planos', <Qua.PlanosControle />], ['/qualidade/recebimento', <Qua.InspecaoRecebimento />],
+  ['/qualidade/inspecoes', <Qua.InspecoesEstoque />], ['/qualidade/nao-conformidades', <Qua.NaoConformidades />], ['/qualidade/quarentenas', <Qua.Quarentenas />],
+  ['/qualidade/capas', <Qua.Capas />], ['/qualidade/auditorias', <Qua.AuditoriasInternas />], ['/qualidade/homologacoes', <Qua.HomologacaoQualidade />],
+  ['/qualidade/calibracoes', <Qua.Calibracoes />], ['/qualidade/reclamacoes', <Qua.Reclamacoes />], ['/qualidade/indicadores', <Qua.IndicadoresQualidade />],
+  // claude-2 — projetos e obras
+  ['/projetos/portfolio', <Prj.PortfolioProjetos />], ['/projetos/cadastro', <Prj.CadastroProjetos />], ['/projetos/eap', <Prj.EapProjeto />],
+  ['/projetos/cronograma', <Prj.CronogramaProjeto />], ['/projetos/alocacoes', <Prj.AlocacoesProjeto />], ['/projetos/apontamentos', <Prj.ApontamentosProjeto />],
+  ['/projetos/despesas', <Prj.DespesasProjeto />], ['/projetos/consumos', <Prj.ConsumosProjeto />], ['/projetos/medicoes', <Prj.MedicoesProjeto />],
+  ['/projetos/mudancas', <Prj.MudancasEscopo />], ['/projetos/riscos', <Prj.RiscosProjeto />], ['/projetos/entregas', <Prj.EntregasProjeto />],
+  ['/projetos/encerramento', <Prj.EncerramentoProjeto />], ['/projetos/parametros', <Prj.ParametrosProjetos />],
   ['/fiscal/nfe', <MonitorNFe />], ['/fiscal/inutilizacoes', <Inutilizacoes />],
   ['/fiscal/livros', <Livros />], ['/fiscal/apuracao', <Apuracao />], ['/fiscal/difal', <Difal />],
   ['/fiscal/regras', <C.RegrasFiscais />], ['/fiscal/aliquotas', <AliquotasUF />],
@@ -425,7 +507,16 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/contratos/medicoes', <Ctr.MedicoesContratuais />], ['/contratos/renovacoes', <Ctr.RenovacoesVencimentos />],
   ['/contratos/garantias', <Ctr.GarantiasSeguros />], ['/contratos/rescisoes', <Ctr.RescisaoContratual />],
   ['/juridico/processos', <Ctr.ProcessosJudiciais />], ['/juridico/procuracoes', <Ctr.Procuracoes />],
+  // claude-1 — portais
+  ['/portais/contas', <Ptl.Contas />], ['/portais/cadastros', <Ptl.Cadastros />], ['/portais/ecommerce', <Ptl.Ecommerce />],
+  ['/portais/devolucoes', <Ptl.DevolucoesPortal />], ['/portais/avaliacoes', <Ptl.AvaliacoesPortal />],
+  ['/portais/fornecedores', <Ptl.FornecedoresPortal />],
   ['/cubos', <Cubos />], ['/consultas-sql', <ConsultasSQL />],
+  // claude-1 — BI
+  ['/bi/executivo', <Bi.PainelExecutivo />], ['/bi/indicadores', <Bi.Indicadores />], ['/bi/dashboards', <Bi.Dashboards />],
+  ['/bi/construtor', <Bi.ConstrutorRelatorios />], ['/bi/aging', <Bi.AgingBI />], ['/bi/margem', <Bi.MargemBI />],
+  ['/bi/fluxo', <Bi.FluxoBI />], ['/bi/previsoes', <Bi.Previsoes />], ['/bi/anomalias', <Bi.Anomalias />],
+  ['/bi/alertas', <Bi.AlertasGerenciais />], ['/bi/agendados', <Bi.RelatoriosAgendados />], ['/bi/auditoria', <Bi.AuditoriaDados />],
   ['/portal', <Portal />], ['/portal/carrinho', <PorC.Carrinho />], ['/cadastros/ficha-tecnica', <FichaTecnicaProdutos />], ['/portal/politicas', <Corp.MinhasPoliticas />],
   ['/corporativo/grupos', <Corp.Grupos />], ['/corporativo/unidades', <Corp.Unidades />],
   ['/corporativo/centros-resultado', <Corp.CentrosResultado />], ['/corporativo/moedas', <Corp.Moedas />],
@@ -448,8 +539,20 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/cobranca/convenios', <Cob.ConveniosCobranca />],
   ['/atlas/telas', <At.AtlasTelas />], ['/atlas/campos', <At.AtlasCampos />],
   ['/atlas/regras', <At.AtlasRegras />],
-  ['/seguranca/usuarios', <Seg.Usuarios />], ['/seguranca/perfis', <Seg.Perfis />], ['/seguranca/politica', <Seg.Politica />],
-  ['/seguranca/sessoes', <Seg.Sessoes />], ['/seguranca/auditoria', <Seg.Auditoria />],
+  ['/seguranca/usuarios', <Seg.Usuarios />], ['/seguranca/perfis', <Seg.Perfis />], ['/seguranca/politica', <><Seg.Politica /><SegI.PoliticaAcesso /></>],
+  ['/seguranca/sessoes', <SegI.DispositivosSessoes />], ['/seguranca/auditoria', <Seg.Auditoria />],
+  // claude-1 — lane B: segurança e identidades
+  ['/seguranca/sod', <SegI.SegregacaoFuncoes />], ['/seguranca/solicitacoes', <SegI.AprovacaoAcessos />], ['/seguranca/concessoes', <SegI.AcessosConcessoes />],
+  ['/seguranca/revisoes', <SegI.RevisaoAcessos />], ['/seguranca/desligamentos', <SegI.Desligamentos />], ['/seguranca/sso', <SegI.LoginSso />],
+  ['/seguranca/credenciais', <SegI.CredenciaisTecnicas />], ['/seguranca/logs-imutaveis', <SegI.LogsImutaveis />], ['/seguranca/incidentes', <SegI.IncidentesSeguranca />],
+  ['/seguranca/mfa', <SegI.MfaUsuario />],
+  // claude-1 — lane B: administração técnica
+  ['/administracao/saude', <Adm.SaudeServicos />], ['/administracao/configuracoes', <Adm.ConfiguracoesGlobais />], ['/administracao/parametros-filial', <Adm.ParametrosFilial />],
+  ['/administracao/feature-flags', <Adm.FeatureFlags />], ['/administracao/filas', <Adm.FilasProcessamento />], ['/administracao/tarefas', <Adm.TarefasAgendadas />],
+  ['/administracao/execucoes', <Adm.HistoricoExecucao />], ['/administracao/banco', <Adm.MonitorBanco />], ['/administracao/backups', <Adm.Backups />],
+  ['/administracao/versoes', <Adm.Versoes />], ['/administracao/parametros-integracao', <Adm.ParametrosIntegracao />], ['/administracao/storage', <Adm.StorageDocumentos />],
+  ['/administracao/logs', <Adm.GerenciamentoLogs />], ['/administracao/homologacao', <Adm.Homologacao />], ['/administracao/incidentes', <Adm.Itsm />],
+  ['/administracao/extensoes', <Adm.Extensoes />],
   ['/config/coligadas', <Seg.Coligadas />], ['/config/filiais', <C.Filiais />], ['/config/tipos-movimento', <C.TiposMovimento />],
 ]
 
@@ -459,6 +562,9 @@ export default function App() {
       <Route path="/login" element={<Login />} />
       <Route path="/assinar/:token" element={<DocG.AssinaturaPublica />} />{/* lane B: páginas públicas */}
       <Route path="/verificar-assinatura/:codigo" element={<DocG.VerificacaoAssinatura />} />
+      <Route path="/sso/callback" element={<SegI.SsoCallback />} />{/* claude-1: retorno do SSO */}
+      <Route path="/portal-cliente/*" element={<PortalCliente />} />{/* claude-1 — portais: acesso externo, fora do layout interno */}
+      <Route path="/portal-fornecedor/*" element={<PortalFornecedor />} />
       {ROTAS.map(([rota, el]) => <Route key={rota} path={rota} element={<Protegido>{el}</Protegido>} />)}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

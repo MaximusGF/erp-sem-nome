@@ -78,8 +78,13 @@ def senha_expirada(db: Session, usuario: Usuario) -> bool:
 def coligadas_permitidas(db: Session, usuario: Usuario) -> list[Coligada]:
     stmt = select(Coligada).where(Coligada.ativa).order_by(Coligada.codigo)
     if not usuario.admin:
+        from app.modules.seguranca.identidades_models import AcessoTemporario
+        momento = agora()
         stmt = stmt.where(Coligada.id.in_(select(UsuarioAcesso.coligada_id).where(
-            UsuarioAcesso.usuario_id == usuario.id)))
+            UsuarioAcesso.usuario_id == usuario.id)) | Coligada.id.in_(  # acesso temporário vigente
+            select(AcessoTemporario.coligada_id).where(
+                AcessoTemporario.usuario_id == usuario.id, AcessoTemporario.status == "ATIVO",
+                AcessoTemporario.inicio <= momento, AcessoTemporario.fim > momento)))
     return list(db.scalars(stmt))
 
 
@@ -111,6 +116,13 @@ def permissoes(db: Session, usuario: Usuario, coligada_id: int) -> tuple[dict[st
                 for p in perfil.permissoes:
                     validas = set(RECURSOS.get(p.recurso, ("", "", ()))[2])
                     perms.setdefault(p.recurso, set()).update(a for a in p.acoes.split(",") if a in validas)
+    from app.modules.seguranca.governanca import temporarios_ativos
+    for temporario in temporarios_ativos(db, usuario.id, coligada_id):  # acesso temporário soma até expirar
+        perfil = db.get(Perfil, temporario.perfil_id)
+        if perfil and perfil.ativo:
+            for p in perfil.permissoes:
+                validas = set(RECURSOS.get(p.recurso, ("", "", ()))[2])
+                perms.setdefault(p.recurso, set()).update(a for a in p.acoes.split(",") if a in validas)
     perms.setdefault("PAINEL", set()).add("consultar")
     return perms, supervisor
 
@@ -144,6 +156,11 @@ class Contexto:
 
 def get_ctx(x_coligada_id: int | None = Header(default=None), x_filial_id: str | None = Header(default=None),
             usuario: Usuario = Depends(get_current_user), db: Session = Depends(get_db)) -> Contexto:
+    if not usuario.admin:  # modo de manutenção (administração técnica): só o administrador opera
+        from app.modules.administracao.service import manutencao_ativa
+        manutencao = manutencao_ativa(db)
+        if manutencao:
+            raise HTTPException(503, manutencao.mensagem)
     coligadas = coligadas_permitidas(db, usuario)
     if not coligadas:
         raise HTTPException(403, "Usuário sem acesso a nenhuma coligada")

@@ -149,7 +149,7 @@ def baixar(db: Session, *, produto: Produto, local_id: int, data: date, quantida
     saldo = _saldo(db, produto.id, local_id)
     if not permite_negativo and saldo.quantidade < quantidade:
         raise RegraNegocio(f"Estoque insuficiente de {produto.codigo} - {produto.descricao}: "
-                           f"disponível {q(saldo.quantidade, 4).normalize()}, solicitado {q(quantidade, 4).normalize()}")
+                           f"disponível {q(saldo.quantidade, 4).normalize():f}, solicitado {q(quantidade, 4).normalize():f}")
     movimentos = _movimentos_do_documento(db, movimento_id)
     if lote_id is not None and not (estorno or forcar):
         from app.modules.estoque.models_wms import Lote
