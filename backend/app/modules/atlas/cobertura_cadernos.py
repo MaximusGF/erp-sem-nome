@@ -274,7 +274,7 @@ COBERTURA_CADERNOS: dict[str, dict[str, list[tuple[str, str, str, str]]]] = {
         (N, "D", "", "projetos"),
         (I, "D", "/servicos/ordens", "catálogo, orçamento, OS com apontamento e peças, agenda, checklist e NFS-e"),
         (N, "C", "", "produção"),
-        (N, "C", "", "qualidade"),
+        (I, "C", "/qualidade/painel", "planos de controle, inspeções, NC, quarentena, CAPA, auditorias, homologação, calibração, reclamações e indicadores"),  # claude-2
         (N, "C", "", "manutenção"),
         (I, "D", "/servicos/chamados", "central de atendimento: fila kanban, SLA em horas úteis e escalonamento"),
         (I, "B", "/documentos", "biblioteca, modelos, geração, assinaturas, versões, temporalidade e repositório fiscal"),

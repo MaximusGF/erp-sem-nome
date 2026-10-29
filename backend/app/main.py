@@ -66,6 +66,7 @@ from app.modules.seguranca.identidades_router import router as seguranca_identid
 from app.modules.seguranca.scim_router import router as seguranca_scim_router  # claude-1
 from app.modules.comercial.router import router as comercial_router  # claude-1 — comercial
 from app.modules.bi.router import router as bi_router  # claude-1 — BI
+from app.modules.qualidade.router import router as qualidade_router  # claude-2 — qualidade
 
 instalar_log_alteracoes()
 
@@ -150,6 +151,7 @@ for r in (seguranca_router, core_router, mestres_router, cadastros_router, movim
           portal_fornecedor.publico, portal_fornecedor.router, portal_fornecedor.interno):  # claude-1 — portais
     api.include_router(r)
 api.include_router(estoque_wms_router)  # claude-2 — estoque e WMS
+api.include_router(qualidade_router)  # claude-2 — qualidade
 
 
 @api.get("/health", tags=["Core"])

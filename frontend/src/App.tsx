@@ -15,6 +15,7 @@ import { MonitorNFe, Inutilizacoes } from './pages/nfe'
 import TabelasPreco from './pages/TabelasPreco'
 import { Kardex, Saldos } from './pages/estoque'
 import * as Wms from './pages/estoque_wms' // claude-2
+import * as Qua from './pages/qualidade' // claude-2
 import { Apuracao, Difal, Livros, AliquotasUF } from './pages/fiscal'
 import Titulos from './pages/Titulos'
 import Extrato from './pages/Extrato'
@@ -128,6 +129,13 @@ const MENU: [string, Item[]][] = [
     ['/estoque/lotes', 'Lotes e rastreabilidade', 'EST_LOTES'], ['/estoque/series', 'Números de série', 'EST_SERIES'],
     ['/estoque/qualidade', 'Qualidade de recebimento', 'EST_QUALIDADE'], ['/estoque/reposicao', 'Reposição', 'EST_REPOSICAO'],
     ['/estoque/valorizacao', 'Valorização', 'EST_VALORIZACAO']]],
+  // claude-2 — qualidade
+  ['Qualidade', [['/qualidade/painel', 'Painel da qualidade', 'QUA_PAINEL'], ['/qualidade/planos', 'Plano de controle', 'QUA_PLANOS'],
+    ['/qualidade/recebimento', 'Inspeção de recebimento', 'EST_QUALIDADE'], ['/qualidade/inspecoes', 'Inspeção em estoque', 'QUA_INSPECOES'],
+    ['/qualidade/nao-conformidades', 'Não conformidades', 'QUA_NC'], ['/qualidade/quarentenas', 'Quarentena e liberação', 'QUA_QUARENTENA'],
+    ['/qualidade/capas', 'Ação corretiva (CAPA)', 'QUA_CAPA'], ['/qualidade/auditorias', 'Auditorias internas', 'QUA_AUDITORIAS'],
+    ['/qualidade/homologacoes', 'Homologação de fornecedores', 'QUA_HOMOLOGACAO'], ['/qualidade/calibracoes', 'Certificações e calibrações', 'QUA_CALIBRACAO'],
+    ['/qualidade/reclamacoes', 'Reclamações e garantia', 'QUA_RECLAMACOES'], ['/qualidade/indicadores', 'Indicadores e melhorias', 'QUA_INDICADORES']]],
   // lane D — logística e serviços
   ['Logística', [['/logistica/painel', 'Painel logístico', 'LOG_INDICADORES'],
     ['/logistica/fretes', 'Contratação de frete', 'LOG_FRETES'], ['/logistica/ordens', 'Ordens de transporte', 'LOG_TRANSPORTES'],
@@ -397,6 +405,11 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/estoque/transferencias-filiais', <Wms.TransferenciasFiliais />], ['/estoque/inventarios', <Wms.Inventarios />],
   ['/estoque/ajustes', <Wms.AjustesInventario />], ['/estoque/lotes', <Wms.Lotes />], ['/estoque/series', <Wms.NumerosSerie />],
   ['/estoque/qualidade', <Wms.QualidadeRecebimento />], ['/estoque/reposicao', <Wms.Reposicao />], ['/estoque/valorizacao', <Wms.Valorizacao />],
+  // claude-2 — qualidade
+  ['/qualidade/painel', <Qua.PainelQualidade />], ['/qualidade/planos', <Qua.PlanosControle />], ['/qualidade/recebimento', <Qua.InspecaoRecebimento />],
+  ['/qualidade/inspecoes', <Qua.InspecoesEstoque />], ['/qualidade/nao-conformidades', <Qua.NaoConformidades />], ['/qualidade/quarentenas', <Qua.Quarentenas />],
+  ['/qualidade/capas', <Qua.Capas />], ['/qualidade/auditorias', <Qua.AuditoriasInternas />], ['/qualidade/homologacoes', <Qua.HomologacaoQualidade />],
+  ['/qualidade/calibracoes', <Qua.Calibracoes />], ['/qualidade/reclamacoes', <Qua.Reclamacoes />], ['/qualidade/indicadores', <Qua.IndicadoresQualidade />],
   ['/fiscal/nfe', <MonitorNFe />], ['/fiscal/inutilizacoes', <Inutilizacoes />],
   ['/fiscal/livros', <Livros />], ['/fiscal/apuracao', <Apuracao />], ['/fiscal/difal', <Difal />],
   ['/fiscal/regras', <C.RegrasFiscais />], ['/fiscal/aliquotas', <AliquotasUF />],
