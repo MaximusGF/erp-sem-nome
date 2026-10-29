@@ -20,6 +20,7 @@ from app.modules.cobranca.router import publica as cobranca_publica
 from app.modules.cobranca.router import router as cobranca_router
 from app.modules.compras.router import router as compras_router
 from app.modules.compras.router_compartilhada import router as compras_compartilhada_router  # claude-1 — fechamento
+from app.modules.estoque.router_consignacao import router as estoque_consignacao_router  # claude-1 — fechamento
 from app.modules.consultas.router import router as consultas_router
 from app.modules.contabil.avancado_router import router as contabil_avancado_router  # lane A
 from app.modules.contabil.router import router as contabil_router
@@ -162,6 +163,7 @@ api.include_router(producao_router)  # claude-2 — produção e MRP
 api.include_router(patrimonio_gestao_router)  # claude-2 — patrimônio
 api.include_router(manutencao_router)  # claude-2 — manutenção e facilities
 api.include_router(compras_compartilhada_router)  # claude-1 — fechamento
+api.include_router(estoque_consignacao_router)  # claude-1 — fechamento
 
 
 @api.get("/health", tags=["Core"])

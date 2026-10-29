@@ -239,7 +239,7 @@ COBERTURA_CADERNOS: dict[str, dict[str, list[tuple[str, str, str, str]]]] = {
         (I, "C", "/estoque/kardex", "custo médio"),
         (I, "C", "/estoque/transferencias-filiais", "trânsito contábil, conferência e falta no recebimento"),
         (I, "C", "/estoque/reposicao", "mínimo/máximo e ponto de pedido geram requisição"),
-        (N, "C", "", "consignação"),
+        (I, "C", "/estoque/consignacoes", "consignação recebida (fora do estoque valorizado até a compra/uso) e enviada (remessa, retorno, faturamento, saldo por parceiro) com CFOPs 5917/1918/5114/1917/5918/1113"),
         (I, "C", "/logistica/ordens", "módulo de logística e transportes"),
         (I, "C", "/logistica/containers", "containers no módulo de logística"),
         (I, "C", "/estoque/lotes", "rastreio do lote da origem ao destino"),

@@ -325,6 +325,27 @@ def demo(db: Session) -> None:
          efeito_estoque="SAIDA", usa_preco="CUSTO")
     tipo("3.1.03", descricao="Transferência entre locais", classe="ESTOQUE", tipo_parceiro="NENHUM",
          efeito_estoque="TRANSFERENCIA", usa_preco="CUSTO")
+    # claude-1 — fechamento: consignação (o estoque é movido pelo módulo de estoque; o tipo dá o documento fiscal)
+    tipo("CSG-REM", descricao="Remessa em consignação", classe="VENDA", tipo_parceiro="CLIENTE",
+         efeito_fiscal="SAIDA", emite_nfe=True, calcula_impostos=True, natureza_operacao="Remessa em consignação",
+         cfop_interno="5917", cfop_interestadual="6917")
+    tipo("CSG-RET", descricao="Retorno de consignação", classe="VENDA", tipo_parceiro="CLIENTE",
+         efeito_fiscal="ENTRADA", emite_nfe=True, calcula_impostos=True,
+         natureza_operacao="Retorno de consignação", cfop_interno="1918", cfop_interestadual="2918")
+    tipo("CSG-VEN", descricao="Venda de mercadoria remetida em consignação", classe="VENDA", tipo_parceiro="CLIENTE",
+         efeito_estoque="SAIDA", efeito_financeiro="RECEBER", efeito_fiscal="SAIDA", emite_nfe=True,
+         natureza_operacao="Venda de mercadoria remetida em consignação", cfop_interno="5114",
+         cfop_interestadual="6114", natureza_id=nat["1.01"].id)
+    tipo("CSG-ENT", descricao="Entrada de mercadoria recebida em consignação", classe="COMPRA",
+         tipo_parceiro="FORNECEDOR", efeito_fiscal="ENTRADA", documento_terceiro=True, usa_preco="CUSTO",
+         natureza_operacao="Entrada em consignação", cfop_interno="1917", cfop_interestadual="2917")
+    tipo("CSG-DEV", descricao="Devolução de mercadoria recebida em consignação", classe="COMPRA",
+         tipo_parceiro="FORNECEDOR", efeito_fiscal="SAIDA", emite_nfe=True, usa_preco="CUSTO",
+         natureza_operacao="Devolução de consignação", cfop_interno="5918", cfop_interestadual="6918")
+    tipo("CSG-CMP", descricao="Compra de mercadoria recebida em consignação", classe="COMPRA",
+         tipo_parceiro="FORNECEDOR", efeito_estoque="ENTRADA", efeito_financeiro="PAGAR", efeito_fiscal="ENTRADA",
+         documento_terceiro=True, usa_preco="CUSTO", natureza_operacao="Compra de mercadoria em consignação",
+         cfop_interno="1113", cfop_interestadual="2113", natureza_id=nat["2.01"].id)
 
     def ev(tipo_cod, seq, campo, deb, cred, hist="{tipo} {numero} - {parceiro}"):
         kw = {"coligada_id": col, "tipo_movimento_id": t[tipo_cod].id, "sequencia": seq, "campo": campo, "historico": hist}
@@ -368,6 +389,13 @@ def demo(db: Session) -> None:
         RegraFiscal(descricao="Compra de tintas com ST (exemplo)", operacao="ENTRADA", ncm_prefixo="3209",
                     cfop_interno="1403", cfop_interestadual="2403", cst_icms="10", mva_st=D("35"),
                     credita_icms=True),
+        # claude-1 — fechamento: consignação mercantil — ICMS destacado na remessa e creditado no retorno
+        RegraFiscal(descricao="Remessa em consignação mercantil", operacao="SAIDA", prioridade=10,
+                    tipo_movimento_id=t["CSG-REM"].id, cfop_interno="5917", cfop_interestadual="6917",
+                    cst_icms="00"),
+        RegraFiscal(descricao="Retorno de consignação mercantil", operacao="ENTRADA", prioridade=10,
+                    tipo_movimento_id=t["CSG-RET"].id, cfop_interno="1918", cfop_interestadual="2918",
+                    cst_icms="00", credita_icms=True),
     ])
 
     db.add_all([

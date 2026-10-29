@@ -493,6 +493,8 @@ RECURSOS: dict[str, tuple[str, str, tuple[str, ...]]] = {
                        ("consultar", "alterar", "conciliar")),
     "CMP_COMPARTILHADAS": ("COMPRAS", "Compras compartilhadas entre filiais (distribuição, recebimento e rateio)",
                            ("consultar", "incluir", "receber", "cancelar")),
+    "EST_CONSIGNACAO": ("ESTOQUE", "Consignação recebida e enviada: remessa, retorno, faturamento, compra e saldos",
+                        ("consultar", "incluir", "movimentar", "alterar")),
 }
 
 SISTEMAS["QUALIDADE"] = "Qualidade e conformidade"  # claude-2 — qualidade

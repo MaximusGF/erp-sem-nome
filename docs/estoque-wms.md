@@ -42,6 +42,38 @@ posições na ordem expedição → FEFO → não endereçado. O estorno de uma 
 | ERP-0077 Qualidade | `/estoque/qualidade` | plano de inspeção; quarentena bloqueia o disponível até a decisão |
 | ERP-0078 Reposição | `/estoque/reposicao` | mínimo/máximo e ponto de pedido; sugestão vira requisição de compra |
 | ERP-0079 Valorização | `/estoque/valorizacao` | valor por local; reavaliação de custo aprovada e contabilizada |
+| — Consignação | `/estoque/consignacoes` | recebida e enviada: remessa, retorno, faturamento do vendido, compra/uso, devolução e saldo por parceiro |
+
+### Consignação (`consignacao.py`, API `/api/estoque/consignacoes`, permissão `EST_CONSIGNACAO`)
+
+Cada operação gera o documento fiscal por `movimentos.service.salvar` + `concluir`, com o tipo de movimento da
+configuração (`GET/PUT /consignacoes/config`). Sem configuração, vale o tipo padrão pelo código (`CSG-REM`,
+`CSG-RET`, `CSG-VEN`, `CSG-ENT`, `CSG-DEV`, `CSG-CMP`, na carga de demonstração).
+
+- **Tipo conferido:** o tipo precisa ter o efeito de estoque, financeiro e fiscal da operação.
+- **CFOP conferido:** o CFOP do item tem de ser da operação. Ele sai do próprio tipo ou da regra fiscal ligada ao
+  tipo; na demonstração, a remessa e o retorno destacam e creditam ICMS por regra fiscal.
+
+| Sentido | Operação | Rota | CFOP | Estoque e financeiro |
+|---|---|---|---|---|
+| Enviada (nosso estoque no cliente) | remessa | `POST /consignacoes` | 5917/6917 | sai do local de origem e entra no local `CSG-TERC` ("em poder de terceiros", criado por filial) pelo custo médio; continua no estoque valorizado |
+| | retorno | `POST /{id}/retorno` | 1918/2918 | volta de `CSG-TERC` ao local de origem pelo custo da remessa |
+| | faturamento do vendido | `POST /{id}/faturamento` | 5111–5114 / 6111–6114 | NF de venda saindo de `CSG-TERC`, com título a receber pela condição da consignação |
+| Recebida (estoque do fornecedor conosco) | entrada | `POST /consignacoes` com `documento` | 1917/2917 | só o controle da consignação: **não** entra no estoque valorizado |
+| | uso ou compra | `POST /{id}/compra` (`consumir` = uso) | 1111/1113 / 2111/2113 | a NF de venda do consignante entra no estoque com custo e título a pagar; no uso, já sai como consumo |
+| | devolução | `POST /{id}/devolucao` | 5918/6918 | NF nossa; nada a baixar |
+
+- **Regras:**
+  - A enviada é para cliente e a recebida, para fornecedor.
+  - O local é físico, nunca o `CSG-TERC`.
+  - Nenhuma operação passa do saldo do item (consignado − devolvido − faturado). Com saldo zero, a consignação
+    fica `ENCERRADA`.
+  - Faturar ou comprar exige a condição de pagamento da consignação.
+  - Entrada e compra exigem a NF do consignante (número, série e chave).
+- **Saldo por parceiro:** `GET /consignacoes/saldos?tipo=ENVIADA|RECEBIDA` traz parceiro × produto, com quantidade
+  e valor pelo preço da consignação.
+- **Tabelas:** `est_consignacao_config`, `est_consignacoes`, `est_consignacao_itens`, `est_consignacao_eventos`.
+  Nenhuma coluna nova em tabela existente; os tipos `CSG-*` e as duas regras fiscais são dados da carga.
 
 ## 3. Parâmetros
 
@@ -67,5 +99,15 @@ consumo; tolerância do inventário; dias de alerta de validade; dias padrão da
 
 ## 6. O que fica de fora
 
-- Consignação (submódulo do caderno) não está implementada.
+- **Consignação:**
+  - **Bases existentes:** os tipos `CSG-*` só existem na carga de demonstração. Em uma base existente, cadastre os
+    tipos de movimento (com CFOP no tipo ou numa regra fiscal) e aponte-os na configuração.
+  - **Retorno simbólico:** o retorno simbólico do vendido (5919/1919) não é emitido.
+  - **ICMS e contábil:** a NF de venda do consignado (5114) e a devolução (5918) saem com o CFOP do tipo, sem
+    cálculo de ICMS. A contabilização dos tipos `CSG-*` depende dos eventos contábeis de cada tipo, que a carga
+    não traz.
+  - **Saldo:** o local `CSG-TERC` é um por filial. O saldo por cliente é o controle da consignação, não um local
+    por parceiro.
+  - **Custo médio:** o retorno volta pelo custo da remessa, que pode diferir do custo médio do local `CSG-TERC`
+    quando há várias remessas.
 - MRP (necessidade por estrutura de produto) fica em Produção e MRP.
