@@ -120,6 +120,19 @@ def _administracao_operacao(db: Session) -> str:
     return f"{metricas} métrica(s) do banco, {backups} backup(s) executado(s), {licencas} licença(s) expirada(s)"
 
 
+# claude-1 — BI
+def _bi_relatorios_agendados(db: Session) -> str:
+    from app.modules.bi import inteligencia
+    r = inteligencia.executar_pendentes(db)
+    return f"relatórios agendados: {r['executados']} gerado(s), {r['erros']} com erro"
+
+
+def _bi_alertas(db: Session) -> str:
+    from app.modules.bi import inteligencia
+    r = inteligencia.avaliar_alertas_ativos(db)
+    return f"alertas gerenciais: {r['avaliados']} avaliado(s), {r['disparados']} disparado(s), {r['erros']} erro(s)"
+
+
 ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     "escalonar_workflow": ("Escalonar etapas de aprovação vencidas", _escalonar_workflow),
     "avisar_atrasos": ("Avisar aprovadores de prazos vencidos", _avisar_atrasos),
@@ -136,6 +149,10 @@ ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     "seguranca_selar_logs": ("Selar alterações de dados no log imutável encadeado", _seguranca_selar_logs),
     "administracao_operacao": ("Coletar métricas do banco, rodar backups vencidos e expirar licenças",
                                _administracao_operacao),
+    # claude-1 — BI
+    "bi_relatorios_agendados": ("Gerar os relatórios agendados do BI e avisar os destinatários",
+                                _bi_relatorios_agendados),
+    "bi_alertas": ("Avaliar os alertas gerenciais do BI e escalonar os não reconhecidos", _bi_alertas),
 }
 
 

@@ -365,6 +365,19 @@ RECURSOS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "CRM_COMISSOES": ("COMERCIAL", "Extrato e pagamento de comissões", ("consultar", "incluir", "pagar", "cancelar")),
     "CRM_CATALOGO": ("COMERCIAL", "Catálogo B2B e pedidos do catálogo", CRUD + ("publicar",)),
     "CRM_REVOPS": ("COMERCIAL", "Revenue operations e relatórios comerciais", ("consultar",)),
+    # claude-1 — BI
+    "BI_PAINEL": ("GLOBAIS", "BI — painel executivo e rastreio até o documento", ("consultar",)),
+    "BI_INDICADORES": ("GLOBAIS", "BI — indicadores com metas e desvios", CRUD),
+    "BI_RELATORIOS": ("GLOBAIS", "BI — construtor de relatórios gerenciais", CRUD + ("executar", "exportar")),
+    "BI_DASHBOARDS": ("GLOBAIS", "BI — dashboards configuráveis", CRUD),
+    "BI_AGING": ("GLOBAIS", "BI — relatório de aging", ("consultar",)),
+    "BI_MARGEM": ("GLOBAIS", "BI — margem e rentabilidade", ("consultar",)),
+    "BI_FLUXO": ("GLOBAIS", "BI — projeção de fluxo de caixa", ("consultar",)),
+    "BI_PREVISOES": ("GLOBAIS", "BI — previsão estatística", CRUD + ("executar",)),
+    "BI_ANOMALIAS": ("GLOBAIS", "BI — detecção de anomalias", CRUD + ("executar", "decidir")),
+    "BI_ALERTAS": ("GLOBAIS", "BI — alertas gerenciais", CRUD + ("executar", "reconhecer")),
+    "BI_AGENDADOS": ("GLOBAIS", "BI — relatórios agendados", CRUD + ("executar",)),
+    "BI_AUDITORIA": ("GLOBAIS", "BI — auditoria de dados", ("consultar", "executar", "alterar")),
 }
 
 RECURSO_MOVIMENTO = {"VENDA": "MOV_VENDA", "COMPRA": "MOV_COMPRA", "ESTOQUE": "MOV_ESTOQUE"}

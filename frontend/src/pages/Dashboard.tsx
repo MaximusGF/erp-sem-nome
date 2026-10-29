@@ -29,7 +29,7 @@ export default function Dashboard() {
   )
   return (
     <>
-      <div className="topo"><h1>Início</h1></div>
+      <div className="topo"><h1>Início</h1><Link to="/bi/executivo">Painel executivo completo →</Link>{/* claude-1 — BI */}</div>
       <h2>Comercial e estoque</h2>
       <div className="cards">
         {kpi('Vendas no mês (NF-e)', brl(r.vendas_mes), '/vendas')}

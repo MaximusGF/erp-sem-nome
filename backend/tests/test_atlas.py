@@ -87,7 +87,8 @@ def test_cobertura_aponta_a_rota_no_sistema(client):
     assert telas["ERP-0094"]["rota"] == "/financeiro/pagar"
     assert telas["ERP-0093"]["situacao"] == "implementado"
     assert telas["ERP-0183"]["situacao"] == "implementado"  # claude-1 — comercial
-    assert telas["ERP-0063"]["situacao"] == "parcial"
+    assert telas["ERP-0384"]["situacao"] == "implementado"  # claude-1 — BI (ERP-0063 virou implementado no estoque)
+    assert telas["ERP-0384"]["rota"] == "/bi/executivo"
     assert telas["ERP-0415"]["situacao"] == "implementado"  # lane B: anticorrupção e terceiros
     sem_cobertura = next(t for t in telas.values() if t["situacao"] == "nao_iniciado")
     assert sem_cobertura["rota"] == ""
