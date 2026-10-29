@@ -65,6 +65,7 @@ from app.modules.administracao.router_gestao import router as administracao_gest
 from app.modules.seguranca.identidades_router import router as seguranca_identidades_router  # claude-1
 from app.modules.seguranca.scim_router import router as seguranca_scim_router  # claude-1
 from app.modules.comercial.router import router as comercial_router  # claude-1 — comercial
+from app.modules.bi.router import router as bi_router  # claude-1 — BI
 
 instalar_log_alteracoes()
 
@@ -144,6 +145,7 @@ for r in (seguranca_router, core_router, mestres_router, cadastros_router, movim
           seguranca_identidades_router, seguranca_scim_router,  # claude-1
           administracao_router, administracao_gestao_router,  # claude-1
           comercial_router,  # claude-1 — comercial
+          bi_router,  # claude-1 — BI
           portal_cliente.publico, portal_cliente.router, portal_cliente.interno,  # claude-1 — portais
           portal_fornecedor.publico, portal_fornecedor.router, portal_fornecedor.interno):  # claude-1 — portais
     api.include_router(r)

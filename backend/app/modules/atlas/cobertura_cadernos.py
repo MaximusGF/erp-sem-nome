@@ -283,16 +283,16 @@ COBERTURA_CADERNOS: dict[str, dict[str, list[tuple[str, str, str, str]]]] = {
         (I, "A", "/integracoes/monitor", ""),
         (I, "B", "/lgpd/auditorias", "trilha documental com negados e auditoria de compliance com testes e evidências"),
         # BI
-        (P, "D", "/", "painel inicial; falta painéis executivos por módulo"),
-        (P, "D", "/cubos", "cubos e exportação; falta relatórios gerenciais prontos"),
+        (I, "D", "/bi/executivo", "painel por módulo (vendas, comercial, financeiro, fiscal, contábil, estoque, compras, RH, serviços e contratos)"),  # claude-1 — BI
+        (I, "D", "/bi/construtor", "aging, margem, projeção de caixa, indicadores e painel prontos, com modelos salvos e exportação"),  # claude-1 — BI
         (I, "D", "/cubos", ""),
-        (P, "D", "/consultas-sql", "consultas SQL; falta construtor visual"),
+        (I, "D", "/bi/construtor", "construtor visual sobre os cubos: campos, métricas, filtros, ordenação e gráfico"),  # claude-1 — BI
         (I, "D", "/consultas-sql", ""),
-        (N, "D", "", "relatórios agendados"),
-        (P, "D", "/contabil/orcamento", "orçado × realizado; falta análise de desvios geral"),
-        (N, "D", "", "auditoria de dados"),
+        (I, "D", "/bi/agendados", "cron com fuso, formatos, destinatários autorizados e histórico de execuções"),  # claude-1 — BI
+        (I, "D", "/bi/indicadores", "KPIs com fórmula, meta, tolerância e desvio mês a mês; previsto × realizado na previsão"),  # claude-1 — BI
+        (I, "D", "/bi/auditoria", "integridade, órfãos e diferenças por entidade, com tratamento"),  # claude-1 — BI
         (I, "D", "/cubos", "Excel, CSV e PDF"),
-        (N, "D", "", "inteligência e previsão"),
+        (I, "D", "/bi/previsoes", "previsão explicável, anomalias (z-score e duplicidade) e alertas com escalonamento"),  # claude-1 — BI
         # Segurança
         (I, "B", "/seguranca/usuarios", ""),
         (I, "B", "/seguranca/usuarios", "acesso por coligada e filial"),
@@ -415,7 +415,7 @@ COBERTURA_CADERNOS: dict[str, dict[str, list[tuple[str, str, str, str]]]] = {
         (I, "A", "/bancario/conciliacao", "retorno CNAB e extrato OFX"),
         (I, "A", "/contabil/eventos-baixa", "principal, juros, multa e desconto por tipo, natureza e forma de pagamento"),
         (I, "A", "/integracoes/monitor", ""),
-        (P, "D", "/cubos", "cubos; falta rastreio até o documento"),
+        (I, "D", "/bi/executivo", "métricas lidas de todos os módulos com rastreio de cada número até o documento"),  # claude-1 — BI
     ]},
     "importacoes": {
         "catalogo": [

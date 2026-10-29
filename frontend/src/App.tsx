@@ -67,6 +67,7 @@ import * as Ctr from './pages/contratos' // claude-1
 import * as SegI from './pages/seguranca_identidades'
 import * as Adm from './pages/administracao'
 import * as Crm from './pages/crm' // claude-1 — comercial
+import * as Bi from './pages/bi' // claude-1 — BI
 // claude-1 — portais
 import * as Ptl from './pages/portais'
 import PortalCliente from './pages/portal_cliente'
@@ -250,6 +251,13 @@ const MENU: [string, Item[]][] = [
     ['/lgpd/auditorias', 'Auditoria de compliance', 'LGPD_AUDITORIAS'],
     ['/lgpd/terceiros', 'Anticorrupção e terceiros', 'LGPD_TERCEIROS']]],
   ['Análise', [['/cubos', 'Cubos', 'CUBOS'], ['/consultas-sql', 'Consultas SQL', 'CONSULTAS_SQL']]],
+  // claude-1 — BI
+  ['BI e inteligência', [['/bi/executivo', 'Painel executivo', 'BI_PAINEL'], ['/bi/indicadores', 'Indicadores e desvios', 'BI_INDICADORES'],
+    ['/bi/dashboards', 'Dashboards', 'BI_DASHBOARDS'], ['/bi/construtor', 'Construtor de relatórios', 'BI_RELATORIOS'],
+    ['/bi/aging', 'Aging gerencial', 'BI_AGING'], ['/bi/margem', 'Margem e rentabilidade', 'BI_MARGEM'],
+    ['/bi/fluxo', 'Projeção de caixa', 'BI_FLUXO'], ['/bi/previsoes', 'Previsão estatística', 'BI_PREVISOES'],
+    ['/bi/anomalias', 'Detecção de anomalias', 'BI_ANOMALIAS'], ['/bi/alertas', 'Alertas gerenciais', 'BI_ALERTAS'],
+    ['/bi/agendados', 'Relatórios agendados', 'BI_AGENDADOS'], ['/bi/auditoria', 'Auditoria de dados', 'BI_AUDITORIA']]],
   ['Portal', [['/portal', 'Minhas solicitações', 'POR_SOLICITACOES'], ['/portal/carrinho', 'Catálogo e carrinho', 'POR_SOLICITACOES'], ['/portal/politicas', 'Políticas da empresa', 'PAINEL']]],
   ['Aprovações', [['/workflow/tarefas', 'Central de tarefas', 'WKF_TAREFAS'],
     ['/workflow/processos', 'Processos e alçadas', 'WKF_PROCESSOS'],
@@ -476,6 +484,11 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/portais/devolucoes', <Ptl.DevolucoesPortal />], ['/portais/avaliacoes', <Ptl.AvaliacoesPortal />],
   ['/portais/fornecedores', <Ptl.FornecedoresPortal />],
   ['/cubos', <Cubos />], ['/consultas-sql', <ConsultasSQL />],
+  // claude-1 — BI
+  ['/bi/executivo', <Bi.PainelExecutivo />], ['/bi/indicadores', <Bi.Indicadores />], ['/bi/dashboards', <Bi.Dashboards />],
+  ['/bi/construtor', <Bi.ConstrutorRelatorios />], ['/bi/aging', <Bi.AgingBI />], ['/bi/margem', <Bi.MargemBI />],
+  ['/bi/fluxo', <Bi.FluxoBI />], ['/bi/previsoes', <Bi.Previsoes />], ['/bi/anomalias', <Bi.Anomalias />],
+  ['/bi/alertas', <Bi.AlertasGerenciais />], ['/bi/agendados', <Bi.RelatoriosAgendados />], ['/bi/auditoria', <Bi.AuditoriaDados />],
   ['/portal', <Portal />], ['/portal/carrinho', <PorC.Carrinho />], ['/cadastros/ficha-tecnica', <FichaTecnicaProdutos />], ['/portal/politicas', <Corp.MinhasPoliticas />],
   ['/corporativo/grupos', <Corp.Grupos />], ['/corporativo/unidades', <Corp.Unidades />],
   ['/corporativo/centros-resultado', <Corp.CentrosResultado />], ['/corporativo/moedas', <Corp.Moedas />],
