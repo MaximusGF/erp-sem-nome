@@ -17,6 +17,7 @@ import { Kardex, Saldos } from './pages/estoque'
 import * as Wms from './pages/estoque_wms' // claude-2
 import * as Qua from './pages/qualidade' // claude-2
 import * as Prj from './pages/projetos' // claude-2
+import * as Prd from './pages/producao' // claude-2
 import { Apuracao, Difal, Livros, AliquotasUF } from './pages/fiscal'
 import Titulos from './pages/Titulos'
 import Extrato from './pages/Extrato'
@@ -145,6 +146,15 @@ const MENU: [string, Item[]][] = [
     ['/projetos/medicoes', 'Medição de obra e contrato', 'PRJ_MEDICOES'], ['/projetos/mudancas', 'Mudança de escopo', 'PRJ_MUDANCAS'],
     ['/projetos/riscos', 'Riscos e impedimentos', 'PRJ_RISCOS'], ['/projetos/entregas', 'Entrega e aceite', 'PRJ_ENTREGAS'],
     ['/projetos/encerramento', 'Encerramento do projeto', 'PRJ_ENCERRAMENTO'], ['/projetos/parametros', 'Parâmetros e importação', 'PRJ_PARAMETROS']]],
+  // claude-2 — produção e MRP
+  ['Produção e MRP', [['/producao/painel', 'Painel da produção', 'PRD_PAINEL'], ['/producao/centros', 'Centros de trabalho', 'PRD_CENTROS'],
+    ['/producao/fichas', 'Ficha técnica (BOM)', 'PRD_FICHAS'], ['/producao/roteiros', 'Roteiro de fabricação', 'PRD_ROTEIROS'],
+    ['/producao/mps', 'Plano mestre (MPS)', 'PRD_MPS'], ['/producao/mrp', 'Planejamento de materiais (MRP)', 'PRD_MRP'],
+    ['/producao/ordens', 'Ordem de produção', 'PRD_ORDENS'], ['/producao/requisicoes', 'Requisição de materiais', 'PRD_REQUISICOES'],
+    ['/producao/apontamentos', 'Apontamento de produção', 'PRD_APONTAMENTOS'], ['/producao/paradas', 'Paradas e perdas', 'PRD_PARADAS'],
+    ['/producao/inspecoes', 'Inspeção em processo', 'PRD_INSPECOES'], ['/producao/entradas', 'Produto acabado e entrada', 'PRD_ENTRADAS'],
+    ['/producao/custeio', 'Custeio industrial', 'PRD_CUSTEIO'], ['/producao/retrabalhos', 'Reprocessamento e retrabalho', 'PRD_RETRABALHO'],
+    ['/producao/encerramento', 'Encerramento da OP', 'PRD_ENCERRAMENTO'], ['/producao/parametros', 'Parâmetros da produção', 'PRD_PARAMETROS']]],
   // lane D — logística e serviços
   ['Logística', [['/logistica/painel', 'Painel logístico', 'LOG_INDICADORES'],
     ['/logistica/fretes', 'Contratação de frete', 'LOG_FRETES'], ['/logistica/ordens', 'Ordens de transporte', 'LOG_TRANSPORTES'],
@@ -425,6 +435,13 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/projetos/despesas', <Prj.DespesasProjeto />], ['/projetos/consumos', <Prj.ConsumosProjeto />], ['/projetos/medicoes', <Prj.MedicoesProjeto />],
   ['/projetos/mudancas', <Prj.MudancasEscopo />], ['/projetos/riscos', <Prj.RiscosProjeto />], ['/projetos/entregas', <Prj.EntregasProjeto />],
   ['/projetos/encerramento', <Prj.EncerramentoProjeto />], ['/projetos/parametros', <Prj.ParametrosProjetos />],
+  // claude-2 — produção e MRP
+  ['/producao/painel', <Prd.PainelProducao />], ['/producao/centros', <Prd.CentrosTrabalho />], ['/producao/fichas', <Prd.FichasTecnicas />],
+  ['/producao/roteiros', <Prd.RoteirosFabricacao />], ['/producao/mps', <Prd.PlanoMestre />], ['/producao/mrp', <Prd.PlanejamentoMrp />],
+  ['/producao/ordens', <Prd.OrdensProducao />], ['/producao/requisicoes', <Prd.RequisicoesMateriais />], ['/producao/apontamentos', <Prd.ApontamentosProducao />],
+  ['/producao/paradas', <Prd.ParadasProducao />], ['/producao/inspecoes', <Prd.InspecoesProcesso />], ['/producao/entradas', <Prd.EntradasProducao />],
+  ['/producao/custeio', <Prd.CusteioIndustrial />], ['/producao/retrabalhos', <Prd.RetrabalhosProducao />], ['/producao/encerramento', <Prd.EncerramentoOrdens />],
+  ['/producao/parametros', <Prd.ParametrosProducao />],
   ['/fiscal/nfe', <MonitorNFe />], ['/fiscal/inutilizacoes', <Inutilizacoes />],
   ['/fiscal/livros', <Livros />], ['/fiscal/apuracao', <Apuracao />], ['/fiscal/difal', <Difal />],
   ['/fiscal/regras', <C.RegrasFiscais />], ['/fiscal/aliquotas', <AliquotasUF />],

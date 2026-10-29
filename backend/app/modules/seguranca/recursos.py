@@ -19,6 +19,7 @@ SISTEMAS = {
     "RH": "RH / Folha",
     "QUALIDADE": "Qualidade",  # claude-2
     "PROJETOS": "Projetos e obras",  # claude-2
+    "PRODUCAO": "Produção e MRP",  # claude-2
 }
 
 # recurso: (sistema, descrição, ações)
@@ -184,6 +185,30 @@ RECURSOS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "PRJ_ENCERRAMENTO": ("PROJETOS", "Encerramento do projeto",
                          ("consultar", "incluir", "alterar", "submeter", "aprovar", "reprovar")),
     "PRJ_IMPORTACAO": ("PROJETOS", "Importação de projetos e EAP", ("consultar", "executar")),
+    # claude-2 — produção e MRP
+    "PRD_PAINEL": ("PRODUCAO", "Painel da produção", ("consultar",)),
+    "PRD_PARAMETROS": ("PRODUCAO", "Parâmetros da produção (contas e tolerâncias)", ("consultar", "alterar")),
+    "PRD_CENTROS": ("PRODUCAO", "Centros de trabalho", ("consultar", "incluir", "alterar")),
+    "PRD_FICHAS": ("PRODUCAO", "Ficha técnica (BOM)", CRUD + ("ativar",)),
+    "PRD_ROTEIROS": ("PRODUCAO", "Roteiro de fabricação", CRUD + ("ativar",)),
+    "PRD_CUSTEIO": ("PRODUCAO", "Custeio industrial, custo padrão e custos adicionais",
+                    ("consultar", "incluir", "alterar", "aprovar", "estornar")),
+    "PRD_MRP": ("PRODUCAO", "Planejamento de materiais (MRP) e parâmetros de planejamento",
+                ("consultar", "alterar", "calcular", "converter", "cancelar")),
+    "PRD_MPS": ("PRODUCAO", "Plano mestre de produção (MPS)",
+                ("consultar", "incluir", "alterar", "firmar", "encerrar", "cancelar")),
+    "PRD_ORDENS": ("PRODUCAO", "Ordem de produção",
+                   ("consultar", "incluir", "alterar", "firmar", "liberar", "concluir", "cancelar")),
+    "PRD_REQUISICOES": ("PRODUCAO", "Requisição de materiais da produção",
+                        ("consultar", "incluir", "alterar", "atender", "cancelar", "estornar")),
+    "PRD_APONTAMENTOS": ("PRODUCAO", "Apontamento de produção", ("consultar", "incluir", "alterar", "estornar")),
+    "PRD_PARADAS": ("PRODUCAO", "Paradas e perdas",
+                    ("consultar", "incluir", "alterar", "encerrar", "tratar", "cancelar")),
+    "PRD_INSPECOES": ("PRODUCAO", "Inspeção em processo", ("consultar", "incluir", "alterar", "registrar", "cancelar")),
+    "PRD_ENTRADAS": ("PRODUCAO", "Entrada do produto acabado", ("consultar", "incluir", "estornar")),
+    "PRD_RETRABALHO": ("PRODUCAO", "Reprocessamento e retrabalho",
+                       ("consultar", "incluir", "alterar", "aprovar", "executar", "cancelar")),
+    "PRD_ENCERRAMENTO": ("PRODUCAO", "Encerramento da ordem de produção", ("consultar", "encerrar", "reabrir")),
 
     "FIS_REGRAS": ("FISCAL", "Regras de tributação e alíquotas", CRUD),
     "FIS_LIVROS": ("FISCAL", "Livros fiscais", ("consultar",)),
