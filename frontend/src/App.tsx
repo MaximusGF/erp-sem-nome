@@ -66,6 +66,7 @@ import * as Ctr from './pages/contratos' // claude-1
 // claude-1 — lane B: segurança e identidades e administração técnica
 import * as SegI from './pages/seguranca_identidades'
 import * as Adm from './pages/administracao'
+import * as Crm from './pages/crm' // claude-1 — comercial
 
 // [rota, nome, recurso]
 type Item = [string, string, string]
@@ -100,6 +101,16 @@ const MENU: [string, Item[]][] = [
     ['/comercial/orcamentos', 'Orçamentos Salesforce/Focco', 'CML_FORMALIZACOES'],
     ['/comercial/marcas', 'Marcas e fluxos', 'CML_ESTRUTURA']]],
   ['Vendas', [['/vendas', 'Pedidos e notas de venda', 'MOV_VENDA'], ['/vendas/tabelas', 'Tabelas de preço', 'COM_TABELAS']]],
+  // claude-1 — comercial
+  ['CRM e vendas', [['/crm/leads', 'Leads', 'CRM_LEADS'], ['/crm/oportunidades', 'Oportunidades (kanban)', 'CRM_OPORTUNIDADES'],
+    ['/crm/carteira', 'Carteira de clientes', 'CRM_CARTEIRA'], ['/crm/orcamentos', 'Orçamentos de venda', 'CRM_ORCAMENTOS'],
+    ['/crm/politicas-desconto', 'Política de descontos', 'CRM_DESCONTOS'], ['/crm/simulador', 'Simulador de margem', 'CRM_SIMULADOR'],
+    ['/crm/metas', 'Metas de vendas', 'CRM_METAS'], ['/crm/reservas', 'Reserva e disponibilidade', 'CRM_RESERVAS'],
+    ['/crm/separacao', 'Separação de vendas', 'CRM_SEPARACAO'], ['/crm/faturamento', 'Faturamento agrupado', 'CRM_FATURAMENTO'],
+    ['/crm/expedicao', 'Expedição comercial', 'CRM_EXPEDICAO'], ['/crm/trocas', 'Devoluções e trocas', 'CRM_TROCAS'],
+    ['/crm/contratos', 'Contratos comerciais', 'CRM_CONTRATOS'], ['/crm/garantias', 'Pós-venda e garantia', 'CRM_GARANTIAS'],
+    ['/crm/comissoes', 'Extrato de comissões', 'CRM_COMISSOES'], ['/crm/catalogo-b2b', 'Catálogo B2B', 'CRM_CATALOGO'],
+    ['/crm/revops', 'Revenue operations', 'CRM_REVOPS'], ['/crm/equipes', 'Equipes e canais', 'CRM_EQUIPES']]],
   ['Estoque', [['/estoque/saldos', 'Saldos', 'EST_CONSULTAS'], ['/estoque/kardex', 'Kardex', 'EST_CONSULTAS'],
     ['/estoque/movimentos', 'Ajustes e transferências', 'MOV_ESTOQUE'], ['/estoque/locais', 'Locais de estoque', 'EST_LOCAIS'],
     // claude-2 — estoque e WMS
@@ -325,6 +336,14 @@ function Protegido({ children }: { children: React.ReactNode }) {
 
 const ROTAS: [string, React.ReactNode][] = [
   ['/', <Dashboard />],
+  // claude-1 — comercial
+  ['/crm/leads', <Crm.Leads />], ['/crm/oportunidades', <Crm.Oportunidades />], ['/crm/carteira', <Crm.Carteira />],
+  ['/crm/orcamentos', <Crm.Orcamentos />], ['/crm/politicas-desconto', <Crm.PoliticasDesconto />],
+  ['/crm/simulador', <Crm.SimuladorMargem />], ['/crm/metas', <Crm.Metas />], ['/crm/reservas', <Crm.Reservas />],
+  ['/crm/separacao', <Crm.SeparacaoVendas />], ['/crm/faturamento', <Crm.FaturamentoAgrupado />],
+  ['/crm/expedicao', <Crm.Expedicao />], ['/crm/trocas', <Crm.Trocas />], ['/crm/contratos', <Crm.ContratosComerciais />],
+  ['/crm/garantias', <Crm.GarantiasItem />], ['/crm/comissoes', <Crm.ComissoesExtrato />],
+  ['/crm/catalogo-b2b', <Crm.CatalogoB2B />], ['/crm/revops', <Crm.RevOps />], ['/crm/equipes', <Crm.EquipesCanais />],
   ['/cadastros/fornecedores', <Mst.Fornecedores />], ['/cadastros/credito', <Mst.CreditoClientes />],
   ['/cadastros/contatos', <Mst.ContatosEnderecos />], ['/cadastros/marcas', <Mst.MarcasFamilias />],
   ['/cadastros/unidades', <Mst.Unidades />], ['/cadastros/classificacoes-fiscais', <Mst.ClassificacoesFiscais />],
