@@ -12,7 +12,8 @@ from app.database import SessionLocal
 from app.security import agora
 
 NAO_AUDITAR = {"auditoria", "auditoria_alteracoes", "sessoes", "senha_historico", "sequencias_documento",
-               "kardex", "saldos_estoque", "integracao_execucoes"}
+               "kardex", "saldos_estoque", "integracao_execucoes",
+               "seg_log_imutavel"}  # o livro encadeado já é a trilha; auditá-lo só duplicaria cada evento
 CAMPOS_SENSIVEIS = {"senha_hash", "pfx_criptografado", "senha_criptografada", "chave_hash", "xml_nfe"}
 
 

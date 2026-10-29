@@ -63,6 +63,9 @@ import { AuditoriaCompliance, BasesLegais, Operadores, RelatorioImpacto, Retenca
 import * as Log from './pages/logistica'
 import * as Srv from './pages/servicos'
 import * as Ctr from './pages/contratos' // claude-1
+// claude-1 — lane B: segurança e identidades e administração técnica
+import * as SegI from './pages/seguranca_identidades'
+import * as Adm from './pages/administracao'
 
 // [rota, nome, recurso]
 type Item = [string, string, string]
@@ -245,8 +248,23 @@ const MENU: [string, Item[]][] = [
     ['/atlas/campos', 'Contrato de campos', 'ATLAS'],
     ['/atlas/regras', 'Regras e integrações', 'ATLAS']]],
   ['Segurança', [['/seguranca/usuarios', 'Usuários e acessos', 'SEG_USUARIOS'], ['/seguranca/perfis', 'Perfis', 'SEG_PERFIS'],
-    ['/seguranca/politica', 'Política de senhas', 'SEG_POLITICA'], ['/seguranca/sessoes', 'Usuários conectados', 'SEG_SESSOES'],
-    ['/seguranca/auditoria', 'Auditoria', 'SEG_AUDITORIA']]],
+    ['/seguranca/politica', 'Política de senha e MFA', 'SEG_POLITICA'], ['/seguranca/sessoes', 'Dispositivos e sessões', 'SEG_SESSOES'],
+    ['/seguranca/auditoria', 'Auditoria', 'SEG_AUDITORIA'],
+    // claude-1 — lane B: segurança e identidades
+    ['/seguranca/sod', 'Segregação de funções', 'SEG_SOD'], ['/seguranca/solicitacoes', 'Aprovação de acessos', 'SEG_SOLICITACOES'],
+    ['/seguranca/concessoes', 'Acessos temporários e concessões', 'SEG_CONCESSOES'], ['/seguranca/revisoes', 'Revisão periódica de acesso', 'SEG_REVISOES'],
+    ['/seguranca/desligamentos', 'Recertificação e desligamento', 'SEG_DESLIGAMENTOS'], ['/seguranca/sso', 'Login e SSO', 'SEG_SSO'],
+    ['/seguranca/credenciais', 'Credenciais técnicas', 'SEG_CREDENCIAIS'], ['/seguranca/logs-imutaveis', 'Logs imutáveis', 'SEG_LOGS'],
+    ['/seguranca/incidentes', 'Incidentes de segurança', 'SEG_INCIDENTES'], ['/seguranca/mfa', 'Meu MFA', 'PAINEL']]],
+  // claude-1 — lane B: administração técnica
+  ['Administração técnica', [['/administracao/saude', 'Saúde dos serviços', 'ADM_MONITOR'], ['/administracao/configuracoes', 'Configurações globais', 'ADM_CONFIG'],
+    ['/administracao/parametros-filial', 'Parâmetros por empresa/filial', 'ADM_CONFIG'], ['/administracao/feature-flags', 'Feature flags', 'ADM_FLAGS'],
+    ['/administracao/filas', 'Filas de processamento', 'ADM_OPERACAO'], ['/administracao/tarefas', 'Tarefas agendadas', 'ADM_OPERACAO'],
+    ['/administracao/execucoes', 'Histórico de execução', 'ADM_OPERACAO'], ['/administracao/banco', 'Monitor do banco', 'ADM_MONITOR'],
+    ['/administracao/backups', 'Backup e restauração', 'ADM_BACKUP'], ['/administracao/versoes', 'Versões', 'ADM_VERSOES'],
+    ['/administracao/parametros-integracao', 'Parâmetros de integração', 'ADM_INTEGRACAO'], ['/administracao/storage', 'Storage de documentos', 'ADM_MONITOR'],
+    ['/administracao/logs', 'Gerenciamento de logs', 'ADM_LOGS'], ['/administracao/homologacao', 'Homologação', 'ADM_HOMOLOGACAO'],
+    ['/administracao/incidentes', 'Incidentes, problemas e mudanças', 'ADM_ITSM'], ['/administracao/extensoes', 'Extensões e licenças', 'ADM_EXTENSOES']]],
   ['Corporativo', [['/corporativo/grupos', 'Grupo econômico', 'CORP_GRUPOS'], ['/corporativo/unidades', 'Unidades de negócio', 'CORP_UNIDADES'],
     ['/corporativo/centros-resultado', 'Centros de resultado', 'CORP_UNIDADES'], ['/corporativo/moedas', 'Moedas e câmbio', 'CORP_MOEDAS'],
     ['/corporativo/calendario', 'Calendário corporativo', 'CORP_CALENDARIO'], ['/corporativo/sequencias', 'Central de sequências', 'CORP_SEQUENCIAS'], ['/corporativo/organograma', 'Organograma', 'CORP_ORGANOGRAMA'],
@@ -448,8 +466,20 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/cobranca/convenios', <Cob.ConveniosCobranca />],
   ['/atlas/telas', <At.AtlasTelas />], ['/atlas/campos', <At.AtlasCampos />],
   ['/atlas/regras', <At.AtlasRegras />],
-  ['/seguranca/usuarios', <Seg.Usuarios />], ['/seguranca/perfis', <Seg.Perfis />], ['/seguranca/politica', <Seg.Politica />],
-  ['/seguranca/sessoes', <Seg.Sessoes />], ['/seguranca/auditoria', <Seg.Auditoria />],
+  ['/seguranca/usuarios', <Seg.Usuarios />], ['/seguranca/perfis', <Seg.Perfis />], ['/seguranca/politica', <><Seg.Politica /><SegI.PoliticaAcesso /></>],
+  ['/seguranca/sessoes', <SegI.DispositivosSessoes />], ['/seguranca/auditoria', <Seg.Auditoria />],
+  // claude-1 — lane B: segurança e identidades
+  ['/seguranca/sod', <SegI.SegregacaoFuncoes />], ['/seguranca/solicitacoes', <SegI.AprovacaoAcessos />], ['/seguranca/concessoes', <SegI.AcessosConcessoes />],
+  ['/seguranca/revisoes', <SegI.RevisaoAcessos />], ['/seguranca/desligamentos', <SegI.Desligamentos />], ['/seguranca/sso', <SegI.LoginSso />],
+  ['/seguranca/credenciais', <SegI.CredenciaisTecnicas />], ['/seguranca/logs-imutaveis', <SegI.LogsImutaveis />], ['/seguranca/incidentes', <SegI.IncidentesSeguranca />],
+  ['/seguranca/mfa', <SegI.MfaUsuario />],
+  // claude-1 — lane B: administração técnica
+  ['/administracao/saude', <Adm.SaudeServicos />], ['/administracao/configuracoes', <Adm.ConfiguracoesGlobais />], ['/administracao/parametros-filial', <Adm.ParametrosFilial />],
+  ['/administracao/feature-flags', <Adm.FeatureFlags />], ['/administracao/filas', <Adm.FilasProcessamento />], ['/administracao/tarefas', <Adm.TarefasAgendadas />],
+  ['/administracao/execucoes', <Adm.HistoricoExecucao />], ['/administracao/banco', <Adm.MonitorBanco />], ['/administracao/backups', <Adm.Backups />],
+  ['/administracao/versoes', <Adm.Versoes />], ['/administracao/parametros-integracao', <Adm.ParametrosIntegracao />], ['/administracao/storage', <Adm.StorageDocumentos />],
+  ['/administracao/logs', <Adm.GerenciamentoLogs />], ['/administracao/homologacao', <Adm.Homologacao />], ['/administracao/incidentes', <Adm.Itsm />],
+  ['/administracao/extensoes', <Adm.Extensoes />],
   ['/config/coligadas', <Seg.Coligadas />], ['/config/filiais', <C.Filiais />], ['/config/tipos-movimento', <C.TiposMovimento />],
 ]
 
@@ -459,6 +489,7 @@ export default function App() {
       <Route path="/login" element={<Login />} />
       <Route path="/assinar/:token" element={<DocG.AssinaturaPublica />} />{/* lane B: páginas públicas */}
       <Route path="/verificar-assinatura/:codigo" element={<DocG.VerificacaoAssinatura />} />
+      <Route path="/sso/callback" element={<SegI.SsoCallback />} />{/* claude-1: retorno do SSO */}
       {ROTAS.map(([rota, el]) => <Route key={rota} path={rota} element={<Protegido>{el}</Protegido>} />)}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
