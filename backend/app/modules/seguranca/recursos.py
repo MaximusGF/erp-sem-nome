@@ -267,6 +267,27 @@ RECURSOS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "RH_ATENDIMENTO": ("RH", "Atendimento do portal e comunicados", ("consultar", "incluir", "atender")),
     "RH_INTEGRACAO": ("RH", "Integração da folha com o contas a pagar", ("consultar", "alterar")),
     "RH_AUDITORIA": ("RH", "Auditoria trabalhista", ("consultar",)),
+    # claude-1 — comercial
+    "CRM_EQUIPES": ("COMERCIAL", "Canais de venda e equipes comerciais", CRUD),
+    "CRM_CARTEIRA": ("COMERCIAL", "Carteira de clientes por vendedor", CRUD),
+    "CRM_LEADS": ("COMERCIAL", "Leads e atividades de prospecção", CRUD + ("converter",)),
+    "CRM_OPORTUNIDADES": ("COMERCIAL", "Oportunidades (kanban por estágio)", CRUD + ("converter",)),
+    "CRM_DESCONTOS": ("COMERCIAL", "Política de descontos e alçadas", CRUD),
+    "CRM_ORCAMENTOS": ("COMERCIAL", "Orçamento de vendas (interno, com versões)",
+                       CRUD + ("enviar", "aprovar", "converter", "cancelar")),
+    "CRM_SIMULADOR": ("COMERCIAL", "Simulador de margem", CRUD),
+    "CRM_METAS": ("COMERCIAL", "Metas de vendas", CRUD),
+    "CRM_RESERVAS": ("COMERCIAL", "Reserva comercial com prazo", CRUD + ("cancelar",)),
+    "CRM_SEPARACAO": ("COMERCIAL", "Separação de vendas", CRUD + ("conferir", "faturar", "cancelar")),
+    "CRM_FATURAMENTO": ("COMERCIAL", "Faturamento agrupado de pedidos", ("consultar", "faturar")),
+    "CRM_EXPEDICAO": ("COMERCIAL", "Expedição comercial: carga e romaneio", CRUD + ("expedir", "cancelar")),
+    "CRM_TROCAS": ("COMERCIAL", "Trocas com nova entrega", CRUD + ("aprovar", "executar", "cancelar")),
+    "CRM_CONTRATOS": ("COMERCIAL", "Contratos comerciais: reajuste e renovação",
+                      CRUD + ("reajustar", "renovar", "cancelar")),
+    "CRM_GARANTIAS": ("COMERCIAL", "Pós-venda e garantia por item", CRUD),
+    "CRM_COMISSOES": ("COMERCIAL", "Extrato e pagamento de comissões", ("consultar", "incluir", "pagar", "cancelar")),
+    "CRM_CATALOGO": ("COMERCIAL", "Catálogo B2B e pedidos do catálogo", CRUD + ("publicar",)),
+    "CRM_REVOPS": ("COMERCIAL", "Revenue operations e relatórios comerciais", ("consultar",)),
 }
 
 RECURSO_MOVIMENTO = {"VENDA": "MOV_VENDA", "COMPRA": "MOV_COMPRA", "ESTOQUE": "MOV_ESTOQUE"}

@@ -211,26 +211,46 @@ COBERTURA: dict[str, tuple[str, str, str]] = {
     "ERP-0178": ("implementado", "/controladoria/rateios", "rateio percentual lançado na contabilidade, uma vez por competência"),
     "ERP-0179": ("implementado", "/controladoria/indicadores", "meta mensal com tolerância; fontes DRE, inadimplência ou manual"),
     "ERP-0180": ("implementado", "/comercial/painel", ""),
-    "ERP-0183": ("parcial", "/comercial/dossies",
-                 "carteira por projeto e cliente; falta visão de carteira do vendedor"),
-    "ERP-0184": ("parcial", "/comercial/orcamentos",
-                 "orçamento importado de Salesforce/Focco com versões; falta orçamento próprio"),
-    "ERP-0185": ("parcial", "/comercial/formalizacoes",
-                 "margem por item e total (custo, tributos, comissão, frete); falta simulação avulsa"),
+    # claude-1 — comercial
+    "ERP-0181": ("implementado", "/crm/leads",
+                 "lead com pontuação, atividades, qualificação exige contato realizado, duplicidade por e-mail/documento "
+                 "e conversão em oportunidade"),
+    "ERP-0182": ("implementado", "/crm/oportunidades",
+                 "kanban por estágio com probabilidade e ponderado; ganho gera o pedido de venda real e perda exige motivo"),
+    "ERP-0183": ("implementado", "/crm/carteira",
+                 "carteira por vendedor (um dono por cliente, transferência com motivo), faturamento e margem 12 meses, "
+                 "dias sem compra, pipeline e orçamentos abertos; carteira por projeto em /comercial/dossies"),
+    "ERP-0184": ("implementado", "/crm/orcamentos",
+                 "orçamento próprio com versões, alçada de desconto, aceite, reserva com prazo e conversão em pedido de "
+                 "venda; importados de Salesforce/Focco seguem em /comercial/orcamentos"),
+    "ERP-0185": ("implementado", "/crm/simulador",
+                 "simulação avulsa por cenários: tributos pela regra fiscal ou alíquota, comissão, frete, custo, margem e "
+                 "avaliação na política de descontos"),
     "ERP-0186": ("implementado", "/vendas/tabelas", ""),
     "ERP-0187": ("implementado", "/comercial/formalizacoes", ""),
     "ERP-0188": ("implementado", "/vendas", ""),
-    "ERP-0189": ("parcial", "/comercial/formalizacoes",
-                 "reserva comercial por item; falta reserva física com expiração"),
-    "ERP-0191": ("parcial", "/vendas", "faturamento parcial e NF-e; falta faturamento agrupado"),
-    "ERP-0192": ("parcial", "/comercial/formalizacoes",
-                 "agendamento, execução por etapa e aceite; falta romaneio e carga"),
-    "ERP-0193": ("parcial", "/vendas", "devolução de venda; falta troca com nova entrega"),
+    "ERP-0189": ("implementado", "/crm/reservas",
+                 "reserva comercial com validade de até 30 dias, prorrogação limitada, expiração automática e consumo "
+                 "pela nota; disponível = disponível a prometer do estoque (ou saldo físico) − reservas comerciais. "
+                 "Lacuna: a reserva não bloqueia o saldo dentro do estoque"),
+    "ERP-0190": ("implementado", "/crm/separacao",
+                 "picking do pedido aprovado: apontamento com divergência, conferência por outra pessoa e faturamento do "
+                 "conferido"),
+    "ERP-0191": ("implementado", "/crm/faturamento",
+                 "faturamento parcial e NF-e em /vendas; agrupado: vários pedidos do mesmo cliente e condição numa nota, "
+                 "com o saldo devolvido a todos no cancelamento"),
+    "ERP-0192": ("implementado", "/crm/expedicao",
+                 "carga com notas, volumes, peso × capacidade, conferência de volumes, lacre, romaneio e entrega por nota; "
+                 "agenda e aceite por etapa em /comercial/formalizacoes"),
+    "ERP-0193": ("implementado", "/crm/trocas",
+                 "troca em 30 dias: devolução da nota de origem e nova entrega faturada, com aprovação e diferença de valor"),
     "ERP-0194": ("implementado", "/comercial/formalizacoes", ""),
-    "ERP-0195": ("parcial", "/comercial/formalizacoes",
-                 "contrato, assinatura, aditivo e distrato; falta reajuste e renovação"),
-    "ERP-0196": ("parcial", "/comercial/formalizacoes",
-                 "assistência e ocorrência; falta controle de garantia por item"),
+    "ERP-0195": ("implementado", "/crm/contratos",
+                 "contrato com reajuste por índice (Tesouraria), fixo ou manual justificado na data devida e renovação "
+                 "em nova versão na janela do aviso prévio (manual ou automática)"),
+    "ERP-0196": ("implementado", "/crm/garantias",
+                 "garantia por item da nota pela política do produto/grupo (emissão ou entrega), acionamento com "
+                 "ocorrência; assistência em /servicos/chamados"),
     "ERP-0197": ("implementado", "/folha/painel",
                  "headcount, admissões, desligamentos, férias previstas, afastamentos, horas extras, folha prevista "
                  "e indicadores de 6 meses com turnover"),
