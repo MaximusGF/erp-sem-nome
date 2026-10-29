@@ -266,7 +266,7 @@ COBERTURA_CADERNOS: dict[str, dict[str, list[tuple[str, str, str, str]]]] = {
         (I, "A", "/cadastros/naturezas", ""),
         (I, "A", "/contabil/plano", ""),
         (I, "A", "/cadastros/classificacoes-fiscais", "classificações por NCM com vigência e regras por UF"),
-        (P, "C", "/estoque/locais", "locais de estoque; falta transportadoras e rotas"),
+        (I, "C", "/logistica/rotas", "locais de estoque, transportadoras (RNTRC, modais, seguro) e rotas ligadas à expedição, à transferência entre filiais e ao painel de trânsito"),
         (I, "B", "/folha/cargos", "sindicatos com piso; jornadas em /folha/escalas"),
         (I, "A", "/config/parametros", "central de parâmetros (financeiro, contábil, crédito; fiscal e sistema para consulta) com histórico"),
         # Outros módulos

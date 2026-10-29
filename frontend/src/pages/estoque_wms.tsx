@@ -568,11 +568,13 @@ export function Expedicoes() {
   const [form, setForm] = useState<any>(null)
   const [aba, setAba] = useState('id')
   useEffect(() => { api('/estoque/separacoes?status=SEPARADA').then(setSeparadas).catch(() => undefined) }, [lista])
+  const [rotas, setRotas] = useState<any[]>([])  // claude-1 — fechamento: rotas da logística
+  useEffect(() => { api<any[]>('/logistica/rotas').then(setRotas).catch(() => undefined) }, [])
   const abrir = (id: number) => api(`/estoque/expedicoes/${id}`).then(setSel)
   const acao = (caminho: string, body?: any) => tentar(() => api(`/estoque/expedicoes/${sel.id}/${caminho}`, { body: body ?? {} }), setErro, r => { setSel(r); carregar() })
   const sepForm = separadas.find(s => s.id === Number(form?.separacao_id)) ?? sel?.separacao
   const salvar = () => {
-    const corpo = { separacao_id: n(form.separacao_id), embalagem: form.embalagem || null, transportadora_id: n(form.transportadora_id), peso_liquido: Number(form.peso_liquido || 0),
+    const corpo = { separacao_id: n(form.separacao_id), embalagem: form.embalagem || null, transportadora_id: n(form.transportadora_id), rota_id: n(form.rota_id), peso_liquido: Number(form.peso_liquido || 0),
       volumes: form.volumes.map((v: any) => ({ id_volume: v.id_volume || null, tipo_caixa: v.tipo_caixa, peso: Number(v.peso), altura: Number(v.altura), largura: Number(v.largura), comprimento: Number(v.comprimento),
         itens: [{ produto_id: n(v.produto_id), quantidade: Number(v.quantidade), series: v.series ? String(v.series).split(/\n|,/).filter(Boolean) : null }] })) }
     tentar(() => api(form.id ? `/estoque/expedicoes/${form.id}` : '/estoque/expedicoes', { method: form.id ? 'PUT' : 'POST', body: corpo }), setErro, r => { setForm(null); setSel(r); carregar() })
@@ -616,6 +618,7 @@ export function Expedicoes() {
           <label className="span2">Separação (pedido origem)<Sel itens={form.id ? [sel.separacao] : separadas} value={form.separacao_id} rotulo={s => `${s.numero} · ${s.documento_ref ?? ''}`} onChange={v => setForm({ ...form, separacao_id: v })} /></label>
           <label className="span2">Embalagem<input value={form.embalagem ?? ''} onChange={e => setForm({ ...form, embalagem: e.target.value })} /></label>
           <label className="span2">Transportadora<Sel itens={cad.parceiros} value={form.transportadora_id} rotulo={p => p.nome} onChange={v => setForm({ ...form, transportadora_id: v })} /></label>
+          <label className="span2">Rota<Sel itens={rotas.filter(r => r.ativa && !r.filial_destino_id)} value={form.rota_id ?? ''} rotulo={r => `${r.codigo} · ${r.uf_destino ?? ''} · ${r.prazo_dias} dia(s) · ${r.transportadora}`} onChange={v => setForm({ ...form, rota_id: v })} /></label>
           <label>Peso líquido (kg)<input type="number" step="any" value={form.peso_liquido} onChange={e => setForm({ ...form, peso_liquido: e.target.value })} /></label>
         </div>}
         {aba === 'fis' && <p className="muted">O comprovante de conferência é exigido ao fechar o packing; romaneio e etiqueta são gerados no fechamento. A NF-e de saída é emitida pelo faturamento do pedido.</p>}
@@ -1031,10 +1034,12 @@ export function TransferenciasFiliais() {
   const [sel, setSel] = useState<any>(null)
   const [form, setForm] = useState<any>(null)
   useEffect(() => { api('/filiais').then(setFiliais).catch(() => undefined) }, [])
+  const [rotas, setRotas] = useState<any[]>([])  // claude-1 — fechamento: rotas da logística entre filiais
+  useEffect(() => { api<any[]>('/logistica/rotas').then(setRotas).catch(() => undefined) }, [])
   useEffect(() => { if (form?.filial_destino_id) api('/estoque/locais', {}).then(() => undefined).catch(() => undefined) }, [form?.filial_destino_id])
   const abrir = (id: number) => api(`/estoque/transferencias/${id}`).then(setSel)
   const acao = (caminho: string, body?: any) => tentar(() => api(`/estoque/transferencias/${sel.id}/${caminho}`, { body: body ?? {} }), setErro, r => { setSel(r); carregar() })
-  const salvar = () => tentar(() => api(form.id ? `/estoque/transferencias/${form.id}` : '/estoque/transferencias', { method: form.id ? 'PUT' : 'POST', body: { local_origem_id: n(form.local_origem_id), filial_destino_id: n(form.filial_destino_id), local_destino_id: n(form.local_destino_id), transportadora_id: n(form.transportadora_id), motivo: form.motivo || null,
+  const salvar = () => tentar(() => api(form.id ? `/estoque/transferencias/${form.id}` : '/estoque/transferencias', { method: form.id ? 'PUT' : 'POST', body: { local_origem_id: n(form.local_origem_id), filial_destino_id: n(form.filial_destino_id), local_destino_id: n(form.local_destino_id), transportadora_id: n(form.transportadora_id), rota_id: n(form.rota_id), motivo: form.motivo || null,
     itens: form.itens.map((i: any) => ({ produto_id: n(i.produto_id), quantidade: Number(i.quantidade), lote_id: n(i.lote_id) })) } }), setErro, r => { setForm(null); setSel(r); carregar() })
   return (
     <>
@@ -1065,6 +1070,7 @@ export function TransferenciasFiliais() {
           <label className="span2">Filial de destino<Sel itens={filiais} value={form.filial_destino_id} rotulo={f => `${f.codigo} - ${f.nome_fantasia ?? f.razao_social}`} onChange={v => { setForm({ ...form, filial_destino_id: v, local_destino_id: '' }); api('/estoque/locais').then(() => undefined); setLocaisDestino([]) }} /></label>
           <label className="span2">Local de destino (id)<input type="number" value={form.local_destino_id} onChange={e => setForm({ ...form, local_destino_id: e.target.value })} list="locais-destino" /><datalist id="locais-destino">{locaisDestino.map(l => <option key={l.id} value={l.id}>{l.descricao}</option>)}</datalist></label>
           <label className="span2">Transportadora<Sel itens={cad.parceiros} value={form.transportadora_id} rotulo={p => p.nome} onChange={v => setForm({ ...form, transportadora_id: v })} /></label>
+          <label className="span2">Rota<Sel itens={rotas.filter(r => r.ativa && r.filial_destino_id === Number(form.filial_destino_id))} value={form.rota_id ?? ''} rotulo={r => `${r.codigo} · ${r.prazo_dias} dia(s) · ${r.transportadora}`} onChange={v => setForm({ ...form, rota_id: v })} /></label>
           <label className="span4">Motivo<input value={form.motivo ?? ''} onChange={e => setForm({ ...form, motivo: e.target.value })} /></label>
         </div>
         <Grade cad={cad} linhas={form.itens} setLinhas={l => setForm({ ...form, itens: l })} nova={{ produto_id: '', quantidade: '' }} colunas={[{ campo: 'produto_id', rotulo: 'SKU', tipo: 'produto' }, { campo: 'quantidade', rotulo: 'Quantidade', tipo: 'numero' }]} />

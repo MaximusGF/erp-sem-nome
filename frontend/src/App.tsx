@@ -17,6 +17,7 @@ import TabelasPreco from './pages/TabelasPreco'
 import { Kardex, Saldos } from './pages/estoque'
 import * as Wms from './pages/estoque_wms' // claude-2
 import { Consignacoes } from './pages/estoque_consignacao' // claude-1 — fechamento
+import { TransportadorasRotas } from './pages/logistica_rotas' // claude-1 — fechamento
 import * as Qua from './pages/qualidade' // claude-2
 import * as Man from './pages/manutencao' // claude-2
 import * as Prj from './pages/projetos' // claude-2
@@ -169,6 +170,7 @@ const MENU: [string, Item[]][] = [
     ['/producao/encerramento', 'Encerramento da OP', 'PRD_ENCERRAMENTO'], ['/producao/parametros', 'Parâmetros da produção', 'PRD_PARAMETROS']]],
   // lane D — logística e serviços
   ['Logística', [['/logistica/painel', 'Painel logístico', 'LOG_INDICADORES'],
+    ['/logistica/rotas', 'Transportadoras, rotas e trânsito', 'LOG_ROTAS'],  // claude-1 — fechamento
     ['/logistica/fretes', 'Contratação de frete', 'LOG_FRETES'], ['/logistica/ordens', 'Ordens de transporte', 'LOG_TRANSPORTES'],
     ['/logistica/roteirizacao', 'Roteirização', 'LOG_TRANSPORTES'], ['/logistica/romaneios', 'Romaneio de carga', 'LOG_TRANSPORTES'],
     ['/logistica/rastreamento', 'Rastreamento de cargas', 'LOG_TRANSPORTES'], ['/logistica/consolidacao', 'Consolidação de cargas', 'LOG_TRANSPORTES'],
@@ -442,6 +444,7 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/estoque/reservas', <Wms.Reservas />], ['/estoque/entradas', <Wms.EntradasMateriais />], ['/estoque/requisicoes', <Wms.RequisicoesConsumo />],
   ['/estoque/conferencias', <Wms.ConferenciasFisicas />], ['/estoque/separacao', <Wms.Separacoes />], ['/estoque/expedicao', <Wms.Expedicoes />],
   ['/estoque/consignacoes', <Consignacoes />],  // claude-1 — fechamento
+  ['/logistica/rotas', <TransportadorasRotas />],  // claude-1 — fechamento
   ['/estoque/transferencias-filiais', <Wms.TransferenciasFiliais />], ['/estoque/inventarios', <Wms.Inventarios />],
   ['/estoque/ajustes', <Wms.AjustesInventario />], ['/estoque/lotes', <Wms.Lotes />], ['/estoque/series', <Wms.NumerosSerie />],
   ['/estoque/qualidade', <Wms.QualidadeRecebimento />], ['/estoque/reposicao', <Wms.Reposicao />], ['/estoque/valorizacao', <Wms.Valorizacao />],

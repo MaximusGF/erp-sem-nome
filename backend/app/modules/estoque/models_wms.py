@@ -391,6 +391,9 @@ class Expedicao(Timestamped, Base):
     transportadora_id: Mapped[int | None] = mapped_column(ForeignKey("parceiros.id"))
     etiqueta_transporte: Mapped[str | None] = mapped_column(String(40))
     codigo_rastreio: Mapped[str | None] = mapped_column(String(40))
+    # claude-1 — fechamento: rota da logística e entrega prevista pelo prazo dela
+    rota_id: Mapped[int | None] = mapped_column(ForeignKey("log_rotas.id"))
+    previsao_entrega: Mapped[date | None]
     peso_bruto: Mapped[Decimal] = mapped_column(Numeric(15, 4), default=0)
     peso_liquido: Mapped[Decimal] = mapped_column(Numeric(15, 4), default=0)
     cubagem: Mapped[Decimal] = mapped_column(Numeric(15, 6), default=0)  # m³
@@ -660,6 +663,8 @@ class Transferencia(Timestamped, Base):
     solicitante_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
     autorizador_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
     transportadora_id: Mapped[int | None] = mapped_column(ForeignKey("parceiros.id"))
+    rota_id: Mapped[int | None] = mapped_column(ForeignKey("log_rotas.id"))  # claude-1 — fechamento
+    previsao_chegada: Mapped[date | None]  # claude-1 — fechamento: saída + prazo da rota
     data_envio: Mapped[date | None]
     data_recebimento: Mapped[date | None]
     conferencia_id: Mapped[int | None] = mapped_column(ForeignKey("est_conferencias.id"))

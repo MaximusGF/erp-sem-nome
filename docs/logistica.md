@@ -100,6 +100,34 @@ leitura), CT-e e MDF-e (`fiscal`, leitura do documento próprio ou chave do docu
 - **Painel:** entregas programadas e atrasadas, containers embarcados/em trânsito/no porto, OTIF e custo do mês,
   ocorrências abertas e lista das atrasadas.
 
+## Transportadoras, rotas e trânsito (claude-1 — fechamento)
+
+Arquivos `models_rotas.py`, `rotas.py` e `router_rotas.py`; tela `/logistica/rotas` (`frontend/src/pages/logistica_rotas.tsx`);
+permissão `LOG_ROTAS`; testes em `backend/tests/test_logistica_rotas.py`.
+
+| API (`/api/logistica/...`) | O que faz |
+|---|---|
+| `transportadoras` (GET, POST, PUT `{id}`) | Cadastro logístico da transportadora (o parceiro fornecedor): RNTRC (obrigatório no rodoviário), modais, apólice e validade do seguro, ativa |
+| `rotas` (GET, POST, PUT `{id}`) | Rota da filial de origem para outra filial (transferência) ou para UF/cidade (entregas): transportadora padrão (vazio = frota própria), modal, prazo em dias úteis e distância |
+| `GET transito` | Painel de trânsito (permissão `LOG_TRANSPORTES`): transferências entre filiais e expedições do estoque e ordens de transporte em trânsito, com rota, transportadora, previsão e atraso |
+
+- **Integração com o estoque:** o estoque chama `rotas.rota_valida`, `transportadora_da_rota`,
+  `validar_transportadora` e `previsao`. A logística lê o estoque por `estoque.service.em_transito`.
+- **Expedição do estoque** (`rota_id` no packing):
+  - A rota precisa sair da filial e atender a UF do cliente.
+  - A transportadora vem da rota; outra transportadora é recusada.
+  - No despacho, a transportadora com cadastro precisa estar ativa e com o seguro em dia, e
+    `previsao_entrega` = hoje + prazo da rota em dias úteis.
+- **Transferência entre filiais** (`rota_id` na solicitação):
+  - A rota tem de ligar a filial de origem à de destino, e a transportadora vem dela.
+  - Na expedição, o seguro e o modal da transportadora são conferidos, e `previsao_chegada` = envio + prazo.
+- Transportadora sem cadastro logístico continua aceita como antes (só o parceiro fornecedor). O cadastro passa a
+  valer quando existe.
+
+Tabelas novas: `log_transportadoras`, `log_rotas`. Colunas novas (anuláveis) em tabelas existentes:
+`est_expedicoes.rota_id`, `est_expedicoes.previsao_entrega`, `est_transferencias.rota_id`,
+`est_transferencias.previsao_chegada`.
+
 ## Lacunas
 
 - Distâncias estimadas (linha reta × 1,3); sem API de mapas nem de rastreio das transportadoras (EDI/OCOREN).
@@ -107,3 +135,8 @@ leitura), CT-e e MDF-e (`fiscal`, leitura do documento próprio ou chave do docu
 - A assinatura do POD é selo do servidor (SHA-256/HMAC), não certificado ICP-Brasil do recebedor.
 - O POD não baixa a nota de venda nem gera devolução fiscal do recusado: o saldo volta para nova entrega e a
   devolução segue pelo módulo fiscal/movimentos.
+- **Rotas:**
+  - A rota não gera ordem de transporte nem calcula frete. O frete continua nas tabelas de frete e na
+    contratação.
+  - O trânsito das expedições usa a previsão da rota; sem rota, a previsão fica vazia.
+  - A ordem de transporte da logística ainda não tem campo de rota.

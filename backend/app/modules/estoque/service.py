@@ -12,7 +12,7 @@ dos outros módulos (movimentos, compras, portal, importação) e mantêm as ass
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.common import ZERO, RegraNegocio, q
@@ -198,6 +198,24 @@ def saida(db: Session, *, produto: Produto, local_id: int, data: date, quantidad
     return baixar(db, produto=produto, local_id=local_id, data=data, quantidade=quantidade, historico=historico,
                   permite_negativo=permite_negativo, movimento_id=movimento_id, item_id=item_id,
                   custo_unitario=custo_unitario, estorno=estorno)
+
+
+def em_transito(db: Session, filiais: list[int]) -> list[dict]:
+    """Transferências entre filiais em trânsito e expedições despachadas ainda não entregues (para a logística)."""
+    from app.modules.estoque.models_wms import Expedicao, Transferencia
+    saida = []
+    for t in db.scalars(select(Transferencia).where(Transferencia.status == "EM_TRANSITO", or_(
+            Transferencia.filial_origem_id.in_(filiais), Transferencia.filial_destino_id.in_(filiais)))):
+        saida.append({"origem": "TRANSFERENCIA", "id": t.id, "numero": t.numero, "filial_id": t.filial_origem_id,
+                      "destino": f"filial {t.filial_destino_id}", "rota_id": t.rota_id,
+                      "transportadora_id": t.transportadora_id, "saida": t.data_envio, "previsao": t.previsao_chegada,
+                      "valor": t.valor_transito})
+    for e in db.scalars(select(Expedicao).where(Expedicao.status == "EXPEDIDA", Expedicao.filial_id.in_(filiais))):
+        saida.append({"origem": "EXPEDICAO", "id": e.id, "numero": e.numero, "filial_id": e.filial_id,
+                      "destino": e.romaneio or "", "rota_id": e.rota_id, "transportadora_id": e.transportadora_id,
+                      "saida": e.expedida_em.date() if e.expedida_em else None, "previsao": e.previsao_entrega,
+                      "valor": None})
+    return saida
 
 
 def reavaliar(db: Session, *, produto_id: int, local_id: int, data: date, custo_novo: Decimal,

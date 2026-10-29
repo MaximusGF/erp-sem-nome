@@ -693,9 +693,8 @@ def criar_expedicao(db: Session, filial: Filial, dados, usuario_id: int) -> Expe
         raise RegraNegocio(f"Separação {sep.numero} já tem expedição")
     exp = Expedicao(filial_id=filial.id, numero=proximo_numero(db, filial.id, "EST-EXP"), separacao_id=sep.id,
                     movimento_id=sep.movimento_id, embalagem=dados.embalagem,
-                    transportadora_id=wms.parceiro_valido(db, dados.transportadora_id, filial.coligada_id,
-                                                          "Transportadora"),
                     peso_liquido=dados.peso_liquido, status="EM_PACKING")
+    _rota_da_expedicao(db, exp, sep, filial.coligada_id, getattr(dados, "rota_id", None), dados.transportadora_id)
     db.add(exp)
     db.flush()
     _montar_volumes(db, exp, sep, dados.volumes)
@@ -711,7 +710,8 @@ def alterar_expedicao(db: Session, exp: Expedicao, dados, usuario_id: int) -> Ex
         raise RegraNegocio("A separação da expedição não pode ser trocada")
     coligada_id = wms.coligada_da_filial(db, exp.filial_id)
     exp.embalagem, exp.peso_liquido = dados.embalagem, dados.peso_liquido
-    exp.transportadora_id = wms.parceiro_valido(db, dados.transportadora_id, coligada_id, "Transportadora")
+    _rota_da_expedicao(db, exp, db.get(Separacao, exp.separacao_id), coligada_id, getattr(dados, "rota_id", None),
+                       dados.transportadora_id)
     _montar_volumes(db, exp, db.get(Separacao, exp.separacao_id), dados.volumes)
     return exp
 
@@ -762,12 +762,34 @@ def fechar_expedicao(db: Session, exp: Expedicao, comprovante: str, usuario_id: 
     return exp
 
 
-def despachar(db: Session, exp: Expedicao, transportadora_id: int, codigo_rastreio: str | None,
+def _rota_da_expedicao(db: Session, exp: Expedicao, sep: Separacao, coligada_id: int, rota_id: int | None,
+                       transportadora_id: int | None) -> None:
+    """Rota da logística (claude-1 — fechamento): sai da filial, atende a UF do cliente e define a transportadora."""
+    from app.modules.logistica import rotas
+    rota = None
+    if rota_id:
+        from app.modules.cadastros.models import Parceiro
+        cliente = db.get(Parceiro, sep.parceiro_id) if sep.parceiro_id else None
+        rota = rotas.rota_valida(db, coligada_id, rota_id, exp.filial_id, uf_destino=cliente.uf if cliente else None)
+    exp.rota_id = rota.id if rota else None
+    transportadora_id = rotas.transportadora_da_rota(db, rota, transportadora_id)
+    exp.transportadora_id = wms.parceiro_valido(db, transportadora_id, coligada_id, "Transportadora")
+
+
+def despachar(db: Session, exp: Expedicao, transportadora_id: int | None, codigo_rastreio: str | None,
               usuario_id: int) -> Expedicao:
+    from app.modules.logistica import rotas
+    from app.modules.logistica.models_rotas import Rota
     if exp.status != "FECHADA":
         raise RegraNegocio("Feche o packing antes de expedir")
     coligada_id = wms.coligada_da_filial(db, exp.filial_id)
+    rota = db.get(Rota, exp.rota_id) if exp.rota_id else None
+    transportadora_id = rotas.transportadora_da_rota(db, rota, transportadora_id or exp.transportadora_id)
+    if not transportadora_id:
+        raise RegraNegocio("Informe a transportadora da expedição")
+    rotas.validar_transportadora(db, coligada_id, transportadora_id)
     exp.transportadora_id = wms.parceiro_valido(db, transportadora_id, coligada_id, "Transportadora")
+    exp.previsao_entrega = rotas.previsao(db, rota, date.today()) if rota else exp.previsao_entrega
     exp.codigo_rastreio, exp.status, exp.expedida_em = codigo_rastreio, "EXPEDIDA", datetime.now()
     sep = db.get(Separacao, exp.separacao_id)
     for v in exp.volumes:
@@ -840,7 +862,12 @@ def salvar_transferencia(db: Session, coligada_id: int, filiais: list[int], dado
         db.add(t)
     t.filial_origem_id, t.local_origem_id = origem.filial_id, origem.id
     t.filial_destino_id, t.local_destino_id = destino_filial.id, destino.id
-    t.transportadora_id = wms.parceiro_valido(db, dados.transportadora_id, coligada_id, "Transportadora")
+    from app.modules.logistica import rotas  # claude-1 — fechamento: rota entre as filiais
+    rota = rotas.rota_valida(db, coligada_id, dados.rota_id, origem.filial_id, filial_destino_id=destino_filial.id) \
+        if getattr(dados, "rota_id", None) else None
+    t.rota_id = rota.id if rota else None
+    t.transportadora_id = wms.parceiro_valido(db, rotas.transportadora_da_rota(db, rota, dados.transportadora_id),
+                                              coligada_id, "Transportadora")
     t.motivo = dados.motivo
     t.itens.clear()
     db.flush()
@@ -890,6 +917,12 @@ def expedir_transferencia(db: Session, t: Transferencia, usuario_id: int) -> Tra
         it.custo_unitario = k.custo_unitario
         total += k.valor
     t.valor_transito, t.status, t.data_envio = q(total), "EM_TRANSITO", date.today()
+    if t.rota_id:  # claude-1 — fechamento: chegada prevista pelo prazo da rota
+        from app.modules.logistica import rotas
+        from app.modules.logistica.models_rotas import Rota
+        rota = db.get(Rota, t.rota_id)
+        rotas.validar_transportadora(db, t.coligada_id, t.transportadora_id, modal=rota.modal)
+        t.previsao_chegada = rotas.previsao(db, rota, t.data_envio)
     wms.contabilizar(db, filial_id=t.filial_origem_id, data=date.today(),
                      historico=f"Transferência {t.numero}: estoque em trânsito", debito=param.conta_transito_id,
                      credito=param.conta_estoque_id, valor=total, origem="EST_TRANSFERENCIA", origem_id=t.id)

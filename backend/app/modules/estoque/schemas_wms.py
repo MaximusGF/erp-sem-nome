@@ -224,6 +224,7 @@ class ExpedicaoIn(BaseModel):
     separacao_id: int
     embalagem: str | None = Field(default=None, max_length=60)
     transportadora_id: int | None = None
+    rota_id: int | None = None  # rota da logística: transportadora padrão e prazo de entrega
     peso_liquido: Decimal = Field(default=Decimal(0), ge=0)
     volumes: list[VolumeIn] = Field(default_factory=list)
 
@@ -233,7 +234,7 @@ class FecharExpedicaoIn(BaseModel):
 
 
 class DespacharIn(BaseModel):
-    transportadora_id: int
+    transportadora_id: int | None = None  # vazio = a da rota da expedição
     codigo_rastreio: str | None = Field(default=None, max_length=40)
 
 
@@ -360,5 +361,6 @@ class TransferenciaIn(BaseModel):
     filial_destino_id: int
     local_destino_id: int
     transportadora_id: int | None = None
+    rota_id: int | None = None  # rota da logística entre as duas filiais
     motivo: str | None = Field(default=None, max_length=255)
     itens: list[TransferenciaItemIn] = Field(min_length=1)
