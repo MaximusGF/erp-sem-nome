@@ -245,19 +245,19 @@ COBERTURA_CADERNOS: dict[str, dict[str, list[tuple[str, str, str, str]]]] = {
         (I, "C", "/estoque/lotes", "rastreio do lote da origem ao destino"),
         # Patrimônio
         (I, "C", "/patrimonio/bens", ""),
-        (P, "C", "/patrimonio/bens", "cadastro; falta aquisição pela nota"),
-        (P, "C", "/patrimonio/bens", "cadastro; falta incorporação por obra"),
+        (I, "C", "/patrimonio/aquisicoes", "aquisição pela nota de entrada com custos do item e baixa do estoque"),  # claude-2
+        (I, "C", "/patrimonio/aquisicoes", "incorporação por obra: custos em obras em andamento até a conclusão"),  # claude-2
         (I, "C", "/patrimonio/depreciacao", ""),
-        (N, "C", "", "amortização e exaustão"),
-        (N, "C", "", "transferências"),
-        (N, "C", "", "benfeitorias"),
-        (N, "C", "", "reavaliações e ajustes"),
-        (N, "C", "", "inventário patrimonial"),
+        (I, "C", "/patrimonio/planos", "amortização e exaustão (linear ou por unidades extraídas)"),  # claude-2
+        (I, "C", "/patrimonio/transferencias", "transferências com aceite da origem e do destino"),  # claude-2
+        (I, "C", "/patrimonio/ajustes", "benfeitorias aprovadas pela controladoria"),  # claude-2
+        (I, "C", "/patrimonio/ajustes", "reavaliação, redução ao valor recuperável e revisões"),  # claude-2
+        (I, "C", "/patrimonio/inventarios", "inventário patrimonial com coleta e divergências"),  # claude-2
         (I, "C", "/patrimonio/bens", ""),
-        (N, "C", "", "manutenção"),
-        (N, "C", "", "seguros"),
+        (I, "C", "/patrimonio/manutencoes", "manutenção preventiva e corretiva do bem"),  # claude-2
+        (I, "C", "/patrimonio/seguros", "seguros com coberturas por bem e prêmio no financeiro"),  # claude-2
         (I, "C", "/patrimonio/depreciacao", "depreciação contabilizada"),
-        (P, "C", "/patrimonio/bens", "consulta de bens; falta relatórios patrimoniais"),
+        (I, "C", "/patrimonio/relatorios", "posição, conciliação contábil, movimentação e mapa de depreciação"),  # claude-2
         # Cadastros mestres
         (I, "A", "/config/coligadas", ""),
         (I, "A", "/cadastros/parceiros", ""),
@@ -444,7 +444,7 @@ COBERTURA_CADERNOS: dict[str, dict[str, list[tuple[str, str, str, str]]]] = {
             (I, "B", "/importacao", "folha histórica de meses encerrados"),
             (I, "B", "/importacao/ponto", "marcações AFD/CSV apuradas no tratamento de ponto"),
             (I, "B", "/importacao", "férias gozadas e rescisões pagas"),
-            (N, "C", "", "patrimônio"),
+            (I, "C", "/patrimonio/parametros", "bens com depreciação acumulada de abertura, simulação e resultado por linha"),  # claude-2
             (I, "D", "/projetos/parametros", "importação de projetos e EAP por CSV com simulação e resultado por linha"),  # claude-2
             (I, "D", "/importacao", "contratos vigentes com o saldo a faturar e encerrados para consulta"),
             (I, "A", "/importacao", "processos de aprovação e níveis de alçada"),

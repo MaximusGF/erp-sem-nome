@@ -24,7 +24,7 @@ import Extrato from './pages/Extrato'
 import FluxoCaixa from './pages/FluxoCaixa'
 import * as Ct from './pages/contabil'
 import * as CtA from './pages/contabil_avancado' // lane A
-import { Bens, Depreciacao } from './pages/patrimonio'
+import * as Pat from './pages/patrimonio' // claude-2
 import * as F from './pages/folha'
 import * as RH from './pages/rh' // lane B — RH
 import Cubos from './pages/Cubos'
@@ -238,8 +238,14 @@ const MENU: [string, Item[]][] = [
     ['/controladoria/propostas', 'Propostas orçamentárias', 'CTL_ORCAMENTO'], ['/controladoria/rentabilidade', 'Rentabilidade por segmento', 'CTL_ORCAMENTO'],
     ['/controladoria/capex', 'CAPEX', 'CTL_CAPEX'], ['/controladoria/rateios', 'Custos e rateios', 'CTL_RATEIOS'],
     ['/controladoria/indicadores', 'Metas e indicadores', 'CTL_INDICADORES']]],
-  ['Patrimônio', [['/patrimonio/bens', 'Bens', 'PAT_BENS'], ['/patrimonio/depreciacao', 'Cálculo de depreciação', 'PAT_DEPRECIACAO'],
-    ['/patrimonio/grupos', 'Grupos patrimoniais', 'PAT_GRUPOS']]],
+  // claude-2 — patrimônio e ativo imobilizado
+  ['Patrimônio', [['/patrimonio/painel', 'Painel patrimonial', 'PAT_PAINEL'], ['/patrimonio/bens', 'Bens', 'PAT_BENS'],
+    ['/patrimonio/aquisicoes', 'Aquisição e incorporação', 'PAT_AQUISICOES'], ['/patrimonio/planos', 'Plano de depreciação', 'PAT_PLANOS'],
+    ['/patrimonio/depreciacao', 'Cálculo de depreciação', 'PAT_DEPRECIACAO'], ['/patrimonio/transferencias', 'Transferências', 'PAT_TRANSFERENCIAS'],
+    ['/patrimonio/inventarios', 'Inventário patrimonial', 'PAT_INVENTARIO'], ['/patrimonio/ajustes', 'Ajustes e reavaliações', 'PAT_AJUSTES'],
+    ['/patrimonio/baixas', 'Baixa e alienação', 'PAT_BAIXAS'], ['/patrimonio/manutencoes', 'Manutenção do patrimônio', 'PAT_MANUTENCAO'],
+    ['/patrimonio/seguros', 'Seguros', 'PAT_SEGUROS'], ['/patrimonio/relatorios', 'Relatórios', 'PAT_RELATORIOS'],
+    ['/patrimonio/grupos', 'Grupos patrimoniais', 'PAT_GRUPOS'], ['/patrimonio/parametros', 'Parâmetros e importação', 'PAT_PARAMETROS']]],
   ['RH / Folha', [['/folha/funcionarios', 'Funcionários', 'RH_FUNCIONARIOS'], ['/folha/lancamentos', 'Lançamentos do mês', 'RH_LANCAMENTOS'],
     ['/folha/calculo', 'Cálculo da folha', 'RH_FOLHA'], ['/folha/ferias', 'Férias', 'RH_FERIAS'], ['/folha/rescisoes', 'Rescisões', 'RH_RESCISOES'],
     ['/folha/cargos', 'Cargos e remuneração', 'RH_REMUNERACAO'], ['/folha/departamentos', 'Departamentos', 'RH_CADASTROS'],
@@ -481,7 +487,14 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/contabil/painel', <CtG.PainelContabil />], ['/contabil/lotes', <CtG.Lotes />], ['/contabil/competencia', <CtG.Competencia />],
   ['/contabil/conciliacao', <CtG.ConciliacaoContabil />], ['/contabil/fechamento', <CtG.FechamentoContabil />],
   ['/contabil/demonstracoes', <CtG.Demonstracoes />], ['/contabil/consolidacao', <CtG.Consolidacao />],
-  ['/patrimonio/bens', <Bens />], ['/patrimonio/depreciacao', <Depreciacao />], ['/patrimonio/grupos', <C.GruposPatrimoniais />],
+  // claude-2 — patrimônio e ativo imobilizado
+  ['/patrimonio/painel', <Pat.PainelPatrimonio />], ['/patrimonio/bens', <Pat.Bens />], ['/patrimonio/aquisicoes', <Pat.AquisicoesPatrimonio />],
+  ['/patrimonio/planos', <Pat.PlanosDepreciacao />], ['/patrimonio/depreciacao', <Pat.Depreciacao />],
+  ['/patrimonio/transferencias', <Pat.TransferenciasPatrimonio />], ['/patrimonio/inventarios', <Pat.InventariosPatrimonio />],
+  ['/patrimonio/ajustes', <Pat.AjustesPatrimonio />], ['/patrimonio/baixas', <Pat.BaixasPatrimonio />],
+  ['/patrimonio/manutencoes', <Pat.ManutencoesPatrimonio />], ['/patrimonio/seguros', <Pat.SegurosPatrimonio />],
+  ['/patrimonio/relatorios', <Pat.RelatoriosPatrimonio />], ['/patrimonio/parametros', <Pat.ParametrosPatrimonio />],
+  ['/patrimonio/grupos', <C.GruposPatrimoniais />],
   ['/folha/funcionarios', <C.Funcionarios />], ['/folha/lancamentos', <F.Lancamentos />], ['/folha/calculo', <F.Calculo />],
   ['/folha/ferias', <F.FeriasPage />], ['/folha/rescisoes', <F.Rescisoes />], ['/folha/cargos', <RH.CargosRemuneracao />],
   ['/folha/departamentos', <C.Departamentos />], ['/folha/eventos', <C.EventosFolha />], ['/folha/feriados', <C.Feriados />],

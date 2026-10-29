@@ -8,7 +8,8 @@ Sobre `bens`, `grupos_patrimoniais` e `depreciacoes` (que continuam como estão)
 - histórico de valor do bem (aquisição, benfeitoria, reavaliação, redução ao valor recuperável);
 - aquisição pela nota, avulsa ou por obra (custos incorporados), plano de depreciação por bem (depreciação,
   amortização ou exaustão, linear, soma dos dígitos ou unidades), transferência com aceite, inventário
-  patrimonial, ajustes e reavaliações aprovados pela controladoria, baixa e alienação, seguros.
+  patrimonial, ajustes e reavaliações aprovados pela controladoria, baixa e alienação, seguros;
+- manutenção do bem (preventiva/corretiva com serviços) e o registro das importações de bens.
 """
 from datetime import date, datetime
 from decimal import Decimal
@@ -20,9 +21,9 @@ from app.database import Base, Timestamped
 
 __all__ = [
     "ParametroPatrimonio", "BemInfo", "SaldoInicialBem", "HistoricoValor", "Aquisicao", "CustoAquisicao",
-    "PlanoDepreciacao", "ApontamentoUso", "TransferenciaBem", "TransferenciaItem", "AceiteTransferencia",
+    "PlanoDepreciacao", "ApontamentoUso", "TransferenciaBem", "ItemTransferenciaBem", "AceiteTransferencia",
     "InventarioPatrimonial", "ItemInventarioPatrimonial", "AjustePatrimonial", "BaixaPatrimonial", "Seguro",
-    "CoberturaSeguro", "EventoPatrimonio",
+    "CoberturaSeguro", "EventoPatrimonio", "ManutencaoBem", "ServicoManutencao", "ImportacaoPatrimonio",
 ]
 
 
@@ -182,13 +183,13 @@ class TransferenciaBem(Timestamped, Base):
     solicitante_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
     motivo_recusa: Mapped[str | None] = mapped_column(String(255))
 
-    itens: Mapped[list["TransferenciaItem"]] = relationship(cascade="all, delete-orphan", lazy="selectin",
-                                                            order_by="TransferenciaItem.id")
+    itens: Mapped[list["ItemTransferenciaBem"]] = relationship(cascade="all, delete-orphan", lazy="selectin",
+                                                            order_by="ItemTransferenciaBem.id")
     aceites: Mapped[list["AceiteTransferencia"]] = relationship(cascade="all, delete-orphan", lazy="selectin",
                                                                 order_by="AceiteTransferencia.id")
 
 
-class TransferenciaItem(Base):
+class ItemTransferenciaBem(Base):
     __tablename__ = "pat_transferencia_itens"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -359,5 +360,66 @@ class EventoPatrimonio(Base):
     acao: Mapped[str] = mapped_column(String(40))
     descricao: Mapped[str] = mapped_column(String(500))
     filial_id: Mapped[int | None] = mapped_column(ForeignKey("filiais.id"))
+    usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    data_hora: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+
+
+class ManutencaoBem(Timestamped, Base):
+    """Manutenção do patrimônio (ERP-0229): programação, execução e resultado por bem."""
+    __tablename__ = "pat_manutencoes"
+
+    filial_id: Mapped[int] = mapped_column(ForeignKey("filiais.id"), index=True)
+    numero: Mapped[int]
+    bem_id: Mapped[int] = mapped_column(ForeignKey("bens.id"), index=True)
+    tipo: Mapped[str] = mapped_column(String(10))  # PREVENTIVA | CORRETIVA
+    periodicidade: Mapped[str] = mapped_column(String(10), default="NENHUMA")
+    # NENHUMA | MENSAL | BIMESTRAL | TRIMESTRAL | SEMESTRAL | ANUAL
+    equipe: Mapped[str] = mapped_column(String(120))
+    data_programada: Mapped[date]
+    pecas_previstas: Mapped[str | None] = mapped_column(Text)
+    custo_estimado: Mapped[Decimal] = mapped_column(Numeric(15, 2), default=0)
+    custo_real: Mapped[Decimal | None] = mapped_column(Numeric(15, 2))
+    valor_capitalizar: Mapped[Decimal] = mapped_column(Numeric(15, 2), default=0)  # melhoria → benfeitoria
+    resultado: Mapped[str | None] = mapped_column(Text)
+    proxima_execucao: Mapped[date | None]
+    status: Mapped[str] = mapped_column(String(12), default="PROGRAMADA", index=True)
+    # PROGRAMADA | EM_EXECUCAO | CONCLUIDA | CANCELADA
+    situacao_anterior: Mapped[str | None] = mapped_column(String(14))  # situação de uso antes da execução
+    iniciada_em: Mapped[datetime | None] = mapped_column(DateTime)
+    concluida_em: Mapped[date | None]
+    anterior_id: Mapped[int | None] = mapped_column(ForeignKey("pat_manutencoes.id"))  # preventiva que gerou esta
+    ajuste_id: Mapped[int | None] = mapped_column(ForeignKey("pat_ajustes.id"))
+    usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    motivo: Mapped[str | None] = mapped_column(String(255))
+
+    servicos: Mapped[list["ServicoManutencao"]] = relationship(cascade="all, delete-orphan", lazy="selectin",
+                                                               order_by="ServicoManutencao.id")
+
+
+class ServicoManutencao(Base):
+    __tablename__ = "pat_manutencao_servicos"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    manutencao_id: Mapped[int] = mapped_column(ForeignKey("pat_manutencoes.id", ondelete="CASCADE"), index=True)
+    tarefa: Mapped[str] = mapped_column(String(200))
+    responsavel: Mapped[str] = mapped_column(String(80))
+    prazo: Mapped[date | None]
+    status: Mapped[str] = mapped_column(String(10), default="PENDENTE")  # PENDENTE | CONCLUIDO | CANCELADO
+    observacao: Mapped[str | None] = mapped_column(String(255))
+
+
+class ImportacaoPatrimonio(Base):
+    """Registro de cada carga de bens (simulação ou execução) com o resultado por linha."""
+    __tablename__ = "pat_importacoes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    coligada_id: Mapped[int] = mapped_column(ForeignKey("coligadas.id"), index=True)
+    filial_id: Mapped[int] = mapped_column(ForeignKey("filiais.id"))
+    arquivo: Mapped[str] = mapped_column(String(120))
+    simulacao: Mapped[bool] = mapped_column(default=True)
+    linhas: Mapped[int] = mapped_column(default=0)
+    criadas: Mapped[int] = mapped_column(default=0)
+    rejeitadas: Mapped[int] = mapped_column(default=0)
+    resultado: Mapped[str] = mapped_column(Text, default="[]")
     usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
     data_hora: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)

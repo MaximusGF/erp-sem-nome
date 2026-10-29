@@ -1,12 +1,14 @@
 """Rotas da gestão patrimonial (Atlas ERP-0220 a ERP-0231): painel, parâmetros, ficha do bem, aquisição e
 incorporação (nota, avulsa, obra), plano de depreciação/amortização/exaustão, transferência com aceite,
-inventário patrimonial, ajustes e reavaliações (benfeitorias), baixa e alienação, seguros e relatórios."""
+inventário patrimonial, ajustes e reavaliações (benfeitorias), baixa e alienação, manutenção do bem, seguros,
+relatórios e importação de bens."""
 import csv
 import io
+import json
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -14,24 +16,27 @@ from app.database import get_db
 from app.modules.cadastros.models import Parceiro
 from app.modules.contabil.models import CentroCusto, PlanoConta
 from app.modules.core.models import Filial, Usuario
-from app.modules.patrimonio import gestao
+from app.modules.patrimonio import gestao, importacao
 from app.modules.patrimonio import service as dep
 from app.modules.patrimonio.models import Bem, Depreciacao, GrupoPatrimonial
 from app.modules.patrimonio.models_gestao import (
     AjustePatrimonial, ApontamentoUso, Aquisicao, BaixaPatrimonial, EventoPatrimonio, HistoricoValor,
-    InventarioPatrimonial, PlanoDepreciacao, Seguro, TransferenciaBem, TransferenciaItem,
+    ImportacaoPatrimonio, InventarioPatrimonial, ManutencaoBem, PlanoDepreciacao, Seguro, TransferenciaBem,
+    ItemTransferenciaBem,
 )
 from app.modules.patrimonio.schemas_gestao import (
-    AjusteIn, ApontamentoIn, AquisicaoIn, BaixaIn, BemInfoIn, ColetasIn, ConcluirInventarioIn, CustoIn, InventarioIn,
-    MotivoIn, ParametrosIn, PlanoIn, RenovarSeguroIn, SeguroIn, TransferenciaIn,
+    AjusteIn, ApontamentoIn, AquisicaoIn, BaixaIn, BemInfoIn, ColetasIn, ConcluirInventarioIn, ConcluirManutencaoIn,
+    CustoIn, ExecucaoIn, ImportacaoIn, InventarioIn, ManutencaoIn, MotivoIn, ParametrosIn, PlanoIn, RenovarSeguroIn,
+    SeguroIn, TransferenciaIn,
 )
 from app.modules.seguranca.service import Contexto, perm
 
 router = APIRouter(prefix="/patrimonio", tags=["Patrimônio — gestão"])
 
-(PAINEL, PARAM, BENS, AQU, PLA, TRF, INV, AJU, BXA, SEG, REL) = (
+(PAINEL, PARAM, BENS, AQU, PLA, TRF, INV, AJU, BXA, MAN, SEG, REL, IMP) = (
     "PAT_PAINEL", "PAT_PARAMETROS", "PAT_BENS", "PAT_AQUISICOES", "PAT_PLANOS", "PAT_TRANSFERENCIAS",
-    "PAT_INVENTARIO", "PAT_AJUSTES", "PAT_BAIXAS", "PAT_SEGUROS", "PAT_RELATORIOS")
+    "PAT_INVENTARIO", "PAT_AJUSTES", "PAT_BAIXAS", "PAT_MANUTENCAO", "PAT_SEGUROS", "PAT_RELATORIOS",
+    "PAT_IMPORTACAO")
 
 
 # ==== apoio ============================================================================
@@ -157,17 +162,16 @@ def ficha_bem(id: int, ctx: Contexto = Depends(perm(BENS, "consultar")), db: Ses
     historico = [_col(h, conta=n.conta(h.conta_id)) for h in db.scalars(
         select(HistoricoValor).where(HistoricoValor.bem_id == bem.id).order_by(HistoricoValor.data, HistoricoValor.id))]
     transf = [{"numero": t.numero, "data_efetiva": t.data_efetiva, "status": t.status, "destino": gestao._descricao_destino(db, t)}
-              for t in db.scalars(select(TransferenciaBem).join(TransferenciaItem).where(TransferenciaItem.bem_id == bem.id))]
+              for t in db.scalars(select(TransferenciaBem).join(ItemTransferenciaBem).where(ItemTransferenciaBem.bem_id == bem.id))]
     from app.modules.patrimonio.models_gestao import CoberturaSeguro
     seguros = [{"apolice": s.apolice, "seguradora": s.seguradora, "situacao": gestao.situacao_seguro(s),
                 "fim_vigencia": s.fim_vigencia, "valor_segurado": c.valor_segurado, "risco": c.risco}
                for c, s in db.execute(select(CoberturaSeguro, Seguro).join(Seguro).where(CoberturaSeguro.bem_id == bem.id))]
-    from app.modules.patrimonio import integracoes
     return {**_col(bem), "grupo": n.grupo(bem.grupo_id), "fornecedor": n.parceiro(bem.fornecedor_id),
             "centro_custo": n.cc(bem.centro_custo_id), **gestao.resumo_bem(db, bem),
             "info": _col(gestao.bem_info(db, bem)), "plano": _col(plano) if plano else None,
             "historico_valor": historico, "transferencias": transf, "seguros": seguros,
-            "parcelas": dep.projetar(db, bem, 24), "manutencoes": integracoes.manutencoes_do_bem(db, bem.id)}
+            "parcelas": dep.projetar(db, bem, 24), "manutencoes": gestao.manutencoes_do_bem(db, bem.id)}
 
 
 @router.put("/bens/{id}/info")
@@ -643,6 +647,88 @@ def estornar_baixa(id: int, dados: MotivoIn, ctx: Contexto = Depends(perm(BXA, "
     return _baixa_out(db, b)
 
 
+# ==== manutenção do patrimônio (ERP-0229) ============================================
+
+def _manutencao_out(db: Session, m: ManutencaoBem, completo: bool = True) -> dict:
+    n = _Nomes(db)
+    d = _col(m, "servicos", bem=n.bem(m.bem_id), usuario=n.usuario(m.usuario_id),
+             atrasada=m.status == "PROGRAMADA" and m.data_programada < date.today())
+    if m.ajuste_id:
+        a = db.get(AjustePatrimonial, m.ajuste_id)
+        d["ajuste"] = {"id": a.id, "numero": a.numero, "status": a.status}
+    if completo:
+        d["eventos"] = _eventos(db, "MANUTENCAO", m.id)
+    return d
+
+
+@router.get("/manutencoes")
+def listar_manutencoes(status: str | None = None, bem_id: int | None = None, tipo: str | None = None,
+                       ctx: Contexto = Depends(perm(MAN, "consultar")), db: Session = Depends(get_db)):
+    st = select(ManutencaoBem).where(ManutencaoBem.filial_id.in_(ctx.filiais_ids)).order_by(
+        ManutencaoBem.data_programada.desc(), ManutencaoBem.id.desc())
+    if status:
+        st = st.where(ManutencaoBem.status == status.upper())
+    if bem_id:
+        st = st.where(ManutencaoBem.bem_id == bem_id)
+    if tipo:
+        st = st.where(ManutencaoBem.tipo == tipo.upper())
+    return [_manutencao_out(db, m, False) for m in db.scalars(st.limit(500))]
+
+
+@router.get("/manutencoes/{id}")
+def obter_manutencao(id: int, ctx: Contexto = Depends(perm(MAN, "consultar")), db: Session = Depends(get_db)):
+    return _manutencao_out(db, _da_filial(db, ManutencaoBem, id, ctx, "Manutenção"))
+
+
+@router.post("/manutencoes", status_code=201)
+def incluir_manutencao(dados: ManutencaoIn, ctx: Contexto = Depends(perm(MAN, "incluir")),
+                       db: Session = Depends(get_db)):
+    m = gestao.salvar_manutencao(db, ctx.filiais_ids, dados, _uid(ctx))
+    db.commit()
+    return _manutencao_out(db, m)
+
+
+@router.put("/manutencoes/{id}")
+def alterar_manutencao(id: int, dados: ManutencaoIn, ctx: Contexto = Depends(perm(MAN, "alterar")),
+                       db: Session = Depends(get_db)):
+    m = gestao.salvar_manutencao(db, ctx.filiais_ids, dados, _uid(ctx),
+                                 _da_filial(db, ManutencaoBem, id, ctx, "Manutenção"))
+    db.commit()
+    return _manutencao_out(db, m)
+
+
+@router.post("/manutencoes/{id}/iniciar")
+def iniciar_manutencao(id: int, ctx: Contexto = Depends(perm(MAN, "executar")), db: Session = Depends(get_db)):
+    m = gestao.iniciar_manutencao(db, _da_filial(db, ManutencaoBem, id, ctx, "Manutenção"), _uid(ctx))
+    db.commit()
+    return _manutencao_out(db, m)
+
+
+@router.post("/manutencoes/{id}/servicos")
+def executar_servicos(id: int, dados: ExecucaoIn, ctx: Contexto = Depends(perm(MAN, "executar")),
+                      db: Session = Depends(get_db)):
+    m = gestao.registrar_servicos(db, _da_filial(db, ManutencaoBem, id, ctx, "Manutenção"), dados, _uid(ctx))
+    db.commit()
+    return _manutencao_out(db, m)
+
+
+@router.post("/manutencoes/{id}/concluir")
+def concluir_manutencao(id: int, dados: ConcluirManutencaoIn, ctx: Contexto = Depends(perm(MAN, "executar")),
+                        db: Session = Depends(get_db)):
+    m = gestao.concluir_manutencao(db, _da_filial(db, ManutencaoBem, id, ctx, "Manutenção"), dados, _uid(ctx))
+    db.commit()
+    return _manutencao_out(db, m)
+
+
+@router.post("/manutencoes/{id}/cancelar")
+def cancelar_manutencao(id: int, dados: MotivoIn, ctx: Contexto = Depends(perm(MAN, "cancelar")),
+                        db: Session = Depends(get_db)):
+    m = gestao.cancelar_manutencao(db, _da_filial(db, ManutencaoBem, id, ctx, "Manutenção"), dados.motivo,
+                                   _uid(ctx))
+    db.commit()
+    return _manutencao_out(db, m)
+
+
 # ==== seguros (ERP-0230) =============================================================
 
 def _seguro_out(db: Session, s: Seguro, completo: bool = True) -> dict:
@@ -759,3 +845,27 @@ def relatorio_depreciacao(ano: int, ctx: Contexto = Depends(perm(REL, "consultar
         ln["meses"][d.mes - 1] += float(d.valor)
         ln["total"] += float(d.valor)
     return sorted(linhas.values(), key=lambda x: x["bem"] or "")
+
+
+# ==== importação de bens (caderno de importações: "patrimônio") ======================
+
+@router.get("/importacoes")
+def listar_importacoes(ctx: Contexto = Depends(perm(IMP, "consultar")), db: Session = Depends(get_db)):
+    n = _Nomes(db)
+    return [_col(i, resultado=json.loads(i.resultado), usuario=n.usuario(i.usuario_id)) for i in db.scalars(
+        select(ImportacaoPatrimonio).where(ImportacaoPatrimonio.coligada_id == ctx.coligada.id,
+                                           ImportacaoPatrimonio.filial_id.in_(ctx.filiais_ids))
+        .order_by(ImportacaoPatrimonio.id.desc()).limit(50))]
+
+
+@router.get("/importacoes/modelo")
+def modelo_importacao(ctx: Contexto = Depends(perm(IMP, "consultar"))):
+    return Response(importacao.modelo(), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": 'attachment; filename="modelo_bens.csv"'})
+
+
+@router.post("/importacoes", status_code=201)
+def importar(dados: ImportacaoIn, ctx: Contexto = Depends(perm(IMP, "executar")), db: Session = Depends(get_db)):
+    log = importacao.importar(db, ctx, dados, _uid(ctx))
+    db.commit()
+    return _col(log, resultado=json.loads(log.resultado))

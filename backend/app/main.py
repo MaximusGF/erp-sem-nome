@@ -69,6 +69,7 @@ from app.modules.bi.router import router as bi_router  # claude-1 — BI
 from app.modules.qualidade.router import router as qualidade_router  # claude-2 — qualidade
 from app.modules.projetos.router import router as projetos_router  # claude-2 — projetos e obras
 from app.modules.producao.router import router as producao_router  # claude-2 — produção e MRP
+from app.modules.patrimonio.router_gestao import router as patrimonio_gestao_router  # claude-2 — patrimônio
 
 instalar_log_alteracoes()
 
@@ -156,6 +157,7 @@ api.include_router(estoque_wms_router)  # claude-2 — estoque e WMS
 api.include_router(qualidade_router)  # claude-2 — qualidade
 api.include_router(projetos_router)  # claude-2 — projetos e obras
 api.include_router(producao_router)  # claude-2 — produção e MRP
+api.include_router(patrimonio_gestao_router)  # claude-2 — patrimônio
 
 
 @api.get("/health", tags=["Core"])

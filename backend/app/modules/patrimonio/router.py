@@ -13,6 +13,7 @@ from app.modules.core.models import Filial
 from app.modules.seguranca.service import get_filial, perm_rotas
 from app.modules.patrimonio import service
 from app.modules.patrimonio.models import Bem, CalculoDepreciacao, Depreciacao, GrupoPatrimonial
+from app.modules.patrimonio.models_gestao import HistoricoValor
 
 router = APIRouter(prefix="/patrimonio", tags=["Patrimônio"], dependencies=[Depends(perm_rotas({
     "/patrimonio/grupos": "PAT_GRUPOS", "/patrimonio/bens": "PAT_BENS", "/patrimonio/calculos": "PAT_DEPRECIACAO",
@@ -94,7 +95,7 @@ router.include_router(crud_router(model=GrupoPatrimonial, schema_in=GrupoIn, sch
 def _bem_out(db: Session, bem: Bem) -> BemOut:
     out = BemOut.model_validate(bem)
     out.depreciacao_acumulada = service.depreciacao_acumulada(db, bem.id)
-    out.valor_contabil = bem.valor_aquisicao - out.depreciacao_acumulada
+    out.valor_contabil = service.valor_contabil(db, bem)  # inclui benfeitorias, reavaliações e perdas
     return out
 
 
@@ -124,6 +125,13 @@ def criar_bem(dados: BemIn, filial: Filial = Depends(get_filial), db: Session = 
 @router.put("/bens/{id}", response_model=BemOut)
 def atualizar_bem(id: int, dados: BemIn, filial: Filial = Depends(get_filial), db: Session = Depends(get_db)):
     bem = _obter(db, id, filial)
+    if bem.status != "ATIVO":
+        raise RegraNegocio("Bem baixado não pode ser alterado")
+    incorporado = db.scalar(select(HistoricoValor.origem_id).where(
+        HistoricoValor.bem_id == bem.id, HistoricoValor.tipo == "AQUISICAO", HistoricoValor.origem == "PAT_AQUISICAO"))
+    if incorporado and (dados.valor_aquisicao != bem.valor_aquisicao or dados.data_aquisicao != bem.data_aquisicao):
+        raise RegraNegocio("Bem incorporado pela aquisição patrimonial: custo e data mudam por estorno da aquisição "
+                           "ou por ajuste")
     if service.depreciacao_acumulada(db, bem.id) > 0:
         for campo in ("valor_aquisicao", "valor_residual", "taxa_anual", "grupo_id", "data_inicio_depreciacao"):
             if getattr(dados, campo) != getattr(bem, campo):

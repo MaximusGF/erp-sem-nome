@@ -22,8 +22,8 @@ from app.modules.patrimonio import service as dep
 from app.modules.patrimonio.models import Bem, Depreciacao, GrupoPatrimonial
 from app.modules.patrimonio.models_gestao import (
     AceiteTransferencia, AjustePatrimonial, ApontamentoUso, Aquisicao, BaixaPatrimonial, BemInfo, CoberturaSeguro,
-    CustoAquisicao, EventoPatrimonio, HistoricoValor, InventarioPatrimonial, ItemInventarioPatrimonial,
-    ParametroPatrimonio, PlanoDepreciacao, Seguro, TransferenciaBem, TransferenciaItem,
+    CustoAquisicao, EventoPatrimonio, HistoricoValor, InventarioPatrimonial, ItemInventarioPatrimonial, ManutencaoBem,
+    ParametroPatrimonio, PlanoDepreciacao, Seguro, ServicoManutencao, TransferenciaBem, ItemTransferenciaBem,
 )
 
 ORIG_AQUISICAO, ORIG_OBRA, ORIG_AJUSTE, ORIG_ALIENACAO, ORIG_SEGURO = (
@@ -151,16 +151,20 @@ def plaquetas(aq: Aquisicao) -> list[str]:
 
 
 def custos_da_nota(item) -> list[dict]:
-    """Custos incorporados sugeridos a partir do item da nota de entrada (tributo recuperável fica de fora)."""
-    linhas = [("MERCADORIA", item.valor_bruto - item.valor_desconto, True, "valor do item menos desconto"),
+    """Custos incorporados sugeridos a partir do item da nota de entrada.
+
+    O ICMS vem por dentro do valor do item: o que foi creditado (e o PIS/COFINS creditados) sai da mercadoria e
+    aparece como tributo recuperável, fora do custo; o ICMS sem crédito fica na mercadoria. IPI e ICMS-ST, por fora,
+    entram como tributo não recuperável."""
+    pis_cofins = item.valor_pis + item.valor_cofins if item.credito_pis_cofins else ZERO
+    linhas = [("MERCADORIA", item.valor_bruto - item.valor_desconto - item.credito_icms - pis_cofins, True,
+               "valor do item menos desconto e tributos creditados"),
               ("FRETE", item.valor_frete, True, "frete capitalizável"),
               ("SEGURO", item.valor_seguro, True, None), ("OUTROS", item.valor_outras, True, "outras despesas"),
               ("IMPOSTO_NAO_RECUPERAVEL", item.valor_ipi, True, "IPI"),
               ("IMPOSTO_NAO_RECUPERAVEL", item.valor_icms_st, True, "ICMS-ST"),
-              ("IMPOSTO_NAO_RECUPERAVEL", max(ZERO, item.valor_icms - item.credito_icms), True, "ICMS sem crédito"),
-              ("IMPOSTO_RECUPERAVEL", item.credito_icms, False, "ICMS creditado")]
-    if item.credito_pis_cofins:
-        linhas.append(("IMPOSTO_RECUPERAVEL", item.valor_pis + item.valor_cofins, False, "PIS/COFINS creditados"))
+              ("IMPOSTO_RECUPERAVEL", item.credito_icms, False, "ICMS creditado"),
+              ("IMPOSTO_RECUPERAVEL", pis_cofins, False, "PIS/COFINS creditados")]
     return [{"tipo": t, "valor": q(v), "elegivel": e, "observacao": o} for t, v, e, o in linhas if v and q(v) > 0]
 
 
@@ -268,8 +272,9 @@ def salvar_aquisicao(db: Session, filial: Filial, dados, usuario_id: int, aq: Aq
             aq.local_id = dados.local_id or mov.local_id
             if aq.local_id is None:
                 raise RegraNegocio("Informe o local de estoque de onde o item sai")
-        custos = dados.custos or [type("C", (), {**c, "documento": f"NF {mov.numero}", "data": mov.data_entrada_saida})
-                                  for c in custos_da_nota(item)]
+        fator = Decimal(aq.quantidade) / item.quantidade  # parte do item que vira bem
+        custos = dados.custos or [type("C", (), {**c, "valor": q(c["valor"] * fator), "documento": f"NF {mov.numero}",
+                                                 "data": mov.data_entrada_saida}) for c in custos_da_nota(item)]
     else:
         aq.movimento_id = aq.movimento_item_id = None
         if dados.baixar_estoque:
@@ -437,9 +442,9 @@ def _bem_movimentado(db: Session, bem: Bem) -> str | None:
         return "baixado"
     if db.scalar(select(func.count()).select_from(Depreciacao).where(Depreciacao.bem_id == bem.id)):
         return "com depreciação calculada"
-    checks = [(HistoricoValor, HistoricoValor.tipo != "AQUISICAO"), (TransferenciaItem, None),
+    checks = [(HistoricoValor, HistoricoValor.tipo != "AQUISICAO"), (ItemTransferenciaBem, None),
               (AjustePatrimonial, None), (BaixaPatrimonial, None), (CoberturaSeguro, None), (PlanoDepreciacao, None),
-              (ItemInventarioPatrimonial, None)]
+              (ItemInventarioPatrimonial, None), (ManutencaoBem, None)]
     for modelo, extra in checks:
         st = select(func.count()).select_from(modelo).where(modelo.bem_id == bem.id)
         if extra is not None:
@@ -558,8 +563,8 @@ def salvar_transferencia(db: Session, filial: Filial, filiais: list[int], dados,
     bens = []
     for bem_id in dict.fromkeys(dados.bens):
         bem = bem_valido(db, bem_id, [filial.id])
-        pendente = db.scalar(select(TransferenciaBem.numero).join(TransferenciaItem).where(
-            TransferenciaItem.bem_id == bem.id, TransferenciaBem.status.in_(("RASCUNHO", "ENVIADA")),
+        pendente = db.scalar(select(TransferenciaBem.numero).join(ItemTransferenciaBem).where(
+            ItemTransferenciaBem.bem_id == bem.id, TransferenciaBem.status.in_(("RASCUNHO", "ENVIADA")),
             TransferenciaBem.id != (t.id if t else 0)))
         if pendente:
             raise RegraNegocio(f"Bem {bem.plaqueta} já está na transferência {pendente} em aberto")
@@ -588,7 +593,7 @@ def salvar_transferencia(db: Session, filial: Filial, filiais: list[int], dados,
     t.itens.clear()
     db.flush()
     for bem, info in bens:
-        t.itens.append(TransferenciaItem(bem_id=bem.id, filial_anterior_id=bem.filial_id,
+        t.itens.append(ItemTransferenciaBem(bem_id=bem.id, filial_anterior_id=bem.filial_id,
                                          localizacao_anterior=bem.localizacao,
                                          centro_custo_anterior_id=bem.centro_custo_id,
                                          responsavel_anterior=info.responsavel if info else None))
@@ -1006,10 +1011,14 @@ def salvar_baixa(db: Session, filiais: list[int], dados, usuario_id: int,
             raise RegraNegocio("Nota fiscal de venda não encontrada na filial")
         if dados.gerar_titulo:
             raise RegraNegocio("A nota fiscal de venda já gera o título a receber")
-    pendente = db.scalar(select(TransferenciaBem.numero).join(TransferenciaItem).where(
-        TransferenciaItem.bem_id == bem.id, TransferenciaBem.status.in_(("RASCUNHO", "ENVIADA"))))
+    pendente = db.scalar(select(TransferenciaBem.numero).join(ItemTransferenciaBem).where(
+        ItemTransferenciaBem.bem_id == bem.id, TransferenciaBem.status.in_(("RASCUNHO", "ENVIADA"))))
     if pendente:
         raise RegraNegocio(f"Bem na transferência {pendente} em aberto; conclua ou cancele antes da baixa")
+    em_execucao = db.scalar(select(ManutencaoBem.numero).where(ManutencaoBem.bem_id == bem.id,
+                                                                ManutencaoBem.status == "EM_EXECUCAO"))
+    if em_execucao:
+        raise RegraNegocio(f"Bem na manutenção {em_execucao} em execução; conclua ou cancele antes da baixa")
     novo = b is None
     if novo:
         b = BaixaPatrimonial(filial_id=bem.filial_id, numero=proximo_numero(db, bem.filial_id, "PAT-BXA"),
@@ -1077,6 +1086,10 @@ def aprovar_baixa(db: Session, b: BaixaPatrimonial, usuario_id: int) -> BaixaPat
                         partidas=[PartidaDados(clientes, "D", b.preco_venda), PartidaDados(receita, "C", b.preco_venda)])
     info = bem_info(db, bem)
     info.situacao_uso = "EM_USO"
+    for m in db.scalars(select(ManutencaoBem).where(ManutencaoBem.bem_id == bem.id,
+                                                    ManutencaoBem.status == "PROGRAMADA")):
+        m.status, m.motivo = "CANCELADA", f"Bem baixado (baixa {b.numero})"
+        evento(db, "MANUTENCAO", m.id, "Cancelada", m.motivo, m.filial_id, usuario_id)
     b.status, b.aprovador_id, b.aprovado_em = "BAIXADA", usuario_id, datetime.now()
     evento(db, "BAIXA", b.id, "Baixada", tratamento_contabil(b), b.filial_id, usuario_id)
     db.flush()
@@ -1248,6 +1261,191 @@ def renovar_seguro(db: Session, s: Seguro, dados, usuario_id: int) -> Seguro:
     return nova
 
 
+# ==== manutenção do patrimônio (ERP-0229) ===============================================
+
+MESES_PERIODICIDADE = {"MENSAL": 1, "BIMESTRAL": 2, "TRIMESTRAL": 3, "SEMESTRAL": 6, "ANUAL": 12}
+
+
+def somar_meses(d: date, meses: int) -> date:
+    ano, mes = divmod(d.year * 12 + d.month - 1 + meses, 12)
+    return date(ano, mes + 1, min(d.day, ultimo_dia_mes(ano, mes + 1).day))
+
+
+def salvar_manutencao(db: Session, filiais: list[int], dados, usuario_id: int,
+                      m: ManutencaoBem | None = None) -> ManutencaoBem:
+    if m is not None and m.status != "PROGRAMADA":
+        raise RegraNegocio(f"Manutenção {m.status.lower().replace('_', ' ')} não pode ser alterada")
+    bem = bem_valido(db, dados.bem_id, filiais)
+    if m is not None and m.bem_id != bem.id:
+        raise RegraNegocio("O bem da manutenção não pode ser trocado")
+    if dados.tipo == "PREVENTIVA" and dados.periodicidade == "NENHUMA":
+        raise RegraNegocio("Manutenção preventiva exige a periodicidade")
+    if dados.tipo == "CORRETIVA" and dados.periodicidade != "NENHUMA":
+        raise RegraNegocio("Manutenção corretiva não tem periodicidade")
+    if dados.data_programada < bem.data_aquisicao:
+        raise RegraNegocio("Data programada anterior à aquisição do bem")
+    for s in dados.servicos:
+        if s.prazo and s.prazo < dados.data_programada:
+            raise RegraNegocio(f"Serviço '{s.tarefa}': prazo anterior à data programada")
+    repetida = db.scalar(select(ManutencaoBem.numero).where(
+        ManutencaoBem.bem_id == bem.id, ManutencaoBem.tipo == dados.tipo,
+        ManutencaoBem.data_programada == dados.data_programada,
+        ManutencaoBem.status.in_(("PROGRAMADA", "EM_EXECUCAO")), ManutencaoBem.id != (m.id if m else 0)))
+    if repetida:
+        raise RegraNegocio(f"O bem {bem.plaqueta} já tem a manutenção {repetida} programada nessa data")
+    novo = m is None
+    if novo:
+        m = ManutencaoBem(filial_id=bem.filial_id, numero=proximo_numero(db, bem.filial_id, "PAT-MAN"),
+                          status="PROGRAMADA", usuario_id=usuario_id, bem_id=bem.id, tipo=dados.tipo,
+                          equipe=dados.equipe, data_programada=dados.data_programada)
+        db.add(m)
+    for campo, valor in dados.model_dump(exclude={"servicos"}).items():
+        setattr(m, campo, valor)
+    meses = MESES_PERIODICIDADE.get(m.periodicidade)
+    m.proxima_execucao = somar_meses(m.data_programada, meses) if meses else None
+    m.servicos.clear()
+    db.flush()
+    for s in dados.servicos:
+        m.servicos.append(ServicoManutencao(tarefa=s.tarefa, responsavel=s.responsavel, prazo=s.prazo,
+                                            status="PENDENTE"))
+    db.flush()
+    evento(db, "MANUTENCAO", m.id, "Programada" if novo else "Alterada",
+           f"{m.tipo.title()} do bem {bem.plaqueta} em {m.data_programada:%d/%m/%Y}", m.filial_id, usuario_id)
+    return m
+
+
+def iniciar_manutencao(db: Session, m: ManutencaoBem, usuario_id: int) -> ManutencaoBem:
+    if m.status != "PROGRAMADA":
+        raise RegraNegocio("Só a manutenção programada pode ser iniciada")
+    bem = db.get(Bem, m.bem_id)
+    if bem.status != "ATIVO":
+        raise RegraNegocio(f"Bem {bem.plaqueta} está baixado")
+    outra = db.scalar(select(ManutencaoBem.numero).where(ManutencaoBem.bem_id == bem.id,
+                                                         ManutencaoBem.status == "EM_EXECUCAO"))
+    if outra:
+        raise RegraNegocio(f"O bem {bem.plaqueta} já está na manutenção {outra} em execução")
+    info = bem_info(db, bem)
+    m.situacao_anterior, info.situacao_uso = info.situacao_uso, "EM_MANUTENCAO"
+    m.status, m.iniciada_em = "EM_EXECUCAO", datetime.now()
+    evento(db, "MANUTENCAO", m.id, "Iniciada", f"Bem {bem.plaqueta} em manutenção", m.filial_id, usuario_id)
+    db.flush()
+    return m
+
+
+def registrar_servicos(db: Session, m: ManutencaoBem, dados, usuario_id: int) -> ManutencaoBem:
+    if m.status != "EM_EXECUCAO":
+        raise RegraNegocio("Serviços só são registrados na manutenção em execução")
+    por_id = {s.id: s for s in m.servicos}
+    for r in dados.servicos:
+        s = por_id.get(r.id)
+        if s is None:
+            raise RegraNegocio(f"Serviço {r.id} não pertence à manutenção {m.numero}")
+        if r.status == "CANCELADO" and not r.observacao:
+            raise RegraNegocio(f"Serviço '{s.tarefa}': o cancelamento exige observação")
+        s.status, s.observacao = r.status, r.observacao or s.observacao
+    evento(db, "MANUTENCAO", m.id, "Serviços registrados",
+           f"{sum(1 for s in m.servicos if s.status != 'PENDENTE')}/{len(m.servicos)} serviço(s) com resultado",
+           m.filial_id, usuario_id)
+    db.flush()
+    return m
+
+
+def concluir_manutencao(db: Session, m: ManutencaoBem, dados, usuario_id: int) -> ManutencaoBem:
+    if m.status != "EM_EXECUCAO":
+        raise RegraNegocio("Só a manutenção em execução pode ser concluída")
+    pendentes = [s.tarefa for s in m.servicos if s.status == "PENDENTE"]
+    if pendentes:
+        raise RegraNegocio(f"Serviços pendentes: {', '.join(pendentes[:3])}")
+    if not any(s.status == "CONCLUIDO" for s in m.servicos):
+        raise RegraNegocio("Nenhum serviço concluído: cancele a manutenção")
+    if dados.data_conclusao > date.today():
+        raise RegraNegocio("Data de conclusão futura")
+    if m.iniciada_em and dados.data_conclusao < m.iniciada_em.date():
+        raise RegraNegocio("Conclusão anterior ao início da execução")
+    if dados.valor_capitalizar > dados.custo_real:
+        raise RegraNegocio("O valor a capitalizar não pode passar do custo real da manutenção")
+    bem = db.get(Bem, m.bem_id)
+    m.custo_real, m.resultado, m.valor_capitalizar = q(dados.custo_real), dados.resultado, q(dados.valor_capitalizar)
+    m.concluida_em, m.status = dados.data_conclusao, "CONCLUIDA"
+    ajuste = None
+    if m.valor_capitalizar > 0:  # melhoria que aumenta a vida útil ou a capacidade: benfeitoria à controladoria
+        from app.modules.patrimonio.schemas_gestao import AjusteIn
+        competencia = _ultima_competencia(db, bem.filial_id)
+        vigencia = (dados.data_conclusao if not competencia or dados.data_conclusao > competencia
+                    else competencia + timedelta(days=1))
+        ajuste = salvar_ajuste(db, [bem.filial_id], AjusteIn(
+            bem_id=bem.id, tipo_alteracao="BENFEITORIA", data_vigencia=vigencia,
+            justificativa=f"Melhoria na manutenção {m.numero}: {dados.resultado}",
+            valor_proposto=dep.valor_contabil(db, bem) + m.valor_capitalizar), usuario_id,
+            origem="MANUTENCAO", origem_id=m.id)
+        m.ajuste_id = ajuste.id
+    bem_info(db, bem).situacao_uso = m.situacao_anterior or "EM_USO"
+    meses = MESES_PERIODICIDADE.get(m.periodicidade)
+    if meses and m.tipo == "PREVENTIVA":
+        proxima = somar_meses(m.data_programada, meses)
+        while proxima <= dados.data_conclusao:
+            proxima = somar_meses(proxima, meses)
+        m.proxima_execucao = proxima
+        nova = ManutencaoBem(filial_id=m.filial_id, numero=proximo_numero(db, m.filial_id, "PAT-MAN"),
+                             bem_id=m.bem_id, tipo=m.tipo, periodicidade=m.periodicidade, equipe=m.equipe,
+                             data_programada=proxima, pecas_previstas=m.pecas_previstas,
+                             custo_estimado=m.custo_estimado, proxima_execucao=somar_meses(proxima, meses),
+                             status="PROGRAMADA", anterior_id=m.id, usuario_id=usuario_id)
+        for s in m.servicos:
+            if s.status == "CONCLUIDO":
+                prazo = proxima + (s.prazo - m.data_programada) if s.prazo else None
+                nova.servicos.append(ServicoManutencao(tarefa=s.tarefa, responsavel=s.responsavel, prazo=prazo,
+                                                       status="PENDENTE"))
+        db.add(nova)
+        db.flush()
+        evento(db, "MANUTENCAO", nova.id, "Programada", f"Próxima preventiva após a manutenção {m.numero}",
+               nova.filial_id, usuario_id)
+    evento(db, "MANUTENCAO", m.id, "Concluída", f"Custo {m.custo_real}"
+           + (f"; {m.valor_capitalizar} capitalizável (ajuste {ajuste.numero})" if ajuste else ""),
+           m.filial_id, usuario_id)
+    db.flush()
+    return m
+
+
+def cancelar_manutencao(db: Session, m: ManutencaoBem, motivo: str, usuario_id: int) -> ManutencaoBem:
+    if m.status not in ("PROGRAMADA", "EM_EXECUCAO"):
+        raise RegraNegocio(f"Manutenção {m.status.lower()} não pode ser cancelada")
+    if m.status == "EM_EXECUCAO":
+        bem_info(db, db.get(Bem, m.bem_id)).situacao_uso = m.situacao_anterior or "EM_USO"
+    m.status, m.motivo = "CANCELADA", motivo
+    evento(db, "MANUTENCAO", m.id, "Cancelada", motivo, m.filial_id, usuario_id)
+    db.flush()
+    return m
+
+
+def _manutencao_resumo(db: Session, m: ManutencaoBem) -> dict:
+    bem = db.get(Bem, m.bem_id)
+    return {"origem": "PATRIMONIO", "id": m.id, "numero": m.numero, "bem_id": m.bem_id,
+            "bem": f"{bem.plaqueta} - {bem.descricao}", "tipo": m.tipo, "data_programada": m.data_programada,
+            "status": m.status, "equipe": m.equipe,
+            "custo": m.custo_real if m.custo_real is not None else m.custo_estimado,
+            "atrasada": m.status == "PROGRAMADA" and m.data_programada < date.today()}
+
+
+def proximas_manutencoes(db: Session, filiais: list[int], bem_ids: list[int], dias: int = 30) -> list[dict]:
+    """Programadas até `dias` à frente (e as atrasadas), do patrimônio e dos módulos integrados."""
+    limite = date.today() + timedelta(days=dias)
+    proprias = [_manutencao_resumo(db, m) for m in db.scalars(select(ManutencaoBem).where(
+        ManutencaoBem.filial_id.in_(filiais), ManutencaoBem.bem_id.in_(bem_ids or [0]),
+        ManutencaoBem.status == "PROGRAMADA", ManutencaoBem.data_programada <= limite)
+        .order_by(ManutencaoBem.data_programada))]
+    from app.modules.patrimonio import integracoes
+    return sorted(proprias + integracoes.proximas_manutencoes(db, filiais, bem_ids),
+                  key=lambda x: x["data_programada"])
+
+
+def manutencoes_do_bem(db: Session, bem_id: int) -> list[dict]:
+    proprias = [_manutencao_resumo(db, m) for m in db.scalars(select(ManutencaoBem).where(
+        ManutencaoBem.bem_id == bem_id).order_by(ManutencaoBem.data_programada.desc()))]
+    from app.modules.patrimonio import integracoes
+    return proprias + integracoes.manutencoes_do_bem(db, bem_id)
+
+
 # ==== painel e relatórios (ERP-0220, ERP-0231) ===========================================
 
 def _bens_na_data(db: Session, filiais: list[int], data_corte: date, grupo_id: int | None = None):
@@ -1343,8 +1541,7 @@ def painel(db: Session, coligada_id: int, filiais: list[int]) -> dict:
         Seguro.fim_vigencia.between(hoje, hoje + timedelta(days=p.dias_alerta_seguro)))))
     segurados = set(db.scalars(select(CoberturaSeguro.bem_id).join(Seguro).where(
         Seguro.status == "VIGENTE", Seguro.fim_vigencia >= hoje)))
-    from app.modules.patrimonio import integracoes
-    proximas = integracoes.proximas_manutencoes(db, filiais, [b.id for b in ativos])
+    proximas = proximas_manutencoes(db, filiais, [b.id for b in ativos])
     pend = {
         "Aquisições em aprovação": db.scalar(select(func.count()).select_from(Aquisicao).where(
             Aquisicao.filial_id.in_(filiais), Aquisicao.status == "EM_APROVACAO")),
@@ -1356,6 +1553,8 @@ def painel(db: Session, coligada_id: int, filiais: list[int]) -> dict:
             BaixaPatrimonial.filial_id.in_(filiais), BaixaPatrimonial.status == "EM_APROVACAO")),
         "Transferências aguardando aceite": db.scalar(select(func.count()).select_from(TransferenciaBem).where(
             TransferenciaBem.filial_id.in_(filiais), TransferenciaBem.status == "ENVIADA")),
+        "Manutenções em execução": db.scalar(select(func.count()).select_from(ManutencaoBem).where(
+            ManutencaoBem.filial_id.in_(filiais), ManutencaoBem.status == "EM_EXECUCAO")),
     }
     # indicadores: valor por conta na data de corte × fim do mês anterior
     anterior = hoje.replace(day=1) - timedelta(days=1)

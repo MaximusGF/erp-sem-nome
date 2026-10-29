@@ -219,3 +219,47 @@ class SeguroIn(BaseModel):
 class RenovarSeguroIn(BaseModel):
     apolice: str = Field(min_length=1, max_length=30)
     premio_total: Valor | None = Field(default=None, gt=0)
+
+
+# ---- manutenção do patrimônio (ERP-0229) ---------------------------------------------------
+
+class ServicoManutencaoIn(BaseModel):
+    tarefa: str = Field(min_length=2, max_length=200)
+    responsavel: str = Field(min_length=2, max_length=80)
+    prazo: date | None = None
+
+
+class ManutencaoIn(BaseModel):
+    bem_id: int
+    tipo: Literal["PREVENTIVA", "CORRETIVA"]
+    periodicidade: Literal["NENHUMA", "MENSAL", "BIMESTRAL", "TRIMESTRAL", "SEMESTRAL", "ANUAL"] = "NENHUMA"
+    equipe: str = Field(min_length=2, max_length=120)
+    data_programada: date
+    pecas_previstas: str | None = None
+    custo_estimado: Valor = Field(default=Decimal(0), ge=0)
+    servicos: list[ServicoManutencaoIn] = Field(min_length=1)
+
+
+class ExecucaoServicoIn(BaseModel):
+    id: int
+    status: Literal["PENDENTE", "CONCLUIDO", "CANCELADO"]
+    observacao: str | None = Field(default=None, max_length=255)
+
+
+class ExecucaoIn(BaseModel):
+    servicos: list[ExecucaoServicoIn] = Field(min_length=1)
+
+
+class ConcluirManutencaoIn(BaseModel):
+    data_conclusao: date
+    custo_real: Valor = Field(ge=0)
+    resultado: str = Field(min_length=3)
+    valor_capitalizar: Valor = Field(default=Decimal(0), ge=0)
+
+
+# ---- importação de bens (caderno de importações: "patrimônio") ------------------------------
+
+class ImportacaoIn(BaseModel):
+    arquivo: str = Field(default="bens.csv", max_length=120)
+    conteudo: str = Field(min_length=1)
+    simular: bool = True
