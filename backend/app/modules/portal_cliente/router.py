@@ -15,10 +15,10 @@ from sqlalchemy.orm import Session
 
 from app.common import RegraNegocio
 from app.database import get_db
-from app.modules.portal_cliente import contas, service
+from app.modules.portal_cliente import contas, pagamentos, service
 from app.modules.portal_cliente.contas import ContextoPortal, exigir_portal
 from app.modules.portal_cliente.models import (AlteracaoCadastro, AvaliacaoPortal, ContaPortal, Cupom, DevolucaoPortal,
-                                               PedidoPortal, PreCadastro)
+                                               GatewayPagamento, PagamentoPortal, PedidoPortal, PreCadastro)
 from app.modules.seguranca.service import Contexto, perm
 from app.security import agora
 
@@ -26,7 +26,7 @@ publico = APIRouter(prefix="/portal-cliente", tags=["Portal do cliente (acesso)"
 router = APIRouter(prefix="/portal-cliente", tags=["Portal do cliente"])
 interno = APIRouter(prefix="/portais", tags=["Retaguarda dos portais"])
 CLI = exigir_portal("CLIENTE")
-CONTAS, RET = "PTL_CONTAS", "PTL_CLIENTE"
+CONTAS, RET, GATEWAY = "PTL_CONTAS", "PTL_CLIENTE", "PTL_PAGAMENTOS"
 EMAIL = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
 
 
@@ -322,19 +322,47 @@ class CheckoutIn(BaseModel):
     condicao_pagamento_id: int
     forma_pagamento: Literal["BOLETO", "PIX", "CARTAO"]
     token_pagamento: str | None = Field(default=None, max_length=120)
+    bandeira: str | None = Field(default=None, max_length=20)  # payment_method_id do Mercado Pago (visa, master...)
     parcelas: int = Field(default=1, ge=1, le=12)
     termos_aceitos: bool = False
     observacao: str | None = Field(default=None, max_length=500)
 
 
+@router.get("/checkout/meios")
+def meios_pagamento(ctx: ContextoPortal = Depends(CLI), db: Session = Depends(get_db)):
+    """Meios oferecidos no checkout: sem gateway configurado, o cartão não aparece."""
+    r = pagamentos.meios(db, ctx.coligada.id)
+    db.commit()
+    return r
+
+
 @router.post("/checkout", status_code=201)
-def checkout(dados: CheckoutIn, ctx: ContextoPortal = Depends(CLI), db: Session = Depends(get_db)):
-    p = service.checkout(db, ctx, dados)
+def checkout(dados: CheckoutIn, request: Request, ctx: ContextoPortal = Depends(CLI), db: Session = Depends(get_db)):
+    p = service.checkout(db, ctx, dados, _ip(request))
     db.commit()
     from app.modules.movimentos.models import Movimento
     return {"id": p.id, "movimento_id": p.movimento_id, "pedido": db.get(Movimento, p.movimento_id).numero,
             "valor_final": p.valor_final, "antifraude": p.antifraude, "status_pagamento": p.status_pagamento,
-            "forma_pagamento": p.forma_pagamento}
+            "forma_pagamento": p.forma_pagamento, "pagamento": pagamentos.visao(db, pagamentos.do_pedido(db, p.id))}
+
+
+@publico.post("/pagamentos/webhook/{gateway_id}")
+async def webhook_gateway(gateway_id: int, request: Request, db: Session = Depends(get_db)):
+    """Aviso do gateway de cartão (Mercado Pago ou Asaas). Assinatura/segredo validados; o estado é relido na API."""
+    import json
+    g = db.get(GatewayPagamento, gateway_id)
+    if g is None or not g.ativo:
+        raise HTTPException(404, "Gateway não encontrado")
+    bruto = await request.body()
+    try:
+        corpo = json.loads(bruto or b"{}")
+    except ValueError:
+        raise RegraNegocio("Corpo do aviso não é JSON") from None
+    if not isinstance(corpo, dict):
+        raise RegraNegocio("Corpo do aviso inválido")
+    r = pagamentos.webhook(db, g, {k.lower(): v for k, v in request.headers.items()}, dict(request.query_params), corpo)
+    db.commit()
+    return r
 
 
 # ---- pedidos, notas, pagamentos (ERP-0297, ERP-0299) ------------------------------------------------
@@ -910,3 +938,63 @@ def responder_avaliacao(id: int, dados: MensagemIn, ctx: Contexto = Depends(perm
     service.responder_avaliacao(db, a, "EMPRESA", ctx.usuario.nome, dados.mensagem)
     db.commit()
     return service.visao_avaliacao(db, a)
+
+
+# ---- gateway de cartão e pagamentos do checkout (ERP-0296) -----------------------------------------
+
+class GatewayIn(BaseModel):
+    provedor: Literal["MERCADO_PAGO", "ASAAS"]
+    ambiente: Literal["SANDBOX", "PRODUCAO"] = "SANDBOX"
+    base_url: str | None = Field(default=None, max_length=300)
+    chave_publica: str | None = Field(default=None, max_length=200)
+    access_token: str | None = Field(default=None, max_length=500)  # vazio mantém o já guardado
+    segredo_webhook: str | None = Field(default=None, max_length=200)
+    conta_bancaria_id: int
+    parcelas_maximas: int = Field(default=12, ge=1, le=12)
+    ativo: bool = True
+
+
+@interno.get("/gateway")
+def ver_gateway(ctx: Contexto = Depends(perm(GATEWAY, "consultar")), db: Session = Depends(get_db)):
+    g = db.scalar(select(GatewayPagamento).where(GatewayPagamento.coligada_id == ctx.coligada.id))
+    r = {"gateway": pagamentos.gateway_out(g), "meios": pagamentos.meios(db, ctx.coligada.id)}
+    db.commit()
+    return r
+
+
+@interno.put("/gateway")
+def salvar_gateway(dados: GatewayIn, ctx: Contexto = Depends(perm(GATEWAY, "alterar")), db: Session = Depends(get_db)):
+    g = pagamentos.salvar_gateway(db, ctx.coligada.id, dados.model_dump())
+    db.commit()
+    return {"gateway": pagamentos.gateway_out(g), "meios": pagamentos.meios(db, ctx.coligada.id)}
+
+
+def _visao_pagamento_interno(db: Session, pag: PagamentoPortal) -> dict:
+    from app.modules.movimentos.models import Movimento
+    pedido = db.get(PedidoPortal, pag.pedido_id)
+    mov = db.get(Movimento, pedido.movimento_id)
+    return {**pagamentos.visao(db, pag), "pedido_portal_id": pedido.id, "movimento_id": mov.id, "pedido": mov.numero,
+            "cliente": mov.parceiro_nome}
+
+
+@interno.get("/pagamentos")
+def pagamentos_checkout(status: str | None = None, ctx: Contexto = Depends(perm(GATEWAY, "consultar")),
+                        db: Session = Depends(get_db)):
+    st = select(PagamentoPortal).where(PagamentoPortal.coligada_id == ctx.coligada.id)
+    if status:
+        st = st.where(PagamentoPortal.status == status)
+    return [_visao_pagamento_interno(db, p) for p in db.scalars(st.order_by(PagamentoPortal.id.desc()).limit(300))]
+
+
+@interno.post("/pagamentos/{id}/sincronizar")
+def sincronizar_pagamento(id: int, ctx: Contexto = Depends(perm(GATEWAY, "conciliar")), db: Session = Depends(get_db)):
+    """Confere o pagamento (título baixado ou consulta ao gateway) e compensa os títulos da NF já faturada."""
+    pag = db.get(PagamentoPortal, id)
+    if pag is None or pag.coligada_id != ctx.coligada.id:
+        raise HTTPException(404, "Pagamento não encontrado")
+    antes = pag.valor_compensado
+    pagamentos.sincronizar(db, pag)  # confirmando agora, já compensa
+    pagamentos.compensar(db, pag)
+    compensado = pag.valor_compensado - antes
+    db.commit()
+    return {**_visao_pagamento_interno(db, pag), "compensado_agora": compensado}

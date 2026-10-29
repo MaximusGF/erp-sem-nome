@@ -133,6 +133,14 @@ def _bi_alertas(db: Session) -> str:
     return f"alertas gerenciais: {r['avaliados']} avaliado(s), {r['disparados']} disparado(s), {r['erros']} erro(s)"
 
 
+# claude-1 — fechamento
+def _portal_pagamentos(db: Session) -> str:
+    from app.modules.portal_cliente import pagamentos
+    r = pagamentos.rotina(db)
+    return (f"checkout do portal: {r['confirmados']} pagamento(s) confirmado(s), {r['compensado']} compensado(s) "
+            f"nas NFs, {r['erros']} erro(s)")
+
+
 ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     "escalonar_workflow": ("Escalonar etapas de aprovação vencidas", _escalonar_workflow),
     "avisar_atrasos": ("Avisar aprovadores de prazos vencidos", _avisar_atrasos),
@@ -153,6 +161,9 @@ ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     "bi_relatorios_agendados": ("Gerar os relatórios agendados do BI e avisar os destinatários",
                                 _bi_relatorios_agendados),
     "bi_alertas": ("Avaliar os alertas gerenciais do BI e escalonar os não reconhecidos", _bi_alertas),
+    # claude-1 — fechamento
+    "portal_pagamentos": ("Confirmar pagamentos do checkout do portal e compensar as NFs faturadas",
+                          _portal_pagamentos),
 }
 
 

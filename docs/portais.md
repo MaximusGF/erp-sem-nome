@@ -43,7 +43,7 @@ O portal interno do solicitante (`/portal`, módulo `portal`) é outra coisa e n
 | Catálogo online (ERP-0293) | `/portal-cliente/catalogo` | `catalogo` | preço por `movimentos.service.preco_sugerido`; estoque por `estoque.service.quantidade_disponivel` |
 | Produto detalhado (ERP-0294) | `/portal-cliente/catalogo/:id` | `catalogo/{id}`, `catalogo/{id}/imagem` | ficha e variantes por `mestres.ficha_produto`; frete por `logistica.service.tabelas_vigentes`/`calcular_frete` |
 | Carrinho (ERP-0295) | `/portal-cliente/carrinho` | `carrinho`, `carrinho/itens`, `carrinho/cupom`, `carrinho/entrega` | tributos estimados por `fiscal.gestao.simular` |
-| Checkout e pagamento (ERP-0296) | `/portal-cliente/carrinho` | `checkout`, `checkout/condicoes` | pedido de venda por `movimentos.service.salvar`; crédito por `mestres.motivos_credito` |
+| Checkout e pagamento (ERP-0296) | `/portal-cliente/carrinho` | `checkout`, `checkout/condicoes`, `checkout/meios`, `pagamentos/webhook/{gateway}` | pedido de venda por `movimentos.service.salvar`; crédito por `mestres.motivos_credito`; adiantamento por `financeiro.criar_titulo`; Pix e boleto por `cobranca.service`; cartão pelo gateway (`gateway.py`) |
 | Meus pedidos (ERP-0297) | `/portal-cliente/pedidos` | `pedidos`, `pedidos/{id}/cancelar`, `notas`, `notas/{id}/danfe`, `notas/{id}/xml` | cancelamento por `movimentos.service.cancelar`; DANFE por `fiscal.danfe.gerar` |
 | Devolução (ERP-0298) | `/portal-cliente/devolucoes` | `devolucoes`, `devolucoes/{id}/cancelar` | aprovação gera a devolução por `movimentos.service.devolver` |
 | Pagamentos e faturas (ERP-0299) | `/portal-cliente/pagamentos` | `titulos`, `titulos/{id}/segunda-via`, `titulos/{id}/pix` | `cobranca.service.emitir_boleto` e `criar_cobranca_pix` |
@@ -62,9 +62,38 @@ O portal interno do solicitante (`/portal`, módulo `portal`) é outra coisa e n
   - O frete é a menor cotação das tabelas de frete vigentes da UF da filial até a UF de entrega.
 - **Checkout:**
   - Exige aceitar os termos, uma condição aceita pelo portal e o pedido mínimo.
-  - Cartão exige o token do meio de pagamento; número de cartão é recusado (o portal nunca guarda PAN).
+  - Cartão exige o token do meio de pagamento; número de cartão é recusado (o portal nunca guarda PAN nem o token).
   - O pedido nasce pelo tipo configurado (padrão: o pedido de venda com faturamento, `2.1.01`) e fica em aberto para a
     aprovação comercial.
+- **Pagamento no checkout** (`pagamentos.py`):
+  - `checkout/meios` diz o que a loja oferece. Sem gateway configurado, o cartão não aparece e o pedido segue com
+    Pix ou boleto.
+  - Pix, boleto à vista e cartão geram um **título de adiantamento do cliente** (prefixo `PTL`, origem `PORTAL`,
+    `origem_id` = pedido do portal) no valor do pedido. É esse título que se cobra; o cliente o vê em Pagamentos.
+  - **Pix:** com um convênio de cobrança com chave Pix (o do portal ou o primeiro ativo), sai a cobrança Pix por
+    `cobranca.service.criar_cobranca_pix`, válida por 24 h. Com credencial de API no convênio, vai ao PSP pelo padrão
+    do Bacen. O webhook do PSP (`/api/cobranca/pix/webhook`) baixa o título; o mesmo endToEndId não baixa duas vezes.
+  - **Boleto:** condição à vista emite o boleto na hora (`cobranca.service.emitir_boleto`, vencimento em 3 dias, com
+    Pix no boleto se o convênio tiver chave). Condição a prazo segue como antes: o título sai da NF e a 2ª via vem
+    da cobrança.
+  - Sem convênio, Pix e boleto também ficam para depois do faturamento (`status_pagamento = APOS_NF`).
+  - **Cartão:** cobrança no gateway da coligada com o token, as parcelas (até o máximo configurado) e a bandeira. A
+    `referencia` `PTL-<pedido>` é a chave de idempotência.
+    - Aprovado: o adiantamento é baixado na conta de liquidação do gateway.
+    - Em análise: o pedido nasce com o pagamento `PENDENTE`, e a confirmação vem pelo webhook.
+    - Recusado: 422 com o motivo da operadora. Nada é gravado e o carrinho continua.
+  - **Webhook do gateway** (`POST /api/portal-cliente/pagamentos/webhook/{gateway_id}`, público):
+    - Mercado Pago confere o `x-signature` (HMAC-SHA256 de `id:<data.id>;request-id:<x-request-id>;ts:<ts>;` com o
+      segredo).
+    - Asaas confere o cabeçalho `asaas-access-token`.
+    - Assinatura inválida ou pagamento desconhecido dá 422 sem efeito.
+    - O estado é sempre relido na API do gateway. Pagamento já confirmado responde "já processado" e não baixa de
+      novo; estorno no gateway marca `ESTORNADO`.
+  - **Faturamento:** o adiantamento pago compensa os títulos da NF do pedido (`financeiro.compensar_adiantamento`,
+    contábil adiantamento de clientes contra clientes). Isso acontece na confirmação (se a NF já existe), na rotina
+    `portal_pagamentos` do agendador ou em "Conferir e compensar" (`/portais/pagamentos`).
+  - **Cancelamento pelo cliente** (pedido em aberto): retira a cobrança Pix, pede a baixa do boleto e cancela o
+    adiantamento. Pedido já pago não cancela pelo portal; cartão em análise espera a resposta.
   - **Antifraude:** pedido a prazo no boleto passa pelos mesmos motivos de bloqueio de crédito do ERP. Entrega em UF
     diferente da do cadastro também conta. Se houver motivo, o pedido vai para `REVISAO` (visível em
     `/portais/ecommerce`), mas não é barrado.
@@ -147,6 +176,11 @@ O Compras é de outra frente: o portal **não escreve** nas tabelas dele, só ch
 - `/portais/cadastros`: autocadastros e alterações cadastrais.
 - `/portais/ecommerce`: configuração (filial, tipo do pedido, tabela padrão, convênio, condições, pedido mínimo,
   prazos), cupons e pedidos do portal com o antifraude.
+- `/portais/pagamentos` (`PTL_PAGAMENTOS`): gateway de cartão e pagamentos do checkout.
+  - Gateway: provedor `MERCADO_PAGO` ou `ASAAS`, ambiente, URL base (padrão: `https://api.mercadopago.com` e
+    `https://api-sandbox.asaas.com/v3`), chave pública, access token e segredo do webhook (cifrados, nunca voltam),
+    conta de liquidação e parcelas máximas. A tela mostra a URL do webhook a cadastrar no gateway.
+  - Pagamentos: lista com situação, compensação na NF e a ação "Conferir e compensar".
 - `/portais/devolucoes`: inspeção e decisão das devoluções.
 - `/portais/avaliacoes`: respostas às avaliações.
 - `/portais/fornecedores`: documentos, esclarecimentos de RFQ e ocorrências.
@@ -159,15 +193,24 @@ O Compras é de outra frente: o portal **não escreve** nas tabelas dele, só ch
 - `devolucoes`, `devolucao_itens`;
 - `avaliacoes`, `avaliacao_respostas`;
 - `fornecedor_perfis`, `documentos`, `mensagens`;
-- `avisos_embarque`, `aviso_volumes`, `notas_enviadas`, `ocorrencias`.
+- `avisos_embarque`, `aviso_volumes`, `notas_enviadas`, `ocorrencias`;
+- `gateways`, `pagamentos` (checkout, ERP-0296).
 
-Nenhuma coluna nova em tabela existente.
+Nenhuma coluna nova em tabela existente. A cobrança aceita agora o parâmetro `aceita_adiantamento` em
+`emitir_boleto` e `criar_cobranca_pix`; ele só é usado pelo checkout.
 
 ## Lacunas conhecidas
 
-- **Gateway de pagamento (ERP-0296, parcial):** o cartão só guarda o token informado. Não há autorização, captura nem
-  parcelamento na adquirente, e o pagamento fica `PENDENTE`. Boleto e Pix saem dos títulos depois do faturamento (2ª
-  via). Depende de contrato e credencial com um gateway.
+- **Gateway de cartão:** exige uma conta Mercado Pago ou Asaas, com credenciais de teste para o sandbox e de produção
+  depois da homologação. Cadastre o access token, o segredo do webhook e a URL do webhook no painel do gateway.
+  - **Tokenização:** a tela de checkout recebe o token pronto. O SDK do gateway (MercadoPago.js ou a tokenização do
+    Asaas) não está embutido no portal.
+  - **Taxas e repasse:** a baixa entra pelo valor bruto na conta de liquidação. A taxa do gateway e o repasse
+    entram pela conciliação.
+  - **Estorno e chargeback:** marcam o pagamento como `ESTORNADO`, mas a devolução do adiantamento é manual.
+  - **Captura:** não há pré-autorização com captura posterior.
+- **Pagamento antecipado cancelado pela retaguarda:** cancelar o pedido em `movimentos` não cancela o adiantamento do
+  checkout; trate-o no financeiro.
 - **Antifraude:** só as regras de crédito do ERP e a divergência de UF; não há serviço externo de score.
 - **Reembolso da devolução:** a devolução gera o movimento de devolução de venda (estoque e fiscal). O crédito, estorno
   ou troca preferido pelo cliente segue manual no financeiro.

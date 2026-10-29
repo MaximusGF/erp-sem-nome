@@ -188,6 +188,7 @@ const MENU: [string, Item[]][] = [
   // claude-1 — portais (retaguarda; o acesso externo é /portal-cliente e /portal-fornecedor)
   ['Portais externos', [['/portais/contas', 'Contas dos portais', 'PTL_CONTAS'],
     ['/portais/cadastros', 'Autocadastro e alterações', 'PTL_CONTAS'], ['/portais/ecommerce', 'E-commerce: configuração e pedidos', 'PTL_CLIENTE'],
+    ['/portais/pagamentos', 'Pagamentos do checkout', 'PTL_PAGAMENTOS'],  // claude-1 — fechamento
     ['/portais/devolucoes', 'Devoluções do portal', 'PTL_CLIENTE'], ['/portais/avaliacoes', 'Avaliações dos clientes', 'PTL_CLIENTE'],
     ['/portais/fornecedores', 'Portal de fornecedores', 'PTL_FORNECEDOR']]],
   ['Fiscal', [['/fiscal/painel', 'Painel fiscal', 'FIS_LIVROS'], ['/fiscal/nfe', 'Monitor de NF-e', 'FIS_NFE'],
@@ -551,7 +552,7 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/contratos/garantias', <Ctr.GarantiasSeguros />], ['/contratos/rescisoes', <Ctr.RescisaoContratual />],
   ['/juridico/processos', <Ctr.ProcessosJudiciais />], ['/juridico/procuracoes', <Ctr.Procuracoes />],
   // claude-1 — portais
-  ['/portais/contas', <Ptl.Contas />], ['/portais/cadastros', <Ptl.Cadastros />], ['/portais/ecommerce', <Ptl.Ecommerce />],
+  ['/portais/contas', <Ptl.Contas />], ['/portais/cadastros', <Ptl.Cadastros />], ['/portais/ecommerce', <Ptl.Ecommerce />], ['/portais/pagamentos', <Ptl.PagamentosPortal />],
   ['/portais/devolucoes', <Ptl.DevolucoesPortal />], ['/portais/avaliacoes', <Ptl.AvaliacoesPortal />],
   ['/portais/fornecedores', <Ptl.FornecedoresPortal />],
   ['/cubos', <Cubos />], ['/consultas-sql', <ConsultasSQL />],

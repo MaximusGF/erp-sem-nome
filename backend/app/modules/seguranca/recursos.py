@@ -488,6 +488,9 @@ RECURSOS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "BI_ALERTAS": ("GLOBAIS", "BI — alertas gerenciais", CRUD + ("executar", "reconhecer")),
     "BI_AGENDADOS": ("GLOBAIS", "BI — relatórios agendados", CRUD + ("executar",)),
     "BI_AUDITORIA": ("GLOBAIS", "BI — auditoria de dados", ("consultar", "executar", "alterar")),
+    # claude-1 — fechamento
+    "PTL_PAGAMENTOS": ("COMERCIAL", "Gateway de cartão e pagamentos do checkout do portal",
+                       ("consultar", "alterar", "conciliar")),
 }
 
 SISTEMAS["QUALIDADE"] = "Qualidade e conformidade"  # claude-2 — qualidade

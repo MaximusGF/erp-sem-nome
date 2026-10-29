@@ -27,8 +27,9 @@ from app.modules.financeiro.models import PENDENTES, RECEBER, Baixa, Titulo
 from app.modules.financeiro.schemas import BaixaIn, MovimentoIn, TituloIn
 
 
-def _titulo_cobravel(titulo: Titulo) -> None:
-    if titulo.tipo != RECEBER or titulo.adiantamento:
+def _titulo_cobravel(titulo: Titulo, aceita_adiantamento: bool = False) -> None:
+    """`aceita_adiantamento`: cobrança antecipada (pedido do portal pago no checkout), que é adiantamento do cliente."""
+    if titulo.tipo != RECEBER or (titulo.adiantamento and not aceita_adiantamento):
         raise RegraNegocio("Cobrança bancária é para títulos a receber")
     if titulo.status not in PENDENTES:
         raise RegraNegocio(f"Título {titulo.status.lower()} não pode ser cobrado")
@@ -46,8 +47,8 @@ def convenio(db: Session, convenio_id: int, coligada_id: int) -> ConvenioCobranc
 # ---- Boleto (ERP-0106) ------------------------------------------------------------------------
 
 def emitir_boleto(db: Session, conv: ConvenioCobranca, titulo: Titulo, usuario_id: int | None,
-                  com_pix: bool = False) -> Boleto:
-    _titulo_cobravel(titulo)
+                  com_pix: bool = False, aceita_adiantamento: bool = False) -> Boleto:
+    _titulo_cobravel(titulo, aceita_adiantamento)
     ativo = db.scalar(select(Boleto.id).where(Boleto.titulo_id == titulo.id, Boleto.estado.in_(BOLETO_ATIVO)))
     if ativo:
         raise RegraNegocio(f"Título já tem o boleto {ativo} em cobrança; peça a baixa antes de emitir outro")
@@ -230,8 +231,9 @@ def ler_boleto_para_pagamento(texto: str) -> dict:
 # ---- Pix cobrança (ERP-0107) ---------------------------------------------------------------------
 
 def criar_cobranca_pix(db: Session, conv: ConvenioCobranca, titulo: Titulo, valor: Decimal | None,
-                       validade_horas: int, usuario_id: int | None) -> CobrancaPix:
-    _titulo_cobravel(titulo)
+                       validade_horas: int, usuario_id: int | None,
+                       aceita_adiantamento: bool = False) -> CobrancaPix:
+    _titulo_cobravel(titulo, aceita_adiantamento)
     if not conv.chave_pix:
         raise RegraNegocio("Convênio sem chave Pix")
     valor = q(valor if valor is not None else titulo.saldo)

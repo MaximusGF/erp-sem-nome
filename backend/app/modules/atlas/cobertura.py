@@ -471,8 +471,9 @@ COBERTURA: dict[str, tuple[str, str, str]] = {
     "ERP-0293": ("implementado", "/portal-cliente/catalogo", "busca por categoria e marca, preço da tabela do cliente/portal, estoque e prazo"),
     "ERP-0294": ("implementado", "/portal-cliente/catalogo", "ficha técnica, galeria, variações com preço, disponibilidade e frete estimado pelas tabelas de frete"),
     "ERP-0295": ("implementado", "/portal-cliente/carrinho", "itens, cupom, frete estimado e tributos estimados pelo simulador fiscal"),
-    "ERP-0296": ("parcial", "/portal-cliente/checkout",
-                 "gera o pedido de venda por movimentos.service; antifraude pelas regras de crédito; falta gateway de pagamento (cartão só guarda o token)"),
+    "ERP-0296": ("implementado", "/portal-cliente/checkout",
+                 "pedido de venda por movimentos.service; Pix e boleto à vista pela cobrança sobre um adiantamento do cliente; "
+                 "cartão no gateway Mercado Pago/Asaas com webhook idempotente; adiantamento compensa a NF; antifraude pelo crédito"),
     "ERP-0297": ("implementado", "/portal-cliente/pedidos", "pedido com status comercial, pagamento e entrega, NF-e vinculada, rastreio e cancelamento em aberto"),
     "ERP-0298": ("implementado", "/portal-cliente/devolucoes",
                  "solicitação por item da NF, inspeção na retaguarda e devolução de venda por movimentos.service.devolver; reembolso segue no financeiro"),

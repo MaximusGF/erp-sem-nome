@@ -7,7 +7,7 @@ sessões (`ptl_sessoes`) e escopo próprios; o portal de fornecedores (`portal_f
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import DateTime, ForeignKey, Numeric, String, Text, UniqueConstraint
+from sqlalchemy import DateTime, ForeignKey, LargeBinary, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base, Timestamped
@@ -245,3 +245,51 @@ class RespostaAvaliacao(Base):
     responsavel: Mapped[str] = mapped_column(String(120))
     mensagem: Mapped[str] = mapped_column(String(1000))
 
+
+
+# ---- pagamento do checkout (ERP-0296) ------------------------------------------------------------
+
+class GatewayPagamento(Timestamped, Base):
+    """Gateway de cartão da coligada (Mercado Pago ou Asaas). A credencial fica cifrada e nunca volta pela API."""
+    __tablename__ = "ptl_gateways"
+
+    coligada_id: Mapped[int] = mapped_column(ForeignKey("coligadas.id"), unique=True)
+    provedor: Mapped[str] = mapped_column(String(14))  # MERCADO_PAGO | ASAAS
+    ambiente: Mapped[str] = mapped_column(String(10), default="SANDBOX")  # SANDBOX | PRODUCAO
+    base_url: Mapped[str] = mapped_column(String(300))
+    chave_publica: Mapped[str | None] = mapped_column(String(200))  # tokenização no navegador (SDK do gateway)
+    segredos: Mapped[bytes | None] = mapped_column(LargeBinary)  # Fernet: access_token e segredo do webhook
+    conta_bancaria_id: Mapped[int] = mapped_column(ForeignKey("contas_bancarias.id"))  # onde o gateway liquida
+    parcelas_maximas: Mapped[int] = mapped_column(default=12)
+    ativo: Mapped[bool] = mapped_column(default=True)
+
+
+class PagamentoPortal(Timestamped, Base):
+    """Cobrança do pedido feita no checkout: título de adiantamento + Pix, boleto ou cartão no gateway.
+
+    O título (adiantamento do cliente) é cobrado pela cobrança bancária; pago, ele compensa os títulos da NF
+    quando o pedido é faturado. A confirmação do cartão é única por (gateway, id externo).
+    """
+    __tablename__ = "ptl_pagamentos"
+    __table_args__ = (UniqueConstraint("gateway_id", "id_externo"),)
+
+    pedido_id: Mapped[int] = mapped_column(ForeignKey("ptl_pedidos.id"), unique=True)
+    coligada_id: Mapped[int] = mapped_column(ForeignKey("coligadas.id"), index=True)
+    forma: Mapped[str] = mapped_column(String(10))  # PIX | BOLETO | CARTAO
+    titulo_id: Mapped[int] = mapped_column(ForeignKey("titulos.id"), index=True)
+    valor: Mapped[Decimal] = mapped_column(Numeric(15, 2))
+    cobranca_pix_id: Mapped[int | None] = mapped_column(ForeignKey("cob_pix.id"))
+    boleto_id: Mapped[int | None] = mapped_column(ForeignKey("cob_boletos.id"))
+    gateway_id: Mapped[int | None] = mapped_column(ForeignKey("ptl_gateways.id"))
+    id_externo: Mapped[str | None] = mapped_column(String(60))
+    parcelas: Mapped[int] = mapped_column(default=1)
+    bandeira: Mapped[str | None] = mapped_column(String(20))
+    ultimos_digitos: Mapped[str | None] = mapped_column(String(4))
+    autorizacao: Mapped[str | None] = mapped_column(String(40))
+    # PENDENTE | CONFIRMADO | RECUSADO | CANCELADO | ESTORNADO
+    status: Mapped[str] = mapped_column(String(10), default="PENDENTE", index=True)
+    status_externo: Mapped[str | None] = mapped_column(String(40))
+    mensagem: Mapped[str | None] = mapped_column(String(300))
+    confirmado_em: Mapped[datetime | None] = mapped_column(DateTime)
+    baixa_id: Mapped[int | None] = mapped_column(ForeignKey("baixas.id"))
+    valor_compensado: Mapped[Decimal] = mapped_column(Numeric(15, 2), default=0)  # já aplicado nos títulos da NF

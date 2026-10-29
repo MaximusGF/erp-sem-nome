@@ -87,15 +87,18 @@ def test_cobertura_aponta_a_rota_no_sistema(client):
     assert telas["ERP-0094"]["rota"] == "/financeiro/pagar"
     assert telas["ERP-0093"]["situacao"] == "implementado"
     assert telas["ERP-0183"]["situacao"] == "implementado"  # claude-1 — comercial
-    assert telas["ERP-0296"]["situacao"] == "parcial"  # checkout do portal: falta gateway de pagamento
+    assert telas["ERP-0296"]["situacao"] == "implementado"  # checkout do portal com Pix, boleto e gateway de cartão
     assert telas["ERP-0384"]["situacao"] == "implementado"  # claude-1 — BI (ERP-0063 virou implementado no estoque)
     assert telas["ERP-0384"]["rota"] == "/bi/executivo"
     assert telas["ERP-0415"]["situacao"] == "implementado"  # lane B: anticorrupção e terceiros
     # claude-2 — com a manutenção não sobra tela não iniciada; se voltar a haver, ela não aponta rota
     assert all(t["rota"] == "" for t in telas.values() if t["situacao"] == "nao_iniciado")
 
+    # claude-1 — fechamento: com o checkout (ERP-0296) não sobra tela parcial; o filtro continua valendo
     somente_parciais = client.get("/api/atlas/telas", params={"situacao": "parcial"}).json()
-    assert somente_parciais and all(t["situacao"] == "parcial" for t in somente_parciais)
+    assert all(t["situacao"] == "parcial" for t in somente_parciais)
+    implementadas = client.get("/api/atlas/telas", params={"situacao": "implementado"}).json()
+    assert implementadas and all(t["situacao"] == "implementado" for t in implementadas)
 
 
 def test_anotacao_substitui_a_situacao_estimada_e_ordena_por_prioridade(client):

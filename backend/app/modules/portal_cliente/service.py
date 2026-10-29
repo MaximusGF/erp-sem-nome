@@ -355,7 +355,7 @@ def condicoes_checkout(db: Session, ctx: ContextoPortal) -> list[CondicaoPagamen
     return list(db.scalars(st.order_by(CondicaoPagamento.codigo)))
 
 
-def checkout(db: Session, ctx: ContextoPortal, dados) -> PedidoPortal:
+def checkout(db: Session, ctx: ContextoPortal, dados, ip: str | None = None) -> PedidoPortal:
     if not dados.termos_aceitos:
         raise RegraNegocio("Aceite os termos de compra para concluir o pedido")
     c = carrinho_aberto(db, ctx)
@@ -372,6 +372,9 @@ def checkout(db: Session, ctx: ContextoPortal, dados) -> PedidoPortal:
             raise RegraNegocio("Pagamento com cartão exige o token do meio de pagamento")
         if 13 <= len(so_digitos(token)) <= 19 and len(so_digitos(token)) == len(token.replace(" ", "")):
             raise RegraNegocio("Envie o token gerado pelo meio de pagamento, nunca o número do cartão")
+        from app.modules.portal_cliente import pagamentos
+        if pagamentos.gateway_ativo(db, ctx.coligada.id) is None:
+            raise RegraNegocio("Pagamento com cartão indisponível nesta loja: escolha Pix ou boleto")
     resumo = resumo_carrinho(db, ctx, c)
     if resumo["subtotal"] - resumo["desconto"] < cfg.valor_minimo_pedido:
         raise RegraNegocio(f"Pedido mínimo do portal: R$ {cfg.valor_minimo_pedido}")
@@ -405,11 +408,18 @@ def checkout(db: Session, ctx: ContextoPortal, dados) -> PedidoPortal:
         endereco_entrega=_texto_endereco(entrega), endereco_cobranca=_texto_endereco(cobranca),
         transportadora_id=frete["transportadora_id"] if frete else None,
         prazo_frete_dias=frete["prazo_dias"] if frete else None, valor_frete=valor_frete,
-        forma_pagamento=dados.forma_pagamento, token_pagamento=token or None, parcelas=dados.parcelas,
+        forma_pagamento=dados.forma_pagamento, token_pagamento=None, parcelas=dados.parcelas,
         status_pagamento="PENDENTE", antifraude="REVISAO" if motivos else "APROVADO",
         antifraude_motivos="\n".join(motivos) or None, termos_aceitos_em=agora(), valor_final=mov.valor_total)
     db.add(pedido)
     c.status = "CONVERTIDO"
+    db.flush()
+    # cobrança no checkout (Pix, boleto à vista, cartão no gateway); o token do cartão é de uso único e não é guardado
+    from app.modules.portal_cliente import pagamentos
+    pag = pagamentos.iniciar(db, ctx, pedido, mov, condicao, token=token or None,
+                             bandeira=getattr(dados, "bandeira", None), ip=ip)
+    if pag is None:
+        pedido.status_pagamento = "APOS_NF"  # o título sai da NF (boleto a prazo, sem convênio)
     db.flush()
     return pedido
 
@@ -483,9 +493,11 @@ def visao_pedido(db: Session, ctx: ContextoPortal, m: Movimento, detalhe: bool =
     titulos = _titulos_do(db, ids)
     entregas = _entregas_do(db, ids)
     portal = db.scalar(select(PedidoPortal).where(PedidoPortal.movimento_id == m.id))
+    from app.modules.portal_cliente import pagamentos
+    pag = pagamentos.do_pedido(db, portal.id) if portal else None
     prazo = (m.data_emissao + timedelta(days=portal.prazo_frete_dias or 0)) if portal and portal.prazo_frete_dias else None
     d = {"id": m.id, "pedido": m.numero, "data_compra": m.data_emissao, "valor_total": m.valor_total,
-         "status_comercial": m.status, "status_pagamento": _status_pagamento(titulos),
+         "status_comercial": m.status, "status_pagamento": _status_com_checkout(db, pag, titulos),
          "status_entrega": _status_entrega(entregas, bool(notas)), "origem": "PORTAL" if portal else "ERP",
          "forma_pagamento": portal.forma_pagamento if portal else None,
          "antifraude": portal.antifraude if portal else None,
@@ -497,7 +509,19 @@ def visao_pedido(db: Session, ctx: ContextoPortal, m: Movimento, detalhe: bool =
         d["entregas"] = entregas
         d["titulos"] = [visao_titulo(db, t) for t in titulos]
         d["endereco_entrega"] = portal.endereco_entrega if portal else None
+        d["pagamento"] = pagamentos.visao(db, pag)
     return d
+
+
+def _status_com_checkout(db: Session, pag, titulos: list[Titulo]) -> str:
+    """Pedido cobrado no checkout: o pagamento antecipado manda (os títulos da NF são compensados por ele)."""
+    if pag is None:
+        return _status_pagamento(titulos)
+    if pag.status in ("CANCELADO", "RECUSADO", "ESTORNADO"):
+        return pag.status
+    if pag.status == "CONFIRMADO" or db.get(Titulo, pag.titulo_id).status == "BAIXADO":
+        return "PAGO"
+    return "AGUARDANDO_PAGAMENTO"
 
 
 def cancelar_pedido(db: Session, ctx: ContextoPortal, m: Movimento, motivo: str) -> Movimento:
@@ -505,6 +529,11 @@ def cancelar_pedido(db: Session, ctx: ContextoPortal, m: Movimento, motivo: str)
         raise RegraNegocio("Somente pedidos podem ser cancelados pelo portal")
     if m.status != "ABERTO":
         raise RegraNegocio("Pedido já aprovado pela empresa: peça o cancelamento pelo atendimento")
+    from app.modules.portal_cliente import pagamentos
+    portal = db.scalar(select(PedidoPortal).where(PedidoPortal.movimento_id == m.id))
+    pag = pagamentos.do_pedido(db, portal.id) if portal else None
+    if pag is not None:
+        pagamentos.cancelar(db, pag)
     return movimentos.cancelar(db, db.get(Filial, m.filial_id), m, f"Cancelado pelo cliente no portal: {motivo}")
 
 
@@ -545,7 +574,8 @@ def _titulos_do_cliente(db: Session, ctx: ContextoPortal):
 
 
 def titulos(db: Session, ctx: ContextoPortal, situacao: str | None = None) -> list[dict]:
-    st = _titulos_do_cliente(db, ctx).where(Titulo.adiantamento.is_(False))
+    # o adiantamento do checkout (PTL) aparece: é o que o cliente paga antes da NF
+    st = _titulos_do_cliente(db, ctx).where(or_(Titulo.adiantamento.is_(False), Titulo.origem == "PORTAL"))
     if situacao == "ABERTOS":
         st = st.where(Titulo.status.in_(PENDENTES))
     elif situacao == "PAGOS":
@@ -575,25 +605,26 @@ def segunda_via(db: Session, ctx: ContextoPortal, t: Titulo) -> dict:
     """Boleto ativo do título; sem boleto, emite um pelo convênio do portal (cobrança bancária)."""
     from app.modules.cobranca import service as cobranca
     from app.modules.cobranca.models import BOLETO_ATIVO, Boleto
-    if t.status not in PENDENTES or t.adiantamento:
+    if t.status not in PENDENTES or (t.adiantamento and t.origem != "PORTAL"):
         raise RegraNegocio("Título sem saldo a pagar")
     if not db.scalar(select(Boleto.id).where(Boleto.titulo_id == t.id, Boleto.estado.in_(BOLETO_ATIVO))):
         conv = _convenio(db, ctx)
-        cobranca.emitir_boleto(db, conv, t, None, com_pix=bool(conv.chave_pix))
+        cobranca.emitir_boleto(db, conv, t, None, com_pix=bool(conv.chave_pix), aceita_adiantamento=t.adiantamento)
     return visao_titulo(db, t)
 
 
 def pix(db: Session, ctx: ContextoPortal, t: Titulo) -> dict:
     from app.modules.cobranca import service as cobranca
-    if t.status not in PENDENTES or t.adiantamento:
+    if t.status not in PENDENTES or (t.adiantamento and t.origem != "PORTAL"):
         raise RegraNegocio("Título sem saldo a pagar")
     if not visao_titulo(db, t)["qr_pix"]:
-        cobranca.criar_cobranca_pix(db, _convenio(db, ctx), t, None, 24, None)
+        cobranca.criar_cobranca_pix(db, _convenio(db, ctx), t, None, 24, None, aceita_adiantamento=t.adiantamento)
     return visao_titulo(db, t)
 
 
 def creditos(db: Session, ctx: ContextoPortal) -> Decimal:
-    st = _titulos_do_cliente(db, ctx).where(Titulo.adiantamento.is_(True), Titulo.status.in_(PENDENTES))
+    st = _titulos_do_cliente(db, ctx).where(Titulo.adiantamento.is_(True), Titulo.status.in_(PENDENTES),
+                                            Titulo.origem != "PORTAL")
     return q(sum((t.saldo for t in db.scalars(st)), ZERO))
 
 

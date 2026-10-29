@@ -162,6 +162,55 @@ export function Ecommerce() {
   )
 }
 
+// ---- gateway de cartão e pagamentos do checkout (ERP-0296) -----------------------------------------
+export function PagamentosPortal() {
+  const [dados, setDados] = useState<any | null>(null)
+  const [g, setG] = useState<any>({ provedor: 'MERCADO_PAGO', ambiente: 'SANDBOX', base_url: '', chave_publica: '', access_token: '', segredo_webhook: '', conta_bancaria_id: '', parcelas_maximas: 12, ativo: true })
+  const [erro, setErro] = useState('')
+  const [filtro, setFiltro] = useState('')
+  const [lista, recarregar] = useLista(`${B}/pagamentos${filtro ? `?status=${filtro}` : ''}`)
+  const [contas] = useLista('/financeiro/contas')
+  const aplicar = (r: any) => {
+    setDados(r)
+    if (r.gateway) setG({ ...r.gateway, base_url: r.gateway.base_url ?? '', chave_publica: r.gateway.chave_publica ?? '', access_token: '', segredo_webhook: '' })
+  }
+  useEffect(() => { api(`${B}/gateway`).then(aplicar).catch(e => setErro(e.message)) }, [])
+  const salvar = () => tentar(async () => aplicar(await api(`${B}/gateway`, { method: 'PUT', body: {
+    provedor: g.provedor, ambiente: g.ambiente, base_url: g.base_url || null, chave_publica: g.chave_publica || null,
+    access_token: g.access_token || null, segredo_webhook: g.segredo_webhook || null,
+    conta_bancaria_id: Number(g.conta_bancaria_id), parcelas_maximas: Number(g.parcelas_maximas), ativo: g.ativo } })), setErro)
+  const sincronizar = (id: number) => tentar(() => api(`${B}/pagamentos/${id}/sincronizar`, { body: {} }), setErro, recarregar)
+  const meios = dados?.meios
+  return (
+    <>
+      <div className="topo"><h1>Pagamentos do checkout</h1></div>
+      {erro && <div className="erro">{erro}</div>}
+      {meios && <p className="muted">No checkout hoje: Pix {meios.pix_imediato ? 'na hora (convênio com chave Pix)' : 'depois do faturamento'} · boleto {meios.boleto_imediato ? 'à vista na hora' : 'depois do faturamento'} · cartão {meios.cartao ? `pelo ${meios.cartao_provedor}` : 'oculto (sem gateway)'}.</p>}
+      <h3>Gateway de cartão</h3>
+      <div className="form">
+        <label>Provedor<select value={g.provedor} onChange={e => setG({ ...g, provedor: e.target.value })}><option value="MERCADO_PAGO">Mercado Pago</option><option value="ASAAS">Asaas</option></select></label>
+        <label>Ambiente<select value={g.ambiente} onChange={e => setG({ ...g, ambiente: e.target.value })}><option value="SANDBOX">Sandbox</option><option value="PRODUCAO">Produção</option></select></label>
+        <label className="span2">URL base da API<input value={g.base_url} onChange={e => setG({ ...g, base_url: e.target.value })} placeholder={g.provedor === 'ASAAS' ? 'https://api-sandbox.asaas.com/v3' : 'https://api.mercadopago.com'} /></label>
+        <label className="span2">Access token / chave de API<input type="password" value={g.access_token} onChange={e => setG({ ...g, access_token: e.target.value })} placeholder={dados?.gateway?.segredos_cadastrados?.includes('access_token') ? 'cadastrado (vazio mantém)' : ''} /></label>
+        <label className="span2">Segredo do webhook<input type="password" value={g.segredo_webhook} onChange={e => setG({ ...g, segredo_webhook: e.target.value })} placeholder={dados?.gateway?.segredos_cadastrados?.includes('segredo_webhook') ? 'cadastrado (vazio mantém)' : ''} /></label>
+        <label className="span2">Chave pública (tokenização no navegador)<input value={g.chave_publica} onChange={e => setG({ ...g, chave_publica: e.target.value })} /></label>
+        <label>Conta de liquidação<select value={g.conta_bancaria_id ?? ''} onChange={e => setG({ ...g, conta_bancaria_id: e.target.value })}><option value="">Selecione…</option>{contas.map((c: any) => <option key={c.id} value={c.id}>{c.descricao}</option>)}</select></label>
+        <label>Parcelas máximas<input type="number" min={1} max={12} value={g.parcelas_maximas} onChange={e => setG({ ...g, parcelas_maximas: e.target.value })} /></label>
+        <label className="check"><input type="checkbox" checked={g.ativo} onChange={e => setG({ ...g, ativo: e.target.checked })} /> Ativo</label>
+        {dados?.gateway && <label className="span4">URL do webhook (cadastre no gateway)<input readOnly value={`${window.location.origin}${dados.gateway.webhook}`} onFocus={e => e.target.select()} /></label>}
+      </div>
+      <div className="botoes"><button className="primario" onClick={salvar}>Salvar gateway</button></div>
+      <div className="filtros"><label>Situação<select value={filtro} onChange={e => setFiltro(e.target.value)}><option value="">Todas</option>{['PENDENTE', 'CONFIRMADO', 'RECUSADO', 'CANCELADO', 'ESTORNADO'].map(s => <option key={s}>{s}</option>)}</select></label></div>
+      <div className="tabela"><table><thead><tr><th>Pedido</th><th>Cliente</th><th>Forma</th><th className="num">Valor</th><th>Situação</th><th>Confirmado</th><th className="num">Compensado na NF</th><th>Detalhe</th><th /></tr></thead>
+        <tbody>{lista.map((p: any) => <tr key={p.id}><td>{p.pedido}</td><td>{p.cliente}</td><td>{p.forma}{p.parcelas > 1 ? ` ${p.parcelas}x` : ''}</td><td className="num">{brl(p.valor)}</td>
+          <td><Situacao s={p.status === 'CONFIRMADO' ? 'APROVADO' : p.status} /></td><td>{dataBR(p.confirmado_em)}</td><td className="num">{brl(p.valor_compensado)}</td>
+          <td className="muted">{p.cartao ? `${p.cartao.bandeira ?? ''} final ${p.cartao.final ?? '—'} · ${p.cartao.status_gateway ?? ''}` : p.linha_digitavel ?? (p.pix_copia_cola ? 'Pix copia e cola' : '')}{p.mensagem ? ` · ${p.mensagem}` : ''}</td>
+          <td>{['PENDENTE', 'CONFIRMADO'].includes(p.status) && <button className="pequeno" onClick={() => sincronizar(p.id)}>Conferir e compensar</button>}</td></tr>)}</tbody></table>
+        {lista.length === 0 && <div className="vazio">Nenhum pagamento no checkout.</div>}</div>
+    </>
+  )
+}
+
 // ---- devoluções e avaliações do portal do cliente -------------------------------------------------
 export function DevolucoesPortal() {
   const [status, setStatus] = useState('SOLICITADA')

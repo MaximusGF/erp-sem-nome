@@ -119,12 +119,16 @@ function Carrinho() {
   const [cad] = useCarregar<any>('/cadastro', null)
   const [cupom, setCupom] = useState('')
   const [condicoes] = useCarregar<any[]>('/checkout/condicoes', [])
-  const [chk, setChk] = useState<any>({ condicao_pagamento_id: '', forma_pagamento: 'BOLETO', token_pagamento: '', parcelas: 1, termos_aceitos: false, observacao: '' })
+  const [meios] = useCarregar<any>('/checkout/meios', null)
+  const [chk, setChk] = useState<any>({ condicao_pagamento_id: '', forma_pagamento: 'BOLETO', token_pagamento: '', bandeira: '', parcelas: 1, termos_aceitos: false, observacao: '' })
+  const [feito, setFeito] = useState<any | null>(null)
+  if (feito) return <PagamentoDoPedido r={feito} abrir={() => navigate(`${B}/pedidos?novo=${feito.movimento_id}`)} />
   if (!c) return erro ? <div className="erro">{erro}</div> : <div className="carregando">Carregando…</div>
   const alterar = (id: number, quantidade: number) => tentar(() => api(`/carrinho/itens/${id}`, { method: 'PUT', body: { quantidade } }), setErro, recarregar)
   const finalizar = () => tentar(async () => {
-    const r = await api('/checkout', { body: { ...chk, condicao_pagamento_id: Number(chk.condicao_pagamento_id), token_pagamento: chk.token_pagamento || null, endereco_entrega_id: c.endereco_entrega.id } })
-    navigate(`${B}/pedidos?novo=${r.movimento_id}`)
+    const r: any = await api('/checkout', { body: { ...chk, condicao_pagamento_id: Number(chk.condicao_pagamento_id), token_pagamento: chk.token_pagamento || null, bandeira: chk.bandeira || null, endereco_entrega_id: c.endereco_entrega.id } })
+    if (r.pagamento) setFeito(r)
+    else navigate(`${B}/pedidos?novo=${r.movimento_id}`)
   }, setErro)
   return (
     <>
@@ -154,14 +158,36 @@ function Carrinho() {
         <h3>Checkout e pagamento</h3>
         <div className="form">
           <label>Condição<select value={chk.condicao_pagamento_id} onChange={e => setChk({ ...chk, condicao_pagamento_id: e.target.value })}><option value="">Selecione…</option>{condicoes.map(x => <option key={x.id} value={x.id}>{x.descricao}</option>)}</select></label>
-          <label>Forma de pagamento<select value={chk.forma_pagamento} onChange={e => setChk({ ...chk, forma_pagamento: e.target.value })}><option value="BOLETO">Boleto</option><option value="PIX">Pix</option><option value="CARTAO">Cartão (token)</option></select></label>
-          {chk.forma_pagamento === 'CARTAO' && <><label>Token do cartão<input value={chk.token_pagamento} onChange={e => setChk({ ...chk, token_pagamento: e.target.value })} placeholder="gerado pelo meio de pagamento" /></label>
-            <label>Parcelas<input type="number" min={1} max={12} value={chk.parcelas} onChange={e => setChk({ ...chk, parcelas: Number(e.target.value) })} /></label></>}
+          <label>Forma de pagamento<select value={chk.forma_pagamento} onChange={e => setChk({ ...chk, forma_pagamento: e.target.value })}><option value="BOLETO">Boleto</option><option value="PIX">Pix</option>{meios?.cartao && <option value="CARTAO">Cartão de crédito</option>}</select></label>
+          {chk.forma_pagamento === 'CARTAO' && meios?.cartao && <><label>Token do cartão<input value={chk.token_pagamento} onChange={e => setChk({ ...chk, token_pagamento: e.target.value })} placeholder={`gerado pelo SDK ${meios.cartao_provedor === 'ASAAS' ? 'do Asaas' : 'do Mercado Pago'}`} /></label>
+            {meios.cartao_provedor === 'MERCADO_PAGO' && <label>Bandeira<input value={chk.bandeira} onChange={e => setChk({ ...chk, bandeira: e.target.value })} placeholder="visa, master…" /></label>}
+            <label>Parcelas<input type="number" min={1} max={meios.parcelas_maximas} value={chk.parcelas} onChange={e => setChk({ ...chk, parcelas: Number(e.target.value) })} /></label></>}
           <label className="span4">Observação<input value={chk.observacao} onChange={e => setChk({ ...chk, observacao: e.target.value })} /></label>
           <label className="check span4"><input type="checkbox" checked={chk.termos_aceitos} onChange={e => setChk({ ...chk, termos_aceitos: e.target.checked })} /> Li e aceito os termos de compra, troca e devolução</label>
         </div>
         <div className="botoes"><button className="primario" onClick={finalizar}>Finalizar pedido</button></div>
       </>}
+    </>
+  )
+}
+
+function InstrucoesPagamento({ p }: { p: any }) {
+  return (
+    <div className="card">
+      <p>Pagamento <Situacao s={p.status} /> · {p.forma}{p.parcelas > 1 ? ` em ${p.parcelas}x` : ''} · {brl(p.valor)}</p>
+      {p.pix_copia_cola && p.status === 'PENDENTE' && <label className="span4">Pix copia e cola{p.pix_expira_em ? ` (vale até ${dataHora(p.pix_expira_em)})` : ''}<input readOnly value={p.pix_copia_cola} onFocus={e => e.target.select()} /></label>}
+      {p.linha_digitavel && p.status === 'PENDENTE' && <label className="span4">Linha digitável do boleto (vence {dataBR(p.boleto_vencimento)})<input readOnly value={p.linha_digitavel} onFocus={e => e.target.select()} /></label>}
+      {p.cartao && <p className="muted">Cartão {p.cartao.bandeira ?? ''} final {p.cartao.final ?? '—'}{p.status === 'PENDENTE' ? ' · em análise pela operadora' : ''}</p>}
+    </div>
+  )
+}
+
+function PagamentoDoPedido({ r, abrir }: { r: any; abrir: () => void }) {
+  return (
+    <>
+      <div className="topo"><h1>Pedido {r.pedido} recebido</h1></div>
+      <InstrucoesPagamento p={r.pagamento} />
+      <div className="botoes"><button className="primario" onClick={abrir}>Ver meus pedidos</button></div>
     </>
   )
 }
@@ -201,6 +227,7 @@ function Pedidos() {
       {det && <Modal titulo={`Pedido ${det.pedido}`} largo onFechar={() => setDet(null)}>
         <p>Comercial <Situacao s={det.status_comercial} /> · Pagamento <Situacao s={det.status_pagamento} /> · Entrega <Situacao s={det.status_entrega} />{det.antifraude === 'REVISAO' && <> · <span className="alerta">em análise</span></>}</p>
         <p className="muted">Entrega: {det.endereco_entrega ?? '—'} · Rastreio: {det.rastreamento.join(', ') || '—'}</p>
+        {det.pagamento && <InstrucoesPagamento p={det.pagamento} />}
         <div className="tabela"><table><thead><tr><th>SKU</th><th>Produto</th><th className="num">Qtd</th><th className="num">Faturado</th><th className="num">Valor</th><th>Prazo</th></tr></thead>
           <tbody>{det.itens.map((i: any) => <tr key={i.id}><td>{i.sku}</td><td>{i.descricao}</td><td className="num">{num(i.qtd, 0)}</td><td className="num">{num(i.atendida, 0)}</td><td className="num">{brl(i.valor)}</td><td>{dataBR(i.prazo)}</td></tr>)}</tbody></table></div>
         <div className="botoes">{det.pode_cancelar && <button className="perigo" onClick={cancelar}>Cancelar pedido</button>}</div>
