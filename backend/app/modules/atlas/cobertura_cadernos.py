@@ -446,7 +446,7 @@ COBERTURA_CADERNOS: dict[str, dict[str, list[tuple[str, str, str, str]]]] = {
             (I, "B", "/importacao", "férias gozadas e rescisões pagas"),
             (N, "C", "", "patrimônio"),
             (N, "D", "", "projetos"),
-            (N, "D", "", "contratos"),
+            (I, "D", "/importacao", "contratos vigentes com o saldo a faturar e encerrados para consulta"),
             (I, "A", "/importacao", "processos de aprovação e níveis de alçada"),
             (I, "A", "/importacao", "parâmetros contábeis, financeiros e alíquotas, com valor anterior devolvido na reversão"),
             (I, "A", "/importacao/historico", "histórico do legado só para consulta"),
