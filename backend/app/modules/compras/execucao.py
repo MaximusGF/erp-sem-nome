@@ -222,9 +222,11 @@ def _em_conferencia(db: Session, oc_item_id: int, exceto: int | None = None) -> 
 
 
 def registrar_recebimento(db: Session, oc: OrdemCompra, dados, usuario_id: int,
-                          rec: Recebimento | None = None) -> Recebimento:
+                          rec: Recebimento | None = None, filial_destino_id: int | None = None) -> Recebimento:
     """Pré-recebimento: conta e confere por item; nada entra no estoque até o aceite. Com `rec`, refaz a contagem
-    de um pré-recebimento ainda em conferência."""
+    de um pré-recebimento ainda em conferência. `filial_destino_id`: compra compartilhada, a filial que recebe
+    (o recebimento e o local de estoque são dela; a OC continua na filial compradora)."""
+    filial_rec = filial_destino_id or (rec.filial_id if rec is not None else oc.filial_id)
     if rec is not None:
         if rec.status != "EM_CONFERENCIA":
             raise RegraNegocio("Só recebimento em conferência pode ser alterado")
@@ -247,7 +249,7 @@ def registrar_recebimento(db: Session, oc: OrdemCompra, dados, usuario_id: int,
     precisa_local = False
     novo = rec is None
     if novo:
-        rec = Recebimento(filial_id=oc.filial_id, numero=proximo_numero(db, oc.filial_id, "REC"), ordem_id=oc.id,
+        rec = Recebimento(filial_id=filial_rec, numero=proximo_numero(db, filial_rec, "REC"), ordem_id=oc.id,
                           chave_idempotencia=dados.chave_idempotencia, status="EM_CONFERENCIA")
     else:
         rec.itens.clear()
@@ -283,7 +285,7 @@ def registrar_recebimento(db: Session, oc: OrdemCompra, dados, usuario_id: int,
         if not local_id:
             raise RegraNegocio("Informe o almoxarifado (local de estoque) do recebimento")
         from app.modules.estoque import service as estoque
-        estoque.validar_local(db, local_id, oc.filial_id)
+        estoque.validar_local(db, local_id, filial_rec)
     rec.local_id = local_id
     if novo:
         db.add(rec)
@@ -595,11 +597,23 @@ def liberar_nota(db: Session, nota: NotaFornecedor, usuario_id: int) -> NotaForn
         itens_oc[ni.oc_item_id].quantidade_faturada += ni.quantidade
     # divergência de preço aceita paga a nota; a decisão "cobrar fornecedor" fica registrada para o abatimento
     total = q(nota.valor_total * oc.taxa_cambio)
-    financeiro.gerar_titulos(
-        db, filial_id=nota.filial_id, tipo="PAGAR", prefixo="NFC", numero=str(nota.numero),
-        parceiro_id=nota.fornecedor_id, natureza_id=nota.natureza_id, emissao=nota.emissao, total=total,
-        vencimentos=cond.vencimentos(nota.emissao), origem=ORIGEM_NOTA, origem_id=nota.id,
-        historico=f"NF {nota.numero}/{nota.serie} · OC {oc.numero} (três vias)")
+    from app.modules.compras import compartilhada  # compra compartilhada: o título é rateado por filial
+    partes = compartilhada.partes_da_nota(db, oc, nota, total) or [(nota.filial_id, total)]
+    for filial_id, valor in partes:
+        if valor <= 0:
+            continue
+        numero = str(nota.numero)
+        if len(partes) > 1:  # o número do título é único por parceiro: a parte da filial leva o código dela
+            from app.modules.core.models import Filial
+            numero = f"{nota.numero}-{db.get(Filial, filial_id).codigo}"[:20]
+        titulos = financeiro.gerar_titulos(
+            db, filial_id=filial_id, tipo="PAGAR", prefixo="NFC", numero=numero,
+            parceiro_id=nota.fornecedor_id, natureza_id=nota.natureza_id, emissao=nota.emissao, total=valor,
+            vencimentos=cond.vencimentos(nota.emissao), origem=ORIGEM_NOTA, origem_id=nota.id,
+            historico=f"NF {nota.numero}/{nota.serie} · OC {oc.numero} (três vias)"
+                      + (" · rateio da compra compartilhada" if len(partes) > 1 else ""))
+        if len(partes) > 1:
+            compartilhada.registrar_rateio(db, oc, nota, filial_id, valor, total, titulos)
     nota.status, nota.liberada_em, nota.liberada_por = "LIBERADA", datetime.now(), usuario_id
     base.evento(db, "NOTA", nota.id, "Liberada", f"Título a pagar {total} gerado", filial_id=nota.filial_id,
                 requisicao_id=oc.requisicao_id, usuario_id=usuario_id)

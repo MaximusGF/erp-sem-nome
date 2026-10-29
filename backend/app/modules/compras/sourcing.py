@@ -190,6 +190,11 @@ def consolidar(db: Session, filial: Filial, ids: list[int], titulo: str, usuario
     reqs = [db.get(Requisicao, i) for i in sorted(set(ids))]
     if any(r is None or r.filial_id != filial.id for r in reqs):
         raise RegraNegocio("Todas as requisições devem ser da filial ativa")
+    return criar_consolidada(db, filial, reqs, titulo, usuario_id)
+
+
+def validar_consolidaveis(db: Session, reqs: list[Requisicao]) -> int | None:
+    """Aprovadas, sem cotação, spot e da mesma categoria. Devolve a categoria comum."""
     for r in reqs:
         if r.status != APROVADA or r.triagem == "DEVOLVIDA":
             raise RegraNegocio(f"Requisição {r.numero} não está aprovada aguardando compra")
@@ -200,6 +205,13 @@ def consolidar(db: Session, filial: Filial, ids: list[int], titulo: str, usuario
     categorias = {r.categoria_id for r in reqs if r.categoria_id}
     if len(categorias) > 1:
         raise RegraNegocio("Só se consolidam requisições da mesma categoria de compra")
+    return next(iter(categorias), None)
+
+
+def criar_consolidada(db: Session, filial: Filial, reqs: list[Requisicao], titulo: str, usuario_id: int,
+                      justificativa: str | None = None) -> Requisicao:
+    """Nova requisição aprovada na `filial` com os itens somados; as de origem ficam CONSOLIDADA."""
+    categoria_id = validar_consolidaveis(db, reqs)
     agrupado: dict[tuple, dict] = {}
     for r in reqs:
         for i in r.itens:
@@ -213,12 +225,13 @@ def consolidar(db: Session, filial: Filial, ids: list[int], titulo: str, usuario
             g["valor"] += i.quantidade_comprar * i.valor_estimado
     nova = Requisicao(filial_id=filial.id, numero=proximo_numero(db, filial.id, "REQ"), titulo=titulo[:150],
                       solicitante_id=usuario_id, status=APROVADA, nivel_atual=0, triagem="PENDENTE",
-                      categoria_id=next(iter(categorias), None), categoria=reqs[0].categoria,
+                      categoria_id=categoria_id, categoria=reqs[0].categoria,
                       urgente=any(r.urgente for r in reqs), prioridade=max(
                           (r.prioridade for r in reqs), key=lambda p: ["BAIXA", "MEDIA", "ALTA", "URGENTE"].index(p)
                           if p in ("BAIXA", "MEDIA", "ALTA", "URGENTE") else 1),
                       data_necessidade=min((r.data_necessidade for r in reqs if r.data_necessidade), default=None),
-                      justificativa="Consolidação das requisições " + ", ".join(str(r.numero) for r in reqs),
+                      justificativa=justificativa or "Consolidação das requisições " + ", ".join(
+                          str(r.numero) for r in reqs),
                       centro_custo_id=reqs[0].centro_custo_id, natureza_id=reqs[0].natureza_id,
                       comprador_id=reqs[0].comprador_id, modalidade="SPOT")
     db.add(nova)

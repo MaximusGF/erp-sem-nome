@@ -40,6 +40,7 @@ Telas em `frontend/src/pages/compras.tsx` (requisições e alçadas), `compras_s
 | ERP-0053 | Avaliação de fornecedores | Avaliação de fornecedores | `/compras/avaliacoes` (`previa`, `concluir`) | `CMP_AVALIACAO` |
 | ERP-0054 | Savings e resultados | Savings e resultados | `/compras/savings` (`reapurar`, `validar`) | `CMP_SAVINGS` |
 | — | Visão P2P | Visão P2P | `GET /compras/p2p/{requisicao_id}` | `CMP_COTACOES` |
+| — | Compras compartilhadas | Compras compartilhadas | `/compras/compartilhadas` (`candidatas`, `recebimentos`, `cancelar`) | `CMP_COMPARTILHADAS` |
 
 ## Fluxo
 
@@ -168,6 +169,24 @@ compra emergencial (aprovação extraordinária).
   validados no período, aprovações pendentes, valor contratado e comprado, com metas por período.
 - **Visão P2P:** solicitação do portal, requisições consolidadas, aprovações, RFQs, OCs, recebimentos, notas,
   divergências, devoluções, títulos (OC, nota e devolução), dimensões por item e linha do tempo dos eventos.
+- **Compras compartilhadas** (`compartilhada.py`): uma compra para várias filiais da mesma coligada.
+  - **Criação:** a filial ativa (compradora) junta requisições aprovadas de duas ou mais filiais. Valem as regras
+    da consolidação: aprovadas, sem cotação, spot e da mesma categoria. As de uma só filial usam a consolidação da
+    fila.
+    - Nasce uma requisição consolidada aprovada na compradora, e as de origem ficam `CONSOLIDADA`.
+    - A distribuição guarda produto × filial, com o local de estoque (da própria filial) e a data de entrega.
+  - **Compra:** cotação ou RFQ e OC pelo fluxo normal sobre a consolidada. É uma RFQ e uma OC por fornecedor,
+    emitidas na compradora; a tela mostra a quantidade de cada filial.
+  - **Recebimento por filial:** a filial de destino registra o recebimento da sua parte
+    (`execucao.registrar_recebimento` com `filial_destino_id`). Recebimento, local e estoque são dela, e o aceite é o
+    de sempre. A quantidade aceita não passa do destinado à filial menos o já recebido ou em conferência.
+  - **Custo:** cada filial recebe pelo custo unitário da OC (preço × câmbio + IPI + frete e custos rateados), então
+    o custo fica na filial que estocou.
+  - **Título por filial:** ao liberar a nota, `execucao.liberar_nota` gera um título a pagar em cada filial. O
+    valor de cada item da nota é rateado pela quantidade aceita na filial (sem recebimento, pela distribuição).
+    - O número do título leva o código da filial (`4401-01`), porque o número é único por fornecedor.
+    - O rateio fica em `cmp_compartilhada_rateios`.
+  - **Cancelamento:** só antes da OC. Cancela a consolidada e devolve as requisições de origem à fila, aprovadas.
 
 ## Integração
 
@@ -192,7 +211,7 @@ Tabelas novas: `cmp_categorias`, `cmp_triagem_checklist`, `cmp_aprovacao_votos`,
 `cmp_devolucoes`, `cmp_devolucao_itens`, `cmp_contratos`, `cmp_contrato_itens`, `cmp_contrato_liberacoes`,
 `cmp_contrato_reajustes`, `cmp_emergenciais`, `cmp_emergencial_evidencias`, `cmp_homologacoes`,
 `cmp_homologacao_documentos`, `cmp_avaliacoes`, `cmp_avaliacao_metricas`, `cmp_savings`, `cmp_saving_itens`,
-`cmp_metas`, `cmp_eventos`.
+`cmp_metas`, `cmp_eventos`, `cmp_compartilhadas`, `cmp_compartilhada_itens`, `cmp_compartilhada_rateios`.
 
 Colunas novas em tabelas existentes (rodar `tools/sincronizar_esquema.py --aplicar` no banco do Docker):
 
@@ -208,11 +227,17 @@ Colunas novas em tabelas existentes (rodar `tools/sincronizar_esquema.py --aplic
   `moeda`, `taxa_cambio`, `valor_frete`, `valor_ipi`, `motivo_encerramento`, `titulo_na_emissao`.
 
 OCs emitidas antes desta versão não têm itens em `cmp_oc_itens`: seguem no fluxo antigo (título na emissão).
+As compras compartilhadas não criaram coluna em tabela existente: o recebimento da filial de destino usa o
+`filial_id` que `cmp_recebimentos` já tinha.
 
 ## Lacunas conhecidas
 
-- Compras compartilhadas entre filiais (consolidação multi-filial com entrega por filial) não foram feitas: a
-  consolidação é por filial.
+- **Compra compartilhada:**
+  - **Fiscal:** a NF do fornecedor é emitida para o CNPJ da compradora. Se o fornecedor entregar direto nas
+    outras filiais, a nota fiscal de cada filial é tema do Fiscal; o ERP só rateia o título e o estoque.
+  - **Títulos:** o rateio vale para títulos gerados na liberação da nota (fluxo de três vias). A OC com título na
+    emissão (`gerar_titulo`) gera o título só na compradora.
+  - **Recebimento:** a tolerância de recebimento da categoria vale para a OC inteira, não por filial.
 - Envio real do convite da RFQ por e-mail e portal do fornecedor para responder a proposta: a proposta é
   registrada pelo comprador.
 - A NF de devolução é informada (número/chave); a emissão fica no módulo Fiscal.

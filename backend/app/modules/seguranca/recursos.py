@@ -491,6 +491,8 @@ RECURSOS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     # claude-1 — fechamento
     "PTL_PAGAMENTOS": ("COMERCIAL", "Gateway de cartão e pagamentos do checkout do portal",
                        ("consultar", "alterar", "conciliar")),
+    "CMP_COMPARTILHADAS": ("COMPRAS", "Compras compartilhadas entre filiais (distribuição, recebimento e rateio)",
+                           ("consultar", "incluir", "receber", "cancelar")),
 }
 
 SISTEMAS["QUALIDADE"] = "Qualidade e conformidade"  # claude-2 — qualidade

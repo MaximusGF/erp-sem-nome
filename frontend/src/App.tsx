@@ -11,6 +11,7 @@ import ImportarXml from './pages/ImportarXml'
 import { Requisicoes, Alcadas } from './pages/compras'
 import * as CmpS from './pages/compras_sourcing' // lane C
 import * as CmpE from './pages/compras_execucao' // lane C
+import { ComprasCompartilhadas } from './pages/compras_compartilhadas' // claude-1 — fechamento
 import { MonitorNFe, Inutilizacoes } from './pages/nfe'
 import TabelasPreco from './pages/TabelasPreco'
 import { Kardex, Saldos } from './pages/estoque'
@@ -103,7 +104,8 @@ const MENU: [string, Item[]][] = [
     ['/compras/recebimentos', 'Conferência de recebimento', 'CMP_RECEBIMENTOS'], ['/compras/notas', 'Notas do fornecedor (três vias)', 'CMP_NOTAS'],
     ['/compras/divergencias', 'Gestão de divergências', 'CMP_NOTAS'], ['/compras/devolucoes', 'Devolução ao fornecedor', 'CMP_DEVOLUCOES'],
     ['/compras/homologacao', 'Homologação de fornecedores', 'CMP_HOMOLOGACAO'], ['/compras/avaliacao', 'Avaliação de fornecedores', 'CMP_AVALIACAO'],
-    ['/compras/savings', 'Savings e resultados', 'CMP_SAVINGS'], ['/compras/p2p', 'Visão P2P', 'CMP_COTACOES']]],
+    ['/compras/savings', 'Savings e resultados', 'CMP_SAVINGS'], ['/compras/p2p', 'Visão P2P', 'CMP_COTACOES'],
+    ['/compras/compartilhadas', 'Compras compartilhadas', 'CMP_COMPARTILHADAS']]],  // claude-1 — fechamento
   ['Comercial IJP', [['/comercial/painel', 'Carteira e pendências', 'CML_FORMALIZACOES'],
     ['/comercial/formalizacoes', 'Formalização de vendas', 'CML_FORMALIZACOES'],
     ['/comercial/dossies', 'Dossiês de projeto', 'CML_DOSSIES'],
@@ -414,6 +416,7 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/compras', <Movimentos key="COMPRA" classe="COMPRA" titulo="Compras" />],
   ['/compras/requisicoes', <Requisicoes />],
   ['/compras/alcadas', <Alcadas />],
+  ['/compras/compartilhadas', <ComprasCompartilhadas />],  // claude-1 — fechamento
   ['/compras/importar-xml', <ImportarXml />],
   // lane C — compras
   ['/compras/painel', <CmpS.PainelCompras />], ['/compras/fila', <CmpS.FilaRequisicoes />], ['/compras/triagem', <CmpS.Triagem />],
