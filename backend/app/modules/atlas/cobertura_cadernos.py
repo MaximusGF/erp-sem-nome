@@ -271,7 +271,7 @@ COBERTURA_CADERNOS: dict[str, dict[str, list[tuple[str, str, str, str]]]] = {
         (I, "A", "/config/parametros", "central de parâmetros (financeiro, contábil, crédito; fiscal e sistema para consulta) com histórico"),
         # Outros módulos
         (I, "D", "/contratos/central", "ciclo do contrato, obrigações, aditivos, medições, garantias, rescisão e contencioso"),  # claude-1
-        (N, "D", "", "projetos"),
+        (I, "D", "/projetos/cadastro", "projeto, EAP, cronograma, alocação, horas, despesas, medição, escopo, riscos, entrega e encerramento"),  # claude-2
         (I, "D", "/servicos/ordens", "catálogo, orçamento, OS com apontamento e peças, agenda, checklist e NFS-e"),
         (N, "C", "", "produção"),
         (I, "C", "/qualidade/painel", "planos de controle, inspeções, NC, quarentena, CAPA, auditorias, homologação, calibração, reclamações e indicadores"),  # claude-2
@@ -409,8 +409,8 @@ COBERTURA_CADERNOS: dict[str, dict[str, list[tuple[str, str, str, str]]]] = {
         (I, "B", "/folha/admissoes", "admissão cria acesso; rescisão revoga"),
         (I, "C", "/patrimonio/depreciacao", ""),
         (N, "C", "", "patrimônio → manutenção"),
-        (N, "D", "", "projetos → compras"),
-        (N, "D", "", "projetos → financeiro"),
+        (I, "D", "/projetos/cadastro", "requisição de compra do projeto pelo serviço de compras, com centro de custo e custo comprometido"),  # claude-2
+        (I, "D", "/projetos/medicoes", "título a receber da medição e a pagar da despesa pelo serviço financeiro"),  # claude-2
         (I, "A", "/bancario/pagamentos", ""),
         (I, "A", "/bancario/conciliacao", "retorno CNAB e extrato OFX"),
         (I, "A", "/contabil/eventos-baixa", "principal, juros, multa e desconto por tipo, natureza e forma de pagamento"),
@@ -445,7 +445,7 @@ COBERTURA_CADERNOS: dict[str, dict[str, list[tuple[str, str, str, str]]]] = {
             (I, "B", "/importacao/ponto", "marcações AFD/CSV apuradas no tratamento de ponto"),
             (I, "B", "/importacao", "férias gozadas e rescisões pagas"),
             (N, "C", "", "patrimônio"),
-            (N, "D", "", "projetos"),
+            (I, "D", "/projetos/parametros", "importação de projetos e EAP por CSV com simulação e resultado por linha"),  # claude-2
             (I, "D", "/importacao", "contratos vigentes com o saldo a faturar e encerrados para consulta"),
             (I, "A", "/importacao", "processos de aprovação e níveis de alçada"),
             (I, "A", "/importacao", "parâmetros contábeis, financeiros e alíquotas, com valor anterior devolvido na reversão"),

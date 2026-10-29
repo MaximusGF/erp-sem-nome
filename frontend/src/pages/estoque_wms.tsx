@@ -12,10 +12,12 @@ export async function tentar(f: () => Promise<unknown>, setErro: (m: string) => 
 
 const VERDES = ['ARMAZENADA', 'CONFERIDA', 'ATENDIDA', 'APROVADO', 'APROVADA', 'LIBERADO', 'LIBERADA', 'SEPARADA', 'FECHADA',
   'EXPEDIDA', 'ENTREGUE', 'RECEBIDA', 'CONTADO', 'AJUSTADO', 'APLICADA', 'EM_ESTOQUE', 'OK', 'REQUISITADA', 'CONSUMIDA',
-  'VIGENTE', 'CONFORME', 'ENCERRADA', 'CONCLUIDA', 'HOMOLOGADO', 'ATINGIDO', 'ATIVO']
+  'VIGENTE', 'CONFORME', 'ENCERRADA', 'CONCLUIDA', 'HOMOLOGADO', 'ATINGIDO', 'ATIVO',
+  'EM_ANDAMENTO', 'CONFIRMADA', 'LANCADA', 'BAIXADO', 'FATURADA', 'ACEITA', 'MITIGADO', 'ENCERRADO']
 const VERMELHOS = ['CANCELADA', 'CANCELADO', 'ESTORNADA', 'REJEITADO', 'REJEITADA', 'BLOQUEADO', 'QUARENTENA', 'DIVERGENTE',
   'EXPIRADA', 'RECEBIDA_COM_DIVERGENCIA', 'NOK', 'BAIXADO', 'DESCARTADA',
-  'REPROVADA', 'REPROVADO', 'NAO_CONFORME', 'NAO_ATINGIDO', 'SUSPENSO', 'RETIDA', 'VENCIDO', 'CRITICA']
+  'REPROVADA', 'REPROVADO', 'NAO_CONFORME', 'NAO_ATINGIDO', 'SUSPENSO', 'RETIDA', 'VENCIDO', 'CRITICA',
+  'RECUSADA', 'ESTORNADO']
 
 export const Situacao = ({ s }: { s?: string | null }) => s
   ? <span className={`status ${VERDES.includes(s) ? 'FATURADO' : VERMELHOS.includes(s) ? 'CANCELADO' : 'ABERTO'}`}>{s.replace(/_/g, ' ')}</span>
@@ -56,7 +58,7 @@ export function Eventos({ eventos }: { eventos?: any[] }) {
     <tbody>{eventos.map(e => <tr key={e.id}><td>{dataBR(e.data_hora)} {String(e.data_hora).slice(11, 16)}</td><td>{e.acao}</td><td>{e.descricao}</td></tr>)}</tbody></table></div></>
 }
 
-export type Coluna = { campo: string; rotulo: string; tipo?: 'produto' | 'numero' | 'data' | 'texto' | 'lote' | 'endereco' | 'series' | 'usuario' | 'check'; opcoes?: string[] }
+export type Coluna = { campo: string; rotulo: string; tipo?: 'produto' | 'numero' | 'data' | 'texto' | 'lote' | 'endereco' | 'series' | 'usuario' | 'check'; opcoes?: string[]; itens?: any[]; rotulo_item?: (i: any) => string }
 
 /** Grade editável de linhas (itens de documento). */
 export function Grade({ linhas, setLinhas, colunas, cad, lotes = [], enderecos = [], nova }: {
@@ -67,7 +69,8 @@ export function Grade({ linhas, setLinhas, colunas, cad, lotes = [], enderecos =
     <div className="tabela"><table>
       <thead><tr>{colunas.map(c => <th key={c.campo}>{c.rotulo}</th>)}<th /></tr></thead>
       <tbody>{linhas.map((l, i) => <tr key={i}>{colunas.map(c => <td key={c.campo}>
-        {c.opcoes ? <select value={l[c.campo] ?? ''} onChange={e => muda(i, c.campo, e.target.value)}>{c.opcoes.map(o => <option key={o}>{o}</option>)}</select>
+        {c.itens ? <Sel itens={c.itens} value={l[c.campo]} rotulo={c.rotulo_item ?? (x => x.nome)} onChange={v => muda(i, c.campo, v)} />
+          : c.opcoes ? <select value={l[c.campo] ?? ''} onChange={e => muda(i, c.campo, e.target.value)}>{c.opcoes.map(o => <option key={o}>{o}</option>)}</select>
           : c.tipo === 'usuario' ? <Sel itens={cad.usuarios} value={l[c.campo]} rotulo={u => u.nome} onChange={v => muda(i, c.campo, v)} />
           : c.tipo === 'check' ? <input type="checkbox" checked={!!l[c.campo]} onChange={e => muda(i, c.campo, e.target.checked)} />
           : c.tipo === 'produto' ? <Sel itens={cad.produtos} value={l[c.campo]} rotulo={cad.rotProduto} onChange={v => muda(i, c.campo, v)} />

@@ -18,6 +18,7 @@ SISTEMAS = {
     "PATRIMONIO": "Patrimônio",
     "RH": "RH / Folha",
     "QUALIDADE": "Qualidade",  # claude-2
+    "PROJETOS": "Projetos e obras",  # claude-2
 }
 
 # recurso: (sistema, descrição, ações)
@@ -159,6 +160,30 @@ RECURSOS: dict[str, tuple[str, str, tuple[str, ...]]] = {
                         ("consultar", "incluir", "alterar", "analisar", "responder", "encerrar", "cancelar")),
     "QUA_INDICADORES": ("QUALIDADE", "Indicadores da qualidade e planos de melhoria",
                         ("consultar", "incluir", "alterar", "apurar")),
+    # claude-2 — projetos e obras
+    "PRJ_PORTFOLIO": ("PROJETOS", "Portfólio de projetos", ("consultar",)),
+    "PRJ_PARAMETROS": ("PROJETOS", "Parâmetros de projetos", ("consultar", "alterar")),
+    "PRJ_PROJETOS": ("PROJETOS", "Cadastro do projeto", CRUD + ("iniciar", "suspender", "cancelar")),
+    "PRJ_EAP": ("PROJETOS", "Estrutura analítica (EAP)", CRUD + ("executar", "cancelar")),
+    "PRJ_CRONOGRAMA": ("PROJETOS", "Cronograma e marcos", ("consultar", "incluir", "alterar", "atingir", "cancelar")),
+    "PRJ_ALOCACOES": ("PROJETOS", "Alocação de recursos",
+                      ("consultar", "incluir", "alterar", "confirmar", "encerrar", "cancelar")),
+    "PRJ_APONTAMENTOS": ("PROJETOS", "Apontamento de horas",
+                         ("consultar", "incluir", "alterar", "enviar", "aprovar", "reprovar", "estornar")),
+    "PRJ_DESPESAS": ("PROJETOS", "Despesas do projeto", ("consultar", "incluir", "alterar", "aprovar", "lancar", "cancelar")),
+    "PRJ_CONSUMOS": ("PROJETOS", "Consumo de material da obra",
+                     ("consultar", "incluir", "alterar", "baixar", "estornar", "cancelar")),
+    "PRJ_REQUISICOES": ("PROJETOS", "Requisição de compra do projeto", ("consultar", "incluir")),
+    "PRJ_MEDICOES": ("PROJETOS", "Medição de obra e contrato",
+                     ("consultar", "incluir", "alterar", "enviar", "aprovar", "reprovar", "faturar", "cancelar")),
+    "PRJ_MUDANCAS": ("PROJETOS", "Mudança de escopo",
+                     ("consultar", "incluir", "alterar", "submeter", "aprovar", "reprovar", "cancelar")),
+    "PRJ_RISCOS": ("PROJETOS", "Riscos e impedimentos", ("consultar", "incluir", "alterar", "tratar", "encerrar")),
+    "PRJ_ENTREGAS": ("PROJETOS", "Entrega e aceite",
+                     ("consultar", "incluir", "alterar", "registrar", "aceitar", "recusar", "cancelar")),
+    "PRJ_ENCERRAMENTO": ("PROJETOS", "Encerramento do projeto",
+                         ("consultar", "incluir", "alterar", "submeter", "aprovar", "reprovar")),
+    "PRJ_IMPORTACAO": ("PROJETOS", "Importação de projetos e EAP", ("consultar", "executar")),
 
     "FIS_REGRAS": ("FISCAL", "Regras de tributação e alíquotas", CRUD),
     "FIS_LIVROS": ("FISCAL", "Livros fiscais", ("consultar",)),

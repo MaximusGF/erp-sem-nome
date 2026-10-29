@@ -16,6 +16,7 @@ import TabelasPreco from './pages/TabelasPreco'
 import { Kardex, Saldos } from './pages/estoque'
 import * as Wms from './pages/estoque_wms' // claude-2
 import * as Qua from './pages/qualidade' // claude-2
+import * as Prj from './pages/projetos' // claude-2
 import { Apuracao, Difal, Livros, AliquotasUF } from './pages/fiscal'
 import Titulos from './pages/Titulos'
 import Extrato from './pages/Extrato'
@@ -136,6 +137,14 @@ const MENU: [string, Item[]][] = [
     ['/qualidade/capas', 'Ação corretiva (CAPA)', 'QUA_CAPA'], ['/qualidade/auditorias', 'Auditorias internas', 'QUA_AUDITORIAS'],
     ['/qualidade/homologacoes', 'Homologação de fornecedores', 'QUA_HOMOLOGACAO'], ['/qualidade/calibracoes', 'Certificações e calibrações', 'QUA_CALIBRACAO'],
     ['/qualidade/reclamacoes', 'Reclamações e garantia', 'QUA_RECLAMACOES'], ['/qualidade/indicadores', 'Indicadores e melhorias', 'QUA_INDICADORES']]],
+  // claude-2 — projetos e obras
+  ['Projetos e obras', [['/projetos/portfolio', 'Portfólio de projetos', 'PRJ_PORTFOLIO'], ['/projetos/cadastro', 'Cadastro do projeto', 'PRJ_PROJETOS'],
+    ['/projetos/eap', 'Estrutura analítica (EAP)', 'PRJ_EAP'], ['/projetos/cronograma', 'Cronograma e marcos', 'PRJ_CRONOGRAMA'],
+    ['/projetos/alocacoes', 'Alocação de recursos', 'PRJ_ALOCACOES'], ['/projetos/apontamentos', 'Apontamento de horas', 'PRJ_APONTAMENTOS'],
+    ['/projetos/despesas', 'Despesas do projeto', 'PRJ_DESPESAS'], ['/projetos/consumos', 'Consumo de material', 'PRJ_CONSUMOS'],
+    ['/projetos/medicoes', 'Medição de obra e contrato', 'PRJ_MEDICOES'], ['/projetos/mudancas', 'Mudança de escopo', 'PRJ_MUDANCAS'],
+    ['/projetos/riscos', 'Riscos e impedimentos', 'PRJ_RISCOS'], ['/projetos/entregas', 'Entrega e aceite', 'PRJ_ENTREGAS'],
+    ['/projetos/encerramento', 'Encerramento do projeto', 'PRJ_ENCERRAMENTO'], ['/projetos/parametros', 'Parâmetros e importação', 'PRJ_PARAMETROS']]],
   // lane D — logística e serviços
   ['Logística', [['/logistica/painel', 'Painel logístico', 'LOG_INDICADORES'],
     ['/logistica/fretes', 'Contratação de frete', 'LOG_FRETES'], ['/logistica/ordens', 'Ordens de transporte', 'LOG_TRANSPORTES'],
@@ -410,6 +419,12 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/qualidade/inspecoes', <Qua.InspecoesEstoque />], ['/qualidade/nao-conformidades', <Qua.NaoConformidades />], ['/qualidade/quarentenas', <Qua.Quarentenas />],
   ['/qualidade/capas', <Qua.Capas />], ['/qualidade/auditorias', <Qua.AuditoriasInternas />], ['/qualidade/homologacoes', <Qua.HomologacaoQualidade />],
   ['/qualidade/calibracoes', <Qua.Calibracoes />], ['/qualidade/reclamacoes', <Qua.Reclamacoes />], ['/qualidade/indicadores', <Qua.IndicadoresQualidade />],
+  // claude-2 — projetos e obras
+  ['/projetos/portfolio', <Prj.PortfolioProjetos />], ['/projetos/cadastro', <Prj.CadastroProjetos />], ['/projetos/eap', <Prj.EapProjeto />],
+  ['/projetos/cronograma', <Prj.CronogramaProjeto />], ['/projetos/alocacoes', <Prj.AlocacoesProjeto />], ['/projetos/apontamentos', <Prj.ApontamentosProjeto />],
+  ['/projetos/despesas', <Prj.DespesasProjeto />], ['/projetos/consumos', <Prj.ConsumosProjeto />], ['/projetos/medicoes', <Prj.MedicoesProjeto />],
+  ['/projetos/mudancas', <Prj.MudancasEscopo />], ['/projetos/riscos', <Prj.RiscosProjeto />], ['/projetos/entregas', <Prj.EntregasProjeto />],
+  ['/projetos/encerramento', <Prj.EncerramentoProjeto />], ['/projetos/parametros', <Prj.ParametrosProjetos />],
   ['/fiscal/nfe', <MonitorNFe />], ['/fiscal/inutilizacoes', <Inutilizacoes />],
   ['/fiscal/livros', <Livros />], ['/fiscal/apuracao', <Apuracao />], ['/fiscal/difal', <Difal />],
   ['/fiscal/regras', <C.RegrasFiscais />], ['/fiscal/aliquotas', <AliquotasUF />],
