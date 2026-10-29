@@ -52,6 +52,8 @@ from app.modules.movimentos.router import router as movimentos_router
 from app.modules.patrimonio.router import router as patrimonio_router
 from app.modules.plataforma.router import router as plataforma_router  # lane A
 from app.modules.portal.router import router as portal_router
+from app.modules.portal_cliente import router as portal_cliente  # claude-1 — portais
+from app.modules.portal_fornecedor import router as portal_fornecedor  # claude-1 — portais
 from app.modules.seguranca.router import router as seguranca_router
 from app.modules.workflow.router import router as workflow_router
 from app.modules.logistica.router import router as logistica_router  # lane D
@@ -141,7 +143,9 @@ for r in (seguranca_router, core_router, mestres_router, cadastros_router, movim
           contratos_router,  # lane D — contratos e jurídico  # claude-1
           seguranca_identidades_router, seguranca_scim_router,  # claude-1
           administracao_router, administracao_gestao_router,  # claude-1
-          comercial_router):  # claude-1 — comercial
+          comercial_router,  # claude-1 — comercial
+          portal_cliente.publico, portal_cliente.router, portal_cliente.interno,  # claude-1 — portais
+          portal_fornecedor.publico, portal_fornecedor.router, portal_fornecedor.interno):  # claude-1 — portais
     api.include_router(r)
 api.include_router(estoque_wms_router)  # claude-2 — estoque e WMS
 

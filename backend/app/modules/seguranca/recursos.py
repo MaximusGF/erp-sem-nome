@@ -240,6 +240,13 @@ RECURSOS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "CTR_RESCISOES": ("JURIDICO", "Rescisão contratual e multa", CRUD + ("aprovar", "efetivar")),
     "JUR_PROCESSOS": ("JURIDICO", "Processos judiciais, prazos, audiências e provisão", CRUD + ("provisionar", "encerrar")),
     "JUR_PROCURACOES": ("JURIDICO", "Procurações", CRUD + ("revogar",)),
+    # claude-1 — portais
+    "PTL_CONTAS": ("GLOBAIS", "Contas externas dos portais (clientes e fornecedores), autocadastro e alterações",
+                   CRUD + ("bloquear", "redefinir", "aprovar")),
+    "PTL_CLIENTE": ("COMERCIAL", "Retaguarda do e-commerce: configuração, cupons, pedidos, devoluções e avaliações",
+                    CRUD + ("aprovar", "responder")),
+    "PTL_FORNECEDOR": ("COMPRAS", "Retaguarda do portal de fornecedores: documentos, esclarecimentos e ocorrências",
+                       ("consultar", "aprovar", "responder")),
 
     "PAT_BENS": ("PATRIMONIO", "Bens patrimoniais", ("consultar", "incluir", "alterar", "baixar", "estornar")),
     "PAT_DEPRECIACAO": ("PATRIMONIO", "Cálculo de depreciação", ("consultar", "calcular", "estornar")),
