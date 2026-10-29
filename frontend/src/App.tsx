@@ -16,6 +16,7 @@ import TabelasPreco from './pages/TabelasPreco'
 import { Kardex, Saldos } from './pages/estoque'
 import * as Wms from './pages/estoque_wms' // claude-2
 import * as Qua from './pages/qualidade' // claude-2
+import * as Man from './pages/manutencao' // claude-2
 import * as Prj from './pages/projetos' // claude-2
 import * as Prd from './pages/producao' // claude-2
 import { Apuracao, Difal, Livros, AliquotasUF } from './pages/fiscal'
@@ -138,6 +139,13 @@ const MENU: [string, Item[]][] = [
     ['/qualidade/capas', 'Ação corretiva (CAPA)', 'QUA_CAPA'], ['/qualidade/auditorias', 'Auditorias internas', 'QUA_AUDITORIAS'],
     ['/qualidade/homologacoes', 'Homologação de fornecedores', 'QUA_HOMOLOGACAO'], ['/qualidade/calibracoes', 'Certificações e calibrações', 'QUA_CALIBRACAO'],
     ['/qualidade/reclamacoes', 'Reclamações e garantia', 'QUA_RECLAMACOES'], ['/qualidade/indicadores', 'Indicadores e melhorias', 'QUA_INDICADORES']]],
+  // claude-2 — manutenção e facilities
+  ['Manutenção', [['/manutencao/equipamentos', 'Equipamentos', 'MAN_EQUIPAMENTOS'], ['/manutencao/planos', 'Planos preventivos e calendário', 'MAN_PLANOS'],
+    ['/manutencao/solicitacoes', 'Solicitações', 'MAN_SOLICITACOES'], ['/manutencao/ordens', 'Ordens de manutenção', 'MAN_ORDENS'],
+    ['/manutencao/execucao', 'Execução da OS', 'MAN_EXECUCAO'], ['/manutencao/paradas', 'Paradas de equipamento', 'MAN_PARADAS'],
+    ['/manutencao/pecas', 'Peças e ferramentas', 'MAN_PECAS'], ['/manutencao/contratos', 'Contratos de manutenção', 'MAN_CONTRATOS'],
+    ['/manutencao/inspecoes', 'Inspeção de facilities', 'MAN_INSPECOES'], ['/manutencao/indicadores', 'Indicadores', 'MAN_INDICADORES'],
+    ['/manutencao/parametros', 'Parâmetros', 'MAN_PARAMETROS']]],
   // claude-2 — projetos e obras
   ['Projetos e obras', [['/projetos/portfolio', 'Portfólio de projetos', 'PRJ_PORTFOLIO'], ['/projetos/cadastro', 'Cadastro do projeto', 'PRJ_PROJETOS'],
     ['/projetos/eap', 'Estrutura analítica (EAP)', 'PRJ_EAP'], ['/projetos/cronograma', 'Cronograma e marcos', 'PRJ_CRONOGRAMA'],
@@ -435,6 +443,11 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/qualidade/inspecoes', <Qua.InspecoesEstoque />], ['/qualidade/nao-conformidades', <Qua.NaoConformidades />], ['/qualidade/quarentenas', <Qua.Quarentenas />],
   ['/qualidade/capas', <Qua.Capas />], ['/qualidade/auditorias', <Qua.AuditoriasInternas />], ['/qualidade/homologacoes', <Qua.HomologacaoQualidade />],
   ['/qualidade/calibracoes', <Qua.Calibracoes />], ['/qualidade/reclamacoes', <Qua.Reclamacoes />], ['/qualidade/indicadores', <Qua.IndicadoresQualidade />],
+  // claude-2 — manutenção e facilities
+  ['/manutencao/equipamentos', <Man.Equipamentos />], ['/manutencao/planos', <Man.PlanosPreventivos />], ['/manutencao/calendario', <Man.PlanosPreventivos />],
+  ['/manutencao/solicitacoes', <Man.SolicitacoesManutencao />], ['/manutencao/ordens', <Man.OrdensManutencao />], ['/manutencao/execucao', <Man.ExecucaoOS />],
+  ['/manutencao/paradas', <Man.ParadasEquipamento />], ['/manutencao/pecas', <Man.PecasManutencao />], ['/manutencao/contratos', <Man.ContratosManutencao />],
+  ['/manutencao/inspecoes', <Man.InspecoesFacilities />], ['/manutencao/indicadores', <Man.IndicadoresManutencao />], ['/manutencao/parametros', <Man.ParametrosManutencao />],
   // claude-2 — projetos e obras
   ['/projetos/portfolio', <Prj.PortfolioProjetos />], ['/projetos/cadastro', <Prj.CadastroProjetos />], ['/projetos/eap', <Prj.EapProjeto />],
   ['/projetos/cronograma', <Prj.CronogramaProjeto />], ['/projetos/alocacoes', <Prj.AlocacoesProjeto />], ['/projetos/apontamentos', <Prj.ApontamentosProjeto />],

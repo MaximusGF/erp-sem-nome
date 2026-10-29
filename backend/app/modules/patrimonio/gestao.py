@@ -104,6 +104,22 @@ def bem_info(db: Session, bem: Bem) -> BemInfo:
     return info
 
 
+def situacao_uso_manutencao(db: Session, bem_id: int, em_manutencao: bool, anterior: str | None = None,
+                            referencia: str = "") -> str | None:
+    """Para o módulo de manutenção (OS do equipamento ligado ao bem): põe o bem em manutenção e devolve a situação
+    de uso anterior, ou devolve ao bem a situação `anterior` no fim da OS."""
+    bem = db.get(Bem, bem_id)
+    if bem is None:
+        return None
+    info = bem_info(db, bem)
+    previa = info.situacao_uso
+    info.situacao_uso = "EM_MANUTENCAO" if em_manutencao else (anterior if anterior and anterior != "EM_MANUTENCAO"
+                                                               else "EM_USO")
+    evento(db, "BEM", bem.id, "Em manutenção" if em_manutencao else "Manutenção concluída", referencia,
+           bem.filial_id)
+    return previa
+
+
 def salvar_info(db: Session, bem: Bem, dados) -> BemInfo:
     info = bem_info(db, bem)
     for campo, valor in dados.model_dump().items():
@@ -1019,6 +1035,10 @@ def salvar_baixa(db: Session, filiais: list[int], dados, usuario_id: int,
                                                                 ManutencaoBem.status == "EM_EXECUCAO"))
     if em_execucao:
         raise RegraNegocio(f"Bem na manutenção {em_execucao} em execução; conclua ou cancele antes da baixa")
+    from app.modules.patrimonio import integracoes
+    os_externa = integracoes.manutencao_em_execucao(db, bem.id)
+    if os_externa:
+        raise RegraNegocio(f"Bem na {os_externa} em execução; conclua ou cancele antes da baixa")
     novo = b is None
     if novo:
         b = BaixaPatrimonial(filial_id=bem.filial_id, numero=proximo_numero(db, bem.filial_id, "PAT-BXA"),
@@ -1324,6 +1344,10 @@ def iniciar_manutencao(db: Session, m: ManutencaoBem, usuario_id: int) -> Manute
                                                          ManutencaoBem.status == "EM_EXECUCAO"))
     if outra:
         raise RegraNegocio(f"O bem {bem.plaqueta} já está na manutenção {outra} em execução")
+    from app.modules.patrimonio import integracoes
+    os_externa = integracoes.manutencao_em_execucao(db, bem.id)
+    if os_externa:
+        raise RegraNegocio(f"O bem {bem.plaqueta} já está na {os_externa} em execução")
     info = bem_info(db, bem)
     m.situacao_anterior, info.situacao_uso = info.situacao_uso, "EM_MANUTENCAO"
     m.status, m.iniciada_em = "EM_EXECUCAO", datetime.now()

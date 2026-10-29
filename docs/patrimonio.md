@@ -132,6 +132,7 @@ Grupo `PATRIMONIO` em `seguranca/recursos.py`:
 - **Contrapartida da incorporação pela nota com baixa do estoque**: é a conta do parâmetro. Configure-a conforme a
   contabilização da nota (por exemplo, a própria conta de estoque).
 - **Manutenção**: a ERP-0229 é a manutenção do próprio patrimônio. As ordens do módulo de manutenção e facilities
-  (ERP-0269 em diante) entram na ficha e no painel por `integracoes.py`.
+  (ERP-0269 em diante, `docs/manutencao.md`) entram na ficha e no painel por `integracoes.py`; a OS em execução põe o
+  bem em manutenção (`gestao.situacao_uso_manutencao`) e recusa a baixa e a manutenção patrimonial paralela.
 - **Cadastro do bem**: foto, etiqueta QR, componentes e documentos anexos (campos do Atlas ERP-0221) não são
   guardados.

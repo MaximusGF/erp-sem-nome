@@ -20,6 +20,7 @@ SISTEMAS = {
     "QUALIDADE": "Qualidade",  # claude-2
     "PROJETOS": "Projetos e obras",  # claude-2
     "PRODUCAO": "Produção e MRP",  # claude-2
+    "MANUTENCAO": "Manutenção e facilities",  # claude-2
 }
 
 # recurso: (sistema, descrição, ações)
@@ -230,6 +231,23 @@ RECURSOS: dict[str, tuple[str, str, tuple[str, ...]]] = {
                     ("consultar", "incluir", "alterar", "ativar", "renovar", "cancelar")),
     "PAT_RELATORIOS": ("PATRIMONIO", "Relatórios patrimoniais", ("consultar",)),
     "PAT_IMPORTACAO": ("PATRIMONIO", "Importação de bens com saldo de abertura", ("consultar", "executar")),
+    # claude-2 — manutenção e facilities
+    "MAN_PARAMETROS": ("MANUTENCAO", "Parâmetros da manutenção (custo da hora e contas)", ("consultar", "alterar")),
+    "MAN_EQUIPAMENTOS": ("MANUTENCAO", "Cadastro de equipamentos", ("consultar", "incluir", "alterar", "inativar")),
+    "MAN_PLANOS": ("MANUTENCAO", "Planos preventivos e calendário",
+                   ("consultar", "incluir", "alterar", "ativar", "suspender", "encerrar", "gerar")),
+    "MAN_SOLICITACOES": ("MANUTENCAO", "Solicitação de manutenção",
+                         ("consultar", "incluir", "alterar", "aprovar", "rejeitar", "cancelar")),
+    "MAN_ORDENS": ("MANUTENCAO", "Ordem de manutenção",
+                   ("consultar", "incluir", "alterar", "liberar", "concluir", "cancelar")),
+    "MAN_EXECUCAO": ("MANUTENCAO", "Execução da OS (apontamento e consumo de peças)",
+                     ("consultar", "executar", "estornar")),
+    "MAN_PARADAS": ("MANUTENCAO", "Paradas de equipamento", ("consultar", "incluir", "alterar", "encerrar", "cancelar")),
+    "MAN_PECAS": ("MANUTENCAO", "Peças e ferramentas da manutenção", ("consultar", "incluir", "alterar", "requisitar")),
+    "MAN_CONTRATOS": ("MANUTENCAO", "Contratos de manutenção",
+                      ("consultar", "incluir", "alterar", "ativar", "encerrar", "cancelar", "medir")),
+    "MAN_INSPECOES": ("MANUTENCAO", "Inspeção de facilities", ("consultar", "incluir", "alterar", "concluir", "cancelar")),
+    "MAN_INDICADORES": ("MANUTENCAO", "Indicadores da manutenção", ("consultar",)),
 
     "FIS_REGRAS": ("FISCAL", "Regras de tributação e alíquotas", CRUD),
     "FIS_LIVROS": ("FISCAL", "Livros fiscais", ("consultar",)),

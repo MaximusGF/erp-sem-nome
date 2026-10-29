@@ -275,7 +275,7 @@ COBERTURA_CADERNOS: dict[str, dict[str, list[tuple[str, str, str, str]]]] = {
         (I, "D", "/servicos/ordens", "catálogo, orçamento, OS com apontamento e peças, agenda, checklist e NFS-e"),
         (I, "C", "/producao/ordens", "engenharia, MPS/MRP, ordem, requisição, apontamento, paradas, inspeção, entrada, custeio, retrabalho e encerramento"),  # claude-2
         (I, "C", "/qualidade/painel", "planos de controle, inspeções, NC, quarentena, CAPA, auditorias, homologação, calibração, reclamações e indicadores"),  # claude-2
-        (N, "C", "", "manutenção"),
+        (I, "C", "/manutencao/ordens", "equipamentos, preventiva com calendário, solicitação, OS, execução, paradas, peças, contratos, inspeções e indicadores"),  # claude-2
         (I, "D", "/servicos/chamados", "central de atendimento: fila kanban, SLA em horas úteis e escalonamento"),
         (I, "B", "/documentos", "biblioteca, modelos, geração, assinaturas, versões, temporalidade e repositório fiscal"),
         (I, "A", "/workflow/processos", ""),
@@ -408,7 +408,7 @@ COBERTURA_CADERNOS: dict[str, dict[str, list[tuple[str, str, str, str]]]] = {
         (I, "B", "/folha/calculo", "salários e encargos; estorno na reabertura"),
         (I, "B", "/folha/admissoes", "admissão cria acesso; rescisão revoga"),
         (I, "C", "/patrimonio/depreciacao", ""),
-        (N, "C", "", "patrimônio → manutenção"),
+        (I, "C", "/manutencao/equipamentos", "equipamento é o bem patrimonial: OS põe o bem em manutenção e aparece na ficha e no painel do patrimônio"),  # claude-2
         (I, "D", "/projetos/cadastro", "requisição de compra do projeto pelo serviço de compras, com centro de custo e custo comprometido"),  # claude-2
         (I, "D", "/projetos/medicoes", "título a receber da medição e a pagar da despesa pelo serviço financeiro"),  # claude-2
         (I, "A", "/bancario/pagamentos", ""),
@@ -550,7 +550,7 @@ COBERTURA_CADERNOS: dict[str, dict[str, list[tuple[str, str, str, str]]]] = {
             (I, "A", "/bancario/conciliacao", ""),
             (I, "A", "/financeiro/receber", "componente de linha do tempo (alterações, workflow, contábil, integrações) na ficha do título"),
             (I, "A", "/importacao", ""),
-            (N, "C", "", "calendário"),
+            (I, "C", "/manutencao/planos", "calendário mensal da manutenção: preventivas previstas, OS, paradas, inspeções e vencimentos"),  # claude-2
             (I, "A", "/contabil/balancete", "balancete → lançamentos → documento de origem (título, movimento, contrato)"),
             (I, "C", "/compras/mapa", "comparador de propostas por item e total"),
             (I, "D", "/", ""),
