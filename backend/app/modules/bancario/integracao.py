@@ -358,7 +358,6 @@ def sincronizar_agregador(db: Session, cred: CredencialBancaria, ate: date | Non
 
     Autenticação no formato do agregador: a operação `auth` troca client_id/secret por uma chave que vai no
     cabeçalho `X-API-KEY` (ajuste o mapeamento `auth.campos.token` e `cabecalho_chave` para outro agregador)."""
-    from app.modules.bancario.models import L_PENDENTE, ExtratoImportado, LinhaExtrato
     if cred.canal != "AGREGADOR" or not cred.conta_bancaria_id or not cred.conta_externa:
         raise RegraNegocio("Credencial de agregador sem conta vinculada")
     ate = ate or date.today()
@@ -380,31 +379,43 @@ def sincronizar_agregador(db: Session, cred: CredencialBancaria, ate: date | Non
         db.flush()
         raise
     _registrar_chamada(db, cred, "transacoes", cred.conta_externa, True, {"quantidade": len(r.get("lista") or [])})
-    itens = canais.transacoes_agregador(r.get("lista") or [])
-    conteudo = json.dumps(r.get("resposta"), default=str, sort_keys=True)
-    ext = ExtratoImportado(conta_bancaria_id=cred.conta_bancaria_id, nome_arquivo=f"agregador {de} a {ate}",
-                           hash_arquivo=hashlib.sha256(f"{cred.id}|{de}|{ate}|{conteudo}".encode()).hexdigest(),
-                           formato="API", inicio=de, fim=ate)
-    db.add(ext)
-    db.flush()
-    novos = duplicadas = 0
-    for t in itens:
-        if db.scalar(select(LinhaExtrato.id).where(LinhaExtrato.conta_bancaria_id == cred.conta_bancaria_id,
-                                                   LinhaExtrato.fitid == t["fitid"][:80])):
-            duplicadas += 1
-            continue
-        db.add(LinhaExtrato(extrato_id=ext.id, conta_bancaria_id=cred.conta_bancaria_id, fitid=t["fitid"][:80],
-                            data=t["data"], valor=q(t["valor"]), tipo="CREDIT" if t["valor"] > 0 else "DEBIT",
-                            descricao=t["descricao"] or "Transação", documento=(t["documento"] or None), estado=L_PENDENTE))
-        novos += 1
-    ext.transacoes, ext.duplicadas = novos, duplicadas
+    novos, duplicadas = gravar_extrato(db, cred.conta_bancaria_id, r.get("lista") or [], de, ate,
+                                       f"{cred.id}|{json.dumps(r.get('resposta'), default=str, sort_keys=True)}")
     cred.sincronizado_ate = ate
     db.flush()
     return {"importadas": novos, "duplicadas": duplicadas, "de": de, "ate": ate}
 
 
+def gravar_extrato(db: Session, conta_bancaria_id: int, lista: list[dict], de: date, ate: date,
+                   assinatura: str) -> tuple[int, int]:
+    """Transações do agregador (formato Pluggy) viram linhas de extrato pendentes de conciliação, sem repetir o id
+    da transação na conta. Devolve (novas, duplicadas)."""
+    from app.modules.bancario.models import L_PENDENTE, ExtratoImportado, LinhaExtrato
+    itens = canais.transacoes_agregador(lista)
+    ext = ExtratoImportado(conta_bancaria_id=conta_bancaria_id, nome_arquivo=f"agregador {de} a {ate}",
+                           hash_arquivo=hashlib.sha256(f"{conta_bancaria_id}|{de}|{ate}|{assinatura}".encode()).hexdigest(),
+                           formato="API", inicio=de, fim=ate)
+    db.add(ext)
+    db.flush()
+    novos = duplicadas = 0
+    for t in itens:
+        if db.scalar(select(LinhaExtrato.id).where(LinhaExtrato.conta_bancaria_id == conta_bancaria_id,
+                                                   LinhaExtrato.fitid == t["fitid"][:80])):
+            duplicadas += 1
+            continue
+        db.add(LinhaExtrato(extrato_id=ext.id, conta_bancaria_id=conta_bancaria_id, fitid=t["fitid"][:80],
+                            data=t["data"], valor=q(t["valor"]), tipo="CREDIT" if t["valor"] > 0 else "DEBIT",
+                            descricao=t["descricao"] or "Transação", documento=(t["documento"] or None), estado=L_PENDENTE))
+        novos += 1
+    ext.transacoes, ext.duplicadas = novos, duplicadas
+    db.flush()
+    return novos, duplicadas
+
+
 def sincronizar_todos_agregadores(db: Session) -> dict:
-    total = {"importadas": 0, "erros": 0}
+    """Rotina `sincronizar_agregadores`: canais AGREGADOR e as conexões Open Finance ativas (`openfinance.py`)."""
+    from app.modules.bancario import openfinance
+    total = openfinance.sincronizar_todas(db)
     for cred in db.scalars(select(CredencialBancaria).where(CredencialBancaria.ativo.is_(True),
                                                             CredencialBancaria.canal == "AGREGADOR")):
         try:

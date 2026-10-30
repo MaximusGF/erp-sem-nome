@@ -484,7 +484,7 @@ COBERTURA_CADERNOS: dict[str, dict[str, list[tuple[str, str, str, str]]]] = {
             (I, "A", "/cobranca/boletos", "cobrança: remessa e retorno"),
             (I, "A", "/bancario/canais", "SFTP com chave e impressão digital, ou VAN por pasta; coleta automática de retornos"),
             (I, "A", "/bancario/canais", "OAuth2 + mTLS, mapeamento por operação, pagamento e consulta que liquida"),
-            (I, "A", "/bancario/canais", "extrato pelo agregador de Open Finance direto na conciliação"),
+            (I, "A", "/bancario/canais", "Open Finance pelo agregador (Pluggy): consentimento pelo Connect, contas vinculadas, extrato na conciliação, webhook do item e Pix iniciado"),
             (I, "A", "/bancario/conciliacao", ""),
             (I, "A", "/cobranca/pix", "COB dinâmica no PSP pela API Pix do Bacen, consulta e webhook"),
         ],

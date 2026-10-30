@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, brl, dataBR } from '../api'
 import Modal from '../components/Modal'
+import { OpenFinance } from './bancario_open_finance' // claude-1 — fechamento
 
 async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: () => void) {
   try { setErro(''); await f(); depois?.() } catch (e: any) { setErro(e.message) }
@@ -111,6 +112,7 @@ export default function CanaisBancarios() {
         </div>
         <div className="botoes"><button className="primario" onClick={salvar}>Salvar</button></div>
       </Modal>}
+      <OpenFinance />
     </>
   )
 }

@@ -497,6 +497,8 @@ RECURSOS: dict[str, tuple[str, str, tuple[str, ...]]] = {
                         ("consultar", "incluir", "movimentar", "alterar")),
     "LOG_ROTAS": ("ESTOQUE", "Transportadoras (cadastro logístico) e rotas de expedição e transferência", CRUD),
     "SEG_ESCOPOS": ("GLOBAIS", "Escopo por registro: quais registros cada usuário ou perfil enxerga", CRUD),
+    "BAN_OPEN_FINANCE": ("FINANCEIRO", "Conexão bancária por Open Finance (agregador): consentimento, contas, extrato e Pix",
+                         ("consultar", "alterar", "conectar", "pagar")),
 }
 
 SISTEMAS["QUALIDADE"] = "Qualidade e conformidade"  # claude-2 — qualidade
