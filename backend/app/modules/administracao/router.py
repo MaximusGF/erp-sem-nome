@@ -16,6 +16,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.common import RegraNegocio
+from app.config import settings
 from app.database import Base, get_db
 from app.modules.administracao import service as adm
 from app.modules.administracao.models import (
@@ -622,7 +623,7 @@ def _tarefa_out(db: Session, nome: str, descricao: str, t: TarefaAgendada | None
                         .order_by(ExecucaoRotina.id.desc())).first()
     cron = t.cron if t else "*/5 * * * *"
     d = {"id": t.id if t else None, "nome_job": nome, "descricao": descricao, "cron": cron,
-         "timezone": t.timezone if t else "America/Sao_Paulo", "servico_executor": t.servico_executor if t else "backend",
+         "timezone": t.timezone if t else settings.tz, "servico_executor": t.servico_executor if t else "backend",
          "parametros": t.parametros if t else None, "tempo_maximo": t.tempo_maximo if t else 300,
          "retry_policy": t.retry_policy if t else "NENHUMA", "habilitado": t.habilitado if t else True,
          "responsavel_id": t.responsavel_id if t else None, "configurada": t is not None,
@@ -657,7 +658,7 @@ def obter_tarefa(nome: str, ctx: Contexto = Depends(perm("ADM_OPERACAO", "consul
 
 class TarefaIn(BaseModel):
     cron: str = Field(max_length=60)
-    timezone: str = Field(default="America/Sao_Paulo", max_length=40)
+    timezone: str = Field(default_factory=lambda: settings.tz, max_length=40)
     servico_executor: str = Field(default="backend", max_length=40)
     parametros: str | None = None
     tempo_maximo: int = Field(default=300, ge=10, le=86400)

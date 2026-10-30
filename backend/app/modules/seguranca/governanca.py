@@ -13,6 +13,7 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app import relogio
 from app.common import RegraNegocio
 from app.modules.core.models import Usuario
 from app.modules.seguranca.identidades_models import (
@@ -796,7 +797,7 @@ def registrar_evento(db: Session, *, entidade: str, tipo_evento: str, justificat
                            "novo": "***" if sens and depois is not None else depois, "sensivel": sens})
     mascara = lambda d: {k: ("***" if SENSIVEIS.search(k) and v is not None else v) for k, v in (d or {}).items()}  # noqa: E731
     return _anexar(db, entidade=entidade[:60], registro_id=registro_id, tipo_evento=tipo_evento[:20],
-                   usuario_id=_autor(db), timestamp_utc=agora(), justificativa=justificativa.strip(),
+                   usuario_id=_autor(db), timestamp_utc=relogio.agora_utc(), justificativa=justificativa.strip(),
                    valor_antes=_canon(mascara(valor_antes)) if valor_antes is not None else None,
                    valor_depois=_canon(mascara(valor_depois)) if valor_depois is not None else None,
                    campos_alterados=_canon(campos), documento_id=documento_id)
@@ -821,7 +822,8 @@ def selar(db: Session, limite: int = 1000) -> dict:  # lotes curtos: o atraso al
                 campos.append({"campo": a.campo, "anterior": ant, "novo": nov, "sensivel": sens})
                 antes[a.campo], depois[a.campo] = ant, nov
         _anexar(db, entidade=tabela, registro_id=registro, tipo_evento=operacao, usuario_id=usuario_id,
-                timestamp_utc=instante, justificativa=None, valor_antes=_canon(antes) if antes else None,
+                timestamp_utc=relogio.para_utc_sem_fuso(instante),  # data_hora da auditoria é local
+                justificativa=None, valor_antes=_canon(antes) if antes else None,
                 valor_depois=_canon(depois) if depois else None, campos_alterados=_canon(campos),
                 documento_id=None, origem_ids=",".join(str(a.id) for a in grupo), origem_ate=max(a.id for a in grupo),
                 origem_hash=_origem_hash(grupo))

@@ -3,13 +3,14 @@
 Sem commit: a rota confirma documento, arquivo e evento na mesma transação.
 Nenhuma aprovação interna representa assinatura eletrônica.
 """
-from datetime import date, datetime, timezone
+from datetime import date, datetime
 from hashlib import sha256
 import re
 
 from fastapi import HTTPException
 from sqlalchemy import or_, select, update
 
+from app import relogio
 from app.common import RegraNegocio
 from app.modules.core.models import Usuario
 from app.modules.seguranca.models import UsuarioAcesso
@@ -26,7 +27,7 @@ MIMES = {
 
 
 def agora():
-    return datetime.now(timezone.utc).replace(tzinfo=None)
+    return relogio.agora()  # hora local do fuso de operação (TZ)
 
 
 def evento(db, doc, usuario_id, acao, mensagem=""):

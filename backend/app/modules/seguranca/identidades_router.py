@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app import relogio
 from app.common import RegraNegocio
 from app.database import get_db
 from app.modules.core.models import Usuario
@@ -1197,10 +1198,10 @@ def listar_logs(entidade: str | None = None, registro_id: str | None = None, tip
         stmt = stmt.where(LogImutavel.registro_id == registro_id)
     if tipo_evento:
         stmt = stmt.where(LogImutavel.tipo_evento == tipo_evento)
-    if de:
-        stmt = stmt.where(LogImutavel.timestamp_utc >= datetime.combine(de, datetime.min.time()))
+    if de:  # o livro guarda o instante em UTC; o filtro vem em datas locais
+        stmt = stmt.where(LogImutavel.timestamp_utc >= relogio.para_utc_sem_fuso(datetime.combine(de, datetime.min.time())))
     if ate:
-        stmt = stmt.where(LogImutavel.timestamp_utc <= datetime.combine(ate, datetime.max.time()))
+        stmt = stmt.where(LogImutavel.timestamp_utc <= relogio.para_utc_sem_fuso(datetime.combine(ate, datetime.max.time())))
     nomes = _nomes(db)
     return [_log_out(e, nomes) for e in db.scalars(stmt)]
 

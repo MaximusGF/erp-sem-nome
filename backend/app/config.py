@@ -1,7 +1,11 @@
 import os
+import time
 
 
 class Settings:
+    # fuso de operação: datas "de hoje", criado_em e eventos ficam no horário local (Manaus = UTC-4, sem horário
+    # de verão). O contêiner e o PostgreSQL usam o mesmo TZ (docker-compose.yml).
+    tz = os.getenv("TZ", "America/Manaus")
     database_url = os.getenv("DATABASE_URL", "sqlite:///./erp.db")
     secret_key = os.getenv("SECRET_KEY", "dev-secret-troque-em-producao-0123456789")
     token_minutes = int(os.getenv("TOKEN_MINUTES", "480"))
@@ -35,3 +39,8 @@ class Settings:
 
 
 settings = Settings()
+
+# alinha datetime.now()/date.today() do processo ao fuso de operação (Linux/macOS; no Windows vale o fuso do sistema)
+if hasattr(time, "tzset"):
+    os.environ["TZ"] = settings.tz
+    time.tzset()

@@ -419,6 +419,7 @@ docker compose up -d --build
 
 | Variável | Padrão | Uso |
 |---|---|---|
+| `TZ` | `America/Manaus` | fuso de operação da aplicação, do contêiner e do PostgreSQL ([implantacao-producao.md](../implantacao-producao.md)) |
 | `DATABASE_URL` | Postgres do compose | conexão do banco |
 | `SECRET_KEY` | (troque) | assinatura do JWT |
 | `ENCRYPTION_KEY` | (troque) | criptografia de certificados e segredos |

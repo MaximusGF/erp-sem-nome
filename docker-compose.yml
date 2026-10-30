@@ -1,10 +1,14 @@
 services:
   db:
     image: postgres:16-alpine
+    # fuso de operação também no banco: now() e CURRENT_DATE no horário local
+    command: ["postgres", "-c", "timezone=${TZ:-America/Manaus}", "-c", "log_timezone=${TZ:-America/Manaus}"]
     environment:
       POSTGRES_DB: erp
       POSTGRES_USER: erp
       POSTGRES_PASSWORD: ${DB_PASSWORD:-erp}
+      TZ: ${TZ:-America/Manaus}
+      PGTZ: ${TZ:-America/Manaus}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -18,6 +22,7 @@ services:
       additional_contexts:
         certs: ./certs
     environment:
+      TZ: ${TZ:-America/Manaus}
       DATABASE_URL: postgresql+psycopg://erp:${DB_PASSWORD:-erp}@db:5432/erp
       SECRET_KEY: ${SECRET_KEY:-troque-esta-chave-em-producao-0123456789}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@erp.local}

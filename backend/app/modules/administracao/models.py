@@ -8,6 +8,7 @@ from decimal import Decimal
 from sqlalchemy import DateTime, ForeignKey, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.config import settings
 from app.database import Base, Timestamped
 
 AMBIENTE = "PRODUCAO"
@@ -169,7 +170,7 @@ class TarefaAgendada(Timestamped, Base):
 
     nome_job: Mapped[str] = mapped_column(String(40), unique=True)
     cron: Mapped[str] = mapped_column(String(60), default="*/5 * * * *")
-    timezone: Mapped[str] = mapped_column(String(40), default="America/Sao_Paulo")
+    timezone: Mapped[str] = mapped_column(String(40), default=lambda: settings.tz)  # fuso de operação (TZ)
     servico_executor: Mapped[str] = mapped_column(String(40), default="backend")
     parametros: Mapped[str | None] = mapped_column(Text)  # JSON
     tempo_maximo: Mapped[int] = mapped_column(default=300)  # segundos
