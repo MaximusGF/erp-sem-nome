@@ -182,6 +182,14 @@ outra conta nessa janela: isso troca o login de todas as sessões que usam `C:\U
 > descarte `frontend/tsconfig.tsbuildinfo`, commit (sem "WIP"), `git merge <branch>` no worktree
 > `.worktrees\claude-2` e diga ao usuário o hash para ele repassar ao Claude 1.
 
+### 0.11 Redesign UX/UI (2026-10-29)
+
+Com os módulos fechados, a próxima frente é o redesign das telas e o desempenho. A divisão, as fases, os
+portões de aprovação, as branches (`redesign` e `c2-redesign`), os arquivos de cada um e os briefings estão em
+`docs/redesign-ux.md`. Em resumo: o Claude 1 faz a fundação do Design System, o piloto (Formalização de vendas)
+e os grupos de cliente, pessoas e plataforma; o Claude 2 faz a auditoria, a medição de desempenho, a ferramenta
+de regressão e os grupos de operação, suprimento e finanças.
+
 ## 1. O que já está feito
 
 ### 1.1 Módulos no ar
