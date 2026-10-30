@@ -496,6 +496,7 @@ RECURSOS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "EST_CONSIGNACAO": ("ESTOQUE", "Consignação recebida e enviada: remessa, retorno, faturamento, compra e saldos",
                         ("consultar", "incluir", "movimentar", "alterar")),
     "LOG_ROTAS": ("ESTOQUE", "Transportadoras (cadastro logístico) e rotas de expedição e transferência", CRUD),
+    "SEG_ESCOPOS": ("GLOBAIS", "Escopo por registro: quais registros cada usuário ou perfil enxerga", CRUD),
 }
 
 SISTEMAS["QUALIDADE"] = "Qualidade e conformidade"  # claude-2 — qualidade

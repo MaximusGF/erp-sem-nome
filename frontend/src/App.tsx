@@ -18,6 +18,7 @@ import { Kardex, Saldos } from './pages/estoque'
 import * as Wms from './pages/estoque_wms' // claude-2
 import { Consignacoes } from './pages/estoque_consignacao' // claude-1 — fechamento
 import { TransportadorasRotas } from './pages/logistica_rotas' // claude-1 — fechamento
+import { EscoposRegistro } from './pages/seguranca_escopo' // claude-1 — fechamento
 import * as Qua from './pages/qualidade' // claude-2
 import * as Man from './pages/manutencao' // claude-2
 import * as Prj from './pages/projetos' // claude-2
@@ -326,6 +327,7 @@ const MENU: [string, Item[]][] = [
   ['Segurança', [['/seguranca/usuarios', 'Usuários e acessos', 'SEG_USUARIOS'], ['/seguranca/perfis', 'Perfis', 'SEG_PERFIS'],
     ['/seguranca/politica', 'Política de senha e MFA', 'SEG_POLITICA'], ['/seguranca/sessoes', 'Dispositivos e sessões', 'SEG_SESSOES'],
     ['/seguranca/auditoria', 'Auditoria', 'SEG_AUDITORIA'],
+    ['/seguranca/escopos', 'Escopo por registro', 'SEG_ESCOPOS'],  // claude-1 — fechamento
     // claude-1 — lane B: segurança e identidades
     ['/seguranca/sod', 'Segregação de funções', 'SEG_SOD'], ['/seguranca/solicitacoes', 'Aprovação de acessos', 'SEG_SOLICITACOES'],
     ['/seguranca/concessoes', 'Acessos temporários e concessões', 'SEG_CONCESSOES'], ['/seguranca/revisoes', 'Revisão periódica de acesso', 'SEG_REVISOES'],
@@ -445,6 +447,7 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/estoque/conferencias', <Wms.ConferenciasFisicas />], ['/estoque/separacao', <Wms.Separacoes />], ['/estoque/expedicao', <Wms.Expedicoes />],
   ['/estoque/consignacoes', <Consignacoes />],  // claude-1 — fechamento
   ['/logistica/rotas', <TransportadorasRotas />],  // claude-1 — fechamento
+  ['/seguranca/escopos', <EscoposRegistro />],  // claude-1 — fechamento
   ['/estoque/transferencias-filiais', <Wms.TransferenciasFiliais />], ['/estoque/inventarios', <Wms.Inventarios />],
   ['/estoque/ajustes', <Wms.AjustesInventario />], ['/estoque/lotes', <Wms.Lotes />], ['/estoque/series', <Wms.NumerosSerie />],
   ['/estoque/qualidade', <Wms.QualidadeRecebimento />], ['/estoque/reposicao', <Wms.Reposicao />], ['/estoque/valorizacao', <Wms.Valorizacao />],

@@ -15,6 +15,7 @@ from app.modules.servicos.models import (
     AtividadeOS, Chamado, Escalonamento, EventoChamado, ExecucaoOS, FaturamentoServico, Garantia, MaterialOS,
     ModeloChecklist, OrcamentoServico, OrdemServico, PoliticaSla, ServicoCatalogo, Tecnico, Triagem, Visita,
 )
+from app.modules.seguranca import escopo
 from app.modules.seguranca.service import Contexto, perm
 
 router = APIRouter(prefix="/servicos", tags=["Serviços"])
@@ -377,7 +378,10 @@ def _da_filial(db: Session, modelo, id: int, ctx: Contexto, nome: str):
 
 
 def _chamado(db, id, ctx) -> Chamado:
-    return _da_filial(db, Chamado, id, ctx, "Chamado")
+    c = _da_filial(db, Chamado, id, ctx, "Chamado")
+    escopo.exigir(db, ctx, "CHAMADOS", Chamado, c.id, {"responsavel_id": Chamado.responsavel_id},
+                  "Chamado não encontrado")
+    return c
 
 
 def _ordem(db, id, ctx) -> OrdemServico:
@@ -669,6 +673,9 @@ def escalonar(id: int, dados: EscalonarIn, ctx: Contexto = Depends(perm(SLA, "al
 def listar_chamados(estado: str | None = None, prioridade: str | None = None, cliente_id: int | None = None,
                     q: str | None = None, ctx: Contexto = Depends(perm(CHA, "consultar")), db: Session = Depends(get_db)):
     st = select(Chamado).where(Chamado.coligada_id == ctx.coligada.id, Chamado.filial_id.in_(ctx.filiais_ids))
+    clausula = escopo.condicao(db, ctx, "CHAMADOS", {"responsavel_id": Chamado.responsavel_id})
+    if clausula is not None:  # escopo por registro: o técnico só vê os chamados dele
+        st = st.where(clausula)
     if estado:
         st = st.where(Chamado.estado == estado)
     if prioridade:

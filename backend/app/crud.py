@@ -17,9 +17,12 @@ from app.modules.seguranca.service import Contexto, perm
 def crud_router(*, model, schema_in, schema_out, prefix: str, tag: str, recurso: str,
                 busca: tuple[str, ...] = (), filtros_bool: tuple[str, ...] = (), ordem=None,
                 escopo_coligada: bool = False, coligada_exclusiva: bool = False,
-                validar: Callable | None = None) -> APIRouter:
+                validar: Callable | None = None, escopo_registro: tuple[str, Callable] | None = None) -> APIRouter:
     """escopo_coligada: `coligada_id` opcional — vazio = compartilhado entre coligadas.
-    coligada_exclusiva: `coligada_id` obrigatório — só a coligada atual enxerga e grava."""
+    coligada_exclusiva: `coligada_id` obrigatório — só a coligada atual enxerga e grava.
+    escopo_registro: (recurso do catálogo de `seguranca.escopo`, função que devolve o mapa campo → coluna/cláusula):
+    a lista é filtrada e o registro fora do escopo responde 404 no detalhe, na alteração e na exclusão."""
+    from app.modules.seguranca import escopo
     router = APIRouter(prefix=prefix, tags=[tag])
     acesso = perm(recurso)
 
@@ -32,6 +35,8 @@ def crud_router(*, model, schema_in, schema_out, prefix: str, tag: str, recurso:
         obj = db.get(model, id)
         if obj is None or not _visivel(obj, ctx):
             raise HTTPException(404, "Registro não encontrado")
+        if escopo_registro:
+            escopo.exigir(db, ctx, escopo_registro[0], model, obj.id, escopo_registro[1]())
         return obj
 
     def _aplicar(db: Session, obj, dados, ctx: Contexto):
@@ -53,6 +58,10 @@ def crud_router(*, model, schema_in, schema_out, prefix: str, tag: str, recurso:
             stmt = stmt.where(model.coligada_id == ctx.coligada.id)
         elif escopo_coligada:
             stmt = stmt.where(or_(model.coligada_id.is_(None), model.coligada_id == ctx.coligada.id))
+        if escopo_registro:
+            clausula = escopo.condicao(db, ctx, escopo_registro[0], escopo_registro[1]())
+            if clausula is not None:
+                stmt = stmt.where(clausula)
         if q and busca:
             stmt = stmt.where(or_(*(getattr(model, c).ilike(f"%{q}%") for c in busca)))
         for campo in filtros_bool:

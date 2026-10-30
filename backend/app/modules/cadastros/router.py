@@ -11,10 +11,26 @@ router = APIRouter(prefix="/cadastros")
 
 
 def _registrar(model, schema_in, schema_out, prefix, recurso, busca=(), filtros_bool=(), ordem=None,
-               escopo=False, validar=None):
+               escopo=False, validar=None, escopo_registro=None):
     router.include_router(crud_router(model=model, schema_in=schema_in, schema_out=schema_out, prefix=prefix,
                                       tag="Cadastros", recurso=recurso, busca=busca, filtros_bool=filtros_bool,
-                                      ordem=ordem, escopo_coligada=escopo, validar=validar))
+                                      ordem=ordem, escopo_coligada=escopo, validar=validar,
+                                      escopo_registro=escopo_registro))
+
+
+def _escopo_clientes() -> dict:
+    """Escopo por registro dos clientes: o vendedor vê os clientes do perfil comercial ou da carteira vigente dele.
+    Parceiro que não é cliente (só fornecedor) não é filtrado."""
+    from sqlalchemy import or_, select
+
+    from app.modules.cadastros.mestres_models import PerfilCliente
+    from app.modules.comercial import service as comercial
+
+    def clausula(vendedores: list[int]):
+        return or_(m.Parceiro.eh_cliente.is_(False),
+                   m.Parceiro.id.in_(select(PerfilCliente.parceiro_id).where(PerfilCliente.vendedor_id.in_(vendedores))),
+                   m.Parceiro.id.in_(comercial.clientes_dos_vendedores(vendedores)))
+    return {"vendedor_id": clausula}
 
 
 def _visivel(obj, ctx: Contexto) -> bool:
@@ -30,7 +46,8 @@ def _validar_amarracao(db: Session, ctx: Contexto, obj: m.ProdutoFornecedor) -> 
 
 
 _registrar(m.Parceiro, s.ParceiroIn, s.ParceiroOut, "/parceiros", "CAD_PARCEIROS",
-           ("nome", "nome_fantasia", "cpf_cnpj"), ("eh_cliente", "eh_fornecedor", "ativo"), m.Parceiro.nome, True)
+           ("nome", "nome_fantasia", "cpf_cnpj"), ("eh_cliente", "eh_fornecedor", "ativo"), m.Parceiro.nome, True,
+           escopo_registro=("CLIENTES", _escopo_clientes))
 _registrar(m.GrupoParceiro, s.CodigoDescricaoIn, s.CodigoDescricaoOut, "/grupos-parceiro", "CAD_AUXILIARES",
            ("codigo", "descricao"))
 _registrar(m.Regiao, s.CodigoDescricaoIn, s.CodigoDescricaoOut, "/regioes", "CAD_AUXILIARES", ("codigo", "descricao"))

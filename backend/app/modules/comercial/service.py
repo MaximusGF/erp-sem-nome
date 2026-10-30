@@ -31,6 +31,11 @@ CEM = Decimal(100)
 
 # ---- apoio ------------------------------------------------------------------------------------------------
 
+def clientes_dos_vendedores(vendedor_ids: list[int]):
+    """Subconsulta dos clientes na carteira vigente dos vendedores (escopo por registro da segurança)."""
+    return select(Carteira.cliente_id).where(Carteira.vendedor_id.in_(vendedor_ids), Carteira.fim.is_(None))
+
+
 def num(v) -> str:
     """Número para mensagem: sem notação científica nem zeros à direita."""
     return format(Decimal(v).normalize(), "f")

@@ -18,6 +18,7 @@ from app.modules.comercial.models import (
     Reserva, Separacao, Simulacao, Troca,
 )
 from app.modules.movimentos.models import Movimento, MovimentoItem
+from app.modules.seguranca import escopo
 from app.modules.seguranca.service import Contexto, perm
 
 router = APIRouter(prefix="/crm", tags=["Comercial, CRM e vendas"])
@@ -58,6 +59,8 @@ def _obter(db: Session, modelo, id: int, ctx: Contexto):
     filial_id = getattr(obj, "filial_id", None)
     if filial_id is not None and filial_id not in [f.id for f in ctx.filiais_permitidas]:
         raise HTTPException(404, "Registro não encontrado")
+    if modelo is Carteira:  # escopo por registro: o vendedor só mexe na carteira dele
+        escopo.exigir(db, ctx, "CLIENTES", Carteira, obj.id, {"vendedor_id": Carteira.vendedor_id})
     return obj
 
 
@@ -126,13 +129,17 @@ def alterar_equipe(id: int, dados: s.EquipeIn, ctx: Contexto = Depends(perm(EQP,
 @router.get("/carteira")
 def visao_carteira(vendedor_id: int | None = None, ctx: Contexto = Depends(perm(CAR, "consultar")),
                    db: Session = Depends(get_db)):
-    return analise.visao_carteira(db, ctx.coligada.id, ctx.filiais_ids, vendedor_id)
+    return analise.visao_carteira(db, ctx.coligada.id, ctx.filiais_ids, vendedor_id, filtro=escopo.condicao(
+        db, ctx, "CLIENTES", {"vendedor_id": Carteira.vendedor_id}))
 
 
 @router.get("/carteira/vinculos")
 def listar_vinculos(cliente_id: int | None = None, vendedor_id: int | None = None,
                     ctx: Contexto = Depends(perm(CAR, "consultar")), db: Session = Depends(get_db)):
     stmt = select(Carteira).where(Carteira.coligada_id == ctx.coligada.id)
+    clausula = escopo.condicao(db, ctx, "CLIENTES", {"vendedor_id": Carteira.vendedor_id})
+    if clausula is not None:
+        stmt = stmt.where(clausula)
     if cliente_id:
         stmt = stmt.where(Carteira.cliente_id == cliente_id)
     if vendedor_id:

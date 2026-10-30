@@ -20,6 +20,7 @@ from app.modules.financeiro.schemas import (
     EstornoIn, FechamentoContaIn, FluxoCaixa, MovimentoIn, MovimentoOut, ParametroFinanceiroIn, TipoDocumentoIn,
     TipoDocumentoOut, TituloDetalhe, TituloIn, TituloOut, TransferenciaIn,
 )
+from app.modules.seguranca import escopo
 from app.modules.seguranca.service import Contexto, perm
 
 router = APIRouter(prefix="/financeiro", tags=["Financeiro"])
@@ -30,10 +31,14 @@ router.include_router(crud_router(model=TipoDocumento, schema_in=TipoDocumentoIn
                                   busca=("codigo", "descricao"), filtros_bool=("ativo",)))
 
 
+ESCOPO_TITULOS = {"centro_custo_id": Titulo.centro_custo_id, "natureza_id": Titulo.natureza_id}
+
+
 def _titulo(db: Session, id: int, ctx: Contexto) -> Titulo:
     t = db.get(Titulo, id)
     if t is None or t.filial_id not in [f.id for f in ctx.filiais_permitidas]:
         raise HTTPException(404, "Título não encontrado nas filiais permitidas")
+    escopo.exigir(db, ctx, "TITULOS", Titulo, t.id, ESCOPO_TITULOS, "Título não encontrado nas filiais permitidas")
     return t
 
 
@@ -160,6 +165,9 @@ def listar_titulos(
                  vencimento_de, vencimento_ate, previsao_de, previsao_ate, baixa_de, baixa_ate, valor_min, valor_max,
                  vencidos, adiantamento, q)
     stmt = consultas.filtrar_titulos(db, ctx.filiais_ids, f)
+    clausula = escopo.condicao(db, ctx, "TITULOS", ESCOPO_TITULOS)  # escopo por registro
+    if clausula is not None:
+        stmt = stmt.where(clausula)
     return db.scalars(stmt.order_by(Titulo.vencimento, Titulo.id).limit(limit)).unique().all()
 
 

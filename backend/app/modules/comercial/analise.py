@@ -167,8 +167,12 @@ def painel_metas(db: Session, coligada_id: int, filiais: list[int], competencia:
 
 # ---- visão de carteira do vendedor ------------------------------------------------------------------------------------
 
-def visao_carteira(db: Session, coligada_id: int, filiais: list[int], vendedor_id: int | None = None) -> dict:
+def visao_carteira(db: Session, coligada_id: int, filiais: list[int], vendedor_id: int | None = None,
+                   filtro=None) -> dict:
+    """`filtro`: cláusula do escopo por registro (o vendedor só vê a carteira dele)."""
     stmt = select(Carteira).where(Carteira.coligada_id == coligada_id, Carteira.fim.is_(None))
+    if filtro is not None:
+        stmt = stmt.where(filtro)
     if vendedor_id:
         stmt = stmt.where(Carteira.vendedor_id == vendedor_id)
     vinculos = list(db.scalars(stmt))

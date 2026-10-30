@@ -296,7 +296,7 @@ COBERTURA_CADERNOS: dict[str, dict[str, list[tuple[str, str, str, str]]]] = {
         # Segurança
         (I, "B", "/seguranca/usuarios", ""),
         (I, "B", "/seguranca/usuarios", "acesso por coligada e filial"),
-        (N, "B", "", "escopo por registro"),
+        (I, "B", "/seguranca/escopos", "escopo por registro: regras por recurso, perfil/usuário, campo e valores ou próprio usuário, aplicadas em vendas, clientes/carteira, títulos e chamados"),
         (I, "B", "/seguranca/sod", "matriz de conflitos com bloqueio, exceção aprovada e vigência (claude-1)"),
         (I, "B", "/seguranca/concessoes", "acesso temporário até 90 dias com expiração pela rotina (claude-1)"),
         (I, "B", "/seguranca/politica", "política de senha e sessões"),

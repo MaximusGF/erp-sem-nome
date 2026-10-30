@@ -8,6 +8,7 @@ from app.common import RegraNegocio
 from app.database import get_db
 from app.modules.cadastros.models import Parceiro, Produto
 from app.modules.seguranca.recursos import RECURSO_MOVIMENTO
+from app.modules.seguranca import escopo
 from app.modules.seguranca.service import Contexto, get_ctx, perm
 from app.modules.financeiro.schemas import TituloOut
 from app.modules.financeiro.service import titulos_da_origem
@@ -32,6 +33,9 @@ def _obter(db: Session, id: int, ctx: Contexto, acao: str) -> Movimento:
     mov = db.get(Movimento, id)
     if mov is None or mov.filial_id not in [f.id for f in ctx.filiais_permitidas]:
         raise HTTPException(404, "Documento não encontrado nas filiais permitidas")
+    if mov.tipo and mov.tipo.classe == "VENDA":  # escopo por registro: vendedor só vê as vendas dele
+        escopo.exigir(db, ctx, "MOV_VENDA", Movimento, mov.id, {"vendedor_id": Movimento.vendedor_id},
+                      "Documento não encontrado nas filiais permitidas")
     _exigir_tipo(ctx, mov.tipo, acao)
     return mov
 
@@ -169,6 +173,10 @@ def listar(classe: str | None = None, tipo_id: int | None = None, status: str | 
     stmt = (select(Movimento).join(TipoMovimento, Movimento.tipo_id == TipoMovimento.id)
             .outerjoin(Parceiro, Movimento.parceiro_id == Parceiro.id)
             .where(Movimento.filial_id.in_(ctx.filiais_ids), TipoMovimento.classe.in_(classes)))
+    if "VENDA" in classes:  # escopo por registro (seguranca.escopo)
+        clausula = escopo.condicao(db, ctx, "MOV_VENDA", {"vendedor_id": Movimento.vendedor_id})
+        if clausula is not None:
+            stmt = stmt.where(or_(TipoMovimento.classe != "VENDA", clausula))
     if tipo_id:
         stmt = stmt.where(Movimento.tipo_id == tipo_id)
     if status:

@@ -101,6 +101,38 @@ provedor é a página pública `/sso/callback`. Testes em `backend/tests/test_se
   evidência e, se alta/crítica, lições aprendidas. Envolvendo dados pessoais, a tela avisa para registrar em Privacidade.
 - A rotina abre incidente automático quando um login acumula 10 falhas na última hora (uma vez por hora e login).
 
+## Escopo por registro (claude-1 — fechamento)
+
+`seguranca/escopo.py` (mecanismo), `escopo_router.py` (API `/api/seguranca/escopos`), tela `/seguranca/escopos`,
+permissão `SEG_ESCOPOS`; testes em `backend/tests/test_escopo_registro.py`.
+
+- **Regra:** recurso do catálogo + perfil **ou** usuário + campo + valores permitidos (ids) e/ou **próprio
+  usuário**. O "próprio usuário" é o vendedor cujo e-mail é o do usuário, para `vendedor_id`, e o próprio usuário,
+  para `responsavel_id`.
+  - Um recurso sem regra para o usuário fica sem restrição.
+  - Com regras, vale a união (OR) delas. Uma regra que não resolve nenhum valor (usuário sem vendedor ligado) não
+    libera nada.
+  - O administrador nunca é filtrado, e uma regra para usuário administrador é recusada (422).
+  - Campo fora do catálogo dá 422, assim como "próprio usuário" num campo sem vínculo (centro de custo, natureza).
+- **Helper:** `escopo.condicao(db, ctx, recurso, mapa)` devolve a cláusula da lista.
+  `escopo.exigir(db, ctx, recurso, modelo, id, mapa)` responde **404** fora do escopo, no detalhe, na alteração e
+  nas ações, como registro de outra coligada.
+- **Onde se aplica:**
+
+| Recurso | Campo | Onde |
+|---|---|---|
+| `MOV_VENDA` | `vendedor_id` | `GET /api/movimentos` (classe VENDA) e tudo que passa por `_obter` em `movimentos/router.py`: detalhe, alteração, exclusão, aprovar, concluir, faturar, cancelar, devolver |
+| `CLIENTES` | `vendedor_id` | `/api/cadastros/parceiros` (lista, detalhe, alteração, exclusão, pelo `crud_router` com `escopo_registro`): cliente do perfil comercial (`cad_cliente_perfil`) ou da carteira vigente (`comercial.service.clientes_dos_vendedores`). Parceiro que não é cliente não é filtrado. Também `GET /api/crm/carteira`, `GET /api/crm/carteira/vinculos` e as ações sobre um vínculo (transferir, encerrar) |
+| `TITULOS` | `centro_custo_id`, `natureza_id` | `GET /api/financeiro/titulos` e tudo que passa por `_titulo` em `financeiro/router.py`: detalhe, alteração, baixas, ficha |
+| `CHAMADOS` | `responsavel_id` | `GET /api/servicos/chamados` e tudo que passa por `_chamado` em `servicos/router.py` (detalhe, eventos, transições, OS do chamado) |
+
+- **Onde não se aplica** (lacuna):
+  - Relatórios, BI, cubos, consultas SQL e exportações.
+  - Painéis e indicadores agregados: kanban de chamados, resumo de títulos, painel comercial, visão de crédito.
+  - Portais externos, que já filtram pelo parceiro da conta.
+  - Oportunidades, orçamentos e leads do CRM.
+  - Rateio de título por centro de custo: vale o `centro_custo_id` do título, não as linhas de rateio.
+
 ## Rotinas do agendador
 | Rotina | O que faz |
 |---|---|
@@ -113,10 +145,12 @@ provedor é a página pública `/sso/callback`. Testes em `backend/tests/test_se
 `seg_politica_acesso`, `seg_politica_excecoes`, `seg_mfa`, `seg_dispositivos`, `seg_sessao_detalhes`,
 `seg_provedores_identidade`, `seg_sso_mapeamentos`, `seg_sso_estados`, `seg_identidades_externas`,
 `seg_credenciais_tecnicas`, `seg_credencial_rotacoes`, `seg_log_imutavel`, `seg_incidentes`, `seg_incidente_acoes`,
-`seg_desligamentos`, `seg_desligamento_sistemas`. Nenhuma coluna nova em tabela existente.
+`seg_desligamentos`, `seg_desligamento_sistemas`, `seg_escopos_registro`. Nenhuma coluna nova em tabela existente.
 
 ## Lacunas
-- Escopo por registro (restrição de linhas por usuário) não implementado: exigiria filtros em cada módulo.
+- **Escopo por registro:**
+  - Ainda não vale nas telas listadas em "Onde não se aplica".
+  - O vínculo vendedor ↔ usuário é pelo e-mail: o cadastro de vendedores não tem um campo de usuário.
 - SAML: o provedor pode ser cadastrado, mas o login é só OIDC.
 - Push/WebAuthn não implementados; o MFA é TOTP.
 - Incidente de segurança com dados pessoais não abre automaticamente o incidente de privacidade (módulo LGPD).
