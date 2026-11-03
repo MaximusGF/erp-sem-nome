@@ -149,7 +149,6 @@ kbd { font-family: var(--fonte); font-size: 11px; padding: 1px 6px; border: 1px 
 a.card { color: inherit; display: block; transition: border-color var(--duracao); }
 a.card:hover { border-color: var(--olive); text-decoration: none; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin-bottom: 20px; }
-@media (min-width: 1200px) { .cards:has(> :nth-child(5)) > :first-child { grid-column: span 2; } }
 .kpi .rotulo { color: var(--muted); font-size: var(--tam-micro); text-transform: uppercase; letter-spacing: .08em; font-weight: 500; }
 .kpi .valor { font-size: 24px; font-weight: 500; margin-top: 6px; color: var(--olive-texto); font-variant-numeric: tabular-nums; line-height: 1.2; }
 .kpi.alerta .valor { color: var(--danger); }
@@ -426,6 +425,10 @@ details.secao[open] { padding-bottom: 14px; }
   .conteudo { padding: 18px 16px 48px; }
 }
 @media (max-width: 600px) {
+  /* indicadores dois a dois no celular, em vez de um por linha */
+  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .card.kpi { padding: 12px 14px; }
+  .kpi .valor { font-size: 19px; overflow-wrap: anywhere; }
   /* no celular a trilha vira só o “voltar para a área” (o título da tela já aparece logo abaixo) */
   .trilha li { display: none; }
   .trilha li:only-child, .trilha li:nth-child(2) { display: flex; }
