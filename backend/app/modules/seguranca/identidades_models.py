@@ -14,7 +14,7 @@ __all__ = [
     "EtapaSolicitacao", "CampanhaRevisao", "ItemRevisao", "PoliticaAcesso", "ExcecaoPolitica", "MfaUsuario",
     "Dispositivo", "SessaoDetalhe", "ProvedorIdentidade", "MapeamentoClaim", "EstadoSso", "IdentidadeExterna",
     "CredencialTecnica", "RotacaoCredencial", "LogImutavel", "IncidenteSeguranca", "AcaoIncidente",
-    "Desligamento", "DesligamentoSistema",
+    "Desligamento", "DesligamentoSistema", "ArquivoAuditoria",
 ]
 
 
@@ -410,6 +410,25 @@ _SEM_ALTERACAO = {
 for _dialeto, _comandos in _SEM_ALTERACAO.items():
     for _sql in _comandos:
         event.listen(LogImutavel.__table__, "after_create", DDL(_sql).execute_if(dialect=_dialeto))
+
+
+class ArquivoAuditoria(Base):
+    """claude-1 — produção: lote de linhas antigas de auditoria movido para arquivo comprimido (retenção).
+    A faixa de ids e o SHA-256 permitem verificar a cadeia do log imutável contra a origem arquivada."""
+    __tablename__ = "seg_auditoria_arquivos"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tabela: Mapped[str] = mapped_column(String(30), index=True)  # auditoria | auditoria_alteracoes
+    arquivo: Mapped[str] = mapped_column(String(400))
+    sha256: Mapped[str] = mapped_column(String(64))
+    tamanho: Mapped[int]
+    linhas: Mapped[int]
+    id_inicial: Mapped[int] = mapped_column(index=True)
+    id_final: Mapped[int] = mapped_column(index=True)
+    data_inicial: Mapped[datetime] = mapped_column(DateTime)
+    data_final: Mapped[datetime] = mapped_column(DateTime)
+    corte: Mapped[datetime] = mapped_column(DateTime)  # linhas anteriores a esta data/hora saíram da tabela
+    gerado_em: Mapped[datetime] = mapped_column(DateTime, index=True)
 
 
 # ---- incidentes de segurança (ERP-0367) ------------------------------------------------------------

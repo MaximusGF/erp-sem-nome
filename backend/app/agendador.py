@@ -130,6 +130,14 @@ def _administracao_operacao(db: Session) -> str:
     return f"{metricas} métrica(s) do banco, {backups} backup(s) executado(s), {licencas} licença(s) expirada(s)"
 
 
+# claude-1 — produção
+def _auditoria_retencao(db: Session) -> str:
+    from app.modules.seguranca import retencao
+    r = retencao.arquivar(db)
+    return (f"retenção da auditoria: {r['auditoria']} requisição(ões) e {r['auditoria_alteracoes']} alteração(ões) "
+            f"arquivada(s) em {len(r['arquivos'])} arquivo(s)")
+
+
 # claude-1 — BI
 def _bi_relatorios_agendados(db: Session) -> str:
     from app.modules.bi import inteligencia
@@ -171,6 +179,9 @@ ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     "bi_relatorios_agendados": ("Gerar os relatórios agendados do BI e avisar os destinatários",
                                 _bi_relatorios_agendados),
     "bi_alertas": ("Avaliar os alertas gerenciais do BI e escalonar os não reconhecidos", _bi_alertas),
+    # claude-1 — produção
+    "auditoria_retencao": ("Arquivar e excluir em lotes a auditoria além da retenção (só o que já foi selado)",
+                           _auditoria_retencao),
     # claude-1 — fechamento
     "portal_pagamentos": ("Confirmar pagamentos do checkout do portal e compensar as NFs faturadas",
                           _portal_pagamentos),

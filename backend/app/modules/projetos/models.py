@@ -459,7 +459,7 @@ class EventoProjeto(Base):
     acao: Mapped[str] = mapped_column(String(40))
     descricao: Mapped[str] = mapped_column(String(500))
     usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
-    data_hora: Mapped[datetime]
+    data_hora: Mapped[datetime] = mapped_column(index=True)
 
 
 class ImportacaoProjeto(Base):
@@ -476,4 +476,4 @@ class ImportacaoProjeto(Base):
     rejeitadas: Mapped[int] = mapped_column(default=0)
     resultado: Mapped[str] = mapped_column(Text, default="[]")
     usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
-    data_hora: Mapped[datetime]
+    data_hora: Mapped[datetime] = mapped_column(index=True)

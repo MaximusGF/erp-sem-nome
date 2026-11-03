@@ -361,7 +361,7 @@ class EventoPatrimonio(Base):
     descricao: Mapped[str] = mapped_column(String(500))
     filial_id: Mapped[int | None] = mapped_column(ForeignKey("filiais.id"))
     usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
-    data_hora: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    data_hora: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, index=True)
 
 
 class ManutencaoBem(Timestamped, Base):
@@ -422,4 +422,4 @@ class ImportacaoPatrimonio(Base):
     rejeitadas: Mapped[int] = mapped_column(default=0)
     resultado: Mapped[str] = mapped_column(Text, default="[]")
     usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
-    data_hora: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    data_hora: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, index=True)

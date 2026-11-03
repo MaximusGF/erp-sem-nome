@@ -240,6 +240,7 @@ respeita a habilitação e o cron da tela Tarefas agendadas ([implantacao-produc
 | `sincronizar_agregadores` | Busca extrato pelo agregador de Open Finance |
 | `importacoes_agendadas` | Roda conectores de importação agendados |
 | `sla_chamados` | Escala chamados de serviço pelo SLA |
+| `auditoria_retencao` | Arquiva (gzip + SHA-256) e exclui em lotes a auditoria além da retenção, só o que já foi selado |
 
 Qualquer rotina pode ser disparada manualmente por `POST /api/workflow/rotinas/{nome}/executar`, e o histórico
 fica em `GET /api/workflow/rotinas/execucoes`.
@@ -285,6 +286,9 @@ outra coligada pelo id devolve 404, nunca o dado. Há testes de isolamento por d
 - **Alterações de dados:** um evento `before_flush` do SQLAlchemy grava em `auditoria_alteracoes` o valor
   anterior e o novo de cada campo alterado. Campos sensíveis (`senha_hash`, certificados, segredos, XML) não são
   gravados, e tabelas de alto volume (kardex, saldos, sessões) ficam de fora.
+- **Retenção:** as duas tabelas têm prazo em meses (`AUDITORIA_RETENCAO_MESES` 24, `AUDITORIA_ALTERACOES_RETENCAO_MESES`
+  72); o excedente vai para arquivos comprimidos com hash e a cadeia do log imutável continua verificável
+  ([implantacao-producao.md](../implantacao-producao.md)).
 
 ### 5.5 Segredos e dados pessoais
 

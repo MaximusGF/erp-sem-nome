@@ -26,6 +26,7 @@ from app.modules.estoque.router_consignacao import router as estoque_consignacao
 from app.modules.logistica.router_rotas import router as logistica_rotas_router  # claude-1 — fechamento
 from app.modules.seguranca.escopo_router import router as seguranca_escopo_router  # claude-1 — fechamento
 from app.modules.bancario import openfinance_router  # claude-1 — fechamento
+from app.modules.seguranca.retencao_router import router as seguranca_retencao_router  # claude-1 — produção
 from app.modules.consultas.router import router as consultas_router
 from app.modules.contabil.avancado_router import router as contabil_avancado_router  # lane A
 from app.modules.contabil.router import router as contabil_router
@@ -198,6 +199,7 @@ api.include_router(logistica_rotas_router)  # claude-1 — fechamento
 api.include_router(seguranca_escopo_router)  # claude-1 — fechamento
 api.include_router(openfinance_router.router)  # claude-1 — fechamento
 api.include_router(openfinance_router.publico)  # claude-1 — fechamento
+api.include_router(seguranca_retencao_router)  # claude-1 — produção
 
 
 @api.get("/health", tags=["Core"])

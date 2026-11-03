@@ -50,6 +50,14 @@ class Settings:
     # agendador interno de rotinas (escalonamento, outbox, prazos); intervalo em segundos
     agendador_ativo = os.getenv("AGENDADOR_ATIVO", "true").lower() == "true"
     agendador_intervalo = int(os.getenv("AGENDADOR_INTERVALO", "300"))
+    # retenção da auditoria (rotina auditoria_retencao): meses na tabela antes de ir para o arquivo comprimido.
+    # Requisições: o Marco Civil (art. 15) exige ao menos 6 meses de registros de acesso; padrão 24.
+    # Alterações de dados: sustentam escrituração fiscal/contábil (prazo decadencial de 5 anos, CTN art. 173/174,
+    # com folga); padrão 72. O arquivo continua guardado e é a prova; só sai da tabela.
+    auditoria_retencao_meses = int(os.getenv("AUDITORIA_RETENCAO_MESES", "24"))
+    auditoria_alteracoes_retencao_meses = int(os.getenv("AUDITORIA_ALTERACOES_RETENCAO_MESES", "72"))
+    auditoria_arquivo_dir = os.getenv("AUDITORIA_ARQUIVO_DIR", "/backups/auditoria-arquivo")
+    auditoria_arquivo_limite = int(os.getenv("AUDITORIA_ARQUIVO_LIMITE", "50000"))  # linhas por tabela por rodada
     # backup automático do banco (rotina administracao_operacao): plano diário criado uma vez, no volume montado
     backup_automatico = os.getenv("BACKUP_AUTOMATICO", "false").lower() == "true"
     backup_dir = os.getenv("BACKUP_DIR", "/backups")

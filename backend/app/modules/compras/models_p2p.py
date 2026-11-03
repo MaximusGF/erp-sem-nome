@@ -61,7 +61,7 @@ class AprovacaoVoto(Base):
     substituindo_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
     decisao: Mapped[str] = mapped_column(String(10))  # APROVADO | REPROVADO
     parecer: Mapped[str | None] = mapped_column(String(255))
-    data_hora: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    data_hora: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, index=True)
 
 
 class Rfq(Timestamped, Base):
@@ -168,7 +168,7 @@ class FollowUp(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     ordem_id: Mapped[int] = mapped_column(ForeignKey("ordens_compra.id", ondelete="CASCADE"), index=True)
-    data_hora: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    data_hora: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, index=True)
     tipo: Mapped[str] = mapped_column(String(14))  # CONTATO | REPROGRAMACAO | ATRASO | ESCALONAMENTO | CONFIRMACAO
     ocorrencia: Mapped[str] = mapped_column(String(500))
     nova_previsao: Mapped[date | None]
@@ -567,4 +567,4 @@ class EventoCompras(Base):
     acao: Mapped[str] = mapped_column(String(40))
     descricao: Mapped[str] = mapped_column(String(500))
     usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
-    data_hora: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    data_hora: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, index=True)

@@ -833,7 +833,9 @@ def selar(db: Session, limite: int = 1000) -> dict:  # lotes curtos: o atraso al
 
 
 def verificar_cadeia(db: Session) -> dict:
-    divergencias, anterior, esperado_seq, total = [], "0" * 64, 1, 0
+    from app.modules.seguranca.retencao import LeitorArquivos  # claude-1 — produção: origem arquivada pela retenção
+    divergencias, anterior, esperado_seq, total, arquivados = [], "0" * 64, 1, 0, 0
+    leitor: LeitorArquivos | None = None
     for e in db.scalars(select(LogImutavel).order_by(LogImutavel.sequencia)):
         total += 1
         if e.sequencia != esperado_seq:
@@ -846,10 +848,23 @@ def verificar_cadeia(db: Session) -> dict:
             ids = [int(i) for i in e.origem_ids.split(",")]
             origem = list(db.scalars(select(AuditoriaAlteracao).where(AuditoriaAlteracao.id.in_(ids))
                                      .order_by(AuditoriaAlteracao.id)))
-            if len(origem) != len(ids):
+            arquivada, problema = False, None
+            if len(origem) != len(ids):  # parte (ou toda) a origem pode ter ido para o arquivo da retenção
+                leitor = leitor or LeitorArquivos(db)
+                faltam = sorted(set(ids) - {a.id for a in origem})
+                linhas, problema = leitor.linhas(faltam)
+                if linhas is not None:
+                    origem, arquivada = sorted(origem + linhas, key=lambda a: a.id), True
+            if problema:
+                divergencias.append({"sequencia": e.sequencia,
+                                     "problema": f"registro de auditoria de origem arquivado: {problema}"})
+            elif len(origem) != len(ids):
                 divergencias.append({"sequencia": e.sequencia, "problema": "registro de auditoria de origem excluído"})
             elif _origem_hash(origem) != e.origem_hash:
-                divergencias.append({"sequencia": e.sequencia, "problema": "registro de auditoria de origem alterado"})
+                divergencias.append({"sequencia": e.sequencia, "problema": "registro de auditoria de origem "
+                                     + ("arquivado alterado" if arquivada else "alterado")})
+            elif arquivada:
+                arquivados += 1
         anterior, esperado_seq = e.hash_evento, e.sequencia + 1
     return {"integro": not divergencias, "eventos": total, "ultimo_hash": anterior if total else None,
-            "divergencias": divergencias, "verificado_em": agora()}
+            "divergencias": divergencias, "eventos_origem_arquivada": arquivados, "verificado_em": agora()}

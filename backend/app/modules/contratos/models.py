@@ -477,7 +477,7 @@ class Audiencia(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     processo_id: Mapped[int] = mapped_column(ForeignKey("jur_processos.id", ondelete="CASCADE"), index=True)
-    data_hora: Mapped[datetime] = mapped_column(DateTime)
+    data_hora: Mapped[datetime] = mapped_column(DateTime, index=True)
     tipo: Mapped[str] = mapped_column(String(12))  # CONCILIACAO|INSTRUCAO|JULGAMENTO|UNA|MEDIACAO
     local: Mapped[str | None] = mapped_column(String(200))  # sala ou link da audiência telepresencial
     responsavel: Mapped[str | None] = mapped_column(String(120))

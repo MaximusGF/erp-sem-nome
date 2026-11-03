@@ -169,3 +169,28 @@ No compose de desenvolvimento a variável `DB_PASSWORD` não é repassada ao bac
 
 Mais de uma máquina no mesmo banco funciona do mesmo jeito (o lock é do banco); o limite de login e as cotas da API
 pública continuam por processo.
+
+## 5. Retenção da auditoria
+
+`auditoria` (requisições) e `auditoria_alteracoes` (alterações campo a campo) crescem sem parar. A rotina
+`auditoria_retencao` (e o botão **Arquivar agora** em Administração técnica → Retenção da auditoria) move as linhas
+mais antigas que o prazo para arquivos comprimidos e as exclui em lotes de 1.000.
+
+| Tabela | Variável | Padrão | Por quê |
+|---|---|---|---|
+| `auditoria` (requisições, logins) | `AUDITORIA_RETENCAO_MESES` | 24 meses | o Marco Civil da Internet (Lei 12.965/2014, art. 15) exige guardar registros de acesso a aplicações por **no mínimo 6 meses**; 24 dá folga para investigação de incidentes |
+| `auditoria_alteracoes` (valor anterior × novo) | `AUDITORIA_ALTERACOES_RETENCAO_MESES` | 72 meses | sustentam lançamentos fiscais e contábeis: o fisco pode rever 5 anos (CTN arts. 173 e 174; a guarda de livros e documentos também é de 5 anos, CTN art. 195) e a contagem começa no exercício seguinte; 6 anos cobrem o prazo com folga. Consulte o contador/jurídico antes de reduzir |
+
+| Regra | Detalhe |
+|---|---|
+| Arquivo | JSON Lines + gzip em `AUDITORIA_ARQUIVO_DIR` (padrão `/backups/auditoria-arquivo`, dentro do volume `backups`, que já é copiado para fora da máquina); o SHA-256, a faixa de ids e o período ficam em `seg_auditoria_arquivos` |
+| Limite | até `AUDITORIA_ARQUIVO_LIMITE` (50.000) linhas por tabela por rodada; o atraso é alcançado em poucas rodadas |
+| Log imutável | de `auditoria_alteracoes` só sai o que **já foi selado** em `seg_log_imutavel` (id até o maior `origem_ate`) |
+| Verificação da cadeia | `verificar_cadeia` busca a origem que saiu da tabela no arquivo (conferindo o SHA-256 do arquivo e o hash das linhas) e a conta como **arquivada**; arquivo ausente ou adulterado aparece como divergência "registro de auditoria de origem arquivado: ..." |
+| Arquivo é prova | os arquivos não são apagados pela aplicação; guarde-os pelo mesmo prazo legal (ou mais) |
+
+Índices: `data_hora` já era indexado nas duas tabelas; as trilhas de eventos dos módulos que ainda não tinham índice
+em `data_hora` passaram a ter (compras, contratos, WMS, RH, manutenção, patrimônio, produção, projetos e qualidade).
+O `tools/sincronizar_esquema.py --aplicar` agora também cria os índices do modelo que faltam no banco
+(`CREATE INDEX IF NOT EXISTS`). Em tabelas grandes a criação de índice bloqueia escrita por alguns segundos: rode
+fora do horário de uso.

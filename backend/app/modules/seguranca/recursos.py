@@ -499,6 +499,9 @@ RECURSOS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "SEG_ESCOPOS": ("GLOBAIS", "Escopo por registro: quais registros cada usuário ou perfil enxerga", CRUD),
     "BAN_OPEN_FINANCE": ("FINANCEIRO", "Conexão bancária por Open Finance (agregador): consentimento, contas, extrato e Pix",
                          ("consultar", "alterar", "conectar", "pagar")),
+    # claude-1 — produção
+    "SEG_RETENCAO": ("GLOBAIS", "Retenção da auditoria: arquivamento comprimido com hash e exclusão em lotes",
+                     ("consultar", "executar")),
 }
 
 SISTEMAS["QUALIDADE"] = "Qualidade e conformidade"  # claude-2 — qualidade
