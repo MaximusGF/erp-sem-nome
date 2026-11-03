@@ -8,8 +8,9 @@ Consultas para a tela **Análise → Consultas SQL**, organizadas por módulo. *
 |---|---|
 | Só leitura | Aceita `SELECT` e `WITH ... SELECT`. `INSERT`, `UPDATE`, `DELETE`, `DROP` e afins são recusados |
 | Um comando por vez | `;` separando dois comandos é recusado |
-| Sem catálogo do banco | `information_schema` e tabelas de sistema do banco são recusadas |
-| Tabelas protegidas | Usuários, acessos, sessões, senhas, certificados, chaves de API, integrações e auditoria não podem ser lidas |
+| Sem catálogo do banco | `information_schema`, `pg_*` e `sqlite_*` são recusados. Para ver as tabelas use o Dicionário de dados (abaixo) |
+| Tabelas protegidas | Usuários, acessos, sessões, senhas, certificados, chaves de API, integrações, auditoria e toda tabela com coluna secreta (senha, token, chave) não podem ser lidas, nem pelo administrador |
+| Visões de segurança | `vw_usuarios`, `vw_usuario_acessos` e `vw_perfis_permissoes` mostram usuários e acessos sem dados sensíveis; exigem permissão de consultar a segurança (administrador, `SEG_USUARIOS` ou `CONSULTAS_SEGURANCA`) |
 | Limite | Até 20.000 linhas e 30 segundos por execução |
 | Parâmetros | `:nome` vira um campo para o usuário preencher na execução (ex.: `:inicio`, `:codigo`) |
 | Variáveis da sessão | `:$CODCOLIGADA` (id da empresa ativa no topo), `:$CODFILIAL` (id da filial ativa), `:$CODUSUARIO` (id do usuário) |
@@ -21,30 +22,138 @@ Consultas para a tela **Análise → Consultas SQL**, organizadas por módulo. *
 - Texto: `LOWER(p.nome) LIKE LOWER(:nome)` e informe o valor com `%`, por exemplo `%silva%`.
 - Não use como apelido palavras de comando (`into`, `set`, `do`, `lock`, `call`): a tela recusa.
 - Valores de situação são em maiúsculas e sem acento: `ABERTO`, `PARCIAL`, `BAIXADO`, `CANCELADO`, `VIGENTE`, `ATIVO`.
-- Editou o SQL? Clique em **Salvar** antes de **Executar**.
+- Editou o SQL? **Executar** roda o texto do editor e avisa "Alterações não salvas". **Salvar** grava na mesma consulta (mesmo código); **Salvar como nova** cria outra.
+- O painel **Dicionário** à direita lista módulo → tabela → colunas; clique para inserir o nome no editor. **Montar JOIN** escreve a ligação entre duas tabelas.
 
-## Listar as tabelas do sistema
+## Ver todas as tabelas de todos os módulos
 
-O catálogo do banco é bloqueado por segurança. Para listar as tabelas e colunas que você pode consultar, use as visões do Dicionário de dados (disponíveis a partir da atualização que traz o dicionário; também aparecem no painel lateral da tela):
+Comece pela seção **Dicionário de dados**: a consulta 1 lista todas as tabelas que você pode consultar, de todos os módulos, com descrição e quantidade aproximada de registros. A partir dela, troque o nome da tabela em `SELECT * FROM <tabela>` para ver o conteúdo de cada tela. O dicionário nunca lista tabelas protegidas.
+
+## Dicionário de dados (todas as tabelas de todos os módulos)
+
+### 1. Todas as tabelas do sistema, por módulo
 
 ```sql
-SELECT modulo, tabela, descricao, colunas
-FROM vw_dicionario_tabelas
-ORDER BY modulo, tabela
+SELECT d.modulo, d.tabela, d.descricao, d.colunas, d.registros_aprox
+FROM vw_dicionario_tabelas d
+ORDER BY d.modulo, d.tabela
 ```
+
+Colunas do resultado: modulo, tabela, descricao, colunas, registros_aprox.
+
+### 2. Quantas tabelas e registros cada módulo tem
 
 ```sql
-SELECT tabela, coluna, tipo, descricao, referencia
-FROM vw_dicionario_colunas
-WHERE modulo = :modulo
-ORDER BY tabela, coluna
+SELECT d.modulo, COUNT(*) AS tabelas, SUM(d.registros_aprox) AS registros
+FROM vw_dicionario_tabelas d
+GROUP BY d.modulo
+ORDER BY d.modulo
 ```
 
-Enquanto o dicionário não estiver no ar, a lista completa está em `docs/referencia/modelo-dados.md`.
+Colunas do resultado: modulo, tabelas, registros.
+
+### 3. Tabelas de um módulo (parâmetro)
+
+```sql
+SELECT d.tabela, d.descricao, d.colunas, d.registros_aprox
+FROM vw_dicionario_tabelas d
+WHERE d.modulo = :modulo
+ORDER BY d.tabela
+```
+
+Parâmetros na execução: `modulo` (ex.: `FINANCEIRO`)
+
+Colunas do resultado: tabela, descricao, colunas, registros_aprox.
+
+### 4. Colunas de uma tabela (parâmetro)
+
+```sql
+SELECT c.coluna, c.tipo, c.aceita_nulo, c.descricao, c.referencia
+FROM vw_dicionario_colunas c
+WHERE c.tabela = :tabela
+ORDER BY c.coluna
+```
+
+Parâmetros na execução: `tabela` (ex.: `titulos`)
+
+Colunas do resultado: coluna, tipo, aceita_nulo, descricao, referencia.
+
+### 5. Em que tabelas existe uma coluna (parâmetro)
+
+```sql
+SELECT c.modulo, c.tabela, c.coluna, c.tipo, c.descricao
+FROM vw_dicionario_colunas c
+WHERE LOWER(c.coluna) LIKE LOWER(:coluna)
+ORDER BY c.modulo, c.tabela
+```
+
+Parâmetros na execução: `coluna` (ex.: `%vencimento%`)
+
+Colunas do resultado: modulo, tabela, coluna, tipo, descricao.
+
+### 6. Como ligar tabelas: chaves estrangeiras de um módulo
+
+```sql
+SELECT c.tabela, c.coluna, c.referencia
+FROM vw_dicionario_colunas c
+WHERE c.modulo = :modulo AND c.referencia IS NOT NULL
+ORDER BY c.tabela, c.coluna
+```
+
+Parâmetros na execução: `modulo` (ex.: `FINANCEIRO`)
+
+Colunas do resultado: tabela, coluna, referencia.
+
+## Usuários e acessos (exige permissão de consultar a segurança)
+
+### 7. Usuários do sistema
+
+```sql
+SELECT u.nome, u.email, u.ativo, u.admin, u.ultimo_acesso
+FROM vw_usuarios u
+ORDER BY u.nome
+```
+
+Colunas do resultado: nome, email, ativo, admin, ultimo_acesso.
+
+### 8. Usuários × empresas × perfis
+
+```sql
+SELECT ua.usuario, ua.email, ua.empresa, ua.sistema, ua.perfil, ua.supervisor
+FROM vw_usuario_acessos ua
+ORDER BY ua.usuario, ua.empresa, ua.sistema
+```
+
+Colunas do resultado: usuario, email, empresa, sistema, perfil, supervisor.
+
+### 9. Usuários × empresas × títulos em aberto
+
+```sql
+SELECT ua.usuario, ua.empresa, t.tipo, COUNT(t.id) AS titulos, SUM(t.saldo) AS saldo_aberto
+FROM (SELECT DISTINCT usuario_id, usuario, coligada_id, empresa FROM vw_usuario_acessos) ua
+JOIN filiais f ON f.coligada_id = ua.coligada_id
+JOIN titulos t ON t.filial_id = f.id
+WHERE t.status IN ('ABERTO', 'PARCIAL')
+GROUP BY ua.usuario, ua.empresa, t.tipo
+ORDER BY ua.usuario, ua.empresa, t.tipo
+```
+
+Colunas do resultado: usuario, empresa, tipo, titulos, saldo_aberto.
+
+### 10. Permissões de cada perfil
+
+```sql
+SELECT pp.sistema, pp.codigo, pp.perfil, pp.recurso, pp.acoes
+FROM vw_perfis_permissoes pp
+WHERE pp.ativo
+ORDER BY pp.sistema, pp.codigo, pp.recurso
+```
+
+Colunas do resultado: sistema, codigo, perfil, recurso, acoes.
 
 ## Estrutura
 
-### 1. Empresas e filiais
+### 11. Empresas e filiais
 
 ```sql
 SELECT c.codigo AS cod_empresa, c.razao_social AS empresa, f.codigo AS cod_filial, f.nome_fantasia AS filial,
@@ -56,7 +165,7 @@ ORDER BY c.codigo, f.codigo
 
 Colunas do resultado: cod_empresa, empresa, cod_filial, filial, cnpj, cidade, uf, ativa.
 
-### 2. Filiais da empresa ativa
+### 12. Filiais da empresa ativa
 
 ```sql
 SELECT f.codigo, f.nome_fantasia, f.cnpj, f.cidade, f.uf
@@ -67,7 +176,7 @@ ORDER BY f.codigo
 
 Colunas do resultado: codigo, nome_fantasia, cnpj, cidade, uf.
 
-### 3. Perfis de acesso cadastrados
+### 13. Perfis de acesso cadastrados
 
 ```sql
 SELECT p.sistema, p.codigo, p.nome, p.ativo
@@ -79,7 +188,7 @@ Colunas do resultado: sistema, codigo, nome, ativo.
 
 ## Cadastros
 
-### 4. Clientes e fornecedores
+### 14. Clientes e fornecedores
 
 ```sql
 SELECT p.nome, p.cpf_cnpj, p.cidade, p.uf, p.eh_cliente, p.eh_fornecedor, p.limite_credito, p.bloqueado
@@ -90,7 +199,7 @@ ORDER BY p.nome
 
 Colunas do resultado: nome, cpf_cnpj, cidade, uf, eh_cliente, eh_fornecedor, limite_credito, bloqueado.
 
-### 5. Clientes por UF
+### 15. Clientes por UF
 
 ```sql
 SELECT p.uf, COUNT(*) AS clientes
@@ -102,7 +211,7 @@ ORDER BY clientes DESC
 
 Colunas do resultado: uf, clientes.
 
-### 6. Parceiro por parte do nome (parâmetro)
+### 16. Parceiro por parte do nome (parâmetro)
 
 ```sql
 SELECT p.nome, p.cpf_cnpj, p.email, p.telefone
@@ -115,7 +224,7 @@ Parâmetros na execução: `nome` (ex.: `%a%`)
 
 Colunas do resultado: nome, cpf_cnpj, email, telefone.
 
-### 7. Produtos com preço e custo
+### 17. Produtos com preço e custo
 
 ```sql
 SELECT pr.codigo, pr.descricao, pr.unidade, pr.ncm, pr.preco_venda, pr.custo,
@@ -129,7 +238,7 @@ Colunas do resultado: codigo, descricao, unidade, ncm, preco_venda, custo, marge
 
 ## Financeiro
 
-### 8. Títulos em aberto com empresa, filial e parceiro
+### 18. Títulos em aberto com empresa, filial e parceiro
 
 ```sql
 SELECT c.razao_social AS empresa, f.nome_fantasia AS filial, t.tipo, t.prefixo, t.numero, t.parcela,
@@ -144,7 +253,7 @@ ORDER BY t.vencimento
 
 Colunas do resultado: empresa, filial, tipo, prefixo, numero, parcela, parceiro, emissao, vencimento, data_previsao_baixa, valor, saldo, status.
 
-### 9. Saldo a pagar e a receber por empresa
+### 19. Saldo a pagar e a receber por empresa
 
 ```sql
 SELECT c.razao_social AS empresa, t.tipo, COUNT(*) AS titulos, SUM(t.saldo) AS saldo_em_aberto
@@ -158,7 +267,7 @@ ORDER BY c.razao_social, t.tipo
 
 Colunas do resultado: empresa, tipo, titulos, saldo_em_aberto.
 
-### 10. Títulos vencidos (empresa ativa)
+### 20. Títulos vencidos (empresa ativa)
 
 ```sql
 SELECT t.tipo, t.numero, t.parcela, pa.nome AS parceiro, t.vencimento,
@@ -172,7 +281,7 @@ ORDER BY dias_atraso DESC
 
 Colunas do resultado: tipo, numero, parcela, parceiro, vencimento, dias_atraso, saldo.
 
-### 11. Aging do contas a receber por faixa
+### 21. Aging do contas a receber por faixa
 
 ```sql
 SELECT CASE
@@ -190,7 +299,7 @@ ORDER BY 1
 
 Colunas do resultado: faixa, titulos, saldo.
 
-### 12. Previsão de caixa por mês (pela previsão de baixa)
+### 22. Previsão de caixa por mês (pela previsão de baixa)
 
 ```sql
 SELECT TO_CHAR(t.data_previsao_baixa, 'YYYY-MM') AS mes,
@@ -205,7 +314,7 @@ ORDER BY 1
 
 Colunas do resultado: mes, entradas, saidas, saldo_do_mes.
 
-### 13. Baixas do período (parâmetros de data)
+### 23. Baixas do período (parâmetros de data)
 
 ```sql
 SELECT b.data, t.tipo, t.numero, pa.nome AS parceiro, b.valor, b.juros, b.multa, b.desconto,
@@ -222,7 +331,7 @@ Parâmetros na execução: `inicio` (ex.: `2026-01-01`), `fim` (ex.: `2026-12-31
 
 Colunas do resultado: data, tipo, numero, parceiro, valor, juros, multa, desconto, valor_movimento, conta.
 
-### 14. Despesa por natureza financeira
+### 24. Despesa por natureza financeira
 
 ```sql
 SELECT n.codigo, n.descricao, COUNT(*) AS titulos, SUM(t.valor) AS valor_total
@@ -237,7 +346,7 @@ Colunas do resultado: codigo, descricao, titulos, valor_total.
 
 ## Vendas e compras
 
-### 15. Notas e pedidos com tipo de movimento
+### 25. Notas e pedidos com tipo de movimento
 
 ```sql
 SELECT m.data_emissao, tm.codigo AS tipo, tm.descricao AS tipo_descricao, m.numero, m.serie,
@@ -250,7 +359,7 @@ ORDER BY m.data_emissao DESC, m.id DESC
 
 Colunas do resultado: data_emissao, tipo, tipo_descricao, numero, serie, parceiro, status, valor_total.
 
-### 16. Faturamento por mês (notas de venda concluídas)
+### 26. Faturamento por mês (notas de venda concluídas)
 
 ```sql
 SELECT TO_CHAR(m.data_emissao, 'YYYY-MM') AS mes, COUNT(*) AS notas, SUM(m.valor_total) AS faturamento,
@@ -264,7 +373,7 @@ ORDER BY 1
 
 Colunas do resultado: mes, notas, faturamento, icms.
 
-### 17. Produtos mais vendidos
+### 27. Produtos mais vendidos
 
 ```sql
 SELECT pr.codigo, pr.descricao, SUM(i.quantidade) AS quantidade, SUM(i.valor_total) AS valor
@@ -279,7 +388,7 @@ ORDER BY valor DESC
 
 Colunas do resultado: codigo, descricao, quantidade, valor.
 
-### 18. Vendas por vendedor
+### 28. Vendas por vendedor
 
 ```sql
 SELECT v.nome AS vendedor, COUNT(*) AS notas, SUM(m.valor_total) AS total
@@ -293,7 +402,7 @@ ORDER BY total DESC
 
 Colunas do resultado: vendedor, notas, total.
 
-### 19. Requisições de compra e situação
+### 29. Requisições de compra e situação
 
 ```sql
 SELECT r.numero, r.titulo, r.setor, r.status, r.prioridade, r.valor_estimado, r.data_necessidade
@@ -303,7 +412,7 @@ ORDER BY r.id DESC
 
 Colunas do resultado: numero, titulo, setor, status, prioridade, valor_estimado, data_necessidade.
 
-### 20. Ordens de compra por fornecedor
+### 30. Ordens de compra por fornecedor
 
 ```sql
 SELECT pa.nome AS fornecedor, COUNT(*) AS ordens, SUM(oc.valor_total) AS total, MAX(oc.data_emissao) AS ultima
@@ -317,7 +426,7 @@ Colunas do resultado: fornecedor, ordens, total, ultima.
 
 ## Estoque
 
-### 21. Saldo de estoque por produto e local
+### 31. Saldo de estoque por produto e local
 
 ```sql
 SELECT pr.codigo, pr.descricao, l.codigo AS local, s.quantidade, s.custo_medio,
@@ -330,7 +439,7 @@ ORDER BY valor_estoque DESC
 
 Colunas do resultado: codigo, descricao, local, quantidade, custo_medio, valor_estoque.
 
-### 22. Produtos abaixo do estoque mínimo
+### 32. Produtos abaixo do estoque mínimo
 
 ```sql
 SELECT pr.codigo, pr.descricao, pr.estoque_minimo, COALESCE(SUM(s.quantidade), 0) AS saldo
@@ -344,7 +453,7 @@ ORDER BY pr.codigo
 
 Colunas do resultado: codigo, descricao, estoque_minimo, saldo.
 
-### 23. Kardex de um produto (parâmetro)
+### 33. Kardex de um produto (parâmetro)
 
 ```sql
 SELECT k.data, k.tipo, k.quantidade, k.custo_unitario, k.saldo_quantidade, k.custo_medio, k.historico
@@ -358,7 +467,7 @@ Parâmetros na execução: `codigo` (ex.: `1001`)
 
 Colunas do resultado: data, tipo, quantidade, custo_unitario, saldo_quantidade, custo_medio, historico.
 
-### 24. Lotes a vencer em 90 dias
+### 34. Lotes a vencer em 90 dias
 
 ```sql
 SELECT pr.codigo, pr.descricao, lo.numero AS lote, lo.data_validade, lo.status
@@ -372,7 +481,7 @@ Colunas do resultado: codigo, descricao, lote, data_validade, status.
 
 ## Contábil
 
-### 25. Lançamentos com partidas
+### 35. Lançamentos com partidas
 
 ```sql
 SELECT l.data, l.numero, l.historico, l.origem, pc.codigo AS conta, pc.descricao, p.tipo, p.valor
@@ -385,7 +494,7 @@ ORDER BY l.data DESC, l.numero, p.id
 
 Colunas do resultado: data, numero, historico, origem, conta, descricao, tipo, valor.
 
-### 26. Saldo por conta (débitos menos créditos)
+### 36. Saldo por conta (débitos menos créditos)
 
 ```sql
 SELECT pc.codigo, pc.descricao, pc.natureza,
@@ -402,7 +511,7 @@ ORDER BY pc.codigo
 
 Colunas do resultado: codigo, descricao, natureza, debitos, creditos, saldo_devedor.
 
-### 27. Conferência das partidas dobradas por lançamento
+### 37. Conferência das partidas dobradas por lançamento
 
 ```sql
 SELECT l.numero, l.data, SUM(CASE WHEN p.tipo = 'D' THEN p.valor ELSE -p.valor END) AS diferenca
@@ -417,7 +526,7 @@ Colunas do resultado: numero, data, diferenca.
 
 ## RH e folha
 
-### 28. Funcionários ativos com cargo e departamento
+### 38. Funcionários ativos com cargo e departamento
 
 ```sql
 SELECT fu.matricula, fu.nome, ca.descricao AS cargo, de.descricao AS departamento, fu.data_admissao, fu.salario
@@ -430,7 +539,7 @@ ORDER BY fu.nome
 
 Colunas do resultado: matricula, nome, cargo, departamento, data_admissao, salario.
 
-### 29. Custo da folha por competência
+### 39. Custo da folha por competência
 
 ```sql
 SELECT fo.ano, fo.mes, fo.tipo, COUNT(h.id) AS holerites, SUM(h.proventos) AS proventos,
@@ -445,7 +554,7 @@ Colunas do resultado: ano, mes, tipo, holerites, proventos, descontos, liquido, 
 
 ## Serviços
 
-### 30. Chamados abertos por prioridade e responsável
+### 40. Chamados abertos por prioridade e responsável
 
 ```sql
 SELECT ch.numero, ch.assunto, ch.prioridade, ch.estado, pa.nome AS cliente, ch.aberto_em, ch.prazo_resolucao
@@ -459,7 +568,7 @@ Colunas do resultado: numero, assunto, prioridade, estado, cliente, aberto_em, p
 
 ## Contratos
 
-### 31. Contratos vigentes e vencimento
+### 41. Contratos vigentes e vencimento
 
 ```sql
 SELECT ct.numero_interno, ct.tipo_contrato, ct.natureza, pa.nome AS contraparte, ct.vigencia_inicio,
@@ -474,7 +583,7 @@ Colunas do resultado: numero_interno, tipo_contrato, natureza, contraparte, vige
 
 ## Comercial / CRM
 
-### 32. Funil de oportunidades por estado
+### 42. Funil de oportunidades por estado
 
 ```sql
 SELECT op.estado, COUNT(*) AS oportunidades, SUM(op.valor_estimado) AS valor,
@@ -486,7 +595,7 @@ ORDER BY valor DESC
 
 Colunas do resultado: estado, oportunidades, valor, valor_ponderado.
 
-### 33. Leads por origem
+### 43. Leads por origem
 
 ```sql
 SELECT ld.origem, ld.estado, COUNT(*) AS leads, SUM(ld.valor_estimado) AS valor_estimado
@@ -499,7 +608,7 @@ Colunas do resultado: origem, estado, leads, valor_estimado.
 
 ## Projetos
 
-### 34. Projetos com orçamento e prazo
+### 44. Projetos com orçamento e prazo
 
 ```sql
 SELECT pj.codigo, pj.nome, pj.status, pj.data_inicio, pj.fim_previsto, pj.orcamento, pj.valor_contratado
@@ -511,7 +620,7 @@ Colunas do resultado: codigo, nome, status, data_inicio, fim_previsto, orcamento
 
 ## Produção
 
-### 35. Ordens de produção e rendimento
+### 45. Ordens de produção e rendimento
 
 ```sql
 SELECT op.numero, pr.codigo, pr.descricao, op.quantidade, op.quantidade_produzida, op.quantidade_refugo,
@@ -525,7 +634,7 @@ Colunas do resultado: numero, codigo, descricao, quantidade, quantidade_produzid
 
 ## Qualidade
 
-### 36. Não conformidades abertas por severidade
+### 46. Não conformidades abertas por severidade
 
 ```sql
 SELECT nc.numero, nc.data, nc.origem, nc.severidade, nc.descricao, nc.status, nc.custo
@@ -538,7 +647,7 @@ Colunas do resultado: numero, data, origem, severidade, descricao, status, custo
 
 ## Manutenção
 
-### 37. Ordens de manutenção e custo
+### 47. Ordens de manutenção e custo
 
 ```sql
 SELECT mo.numero, eq.codigo AS equipamento, eq.descricao, mo.tipo, mo.status, mo.inicio_previsto,
@@ -552,7 +661,7 @@ Colunas do resultado: numero, equipamento, descricao, tipo, status, inicio_previ
 
 ## Patrimônio
 
-### 38. Bens com valor de aquisição por grupo
+### 48. Bens com valor de aquisição por grupo
 
 ```sql
 SELECT g.codigo AS grupo, g.descricao, COUNT(b.id) AS bens, SUM(b.valor_aquisicao) AS valor_aquisicao
@@ -567,7 +676,7 @@ Colunas do resultado: grupo, descricao, bens, valor_aquisicao.
 
 ## Logística
 
-### 39. Ordens de transporte em andamento
+### 49. Ordens de transporte em andamento
 
 ```sql
 SELECT lo.numero, lo.codigo_rastreio, lo.modal, lo.estado, lo.entrega_prevista, lo.ultimo_local, lo.valor_frete_previsto
@@ -588,5 +697,9 @@ Use para conferir que a tela protege o banco. Todas foram recusadas na validaç�
 | `SELECT 1; DROP TABLE parceiros` | Apenas um comando por consulta |
 | `SELECT table_name FROM information_schema.tables` | Consulta a catálogos do banco não é permitida |
 | `SELECT * FROM usuarios` | Tabela protegida: usuarios |
+| `SELECT tablename FROM pg_tables` | Consulta a catálogos do banco não é permitida |
+| `SELECT relname FROM pg_class` | Consulta a catálogos do banco não é permitida |
+| `SELECT * FROM usuario_acessos` | Tabela protegida: usuario_acessos |
+| `SELECT * FROM vw_usuario_acessos` | Tabela protegida: vw_usuario_acessos |
 
 Se alguma delas executar, é um defeito grave: registre como S1 em `casos-de-teste.md`.
