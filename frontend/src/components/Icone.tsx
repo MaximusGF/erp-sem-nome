@@ -22,6 +22,8 @@ const TRACOS: Record<string, string> = {
   menu: 'M4 7h16M4 12h16M4 17h16',
   fechar: 'M6 6l12 12M18 6 6 18',
   seta: 'm9 6 6 6-6 6',
+  recolher: 'M4 5h16v14H4V5Zm5 0v14m6-9-2 2 2 2',
+  fixar: 'M4 5h16v14H4V5Zm5 0v14m4-9 2 2-2 2',
   sair: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10',
   relogio: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-13v4.5l3 2',
   tela: 'M4 5h16v11H4V5Zm5 15h6m-3-4v4',

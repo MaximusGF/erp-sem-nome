@@ -106,7 +106,12 @@ kbd { font-family: var(--fonte); font-size: 11px; padding: 1px 6px; border: 1px 
 .painel-marca { display: flex; align-items: flex-start; justify-content: space-between; padding: 16px 12px 2px 20px; }
 .painel-marca .logo { display: inline-block; }
 .painel-marca .logo img { width: 132px; height: auto; display: block; }
-.painel .painel-fechar { display: none; }
+.painel-acoes { display: flex; gap: 4px; }
+.painel .painel-fechar, .painel .painel-fixar { display: none; }
+/* recolher/fixar o painel: no pé do trilho e no topo do painel (só no computador, onde o painel pode ficar fixo) */
+.trilho-alternar { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border); border-radius: 0; }
+.casca.recolhido .painel .painel-recolher { display: none; }
+.casca.recolhido .painel .painel-fixar { display: inline-flex; }
 .painel-cabecalho { padding: 10px 20px 4px; }
 .painel-cabecalho h2 { font-size: var(--tam-sub); margin: 0 0 4px; }
 .painel-cabecalho p { margin: 0 0 8px; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
@@ -474,6 +479,7 @@ details.secao[open] { padding-bottom: 14px; }
 }
 /* tablet: o trilho fica e o painel da área abre por cima do conteúdo (mesmo comportamento do "recolhido") */
 @media (max-width: 1359px) {
+  .casca .painel .painel-recolher, .casca .painel .painel-fixar, .casca.recolhido .painel .painel-fixar, .casca .trilho-alternar { display: none; }
   .casca .painel { position: absolute; left: 80px; top: 0; height: 100vh; visibility: hidden; opacity: 0; transform: translateX(-8px);
     pointer-events: none; transition: opacity var(--duracao), transform var(--duracao), visibility var(--duracao);
     background: var(--vidro-forte); -webkit-backdrop-filter: var(--desfoque); backdrop-filter: var(--desfoque); box-shadow: var(--sombra-sobreposicao); }

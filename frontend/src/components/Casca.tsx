@@ -5,7 +5,7 @@
 import { Component, createContext, ReactNode, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { getFilial } from '../api'
-import { carregarAparencia, useAparencia } from '../aparencia'
+import { carregarAparencia, mudarAparencia, useAparencia } from '../aparencia'
 import { trocarColigada, trocarFilial, useAuth } from '../auth'
 import { Area, AREAS, Local, localizar, NOME_CURTO, normalizar, SECOES } from '../navegacao'
 import { registrarVisita, useFavoritos, useRecentes } from '../preferencias'
@@ -90,6 +90,11 @@ export default function Casca({ children }: { children: ReactNode }) {
   const recentes = useRecentes(me.usuario.id)
   useLayoutEffect(() => carregarAparencia(me.usuario.id), [me.usuario.id])
   const aparencia = useAparencia()
+  const recolhido = aparencia.painel === 'recolhido'
+  // recolher/fixar o painel da área (botões no painel e no trilho, ou Ctrl+\); fica guardado nas preferências do usuário
+  const alternarPainel = () => { mudarAparencia({ painel: recolhido ? 'fixo' : 'recolhido' }); setFlutuante(false) }
+  const alternarRef = useRef(alternarPainel)
+  alternarRef.current = alternarPainel
   const [busca, setBusca] = useState(false)
   const [gaveta, setGaveta] = useState(false)        // celular: menu inteiro em gaveta
   const [flutuante, setFlutuante] = useState(false)  // painel recolhido/tablet: aberto por cima do conteúdo
@@ -120,6 +125,7 @@ export default function Casca({ children }: { children: ReactNode }) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setBusca(b => !b) }
       else if (e.key === '/' && !editavel(e.target) && !document.querySelector('[aria-modal="true"]')) { e.preventDefault(); setBusca(true) }
       else if (e.key === 'Escape' && !document.querySelector('[aria-modal="true"]')) { setFlutuante(false); setGaveta(false) }
+      else if ((e.ctrlKey || e.metaKey) && e.key === '\\') { e.preventDefault(); alternarRef.current() }
     }
     window.addEventListener('keydown', atalho)
     return () => window.removeEventListener('keydown', atalho)
@@ -240,7 +246,7 @@ export default function Casca({ children }: { children: ReactNode }) {
 
   return (
     <PaiCtx.Provider value={setPai}><NavCtx.Provider value={valor}>
-      <div className={`casca${aparencia.painel === 'recolhido' ? ' recolhido' : ''}`} onClickCapture={protegerLinks}>
+      <div className={`casca${recolhido ? ' recolhido' : ''}`} onClickCapture={protegerLinks}>
         <a className="pular" href="#conteudo">Pular para o conteúdo</a>
         <div className={`navegacao${gaveta ? ' aberta' : ''}${flutuante ? ' flutuante' : ''}`}>
           <nav className="trilho" aria-label="Áreas do sistema">
@@ -260,11 +266,19 @@ export default function Casca({ children }: { children: ReactNode }) {
                 </div>
               )
             })}
+            <button className="trilho-item trilho-alternar" onClick={alternarPainel} aria-pressed={!recolhido}
+              title={recolhido ? 'Fixar o menu da área aberto (Ctrl+\\)' : 'Recolher o menu da área (Ctrl+\\)'}>
+              <Icone nome={recolhido ? 'fixar' : 'recolher'} /><span>{recolhido ? 'Fixar menu' : 'Recolher'}</span>
+            </button>
           </nav>
           <aside id="painel-contextual" className="painel" aria-label="Menu da área">
             <div className="painel-marca">
               <Link to="/" className="logo" aria-label="Início — Grupo IJP"><img src="/marca/logo-ijp-olive.png" alt="Grupo IJP" width={132} height={64} /></Link>
-              <button className="icone-botao painel-fechar" onClick={() => { setFlutuante(false); setGaveta(false) }} aria-label="Fechar menu da área"><Icone nome="fechar" /></button>
+              <div className="painel-acoes">
+                <button className="icone-botao painel-recolher" onClick={alternarPainel} aria-label="Recolher o menu da área" title="Recolher o menu da área (Ctrl+\)"><Icone nome="recolher" /></button>
+                <button className="icone-botao painel-fixar" onClick={alternarPainel} aria-label="Fixar o menu da área aberto" title="Fixar o menu da área aberto (Ctrl+\)"><Icone nome="fixar" /></button>
+                <button className="icone-botao painel-fechar" onClick={() => { setFlutuante(false); setGaveta(false) }} aria-label="Fechar menu da área"><Icone nome="fechar" /></button>
+              </div>
             </div>
             {painel}
             <div className="painel-rodape so-celular-bloco">{seletores}</div>
