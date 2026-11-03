@@ -6,6 +6,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.common import ZERO, RegraNegocio, q
@@ -24,13 +25,23 @@ def evento(db: Session, documento_tipo: str, documento_id: int, acao: str, descr
                          usuario_id=usuario_id or db.info.get("usuario_id"), data_hora=datetime.now()))
 
 
+def _parametros_padrao(coligada_id: int) -> ParametroEstoque:
+    return ParametroEstoque(coligada_id=coligada_id, tolerancia_inventario=Decimal(2), dias_alerta_validade=30,
+                            dias_reserva_padrao=7)
+
+
 def parametros(db: Session, coligada_id: int) -> ParametroEstoque:
     p = db.get(ParametroEstoque, coligada_id)
     if p is None:
-        p = ParametroEstoque(coligada_id=coligada_id, tolerancia_inventario=Decimal(2), dias_alerta_validade=30,
-                             dias_reserva_padrao=7)
-        db.add(p)
-        db.flush()
+        # na primeira consulta duas requisições ao mesmo tempo podem criar o padrão: quem perder relê o que a outra gravou
+        try:
+            with db.begin_nested():
+                p = _parametros_padrao(coligada_id)
+                db.add(p)
+                db.flush()
+        except IntegrityError:
+            # se a releitura ainda não enxergar a linha da outra transação, os valores são os mesmos padrões
+            p = db.get(ParametroEstoque, coligada_id, populate_existing=True) or _parametros_padrao(coligada_id)
     return p
 
 
