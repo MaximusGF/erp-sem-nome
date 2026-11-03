@@ -16,6 +16,7 @@ export default function Titulos({ tipo }: Props) {
   const [baixando, setBaixando] = useState<any | null>(null)
   const [detalhe, setDetalhe] = useState<any | null>(null)
   const [novo, setNovo] = useState<any | null>(null)
+  const [datas, setDatas] = useState<any | null>(null)
   const [ficha, setFicha] = useState<number | null>(null)
   const [marcados, setMarcados] = useState<number[]>([])
 
@@ -72,7 +73,7 @@ export default function Titulos({ tipo }: Props) {
       <div className="tabela">
         <table>
           <thead>
-            <tr><th></th><th>Título</th><th>{receber ? 'Cliente' : 'Fornecedor'}</th><th>Emissão</th><th>Vencimento</th><th>Status</th><th>Origem</th><th className="num">Valor</th><th className="num">Saldo</th><th /></tr>
+            <tr><th></th><th>Título</th><th>{receber ? 'Cliente' : 'Fornecedor'}</th><th>Emissão</th><th>Vencimento</th><th>Previsão de baixa</th><th>Status</th><th>Origem</th><th className="num">Valor</th><th className="num">Saldo</th><th /></tr>
           </thead>
           <tbody>
             {linhas.map(t => {
@@ -84,6 +85,8 @@ export default function Titulos({ tipo }: Props) {
                   <td>{t.parceiro_nome}</td>
                   <td>{dataBR(t.emissao)}</td>
                   <td className={pendente && t.vencimento < hj ? 'vencido' : ''}>{dataBR(t.vencimento)}</td>
+                  <td title={t.data_previsao_baixa !== t.vencimento ? 'Previsão diferente do vencimento' : undefined}>
+                    {dataBR(t.data_previsao_baixa)}{t.data_previsao_baixa !== t.vencimento ? ' *' : ''}</td>
                   <td><span className={`status ${t.status}`}>{t.status}</span></td>
                   <td>{t.origem}</td>
                   <td className="num">{brl(t.valor)}</td>
@@ -93,6 +96,10 @@ export default function Titulos({ tipo }: Props) {
                       setErro('')
                       setBaixando({ titulo: t, conta_bancaria_id: contas[0]?.id ?? '', data: hj, valor: t.saldo, juros: 0, multa: 0, desconto: 0, historico: '' })
                     }}>{receber ? 'Receber' : 'Pagar'}</button>}
+                    {pendente && <button className="pequeno" onClick={() => {
+                      setErro('')
+                      setDatas({ titulo: t, vencimento: t.vencimento, previsao: t.data_previsao_baixa, motivo: '' })
+                    }}>Datas</button>}
                     <button className="pequeno" onClick={() => setFicha(t.id)}>Ficha</button>
                     <button className="pequeno" onClick={() => abrirDetalhe(t.id)}>Baixas</button>
                     {t.origem === 'MANUAL' && ['ABERTO', 'APROVACAO'].includes(t.status) && (
@@ -104,7 +111,7 @@ export default function Titulos({ tipo }: Props) {
             })}
           </tbody>
           {linhas.length > 0 && (
-            <tfoot><tr><td colSpan={8}><strong>Saldo total ({linhas.length} títulos)</strong></td><td className="num"><strong>{brl(total)}</strong></td><td /></tr></tfoot>
+            <tfoot><tr><td colSpan={9}><strong>Saldo total ({linhas.length} títulos)</strong></td><td className="num"><strong>{brl(total)}</strong></td><td /></tr></tfoot>
           )}
         </table>
         {linhas.length === 0 && <div className="vazio">Nenhum título encontrado.</div>}
@@ -189,13 +196,45 @@ export default function Titulos({ tipo }: Props) {
         </Modal>
       )}
 
+      {datas && (
+        <Modal estreito titulo={`Datas — ${datas.titulo.prefixo}${datas.titulo.numero}/${datas.titulo.parcela}`} onFechar={() => setDatas(null)}>
+          {erro && <div className="erro">{erro}</div>}
+          <p>{datas.titulo.parceiro_nome} · saldo {brl(datas.titulo.saldo)}</p>
+          <form onSubmit={e => {
+            e.preventDefault()
+            const qs = new URLSearchParams()
+            if (datas.vencimento !== datas.titulo.vencimento) qs.set('vencimento', datas.vencimento)
+            if (datas.previsao !== datas.titulo.data_previsao_baixa) qs.set('previsao_baixa', datas.previsao)
+            if (datas.motivo) qs.set('motivo', datas.motivo)
+            executar(() => api(`/financeiro/titulos/${datas.titulo.id}/datas?${qs}`, { method: 'PATCH' }), () => setDatas(null))
+          }}>
+            <div className="form">
+              <label className="span2">Vencimento<input type="date" required value={datas.vencimento}
+                onChange={e => setDatas({ ...datas, vencimento: e.target.value,
+                  // previsão ainda igual ao vencimento acompanha a prorrogação; se já foi ajustada, fica como está
+                  ...(datas.previsao === datas.vencimento ? { previsao: e.target.value } : {}) })} /></label>
+              <label className="span2">Previsão de baixa<input type="date" required value={datas.previsao}
+                onChange={e => setDatas({ ...datas, previsao: e.target.value })} /></label>
+              <label className="span4">Motivo<input maxLength={250} value={datas.motivo} placeholder="Ex.: cliente pediu prorrogação"
+                onChange={e => setDatas({ ...datas, motivo: e.target.value })} /></label>
+            </div>
+            <div className="botoes">
+              <button type="button" onClick={() => setDatas(null)}>Cancelar</button>
+              <button type="submit" className="primario">Salvar datas</button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
       {novo && (
         <Modal titulo={`Novo título a ${receber ? 'receber' : 'pagar'}`} onFechar={() => setNovo(null)}>
           {erro && <div className="erro">{erro}</div>}
           <form onSubmit={e => {
             e.preventDefault()
+            const { previsao_manual: _, ...dadosNovo } = novo
             executar(() => api('/financeiro/titulos', {
-              body: { ...novo, parceiro_id: Number(novo.parceiro_id), parcela: Number(novo.parcela), valor: Number(novo.valor),
+              body: { ...dadosNovo, data_previsao_baixa: novo.data_previsao_baixa || novo.vencimento,
+                parceiro_id: Number(novo.parceiro_id), parcela: Number(novo.parcela), valor: Number(novo.valor),
                 natureza_id: novo.natureza_id ? Number(novo.natureza_id) : null, historico: novo.historico || null },
             }), () => setNovo(null))
           }}>
@@ -209,7 +248,13 @@ export default function Titulos({ tipo }: Props) {
               <label className="span2">Número *<input required value={novo.numero} onChange={e => setNovo({ ...novo, numero: e.target.value })} /></label>
               <label className="span1">Parcela<input type="number" min="1" value={novo.parcela} onChange={e => setNovo({ ...novo, parcela: e.target.value })} /></label>
               <label className="span1">Emissão<input type="date" required value={novo.emissao} onChange={e => setNovo({ ...novo, emissao: e.target.value })} /></label>
-              <label className="span1">Vencimento<input type="date" required value={novo.vencimento} onChange={e => setNovo({ ...novo, vencimento: e.target.value })} /></label>
+              <label className="span1">Vencimento<input type="date" required value={novo.vencimento} onChange={e => setNovo({
+                ...novo, vencimento: e.target.value,
+                // enquanto ninguém mexeu na previsão, ela acompanha o vencimento
+                ...(novo.previsao_manual ? {} : { data_previsao_baixa: e.target.value }),
+              })} /></label>
+              <label className="span1">Previsão de baixa<input type="date" required value={novo.data_previsao_baixa ?? novo.vencimento}
+                onChange={e => setNovo({ ...novo, data_previsao_baixa: e.target.value, previsao_manual: true })} /></label>
               <label className="span2">Valor *<input type="number" step="0.01" min="0.01" required value={novo.valor} onChange={e => setNovo({ ...novo, valor: e.target.value })} /></label>
               <label className="span2">Natureza
                 <select value={novo.natureza_id ?? ''} onChange={e => setNovo({ ...novo, natureza_id: e.target.value })}>

@@ -265,6 +265,8 @@ def alterar_datas(db: Session, titulo: Titulo, vencimento: date | None, previsao
     if vencimento:
         if vencimento < titulo.emissao:
             raise RegraNegocio("Vencimento anterior à emissão")
+        if not previsao and titulo.data_previsao_baixa == titulo.vencimento:
+            previsao = vencimento  # previsão nunca ajustada à mão acompanha a prorrogação
         titulo.vencimento = vencimento
     if previsao:
         if previsao < titulo.emissao:
