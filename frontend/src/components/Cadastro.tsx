@@ -51,17 +51,21 @@ export function useOpcoes(campos: Campo[]) {
 
 /** Tela genérica de cadastro: lista com busca + formulário em modal. */
 export default function Cadastro({ titulo, endpoint, colunas, campos, padrao, semBusca, acoes, somenteLeitura }: Props) {
-  const [linhas, setLinhas] = useState<any[]>([])
+  const [linhas, setLinhas] = useState<any[] | null>(null)
   const [busca, setBusca] = useState('')
+  const [termo, setTermo] = useState('')  // a busca vai ao servidor só quando o usuário para de digitar
   const [editando, setEditando] = useState<Record<string, any> | null>(null)
+  const [confirmarExclusao, setConfirmarExclusao] = useState(false)
   const [erro, setErro] = useState('')
   const opcoes = useOpcoes(campos)
 
+  useEffect(() => { const t = window.setTimeout(() => setTermo(busca.trim()), 300); return () => window.clearTimeout(t) }, [busca])
+
   const carregar = useCallback(() => {
     const sep = endpoint.includes('?') ? '&' : '?'
-    const qs = busca ? `${sep}q=${encodeURIComponent(busca)}` : ''
-    api(`${endpoint}${qs}`).then(setLinhas).catch(e => setErro(e.message))
-  }, [endpoint, busca])
+    const qs = termo ? `${sep}q=${encodeURIComponent(termo)}` : ''
+    api(`${endpoint}${qs}`).then(setLinhas).catch(e => { setLinhas(l => l ?? []); setErro(e.message) })
+  }, [endpoint, termo])
 
   useEffect(() => { carregar() }, [carregar])
 
@@ -88,7 +92,8 @@ export default function Cadastro({ titulo, endpoint, colunas, campos, padrao, se
   }
 
   const excluir = async () => {
-    if (!editando?.id || !confirm('Excluir este registro?')) return
+    if (!editando?.id) return
+    if (!confirmarExclusao) { setConfirmarExclusao(true); return }  // segundo clique confirma (no próprio modal)
     try {
       await api(`${base}/${editando.id}`, { method: 'DELETE' })
       setEditando(null)
@@ -97,6 +102,7 @@ export default function Cadastro({ titulo, endpoint, colunas, campos, padrao, se
   }
 
   const set = (k: string, v: any) => setEditando(prev => ({ ...prev!, [k]: v }))
+  const abrir = (registro: Record<string, any>) => { setErro(''); setConfirmarExclusao(false); setEditando(registro) }
   const rotuloOpcao = (c: Campo, v: any) => (c.opcoes ?? opcoes[c.key] ?? []).find(o => o.value === String(v))?.label
   const bloqueado = editando && somenteLeitura ? somenteLeitura(editando) : false
 
@@ -104,11 +110,12 @@ export default function Cadastro({ titulo, endpoint, colunas, campos, padrao, se
     <>
       <div className="topo">
         <h1>{titulo}</h1>
-        <button className="primario" onClick={() => { setErro(''); setEditando({ ...padrao }) }}>Novo</button>
+        {linhas && <span className="contagem">{linhas.length} registro{linhas.length === 1 ? '' : 's'}</span>}
+        <button className="primario" onClick={() => abrir({ ...padrao })}>Novo</button>
       </div>
       {!semBusca && (
         <div className="filtros">
-          <input placeholder="Buscar…" value={busca} onChange={e => setBusca(e.target.value)} />
+          <input type="search" placeholder="Buscar…" aria-label={`Buscar em ${titulo}`} value={busca} onChange={e => setBusca(e.target.value)} />
         </div>
       )}
       {erro && !editando && <div className="erro">{erro}</div>}
@@ -118,8 +125,8 @@ export default function Cadastro({ titulo, endpoint, colunas, campos, padrao, se
             <tr>{colunas.map(c => <th key={c.key} className={c.num ? 'num' : ''}>{c.label}</th>)}{acoes && <th />}</tr>
           </thead>
           <tbody>
-            {linhas.map(l => (
-              <tr key={l.id ?? l.uf ?? l.chave} className="clicavel" onClick={() => { setErro(''); setEditando({ ...l }) }}>
+            {(linhas ?? []).map(l => (
+              <tr key={l.id ?? l.uf ?? l.chave} className="clicavel" onClick={() => abrir({ ...l })}>
                 {colunas.map(c => {
                   const campo = campos.find(x => x.key === c.key)
                   const valor = c.formato ? c.formato(l[c.key], l) : (campo && (campo.fonte || campo.opcoes))
@@ -131,7 +138,8 @@ export default function Cadastro({ titulo, endpoint, colunas, campos, padrao, se
             ))}
           </tbody>
         </table>
-        {linhas.length === 0 && <div className="vazio">Nenhum registro encontrado.</div>}
+        {linhas === null && <div style={{ padding: 16 }}><div className="esqueleto" role="status" aria-label="Carregando"><i /><i /><i /></div></div>}
+        {linhas?.length === 0 && <div className="vazio">{termo ? `Nada encontrado para “${termo}”.` : 'Nenhum registro ainda. Use “Novo” para incluir o primeiro.'}</div>}
       </div>
 
       {editando && (
@@ -141,7 +149,7 @@ export default function Cadastro({ titulo, endpoint, colunas, campos, padrao, se
             <fieldset disabled={bloqueado} className="sem-borda">
               <div className="form">
                 {campos.map(c => (
-                  <label key={c.key} className={`span${c.span ?? 2}${c.tipo === 'checkbox' ? ' check' : ''}`} title={c.ajuda}>
+                  <label key={c.key} className={`span${c.span ?? 2}${c.tipo === 'checkbox' ? ' check' : ''}`}>
                     {c.tipo === 'checkbox' ? (
                       <><input type="checkbox" checked={!!editando[c.key]} onChange={e => set(c.key, e.target.checked)} />{c.label}</>
                     ) : (
@@ -163,12 +171,14 @@ export default function Cadastro({ titulo, endpoint, colunas, campos, padrao, se
                         )}
                       </>
                     )}
+                    {c.ajuda && <small style={{ fontWeight: 400 }}>{c.ajuda}</small>}
                   </label>
                 ))}
               </div>
             </fieldset>
+            {campos.some(c => c.obrigatorio) && !bloqueado && <p className="muted" style={{ margin: '12px 0 0' }}>* campo obrigatório</p>}
             <div className="botoes">
-              {editando.id && !bloqueado && <button type="button" className="perigo" onClick={excluir}>Excluir</button>}
+              {editando.id && !bloqueado && <button type="button" className="perigo" onClick={excluir}>{confirmarExclusao ? 'Confirmar exclusão' : 'Excluir'}</button>}
               <button type="button" onClick={() => setEditando(null)}>Fechar</button>
               {!bloqueado && <button type="submit" className="primario">Salvar</button>}
             </div>
