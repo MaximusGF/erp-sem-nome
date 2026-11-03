@@ -15,9 +15,8 @@ const VERDE = ['ACEITA', 'FATURADA', 'ENCERRADA', 'EMITIDO', 'APROVADO', 'RESOLV
 const VERMELHO = ['CANCELADO', 'CANCELADA', 'REPROVADO', 'REJEITADO', 'EXPIRADA', 'NAO_COBERTA', 'NOK']
 const Situacao = ({ s }: { s: string }) =>
   <span className={`status ${VERDE.includes(s) ? 'FATURADO' : VERMELHO.includes(s) ? 'CANCELADO' : 'ABERTO'}`}>{rotuloCodigo(s)}</span>
-const COR_PRIORIDADE: Record<string, string> = { CRITICA: '#c62828', ALTA: '#ef6c00', MEDIA: '#1565c0', BAIXA: '#607d8b' }
-const Prioridade = ({ p }: { p: string }) =>
-  <span style={{ color: '#fff', background: COR_PRIORIDADE[p] ?? '#999', borderRadius: 4, padding: '1px 6px', fontSize: 11 }}>{p}</span>
+// prioridade com a cor semântica da paleta (crítica = perigo, alta = atenção, média = informação, baixa = neutra)
+const Prioridade = ({ p }: { p: string }) => <span className={`prioridade ${p}`}>{rotuloCodigo(p)}</span>
 const PRIORIDADES = ['CRITICA', 'ALTA', 'MEDIA', 'BAIXA']
 const CATEGORIAS = ['INSTALACAO', 'MONTAGEM', 'MANUTENCAO_PREVENTIVA', 'MANUTENCAO_CORRETIVA', 'VISTORIA', 'CONSULTORIA']
 const CANAIS = ['TELEFONE', 'EMAIL', 'PORTAL', 'WHATSAPP', 'PRESENCIAL']
@@ -235,12 +234,11 @@ export function Chamados() {
   const filtrar = (c: any) => (!filtro.prioridade || c.prioridade === filtro.prioridade) && (!filtro.q || c.assunto.toLowerCase().includes(filtro.q.toLowerCase()))
   const novo = { cliente_id: null, contato: '', canal: 'TELEFONE', assunto: '', descricao: '', produto_id: null, servico_id: null, numero_serie: '', nf_origem_id: null, foto: '', prioridade: 'MEDIA', politica_id: null, aberto_em: '' }
   const Card = ({ c }: { c: any }) => (
-    <div draggable onDragStart={() => setArrastando(c)} onClick={() => abrir(c.id)} className="clicavel"
-      style={{ background: 'var(--surface, #fff)', border: '1px solid var(--border, #ddd)', borderLeft: `4px solid ${COR_PRIORIDADE[c.prioridade]}`, borderRadius: 6, padding: 8, marginBottom: 8, cursor: 'grab' }}>
+    <div draggable onDragStart={() => setArrastando(c)} onClick={() => abrir(c.id)} className={`clicavel kanban-cartao prioridade-${c.prioridade}`}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 4 }}><strong>#{c.numero}</strong><Prioridade p={c.prioridade} /></div>
       <div>{c.assunto}</div>
       <div className="muted" style={{ fontSize: 12 }}>{c.cliente}</div>
-      <div style={{ fontSize: 12, marginTop: 4, color: c.sla.violacao_resolucao || c.sla.violacao_resposta ? 'var(--danger, #c62828)' : undefined }}>
+      <div className={c.sla.violacao_resolucao || c.sla.violacao_resposta ? 'vencido' : undefined} style={{ fontSize: 12, marginTop: 4 }}>
         SLA {num(c.sla.percentual_consumido, 0)}% · resolver até {dataHora(c.prazo_resolucao)}{c.sla.pausado ? ' · pausado' : ''}{c.nivel_escalonamento ? ` · nível ${c.nivel_escalonamento}` : ''}</div>
     </div>)
   return (
@@ -254,15 +252,15 @@ export function Chamados() {
         da política do cliente e pausa enquanto o chamado aguarda o cliente.</p>
       <div className="filtros">
         <input placeholder="Assunto ou nº de série" value={filtro.q} onChange={e => setFiltro({ ...filtro, q: e.target.value })} />
-        <select value={filtro.prioridade} onChange={e => setFiltro({ ...filtro, prioridade: e.target.value })}><option value="">Todas as prioridades</option>{PRIORIDADES.map(p => <option key={p}>{p}</option>)}</select>
+        <select aria-label="Prioridade" value={filtro.prioridade} onChange={e => setFiltro({ ...filtro, prioridade: e.target.value })}><option value="">Todas as prioridades</option>{PRIORIDADES.map(p => <option key={p} value={p}>{rotuloCodigo(p)}</option>)}</select>
       </div>
-      {modo === 'kanban' && kanban && <div style={{ display: 'flex', gap: 10, overflowX: 'auto', alignItems: 'flex-start', paddingBottom: 8 }}>
+      {modo === 'kanban' && kanban && <div className="kanban">
         {kanban.colunas.map((col: any) => {
           const permitido = arrastando && kanban.transicoes[arrastando.estado]?.includes(col.estado)
           return <div key={col.estado} onDragOver={e => { if (permitido) e.preventDefault() }}
             onDrop={() => { if (arrastando) mover(arrastando, col.estado); setArrastando(null) }}
-            style={{ minWidth: 230, flex: '0 0 230px', background: permitido ? '#e8f5e9' : 'var(--bg-alt, #f4f5f7)', borderRadius: 8, padding: 8 }}>
-            <div style={{ fontWeight: 600, marginBottom: 8 }}>{TITULO_ESTADO[col.estado]} <span className="muted">({col.cards.filter(filtrar).length})</span></div>
+            className={`kanban-coluna${permitido ? ' destino' : ''}`}>
+            <div className="kanban-titulo">{TITULO_ESTADO[col.estado]} <span className="muted">({col.cards.filter(filtrar).length})</span></div>
             {col.cards.filter(filtrar).map((c: any) => <Card key={c.id} c={c} />)}
           </div>
         })}
@@ -480,11 +478,10 @@ export function OrdensServico() {
           <button onClick={() => setModo(modo === 'kanban' ? 'lista' : 'kanban')}>{modo === 'kanban' ? 'Ver lista' : 'Ver kanban'}</button>
           <button className="primario" onClick={() => setForm(novo)}>Nova OS</button></div></div>
       {erro && <div className="erro">{erro}</div>}
-      {modo === 'kanban' && <div style={{ display: 'flex', gap: 10, overflowX: 'auto', alignItems: 'flex-start', paddingBottom: 8 }}>
-        {COLUNAS_OS.map(col => <div key={col} style={{ minWidth: 220, flex: '0 0 220px', background: 'var(--bg-alt, #f4f5f7)', borderRadius: 8, padding: 8 }}>
-          <div style={{ fontWeight: 600, marginBottom: 8 }}>{col.replace('_', ' ')} <span className="muted">({lista.filter(o => o.estado === col).length})</span></div>
-          {lista.filter(o => o.estado === col).map(o => <div key={o.id} className="clicavel" onClick={() => abrir(o.id)}
-            style={{ background: 'var(--surface, #fff)', border: '1px solid var(--border, #ddd)', borderRadius: 6, padding: 8, marginBottom: 8 }}>
+      {modo === 'kanban' && <div className="kanban">
+        {COLUNAS_OS.map(col => <div key={col} className="kanban-coluna">
+          <div className="kanban-titulo">{rotuloCodigo(col)} <span className="muted">({lista.filter(o => o.estado === col).length})</span></div>
+          {lista.filter(o => o.estado === col).map(o => <div key={o.id} className="clicavel kanban-cartao" onClick={() => abrir(o.id)}>
             <strong>OS {o.numero}</strong> <span className="muted">{o.tipo}{o.em_garantia ? ' · garantia' : ''}</span>
             <div>{o.cliente}</div>
             <div className="muted" style={{ fontSize: 12 }}>{o.tecnico ?? 'sem técnico'} · {dataHora(o.agendamento_inicio)}</div>

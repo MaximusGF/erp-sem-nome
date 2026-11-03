@@ -73,7 +73,7 @@ function Span({ s, inicio, total, nivel }: { s: any; inicio: number; total: numb
   return <>
     <tr><td style={{ paddingLeft: 8 + nivel * 16 }}>{s.nome}<div className="muted">{s.tipo}{s.referencia ? ` · ${s.referencia}` : ''}</div></td>
       <td style={{ width: '40%' }}><div style={{ position: 'relative', height: 10, background: 'var(--border)' }}>
-        <div style={{ position: 'absolute', left: `${esq}%`, width: `${Math.min(larg, 100 - esq)}%`, height: 10, background: s.status === 'ERRO' ? '#dc2626' : '#2563eb' }} /></div></td>
+        <div style={{ position: 'absolute', left: `${esq}%`, width: `${Math.min(larg, 100 - esq)}%`, height: 10, background: s.status === 'ERRO' ? 'var(--danger)' : 'var(--info)' }} /></div></td>
       <td className="num">{s.duracao_ms ?? 0} ms</td><td><span className={`status ${s.status === 'ERRO' ? 'CANCELADO' : 'FATURADO'}`}>{rotuloCodigo(s.status)}</span></td></tr>
     {s.filhos.map((f: any) => <Span key={f.span_id} s={f} inicio={inicio} total={total} nivel={nivel + 1} />)}
   </>

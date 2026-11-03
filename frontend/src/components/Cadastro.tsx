@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import Modal from './Modal'
 
@@ -54,8 +55,11 @@ export function useOpcoes(campos: Campo[]) {
 /** Tela genérica de cadastro: lista com busca + formulário em modal. */
 export default function Cadastro({ titulo, endpoint, colunas, campos, padrao, semBusca, acoes, somenteLeitura }: Props) {
   const [linhas, setLinhas] = useState<any[] | null>(null)
-  const [busca, setBusca] = useState('')
-  const [termo, setTermo] = useState('')  // a busca vai ao servidor só quando o usuário para de digitar
+  // a busca pode vir no endereço (?q=…), por exemplo de um resultado da busca universal
+  const [params] = useSearchParams()
+  const [busca, setBusca] = useState(() => params.get('q') ?? '')
+  const [termo, setTermo] = useState(() => params.get('q') ?? '')  // a busca vai ao servidor só quando o usuário para de digitar
+  useEffect(() => { const q = params.get('q'); if (q != null) { setBusca(q); setTermo(q) } }, [params])
   const [editando, setEditando] = useState<Record<string, any> | null>(null)
   const [confirmarExclusao, setConfirmarExclusao] = useState(false)
   const [erro, setErro] = useState('')

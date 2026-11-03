@@ -28,12 +28,33 @@
 >   são seções empilhadas com título; as telas de consulta continuam com abas;
 > - `Cadastro` aceita `grupo` por campo; Clientes e fornecedores e Produtos em blocos (mesmos 41 campos).
 >
-> Detalhes em `docs/design-system.md`.
+> **Redesign global (briefing "REDESIGN GLOBAL UX/UI", 2026-11-03):**
+> - inventário de cobertura a partir do código: 437 rotas (430 internas, 6 páginas públicas e o redirecionamento `*`), 426 telas no menu, todas com
+>   rota e com recurso de permissão existente no backend (338); 4 rotas internas fora do menu por natureza (Início,
+>   visão da área, detalhe do documento, atalho do calendário de manutenção);
+> - casca com **navegação híbrida**: trilho fixo das 15 áreas + painel contextual da área (submódulos e telas, filtro
+>   na área), sem submenu em cascata; computador, notebook/tablet (painel por cima) e celular (gaveta);
+> - topo com busca **universal** (telas + clientes/fornecedores, produtos, pedidos e notas — só o que o perfil pode
+>   consultar), atalhos (favoritos e recentes), avisos e **perfil** com **preferências** (densidade, texto grande,
+>   painel fixo ou recolhido, vidro ou opaco, animações reduzidas);
+> - padrões globais: indicador de carregamento em todas as telas (barra no topo e "carregando" no lugar de "nenhum
+>   registro"), validação junto ao campo, proteção contra perda de dados (janela com algo digitado, documento com
+>   alteração não salva, sair, fechar/recarregar a aba), gaveta lateral, coluna de ações presa à direita nas tabelas,
+>   rótulo automático para campo sem nome;
+> - cores fora dos tokens zeradas (kanban do CRM e de serviços, editor de fluxos, comparação de versões, linha do
+>   tempo, calendário de manutenção, rastreio de integrações); exceções justificadas: código de barras e assinatura;
+> - varredura automática das rotas internas no navegador (1440 px e 390 px) e matriz rota → componentes → status →
+>   testes em `docs/matriz-rotas.md`;
+> - defeito de backend achado pela varredura e corrigido na `claude-2` (`d010e70`): parâmetros do estoque criados
+>   por duas requisições ao mesmo tempo davam 500.
+>
+> Detalhes em `docs/design-system.md` e `docs/matriz-rotas.md`.
 >
 > **Próximas fases:**
-> 1. seguir a reorganização tela a tela dos formulários longos (compras, estoque, serviços), com o inventário de
->    campos, botões e chamadas antes × depois;
-> 2. regressão visual e funcional por módulo.
+> 1. trocar o rótulo automático por `<label>` na própria tela nas telas apontadas pela matriz;
+> 2. seguir a reorganização por tarefa (etapas e próxima ação) nos demais documentos com fluxo (serviços, contratos,
+>    fiscal), com o inventário antes × depois;
+> 3. aprovação do usuário e integração da `redesign` pelo Claude 1.
 
 Plano para executar o briefing "REDESIGN UX/UI — ERP GRUPO IJP" (auditoria → Design System → componentes →
 reorganização por tela → piloto → regressão → migração gradual) com as duas frentes ao mesmo tempo, mais o pedido

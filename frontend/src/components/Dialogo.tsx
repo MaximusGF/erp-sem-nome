@@ -54,7 +54,7 @@ function Dialogo({ pedido }: { pedido: Pedido }) {
   const titulo = pedido.tipo === 'confirmar' ? 'Confirmar' : pedido.tipo === 'texto' ? 'Informe' : 'Aviso'
   const destrutivo = pedido.tipo === 'confirmar' && /exclu|cancel|estorn|remov|apag|descart|rejeit|reprov|bloque|revog|encerr/i.test(pedido.mensagem)
   return (
-    <Modal estreito titulo={titulo} onFechar={() => fechar(false)}>
+    <Modal estreito protegido={false} titulo={titulo} onFechar={() => fechar(false)}>
       <form onSubmit={e => { e.preventDefault(); fechar(true) }}>
         {pedido.tipo === 'texto' ? (
           <label className="campo" style={{ fontSize: 14, color: 'var(--text)' }}>

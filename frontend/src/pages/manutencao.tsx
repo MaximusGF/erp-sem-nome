@@ -9,7 +9,8 @@ import { confirmar, pedirTexto } from '../components/Dialogo'
 const PRIORIDADES = ['BAIXA', 'MEDIA', 'ALTA', 'EMERGENCIA']
 const PERIODICIDADES = ['SEMANAL', 'QUINZENAL', 'MENSAL', 'BIMESTRAL', 'TRIMESTRAL', 'SEMESTRAL', 'ANUAL']
 const DIAS_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
-const CORES_CALENDARIO: Record<string, string> = { PREVENTIVA: '#2563eb', OS: '#7c3aed', PARADA: '#dc2626', INSPECAO: '#0d9488', GARANTIA: '#b45309', CONTRATO: '#475569' }
+// tipo de evento do calendário na paleta da marca (texto branco sobre todas: contraste ≥ 4,5:1)
+const CORES_CALENDARIO: Record<string, string> = { PREVENTIVA: 'var(--olive-texto)', OS: 'var(--info)', PARADA: 'var(--danger)', INSPECAO: 'var(--success)', GARANTIA: 'var(--warning)', CONTRATO: 'var(--muted)' }
 
 const qs = (f: Record<string, string>) => new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString()
 const dh = (s?: string | null) => (s ? `${dataBR(s)} ${String(s).slice(11, 16)}` : '')
@@ -141,9 +142,9 @@ export function CalendarioManutencao({ equipamentoId = '' }: { equipamentoId?: s
         {DIAS_SEMANA.map(x => <div key={x} className="muted" style={{ textAlign: 'center', fontSize: 12 }}>{x}</div>)}
         {dias.map(x => {
           const k = iso(x), evs = porDia[k] ?? [], fora = x.getMonth() !== mes.getMonth()
-          return <div key={k} className="card clicavel" onClick={() => setDia(k)} style={{ minHeight: 86, padding: 6, opacity: fora ? 0.5 : 1, outline: k === hojeIso ? '2px solid var(--primary)' : dia === k ? '2px solid #94a3b8' : undefined }}>
+          return <div key={k} className="card clicavel" onClick={() => setDia(k)} style={{ minHeight: 86, padding: 6, opacity: fora ? 0.5 : 1, outline: k === hojeIso ? '2px solid var(--olive)' : dia === k ? '2px solid var(--borda-campo)' : undefined }}>
             <div style={{ fontSize: 12, fontWeight: 600 }}>{x.getDate()}</div>
-            {evs.slice(0, 3).map((ev, i) => <div key={i} title={`${ev.titulo} · ${ev.equipamento}`} style={{ fontSize: 11, color: '#fff', background: CORES_CALENDARIO[ev.tipo] ?? '#64748b', borderRadius: 3, padding: '1px 4px', marginTop: 2, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis', textDecoration: ['VENCIDA', 'ATRASADA'].includes(ev.status) ? 'underline wavy' : undefined }}>{ev.titulo}</div>)}
+            {evs.slice(0, 3).map((ev, i) => <div key={i} title={`${ev.titulo} · ${ev.equipamento}`} style={{ fontSize: 11, color: '#fff', background: CORES_CALENDARIO[ev.tipo] ?? 'var(--muted)', borderRadius: 3, padding: '1px 4px', marginTop: 2, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis', textDecoration: ['VENCIDA', 'ATRASADA'].includes(ev.status) ? 'underline wavy' : undefined }}>{ev.titulo}</div>)}
             {evs.length > 3 && <div className="muted" style={{ fontSize: 11 }}>+{evs.length - 3}</div>}
           </div>
         })}

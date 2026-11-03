@@ -205,14 +205,13 @@ export function Oportunidades() {
     {kanban && <div className="cards"><Kpi rotulo="Pipeline aberto" valor={brl(kanban.pipeline)} /><Kpi rotulo="Pipeline ponderado" valor={brl(kanban.ponderado)} /></div>}
     <div className="filtros"><Sel itens={aux('vendedores')} value={vendedor} vazio="Todos os vendedores" onChange={setVendedor} /></div>
     <p className="muted">Arraste o cartão entre os estágios. Soltar em “Ganha” gera o pedido de venda; em “Perdida” pede o motivo.</p>
-    {kanban && <div style={{ display: 'flex', gap: 10, overflowX: 'auto', alignItems: 'flex-start', paddingBottom: 8 }}>
-      {kanban.colunas.map((col: any) => <div key={col.id} onDragOver={e => { if (arrastando) e.preventDefault() }}
-        onDrop={() => { if (arrastando) mover(arrastando, col); setArrastando(null) }}
-        style={{ minWidth: 230, flex: '0 0 230px', background: 'var(--bg-alt, #f4f5f7)', borderRadius: 8, padding: 8 }}>
-        <div style={{ fontWeight: 600 }}>{col.nome} <span className="muted">({col.quantidade}) · {num(col.probabilidade, 0)}%</span></div>
+    {kanban && <div className="kanban">
+      {kanban.colunas.map((col: any) => <div key={col.id} className="kanban-coluna" onDragOver={e => { if (arrastando) e.preventDefault() }}
+        onDrop={() => { if (arrastando) mover(arrastando, col); setArrastando(null) }}>
+        <div className="kanban-titulo" style={{ marginBottom: 0 }}>{col.nome} <span className="muted">({col.quantidade}) · {num(col.probabilidade, 0)}%</span></div>
         <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>{brl(col.valor)} · ponderado {brl(col.ponderado)}</div>
-        {col.cards.map((c: any) => <div key={c.id} draggable={c.estado === 'ABERTA'} onDragStart={() => setArrastando(c)} onClick={() => abrir(c.id)} className="clicavel"
-          style={{ background: 'var(--surface, #fff)', border: '1px solid var(--border, #ddd)', borderLeft: `4px solid ${c.atrasada ? '#c62828' : '#1565c0'}`, borderRadius: 6, padding: 8, marginBottom: 8 }}>
+        {col.cards.map((c: any) => <div key={c.id} draggable={c.estado === 'ABERTA'} onDragStart={() => setArrastando(c)} onClick={() => abrir(c.id)}
+          className={`clicavel kanban-cartao ${c.atrasada ? 'atrasado' : 'em-dia'}`}>
           <strong>#{c.numero}</strong> {c.titulo}
           <div className="muted" style={{ fontSize: 12 }}>{c.cliente}</div>
           <div style={{ fontSize: 12 }}>{brl(c.valor_estimado)}{c.data_fechamento_prevista ? ` · ${dataBR(c.data_fechamento_prevista)}` : ''}</div>

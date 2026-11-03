@@ -1,13 +1,20 @@
-// Casca do app: menu lateral por áreas e submódulos, barra superior com trilha (onde estou), favoritos, busca rápida,
-// coligada/filial e avisos. Fica montada entre as telas: trocar de tela não recarrega o usuário nem fecha o menu.
-import { Component, createContext, ReactNode, Suspense, useContext, useEffect, useMemo, useRef, useState } from 'react'
+// Casca do app (navegação híbrida): trilho fixo com as áreas, painel contextual com os submódulos e telas da área
+// escolhida, e barra superior com trilha (onde estou), favoritar, busca universal, atalhos, coligada/filial, avisos e
+// perfil. Fica montada entre as telas: trocar de tela não recarrega o usuário nem fecha o menu. Só aparecem áreas e
+// telas que o perfil do usuário pode consultar.
+import { Component, createContext, ReactNode, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { getFilial, sair } from '../api'
+import { getFilial } from '../api'
+import { carregarAparencia, useAparencia } from '../aparencia'
 import { trocarColigada, trocarFilial, useAuth } from '../auth'
-import { Area, AREAS, Local, localizar, SECOES } from '../navegacao'
+import { Area, AREAS, Local, localizar, NOME_CURTO, normalizar, SECOES } from '../navegacao'
 import { registrarVisita, useFavoritos, useRecentes } from '../preferencias'
+import { descartarAlteracoes, haAlteracoes } from '../protecao'
+import Atalhos from './Atalhos'
 import BuscaRapida from './BuscaRapida'
+import { confirmar } from './Dialogo'
 import Icone from './Icone'
+import MenuPerfil from './MenuPerfil'
 import Notificacoes from './Notificacoes'
 
 type Navegacao = { areas: Area[]; telas: Local[]; favoritos: string[]; alternarFavorito: (rota: string) => void; recentes: string[];
@@ -50,7 +57,30 @@ class Protecao extends Component<{ chave: string; children: ReactNode }, { erro:
   }
 }
 
+/** Nome para um campo que a tela deixou sem rótulo; null quando ele já tem nome (label, placeholder, title). */
+function nomeDoContexto(el: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement): string | null {
+  if (el.title || el.closest('label') || ('placeholder' in el && el.placeholder)) return null
+  if (el.id && document.querySelector(`label[for="${CSS.escape(el.id)}"]`)) return null
+  const celula = el.closest('td')
+  if (celula) {  // campo dentro de tabela: o cabeçalho da coluna diz o que é
+    const th = celula.closest('table')?.querySelectorAll('thead th')[(celula as HTMLTableCellElement).cellIndex]
+    const coluna = th?.textContent?.trim()
+    const linha = (celula.parentElement as HTMLTableRowElement | null)?.sectionRowIndex
+    if (coluna) return linha != null ? `${coluna} (linha ${linha + 1})` : coluna
+    if (el instanceof HTMLInputElement && el.type === 'checkbox') return `Selecionar linha ${linha != null ? linha + 1 : ''}`.trim()
+  }
+  if (el instanceof HTMLSelectElement) return el.options[0]?.text.trim() || 'Selecione uma opção'
+  if (el instanceof HTMLInputElement) {
+    if (el.type === 'month') return 'Mês de competência'
+    if (el.type === 'date') return 'Data'
+    if (el.type === 'number') return /^\d{4}$/.test(el.value) ? 'Ano' : 'Número'
+    if (el.type === 'checkbox') return el.nextSibling?.textContent?.trim() || 'Marcar'
+  }
+  return 'Campo'
+}
+
 const editavel = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName))
+const AVISO_ALTERACOES = 'Há alterações não salvas nesta tela. Sair e descartá-las?'
 
 export default function Casca({ children }: { children: ReactNode }) {
   const navigate = useNavigate()
@@ -58,8 +88,11 @@ export default function Casca({ children }: { children: ReactNode }) {
   const { me, pode } = useAuth()
   const [favoritos, alternarFavorito] = useFavoritos(me.usuario.id)
   const recentes = useRecentes(me.usuario.id)
+  useLayoutEffect(() => carregarAparencia(me.usuario.id), [me.usuario.id])
+  const aparencia = useAparencia()
   const [busca, setBusca] = useState(false)
-  const [gaveta, setGaveta] = useState(false)
+  const [gaveta, setGaveta] = useState(false)        // celular: menu inteiro em gaveta
+  const [flutuante, setFlutuante] = useState(false)  // painel recolhido/tablet: aberto por cima do conteúdo
 
   const areas = useMemo(() => AREAS
     .map(a => ({ ...a, subs: a.subs.map(s => ({ ...s, telas: s.telas.filter(([, , recurso]) => pode(recurso)) })).filter(s => s.telas.length) }))
@@ -69,11 +102,14 @@ export default function Casca({ children }: { children: ReactNode }) {
   const [pai, setPai] = useState<Pai | null>(null)
   const local = localizar(pathname) ?? (pai?.caminho === pathname ? localizar(pai.rota) : null)
   const areaDaRota = pathname.startsWith('/area/') ? pathname.split('/')[2] : local?.area.id ?? null
-  const [aberta, setAberta] = useState<string | null>(areaDaRota)
+  const [painelArea, setPainelArea] = useState<string>(areaDaRota ?? 'inicio')
+  const [filtro, setFiltro] = useState('')
 
-  useEffect(() => { if (areaDaRota) setAberta(areaDaRota) }, [pathname, areaDaRota])
+  useEffect(() => { setPainelArea(areaDaRota ?? 'inicio') }, [pathname, areaDaRota])
   useEffect(() => {
     setGaveta(false)
+    setFlutuante(false)
+    setFiltro('')
     document.title = `${local && local.tela[0] === pathname ? local.tela[1] : pathname.startsWith('/area/')
       ? AREAS.find(a => a.id === areaDaRota)?.nome ?? 'Área' : pathname === '/' ? 'Início' : 'ERP'} · ERP Grupo IJP`
     if (local && local.tela[0] === pathname) registrarVisita(me.usuario.id, pathname)
@@ -83,32 +119,60 @@ export default function Casca({ children }: { children: ReactNode }) {
     const atalho = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setBusca(b => !b) }
       else if (e.key === '/' && !editavel(e.target) && !document.querySelector('[aria-modal="true"]')) { e.preventDefault(); setBusca(true) }
+      else if (e.key === 'Escape' && !document.querySelector('[aria-modal="true"]')) { setFlutuante(false); setGaveta(false) }
     }
     window.addEventListener('keydown', atalho)
     return () => window.removeEventListener('keydown', atalho)
   }, [])
 
-  // linhas e cartões clicáveis das telas viram alcançáveis pelo teclado (Tab + Enter/Espaço), sem mexer em cada tela
+  // linhas e cartões clicáveis das telas viram alcançáveis pelo teclado (Tab + Enter/Espaço), sem mexer em cada tela;
+  // e campo sem nome acessível (filtro solto, célula de tabela) ganha um rótulo tirado do contexto — rede de segurança
+  // para leitores de tela; o ideal continua sendo o <label> na própria tela
   const conteudo = useRef<HTMLElement>(null)
   useEffect(() => {
     const raiz = conteudo.current
     if (!raiz) return
-    const marcar = () => raiz.querySelectorAll<HTMLElement>('tr.clicavel:not([tabindex]), .kpi.clicavel:not([tabindex])').forEach(el => { el.tabIndex = 0 })
+    let agendado = 0
+    const marcar = () => {
+      agendado = 0
+      raiz.querySelectorAll<HTMLElement>('tr.clicavel:not([tabindex]), .kpi.clicavel:not([tabindex])').forEach(el => { el.tabIndex = 0 })
+      raiz.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
+        'input:not([type=hidden]):not([aria-label]):not([aria-labelledby]), select:not([aria-label]):not([aria-labelledby]), textarea:not([aria-label]):not([aria-labelledby])',
+      ).forEach(el => { const nome = nomeDoContexto(el); if (nome) el.setAttribute('aria-label', nome) })
+    }
     marcar()
-    const obs = new MutationObserver(marcar)
+    const obs = new MutationObserver(() => { if (!agendado) agendado = requestAnimationFrame(marcar) })
     obs.observe(raiz, { childList: true, subtree: true })
     const tecla = (e: KeyboardEvent) => {
       const alvo = e.target as HTMLElement
       if ((e.key === 'Enter' || e.key === ' ') && alvo.matches?.('tr.clicavel, .kpi.clicavel')) { e.preventDefault(); alvo.click() }
     }
     raiz.addEventListener('keydown', tecla)
-    return () => { obs.disconnect(); raiz.removeEventListener('keydown', tecla) }
+    return () => { obs.disconnect(); cancelAnimationFrame(agendado); raiz.removeEventListener('keydown', tecla) }
   }, [])
 
-  const porRota = useMemo(() => new Map(telas.map(l => [l.tela[0], l])), [telas])
-  const favoritasVisiveis = favoritos.map(r => porRota.get(r)).filter((l): l is Local => !!l)
+  // proteção contra perda de dados: link interno clicado com formulário alterado pede confirmação antes de sair
+  const protegerLinks = (e: React.MouseEvent) => {
+    const a = (e.target as HTMLElement).closest('a[href]') as HTMLAnchorElement | null
+    if (!a || !haAlteracoes() || a.target === '_blank' || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return
+    const destino = new URL(a.href, window.location.href)
+    if (destino.origin !== window.location.origin || destino.pathname + destino.search === pathname + window.location.search) return
+    e.preventDefault()
+    e.stopPropagation()
+    confirmar(AVISO_ALTERACOES).then(ok => { if (ok) { descartarAlteracoes(); navigate(destino.pathname + destino.search + destino.hash) } })
+  }
+  const podeSair = async () => {
+    if (!haAlteracoes()) return true
+    if (!(await confirmar(AVISO_ALTERACOES))) return false
+    descartarAlteracoes()
+    return true
+  }
+
   const telaAtual = local && local.tela[0] === pathname ? local : null
   const valor: Navegacao = { areas, telas, favoritos, alternarFavorito, recentes, abrirBusca: () => setBusca(true) }
+  const porRota = useMemo(() => new Map(telas.map(l => [l.tela[0], l])), [telas])
+  const areaPainel = areas.find(a => a.id === painelArea) ?? null
+  const q = normalizar(filtro.trim())
 
   const seletores = <>
     {me.coligadas.length > 1 && (
@@ -122,61 +186,96 @@ export default function Casca({ children }: { children: ReactNode }) {
     </select>
   </>
 
+  const linkTela = (l: Local, icone?: 'estrela' | 'relogio') => (
+    <NavLink key={(icone ?? '') + l.tela[0]} to={l.tela[0]} end>
+      {icone && <Icone nome={icone} tamanho={15} cheio={icone === 'estrela'} />}
+      <span>{l.tela[1]}{icone && <small>{l.area.nome}</small>}</span>
+    </NavLink>
+  )
+
+  const painel = areaPainel ? (
+    <>
+      <div className="painel-cabecalho">
+        <h2>{areaPainel.nome}</h2>
+        <p>{areaPainel.resumo}</p>
+        <NavLink to={`/area/${areaPainel.id}`} end className="painel-visao">Visão geral da área</NavLink>
+      </div>
+      <label className="painel-filtro">
+        <span className="sr-only">Filtrar telas de {areaPainel.nome}</span>
+        <Icone nome="busca" tamanho={15} />
+        <input type="search" placeholder="Filtrar nesta área" value={filtro} onChange={e => setFiltro(e.target.value)} />
+      </label>
+      <nav className="painel-telas" aria-label={`Telas de ${areaPainel.nome}`}>
+        {areaPainel.subs.map(s => {
+          const visiveis = s.telas.filter(([, nome]) => !q || normalizar(`${nome} ${s.nome}`).includes(q))
+          if (!visiveis.length) return null
+          return (
+            <div key={s.nome} role="group" aria-label={s.nome}>
+              {areaPainel.subs.length > 1 && <div className="painel-sub">{s.nome}</div>}
+              {visiveis.map(([rota, nome]) => <NavLink key={rota} to={rota} end>{nome}</NavLink>)}
+            </div>
+          )
+        })}
+        {q && !areaPainel.subs.some(s => s.telas.some(([, nome]) => normalizar(`${nome} ${s.nome}`).includes(q))) && (
+          <p className="muted painel-vazio">Nada com “{filtro}” nesta área. <button className="link" onClick={() => setBusca(true)}>Buscar em todo o sistema</button></p>
+        )}
+      </nav>
+    </>
+  ) : (
+    <>
+      <div className="painel-cabecalho">
+        <h2>Início</h2>
+        <p>Seus atalhos. Escolha uma área no trilho ao lado para ver os submódulos e as telas.</p>
+      </div>
+      <nav className="painel-telas atalhos-painel" aria-label="Favoritos e recentes">
+        <div className="painel-sub">Favoritos</div>
+        {favoritos.map(r => porRota.get(r)).filter((l): l is Local => !!l).map(l => linkTela(l, 'estrela'))}
+        {!favoritos.some(r => porRota.has(r)) && <p className="muted painel-vazio">Marque a estrela ao lado do nome de uma tela.</p>}
+        <div className="painel-sub">Recentes</div>
+        {recentes.map(r => porRota.get(r)).filter((l): l is Local => !!l).slice(0, 8).map(l => linkTela(l, 'relogio'))}
+        {!recentes.some(r => porRota.has(r)) && <p className="muted painel-vazio">As telas que você abrir aparecem aqui.</p>}
+      </nav>
+    </>
+  )
+
   return (
     <PaiCtx.Provider value={setPai}><NavCtx.Provider value={valor}>
-      <div className="casca">
+      <div className={`casca${aparencia.painel === 'recolhido' ? ' recolhido' : ''}`} onClickCapture={protegerLinks}>
         <a className="pular" href="#conteudo">Pular para o conteúdo</a>
-        <aside className={`lateral${gaveta ? ' aberta' : ''}`} aria-label="Navegação principal">
-          <div className="lateral-topo">
-            <Link to="/" className="logo" aria-label="Início — Grupo IJP"><img src="/marca/logo-ijp-olive.png" alt="Grupo IJP" width={150} height={73} /></Link>
-          </div>
-          <button className="lateral-busca" onClick={() => setBusca(true)}><Icone nome="busca" /><span>Buscar tela</span><kbd>Ctrl K</kbd></button>
-          <nav>
-            <NavLink to="/" end className="lateral-item"><Icone nome="inicio" />Início</NavLink>
-            {favoritasVisiveis.length > 0 && <>
-              <div className="lateral-secao">Favoritos</div>
-              <div className="lateral-favoritos">{favoritasVisiveis.map(l => <NavLink key={l.tela[0]} to={l.tela[0]} end><Icone nome="estrela" tamanho={15} cheio />{l.tela[1]}</NavLink>)}</div>
-            </>}
+        <div className={`navegacao${gaveta ? ' aberta' : ''}${flutuante ? ' flutuante' : ''}`}>
+          <nav className="trilho" aria-label="Áreas do sistema">
+            <NavLink to="/" end className="trilho-item" title="Início"><Icone nome="inicio" /><span>Início</span></NavLink>
             {(Object.keys(SECOES) as Area['secao'][]).map(secao => {
               const daSecao = areas.filter(a => a.secao === secao)
               if (!daSecao.length) return null
               return (
-                <div key={secao}>
-                  {SECOES[secao] && <div className="lateral-secao">{SECOES[secao]}</div>}
+                <div key={secao} className="trilho-grupo" role="group" aria-label={SECOES[secao] || 'Pessoal'}>
                   {daSecao.map(a => (
-                    <div key={a.id}>
-                      <button className="lateral-area" aria-expanded={aberta === a.id} aria-controls={`menu-${a.id}`}
-                        onClick={() => setAberta(aberta === a.id ? null : a.id)}>
-                        <Icone nome={a.icone} />{a.nome}<span className="seta"><Icone nome="seta" tamanho={14} /></span>
-                      </button>
-                      {aberta === a.id && (
-                        <div className="lateral-subs" id={`menu-${a.id}`}>
-                          <NavLink to={`/area/${a.id}`} end className="visao">Visão geral da área</NavLink>
-                          {a.subs.map(s => (
-                            <div key={s.nome} role="group" aria-label={s.nome}>
-                              {a.subs.length > 1 && <div className="lateral-sub">{s.nome}</div>}
-                              {s.telas.map(([rota, nome]) => <NavLink key={rota} to={rota} end>{nome}</NavLink>)}
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
+                    <button key={a.id} className={`trilho-item${areaDaRota === a.id ? ' atual' : ''}${painelArea === a.id ? ' escolhida' : ''}`}
+                      aria-pressed={painelArea === a.id} aria-controls="painel-contextual" title={a.nome}
+                      onClick={() => { setPainelArea(a.id); setFlutuante(true); setFiltro('') }}>
+                      <Icone nome={a.icone} /><span>{NOME_CURTO[a.id] ?? a.nome}</span>
+                    </button>
                   ))}
                 </div>
               )
             })}
           </nav>
-          <div className="lateral-rodape">
-            <div><strong>{me.usuario.nome}</strong>{me.usuario.admin ? 'Administrador' : me.coligada.nome}</div>
-            <button className="icone-botao" onClick={() => { sair(); navigate('/login') }} aria-label="Sair" title="Sair"><Icone nome="sair" /></button>
-          </div>
-          <div className="lateral-rodape so-celular-bloco">{seletores}</div>
-        </aside>
-        {gaveta && <div className="lateral-fundo" onClick={() => setGaveta(false)} aria-hidden="true" />}
+          <aside id="painel-contextual" className="painel" aria-label="Menu da área">
+            <div className="painel-marca">
+              <Link to="/" className="logo" aria-label="Início — Grupo IJP"><img src="/marca/logo-ijp-olive.png" alt="Grupo IJP" width={132} height={64} /></Link>
+              <button className="icone-botao painel-fechar" onClick={() => { setFlutuante(false); setGaveta(false) }} aria-label="Fechar menu da área"><Icone nome="fechar" /></button>
+            </div>
+            {painel}
+            <div className="painel-rodape so-celular-bloco">{seletores}</div>
+          </aside>
+        </div>
+        {(gaveta || flutuante) && <div className="navegacao-fundo" onClick={() => { setGaveta(false); setFlutuante(false) }} aria-hidden="true" />}
 
         <div className="principal">
           <header className="barra-topo">
             <button className="icone-botao so-celular" onClick={() => setGaveta(true)} aria-label="Abrir menu"><Icone nome="menu" /></button>
+            <Link to="/" className="logo-topo" aria-label="Início — Grupo IJP"><img src="/marca/logo-ijp-olive.png" alt="Grupo IJP" width={120} height={58} /></Link>
             <nav aria-label="Você está em">
               <ol className="trilha">
                 <li>{pathname === '/' ? <span aria-current="page">Início</span> : <Link to="/">Início</Link>}</li>
@@ -201,9 +300,11 @@ export default function Casca({ children }: { children: ReactNode }) {
               </button>
             )}
             <div className="barra-acoes">
-              <button className="barra-busca" onClick={() => setBusca(true)} aria-label="Buscar tela (Ctrl+K)"><Icone nome="busca" /><span>Buscar tela…</span><kbd>Ctrl K</kbd></button>
-              {seletores}
+              <button className="barra-busca" onClick={() => setBusca(true)} aria-label="Buscar telas e registros (Ctrl+K)"><Icone nome="busca" /><span>Buscar telas, clientes, produtos…</span><kbd>Ctrl K</kbd></button>
+              <Atalhos telas={telas} favoritos={favoritos} recentes={recentes} />
+              <span className="so-desktop">{seletores}</span>
               <Notificacoes />
+              <MenuPerfil antesDeSair={podeSair} />
             </div>
           </header>
           <main id="conteudo" className="conteudo" ref={conteudo} tabIndex={-1}>

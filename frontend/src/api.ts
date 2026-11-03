@@ -64,6 +64,18 @@ const REFERENCIAS = [
 ]
 const copia = <T,>(dados: T): T => (dados && typeof dados === 'object' ? structuredClone(dados) : dados)
 
+// Carregamento global: enquanto houver consulta da tela em andamento, o <html> recebe data-carregando (o CSS mostra uma
+// barra fina no topo e troca o "nenhum registro" por "carregando"). O aviso de notificações, que roda sozinho, não conta.
+let consultas = 0
+let marcaCarregando: number | undefined
+const SEGUNDO_PLANO = /^\/workflow\/notificacoes(\?|$)/
+function contarConsulta(delta: 1 | -1) {
+  consultas += delta
+  window.clearTimeout(marcaCarregando)
+  if (consultas > 0) marcaCarregando = window.setTimeout(() => { document.documentElement.dataset.carregando = '1' }, 120)
+  else delete document.documentElement.dataset.carregando
+}
+
 export async function api<T = any>(path: string, opts: Opcoes = {}): Promise<T> {
   const metodo = (opts.method ?? (opts.form || opts.body !== undefined ? 'POST' : 'GET')).toUpperCase()
   if (metodo !== 'GET') {
@@ -76,9 +88,11 @@ export async function api<T = any>(path: string, opts: Opcoes = {}): Promise<T> 
   if (referencia && guardado && guardado.ate > Date.now()) return copia(guardado.dados as T)
   let pedido = EM_ANDAMENTO.get(chave) as Promise<T> | undefined
   if (!pedido) {
+    const conta = !SEGUNDO_PLANO.test(path)
+    if (conta) contarConsulta(1)
     pedido = requisitar<T>(path, opts)
       .then(dados => { if (referencia) GUARDADO.set(chave, { ate: Date.now() + VALIDADE_MS, dados }); return dados })
-      .finally(() => EM_ANDAMENTO.delete(chave))
+      .finally(() => { EM_ANDAMENTO.delete(chave); if (conta) contarConsulta(-1) })
     EM_ANDAMENTO.set(chave, pedido)
   }
   return copia(await pedido)

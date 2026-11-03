@@ -6,6 +6,7 @@ import { confirmar as confirmarDialogo } from '../components/Dialogo'
 import { Carregando, useTelaPai } from '../components/Casca'
 import { type Etapa, LinhaEtapas, ProximaAcao } from '../components/Fluxo'
 import { rotuloStatus } from './movimentos_rotulos'
+import { useProtecao } from '../protecao'
 import { rotuloCodigo } from '../rotulos'
 
 type Item = { produto_id: string; quantidade: string; preco_unitario: string; desconto_percentual: string; impostos?: any }
@@ -110,6 +111,7 @@ export default function MovimentoForm() {
   useEffect(() => { if (!novo) recarregar() }, [id])  // eslint-disable-line react-hooks/exhaustive-deps
 
   const editavel = mov.status === 'ABERTO' && !(tipo?.devolucao)
+  useProtecao(editavel && alterado)  // sair da tela, fechar ou recarregar a aba com alteração não salva pede confirmação
   const set = (k: string, v: any) => { setAlterado(true); setMov((p: any) => ({ ...p, [k]: v })) }
   const setItem = (n: number, k: keyof Item, v: string) => {
     setAlterado(true)

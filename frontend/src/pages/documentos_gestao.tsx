@@ -370,7 +370,7 @@ export function VersoesDocumentos() {
       <p>Hash antes <Hash h={comparacao.hash_antes} /><br />Hash depois <Hash h={comparacao.hash_depois} /></p>
       {!comparacao.comparavel && <p className="aviso">{comparacao.observacao}</p>}
       <div className="tabela"><table><thead><tr><th>Seção</th><th>Anterior</th><th>Novo</th></tr></thead>
-        <tbody>{comparacao.diferencas.map((d: any, i: number) => <tr key={i}><td>{d.secao}</td><td style={{ whiteSpace: 'pre-wrap', background: '#fdecea' }}>{d.anterior}</td><td style={{ whiteSpace: 'pre-wrap', background: '#e8f5e9' }}>{d.novo}</td></tr>)}</tbody></table>
+        <tbody>{comparacao.diferencas.map((d: any, i: number) => <tr key={i}><td>{d.secao}</td><td className="diff-removido">{d.anterior}</td><td className="diff-incluido">{d.novo}</td></tr>)}</tbody></table>
         {comparacao.comparavel && !comparacao.diferencas.length && <p className="vazio">Sem diferença de texto (mudou só o arquivo).</p>}</div></Modal>}
     {restaurar && <Modal titulo={`Restaurar v${restaurar.numero} de ${restaurar.documento}`} onFechar={() => setRestaurar(null)} estreito>
       {erro && <div className="erro" role="alert">{erro}</div>}

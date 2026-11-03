@@ -39,7 +39,7 @@ export default function Dashboard() {
     <>
       <div className="topo">
         <div><h1>{saudacao()}, {me.usuario.nome.split(' ')[0]}</h1><p className="muted" style={{ margin: '4px 0 0' }}>{me.coligada.nome}</p></div>
-        <button onClick={abrirBusca} className="barra-busca"><Icone nome="busca" /><span>O que você quer fazer?</span><kbd>Ctrl K</kbd></button>
+        <button onClick={abrirBusca} className="barra-busca" aria-label="O que você quer fazer? Buscar telas e registros (Ctrl+K)"><Icone nome="busca" /><span>O que você quer fazer?</span><kbd>Ctrl K</kbd></button>
         <Link to="/bi/executivo">Painel executivo completo →</Link>{/* claude-1 — BI */}
       </div>
       {erro && <div className="erro">{erro}</div>}

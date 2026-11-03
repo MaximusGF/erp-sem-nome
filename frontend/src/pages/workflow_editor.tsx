@@ -7,7 +7,6 @@ type Estado = { codigo: string; nome: string; tipo: string; sla_horas: number | 
 type Transicao = { origem: string; destino: string; acao: string; condicao: string | null; perfil_id: number | null; exige_motivo: boolean; formulario_id: number | null }
 
 const L = 150, A = 56  // largura e altura da caixa do estado
-const COR: Record<string, string> = { INICIAL: '#e7efff', INTERMEDIARIO: '#ffffff', FINAL: '#e6f4ea' }
 
 async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: () => void) {
   try { setErro(''); await f(); depois?.() } catch (e: any) { setErro(e.message) }
@@ -91,9 +90,9 @@ export function EditorFluxos() {
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 300px', gap: 12 }}>
         <div className="card" style={{ overflow: 'auto', padding: 0 }}>
           <svg ref={svg} width={largura} height={altura} onMouseMove={mover} onMouseUp={() => { arrasto.current = null }}
-            onMouseLeave={() => { arrasto.current = null }} style={{ display: 'block', background: '#fafbfc' }}>
+            onMouseLeave={() => { arrasto.current = null }} className="fluxo-desenho" style={{ display: 'block' }}>
             <defs><marker id="seta" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-              <path d="M 0 0 L 10 5 L 0 10 z" fill="#667085" /></marker></defs>
+              <path d="M 0 0 L 10 5 L 0 10 z" className="fluxo-seta" /></marker></defs>
             {transicoes.map((t, i) => {
               const a = centro(t.origem), b = centro(t.destino)
               const irmas = transicoes.filter(x => (x.origem === t.origem && x.destino === t.destino) || (x.origem === t.destino && x.destino === t.origem))
@@ -106,17 +105,17 @@ export function EditorFluxos() {
               const fy = b.y - Math.sin(ang) * (A / 2 + 4)
               return (
                 <g key={i}>
-                  <path d={`M ${a.x} ${a.y} Q ${mx} ${my} ${fx} ${fy}`} fill="none" stroke="#667085" strokeWidth={1.5} markerEnd="url(#seta)" />
-                  <text x={mx} y={my - 4} textAnchor="middle" fontSize={11} fill="#344054">{t.acao}{t.condicao ? ` [${t.condicao}]` : ''}</text>
+                  <path d={`M ${a.x} ${a.y} Q ${mx} ${my} ${fx} ${fy}`} className="fluxo-transicao" markerEnd="url(#seta)" />
+                  <text x={mx} y={my - 4} textAnchor="middle" fontSize={11} className="fluxo-rotulo">{t.acao}{t.condicao ? ` [${t.condicao}]` : ''}</text>
                 </g>
               )
             })}
             {estados.map(s => (
               <g key={s.codigo} onMouseDown={e => iniciarArrasto(e, s)} style={{ cursor: 'move' }}>
-                <rect x={s.x} y={s.y} width={L} height={A} rx={s.tipo === 'INTERMEDIARIO' ? 6 : 24} fill={COR[s.tipo]}
-                  stroke={selecionado === s.codigo ? '#1d4ed8' : '#98a2b3'} strokeWidth={selecionado === s.codigo ? 2 : 1} />
-                <text x={s.x + L / 2} y={s.y + 24} textAnchor="middle" fontSize={13} fontWeight={600}>{s.nome}</text>
-                <text x={s.x + L / 2} y={s.y + 42} textAnchor="middle" fontSize={10} fill="#667085">{s.codigo}{s.sla_horas ? ` · SLA ${s.sla_horas}h` : ''}</text>
+                <rect x={s.x} y={s.y} width={L} height={A} rx={s.tipo === 'INTERMEDIARIO' ? 6 : 24}
+                  className={`fluxo-no ${s.tipo}${selecionado === s.codigo ? ' selecionado' : ''}`} />
+                <text x={s.x + L / 2} y={s.y + 24} textAnchor="middle" fontSize={13} fontWeight={600} className="fluxo-nome">{s.nome}</text>
+                <text x={s.x + L / 2} y={s.y + 42} textAnchor="middle" fontSize={10} className="fluxo-codigo">{s.codigo}{s.sla_horas ? ` · SLA ${s.sla_horas}h` : ''}</text>
               </g>
             ))}
           </svg>

@@ -8,6 +8,13 @@ export type Area = { id: string; nome: string; resumo: string; secao: 'pessoal' 
 
 export const SECOES: Record<Area['secao'], string> = { pessoal: '', operacao: 'Operação', gestao: 'Gestão', base: 'Base' }
 
+/** Nome curto de cada área para o trilho de navegação (o nome completo aparece no painel, na trilha e na dica). */
+export const NOME_CURTO: Record<string, string> = {
+  meu: 'Meu espaço', comercial: 'Comercial', servicos: 'Serviços', compras: 'Compras', estoque: 'Estoque', producao: 'Produção',
+  projetos: 'Projetos', financeiro: 'Financeiro', contabil: 'Contábil', fiscal: 'Fiscal', pessoas: 'Pessoas',
+  conformidade: 'Documentos', analise: 'Análise e BI', cadastros: 'Cadastros', sistema: 'Sistema',
+}
+
 export const AREAS: Area[] = [
   {
     id: 'meu', nome: 'Meu espaço', secao: 'pessoal', icone: 'pessoa',
