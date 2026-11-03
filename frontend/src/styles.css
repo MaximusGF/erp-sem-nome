@@ -301,6 +301,7 @@ textarea.sql { resize: vertical; }
   display: flex; align-items: flex-start; justify-content: center; padding: 48px 16px; z-index: 40; overflow-y: auto; }
 .modal { background: var(--surface); border-radius: var(--radius-lg); padding: 22px 24px 24px; width: 100%; max-width: 780px;
   box-shadow: var(--sombra-sobreposicao); border: 1px solid var(--border); }
+.modal:focus, .modal:focus-visible { outline: none; }  /* o foco no diálogo é para o leitor de tela; o contorno fica nos campos */
 .modal.estreito { max-width: 470px; }
 .modal.largo { max-width: 1180px; }
 .modal-cabecalho { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
