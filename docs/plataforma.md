@@ -106,3 +106,96 @@ Natureza e centro de custo agora também passam pelo mapeamento antes do código
   - Ao finalizar, pode já enviar para aprovação.
 
 Testes: `backend/tests/test_plataforma.py`.
+
+## Consultas SQL: dicionário de dados, visões seguras e Montar JOIN — Análise → Consultas SQL
+
+Código em `backend/app/modules/consultas` (`executor.py`, `dicionario.py`, `visoes.py`). Testes em
+`backend/tests/test_consultas_dicionario.py`.
+
+### Proteções (valem para Executar, prévia, Testar e Salvar)
+
+- Só um comando `SELECT`/`WITH`; `;` com segundo comando, escrita, travas e funções perigosas são recusados.
+- **Catálogos:** qualquer identificador `pg_*` ou `sqlite_*` e o `information_schema` dão "Consulta a catálogos do
+  banco não é permitida" (`pg_tables`, `pg_class`, `pg_stat_user_tables`, `pg_roles`, `sqlite_master`...).
+- **Tabelas protegidas** para todos, inclusive o administrador: a lista fixa (`usuarios`, `usuario_acessos`,
+  `sessoes`, `certificados_digitais`...) mais toda tabela com coluna de segredo (senha, hash de login, token,
+  chave cifrada, `segredo*`...), como `ptl_contas`, `seg_mfa` e `int_chaves_api`.
+- **Visões seguras** só para quem pode consultar a segurança; para os demais, "Tabela protegida: vw_...". A regra
+  vale para quem executa: uma consulta salva com a visão não roda para quem não tem a permissão.
+
+### Visões seguras
+
+| Visão | Colunas | Quem consulta |
+|---|---|---|
+| `vw_usuarios` | id, nome, email, ativo, admin, ultimo_acesso, criado_em | `SEG_USUARIOS` consultar ou `CONSULTAS_SEGURANCA` consultar |
+| `vw_usuario_acessos` | usuario_id, usuario, email, coligada_id, empresa, sistema, perfil_id, perfil, supervisor | idem |
+| `vw_perfis_permissoes` | perfil_id, codigo, perfil, sistema, ativo, recurso, acoes | idem |
+| `vw_dicionario_tabelas` | modulo, tabela, descricao, colunas, registros_aprox | quem usa as Consultas SQL |
+| `vw_dicionario_colunas` | modulo, tabela, coluna, tipo, aceita_nulo, descricao, referencia | quem usa as Consultas SQL |
+
+- Nenhuma visão traz senha, hash, tentativas, bloqueio ou tokens.
+- As de segurança leem as tabelas base; as do dicionário leem `dic_tabelas`/`dic_colunas`, tabelas reais
+  regeneradas a partir dos modelos e das descrições curadas — não dependem do `information_schema`.
+- `registros_aprox`: no PostgreSQL, a estimativa do planejador; no SQLite, a contagem. Vale da última regeneração.
+- **Banco existente:** a subida da API (`create_all`) cria/atualiza as visões e regenera o dicionário; o
+  `tools/sincronizar_esquema.py --aplicar` faz o mesmo. `POST /api/consultas/dicionario/regenerar`
+  (`CONSULTAS_SQL` alterar) regrava o dicionário com as contagens atuais.
+- Com o usuário de banco só-leitura (`CONSULTA_DB_USER`), as visões recebem `GRANT SELECT` ao serem criadas.
+
+Exemplo — usuários × empresas × títulos:
+
+```sql
+SELECT a.usuario, a.empresa, COUNT(t.id) AS titulos, SUM(t.saldo) AS saldo
+FROM vw_usuario_acessos a
+JOIN filiais f ON f.coligada_id = a.coligada_id
+JOIN titulos t ON t.filial_id = f.id
+WHERE a.sistema = 'FINANCEIRO'
+GROUP BY a.usuario, a.empresa
+```
+
+Exemplo — procurar colunas por SQL:
+
+```sql
+SELECT tabela, coluna, descricao FROM vw_dicionario_colunas
+WHERE modulo = 'FINANCEIRO' AND referencia = 'parceiros.id'
+```
+
+### Dicionário de dados — `GET /api/consultas/dicionario`
+
+- Devolve, por módulo, as tabelas e visões que **o usuário** pode consultar. Cada uma tem nome, descrição, colunas
+  (nome, tipo, aceita nulo, descrição) e relações (coluna → tabela.coluna).
+- **Módulo:** sai do pacote do modelo (ou do prefixo da tabela) e do sistema em `seguranca/recursos.py`. O módulo só
+  aparece se o usuário tem alguma permissão num recurso daquele sistema (ou é supervisor). Se existir a tabela
+  `coligada_modulos`, o módulo desligado na coligada sai; sem ela, nada muda.
+- Tabelas protegidas, catálogos e colunas sensíveis nunca entram. Relação para `usuarios` aparece como
+  `vw_usuarios.id`, só para quem pode consultar a visão.
+- **Descrições:** mapa curado (parceiros, produtos, títulos, baixas, movimentos e itens, filiais, coligadas, plano de
+  contas, lançamentos e partidas, funcionários, chamados, contratos, oportunidades, saldos e lotes, visões) →
+  `comment` da coluna → comentário na linha do modelo → nomes genéricos → nome humanizado.
+
+### Montar JOIN — `GET /api/consultas/dicionario/juncao?de=titulos&para=coligadas`
+
+- Usa a chave estrangeira direta; sem ela, um caminho por uma tabela intermediária.
+- Entre caminhos possíveis, prefere o que segue chaves de saída obrigatórias (não multiplica linhas):
+  `titulos → filiais → coligadas`.
+- Devolve `clausula` (os `JOIN ... ON ...`), `caminho` e `alternativas`.
+- 422 quando não há caminho, as tabelas são iguais ou uma delas não é permitida ao usuário.
+
+### A tela
+
+- **Lista** à esquerda; **editor** no centro, com código, título, sistema, SQL e os parâmetros `:nome`
+  detectados enquanto se digita; **dicionário** à direita.
+- **Dicionário:** árvore módulo → tabela → colunas com busca por nome ou descrição. O tipo e a descrição aparecem na
+  linha e no *hover*. Clicar numa tabela ou coluna insere o nome no cursor do editor.
+- **Montar JOIN:** duas tabelas (com sugestões) e o botão insere a cláusula no cursor.
+- **Exemplos:** títulos × empresa × parceiro, usuários × empresas (só para quem pode consultar a visão), saldo em
+  aberto por empresa e tabelas de um módulo.
+- **Executar:**
+  - sem alteração, roda a versão salva (`POST /api/consultas-sql/{id}/executar`);
+  - com alteração não salva, roda o texto do editor pela prévia (`POST /api/consultas-sql/previa`,
+    `CONSULTAS_SQL` executar), com as mesmas validações, limite de linhas e variáveis de contexto. Aparece o aviso
+    "alterações não salvas — executando o texto do editor", com Salvar ao lado.
+- **Salvar** atualiza o mesmo registro e o mesmo código (`PUT`). A lista e a consulta são relidas do servidor
+  (`GET /api/consultas-sql/{id}`), então Executar em seguida roda o SQL novo.
+- **Salvar como nova:** opcional, pede outro código.
+- Resultado e erro anteriores somem ao editar, ao salvar e ao trocar de consulta.

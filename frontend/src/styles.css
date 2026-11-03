@@ -205,3 +205,26 @@ tr.alerta td { background: #fff4f2; }
 .bi-modulo h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 18px 0 8px; }
 .kpi .variacao { font-size: 12px; margin-top: 2px; color: var(--muted); }
 .kpi.clicavel { cursor: pointer; }
+
+/* claude-1 — dicionário: tela de Consultas SQL com o dicionário de dados ao lado */
+.consultas-grade { display: grid; grid-template-columns: 220px minmax(0, 1fr) 320px; gap: 12px; align-items: start; }
+.consultas-editor { min-width: 0; }
+.consultas-aviso { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0 0; }
+.dicionario { display: flex; flex-direction: column; gap: 8px; max-height: calc(100vh - 140px); overflow: auto; position: sticky; top: 12px; }
+.dic-arvore { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.dic-no { border: none; background: none; padding: 2px 4px; text-align: left; cursor: pointer; color: var(--text); font-size: 13px; }
+.dic-no:hover:not(:disabled) { background: var(--surface-2); }
+.dic-no:disabled { cursor: default; }
+.dic-modulo { font-weight: 600; width: 100%; }
+.dic-tabela { margin-left: 12px; }
+.dic-linha { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.dic-linha .dic-nome { flex: 1; font-family: ui-monospace, Consolas, monospace; }
+.dic-coluna { display: block; width: calc(100% - 18px); margin-left: 18px; font-family: ui-monospace, Consolas, monospace; }
+.dic-desc { display: block; font-size: 11px; color: var(--muted); font-family: inherit; margin-left: 22px; }
+.dic-coluna .dic-desc { margin-left: 0; font-family: system-ui, sans-serif; }
+.dic-join { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.dic-join button { grid-column: span 2; }
+@media (max-width: 1200px) {
+  .consultas-grade { grid-template-columns: minmax(0, 1fr); }
+  .dicionario { position: static; max-height: none; }
+}
