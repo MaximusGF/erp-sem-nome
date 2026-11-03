@@ -154,7 +154,7 @@ async def trace_api_publica(request, call_next):  # lane A — trace distribuíd
                                  atributos={"http_status": status, "origem_externa": bool(recebido)})
             db.commit()
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=True,
-                   allow_methods=["*"], allow_headers=["*"])
+                   allow_methods=["*"], allow_headers=["*"], expose_headers=["X-Total-Count", "X-Limite", "X-Offset"])
 
 
 @app.exception_handler(RegraNegocio)

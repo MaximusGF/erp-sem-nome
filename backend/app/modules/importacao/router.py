@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.common import RegraNegocio
 from app.database import get_db
+from app.paginacao import LIMITE_MAXIMO, Pagina, pagina
 from app.modules.importacao import entidades as ent
 from app.modules.importacao import service
 from app.modules.importacao.models import ImportacaoJob, ModeloImportacao
@@ -44,7 +45,8 @@ def _out(job: ImportacaoJob, linhas: bool = False) -> dict:
             "chave_externa": linha.chave_externa, "registro_id": linha.registro_id,
             "registro_tipo": linha.registro_tipo, "valor": linha.valor, "observacao": linha.observacao,
             "dados": json.loads(linha.dados),
-        } for linha in job.linhas]
+        } for linha in job.linhas[:LIMITE_MAXIMO]]  # o detalhe traz até 1000; o resto em /jobs/{id}/linhas
+        dados["linhas_total"] = len(job.linhas)
     return dados
 
 
@@ -68,20 +70,37 @@ def painel(ctx: Contexto = Depends(perm(IMP, "consultar")), db: Session = Depend
 
 
 @router.get("/jobs")
-def listar_jobs(entidade: str | None = None, estado: str | None = None, limit: int = Query(100, le=1000),
+def listar_jobs(entidade: str | None = None, estado: str | None = None, pag: Pagina = Depends(pagina),
                 ctx: Contexto = Depends(perm(IMP, "consultar")), db: Session = Depends(get_db)):
     stmt = select(ImportacaoJob).where(ImportacaoJob.coligada_id == ctx.coligada.id)
     if entidade:
         stmt = stmt.where(ImportacaoJob.entidade == entidade.upper())
     if estado:
         stmt = stmt.where(ImportacaoJob.estado == estado.upper())
-    return [_out(j) for j in db.scalars(stmt.order_by(ImportacaoJob.id.desc()).limit(limit))]
+    return [_out(j) for j in pag.aplicar(db, stmt.order_by(ImportacaoJob.id.desc()))]
 
 
 @router.get("/jobs/{id}")
 def obter_job(id: int, linhas: bool = True, ctx: Contexto = Depends(perm(IMP, "consultar")),
               db: Session = Depends(get_db)):
     return _out(_job(db, id, ctx), linhas)
+
+
+@router.get("/jobs/{id}/linhas")
+def linhas_job(id: int, estado: str | None = None, q: str | None = None, pag: Pagina = Depends(pagina),
+               ctx: Contexto = Depends(perm(IMP, "consultar")), db: Session = Depends(get_db)):
+    """Linhas da carga, paginadas e filtráveis por estado e chave externa (claude-1 — produção)."""
+    from app.modules.importacao.models import ImportacaoLinha
+    job = _job(db, id, ctx)
+    stmt = select(ImportacaoLinha).where(ImportacaoLinha.job_id == job.id)
+    if estado:
+        stmt = stmt.where(ImportacaoLinha.estado == estado.upper())
+    if q:
+        stmt = stmt.where(ImportacaoLinha.chave_externa.ilike(f"%{q}%"))
+    return [{"numero": linha.numero, "estado": linha.estado, "erros": linha.erros, "chave_externa": linha.chave_externa,
+             "registro_id": linha.registro_id, "registro_tipo": linha.registro_tipo, "valor": linha.valor,
+             "observacao": linha.observacao, "dados": json.loads(linha.dados)}
+            for linha in pag.aplicar(db, stmt.order_by(ImportacaoLinha.numero))]
 
 
 @router.post("/jobs", status_code=201)

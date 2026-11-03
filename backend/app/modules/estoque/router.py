@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.common import Money, OrmModel
 from app.database import get_db
+from app.paginacao import Pagina, pagina
 from app.modules.cadastros.models import Produto
 from app.modules.core.models import Filial
 from app.modules.seguranca.service import Contexto, get_filial, perm_rotas
@@ -94,8 +95,8 @@ def excluir_local(id: int, filial: Filial = Depends(get_filial), db: Session = D
 
 @router.get("/saldos", response_model=list[SaldoOut])
 def saldos(q: str | None = None, local_id: int | None = None, somente_com_saldo: bool = True,
-           abaixo_minimo: bool = False, ctx: Contexto = Depends(perm_rotas({"/estoque": "EST_CONSULTAS"})),
-           db: Session = Depends(get_db)):
+           abaixo_minimo: bool = False, pag: Pagina = Depends(pagina),
+           ctx: Contexto = Depends(perm_rotas({"/estoque": "EST_CONSULTAS"})), db: Session = Depends(get_db)):
     stmt = (select(SaldoEstoque).join(LocalEstoque).join(Produto)
             .where(LocalEstoque.filial_id.in_(ctx.filiais_ids)).order_by(Produto.descricao))
     if q:
@@ -104,15 +105,15 @@ def saldos(q: str | None = None, local_id: int | None = None, somente_com_saldo:
         stmt = stmt.where(SaldoEstoque.local_id == local_id)
     if somente_com_saldo:
         stmt = stmt.where(SaldoEstoque.quantidade != 0)
+    if abaixo_minimo:  # no SQL, para a paginação contar certo
+        stmt = stmt.where(SaldoEstoque.quantidade < Produto.estoque_minimo)
     from app.modules.estoque import nucleo
     linhas = []
-    for s in db.scalars(stmt).unique():
+    for s in pag.aplicar(db, stmt):
         reservado = nucleo.quantidade_reservada(db, s.produto_id, s.local_id)
         bloqueado = nucleo.quantidade_bloqueada(db, s.produto_id, s.local_id)
         disponivel = s.quantidade - min(s.quantidade, reservado + bloqueado) if s.quantidade > 0 else s.quantidade
         abaixo = s.quantidade < s.produto.estoque_minimo
-        if abaixo_minimo and not abaixo:
-            continue
         linhas.append(SaldoOut(produto_id=s.produto_id, produto_codigo=s.produto.codigo,
                                produto_descricao=s.produto.descricao, unidade=s.produto.unidade,
                                local_id=s.local_id, local_descricao=s.local.descricao, quantidade=s.quantidade,
@@ -124,10 +125,10 @@ def saldos(q: str | None = None, local_id: int | None = None, somente_com_saldo:
 
 @router.get("/kardex", response_model=list[KardexOut])
 def kardex(produto_id: int, local_id: int, de: date | None = None, ate: date | None = None,
-           limit: int = Query(2000, le=20000), db: Session = Depends(get_db)):
+           pag: Pagina = Depends(pagina), db: Session = Depends(get_db)):
     stmt = select(Kardex).where(Kardex.produto_id == produto_id, Kardex.local_id == local_id)
     if de:
         stmt = stmt.where(Kardex.data >= de)
     if ate:
         stmt = stmt.where(Kardex.data <= ate)
-    return db.scalars(stmt.order_by(Kardex.id).limit(limit)).all()
+    return pag.aplicar(db, stmt.order_by(Kardex.id))

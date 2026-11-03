@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.common import RegraNegocio
 from app.database import get_db
+from app.paginacao import Pagina, pagina
 from app.modules.core.models import Coligada, Filial, Usuario
 from app.modules.seguranca import service as seg
 from app.modules.seguranca.models import (
@@ -465,9 +466,9 @@ def derrubar_sessao(id: int, _: seg.Contexto = Depends(seg.perm("SEG_SESSOES")),
 
 @router.get("/seguranca/auditoria")
 def auditoria(de: datetime | None = None, ate: datetime | None = None, usuario: str | None = None,
-              metodo: str | None = None, limit: int = Query(500, le=5000),
+              metodo: str | None = None, pag: Pagina = Depends(pagina),
               _: seg.Contexto = Depends(seg.perm("SEG_AUDITORIA")), db: Session = Depends(get_db)):
-    stmt = select(Auditoria).order_by(Auditoria.id.desc()).limit(limit)
+    stmt = select(Auditoria).order_by(Auditoria.id.desc())
     if de:
         stmt = stmt.where(Auditoria.data_hora >= de)
     if ate:
@@ -477,13 +478,13 @@ def auditoria(de: datetime | None = None, ate: datetime | None = None, usuario: 
     if metodo:
         stmt = stmt.where(Auditoria.metodo == metodo)
     return [{"data_hora": a.data_hora, "usuario": a.usuario_email, "ip": a.ip, "metodo": a.metodo, "rota": a.rota,
-             "status": a.status, "duracao_ms": a.duracao_ms, "detalhe": a.detalhe} for a in db.scalars(stmt)]
+             "status": a.status, "duracao_ms": a.duracao_ms, "detalhe": a.detalhe} for a in pag.aplicar(db, stmt)]
 
 
 @router.get("/seguranca/alteracoes")
-def alteracoes(tabela: str | None = None, registro_id: str | None = None, limit: int = Query(500, le=5000),
+def alteracoes(tabela: str | None = None, registro_id: str | None = None, pag: Pagina = Depends(pagina),
                _: seg.Contexto = Depends(seg.perm("SEG_AUDITORIA")), db: Session = Depends(get_db)):
-    stmt = select(AuditoriaAlteracao).order_by(AuditoriaAlteracao.id.desc()).limit(limit)
+    stmt = select(AuditoriaAlteracao).order_by(AuditoriaAlteracao.id.desc())
     if tabela:
         stmt = stmt.where(AuditoriaAlteracao.tabela == tabela)
     if registro_id:
@@ -491,5 +492,5 @@ def alteracoes(tabela: str | None = None, registro_id: str | None = None, limit:
     usuarios = {u.id: u.email for u in db.scalars(select(Usuario))}
     return [{"data_hora": a.data_hora, "usuario": usuarios.get(a.usuario_id), "tabela": a.tabela,
              "registro_id": a.registro_id, "operacao": a.operacao, "campo": a.campo,
-             "antes": a.valor_anterior, "depois": a.valor_novo} for a in db.scalars(stmt)]
+             "antes": a.valor_anterior, "depois": a.valor_novo} for a in pag.aplicar(db, stmt)]
 

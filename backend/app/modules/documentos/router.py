@@ -6,6 +6,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.paginacao import Pagina, pagina
 from app.modules.core.models import Usuario
 from app.database import SessionLocal
 from app.modules.documentos import pesquisa, service
@@ -59,7 +60,7 @@ def _detalhe(db, d, ctx):
 
 
 @router.get("")
-def listar(q: str = "", estado: str | None = None, limit: int = Query(200, ge=1, le=500),
+def listar(q: str = "", estado: str | None = None, pag: Pagina = Depends(pagina),
            ctx: Contexto = Depends(perm(DOC, "consultar")), db: Session = Depends(get_db)):
     stmt = service.consulta(ctx)
     if q:
@@ -68,7 +69,7 @@ def listar(q: str = "", estado: str | None = None, limit: int = Query(200, ge=1,
                               Documento.tipo.icontains(q, autoescape=True)))
     if estado:
         stmt = stmt.where(Documento.estado == estado)
-    return [_out(d) for d in db.scalars(stmt.order_by(Documento.id.desc()).limit(limit))]
+    return [_out(d) for d in pag.aplicar(db, stmt.order_by(Documento.id.desc()))]
 
 
 @router.get("/usuarios-elegiveis")

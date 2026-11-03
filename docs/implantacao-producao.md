@@ -194,3 +194,30 @@ em `data_hora` passaram a ter (compras, contratos, WMS, RH, manutenção, patrim
 O `tools/sincronizar_esquema.py --aplicar` agora também cria os índices do modelo que faltam no banco
 (`CREATE INDEX IF NOT EXISTS`). Em tabelas grandes a criação de índice bloqueia escrita por alguns segundos: rode
 fora do horário de uso.
+
+## 6. Paginação das listas
+
+As listas grandes paginam no servidor e continuam devolvendo uma **lista JSON simples** (quem chama sem parâmetro
+recebe a primeira página):
+
+| Parâmetro | Padrão | Uso |
+|---|---|---|
+| `limite` | 200 | registros por página (máximo 1000; acima disso, 422) |
+| `offset` ou `pagina` | 0 / 1 | registros a pular, ou a página (1, 2, ...) |
+| `limit` | — | nome antigo, ainda aceito e cortado em 1000 |
+| `q` | — | busca no servidor, onde a rota já aceitava |
+
+Cabeçalhos da resposta: `X-Total-Count` (total do filtro), `X-Limite` e `X-Offset` (expostos também no CORS).
+
+Rotas: todos os cadastros do CRUD genérico (parceiros, produtos, regiões, condições...), `/movimentos`,
+`/financeiro/titulos`, `/financeiro/baixas` (nova), `/financeiro/movimentos`, `/contabil/lancamentos`,
+`/estoque/saldos`, `/estoque/kardex`, `/seguranca/auditoria`, `/seguranca/alteracoes`, `/servicos/chamados`,
+`/crm/leads`, `/crm/oportunidades`, `/documentos`, `/importacao/jobs`, `/importacao/jobs/{id}/linhas` (nova; o
+detalhe do job traz no máximo 1.000 linhas e `linhas_total`), `/bancario/extratos` e `/workflow/notificacoes` (que
+continua devolvendo `{nao_lidas, itens}`, com `limite` e `X-Total-Count`). O extrato por período
+(`/financeiro/extrato`) e o painel de conciliação não paginam: o saldo acumulado linha a linha exige o período inteiro.
+
+Interface: `apiLista()` em `api.ts` lê o `X-Total-Count`; o componente `Paginador` (anterior/próxima, total) aparece
+na tela genérica de cadastro (`Cadastro`, 50 por página, busca enviada como `q`) e na `TelaCrud` (administração e
+segurança). As listas de opções dos formulários pedem `limite=1000`. Telas que montam a própria tabela recebem a
+primeira página (200) sem quebrar.

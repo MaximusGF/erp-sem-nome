@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api } from '../api'
+import { api, apiLista } from '../api'
 import Modal from './Modal'
+import Paginador, { TAMANHO_PAGINA } from './Paginador'
 
 export type Opcao = { value: string; label: string }
 
@@ -39,7 +40,9 @@ export function useOpcoes(campos: Campo[]) {
   const [opcoes, setOpcoes] = useState<Record<string, Opcao[]>>({})
   useEffect(() => {
     campos.filter(c => c.fonte).forEach(c => {
-      api<any[]>(c.fonte!.endpoint).then(lista => setOpcoes(o => ({
+      // listas do servidor têm teto (200 por padrão): as opções pedem o máximo (1000)
+      const sep = c.fonte!.endpoint.includes('?') ? '&' : '?'
+      api<any[]>(`${c.fonte!.endpoint}${sep}limite=1000`).then(lista => setOpcoes(o => ({
         ...o,
         [c.key]: lista.map(x => ({ value: c.fonte!.valor ? c.fonte!.valor(x) : String(x.id), label: c.fonte!.rotulo(x) })),
       }))).catch(() => undefined)
@@ -52,18 +55,21 @@ export function useOpcoes(campos: Campo[]) {
 /** Tela genérica de cadastro: lista com busca + formulário em modal. */
 export default function Cadastro({ titulo, endpoint, colunas, campos, padrao, semBusca, acoes, somenteLeitura }: Props) {
   const [linhas, setLinhas] = useState<any[]>([])
+  const [total, setTotal] = useState(0)
+  const [offset, setOffset] = useState(0)
   const [busca, setBusca] = useState('')
   const [editando, setEditando] = useState<Record<string, any> | null>(null)
   const [erro, setErro] = useState('')
   const opcoes = useOpcoes(campos)
 
+  // paginação no servidor (X-Total-Count); a busca vai como q
   const carregar = useCallback(() => {
-    const sep = endpoint.includes('?') ? '&' : '?'
-    const qs = busca ? `${sep}q=${encodeURIComponent(busca)}` : ''
-    api(`${endpoint}${qs}`).then(setLinhas).catch(e => setErro(e.message))
-  }, [endpoint, busca])
+    apiLista(endpoint, { limite: TAMANHO_PAGINA, offset, q: busca || undefined })
+      .then(p => { setLinhas(p.itens); setTotal(p.total) }).catch(e => setErro(e.message))
+  }, [endpoint, busca, offset])
 
   useEffect(() => { carregar() }, [carregar])
+  useEffect(() => { setOffset(0) }, [endpoint, busca])
 
   const base = endpoint.split('?')[0]
 
@@ -133,6 +139,7 @@ export default function Cadastro({ titulo, endpoint, colunas, campos, padrao, se
         </table>
         {linhas.length === 0 && <div className="vazio">Nenhum registro encontrado.</div>}
       </div>
+      <Paginador total={total} limite={TAMANHO_PAGINA} offset={offset} onMudar={setOffset} />
 
       {editando && (
         <Modal titulo={editando.id ? `Editar — ${titulo}` : `Novo — ${titulo}`} onFechar={() => setEditando(null)}>

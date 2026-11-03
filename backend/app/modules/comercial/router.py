@@ -9,6 +9,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.paginacao import Pagina, pagina
 from app.modules.cadastros.models import Parceiro, Produto, Vendedor
 from app.modules.comercial import analise, operacao, service
 from app.modules.comercial import schemas as s
@@ -182,7 +183,8 @@ def _lead_out(db: Session, lead: Lead, completo: bool = False) -> dict:
 
 @router.get("/leads")
 def listar_leads(estado: str | None = None, vendedor_id: int | None = None, q: str | None = None,
-                 ctx: Contexto = Depends(perm(LEA, "consultar")), db: Session = Depends(get_db)):
+                 pag: Pagina = Depends(pagina), ctx: Contexto = Depends(perm(LEA, "consultar")),
+                 db: Session = Depends(get_db)):
     stmt = select(Lead).where(Lead.coligada_id == ctx.coligada.id)
     if estado:
         stmt = stmt.where(Lead.estado == estado)
@@ -190,7 +192,7 @@ def listar_leads(estado: str | None = None, vendedor_id: int | None = None, q: s
         stmt = stmt.where(Lead.vendedor_id == vendedor_id)
     if q:
         stmt = stmt.where(or_(Lead.nome.ilike(f"%{q}%"), Lead.empresa.ilike(f"%{q}%"), Lead.email.ilike(f"%{q}%")))
-    return [_lead_out(db, x) for x in db.scalars(stmt.order_by(Lead.id.desc()).limit(500))]
+    return [_lead_out(db, x) for x in pag.aplicar(db, stmt.order_by(Lead.id.desc()))]
 
 
 @router.get("/leads/{id}")
@@ -285,7 +287,8 @@ def _oportunidade_out(db: Session, o: Oportunidade, completo: bool = False) -> d
 
 @router.get("/oportunidades")
 def listar_oportunidades(estado: str | None = None, vendedor_id: int | None = None, q: str | None = None,
-                         ctx: Contexto = Depends(perm(OPO, "consultar")), db: Session = Depends(get_db)):
+                         pag: Pagina = Depends(pagina), ctx: Contexto = Depends(perm(OPO, "consultar")),
+                         db: Session = Depends(get_db)):
     stmt = select(Oportunidade).where(Oportunidade.coligada_id == ctx.coligada.id,
                                       Oportunidade.filial_id.in_(ctx.filiais_ids))
     if estado:
@@ -294,7 +297,7 @@ def listar_oportunidades(estado: str | None = None, vendedor_id: int | None = No
         stmt = stmt.where(Oportunidade.vendedor_id == vendedor_id)
     if q:
         stmt = stmt.where(Oportunidade.titulo.ilike(f"%{q}%"))
-    return [_oportunidade_out(db, o) for o in db.scalars(stmt.order_by(Oportunidade.id.desc()).limit(500))]
+    return [_oportunidade_out(db, o) for o in pag.aplicar(db, stmt.order_by(Oportunidade.id.desc()))]
 
 
 @router.get("/oportunidades/kanban")

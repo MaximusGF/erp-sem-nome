@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.common import Money, OrmModel, RegraNegocio
 from app.database import get_db
+from app.paginacao import Pagina, pagina
 from app.modules.bancario import comprovante, conciliacao, service
 from app.modules.bancario.models import (
     ConvenioBancario, ExtratoImportado, Favorecido, LinhaExtrato, LotePagamento, OrdemBancaria, RemessaBancaria,
@@ -562,13 +563,14 @@ async def importar_extrato(conta_id: int = Form(...), arquivo: UploadFile = File
 
 
 @router.get("/extratos", response_model=list[ExtratoOut])
-def listar_extratos(conta_id: int | None = None, ctx: Contexto = Depends(perm(EXT)), db: Session = Depends(get_db)):
+def listar_extratos(conta_id: int | None = None, pag: Pagina = Depends(pagina), ctx: Contexto = Depends(perm(EXT)),
+                    db: Session = Depends(get_db)):
     from app.modules.financeiro.models import ContaBancaria
     contas = [c.id for c in db.scalars(select(ContaBancaria).where(ContaBancaria.coligada_id == ctx.coligada.id))]
     st = select(ExtratoImportado).where(ExtratoImportado.conta_bancaria_id.in_(contas or [0]))
     if conta_id:
         st = st.where(ExtratoImportado.conta_bancaria_id == conta_id)
-    return db.scalars(st.order_by(ExtratoImportado.id.desc())).all()
+    return pag.aplicar(db, st.order_by(ExtratoImportado.id.desc()))
 
 
 @router.get("/conciliacao")

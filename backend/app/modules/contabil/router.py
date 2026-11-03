@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.common import RegraNegocio
 from app.crud import crud_router
 from app.database import get_db
+from app.paginacao import Pagina, pagina
 from app.modules.contabil import ecd, gestao, service
 from app.modules.contabil.models import (
     CentroCusto, CompetenciaLancada, EliminacaoConsolidacao, EventoContabil, HistoricoPadrao, Lancamento,
@@ -133,7 +134,7 @@ def salvar_parametro(dados: ParametroIn, ctx: Contexto = Depends(PAR), db: Sessi
 
 @router.get("/lancamentos", response_model=list[LancamentoOut])
 def listar_lancamentos(de: date | None = None, ate: date | None = None, origem: str | None = None,
-                       limit: int = Query(500, le=5000), ctx: Contexto = Depends(LANC),
+                       pag: Pagina = Depends(pagina), ctx: Contexto = Depends(LANC),
                        db: Session = Depends(get_db)):
     stmt = select(Lancamento).where(Lancamento.coligada_id == ctx.coligada.id)
     if ctx.filial:
@@ -144,7 +145,7 @@ def listar_lancamentos(de: date | None = None, ate: date | None = None, origem: 
         stmt = stmt.where(Lancamento.data <= ate)
     if origem:
         stmt = stmt.where(Lancamento.origem == origem)
-    return db.scalars(stmt.order_by(Lancamento.data.desc(), Lancamento.numero.desc()).limit(limit)).all()
+    return pag.aplicar(db, stmt.order_by(Lancamento.data.desc(), Lancamento.numero.desc()))
 
 
 @router.post("/lancamentos", response_model=LancamentoOut, status_code=201)

@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.common import RegraNegocio
 from app.database import get_db
+from app.paginacao import Pagina, pagina
 from app.modules.servicos import service
 from app.modules.servicos.models import (
     AtividadeOS, Chamado, Escalonamento, EventoChamado, ExecucaoOS, FaturamentoServico, Garantia, MaterialOS,
@@ -671,7 +672,8 @@ def escalonar(id: int, dados: EscalonarIn, ctx: Contexto = Depends(perm(SLA, "al
 
 @router.get("/chamados")
 def listar_chamados(estado: str | None = None, prioridade: str | None = None, cliente_id: int | None = None,
-                    q: str | None = None, ctx: Contexto = Depends(perm(CHA, "consultar")), db: Session = Depends(get_db)):
+                    q: str | None = None, pag: Pagina = Depends(pagina), ctx: Contexto = Depends(perm(CHA, "consultar")),
+                    db: Session = Depends(get_db)):
     st = select(Chamado).where(Chamado.coligada_id == ctx.coligada.id, Chamado.filial_id.in_(ctx.filiais_ids))
     clausula = escopo.condicao(db, ctx, "CHAMADOS", {"responsavel_id": Chamado.responsavel_id})
     if clausula is not None:  # escopo por registro: o técnico só vê os chamados dele
@@ -684,7 +686,7 @@ def listar_chamados(estado: str | None = None, prioridade: str | None = None, cl
         st = st.where(Chamado.cliente_id == cliente_id)
     if q:
         st = st.where(or_(Chamado.assunto.ilike(f"%{q}%"), Chamado.numero_serie.ilike(f"%{q}%")))
-    return [_chamado_out(db, c) for c in db.scalars(st.order_by(Chamado.id.desc()).limit(500))]
+    return [_chamado_out(db, c) for c in pag.aplicar(db, st.order_by(Chamado.id.desc()))]
 
 
 @router.get("/chamados/kanban")

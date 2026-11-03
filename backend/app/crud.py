@@ -5,12 +5,13 @@ precisa resolver `schema_in` no momento em que as funções são definidas.
 """
 from typing import Callable
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.common import RegraNegocio
 from app.database import get_db
+from app.paginacao import Pagina, pagina
 from app.modules.seguranca.service import Contexto, perm
 
 
@@ -51,7 +52,7 @@ def crud_router(*, model, schema_in, schema_out, prefix: str, tag: str, recurso:
             validar(db, ctx, obj)
 
     @router.get("", response_model=list[schema_out])
-    def listar(request: Request, q: str | None = None, limit: int = Query(1000, le=5000), offset: int = 0,
+    def listar(request: Request, q: str | None = None, pag: Pagina = Depends(pagina),
                ctx: Contexto = Depends(acesso), db: Session = Depends(get_db)):
         stmt = select(model)
         if coligada_exclusiva:
@@ -68,8 +69,8 @@ def crud_router(*, model, schema_in, schema_out, prefix: str, tag: str, recurso:
             valor = request.query_params.get(campo)
             if valor is not None:
                 stmt = stmt.where(getattr(model, campo) == (valor.lower() == "true"))
-        stmt = stmt.order_by(ordem if ordem is not None else model.id).limit(limit).offset(offset)
-        return db.scalars(stmt).all()
+        # paginação no servidor: teto de 1000 por página e total em X-Total-Count (claude-1 — produção)
+        return pag.aplicar(db, stmt.order_by(ordem if ordem is not None else model.id))
 
     @router.get("/{id}", response_model=schema_out)
     def obter(id: int, ctx: Contexto = Depends(acesso), db: Session = Depends(get_db)):

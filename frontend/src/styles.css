@@ -205,3 +205,6 @@ tr.alerta td { background: #fff4f2; }
 .bi-modulo h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 18px 0 8px; }
 .kpi .variacao { font-size: 12px; margin-top: 2px; color: var(--muted); }
 .kpi.clicavel { cursor: pointer; }
+
+/* claude-1 — produção: paginação das listas do servidor */
+.paginador { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 8px 4px; font-size: 13px; }
