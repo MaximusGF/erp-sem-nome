@@ -6,6 +6,7 @@ import { api, baixar, brl, dataBR, hoje, inicioMes, num } from '../api'
 import Modal from '../components/Modal'
 import TituloFicha from '../components/TituloFicha'
 import { confirmar as confirmarDialogo, pedirTexto } from '../components/Dialogo'
+import { rotuloCodigo } from '../rotulos'
 
 const B = '/bi'
 async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: () => void) {
@@ -26,7 +27,7 @@ const SIT: Record<string, [string, string]> = {
   OK: ['FATURADO', '✓ OK'], ATENCAO: ['APROVADO', '! Atenção'], CRITICO: ['CANCELADO', '✕ Crítico'],
   SEM_META: ['', 'Sem meta'], SEM_VALOR: ['', 'Sem valor'], SEM_PERMISSAO: ['', 'Sem permissão'],
 }
-const Situacao = ({ s }: { s: string }) => <span className={`status ${SIT[s]?.[0] ?? (['ENCERRADO', 'SUCESSO', 'TRATADA', 'SEM_ACHADO', 'RECONHECIDO', 'RESOLVIDO'].includes(s) ? 'FATURADO' : ['ERRO', 'DISPARADO', 'CRITICA', 'ALTA'].includes(s) ? 'CANCELADO' : 'ABERTO')}`}>{SIT[s]?.[1] ?? s}</span>
+const Situacao = ({ s }: { s: string }) => <span className={`status ${SIT[s]?.[0] ?? (['ENCERRADO', 'SUCESSO', 'TRATADA', 'SEM_ACHADO', 'RECONHECIDO', 'RESOLVIDO'].includes(s) ? 'FATURADO' : ['ERRO', 'DISPARADO', 'CRITICA', 'ALTA'].includes(s) ? 'CANCELADO' : 'ABERTO')}`}>{SIT[s]?.[1] ?? rotuloCodigo(s)}</span>
 function Kpi({ rotulo, valor, sub, alerta, onClick }: { rotulo: string; valor: React.ReactNode; sub?: React.ReactNode; alerta?: boolean; onClick?: () => void }) {
   return <div className={`card kpi${alerta ? ' alerta' : ''}${onClick ? ' clicavel' : ''}`} onClick={onClick} title={onClick ? 'Ver os documentos de origem' : undefined}>
     <div className="rotulo">{rotulo}</div><div className="valor">{valor}</div>{sub && <div className="variacao">{sub}</div>}</div>

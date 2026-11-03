@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, baixar, brl, dataBR, hoje } from '../api'
 import Modal from '../components/Modal'
+import { rotuloCodigo } from '../rotulos'
 
 type Convenio = {
   id: number; codigo: string; descricao: string; codigo_banco: string; nome_banco: string
@@ -41,7 +42,7 @@ const CLASSE: Record<string, string> = {
   CANCELADA: 'CANCELADO', RESULTADO_DESCONHECIDO: 'APROVADO', APROVADO: 'FATURADO', PENDENTE: 'EM_APROVACAO',
   BLOQUEADO: 'CANCELADO',
 }
-const Marca = ({ e }: { e: string }) => <span className={`status ${CLASSE[e] ?? ''}`}>{e}</span>
+const Marca = ({ e }: { e: string }) => <span className={`status ${CLASSE[e] ?? ''}`}>{rotuloCodigo(e)}</span>
 
 // ---- Convênios e favorecidos --------------------------------------------------------
 

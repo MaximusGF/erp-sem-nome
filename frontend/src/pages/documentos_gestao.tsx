@@ -4,13 +4,14 @@ import { api, baixar, brl, dataBR, hoje } from '../api'
 import { useAuth } from '../auth'
 import Modal from '../components/Modal'
 import { confirmar } from '../components/Dialogo'
+import { rotuloCodigo } from '../rotulos'
 
 // Gestão documental: modelos (ERP-0399), geração (0400), assinaturas (0401), versões (0402),
 // temporalidade e descarte (0403), pesquisa e auditoria (0404) e repositório fiscal (0405).
 
 const Situacao = ({ s }: { s: string }) =>
   <span className={`status ${['APROVADO', 'GERADO', 'CONCLUIDO', 'EXECUTADO', 'ASSINADO', 'PERMITIDO', 'AUTORIZADA', 'AUTORIZADO', 'EM_GUARDA'].includes(s) ? 'FATURADO'
-    : ['ERRO', 'RECUSADO', 'CANCELADO', 'REPROVADO', 'NEGADO', 'INATIVO', 'DESCARTADO', 'LEGAL_HOLD', 'CANCELADA'].includes(s) ? 'CANCELADO' : 'ABERTO'}`}>{s}</span>
+    : ['ERRO', 'RECUSADO', 'CANCELADO', 'REPROVADO', 'NEGADO', 'INATIVO', 'DESCARTADO', 'LEGAL_HOLD', 'CANCELADA'].includes(s) ? 'CANCELADO' : 'ABERTO'}`}>{rotuloCodigo(s)}</span>
 const quando = (v?: string | null) => v ? `${dataBR(v)} ${v.slice(11, 16)}` : '—'
 const Hash = ({ h }: { h?: string | null }) => <small style={{ overflowWrap: 'anywhere' }}>{h ?? '—'}</small>
 

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api'
 import Modal from '../components/Modal'
 import { pedirTexto } from '../components/Dialogo'
+import { rotuloCodigo } from '../rotulos'
 
 async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: () => void) {
   try { setErro(''); await f(); depois?.() } catch (e: any) { setErro(e.message) }
@@ -73,7 +74,7 @@ function Span({ s, inicio, total, nivel }: { s: any; inicio: number; total: numb
     <tr><td style={{ paddingLeft: 8 + nivel * 16 }}>{s.nome}<div className="muted">{s.tipo}{s.referencia ? ` · ${s.referencia}` : ''}</div></td>
       <td style={{ width: '40%' }}><div style={{ position: 'relative', height: 10, background: 'var(--border)' }}>
         <div style={{ position: 'absolute', left: `${esq}%`, width: `${Math.min(larg, 100 - esq)}%`, height: 10, background: s.status === 'ERRO' ? '#dc2626' : '#2563eb' }} /></div></td>
-      <td className="num">{s.duracao_ms ?? 0} ms</td><td><span className={`status ${s.status === 'ERRO' ? 'CANCELADO' : 'FATURADO'}`}>{s.status}</span></td></tr>
+      <td className="num">{s.duracao_ms ?? 0} ms</td><td><span className={`status ${s.status === 'ERRO' ? 'CANCELADO' : 'FATURADO'}`}>{rotuloCodigo(s.status)}</span></td></tr>
     {s.filhos.map((f: any) => <Span key={f.span_id} s={f} inicio={inicio} total={total} nivel={nivel + 1} />)}
   </>
 }
@@ -95,7 +96,7 @@ export function Traces() {
       <label className="check"><input type="checkbox" checked={erros} onChange={e => setErros(e.target.checked)} /> Só com erro</label>
       <div className="tabela"><table><thead><tr><th>Quando</th><th>Requisição</th><th className="num">Duração</th><th>HTTP</th><th>Trace</th></tr></thead>
         <tbody>{(lista.dado ?? []).map(t => <tr key={t.trace_id + t.inicio} className="clicavel" onClick={() => abrir(t.trace_id)}><td>{quando(t.inicio)}</td><td>{t.nome}</td>
-          <td className="num">{t.duracao_ms} ms</td><td><span className={`status ${t.status === 'ERRO' ? 'CANCELADO' : 'FATURADO'}`}>{t.atributos.http_status}</span></td>
+          <td className="num">{t.duracao_ms} ms</td><td><span className={`status ${t.status === 'ERRO' ? 'CANCELADO' : 'FATURADO'}`}>{rotuloCodigo(t.atributos.http_status)}</span></td>
           <td className="muted">{t.trace_id}</td></tr>)}</tbody></table>
         {lista.dado?.length === 0 && <div className="vazio">Nenhuma chamada registrada.</div>}</div>
       {trace && <Modal titulo={`Trace ${trace.trace_id}`} onFechar={() => setTrace(null)} largo>

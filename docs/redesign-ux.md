@@ -9,13 +9,30 @@
 > - Design System da marca e casca do app com navegação por 15 áreas e submódulos (as 426 telas preservadas);
 > - busca rápida, favoritos e recentes, Início e visões gerais de área em bento;
 > - páginas sob demanda (JavaScript inicial de 2.853 KB para 250 KB) e cache de cadastros;
-> - Modal e Cadastro acessíveis, e os 252 `confirm`/`prompt`/`alert` trocados por diálogos acessíveis.
+> - Modal e Cadastro acessíveis, e os 252 `confirm`/`prompt`/`alert` trocados por diálogos acessíveis;
+> - piloto: Formalização de vendas com etapas, próxima ação e bloqueios explicados;
+> - pedidos e notas (compra, venda e estoque — `MovimentoForm`/`Movimentos`): resumo, etapas conforme o tipo
+>   (pedido × documento com efeitos), próxima ação com os botões do passo, campos agrupados, frete recolhido,
+>   impostos por item sob demanda, barra de salvar fixa e aviso de alteração não salva; na lista, o pedido fica
+>   à mostra e os demais tipos vão para "Outro documento";
+> - contas a pagar e a receber (`Titulos`): atalhos de vencimento, status legível, linha abre a ficha, barra de
+>   seleção para agrupar, e agrupar/estornar em formulário com campo de data (antes eram caixas de texto
+>   "AAAA-MM-DD");
+> - selos de status legíveis em 39 telas (`rotuloCodigo`: `EM_COTACAO` → "Em cotação"); filtros e classes
+>   continuam no código;
+> - trilha "onde estou" também nas telas de detalhe fora do menu (`useTelaPai`);
+> - requisições de compra: etapas (rascunho → aprovação → cotação → ordem → concluída), próxima ação com os botões
+>   do passo e formulário em blocos;
+> - 45 formulários em janela de estoque/WMS, manutenção, produção, projetos e qualidade deixaram de picar os campos
+>   em abas (havia campo obrigatório escondido em aba, ex.: "Documento de origem *" na entrada de materiais): agora
+>   são seções empilhadas com título; as telas de consulta continuam com abas;
+> - `Cadastro` aceita `grupo` por campo; Clientes e fornecedores e Produtos em blocos (mesmos 41 campos).
 >
 > Detalhes em `docs/design-system.md`.
 >
 > **Próximas fases:**
-> 1. reorganização tela a tela dos formulários longos, começando pelo piloto (Formalização de vendas), com
->    comparação de campos antes × depois;
+> 1. seguir a reorganização tela a tela dos formulários longos (compras, estoque, serviços), com o inventário de
+>    campos, botões e chamadas antes × depois;
 > 2. regressão visual e funcional por módulo.
 
 Plano para executar o briefing "REDESIGN UX/UI — ERP GRUPO IJP" (auditoria → Design System → componentes →

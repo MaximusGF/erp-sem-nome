@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, brl, dataBR, getToken, hoje, MESES } from '../api'
 import Modal from '../components/Modal'
 import { pedirTexto } from '../components/Dialogo'
+import { rotuloCodigo } from '../rotulos'
 
 async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: () => void) {
   try { setErro(''); await f(); depois?.() } catch (e: any) { setErro(e.message) }
@@ -12,7 +13,7 @@ function useLista<T = any>(caminho: string) {
   return itens
 }
 const Situacao = ({ s }: { s: string }) =>
-  <span className={`status ${['ATIVO', 'ATIVA', 'VIGENTE', 'APROVADA'].includes(s) ? 'FATURADO' : ['INATIVO', 'INATIVA', 'REVOGADA', 'REPROVADA', 'SUBSTITUIDA'].includes(s) ? 'CANCELADO' : 'ABERTO'}`}>{s}</span>
+  <span className={`status ${['ATIVO', 'ATIVA', 'VIGENTE', 'APROVADA'].includes(s) ? 'FATURADO' : ['INATIVO', 'INATIVA', 'REVOGADA', 'REPROVADA', 'SUBSTITUIDA'].includes(s) ? 'CANCELADO' : 'ABERTO'}`}>{rotuloCodigo(s)}</span>
 const nomeColigada = (cols: any[], id: number) => cols.find(c => c.id === id)?.razao_social ?? id
 
 // ---- Grupo econômico (ERP-0001) ------------------------------------------------------------

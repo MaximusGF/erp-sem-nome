@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, brl, dataBR, hoje, num } from '../api'
 import Modal from '../components/Modal'
+import { type Etapa, LinhaEtapas } from '../components/Fluxo'
+import { rotuloCodigo } from '../rotulos'
 
 type Marca = {
   id: number; codigo: string; nome: string; fluxo: string; coligada_id: number
@@ -53,7 +55,7 @@ const CLASSE: Record<string, string> = {
   EM_MONTAGEM: 'PARCIAL', CONCLUIDA: 'FATURADO', DEVOLVIDA: 'APROVADO', REPROVADA: 'CANCELADO',
   CANCELADA: 'CANCELADO', DISTRATADA: 'CANCELADO', CRITICA: 'CANCELADO', ALTA: 'APROVADO',
 }
-const Marca_ = ({ e }: { e: string }) => <span className={`status ${CLASSE[e] ?? ''}`}>{e}</span>
+const Marca_ = ({ e }: { e: string }) => <span className={`status ${CLASSE[e] ?? ''}`}>{rotuloCodigo(e)}</span>
 
 // ---- painel + pendências entre setores ---------------------------------------------
 
@@ -393,7 +395,7 @@ const ROTULO_ESTADO: Record<string, string> = {
 const rotuloEstado = (e: string) => ROTULO_ESTADO[e] ?? e.charAt(0) + e.slice(1).toLowerCase().replace(/_/g, ' ')
 const Estado = ({ e }: { e: string }) => <span className={`status ${CLASSE[e] ?? ''}`}>{rotuloEstado(e)}</span>
 
-const ETAPAS: { nome: string; estados: string[] }[] = [
+const ETAPAS: Etapa[] = [
   { nome: 'Preparação', estados: ['RASCUNHO', 'DEVOLVIDA'] },
   { nome: 'Conferência', estados: ['EM_CONFERENCIA', 'AGUARDANDO_DOCUMENTACAO'] },
   { nome: 'Aprovações', estados: ['APROVACAO_COMERCIAL', 'APROVACAO_FINANCEIRA'] },
@@ -424,23 +426,10 @@ const PROXIMO_PASSO: Record<string, string> = {
   REPROVADA: 'Formalização reprovada — sem próxima ação.',
 }
 
-function LinhaEtapas({ estado }: { estado: string }) {
-  const atual = ETAPAS.findIndex(e => e.estados.includes(estado))
-  const encerrada = ENCERRADOS.includes(estado)
-  return (
-    <ol className="etapas" aria-label="Etapas da formalização">
-      {ETAPAS.map((e, i) => {
-        const situacao = encerrada ? 'futura' : i < atual ? 'feita' : i === atual ? 'atual' : 'futura'
-        return (
-          <li key={e.nome} className={`etapa ${situacao}`} aria-current={situacao === 'atual' ? 'step' : undefined}>
-            <span className="marcador" aria-hidden="true">{situacao === 'feita' ? '✓' : i + 1}</span>
-            <span className="nome">{e.nome}{situacao === 'atual' && <small>{rotuloEstado(estado)}</small>}</span>
-          </li>
-        )
-      })}
-    </ol>
-  )
-}
+const EtapasFormalizacao = ({ estado }: { estado: string }) => (
+  <LinhaEtapas etapas={ETAPAS} estado={estado} encerrado={ENCERRADOS.includes(estado)} rotulo={rotuloEstado(estado)}
+    titulo="Etapas da formalização" />
+)
 
 export function Formalizacoes() {
   const [lista, setLista] = useState<Resumo[] | null>(null)
@@ -585,7 +574,7 @@ function DetalheFormalizacao({ id, fechar, aoMudar }: { id: number; fechar: () =
         <div><span className="rotulo">Dossiê</span>{f.dossie_id}</div>
       </div>
 
-      <LinhaEtapas estado={f.estado} />
+      <EtapasFormalizacao estado={f.estado} />
 
       <div className="proxima-acao">
         <div className="bloco-titulo">Próxima ação</div>

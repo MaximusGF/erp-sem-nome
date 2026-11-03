@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, brl, dataBR, hoje } from '../api'
 import Modal from '../components/Modal'
 import { confirmar, pedirTexto } from '../components/Dialogo'
+import { rotuloCodigo } from '../rotulos'
 
 async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: () => void) {
   try { setErro(''); await f(); depois?.() } catch (e: any) { setErro(e.message) }
@@ -16,7 +17,7 @@ function useDado<T = any>(caminho: string | null) {
 const useContas = () => useDado<any[]>('/contabil/contas?analiticas=true').dado ?? []
 const ContaSel = ({ contas, valor, onChange, vazio = '' }: { contas: any[]; valor: any; onChange: (v: string) => void; vazio?: string }) =>
   <select value={valor ?? ''} onChange={e => onChange(e.target.value)}><option value="">{vazio}</option>{contas.map(c => <option key={c.id} value={c.id}>{c.codigo} - {c.descricao}</option>)}</select>
-const Est = ({ e }: { e: string }) => <span className={`status ${['CONCLUIDO', 'CONCILIADO'].includes(e) ? 'FATURADO' : ['CANCELADO', 'DIVERGENTE'].includes(e) ? 'CANCELADO' : 'ABERTO'}`}>{e}</span>
+const Est = ({ e }: { e: string }) => <span className={`status ${['CONCLUIDO', 'CONCILIADO'].includes(e) ? 'FATURADO' : ['CANCELADO', 'DIVERGENTE'].includes(e) ? 'CANCELADO' : 'ABERTO'}`}>{rotuloCodigo(e)}</span>
 
 // ---- dimensões livres -----------------------------------------------------------------------------
 

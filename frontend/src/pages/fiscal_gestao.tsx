@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, baixar, brl, hoje } from '../api'
 import Modal from '../components/Modal'
 import { pedirTexto } from '../components/Dialogo'
+import { rotuloCodigo } from '../rotulos'
 
 async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: () => void) {
   try { setErro(''); await f(); depois?.() } catch (e: any) { setErro(e.message) }
@@ -142,7 +143,7 @@ export function AuditoriaFiscal() {
       {d && <div className="tabela"><table>
         <thead><tr><th>Severidade</th><th>Regra</th><th>Achado</th><th>Referência</th></tr></thead>
         <tbody>{d.achados.map((a: any, i: number) => (
-          <tr key={i}><td><span className={`status ${SEV[a.severidade]}`}>{a.severidade}</span></td><td><code>{a.regra}</code></td>
+          <tr key={i}><td><span className={`status ${SEV[a.severidade]}`}>{rotuloCodigo(a.severidade)}</span></td><td><code>{a.regra}</code></td>
             <td style={{ whiteSpace: 'normal' }}>{a.mensagem}</td><td>{a.link ? <a href={a.link}>{a.referencia ?? 'abrir'}</a> : a.referencia}</td></tr>
         ))}</tbody>
       </table>{d.achados.length === 0 && <div className="vazio">Nenhuma inconsistência encontrada.</div>}</div>}
@@ -347,7 +348,7 @@ export function DocumentosRecebidos() {
         <tbody>{d.documentos.map((x: any) => (
           <tr key={x.id}><td>{x.nome_emitente ?? x.cnpj_emitente}</td><td><code style={{ fontSize: 11 }}>{x.chave}</code></td>
             <td>{x.data_emissao ?? '—'}</td><td className="num">{x.valor !== null ? brl(x.valor) : '—'}</td>
-            <td><span className={`status ${x.situacao_sefaz === 'AUTORIZADA' ? 'FATURADO' : 'CANCELADO'}`}>{x.situacao_sefaz}</span></td>
+            <td><span className={`status ${x.situacao_sefaz === 'AUTORIZADA' ? 'FATURADO' : 'CANCELADO'}`}>{rotuloCodigo(x.situacao_sefaz)}</span></td>
             <td>{x.origem}{x.tem_xml ? ' · XML' : ' · resumo'}</td><td>{x.manifestacao}</td>
             <td className="acoes">
               {['NENHUMA', 'CIENCIA'].includes(x.manifestacao) && Object.entries(MANIF)

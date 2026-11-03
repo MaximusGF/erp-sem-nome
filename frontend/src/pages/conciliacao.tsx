@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, brl, dataBR, hoje } from '../api'
 import { pedirTexto } from '../components/Dialogo'
+import { rotuloCodigo } from '../rotulos'
 
 /** Conciliação lado a lado: extrato do banco (OFX) × movimentos do ERP (ERP-0110, ERP-0128). */
 export default function ConciliacaoBancaria() {
@@ -92,7 +93,7 @@ export default function ConciliacaoBancaria() {
                   onClick={() => { if (l.estado === 'PENDENTE') { setLinha(l.id); setMarcados(l.sugestao_movimento_id ? [l.sugestao_movimento_id] : []) } }}>
                   <td>{dataBR(l.data)}</td><td>{l.descricao}{l.documento && <div className="muted">doc {l.documento}</div>}</td>
                   <td className="num">{brl(l.valor)}</td>
-                  <td><span className={`status ${l.estado === 'CONCILIADA' ? 'BAIXADO' : l.estado === 'IGNORADA' ? '' : 'ABERTO'}`}>{l.estado}</span></td>
+                  <td><span className={`status ${l.estado === 'CONCILIADA' ? 'BAIXADO' : l.estado === 'IGNORADA' ? '' : 'ABERTO'}`}>{rotuloCodigo(l.estado)}</span></td>
                   <td className="acoes">{l.estado === 'CONCILIADA' && <button className="pequeno" onClick={async ev => {
                     ev.stopPropagation(); const motivo = await pedirTexto('Motivo'); if (motivo) tentar(() => api(`/bancario/conciliacao/linhas/${l.id}/desconciliar`, { body: { motivo } }), 'Desconciliada.')
                   }}>Desconciliar</button>}</td>

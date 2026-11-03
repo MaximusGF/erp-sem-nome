@@ -2,13 +2,14 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, baixar, brl, dataBR, hoje } from '../api'
 import Modal from '../components/Modal'
 import { pedirTexto } from '../components/Dialogo'
+import { rotuloCodigo } from '../rotulos'
 
 const CLASSE: Record<string, string> = {
   EMITIDO: 'ABERTO', EM_REMESSA: 'EM_APROVACAO', REGISTRADO: 'APROVADO', LIQUIDADO: 'BAIXADO', BAIXADO: '',
   REJEITADO: 'CANCELADO', CANCELADO: 'CANCELADO', BAIXA_SOLIC: 'EM_APROVACAO', ATIVA: 'ABERTO', CONCLUIDA: 'BAIXADO',
   REMOVIDA: 'CANCELADO', LIQUIDADA: 'BAIXADO', CANCELADA: 'CANCELADO',
 }
-const Marca = ({ e }: { e: string }) => <span className={`status ${CLASSE[e] ?? ''}`}>{e}</span>
+const Marca = ({ e }: { e: string }) => <span className={`status ${CLASSE[e] ?? ''}`}>{rotuloCodigo(e)}</span>
 
 async function tentar(acao: () => Promise<unknown>, setErro: (m: string) => void, depois?: () => void) {
   try { setErro(''); await acao(); depois?.() } catch (e: any) { setErro(e.message) }

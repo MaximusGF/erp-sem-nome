@@ -2,12 +2,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, brl, dataBR, num } from '../api'
 import Modal from '../components/Modal'
+import { rotuloCodigo } from '../rotulos'
 
 const B = '/estoque/consignacoes'
 async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: (r: any) => void) {
   try { setErro(''); const r = await f(); depois?.(r) } catch (e: any) { setErro(e.message) }
 }
-const Situacao = ({ s }: { s?: string | null }) => s ? <span className={`status ${s === 'ENCERRADA' ? 'FATURADO' : 'ABERTO'}`}>{s}</span> : null
+const Situacao = ({ s }: { s?: string | null }) => s ? <span className={`status ${s === 'ENCERRADA' ? 'FATURADO' : 'ABERTO'}`}>{rotuloCodigo(s)}</span> : null
 const OPERACOES: Record<string, [string, string, boolean][]> = {
   // [rota, rótulo, exige NF do parceiro]
   ENVIADA: [['retorno', 'Retorno ao estoque', false], ['faturamento', 'Faturar o vendido', false]],

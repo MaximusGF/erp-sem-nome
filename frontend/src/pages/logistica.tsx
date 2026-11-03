@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, brl, dataBR, hoje, num } from '../api'
 import Modal from '../components/Modal'
 import { confirmar as confirmarDialogo, pedirTexto } from '../components/Dialogo'
+import { rotuloCodigo } from '../rotulos'
 
 const B = '/logistica'
 async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: () => void) {
@@ -14,7 +15,7 @@ const nulo = (v: any) => (v === '' || v === undefined ? null : v)
 const VERDE = ['CONTRATADA', 'ENTREGUE', 'EXPEDIDO', 'CONFERIDO', 'APROVADO', 'PROGRAMADO', 'PROGRAMADA', 'RESOLVIDA', 'LIBERADO', 'RECEBIDO', 'CONCLUIDA', 'FECHADA']
 const VERMELHO = ['CANCELADA', 'CANCELADO', 'RECUSADA']
 const Situacao = ({ s }: { s: string }) =>
-  <span className={`status ${VERDE.includes(s) ? 'FATURADO' : VERMELHO.includes(s) ? 'CANCELADO' : 'ABERTO'}`}>{s}</span>
+  <span className={`status ${VERDE.includes(s) ? 'FATURADO' : VERMELHO.includes(s) ? 'CANCELADO' : 'ABERTO'}`}>{rotuloCodigo(s)}</span>
 const MODAIS = ['RODOVIARIO', 'AEREO', 'MARITIMO', 'FERROVIARIO', 'CABOTAGEM']
 const Kpi = ({ rotulo, valor, alerta }: { rotulo: string; valor: any; alerta?: boolean }) =>
   <div className={`card kpi${alerta ? ' alerta' : ''}`}><div className="rotulo">{rotulo}</div><div className="valor">{valor}</div></div>

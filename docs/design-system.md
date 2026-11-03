@@ -54,6 +54,11 @@ ficam sólidas.
 | `Modal` | `components/Modal.tsx` | `role="dialog"` + `aria-modal`, título ligado, foco no primeiro campo, foco preso (Tab), Esc fecha só o de cima, foco devolvido, botão Fechar |
 | `Cadastro` | `components/Cadastro.tsx` | CRUD genérico: busca com espera de 300 ms, contagem, esqueleto ao carregar, vazio orientativo, ajuda do campo visível, exclusão confirmada no próprio modal |
 | `Icone` | `components/Icone.tsx` | ícones de traço fino (1,5) na cor do contexto — o único tipo de ícone que a marca admite |
+| `LinhaEtapas` e `ProximaAcao` | `components/Fluxo.tsx` | documento com fluxo: etapas feitas/atual/futuras (nenhuma ativa se cancelado), o que fazer agora, o que impede de avançar e os botões do passo — usados na Formalização e em pedidos e notas |
+| `MenuAcoes` | `components/MenuAcoes.tsx` | ações secundárias num menu (Esc e clique fora fecham), para o topo da tela mostrar só a principal |
+| `rotuloCodigo` | `rotulos.ts` | código de situação da API em texto legível (`EM_COTACAO` → "Em cotação", `NFE_AUTORIZADA` → "NF-e autorizada"); a classe do selo e os filtros continuam no código |
+| `useTelaPai` | `components/Casca.tsx` | tela de detalhe fora do menu (ex.: `/movimentos/12`) diz a qual lista pertence: trilha e menu lateral apontam para ela |
+| Formulário longo | `styles.css` | `.grupo-form` (título de grupo dentro do `.form`), `details.secao` (bloco recolhido, aberto quando já tem valor), `.barra-salvar` (Salvar acompanha a rolagem quando há o que salvar) |
 | Classes base | `styles.css` | `.topo`, `.filtros`, `.form` + `.spanN`, `.tabela`, `.botoes`, `.card`, `.cards` (bento automático a partir de 5 KPIs), `.kpi`, `.status`, `.abas`, `.erro/.ok/.aviso/.info`, `.esqueleto`, `.bento` |
 
 Botões: `primario` (ação principal), padrão (secundária), `perigo` (destrutiva), `pequeno` (em linha de tabela).

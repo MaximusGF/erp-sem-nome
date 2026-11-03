@@ -5,6 +5,7 @@ import Modal from '../components/Modal'
 import { useAuth } from '../auth'
 import { Holerite } from './folha'
 import { avisar, confirmar, pedirTexto } from '../components/Dialogo'
+import { rotuloCodigo } from '../rotulos'
 
 const anoAtual = Number(hoje().slice(0, 4))
 const mesAtual = Number(hoje().slice(5, 7))
@@ -124,7 +125,7 @@ export function AuditoriaTrabalhista() {
     <div className="filtros"><label>Gravidade<select value={gravidade} onChange={e => setGravidade(e.target.value)}><option value="">Todas</option><option>ALTA</option><option>MEDIA</option></select></label></div>
     {erro && <div className="erro">{erro}</div>}
     <div className="tabela"><table><thead><tr><th>Gravidade</th><th>Tipo</th><th>Funcionário</th><th>Descrição</th><th>Data</th></tr></thead>
-      <tbody>{filtrada.map((p, i) => <tr key={i}><td><span className={`status ${p.gravidade === 'ALTA' ? 'CANCELADO' : 'ABERTO'}`}>{p.gravidade}</span></td>
+      <tbody>{filtrada.map((p, i) => <tr key={i}><td><span className={`status ${p.gravidade === 'ALTA' ? 'CANCELADO' : 'ABERTO'}`}>{rotuloCodigo(p.gravidade)}</span></td>
         <td>{rotulo(p.tipo)}</td><td>{p.funcionario}</td><td>{p.descricao}</td><td>{dataBR(p.data)}</td></tr>)}</tbody></table>
       {filtrada.length === 0 && <div className="vazio">Nenhuma pendência.</div>}</div>
   </>

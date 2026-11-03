@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, brl, dataBR, getToken, hoje } from '../api'
 import Modal from '../components/Modal'
 import { avisar, pedirTexto } from '../components/Dialogo'
+import { rotuloCodigo } from '../rotulos'
 
 async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: () => void) {
   try { setErro(''); await f(); depois?.() } catch (e: any) { setErro(e.message) }
@@ -18,7 +19,7 @@ async function abrir(caminho: string) {
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail ?? 'Falha ao abrir')
   window.open(URL.createObjectURL(await r.blob()), '_blank')
 }
-const Est = ({ e }: { e: string }) => <span className={`status ${['AUTORIZADO', 'AUTORIZADA', 'ENCERRADO', 'ENCERRADA'].includes(e) ? 'FATURADO' : ['CANCELADO', 'REJEITADO', 'REJEITADA'].includes(e) ? 'CANCELADO' : 'ABERTO'}`}>{e}</span>
+const Est = ({ e }: { e: string }) => <span className={`status ${['AUTORIZADO', 'AUTORIZADA', 'ENCERRADO', 'ENCERRADA'].includes(e) ? 'FATURADO' : ['CANCELADO', 'REJEITADO', 'REJEITADA'].includes(e) ? 'CANCELADO' : 'ABERTO'}`}>{rotuloCodigo(e)}</span>
 const Acoes = ({ base, id, setErro }: { base: string; id: number; setErro: (m: string) => void }) => <>
   <button className="pequeno" onClick={() => tentar(() => abrir(`${base}/${id}/pdf`), setErro)}>PDF</button>
   <button className="pequeno" onClick={() => tentar(() => abrir(`${base}/${id}/xml`), setErro)}>XML</button></>

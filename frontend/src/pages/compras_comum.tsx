@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
+import { rotuloCodigo } from '../rotulos'
 
 /** Executa a chamada, mostra o erro do backend e roda o pós-processamento. */
 export async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: (r: any) => void) {
@@ -12,7 +13,7 @@ const VERMELHOS = ['REPROVADA', 'REPROVADO', 'CANCELADA', 'CANCELADO', 'DIVERGEN
   'SUSPENSO', 'ENCERRADO', 'CONTESTADO', 'DESCLASSIFICADA', 'VENCIDO', 'REJEITADO', 'ABERTA', 'NOK', 'DEVOLVIDA']
 
 export const Situacao = ({ s }: { s?: string | null }) => s
-  ? <span className={`status ${VERDES.includes(s) ? 'FATURADO' : VERMELHOS.includes(s) ? 'CANCELADO' : 'ABERTO'}`}>{s.replace(/_/g, ' ')}</span>
+  ? <span className={`status ${VERDES.includes(s) ? 'FATURADO' : VERMELHOS.includes(s) ? 'CANCELADO' : 'ABERTO'}`}>{rotuloCodigo(s)}</span>
   : null
 
 export const n = (v: any) => (v === '' || v === null || v === undefined ? null : Number(v))

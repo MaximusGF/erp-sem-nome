@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, brl } from '../api'
 import Modal from '../components/Modal'
+import { rotuloCodigo } from '../rotulos'
 
 type Tarefa = {
   tarefa_id: number; instancia_id: number; sequencia: number; etapa: string
@@ -101,7 +102,7 @@ export function Tarefas() {
                 <td className="num">{brl(t.valor)}</td>
                 <td>{t.sequencia}. {t.etapa}{t.delegada ? ' (delegada)' : ''}</td>
                 <td>{prazoBR(t.prazo)}</td>
-                <td><span className={`status ${ESTADO_CLASSE[t.estado_instancia] ?? ''}`}>{t.estado_tarefa}</span></td>
+                <td><span className={`status ${ESTADO_CLASSE[t.estado_instancia] ?? ''}`}>{rotuloCodigo(t.estado_tarefa)}</span></td>
                 <td className="acoes">
                   <button className="pequeno" onClick={() => setAbrindo(t.instancia_id)}>Abrir</button>
                 </td>
@@ -144,7 +145,7 @@ function DetalheInstancia({ id, fechar, aoDecidir }: { id: number; fechar: () =>
       onFechar={fechar} largo>
       {erro && <div className="erro">{erro}</div>}
       <p className="muted">
-        <span className={`status ${ESTADO_CLASSE[inst.estado] ?? ''}`}>{inst.estado}</span>{' '}
+        <span className={`status ${ESTADO_CLASSE[inst.estado] ?? ''}`}>{rotuloCodigo(inst.estado)}</span>{' '}
         valor {brl(inst.valor)} · aberta em {new Date(inst.aberta_em).toLocaleString('pt-BR')}
         {inst.motivo && <> · {inst.motivo}</>}
       </p>

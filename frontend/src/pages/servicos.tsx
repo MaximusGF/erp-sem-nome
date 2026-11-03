@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, brl, dataBR, hoje, num } from '../api'
 import Modal from '../components/Modal'
 import { confirmar as confirmarDialogo, pedirTexto } from '../components/Dialogo'
+import { rotuloCodigo } from '../rotulos'
 
 const B = '/servicos'
 async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: () => void) {
@@ -13,7 +14,7 @@ const dataHora = (s?: string | null) => (s ? `${dataBR(s)} ${s.slice(11, 16)}` :
 const VERDE = ['ACEITA', 'FATURADA', 'ENCERRADA', 'EMITIDO', 'APROVADO', 'RESOLVIDO', 'ENCERRADO', 'VIGENTE', 'CONCLUIDA', 'COBERTA', 'REALIZADA', 'OK']
 const VERMELHO = ['CANCELADO', 'CANCELADA', 'REPROVADO', 'REJEITADO', 'EXPIRADA', 'NAO_COBERTA', 'NOK']
 const Situacao = ({ s }: { s: string }) =>
-  <span className={`status ${VERDE.includes(s) ? 'FATURADO' : VERMELHO.includes(s) ? 'CANCELADO' : 'ABERTO'}`}>{s}</span>
+  <span className={`status ${VERDE.includes(s) ? 'FATURADO' : VERMELHO.includes(s) ? 'CANCELADO' : 'ABERTO'}`}>{rotuloCodigo(s)}</span>
 const COR_PRIORIDADE: Record<string, string> = { CRITICA: '#c62828', ALTA: '#ef6c00', MEDIA: '#1565c0', BAIXA: '#607d8b' }
 const Prioridade = ({ p }: { p: string }) =>
   <span style={{ color: '#fff', background: COR_PRIORIDADE[p] ?? '#999', borderRadius: 4, padding: '1px 6px', fontSize: 11 }}>{p}</span>

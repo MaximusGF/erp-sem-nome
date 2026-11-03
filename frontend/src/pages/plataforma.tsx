@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, dataBR } from '../api'
 import Modal from '../components/Modal'
 import { confirmar } from '../components/Dialogo'
+import { rotuloCodigo } from '../rotulos'
 
 async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: () => void) {
   try { setErro(''); await f(); depois?.() } catch (e: any) { setErro(e.message) }
@@ -77,7 +78,7 @@ export function MotorRegras() {
       <div className="tabela"><table><thead><tr><th>Código</th><th>Evento</th><th>Condições</th><th>Ação</th><th>Mensagem</th><th>Vigência</th><th /></tr></thead>
         <tbody>{(lista.dado ?? []).map(r => <tr key={r.id} className={r.ativo ? '' : 'muted'}><td>{r.codigo}<div className="muted">{r.descricao}</div></td><td>{NOME_EVENTO[r.evento] ?? r.evento}</td>
           <td>{r.condicoes.map((c: any) => `${c.campo} ${c.operador} ${c.valor ?? ''}`).join(r.combinacao === 'TODAS' ? ' E ' : ' OU ')}</td>
-          <td><span className={`status ${r.acao === 'BLOQUEAR' ? 'CANCELADO' : r.acao === 'AVISAR' ? 'ABERTO' : 'APROVADO'}`}>{r.acao}</span></td><td>{r.mensagem}</td>
+          <td><span className={`status ${r.acao === 'BLOQUEAR' ? 'CANCELADO' : r.acao === 'AVISAR' ? 'ABERTO' : 'APROVADO'}`}>{rotuloCodigo(r.acao)}</span></td><td>{r.mensagem}</td>
           <td>{r.vigencia_inicio ? dataBR(r.vigencia_inicio) : '—'} a {r.vigencia_fim ? dataBR(r.vigencia_fim) : '—'}</td>
           <td><button className="pequeno" onClick={() => setEdit({ ...r, vigencia_inicio: r.vigencia_inicio ?? '', vigencia_fim: r.vigencia_fim ?? '' })}>Editar</button>
             <button className="pequeno" onClick={() => tentar(async () => setExecs({ r, lista: await api(`/plataforma/regras/${r.id}/execucoes`) }), setErro)}>Disparos</button></td></tr>)}</tbody></table>

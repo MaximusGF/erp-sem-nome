@@ -3,13 +3,14 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, baixar, brl, dataBR, num } from '../api'
 import Modal from '../components/Modal'
 import { confirmar, pedirTexto } from '../components/Dialogo'
+import { rotuloCodigo } from '../rotulos'
 
 const B = '/portais'
 async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: () => void) {
   try { setErro(''); await f(); depois?.() } catch (e: any) { setErro(e.message) }
 }
 const Situacao = ({ s }: { s?: string | null }) => s
-  ? <span className={`status ${['ATIVO', 'APROVADO', 'APROVADA', 'RESPONDIDA', 'RESOLVIDA'].includes(s) ? 'FATURADO' : ['BLOQUEADO', 'RECUSADA', 'RECUSADO', 'REJEITADO', 'CANCELADA', 'REVISAO'].includes(s) ? 'CANCELADO' : 'ABERTO'}`}>{s.replace(/_/g, ' ')}</span>
+  ? <span className={`status ${['ATIVO', 'APROVADO', 'APROVADA', 'RESPONDIDA', 'RESOLVIDA'].includes(s) ? 'FATURADO' : ['BLOQUEADO', 'RECUSADA', 'RECUSADO', 'REJEITADO', 'CANCELADA', 'REVISAO'].includes(s) ? 'CANCELADO' : 'ABERTO'}`}>{rotuloCodigo(s)}</span>
   : <span className="muted">—</span>
 
 function useLista<T = any>(caminho: string): [T[], () => void, string, (m: string) => void] {

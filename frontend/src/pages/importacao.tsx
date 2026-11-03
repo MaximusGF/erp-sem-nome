@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, baixar, brl, num } from '../api'
 import Modal from '../components/Modal'
 import { pedirTexto } from '../components/Dialogo'
+import { rotuloCodigo } from '../rotulos'
 
 type Coluna = { nome: string; obrigatoria: boolean; tipo: string }
 type Entidade = {
@@ -151,7 +152,7 @@ export default function Importacao() {
             {jobs.map(j => (
               <tr key={j.id}>
                 <td>{j.id}</td><td>{j.entidade}</td><td>{j.modo}</td><td>{j.arquivo_nome}</td>
-                <td><span className={`status ${ESTADO_CLASSE[j.estado] ?? ''}`}>{j.estado}</span></td>
+                <td><span className={`status ${ESTADO_CLASSE[j.estado] ?? ''}`}>{rotuloCodigo(j.estado)}</span></td>
                 <td className="num">{j.total_linhas}</td><td className="num">{j.validas}</td>
                 <td className="num">{j.criadas}</td><td className="num">{j.invalidas}</td>
                 <td className="num">{brl(j.valor_total)}</td><td>{quando(j.criado_em)}</td>
@@ -204,7 +205,7 @@ function DetalheJob({ id, fechar, aoMudar }: { id: number; fechar: () => void; a
       {ok && <div className="ok">{ok}</div>}
       {job.erro && <div className="aviso">{job.erro}</div>}
       <p className="muted">
-        <span className={`status ${ESTADO_CLASSE[job.estado] ?? ''}`}>{job.estado}</span>{' '}
+        <span className={`status ${ESTADO_CLASSE[job.estado] ?? ''}`}>{rotuloCodigo(job.estado)}</span>{' '}
         {job.arquivo_nome} · {job.formato} · {job.total_linhas} linhas · válidas {job.validas} ·
         rejeitadas {job.invalidas} · criadas {job.criadas} · atualizadas {job.atualizadas} ·
         ignoradas {job.ignoradas} · valor {brl(job.valor_total)}

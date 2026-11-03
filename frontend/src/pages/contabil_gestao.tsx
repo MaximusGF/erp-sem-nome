@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, baixar, brl, dataBR, hoje } from '../api'
 import Modal from '../components/Modal'
 import { pedirTexto } from '../components/Dialogo'
+import { rotuloCodigo } from '../rotulos'
 
 async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: () => void) {
   try { setErro(''); await f(); depois?.() } catch (e: any) { setErro(e.message) }
@@ -73,7 +74,7 @@ export function Lotes() {
         <thead><tr><th>Nº</th><th>Descrição</th><th className="num">Lançamentos</th><th className="num">Total</th><th>Situação</th><th></th></tr></thead>
         <tbody>{lotes.map(l => (
           <tr key={l.id}><td>{l.numero}</td><td>{l.descricao}</td><td className="num">{l.quantidade}</td><td className="num">{brl(l.total)}</td>
-            <td><span className={`status ${l.estado === 'EFETIVADO' ? 'FATURADO' : ['CANCELADO', 'ESTORNADO'].includes(l.estado) ? 'CANCELADO' : 'ABERTO'}`}>{l.estado}</span></td>
+            <td><span className={`status ${l.estado === 'EFETIVADO' ? 'FATURADO' : ['CANCELADO', 'ESTORNADO'].includes(l.estado) ? 'CANCELADO' : 'ABERTO'}`}>{rotuloCodigo(l.estado)}</span></td>
             <td className="acoes">
               {['ABERTO', 'CONFERIDO'].includes(l.estado) && <>
                 <button className="pequeno" onClick={() => tentar(async () => setConferencia(await api(`/contabil/lotes/${l.id}/conferir`, { method: 'POST' })), setErro, carregar)}>Conferir</button>
@@ -181,7 +182,7 @@ export function ConciliacaoContabil() {
           <tr key={l.conta_id}><td>{l.conta}</td><td className="muted" style={{ whiteSpace: 'normal' }}>{l.auxiliar}</td>
             <td className="num">{brl(l.saldo_contabil)}</td><td className="num">{brl(l.saldo_auxiliar)}</td>
             <td className="num"><strong>{brl(l.diferenca)}</strong></td>
-            <td><span className={`status ${l.situacao === 'CONCILIADA' ? 'FATURADO' : l.situacao === 'JUSTIFICADA' ? 'PARCIAL' : 'CANCELADO'}`}>{l.situacao}</span>
+            <td><span className={`status ${l.situacao === 'CONCILIADA' ? 'FATURADO' : l.situacao === 'JUSTIFICADA' ? 'PARCIAL' : 'CANCELADO'}`}>{rotuloCodigo(l.situacao)}</span>
               {l.justificativa && <div className="muted">{l.justificativa}</div>}</td>
             <td className="acoes">{l.situacao !== 'CONCILIADA' && <button className="pequeno" onClick={async () => {
               const j = await pedirTexto('Justificativa da diferença'); if (j) tentar(() => api('/contabil/conciliacao/justificar', { body: { conta_id: l.conta_id, data_base: data, justificativa: j } }), setErro, carregar)

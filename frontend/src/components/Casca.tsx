@@ -21,6 +21,19 @@ export function useNavegacao(): Navegacao {
   return c
 }
 
+type Pai = { caminho: string; rota: string }
+const PaiCtx = createContext<(p: Pai | null) => void>(() => {})
+
+/** Tela de detalhe que não está no menu (ex.: /movimentos/12) diz a qual lista pertence, para a trilha e o menu apontarem para ela. */
+export function useTelaPai(rota: string | null) {
+  const definir = useContext(PaiCtx)
+  const { pathname } = useLocation()
+  useEffect(() => {
+    definir(rota ? { caminho: pathname, rota } : null)
+    return () => definir(null)
+  }, [rota, pathname])  // eslint-disable-line react-hooks/exhaustive-deps
+}
+
 export function Carregando() {
   return <div className="esqueleto" role="status" aria-label="Carregando"><i /><i /><i /></div>
 }
@@ -53,12 +66,13 @@ export default function Casca({ children }: { children: ReactNode }) {
     .filter(a => a.subs.length), [me])
   const telas = useMemo(() => areas.flatMap(area => area.subs.flatMap(sub => sub.telas.map(tela => ({ area, sub, tela })))), [areas])
 
-  const local = localizar(pathname)
+  const [pai, setPai] = useState<Pai | null>(null)
+  const local = localizar(pathname) ?? (pai?.caminho === pathname ? localizar(pai.rota) : null)
   const areaDaRota = pathname.startsWith('/area/') ? pathname.split('/')[2] : local?.area.id ?? null
   const [aberta, setAberta] = useState<string | null>(areaDaRota)
 
+  useEffect(() => { if (areaDaRota) setAberta(areaDaRota) }, [pathname, areaDaRota])
   useEffect(() => {
-    if (areaDaRota) setAberta(areaDaRota)
     setGaveta(false)
     document.title = `${local && local.tela[0] === pathname ? local.tela[1] : pathname.startsWith('/area/')
       ? AREAS.find(a => a.id === areaDaRota)?.nome ?? 'Área' : pathname === '/' ? 'Início' : 'ERP'} · ERP Grupo IJP`
@@ -109,7 +123,7 @@ export default function Casca({ children }: { children: ReactNode }) {
   </>
 
   return (
-    <NavCtx.Provider value={valor}>
+    <PaiCtx.Provider value={setPai}><NavCtx.Provider value={valor}>
       <div className="casca">
         <a className="pular" href="#conteudo">Pular para o conteúdo</a>
         <aside className={`lateral${gaveta ? ' aberta' : ''}`} aria-label="Navegação principal">
@@ -173,7 +187,8 @@ export default function Casca({ children }: { children: ReactNode }) {
                   return <>
                     <li>{naArea ? <span aria-current="page">{area.nome}</span> : <Link to={`/area/${area.id}`}>{area.nome}</Link>}</li>
                     {local && !naArea && local.sub.nome !== local.tela[1] && <li><span>{local.sub.nome}</span></li>}
-                    {local && !naArea && <li><span aria-current={telaAtual ? 'page' : undefined}>{local.tela[1]}{!telaAtual && ' · detalhe'}</span></li>}
+                    {local && !naArea && <li>{telaAtual ? <span aria-current="page">{local.tela[1]}</span>
+                      : <span><Link to={local.tela[0]}>{local.tela[1]}</Link> · detalhe</span>}</li>}
                   </>
                 })()}
               </ol>
@@ -197,6 +212,6 @@ export default function Casca({ children }: { children: ReactNode }) {
         </div>
         {busca && <BuscaRapida telas={telas} areas={areas} favoritos={favoritos} recentes={recentes} onFechar={() => setBusca(false)} />}
       </div>
-    </NavCtx.Provider>
+    </NavCtx.Provider></PaiCtx.Provider>
   )
 }

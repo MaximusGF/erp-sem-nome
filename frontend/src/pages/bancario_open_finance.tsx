@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, brl, dataBR } from '../api'
 import Modal from '../components/Modal'
 import { confirmar } from '../components/Dialogo'
+import { rotuloCodigo } from '../rotulos'
 
 const B = '/bancario/open-finance'
 const carregados: Record<string, Promise<void>> = {}
@@ -22,7 +23,7 @@ function carregarScript(url: string): Promise<void> {
   return carregados[url]
 }
 
-const Situacao = ({ s }: { s: string }) => <span className={`status ${s === 'CONECTADA' || s === 'CONFIRMADO' ? 'FATURADO' : ['CONSENTIMENTO_EXPIRADO', 'REVOGADA', 'LOGIN_ERRO', 'DESCONECTADA', 'RECUSADO', 'ERRO'].includes(s) ? 'CANCELADO' : 'ABERTO'}`}>{s.replace(/_/g, ' ')}</span>
+const Situacao = ({ s }: { s: string }) => <span className={`status ${s === 'CONECTADA' || s === 'CONFIRMADO' ? 'FATURADO' : ['CONSENTIMENTO_EXPIRADO', 'REVOGADA', 'LOGIN_ERRO', 'DESCONECTADA', 'RECUSADO', 'ERRO'].includes(s) ? 'CANCELADO' : 'ABERTO'}`}>{rotuloCodigo(s)}</span>
 
 export function OpenFinance() {
   const [cfg, setCfg] = useState<any | null>(null)

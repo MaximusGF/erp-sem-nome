@@ -3,6 +3,7 @@ import { api, brl, dataBR, hoje, MESES, num } from '../api'
 import Modal from '../components/Modal'
 import { useAuth } from '../auth'
 import { confirmar } from '../components/Dialogo'
+import { rotuloCodigo } from '../rotulos'
 
 const anoAtual = Number(hoje().slice(0, 4))
 const mesAtual = Number(hoje().slice(5, 7))
@@ -152,7 +153,7 @@ export function Calculo() {
         <tbody>{folhas.map(f => (
           <tr key={f.id} className={`clicavel${sel?.id === f.id ? ' selecionada' : ''}`} onClick={() => abrir(f)}>
             <td>{MESES[f.mes - 1]}/{f.ano}</td><td>{TIPOS_FOLHA[f.tipo]}</td><td>{dataBR(f.data_pagamento)}</td>
-            <td><span className={`status ${f.status === 'FECHADA' ? 'BAIXADO' : 'ABERTO'}`}>{f.status}</span></td></tr>
+            <td><span className={`status ${f.status === 'FECHADA' ? 'BAIXADO' : 'ABERTO'}`}>{rotuloCodigo(f.status)}</span></td></tr>
         ))}</tbody>
       </table>{folhas.length === 0 && <div className="vazio">Nenhuma folha calculada.</div>}</div>
       {sel && resumo && (

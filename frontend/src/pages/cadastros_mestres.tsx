@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, brl, dataBR, getToken } from '../api'
 import Modal from '../components/Modal'
+import { rotuloCodigo } from '../rotulos'
 
 async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: () => void) {
   try { setErro(''); await f(); depois?.() } catch (e: any) { setErro(e.message) }
@@ -16,7 +17,7 @@ async function abrirArquivo(caminho: string) {
   if (r.ok) window.open(URL.createObjectURL(await r.blob()), '_blank')
 }
 const Situacao = ({ s }: { s: string }) =>
-  <span className={`status ${['HOMOLOGADO', 'VIGENTE', 'BAIXO', 'APROVADO'].includes(s) ? 'FATURADO' : ['VENCIDO', 'SUSPENSO', 'REPROVADO', 'ALTO'].includes(s) ? 'CANCELADO' : 'ABERTO'}`}>{s}</span>
+  <span className={`status ${['HOMOLOGADO', 'VIGENTE', 'BAIXO', 'APROVADO'].includes(s) ? 'FATURADO' : ['VENCIDO', 'SUSPENSO', 'REPROVADO', 'ALTO'].includes(s) ? 'CANCELADO' : 'ABERTO'}`}>{rotuloCodigo(s)}</span>
 const SelParceiro = ({ filtro, value, onChange }: { filtro: string; value: number | null; onChange: (id: number) => void }) => {
   const [lista] = useLista(`/cadastros/parceiros?${filtro}=true&ativo=true`)
   return <select value={value ?? ''} onChange={e => onChange(Number(e.target.value))}>

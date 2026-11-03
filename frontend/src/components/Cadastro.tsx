@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useState } from 'react'
 import { api } from '../api'
 import Modal from './Modal'
 
@@ -15,6 +15,8 @@ export type Campo = {
   numerico?: boolean // select cujo valor deve ir como número
   span?: 1 | 2 | 3 | 4
   ajuda?: string
+  /** título do bloco a que o campo pertence; o título aparece antes do primeiro campo de cada bloco */
+  grupo?: string
 }
 
 export type Coluna = {
@@ -148,8 +150,10 @@ export default function Cadastro({ titulo, endpoint, colunas, campos, padrao, se
           <form onSubmit={salvar}>
             <fieldset disabled={bloqueado} className="sem-borda">
               <div className="form">
-                {campos.map(c => (
-                  <label key={c.key} className={`span${c.span ?? 2}${c.tipo === 'checkbox' ? ' check' : ''}`}>
+                {campos.map((c, i) => (
+                  <Fragment key={c.key}>
+                  {c.grupo && c.grupo !== campos[i - 1]?.grupo && <div className="grupo-form">{c.grupo}</div>}
+                  <label className={`span${c.span ?? 2}${c.tipo === 'checkbox' ? ' check' : ''}`}>
                     {c.tipo === 'checkbox' ? (
                       <><input type="checkbox" checked={!!editando[c.key]} onChange={e => set(c.key, e.target.checked)} />{c.label}</>
                     ) : (
@@ -173,6 +177,7 @@ export default function Cadastro({ titulo, endpoint, colunas, campos, padrao, se
                     )}
                     {c.ajuda && <small style={{ fontWeight: 400 }}>{c.ajuda}</small>}
                   </label>
+                  </Fragment>
                 ))}
               </div>
             </fieldset>

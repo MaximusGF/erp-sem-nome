@@ -2,13 +2,14 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, brl, dataBR, hoje } from '../api'
 import Modal from '../components/Modal'
 import { pedirTexto } from '../components/Dialogo'
+import { rotuloCodigo } from '../rotulos'
 
 const CLASSE: Record<string, string> = {
   PROGRAMADA: 'ABERTO', PAGA: 'BAIXADO', CANCELADA: 'CANCELADO', SUBSTITUIDA: '',
   ATIVO: 'ABERTO', LIQUIDADO: 'BAIXADO', CANCELADO: 'CANCELADO',
   ABERTA: 'ABERTO', ENVIADA: 'EM_APROVACAO', APROVADA: 'APROVADA', REPROVADA: 'REPROVADA', ENCERRADA: 'BAIXADO',
 }
-const Marca = ({ e }: { e: string }) => <span className={`status ${CLASSE[e] ?? e}`}>{e}</span>
+const Marca = ({ e }: { e: string }) => <span className={`status ${CLASSE[e] ?? e}`}>{rotuloCodigo(e)}</span>
 const FORMAS = ['TED', 'PIX', 'BOLETO', 'DINHEIRO', 'CHEQUE', 'DEBITO_AUTOMATICO', 'OUTROS']
 
 function useListas() {
@@ -520,7 +521,7 @@ export function Emprestimos() {
               <tbody>
                 {detalhe.parcelas.map((p: any) => (
                   <tr key={p.titulo_id}><td>{p.parcela}</td><td>{dataBR(p.vencimento)}</td><td className="num">{brl(p.valor)}</td>
-                    <td className="num">{brl(p.saldo)}</td><td><span className={`status ${p.status}`}>{p.status}</span></td>
+                    <td className="num">{brl(p.saldo)}</td><td><span className={`status ${p.status}`}>{rotuloCodigo(p.status)}</span></td>
                     <td className="muted">{p.historico}</td></tr>
                 ))}
               </tbody>
@@ -1082,7 +1083,7 @@ export function AprovacoesFinanceiras() {
           <tbody>
             {lista.map(s => (
               <tr key={s.id}><td>{s.id}</td><td>{s.tipo}</td><td>{s.descricao}</td><td className="num">{brl(s.valor)}</td>
-                <td>{s.justificativa}</td><td><span className={`status ${s.estado === 'EXECUTADA' ? 'BAIXADO' : s.estado === 'PENDENTE' ? 'EM_APROVACAO' : 'CANCELADO'}`}>{s.estado}</span></td>
+                <td>{s.justificativa}</td><td><span className={`status ${s.estado === 'EXECUTADA' ? 'BAIXADO' : s.estado === 'PENDENTE' ? 'EM_APROVACAO' : 'CANCELADO'}`}>{rotuloCodigo(s.estado)}</span></td>
                 <td className="muted">{s.resultado ?? s.motivo_decisao ?? ''}</td>
                 <td className="acoes">{s.estado === 'PENDENTE' && <>
                   <button className="pequeno" onClick={() => acao(s.id, 'executar')}>Aprovar e executar</button>

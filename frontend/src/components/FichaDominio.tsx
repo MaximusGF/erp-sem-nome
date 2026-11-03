@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, brl, dataBR, num } from '../api'
 import Modal from './Modal'
 import { confirmar } from './Dialogo'
+import { rotuloCodigo } from '../rotulos'
 
 export type Campo = {
   k: string; r: string
@@ -21,7 +22,7 @@ export type Acao = {
 const VERDE = ['VIGENTE', 'APROVADO', 'APROVADA', 'CUMPRIDA', 'FATURADA', 'APLICADO', 'APLICADA', 'ATIVA', 'EFETIVADA', 'REALIZADA', 'CUMPRIDO', 'RESOLVIDO']
 const VERMELHO = ['CANCELADO', 'CANCELADA', 'RESCINDIDO', 'DESCUMPRIDA', 'EXECUTADA', 'VENCIDA', 'REVOGADA', 'PERDIDO', 'REPROVADO']
 export const Situacao = ({ s }: { s: string }) =>
-  <span className={`status ${VERDE.includes(s) ? 'FATURADO' : VERMELHO.includes(s) ? 'CANCELADO' : 'ABERTO'}`}>{s}</span>
+  <span className={`status ${VERDE.includes(s) ? 'FATURADO' : VERMELHO.includes(s) ? 'CANCELADO' : 'ABERTO'}`}>{rotuloCodigo(s)}</span>
 export const Kpi = ({ rotulo, valor, alerta }: { rotulo: string; valor: any; alerta?: boolean }) =>
   <div className={`card kpi${alerta ? ' alerta' : ''}`}><div className="rotulo">{rotulo}</div><div className="valor">{valor}</div></div>
 

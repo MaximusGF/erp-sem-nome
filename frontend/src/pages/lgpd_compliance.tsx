@@ -3,6 +3,7 @@ import { api, baixar, dataBR, hoje } from '../api'
 import { useAuth } from '../auth'
 import Modal from '../components/Modal'
 import { confirmar } from '../components/Dialogo'
+import { rotuloCodigo } from '../rotulos'
 
 // Governança de privacidade e compliance (Atlas ERP-0409 a 0415): bases legais, operadores, retenção e
 // anonimização, RIPD, auditoria de compliance e due diligence de terceiros.
@@ -24,7 +25,7 @@ const MECANISMOS = ['', 'PAIS_ADEQUADO', 'CLAUSULAS_PADRAO', 'CLAUSULAS_ESPECIFI
 const quando = (v: string | null) => v ? new Date(`${v.slice(0, 19)}Z`).toLocaleString('pt-BR') : '—'
 const Situacao = ({ s }: { s: string }) =>
   <span className={`status ${['ATIVO', 'ATIVA', 'VALIDADO', 'APROVADO', 'APROVADO_COM_RESSALVAS', 'CONCLUIDA'].includes(s) ? 'FATURADO'
-    : ['REVOGADO', 'ENCERRADO', 'REPROVADO', 'CANCELADA', 'INATIVA', 'SUSPENSO'].includes(s) ? 'CANCELADO' : 'ABERTO'}`}>{s}</span>
+    : ['REVOGADO', 'ENCERRADO', 'REPROVADO', 'CANCELADA', 'INATIVA', 'SUSPENSO'].includes(s) ? 'CANCELADO' : 'ABERTO'}`}>{rotuloCodigo(s)}</span>
 
 function useApoio() {
   const [usuarios, setUsuarios] = useState<any[]>([])

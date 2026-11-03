@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { api, brl, dataBR, hoje } from '../api'
 import Modal from '../components/Modal'
 import { confirmar, pedirTexto } from '../components/Dialogo'
+import { rotuloCodigo } from '../rotulos'
 
 async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: () => void) {
   try { setErro(''); await f(); depois?.() } catch (e: any) { setErro(e.message) }
@@ -16,7 +17,7 @@ function useDado<T = any>(caminho: string | null) {
   useEffect(recarregar, [recarregar])
   return { dado, recarregar, erro }
 }
-const Est = ({ e }: { e: string }) => <span className={`status ${['ACEITO', 'PROCESSADO', 'ESCRITURADA', 'INTEGRADO', 'OK'].includes(e) ? 'FATURADO' : ['REJEITADO', 'REJEITADA', 'DIVERGENTE', 'PENDENTE'].includes(e) ? 'CANCELADO' : 'ABERTO'}`}>{e}</span>
+const Est = ({ e }: { e: string }) => <span className={`status ${['ACEITO', 'PROCESSADO', 'ESCRITURADA', 'INTEGRADO', 'OK'].includes(e) ? 'FATURADO' : ['REJEITADO', 'REJEITADA', 'DIVERGENTE', 'PENDENTE'].includes(e) ? 'CANCELADO' : 'ABERTO'}`}>{rotuloCodigo(e)}</span>
 const inicioMes = () => hoje().slice(0, 8) + '01'
 const Periodo = ({ p, set }: { p: { inicio: string; fim: string }; set: (p: { inicio: string; fim: string }) => void }) => <>
   <label>De<input type="date" value={p.inicio} onChange={e => set({ ...p, inicio: e.target.value })} /></label>
@@ -353,7 +354,7 @@ export function ObrigacoesAcessorias() {
       <div className="tabela"><table><thead><tr><th>Prazo</th><th>Obrigação</th><th>Competência</th><th>Situação</th><th>Entrega</th><th /></tr></thead>
         <tbody>{(cal.dado ?? []).map(c => <tr key={`${c.obrigacao_id}-${c.competencia}`} className={c.situacao === 'VENCIDA' ? 'alerta' : ''}>
           <td>{dataBR(c.prazo)}{!c.entregue_em && c.dias_para_prazo >= 0 && <div className="muted">em {c.dias_para_prazo} dia(s)</div>}</td><td>{c.codigo} — {c.descricao}</td><td>{c.competencia}</td>
-          <td><span className={`status ${SITUACAO_CLASSE[c.situacao]}`}>{c.situacao.replace('_', ' ')}</span></td>
+          <td><span className={`status ${SITUACAO_CLASSE[c.situacao]}`}>{rotuloCodigo(c.situacao)}</span></td>
           <td>{c.entregue_em ? `${dataBR(c.entregue_em)}${c.recibo ? ` · recibo ${c.recibo}` : ''}` : '—'}</td>
           <td>{!c.entregue_em && <button className="pequeno" onClick={() => setEntrega({ id: c.obrigacao_id, codigo: c.codigo, competencia: c.competencia, entregue_em: hoje(), recibo: '', observacao: '' })}>Registrar entrega</button>}</td></tr>)}</tbody></table>
         {cal.dado?.length === 0 && <div className="vazio">Nenhum prazo no período.</div>}</div>

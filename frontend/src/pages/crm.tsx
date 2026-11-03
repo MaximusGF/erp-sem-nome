@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, brl, dataBR, hoje, num } from '../api'
 import Modal from '../components/Modal'
 import { avisar, confirmar as confirmarDialogo, pedirTexto } from '../components/Dialogo'
+import { rotuloCodigo } from '../rotulos'
 
 const B = '/crm'
 async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: () => void) {
@@ -15,7 +16,7 @@ const VERDE = ['QUALIFICADO', 'CONVERTIDO', 'GANHA', 'ENVIADO', 'ACEITO', 'CONVE
 const VERMELHO = ['DESQUALIFICADO', 'PERDIDA', 'RECUSADO', 'CANCELADO', 'CANCELADA', 'EXPIRADA', 'ESTORNADA', 'ENCERRADO', 'BLOQUEADO',
   'INATIVO', 'SEM_COMPRA', 'NAO_COBERTA']
 const Situacao = ({ s }: { s: string }) =>
-  <span className={`status ${VERDE.includes(s) ? 'FATURADO' : VERMELHO.includes(s) ? 'CANCELADO' : 'ABERTO'}`}>{s}</span>
+  <span className={`status ${VERDE.includes(s) ? 'FATURADO' : VERMELHO.includes(s) ? 'CANCELADO' : 'ABERTO'}`}>{rotuloCodigo(s)}</span>
 const nulo = (v: any) => (v === '' || v === undefined ? null : v)
 
 function useAux(quais: string[]) {
