@@ -2,12 +2,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, brl, dataBR, hoje, num } from '../api'
 import Modal from '../components/Modal'
+import { confirmar as confirmarDialogo, pedirTexto } from '../components/Dialogo'
 
 const B = '/logistica'
 async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: () => void) {
   try { setErro(''); await f(); depois?.() } catch (e: any) { setErro(e.message) }
 }
-const confirmar = (texto: string) => window.confirm(texto)
+const confirmar = async (texto: string) => await confirmarDialogo(texto)
 const dataHora = (s?: string | null) => (s ? `${dataBR(s)} ${s.slice(11, 16)}` : '—')
 const nulo = (v: any) => (v === '' || v === undefined ? null : v)
 const VERDE = ['CONTRATADA', 'ENTREGUE', 'EXPEDIDO', 'CONFERIDO', 'APROVADO', 'PROGRAMADO', 'PROGRAMADA', 'RESOLVIDA', 'LIBERADO', 'RECEBIDO', 'CONCLUIDA', 'FECHADA']
@@ -137,11 +138,11 @@ export function ContratacaoFrete() {
     method: tab.id ? 'PUT' : 'POST', body: { ...tab, uf_origem: nulo(tab.uf_origem), uf_destino: nulo(tab.uf_destino), vigencia_fim: nulo(tab.vigencia_fim),
       faixas: tab.faixas.filter((f: any) => f.peso_ate !== '').map((f: any) => ({ peso_ate: Number(f.peso_ate), valor: Number(f.valor) })) },
   }), setErro, () => { setTab(null); carregar() })
-  const acao = (caminho: string, body?: any, msg?: string) => {
-    if (msg && !confirmar(msg)) return
+  const acao = async (caminho: string, body?: any, msg?: string) => {
+    if (msg && !(await confirmar(msg))) return
     tentar(() => api(`${B}/contratacoes/${sel.id}/${caminho}`, { method: 'POST', body }), setErro, carregar)
   }
-  const gerarOrdem = () => confirmar('Gerar ordem de transporte desta contratação?') &&
+  const gerarOrdem = async () => (await confirmar('Gerar ordem de transporte desta contratação?')) &&
     tentar(() => api(`${B}/ordens`, { body: { contratacao_id: sel.id } }), setErro, () => { window.location.href = '/logistica/ordens' })
   const f = form, set = (k: string, v: any) => setForm({ ...form, [k]: v })
   return (
@@ -174,16 +175,16 @@ export function ContratacaoFrete() {
               <button className="primario" onClick={() => acao('cotar')}>Cotar pelas tabelas</button>
               <button onClick={() => setManual({ transportadora_id: null, modal: sel.modal, preco: '', prazo_dias: 1, observacao: '' })}>Cotação manual</button></>}
             {sel.estado === 'CONTRATADA' && <button className="primario" onClick={gerarOrdem}>Gerar ordem de transporte</button>}
-            {sel.estado !== 'CANCELADA' && <button className="perigo" onClick={() => { const m = window.prompt('Motivo do cancelamento'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
+            {sel.estado !== 'CANCELADA' && <button className="perigo" onClick={async () => { const m = await pedirTexto('Motivo do cancelamento'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
           </div>
           <div className="tabela"><table>
             <thead><tr><th>Transportadora</th><th>Origem</th><th>Modal</th><th className="num">Preço</th><th className="num">Prazo (dias úteis)</th><th>Componentes</th><th></th></tr></thead>
             <tbody>{sel.cotacoes.map((x: any) => (
               <tr key={x.id} className={x.escolhida ? 'selecionada' : ''}><td>{x.transportadora}</td><td>{x.origem}</td><td>{x.modal}</td><td className="num">{brl(x.preco)}</td><td className="num">{x.prazo_dias}</td>
                 <td className="muted">{x.componentes.map((c: any) => `${c.nome} ${brl(c.valor)}`).join(' · ') || x.observacao}</td>
-                <td>{sel.estado === 'COTADA' && <button className="pequeno primario" onClick={() => {
+                <td>{sel.estado === 'COTADA' && <button className="pequeno primario" onClick={async () => {
                   const menor = Math.min(...sel.cotacoes.map((c: any) => c.preco))
-                  const just = x.preco > menor ? window.prompt('Não é a de menor preço: justifique a escolha') : ''
+                  const just = x.preco > menor ? await pedirTexto('Não é a de menor preço: justifique a escolha') : ''
                   if (just !== null) acao('contratar', { cotacao_id: x.id, justificativa: just || null })
                 }}>Contratar</button>}{x.escolhida && 'Escolhida'}</td></tr>
             ))}</tbody>
@@ -313,8 +314,8 @@ export function OrdensTransporte() {
   useEffect(carregar, [carregar])
   const abrir = (id: number) => api(`${B}/ordens/${id}`).then(setSel).catch(e => setErro(e.message))
   const recarregar = () => { carregar(); if (sel) abrir(sel.id) }
-  const post = (caminho: string, body?: any, msg?: string) => {
-    if (msg && !confirmar(msg)) return
+  const post = async (caminho: string, body?: any, msg?: string) => {
+    if (msg && !(await confirmar(msg))) return
     tentar(() => api(`${B}/ordens/${sel.id}/${caminho}`, { method: 'POST', body }), setErro, recarregar)
   }
   const carregarSaldo = (movimento_id: number | null) => {
@@ -351,7 +352,7 @@ export function OrdensTransporte() {
             <button onClick={() => setForm({ ...sel })}>Alterar</button>
             <button onClick={() => setDoc({ movimento_id: null, janela_inicio: '', janela_fim: '', volumes: 1, latitude: '', longitude: '', itens: [] })}>Incluir NF/pedido</button>
             <button className="primario" onClick={() => post('despachar', undefined, 'Despachar a ordem (saída do veículo)?')}>Despachar</button>
-            <button className="perigo" onClick={() => { const m = window.prompt('Motivo do cancelamento'); if (m) post('cancelar', { motivo: m }) }}>Cancelar</button></>}
+            <button className="perigo" onClick={async () => { const m = await pedirTexto('Motivo do cancelamento'); if (m) post('cancelar', { motivo: m }) }}>Cancelar</button></>}
           {['ABERTA', 'EM_TRANSITO'].includes(sel.estado) && <button onClick={() => setFiscais({ chave_cte: sel.chave_cte ?? '', chave_mdfe: sel.chave_mdfe ?? '' })}>CT-e / MDF-e</button>}
         </div>
         <div className="tabela"><table>
@@ -363,7 +364,7 @@ export function OrdensTransporte() {
               <td><Situacao s={p.status} /></td>
               <td className="acoes">{sel.estado === 'ABERTA' && <>
                 <button className="pequeno" onClick={() => mover(i, -1)}>↑</button><button className="pequeno" onClick={() => mover(i, 1)}>↓</button>
-                <button className="pequeno perigo" onClick={() => confirmar('Remover esta entrega da ordem?') && tentar(() => api(`${B}/ordens/${sel.id}/paradas/${p.id}`, { method: 'DELETE' }), setErro, recarregar)}>Remover</button></>}</td></tr>
+                <button className="pequeno perigo" onClick={async () => (await confirmar('Remover esta entrega da ordem?')) && tentar(() => api(`${B}/ordens/${sel.id}/paradas/${p.id}`, { method: 'DELETE' }), setErro, recarregar)}>Remover</button></>}</td></tr>
           ))}</tbody>
         </table>{sel.paradas.length === 0 && <div className="vazio">Inclua as notas ou pedidos a entregar.</div>}</div>
       </div>}
@@ -454,13 +455,13 @@ export function Roteirizacao() {
           {['RASCUNHO', 'SUGERIDO'].includes(sel.estado) && <>
             <button onClick={() => setForm({ ...sel, restricoes: sel.restricoes ?? '', paradas: sel.paradas.map((p: any) => ({ ...p, janela_inicio: p.janela_inicio ?? '', janela_fim: p.janela_fim ?? '' })) })}>Alterar</button>
             <button className="primario" onClick={() => post('otimizar')}>Sugerir sequência</button></>}
-          {sel.estado === 'SUGERIDO' && <button className="primario" onClick={() => {
+          {sel.estado === 'SUGERIDO' && <button className="primario" onClick={async () => {
             const fora = sel.paradas.some((p: any) => p.dentro_janela === false)
-            const just = fora ? window.prompt('Há paradas fora da janela: justifique a aprovação') : ''
-            if (just !== null && confirmar('Aprovar a rota?')) post('aprovar', { justificativa: just || null })
+            const just = fora ? await pedirTexto('Há paradas fora da janela: justifique a aprovação') : ''
+            if (just !== null && (await confirmar('Aprovar a rota?'))) post('aprovar', { justificativa: just || null })
           }}>Aprovar rota</button>}
           {sel.estado === 'APROVADO' && <button className="primario" onClick={() => setVeiculo({ transportadora_id: null, veiculo_placa: '', motorista_nome: '', motorista_cpf: '' })}>Gerar ordem de transporte</button>}
-          {!['PROGRAMADO', 'CANCELADO'].includes(sel.estado) && <button className="perigo" onClick={() => confirmar('Cancelar o roteiro?') && post('cancelar')}>Cancelar</button>}
+          {!['PROGRAMADO', 'CANCELADO'].includes(sel.estado) && <button className="perigo" onClick={async () => (await confirmar('Cancelar o roteiro?')) && post('cancelar')}>Cancelar</button>}
         </div>
         <div className="tabela"><table>
           <thead><tr><th>Seq.</th><th>Cliente / endereço</th><th>Janela</th><th>Chegada prevista</th><th className="num">Km do trecho</th><th className="num">Peso</th><th>Janela atendida</th></tr></thead>
@@ -527,8 +528,8 @@ export function Romaneios() {
     api<any[]>(`${B}/romaneios`).then(l => { setLista(l); setSel((s: any) => l.find(x => x.id === s?.id) ?? null) }).catch(e => setErro(e.message))
   }, [])
   useEffect(carregar, [carregar])
-  const post = (caminho: string, body?: any, msg?: string) => {
-    if (msg && !confirmar(msg)) return
+  const post = async (caminho: string, body?: any, msg?: string) => {
+    if (msg && !(await confirmar(msg))) return
     tentar(() => api(`${B}/romaneios/${sel.id}/${caminho}`, { method: 'POST', body }), setErro, carregar)
   }
   return (
@@ -647,10 +648,10 @@ export function Containers() {
   useEffect(carregar, [carregar])
   const abrir = (id: number) => api(`${B}/containers/${id}`).then(setSel).catch(e => setErro(e.message))
   const recarregar = () => { carregar(); if (sel) abrir(sel.id) }
-  const avancar = (novo: string) => {
-    const di = novo === 'LIBERADO' ? window.prompt('Número da DI/DUIMP') : null
+  const avancar = async (novo: string) => {
+    const di = novo === 'LIBERADO' ? await pedirTexto('Número da DI/DUIMP') : null
     if (novo === 'LIBERADO' && !di) return
-    if (!confirmar(`Mudar o container para ${novo}?`)) return
+    if (!(await confirmar(`Mudar o container para ${novo}?`))) return
     tentar(() => api(`${B}/containers/${sel.id}/status`, { body: { status: novo, numero_di: di } }), setErro, recarregar)
   }
   return (
@@ -679,7 +680,7 @@ export function Containers() {
           <thead><tr><th>OC</th><th>SKU</th><th className="num">Quantidade</th><th className="num">Peso</th><th className="num">Volume m³</th><th></th></tr></thead>
           <tbody>{sel.cargas.map((x: any) => <tr key={x.id}><td>{x.referencia_oc ?? '—'}</td><td>{aux('produtos').find(p => p.id === x.produto_id)?.codigo ?? x.produto_id}</td>
             <td className="num">{num(x.quantidade, 0)}</td><td className="num">{num(x.peso)}</td><td className="num">{num(x.volume_m3)}</td>
-            <td>{sel.status === 'PLANEJADO' && <button className="pequeno" onClick={() => confirmar('Retirar a carga?') && tentar(() => api(`${B}/containers/${sel.id}/cargas/${x.id}`, { method: 'DELETE' }), setErro, recarregar)}>Retirar</button>}</td></tr>)}</tbody>
+            <td>{sel.status === 'PLANEJADO' && <button className="pequeno" onClick={async () => (await confirmar('Retirar a carga?')) && tentar(() => api(`${B}/containers/${sel.id}/cargas/${x.id}`, { method: 'DELETE' }), setErro, recarregar)}>Retirar</button>}</td></tr>)}</tbody>
         </table></div>
         <h3>Eventos de tracking</h3>
         <div className="tabela"><table>
@@ -757,15 +758,15 @@ export function Consolidacao() {
             <button onClick={() => setForm({ ...sel, destino_cidade: sel.destino_cidade ?? '' })}>Alterar</button>
             <Sel itens={aux('pedidos')} value={pedido} vazio="Pedido a consolidar…" rotulo={pedidoRotulo} onChange={setPedido} />
             <button disabled={!pedido} onClick={() => { post('pedidos', { movimento_id: pedido }); setPedido(null) }}>Incluir pedido</button>
-            <button className="primario" onClick={() => { const v = window.prompt('Custo total do frete consolidado', String(sel.custo_total)); if (v !== null && confirmar('Fechar a consolidação e ratear o custo?')) post('fechar', { custo_total: Number(v) }) }}>Fechar e ratear</button></>}
+            <button className="primario" onClick={async () => { const v = await pedirTexto('Custo total do frete consolidado', String(sel.custo_total)); if (v !== null && (await confirmar('Fechar a consolidação e ratear o custo?'))) post('fechar', { custo_total: Number(v) }) }}>Fechar e ratear</button></>}
           {sel.estado === 'FECHADA' && <button className="primario" onClick={() => setVeiculo({ transportadora_id: null, veiculo_placa: '', motorista_nome: '', motorista_cpf: '' })}>Programar transporte</button>}
-          {['ABERTA', 'FECHADA'].includes(sel.estado) && <button className="perigo" onClick={() => confirmar('Cancelar a consolidação?') && post('cancelar')}>Cancelar</button>}
+          {['ABERTA', 'FECHADA'].includes(sel.estado) && <button className="perigo" onClick={async () => (await confirmar('Cancelar a consolidação?')) && post('cancelar')}>Cancelar</button>}
         </div>
         <div className="tabela"><table>
           <thead><tr><th>Seq.</th><th>Pedido</th><th>Item</th><th className="num">Qtd</th><th className="num">Peso</th><th className="num">Volume</th><th className="num">Valor</th><th className="num">Custo rateado</th><th></th></tr></thead>
           <tbody>{sel.itens.map((i: any) => <tr key={i.id}><td>{i.sequencia}</td><td>{nomePedido(i.movimento_id)}</td><td>{i.produto_id}</td><td className="num">{num(i.quantidade, 0)}</td>
             <td className="num">{num(i.peso)}</td><td className="num">{num(i.volume_m3)}</td><td className="num">{brl(i.valor)}</td><td className="num">{brl(i.custo_rateado)}</td>
-            <td>{sel.estado === 'ABERTA' && <button className="pequeno" onClick={() => confirmar('Retirar este pedido?') && tentar(() => api(`${B}/consolidacoes/${sel.id}/pedidos/${i.movimento_id}`, { method: 'DELETE' }), setErro, carregar)}>Retirar pedido</button>}</td></tr>)}</tbody>
+            <td>{sel.estado === 'ABERTA' && <button className="pequeno" onClick={async () => (await confirmar('Retirar este pedido?')) && tentar(() => api(`${B}/consolidacoes/${sel.id}/pedidos/${i.movimento_id}`, { method: 'DELETE' }), setErro, carregar)}>Retirar pedido</button>}</td></tr>)}</tbody>
         </table></div>
       </div>}
       {form && <Modal titulo={form.id ? `Consolidação ${form.numero}` : 'Nova consolidação'} onFechar={() => setForm(null)}>
@@ -835,8 +836,8 @@ export function Ocorrencias() {
           {['ABERTA', 'EM_TRATATIVA'].includes(sel.estado) && <>
             <button onClick={() => setForm({ ...sel, responsavel_tratativa: sel.responsavel_tratativa ?? '', previsao_resolucao: sel.previsao_resolucao ?? '' })}>Alterar</button>
             <button onClick={() => setAcao({ responsavel: '', acao: '', prazo: hoje(1) })}>Nova ação</button>
-            <button className="primario" onClick={() => { const s = window.prompt('Solução'); if (s) post('resolver', { solucao: s }) }}>Resolver</button>
-            <button className="perigo" onClick={() => { const m = window.prompt('Motivo do cancelamento'); if (m) post('cancelar', { motivo: m }) }}>Cancelar</button></>}
+            <button className="primario" onClick={async () => { const s = await pedirTexto('Solução'); if (s) post('resolver', { solucao: s }) }}>Resolver</button>
+            <button className="perigo" onClick={async () => { const m = await pedirTexto('Motivo do cancelamento'); if (m) post('cancelar', { motivo: m }) }}>Cancelar</button></>}
         </div>
         <div className="tabela"><table>
           <thead><tr><th>Responsável</th><th>Ação</th><th>Prazo</th><th>Status</th><th></th></tr></thead>
@@ -956,7 +957,7 @@ export function Comprovantes() {
         <h3>Assinatura do recebedor</h3>
         <Assinatura onChange={v => setPod((x: any) => ({ ...x, assinatura: v }))} />
         <p className="muted">O comprovante é selado com hash SHA-256 e assinatura HMAC do servidor; não pode ser alterado depois.</p>
-        <div className="botoes"><button className="primario" onClick={() => confirmar('Registrar o comprovante? Ele não poderá ser alterado.') && registrar()}>Registrar</button></div>
+        <div className="botoes"><button className="primario" onClick={async () => (await confirmar('Registrar o comprovante? Ele não poderá ser alterado.')) && registrar()}>Registrar</button></div>
       </Modal>}
 
       {ver && <Modal titulo={`Comprovante — ${ver.documento}`} onFechar={() => setVer(null)} largo>
@@ -989,8 +990,8 @@ export function CustosFrete() {
     api<any[]>(`${B}/custos${estado ? `?estado=${estado}` : ''}`).then(l => { setLista(l); setSel((s: any) => l.find(x => x.id === s?.id) ?? null) }).catch(e => setErro(e.message))
   }, [estado])
   useEffect(carregar, [carregar])
-  const post = (caminho: string, body?: any, msg?: string) => {
-    if (msg && !confirmar(msg)) return
+  const post = async (caminho: string, body?: any, msg?: string) => {
+    if (msg && !(await confirmar(msg))) return
     tentar(() => api(`${B}/custos/${sel.id}/${caminho}`, { method: 'POST', body }), setErro, carregar)
   }
   const valores = ['valor_frete', 'ad_valorem', 'pedagio', 'seguro', 'despesa_adicional'] as const
@@ -1025,7 +1026,7 @@ export function CustosFrete() {
           {sel.estado === 'LANCADO' && <>
             <button onClick={() => setForm({ ...sel, justificativa_divergencia: sel.justificativa_divergencia ?? '' })}>Alterar</button>
             <button className="primario" onClick={() => post('aprovar', undefined, 'Aprovar o frete e gerar o título a pagar?')}>Aprovar</button></>}
-          {sel.estado !== 'CANCELADO' && <button className="perigo" onClick={() => { const m = window.prompt('Motivo do cancelamento'); if (m) post('cancelar', { motivo: m }) }}>Cancelar</button>}
+          {sel.estado !== 'CANCELADO' && <button className="perigo" onClick={async () => { const m = await pedirTexto('Motivo do cancelamento'); if (m) post('cancelar', { motivo: m }) }}>Cancelar</button>}
           {sel.documento_transporte && <a href={sel.documento_transporte} target="_blank" rel="noreferrer">Documento de transporte</a>}
         </div>
         <h3>Rateio entre pedidos ({sel.criterio_rateio.toLowerCase()})</h3>

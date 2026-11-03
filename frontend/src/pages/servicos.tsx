@@ -2,12 +2,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, brl, dataBR, hoje, num } from '../api'
 import Modal from '../components/Modal'
+import { confirmar as confirmarDialogo, pedirTexto } from '../components/Dialogo'
 
 const B = '/servicos'
 async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: () => void) {
   try { setErro(''); await f(); depois?.() } catch (e: any) { setErro(e.message) }
 }
-const confirmar = (texto: string) => window.confirm(texto)
+const confirmar = async (texto: string) => await confirmarDialogo(texto)
 const dataHora = (s?: string | null) => (s ? `${dataBR(s)} ${s.slice(11, 16)}` : '—')
 const VERDE = ['ACEITA', 'FATURADA', 'ENCERRADA', 'EMITIDO', 'APROVADO', 'RESOLVIDO', 'ENCERRADO', 'VIGENTE', 'CONCLUIDA', 'COBERTA', 'REALIZADA', 'OK']
 const VERMELHO = ['CANCELADO', 'CANCELADA', 'REPROVADO', 'REJEITADO', 'EXPIRADA', 'NAO_COBERTA', 'NOK']
@@ -92,7 +93,7 @@ export function CatalogoServicos() {
             <td>{s.garantia_dias} dias</td><td>{s.codigo_tributacao_nacional} / {num(s.aliquota_iss)}%{s.iss_retido ? ' retido' : ''}</td>
             <td><Situacao s={s.ativo ? 'ATIVO' : 'CANCELADO'} /></td>
             <td className="acoes"><button className="pequeno" onClick={() => setForm({ ...s, codigo_nbs: s.codigo_nbs ?? '', componentes: s.componentes.map((c: any) => ({ tipo: c.tipo, produto_id: c.produto_id, descricao: c.descricao, quantidade: c.quantidade, custo_unitario: c.custo_unitario, preco_unitario: c.preco_unitario })) })}>Editar</button>
-              <button className="pequeno perigo" onClick={() => confirmar(`Excluir ${s.codigo}?`) && tentar(() => api(`${B}/catalogo/${s.id}`, { method: 'DELETE' }), setErro, carregar)}>Excluir</button></td>
+              <button className="pequeno perigo" onClick={async () => (await confirmar(`Excluir ${s.codigo}?`)) && tentar(() => api(`${B}/catalogo/${s.id}`, { method: 'DELETE' }), setErro, carregar)}>Excluir</button></td>
           </tr>)}</tbody>
         </table>{lista.length === 0 && <div className="vazio">Nenhum serviço.</div>}</div>
       </>}
@@ -221,13 +222,13 @@ export function Chamados() {
   }, [filtro])
   useEffect(carregar, [carregar])
   const abrir = (id: number) => api(`${B}/chamados/${id}`).then(setDet).catch(e => setErro(e.message))
-  const mover = (c: any, estado: string) => {
+  const mover = async (c: any, estado: string) => {
     if (!c.transicoes.includes(estado)) { setErro(`Transição de ${c.estado} para ${estado} não permitida`); return }
     let observacao: string | null = null
     if (['RESOLVIDO', 'CANCELADO'].includes(estado)) {
-      observacao = window.prompt(estado === 'RESOLVIDO' ? 'Solução aplicada' : 'Motivo do cancelamento')
+      observacao = (await pedirTexto(estado === 'RESOLVIDO' ? 'Solução aplicada' : 'Motivo do cancelamento'))
       if (!observacao) return
-    } else if (!confirmar(`Mover o chamado ${c.numero} para ${TITULO_ESTADO[estado]}?`)) return
+    } else if (!(await confirmar(`Mover o chamado ${c.numero} para ${TITULO_ESTADO[estado]}?`))) return
     tentar(() => api(`${B}/chamados/${c.id}/mover`, { body: { estado, observacao } }), setErro, () => { carregar(); if (det?.id === c.id) abrir(c.id) })
   }
   const filtrar = (c: any) => (!filtro.prioridade || c.prioridade === filtro.prioridade) && (!filtro.q || c.assunto.toLowerCase().includes(filtro.q.toLowerCase()))
@@ -375,7 +376,7 @@ export function Triagem() {
           {concluir.decisao === 'ORCAMENTO' && <label>Validade (dias)<input type="number" value={concluir.validade_dias} onChange={e => setConcluir({ ...concluir, validade_dias: Number(e.target.value) })} /></label>}
           <label className="span4">Justificativa<textarea value={concluir.justificativa} onChange={e => setConcluir({ ...concluir, justificativa: e.target.value })} /></label>
         </div>
-        <div className="botoes"><button className="primario" onClick={() => confirmar(`Concluir como ${concluir.decisao}?`) && tentar(() => api(`${B}/triagens/${concluir.id}/concluir`, { body: { ...concluir, justificativa: nulo(concluir.justificativa) } }), setErro, () => { setConcluir(null); carregar() })}>Concluir</button></div>
+        <div className="botoes"><button className="primario" onClick={async () => (await confirmar(`Concluir como ${concluir.decisao}?`)) && tentar(() => api(`${B}/triagens/${concluir.id}/concluir`, { body: { ...concluir, justificativa: nulo(concluir.justificativa) } }), setErro, () => { setConcluir(null); carregar() })}>Concluir</button></div>
       </Modal>}
     </>
   )
@@ -391,7 +392,7 @@ export function OrcamentosServico() {
   const [erro, setErro] = useState('')
   const carregar = useCallback(() => { api<any[]>(`${B}/orcamentos${estado ? `?estado=${estado}` : ''}`).then(setLista).catch(e => setErro(e.message)) }, [estado])
   useEffect(carregar, [carregar])
-  const acao = (o: any, a: string, texto: string, corpo?: any) => confirmar(texto) && tentar(() => api(`${B}/orcamentos/${o.id}/${a}`, { method: 'POST', body: corpo }), setErro, carregar)
+  const acao = async (o: any, a: string, texto: string, corpo?: any) => (await confirmar(texto)) && tentar(() => api(`${B}/orcamentos/${o.id}/${a}`, { method: 'POST', body: corpo }), setErro, carregar)
   const subtotal = form ? form.itens.reduce((s: number, i: any) => s + Number(i.quantidade || 0) * Number(i.preco_unitario || 0), 0) : 0
   const precoPadrao = (i: any) => i.tipo === 'SERVICO' ? aux('servicos').find(s => s.id === i.servico_id)?.preco_base : aux('produtos').find(p => p.id === i.produto_id)?.preco_venda
   return (
@@ -408,10 +409,10 @@ export function OrcamentosServico() {
           <td><Situacao s={o.estado} />{o.os_id ? <div className="muted">OS gerada</div> : null}</td>
           <td className="acoes">
             {o.estado === 'RASCUNHO' && <><button className="pequeno" onClick={() => setForm({ ...o, observacao: o.observacao ?? '', itens: o.itens.map((i: any) => ({ tipo: i.tipo, servico_id: i.servico_id, produto_id: i.produto_id, descricao: i.descricao, quantidade: i.quantidade, preco_unitario: i.preco_unitario })) })}>Editar</button>
-              <button className="pequeno" onClick={() => acao(o, 'enviar', 'Enviar ao cliente?')}>Enviar</button></>}
-            {o.estado === 'ENVIADO' && <><button className="pequeno primario" onClick={() => acao(o, 'aprovar', 'Aprovar e gerar a OS?')}>Aprovar</button>
-              <button className="pequeno" onClick={() => { const m = window.prompt('Motivo da reprovação'); if (m) tentar(() => api(`${B}/orcamentos/${o.id}/reprovar`, { body: { motivo: m } }), setErro, carregar) }}>Reprovar</button></>}
-            {['RASCUNHO', 'ENVIADO'].includes(o.estado) && <button className="pequeno perigo" onClick={() => { const m = window.prompt('Motivo do cancelamento'); if (m) tentar(() => api(`${B}/orcamentos/${o.id}/cancelar`, { body: { motivo: m } }), setErro, carregar) }}>Cancelar</button>}
+              <button className="pequeno" onClick={async () => await acao(o, 'enviar', 'Enviar ao cliente?')}>Enviar</button></>}
+            {o.estado === 'ENVIADO' && <><button className="pequeno primario" onClick={async () => await acao(o, 'aprovar', 'Aprovar e gerar a OS?')}>Aprovar</button>
+              <button className="pequeno" onClick={async () => { const m = await pedirTexto('Motivo da reprovação'); if (m) tentar(() => api(`${B}/orcamentos/${o.id}/reprovar`, { body: { motivo: m } }), setErro, carregar) }}>Reprovar</button></>}
+            {['RASCUNHO', 'ENVIADO'].includes(o.estado) && <button className="pequeno perigo" onClick={async () => { const m = await pedirTexto('Motivo do cancelamento'); if (m) tentar(() => api(`${B}/orcamentos/${o.id}/cancelar`, { body: { motivo: m } }), setErro, carregar) }}>Cancelar</button>}
           </td></tr>)}</tbody>
       </table>{lista.length === 0 && <div className="vazio">Nenhum orçamento.</div>}</div>
 
@@ -467,9 +468,9 @@ export function OrdensServico() {
   const salvar = () => tentar(() => api(form.id ? `${B}/ordens/${form.id}` : `${B}/ordens`, { method: form.id ? 'PUT' : 'POST', body: { ...form, endereco: nulo(form.endereco), local_id: nulo(form.local_id) } }), setErro, () => { setForm(null); carregar() })
   const Acoes = ({ o }: { o: any }) => <>
     {['ABERTA', 'AGENDADA'].includes(o.estado) && <button className="pequeno" onClick={e => { e.stopPropagation(); setAgenda({ id: o.id, tecnico_id: o.tecnico_id, inicio: `${hoje(1)}T09:00`, fim: `${hoje(1)}T11:00`, deslocamento_min: '' }) }}>Agendar</button>}
-    {o.estado === 'AGENDADA' && <button className="pequeno primario" onClick={e => { e.stopPropagation(); if (confirmar('Iniciar a execução (check-in)?')) tentar(() => api(`${B}/ordens/${o.id}/iniciar`, { body: {} }), setErro, depois(o.id)) }}>Iniciar</button>}
+    {o.estado === 'AGENDADA' && <button className="pequeno primario" onClick={async e => { e.stopPropagation(); if (await confirmar('Iniciar a execução (check-in)?')) tentar(() => api(`${B}/ordens/${o.id}/iniciar`, { body: {} }), setErro, depois(o.id)) }}>Iniciar</button>}
     {o.estado === 'CONCLUIDA' && <button className="pequeno primario" onClick={e => { e.stopPropagation(); setAceite({ id: o.id, responsavel_cliente: '', assinatura: '', pendencias: '', observacao: '' }) }}>Aceite</button>}
-    {!['ACEITA', 'FATURADA', 'ENCERRADA', 'CANCELADA'].includes(o.estado) && <button className="pequeno perigo" onClick={e => { e.stopPropagation(); const m = window.prompt('Motivo do cancelamento (peças consumidas voltam ao estoque)'); if (m) tentar(() => api(`${B}/ordens/${o.id}/cancelar`, { body: { motivo: m } }), setErro, depois(o.id)) }}>Cancelar</button>}
+    {!['ACEITA', 'FATURADA', 'ENCERRADA', 'CANCELADA'].includes(o.estado) && <button className="pequeno perigo" onClick={async e => { e.stopPropagation(); const m = await pedirTexto('Motivo do cancelamento (peças consumidas voltam ao estoque)'); if (m) tentar(() => api(`${B}/ordens/${o.id}/cancelar`, { body: { motivo: m } }), setErro, depois(o.id)) }}>Cancelar</button>}
   </>
   return (
     <>
@@ -508,7 +509,7 @@ export function OrdensServico() {
         <h3>Atividades</h3>
         <div className="tabela"><table><thead><tr><th>Tarefa</th><th>Responsável</th><th className="num">Previsto (h)</th><th className="num">Realizado (h)</th><th>Concluída</th><th></th></tr></thead>
           <tbody>{det.atividades.map((a: any) => <tr key={a.id}><td>{a.tarefa}</td><td>{a.responsavel ?? '—'}</td><td className="num">{num(a.horas_previstas, 2)}</td><td className="num">{num(a.horas_realizadas, 2)}</td><td>{a.concluida ? 'sim' : 'não'}</td>
-            <td>{det.estado === 'EM_EXECUCAO' && <button className="pequeno" onClick={() => { const h = window.prompt('Horas realizadas', String(a.horas_realizadas)); if (h != null) tentar(() => api(`${B}/ordens/${det.id}/atividades/${a.id}`, { method: 'PUT', body: { horas_realizadas: Number(h), concluida: true } }), setErro, depois(det.id)) }}>Apontar</button>}</td></tr>)}</tbody></table></div>
+            <td>{det.estado === 'EM_EXECUCAO' && <button className="pequeno" onClick={async () => { const h = await pedirTexto('Horas realizadas', String(a.horas_realizadas)); if (h != null) tentar(() => api(`${B}/ordens/${det.id}/atividades/${a.id}`, { method: 'PUT', body: { horas_realizadas: Number(h), concluida: true } }), setErro, depois(det.id)) }}>Apontar</button>}</td></tr>)}</tbody></table></div>
         <h3>Materiais</h3>
         <div className="tabela"><table><thead><tr><th>Produto</th><th className="num">Previsto</th><th className="num">Consumido</th><th className="num">Devolvido</th><th className="num">Preço</th><th>Cobrar</th></tr></thead>
           <tbody>{det.materiais.map((m: any) => <tr key={m.id}><td>{aux('produtos').find(p => p.id === m.produto_id)?.descricao ?? m.produto_id}</td><td className="num">{num(m.quantidade_prevista, 2)}</td><td className="num">{num(m.quantidade_consumida, 2)}</td><td className="num">{num(m.quantidade_devolvida, 2)}</td><td className="num">{brl(m.preco_unitario)}</td><td>{m.cobrar ? 'sim' : 'não'}</td></tr>)}</tbody></table></div>
@@ -614,7 +615,7 @@ export function AgendaTecnicos() {
         <div className="tabela"><table>
           <thead><tr><th>Início</th><th>Fim</th><th>Cliente</th><th>Endereço</th><th>OS</th><th>Desloc.</th><th>Situação</th><th></th></tr></thead>
           <tbody>{visitas.map(v => <tr key={v.id}><td>{dataHora(v.inicio)}</td><td>{v.fim.slice(11, 16)}</td><td>{v.cliente}</td><td>{v.endereco}</td><td>{v.os_numero ?? '—'}</td><td>{v.deslocamento_min} min</td><td><Situacao s={v.estado} /></td>
-            <td>{v.estado === 'AGENDADA' && <button className="pequeno perigo" onClick={() => { const m = window.prompt('Motivo do cancelamento'); if (m) tentar(() => api(`${B}/visitas/${v.id}/cancelar`, { body: { motivo: m } }), setErro, detalhar) }}>Cancelar</button>}</td></tr>)}</tbody>
+            <td>{v.estado === 'AGENDADA' && <button className="pequeno perigo" onClick={async () => { const m = await pedirTexto('Motivo do cancelamento'); if (m) tentar(() => api(`${B}/visitas/${v.id}/cancelar`, { body: { motivo: m } }), setErro, detalhar) }}>Cancelar</button>}</td></tr>)}</tbody>
         </table>{visitas.length === 0 && <div className="vazio">Sem visitas a partir do dia.</div>}</div>
       </>}
 
@@ -702,7 +703,7 @@ export function ExecucaoChecklist() {
         {sel.estado === 'EM_ANDAMENTO' && <div className="botoes">
           <button onClick={() => setConsumo({ produto_id: null, quantidade: 1, devolver: false })}>Consumir / devolver peça</button>
           <button onClick={() => salvar(false)}>Salvar</button>
-          <button className="primario" onClick={() => confirmar('Concluir a execução e a OS?') && salvar(true)}>Concluir execução</button></div>}
+          <button className="primario" onClick={async () => (await confirmar('Concluir a execução e a OS?')) && salvar(true)}>Concluir execução</button></div>}
       </Modal>}
 
       {consumo && <Modal titulo="Peças da OS" onFechar={() => setConsumo(null)} estreito>
@@ -756,8 +757,8 @@ export function FaturamentoServicos() {
           <td><Situacao s={f.estado} />{f.motivo && <div className="muted">{f.motivo}</div>}</td>
           <td className="acoes">
             {['RASCUNHO', 'REJEITADO'].includes(f.estado) && !f.nfse_id && <button className="pequeno" onClick={() => setEdit({ ...f })}>Ajustar</button>}
-            {['RASCUNHO', 'REJEITADO'].includes(f.estado) && <button className="pequeno primario" onClick={() => confirmar(`Emitir ${f.documento === 'NFSE' ? 'a NFS-e' : 'o recibo'} de ${brl(f.valor_liquido)}?`) && tentar(() => api(`${B}/faturamentos/${f.id}/emitir`, { method: 'POST' }), setErro, carregar)}>Emitir</button>}
-            {f.estado !== 'CANCELADO' && <button className="pequeno perigo" onClick={() => { const m = window.prompt('Justificativa do cancelamento (mín. 15 caracteres)'); if (m) tentar(() => api(`${B}/faturamentos/${f.id}/cancelar`, { body: { motivo: m } }), setErro, carregar) }}>Cancelar</button>}
+            {['RASCUNHO', 'REJEITADO'].includes(f.estado) && <button className="pequeno primario" onClick={async () => (await confirmar(`Emitir ${f.documento === 'NFSE' ? 'a NFS-e' : 'o recibo'} de ${brl(f.valor_liquido)}?`)) && tentar(() => api(`${B}/faturamentos/${f.id}/emitir`, { method: 'POST' }), setErro, carregar)}>Emitir</button>}
+            {f.estado !== 'CANCELADO' && <button className="pequeno perigo" onClick={async () => { const m = await pedirTexto('Justificativa do cancelamento (mín. 15 caracteres)'); if (m) tentar(() => api(`${B}/faturamentos/${f.id}/cancelar`, { body: { motivo: m } }), setErro, carregar) }}>Cancelar</button>}
           </td></tr>)}</tbody>
       </table>{lista.length === 0 && <div className="vazio">Nenhum faturamento.</div>}</div>
 
@@ -817,14 +818,14 @@ export function Garantias() {
         <p><Situacao s={det.situacao} /> {dataBR(det.data_inicio)} a {dataBR(det.data_fim)} ({det.prazo_dias} dias)</p>
         <p><strong>Cobertura:</strong> {det.cobertura}</p><p><strong>Exclusões:</strong> {det.exclusoes ?? '—'}</p>
         <div className="botoes">
-          {det.estado !== 'CANCELADA' && <button className="pequeno" onClick={() => { const p = window.prompt('Problema relatado'); if (p) tentar(() => api(`${B}/garantias/${det.id}/ocorrencias`, { body: { problema: p } }), setErro, () => { abrir(det.id); carregar() }) }}>Registrar ocorrência</button>}
-          {det.estado !== 'CANCELADA' && <button className="pequeno perigo" onClick={() => { const m = window.prompt('Motivo do cancelamento'); if (m) tentar(() => api(`${B}/garantias/${det.id}/cancelar`, { body: { motivo: m } }), setErro, () => { abrir(det.id); carregar() }) }}>Cancelar garantia</button>}
+          {det.estado !== 'CANCELADA' && <button className="pequeno" onClick={async () => { const p = await pedirTexto('Problema relatado'); if (p) tentar(() => api(`${B}/garantias/${det.id}/ocorrencias`, { body: { problema: p } }), setErro, () => { abrir(det.id); carregar() }) }}>Registrar ocorrência</button>}
+          {det.estado !== 'CANCELADA' && <button className="pequeno perigo" onClick={async () => { const m = await pedirTexto('Motivo do cancelamento'); if (m) tentar(() => api(`${B}/garantias/${det.id}/cancelar`, { body: { motivo: m } }), setErro, () => { abrir(det.id); carregar() }) }}>Cancelar garantia</button>}
         </div>
         <div className="tabela"><table><thead><tr><th>Data</th><th>Problema</th><th>Decisão</th><th>Justificativa</th><th></th></tr></thead>
           <tbody>{det.ocorrencias.map((o: any) => <tr key={o.id}><td>{dataBR(o.data)}</td><td>{o.problema}</td><td><Situacao s={o.decisao} /></td><td>{o.justificativa ?? '—'}</td>
             <td>{o.decisao === 'EM_ANALISE' && <>
               <button className="pequeno primario" onClick={() => tentar(() => api(`${B}/garantias/${det.id}/ocorrencias/${o.id}/decidir`, { body: { decisao: 'COBERTA' } }), setErro, () => abrir(det.id))}>Coberta</button>
-              <button className="pequeno" onClick={() => { const j = window.prompt('Justificativa da negativa'); if (j) tentar(() => api(`${B}/garantias/${det.id}/ocorrencias/${o.id}/decidir`, { body: { decisao: 'NAO_COBERTA', justificativa: j } }), setErro, () => abrir(det.id)) }}>Não coberta</button></>}</td></tr>)}</tbody></table></div>
+              <button className="pequeno" onClick={async () => { const j = await pedirTexto('Justificativa da negativa'); if (j) tentar(() => api(`${B}/garantias/${det.id}/ocorrencias/${o.id}/decidir`, { body: { decisao: 'NAO_COBERTA', justificativa: j } }), setErro, () => abrir(det.id)) }}>Não coberta</button></>}</td></tr>)}</tbody></table></div>
       </Modal>}
 
       {form && <Modal titulo="Nova garantia" onFechar={() => setForm(null)}>
@@ -876,7 +877,7 @@ export function SlaEscalonamento() {
           <tbody>{painel.chamados.map((c: any) => <tr key={c.id} className={c.violacao_resolucao ? 'alerta' : ''}><td>#{c.numero} {c.assunto}</td><td>{c.cliente}</td><td>{c.contrato ?? '—'}</td><td><Prioridade p={c.prioridade} /></td>
             <td>{dataHora(c.prazo_resposta)}</td><td>{dataHora(c.prazo_resolucao)}</td><td className="num">{num(c.tempo_decorrido_horas, 1)}{c.pausado ? ' (pausado)' : ''}</td><td className="num">{num(c.percentual_consumido, 0)}%</td>
             <td>{[c.violacao_resposta && 'resposta', c.violacao_resolucao && 'resolução'].filter(Boolean).join(', ') || '—'}</td><td>{c.nivel_escalonamento}</td>
-            <td><button className="pequeno" onClick={() => { const r = window.prompt('Escalonar para (responsável)'); const m = r && window.prompt('Motivo'); if (r && m) tentar(() => api(`${B}/chamados/${c.id}/escalonar`, { body: { responsavel: r, motivo: m } }), setErro, carregar) }}>Escalonar</button></td></tr>)}</tbody>
+            <td><button className="pequeno" onClick={async () => { const r = await pedirTexto('Escalonar para (responsável)'); const m = r && (await pedirTexto('Motivo')); if (r && m) tentar(() => api(`${B}/chamados/${c.id}/escalonar`, { body: { responsavel: r, motivo: m } }), setErro, carregar) }}>Escalonar</button></td></tr>)}</tbody>
         </table>{painel.chamados.length === 0 && <div className="vazio">Nenhum chamado aberto.</div>}</div>
       </>}
       <h2>Políticas</h2>

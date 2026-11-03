@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, brl, dataBR, getToken, hoje } from '../api'
 import LinhaDoTempo from './LinhaDoTempo'
 import Modal from './Modal'
+import { pedirTexto } from './Dialogo'
 
 const ABAS = [['identificacao', 'Identificação'], ['parcelas', 'Parcelas'], ['baixas', 'Baixas'], ['cobranca', 'Cobrança'],
   ['contabil', 'Contábil'], ['integracoes', 'Integrações'], ['documentos', 'Documentos'], ['auditoria', 'Auditoria e versões'],
@@ -47,12 +48,12 @@ export default function TituloFicha({ id, onFechar, onMudou }: { id: number; onF
       {f.remessa_enviada && <div className="aviso">Em curso no banco: {f.remessa_enviada}</div>}
       {f.alertas_duplicidade.filter((a: any) => !a.resolvido).map((a: any) => <div key={a.id} className="aviso">
         Possível duplicidade com {a.semelhante.documento} ({a.motivo}).{' '}
-        <button className="pequeno" onClick={() => { const m = prompt('Como foi resolvido?'); if (m) exec(() => api(`/financeiro/titulos/duplicidades/${a.id}/resolver`, { body: { motivo: m } })) }}>Resolver</button></div>)}
+        <button className="pequeno" onClick={async () => { const m = await pedirTexto('Como foi resolvido?'); if (m) exec(() => api(`/financeiro/titulos/duplicidades/${a.id}/resolver`, { body: { motivo: m } })) }}>Resolver</button></div>)}
       {erro && <div className="erro">{erro}</div>}
       <div className="botoes" style={{ marginTop: 0 }}>
         {t.status === 'APROVACAO' && <>
           <button className="primario" onClick={() => exec(() => api(`/financeiro/titulos/${id}/aprovar`, { method: 'POST' }))}>Aprovar</button>
-          <button onClick={() => { const m = prompt('Motivo da reprovação:'); if (m) exec(() => api(`/financeiro/titulos/${id}/reprovar`, { body: { motivo: m } })) }}>Reprovar</button></>}
+          <button onClick={async () => { const m = await pedirTexto('Motivo da reprovação:'); if (m) exec(() => api(`/financeiro/titulos/${id}/reprovar`, { body: { motivo: m } })) }}>Reprovar</button></>}
         <button onClick={() => setAcao({ tipo: 'duplicar', vencimento: hoje(30), numero: '', valor: '' })}>Duplicar</button>
         {pendente && <button onClick={() => setAcao({ tipo: 'desmembrar', parcelas: [{ vencimento: t.vencimento, valor: (t.saldo / 2).toFixed(2) }, { vencimento: hoje(60), valor: (t.saldo - Number((t.saldo / 2).toFixed(2))).toFixed(2) }] })}>Desmembrar</button>}
       </div>

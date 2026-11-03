@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, baixar, brl, num } from '../api'
 import Modal from '../components/Modal'
+import { pedirTexto } from '../components/Dialogo'
 
 type Coluna = { nome: string; obrigatoria: boolean; tipo: string }
 type Entidade = {
@@ -219,7 +220,7 @@ function DetalheJob({ id, fechar, aoMudar }: { id: number; fechar: () => void; a
           {' '}<button className="pequeno" onClick={() => chamar(`/importacao/jobs/${job.id}/aprovacao/solicitar`)}>Solicitar aprovação</button>
           {aprovacao.aprovacao?.estado === 'PENDENTE' && <>
             <button className="pequeno" onClick={() => chamar(`/importacao/jobs/${job.id}/aprovacao/decidir`, { aprovar: true })}>Aprovar</button>
-            <button className="pequeno perigo" onClick={() => { const c = prompt('Motivo da rejeição:'); if (c) chamar(`/importacao/jobs/${job.id}/aprovacao/decidir`, { aprovar: false, comentario: c }) }}>Rejeitar</button></>}
+            <button className="pequeno perigo" onClick={async () => { const c = await pedirTexto('Motivo da rejeição:'); if (c) chamar(`/importacao/jobs/${job.id}/aprovacao/decidir`, { aprovar: false, comentario: c }) }}>Rejeitar</button></>}
         </div>)}
       <div className="filtros">
         <label className="inline"><input type="checkbox" checked={atualizar}

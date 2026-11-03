@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, baixar, brl, dataBR, hoje } from '../api'
 import Modal from '../components/Modal'
+import { pedirTexto } from '../components/Dialogo'
 
 const CLASSE: Record<string, string> = {
   EMITIDO: 'ABERTO', EM_REMESSA: 'EM_APROVACAO', REGISTRADO: 'APROVADO', LIQUIDADO: 'BAIXADO', BAIXADO: '',
@@ -415,8 +416,8 @@ export function Cartoes() {
           <tr key={v.id}><td>{dataBR(v.data_venda)}</td><td>{nomeAdq(v.adquirente_id)}</td><td>{v.bandeira}</td><td>{v.modalidade} {v.parcelas}x</td>
             <td>{v.nsu}</td><td className="num">{brl(v.valor_bruto)}</td><td className="num">{brl(v.valor_taxa)}</td><td className="num">{brl(v.valor_liquido)}</td>
             <td><Marca e={v.estado} /></td>
-            <td className="acoes">{v.estado === 'ATIVA' && <button className="pequeno" onClick={() => {
-              const motivo = prompt('Motivo do cancelamento'); if (motivo) tentar(() => api(`/cobranca/cartoes/vendas/${v.id}/cancelar`, { body: { motivo } }), setErro, carregar)
+            <td className="acoes">{v.estado === 'ATIVA' && <button className="pequeno" onClick={async () => {
+              const motivo = await pedirTexto('Motivo do cancelamento'); if (motivo) tentar(() => api(`/cobranca/cartoes/vendas/${v.id}/cancelar`, { body: { motivo } }), setErro, carregar)
             }}>Cancelar</button>}</td></tr>
         ))}</tbody>
       </table></div>

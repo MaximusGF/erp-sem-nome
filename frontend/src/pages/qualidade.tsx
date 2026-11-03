@@ -4,6 +4,7 @@ import { api, brl, dataBR, hoje, num } from '../api'
 import { useAuth } from '../auth'
 import Modal from '../components/Modal'
 import { Abas, Eventos, Grade, Sel, Situacao, n, pedirMotivo, tentar, useCad, useLista } from './estoque_wms'
+import { confirmar, pedirTexto } from '../components/Dialogo'
 
 const SEVERIDADES = ['BAIXA', 'MEDIA', 'ALTA', 'CRITICA']
 const ORIGENS_NC = ['INTERNA', 'RECEBIMENTO', 'ESTOQUE', 'PROCESSO', 'PRODUTO_FINAL', 'CLIENTE', 'AUDITORIA', 'FORNECEDOR']
@@ -90,8 +91,8 @@ export function PlanosControle() {
         <h2>Plano {sel.codigo} v{sel.versao} · {sel.caracteristica}{sel.aprovado_por_nome && ` · aprovado por ${sel.aprovado_por_nome}`}</h2>
         <div className="botoes">
           {sel.status === 'RASCUNHO' && pode('QUA_PLANOS', 'alterar') && <button onClick={() => { setAba('id'); setForm({ ...sel, produto_id: sel.produto_id ?? '', processo_origem: sel.processo_origem ?? '', norma_aplicavel: sel.norma_aplicavel ?? '' }) }}>Alterar</button>}
-          {sel.status === 'RASCUNHO' && pode('QUA_PLANOS', 'aprovar') && <button className="primario" onClick={() => confirm('Aprovar o plano (passa a valer)?') && acao('aprovar')}>Aprovar</button>}
-          {sel.status === 'VIGENTE' && pode('QUA_PLANOS', 'revisar') && <button onClick={() => confirm('Criar a revisão do plano?') && acao('revisar')}>Criar revisão</button>}
+          {sel.status === 'RASCUNHO' && pode('QUA_PLANOS', 'aprovar') && <button className="primario" onClick={async () => (await confirmar('Aprovar o plano (passa a valer)?')) && acao('aprovar')}>Aprovar</button>}
+          {sel.status === 'VIGENTE' && pode('QUA_PLANOS', 'revisar') && <button onClick={async () => (await confirmar('Criar a revisão do plano?')) && acao('revisar')}>Criar revisão</button>}
         </div>
         <p className="muted">Critério de aceite: {sel.criterio_aceite} · amostra {sel.tamanho_amostra}{sel.norma_aplicavel && ` · norma ${sel.norma_aplicavel}`} · versões: {sel.versoes.map((v: any) => `v${v.versao} ${v.status.toLowerCase()}`).join(', ')}</p>
         <div className="tabela"><table><thead><tr><th>Variável</th><th>Unidade</th><th className="num">Nominal</th><th className="num">Limite inferior</th><th className="num">Limite superior</th></tr></thead>
@@ -205,10 +206,10 @@ export function InspecoesEstoque() {
         <h2>Inspeção {sel.numero} · {sel.produto}{sel.resultado && ` · ${sel.resultado}`}</h2>
         <div className="botoes">
           {sel.status === 'ABERTA' && pode('QUA_INSPECOES', 'alterar') && <button onClick={() => { setAba('id'); setForm(editar(sel)) }}>Alterar</button>}
-          {sel.status === 'ABERTA' && pode('QUA_INSPECOES', 'inspecionar') && <button className="primario" onClick={() => confirm(sel.bloquear_lote && sel.lote_id ? 'Iniciar a inspeção e bloquear o lote?' : 'Iniciar a inspeção?') && acao('iniciar', {})}>Iniciar</button>}
+          {sel.status === 'ABERTA' && pode('QUA_INSPECOES', 'inspecionar') && <button className="primario" onClick={async () => (await confirmar(sel.bloquear_lote && sel.lote_id ? 'Iniciar a inspeção e bloquear o lote?' : 'Iniciar a inspeção?')) && acao('iniciar', {})}>Iniciar</button>}
           {sel.status === 'EM_INSPECAO' && pode('QUA_INSPECOES', 'inspecionar') && <button onClick={() => setAmostras([{ codigo_amostra: `A${sel.amostras.length + 1}`, parametro: sel.parametros_plano[0]?.variavel ?? '', medida: '', observacao: '', status: '' }])}>Registrar amostras</button>}
           {sel.status === 'EM_INSPECAO' && pode('QUA_INSPECOES', 'concluir') && <button className="primario" onClick={() => setConcluir({ resultado: '', severidade: 'MEDIA' })}>Concluir</button>}
-          {['ABERTA', 'EM_INSPECAO'].includes(sel.status) && pode('QUA_INSPECOES', 'cancelar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
+          {['ABERTA', 'EM_INSPECAO'].includes(sel.status) && pode('QUA_INSPECOES', 'cancelar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
         </div>
         {sel.nao_conformidade_id && <p className="aviso">Reprovada: não conformidade aberta (id {sel.nao_conformidade_id}) e lote em quarentena. Trate em Qualidade → Não conformidades.</p>}
         {sel.parametros_plano.length > 0 && <p className="muted">Limites do plano: {sel.parametros_plano.map((p: any) => `${p.variavel} ${p.limite_inferior ?? '—'} a ${p.limite_superior ?? '—'} ${p.unidade}`).join('; ')}</p>}
@@ -292,9 +293,9 @@ export function NaoConformidades() {
         <h2>NC {sel.numero} · {sel.origem}{sel.fornecedor && ` · ${sel.fornecedor}`}{sel.cliente && ` · ${sel.cliente}`}{sel.disposicao && ` · ${sel.disposicao.replace(/_/g, ' ')}`}</h2>
         <div className="botoes">
           {['ABERTA', 'EM_ANALISE', 'EM_TRATAMENTO'].includes(sel.status) && pode('QUA_NC', 'alterar') && <button onClick={() => { setAba('id'); setForm(editar(sel)) }}>Alterar</button>}
-          {sel.status === 'ABERTA' && pode('QUA_NC', 'analisar') && <button onClick={() => { const c = prompt('Causa provável:', sel.causa_provavel ?? ''); if (c && c.trim()) acao('analisar', { causa_provavel: c.trim() }) }}>Analisar</button>}
+          {sel.status === 'ABERTA' && pode('QUA_NC', 'analisar') && <button onClick={async () => { const c = await pedirTexto('Causa provável:', sel.causa_provavel ?? ''); if (c && c.trim()) acao('analisar', { causa_provavel: c.trim() }) }}>Analisar</button>}
           {['EM_ANALISE', 'EM_TRATAMENTO'].includes(sel.status) && pode('QUA_NC', 'encerrar') && <button className="primario" onClick={() => setEncerrar({ disposicao: 'RETRABALHO', custo: '' })}>Encerrar</button>}
-          {['ABERTA', 'EM_ANALISE', 'EM_TRATAMENTO'].includes(sel.status) && pode('QUA_NC', 'cancelar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
+          {['ABERTA', 'EM_ANALISE', 'EM_TRATAMENTO'].includes(sel.status) && pode('QUA_NC', 'cancelar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
         </div>
         <p>{sel.descricao}</p>
         {sel.causa_provavel && <p className="muted">Causa provável: {sel.causa_provavel}</p>}
@@ -371,7 +372,7 @@ export function Quarentenas() {
         {sel.status === 'RETIDA' && <div className="botoes">
           {pode('QUA_QUARENTENA', 'alterar') && <button onClick={() => { setAba('id'); setForm({ ...sel, quantidade_bloqueada: sel.quantidade_bloqueada ?? '', liberacao_permitida: sel.liberacao_permitida ?? '', laudo: sel.laudo ?? '', itens: sel.itens.map((i: any) => ({ lote_id: i.lote_id, quantidade: i.quantidade })) }) }}>Alterar</button>}
           {pode('QUA_QUARENTENA', 'decidir') && <button className="primario" onClick={() => setDecisao({ laudo: sel.laudo ?? '', observacao: '', itens: Object.fromEntries(sel.itens.map((i: any) => [i.id, 'LIBERAR'])) })}>Decidir</button>}
-          {pode('QUA_QUARENTENA', 'cancelar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do cancelamento (solta os lotes):'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
+          {pode('QUA_QUARENTENA', 'cancelar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do cancelamento (solta os lotes):'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
         </div>}
         {sel.liberacao_permitida && <p className="muted">Liberação permitida: {sel.liberacao_permitida}</p>}
         <div className="tabela"><table><thead><tr><th>Lote</th><th>Produto</th><th className="num">Quantidade</th><th>Situação do lote</th><th>Destino</th></tr></thead>
@@ -444,14 +445,14 @@ export function Capas() {
           {sel.status === 'ABERTA' && pode('QUA_CAPA', 'executar') && <button className="primario" onClick={() => acao('executar', {})}>Iniciar execução</button>}
           {['ABERTA', 'EM_EXECUCAO'].includes(sel.status) && pode('QUA_CAPA', 'alterar') && <button onClick={() => setNovaAcao({ descricao: '', responsavel_id: '', prazo: sel.data_limite })}>Incluir ação</button>}
           {sel.status === 'EM_VERIFICACAO' && pode('QUA_CAPA', 'verificar') && <button className="primario" onClick={() => setVerificar({ eficaz: true, verificacao: '', nova: { descricao: '', responsavel_id: '', prazo: hoje(15) } })}>Verificar eficácia</button>}
-          {['ABERTA', 'EM_EXECUCAO', 'EM_VERIFICACAO'].includes(sel.status) && pode('QUA_CAPA', 'cancelar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
+          {['ABERTA', 'EM_EXECUCAO', 'EM_VERIFICACAO'].includes(sel.status) && pode('QUA_CAPA', 'cancelar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
         </div>
         <div className="form"><p className="span2"><b>Causa raiz:</b> {sel.causa_raiz}</p><p className="span2"><b>Ação imediata:</b> {sel.acao_imediata}</p>
           <p className="span2"><b>Ação corretiva:</b> {sel.acao_corretiva}</p><p className="span2"><b>Critério de eficácia:</b> {sel.criterio_eficacia}</p>
           {sel.verificacao && <p className="span4"><b>Verificação:</b> {sel.verificacao}</p>}</div>
         <div className="tabela"><table><thead><tr><th>Ação</th><th>Responsável</th><th>Prazo</th><th>Evidência</th><th>Situação</th><th /></tr></thead>
           <tbody>{sel.acoes.map((a: any) => <tr key={a.id} className={a.atrasada ? 'alerta' : ''}><td>{a.descricao}</td><td>{a.responsavel}</td><td>{dataBR(a.prazo)}{a.atrasada && ' (atrasada)'}</td><td>{a.evidencia}</td><td><Situacao s={a.status} /></td>
-            <td>{a.status === 'PENDENTE' && sel.status === 'EM_EXECUCAO' && pode('QUA_CAPA', 'executar') && <button className="pequeno" onClick={() => { const ev = prompt('Evidência da conclusão:'); if (ev && ev.trim()) acao(`acoes/${a.id}/concluir`, { evidencia: ev.trim() }) }}>Concluir</button>}</td></tr>)}</tbody></table></div>
+            <td>{a.status === 'PENDENTE' && sel.status === 'EM_EXECUCAO' && pode('QUA_CAPA', 'executar') && <button className="pequeno" onClick={async () => { const ev = await pedirTexto('Evidência da conclusão:'); if (ev && ev.trim()) acao(`acoes/${a.id}/concluir`, { evidencia: ev.trim() }) }}>Concluir</button>}</td></tr>)}</tbody></table></div>
         <Eventos eventos={sel.eventos} />
       </>}
       {novaAcao && <Modal estreito titulo="Incluir ação" onFechar={() => setNovaAcao(null)}>
@@ -523,8 +524,8 @@ export function AuditoriasInternas() {
           {['PLANEJADA', 'EM_EXECUCAO'].includes(sel.status) && pode('QUA_AUDITORIAS', 'alterar') && <button onClick={() => { setAba(sel.status === 'EM_EXECUCAO' ? 'achados' : 'id'); setForm({ ...sel, achados: sel.achados.map((a: any) => ({ requisito: a.requisito, descricao: a.descricao, evidencia: a.evidencia, gravidade: a.gravidade })) }) }}>{sel.status === 'EM_EXECUCAO' ? 'Registrar achados' : 'Alterar'}</button>}
           {sel.status === 'PLANEJADA' && pode('QUA_AUDITORIAS', 'executar') && <button className="primario" onClick={() => acao('iniciar', {})}>Iniciar execução</button>}
           {sel.status === 'EM_EXECUCAO' && pode('QUA_AUDITORIAS', 'concluir') && <button className="primario" onClick={() => setConcluir({ achados_resumo: '', plano_tratamento: '' })}>Concluir</button>}
-          {sel.status === 'CONCLUIDA' && pode('QUA_AUDITORIAS', 'encerrar') && <button className="primario" onClick={() => confirm('Encerrar a auditoria?') && acao('encerrar', {})}>Encerrar</button>}
-          {['PLANEJADA', 'EM_EXECUCAO'].includes(sel.status) && pode('QUA_AUDITORIAS', 'cancelar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
+          {sel.status === 'CONCLUIDA' && pode('QUA_AUDITORIAS', 'encerrar') && <button className="primario" onClick={async () => (await confirmar('Encerrar a auditoria?')) && acao('encerrar', {})}>Encerrar</button>}
+          {['PLANEJADA', 'EM_EXECUCAO'].includes(sel.status) && pode('QUA_AUDITORIAS', 'cancelar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
         </div>
         <p className="muted">Escopo: {sel.escopo}{sel.achados_resumo && ` · Resumo: ${sel.achados_resumo}`}{sel.plano_tratamento && ` · Plano: ${sel.plano_tratamento}`}</p>
         <div className="tabela"><table><thead><tr><th>Requisito</th><th>Descrição</th><th>Evidência</th><th>Gravidade</th><th>NC</th></tr></thead>
@@ -588,8 +589,8 @@ export function HomologacaoQualidade() {
         <h2>Homologação {sel.numero} · {sel.fornecedor}{sel.avaliado_por_nome && ` · avaliada por ${sel.avaliado_por_nome} em ${dataBR(sel.avaliado_em)}`}</h2>
         <div className="botoes">
           {sel.status === 'EM_AVALIACAO' && pode('QUA_HOMOLOGACAO', 'alterar') && <button onClick={() => { setAba('id'); setForm({ ...sel, avaliacao_capacidade: sel.avaliacao_capacidade ?? '', questionario: sel.questionario ?? '', certificacao: sel.certificacao ?? '', certificacao_validade: sel.certificacao_validade ?? '', documentos_legais: sel.documentos_legais ?? '', criterios: sel.criterios.map((c: any) => ({ criterio: c.criterio, peso: c.peso, nota: c.nota, evidencia: c.evidencia ?? '' })) }) }}>Alterar</button>}
-          {sel.status === 'EM_AVALIACAO' && pode('QUA_HOMOLOGACAO', 'avaliar') && <button className="primario" onClick={() => { const j = sel.pontuacao >= 70 ? '' : prompt(`Pontuação ${num(sel.pontuacao, 1)}: justificativa (mín. 10 caracteres):`); if (j !== null) acao('avaliar', { justificativa: j || null }) }}>Avaliar</button>}
-          {['HOMOLOGADO', 'HOMOLOGADO_CONDICIONAL'].includes(sel.status) && pode('QUA_HOMOLOGACAO', 'suspender') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo da suspensão:'); if (m) acao('suspender', { motivo: m }) }}>Suspender</button>}
+          {sel.status === 'EM_AVALIACAO' && pode('QUA_HOMOLOGACAO', 'avaliar') && <button className="primario" onClick={async () => { const j = sel.pontuacao >= 70 ? '' : await pedirTexto(`Pontuação ${num(sel.pontuacao, 1)}: justificativa (mín. 10 caracteres):`); if (j !== null) acao('avaliar', { justificativa: j || null }) }}>Avaliar</button>}
+          {['HOMOLOGADO', 'HOMOLOGADO_CONDICIONAL'].includes(sel.status) && pode('QUA_HOMOLOGACAO', 'suspender') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo da suspensão:'); if (m) acao('suspender', { motivo: m }) }}>Suspender</button>}
         </div>
         {sel.justificativa && <p className="muted">Justificativa: {sel.justificativa}</p>}
         <div className="tabela"><table><thead><tr><th>Critério</th><th className="num">Peso</th><th className="num">Nota (0-10)</th><th>Evidência</th></tr></thead>
@@ -663,7 +664,7 @@ export function Calibracoes() {
         <h2>Instrumento {inst.codigo} · {inst.descricao}{inst.motivo_bloqueio && ` · ${inst.motivo_bloqueio}`}</h2>
         <div className="botoes">
           {pode('QUA_CALIBRACAO', 'alterar') && <button onClick={() => setFormInst({ ...inst, tipo: inst.tipo ?? '', fabricante: inst.fabricante ?? '', numero_serie: inst.numero_serie ?? '', faixa: inst.faixa ?? '', localizacao: inst.localizacao ?? '', ativo: inst.status !== 'INATIVO' })}>Alterar</button>}
-          {pode('QUA_CALIBRACAO', 'bloquear') && inst.status !== 'INATIVO' && <button className={inst.status === 'BLOQUEADO' ? '' : 'perigo'} onClick={() => { const bloquear = inst.status !== 'BLOQUEADO'; const m = bloquear ? pedirMotivo('Motivo do bloqueio:') : 'Desbloqueio'; if (m) tentar(() => api(`/qualidade/instrumentos/${inst.id}/bloqueio`, { body: { bloquear, motivo: bloquear ? m : null } }), setErro, r => { setInst(r); recarregar() }) }}>{inst.status === 'BLOQUEADO' ? 'Desbloquear' : 'Bloquear'}</button>}
+          {pode('QUA_CALIBRACAO', 'bloquear') && inst.status !== 'INATIVO' && <button className={inst.status === 'BLOQUEADO' ? '' : 'perigo'} onClick={async () => { const bloquear = inst.status !== 'BLOQUEADO'; const m = bloquear ? await pedirMotivo('Motivo do bloqueio:') : 'Desbloqueio'; if (m) tentar(() => api(`/qualidade/instrumentos/${inst.id}/bloqueio`, { body: { bloquear, motivo: bloquear ? m : null } }), setErro, r => { setInst(r); recarregar() }) }}>{inst.status === 'BLOQUEADO' ? 'Desbloquear' : 'Bloquear'}</button>}
           {pode('QUA_CALIBRACAO', 'incluir') && <button onClick={() => novaCalibracao(inst.id)}>Calibrar</button>}
         </div>
         <Eventos eventos={inst.eventos} />
@@ -677,8 +678,8 @@ export function Calibracoes() {
         <h2>Calibração {sel.numero} · {sel.instrumento} · tolerância {sel.tolerancia}</h2>
         {sel.status === 'RASCUNHO' && <div className="botoes">
           {pode('QUA_CALIBRACAO', 'alterar') && <button onClick={() => { setAba('id'); setForm({ ...sel, acreditacao: sel.acreditacao ?? '', incerteza: sel.incerteza ?? '', certificado: sel.certificado ?? '', pontos: sel.pontos.map((p: any) => ({ grandeza: p.grandeza, valor_padrao: p.valor_padrao, valor_medido: p.valor_medido })) }) }}>Alterar</button>}
-          {pode('QUA_CALIBRACAO', 'efetivar') && <button className="primario" onClick={() => confirm(`Efetivar a calibração (${sel.resultado ?? 'resultado pelos pontos'})?`) && acao('efetivar', {})}>Efetivar</button>}
-          {pode('QUA_CALIBRACAO', 'alterar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
+          {pode('QUA_CALIBRACAO', 'efetivar') && <button className="primario" onClick={async () => (await confirmar(`Efetivar a calibração (${sel.resultado ?? 'resultado pelos pontos'})?`)) && acao('efetivar', {})}>Efetivar</button>}
+          {pode('QUA_CALIBRACAO', 'alterar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
         </div>}
         <div className="tabela"><table><thead><tr><th>Grandeza</th><th className="num">Valor padrão</th><th className="num">Valor medido</th><th className="num">Desvio</th></tr></thead>
           <tbody>{sel.pontos.map((p: any) => <tr key={p.id} className={Math.abs(Number(p.desvio)) > Number(sel.tolerancia) ? 'alerta' : ''}><td>{p.grandeza}</td><td className="num">{p.valor_padrao}</td><td className="num">{p.valor_medido}</td><td className="num">{p.desvio}</td></tr>)}</tbody></table></div>
@@ -756,7 +757,7 @@ export function Reclamacoes() {
           {['ABERTA', 'EM_ANALISE'].includes(sel.status) && pode('QUA_RECLAMACOES', 'analisar') && <button onClick={() => setPasso({ tipo: 'analisar', procedente: true, analise: sel.analise ?? '', custo: '' })}>Analisar</button>}
           {sel.status === 'EM_ANALISE' && sel.procedente !== null && pode('QUA_RECLAMACOES', 'responder') && <button className="primario" onClick={() => setPasso({ tipo: 'responder', tratativa: sel.procedente ? 'REPARO' : 'IMPROCEDENTE', tratativa_descricao: '', custo: '' })}>Responder</button>}
           {sel.status === 'RESPONDIDA' && pode('QUA_RECLAMACOES', 'encerrar') && <button className="primario" onClick={() => setPasso({ tipo: 'encerrar', aceite: true, observacao: '' })}>Aceite do cliente</button>}
-          {['ABERTA', 'EM_ANALISE'].includes(sel.status) && pode('QUA_RECLAMACOES', 'cancelar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
+          {['ABERTA', 'EM_ANALISE'].includes(sel.status) && pode('QUA_RECLAMACOES', 'cancelar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
         </div>
         <p>{sel.descricao_falha}</p>
         {sel.analise && <p className="muted">Análise: {sel.analise}</p>}

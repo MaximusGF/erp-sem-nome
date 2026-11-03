@@ -5,13 +5,14 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { api, baixar, brl, dataBR, hoje, inicioMes, num } from '../api'
 import Modal from '../components/Modal'
 import TituloFicha from '../components/TituloFicha'
+import { confirmar as confirmarDialogo, pedirTexto } from '../components/Dialogo'
 
 const B = '/bi'
 async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: () => void) {
   try { setErro(''); await f(); depois?.() } catch (e: any) { setErro(e.message) }
 }
-const confirmar = (texto: string) => window.confirm(texto)
-const pedir = (texto: string) => window.prompt(texto) || ''
+const confirmar = async (texto: string) => await confirmarDialogo(texto)
+const pedir = async (texto: string) => (await pedirTexto(texto)) || ''
 
 export function fmt(v: number | null | undefined, unidade?: string) {
   if (v === null || v === undefined) return '—'
@@ -248,7 +249,7 @@ export function Indicadores() {
     setDet(await api(`${B}/indicadores/${i.id}/rastreio?inicio=${f.inicio}&fim=${f.fim}`))
     setHist(await api<any[]>(`${B}/indicadores/${i.id}/historico?meses=6`).catch(() => null))
   }, setErro)
-  const excluir = (i: any) => confirmar(`Excluir o indicador ${i.codigo}?`) && tentar(() => api(`${B}/indicadores/${i.id}`, { method: 'DELETE' }), setErro, carregar)
+  const excluir = async (i: any) => (await confirmar(`Excluir o indicador ${i.codigo}?`)) && tentar(() => api(`${B}/indicadores/${i.id}`, { method: 'DELETE' }), setErro, carregar)
   return <>
     <div className="topo"><h1>Indicadores, metas e desvios</h1><div className="botoes" style={{ marginTop: 0 }}>
       <button onClick={() => tentar(() => api(`${B}/indicadores/padrao`, { body: {} }), setErro, carregar)}>Carregar indicadores padrão</button>
@@ -265,7 +266,7 @@ export function Indicadores() {
         <td className="num">{fmt(i.valor, i.unidade)}</td><td className="num">{fmt(i.meta, i.unidade)}</td><td className="num">{fmt(i.desvio, i.unidade)}</td>
         <td className="num">{i.desvio_percentual === null ? '—' : `${num(i.desvio_percentual)}%`}</td><td><Situacao s={i.situacao} /></td>
         <td className="acoes" onClick={e => e.stopPropagation()}><button className="pequeno" onClick={() => { setTeste(null); setForm({ ...i, meta: i.meta ?? '' }) }}>Editar</button>
-          <button className="pequeno perigo" onClick={() => excluir(i)}>Excluir</button></td></tr>)}</tbody>
+          <button className="pequeno perigo" onClick={async () => await excluir(i)}>Excluir</button></td></tr>)}</tbody>
     </table>{lista.length === 0 && <div className="vazio">Nenhum indicador. Use "Carregar indicadores padrão" ou crie um.</div>}</div>
 
     {form && <Modal titulo={form.id ? `Indicador ${form.codigo}` : 'Novo indicador'} onFechar={() => setForm(null)} largo>
@@ -345,7 +346,7 @@ export function ConstrutorRelatorios() {
   const salvar = () => tentar(() => api(form.id ? `${B}/relatorios/${form.id}` : `${B}/relatorios`, { method: form.id ? 'PUT' : 'POST', body: corpo() }), setErro, () => { setForm(null); carregar() })
   const executar = (r: any) => tentar(async () => { setForm(null); setRes({ ...(await api(`${B}/relatorios/${r.id}/executar`, { body: {} })), id: r.id, exportar: r.exportacao_autorizada }) }, setErro)
   const exportar = (id: number, formato: string) => tentar(() => baixar(`${B}/relatorios/${id}/exportar?formato=${formato}`, { method: 'POST' }), setErro)
-  const excluir = (r: any) => confirmar(`Excluir o relatório ${r.nome}?`) && tentar(() => api(`${B}/relatorios/${r.id}`, { method: 'DELETE' }), setErro, carregar)
+  const excluir = async (r: any) => (await confirmar(`Excluir o relatório ${r.nome}?`)) && tentar(() => api(`${B}/relatorios/${r.id}`, { method: 'DELETE' }), setErro, carregar)
   return <>
     <div className="topo"><h1>Construtor de relatórios</h1><div className="botoes" style={{ marginTop: 0 }}><button className="primario" onClick={() => { setRes(null); setForm(novo) }}>Novo relatório</button></div></div>
     {erro && <div className="erro">{erro}</div>}
@@ -355,7 +356,7 @@ export function ConstrutorRelatorios() {
         <td>{PERIODOS.find(p => p[0] === r.periodo)?.[1] ?? r.periodo}</td><td>{r.exportacao_autorizada ? 'Autorizada' : 'Bloqueada'}</td><td>{r.compartilhado ? 'Sim' : 'Não'}</td>
         <td className="acoes"><button className="pequeno primario" onClick={() => executar(r)}>Executar</button>
           {r.tipo === 'CONSULTA' && <button className="pequeno" onClick={() => { setRes(null); setForm({ ...r, ordenacao: r.ordenacao ?? '' }) }}>Editar</button>}
-          <button className="pequeno perigo" onClick={() => excluir(r)}>Excluir</button></td></tr>)}</tbody>
+          <button className="pequeno perigo" onClick={async () => await excluir(r)}>Excluir</button></td></tr>)}</tbody>
     </table>{lista.length === 0 && <div className="vazio">Nenhum relatório salvo. Relatórios prontos (aging, margem, caixa) são salvos nas próprias telas.</div>}</div>
     {res && !form && <div className="card" style={{ marginTop: 12 }}><div className="topo"><h2>{res.titulo}</h2>
       {res.id && res.exportar && <div className="botoes" style={{ marginTop: 0 }}>{['xlsx', 'pdf', 'csv'].map(x => <button key={x} className="pequeno" onClick={() => exportar(res.id, x)}>{x.toUpperCase()}</button>)}</div>}</div>
@@ -404,8 +405,8 @@ export function ConstrutorRelatorios() {
 /** Botão "salvar como modelo" das telas de relatório pronto (vira relatório agendável). */
 function SalvarModelo({ tipo, parametros, setErro }: { tipo: string; parametros: any; setErro: (m: string) => void }) {
   const [ok, setOk] = useState('')
-  const salvar = () => {
-    const nome = pedir('Nome do modelo de relatório')
+  const salvar = async () => {
+    const nome = await pedir('Nome do modelo de relatório')
     if (nome) tentar(() => api(`${B}/relatorios`, { body: { nome, tipo, periodo: 'MES_ATUAL', parametros, exportacao_autorizada: true } }), setErro, () => setOk(`Modelo "${nome}" salvo — agende em Relatórios agendados.`))
   }
   return <>{ok && <span className="muted">{ok}</span>}<button onClick={salvar}>Salvar como modelo</button></>
@@ -467,7 +468,7 @@ export function Dashboards() {
     const r: any = await api(form.id ? `${B}/dashboards/${form.id}` : `${B}/dashboards`, { method: form.id ? 'PUT' : 'POST', body: form })
     setAtual(r.id)
   }, setErro, () => { setForm(null); carregar(); atualizar() })
-  const excluir = () => dash && confirmar(`Excluir o dashboard ${dash.nome}?`) && tentar(() => api(`${B}/dashboards/${dash.id}`, { method: 'DELETE' }), setErro, () => { setAtual(null); setDados(null); carregar() })
+  const excluir = async () => dash && (await confirmar(`Excluir o dashboard ${dash.nome}?`)) && tentar(() => api(`${B}/dashboards/${dash.id}`, { method: 'DELETE' }), setErro, () => { setAtual(null); setDados(null); carregar() })
   return <>
     <div className="topo"><h1>Dashboards</h1><div className="botoes" style={{ marginTop: 0 }}>
       <select value={atual ?? ''} onChange={e => setAtual(Number(e.target.value) || null)}><option value="">Escolha…</option>{lista.map(d => <option key={d.id} value={d.id}>{d.nome}{d.meu ? '' : ' (compartilhado)'}</option>)}</select>
@@ -673,7 +674,7 @@ export function Previsoes() {
   const salvar = () => tentar(async () => setDet(await api(form.id ? `${B}/previsoes/${form.id}` : `${B}/previsoes`, { method: form.id ? 'PUT' : 'POST', body: form })), setErro, () => { setForm(null); carregar() })
   const abrir = (id: number) => tentar(async () => setDet(await api(`${B}/previsoes/${id}`)), setErro)
   const recalcular = () => tentar(async () => setDet(await api(`${B}/previsoes/${det.id}/recalcular`, { body: {} })), setErro, carregar)
-  const excluir = (p: any) => confirmar(`Excluir a previsão ${p.nome}?`) && tentar(() => api(`${B}/previsoes/${p.id}`, { method: 'DELETE' }), setErro, carregar)
+  const excluir = async (p: any) => (await confirmar(`Excluir a previsão ${p.nome}?`)) && tentar(() => api(`${B}/previsoes/${p.id}`, { method: 'DELETE' }), setErro, carregar)
   const pts = det?.pontos ?? []
   return <>
     <div className="topo"><h1>Previsão estatística</h1><div className="botoes" style={{ marginTop: 0 }}><button className="primario" onClick={() => setForm(novo)}>Nova previsão</button></div></div>
@@ -683,7 +684,7 @@ export function Previsoes() {
       <tbody>{lista.map(p => <tr key={p.id} className="clicavel" onClick={() => abrir(p.id)}><td>{p.nome}</td><td>{p.variavel_nome}</td><td>{METODOS[p.metodo]}</td>
         <td className="num">{p.janela_treinamento} m</td><td className="num">{p.horizonte} m</td><td className="num">{p.mape === null ? '—' : `${num(p.mape)}%`}</td>
         <td>{dataBR(p.dataset_versao)} {String(p.dataset_versao ?? '').slice(11, 16)}</td>
-        <td className="acoes" onClick={e => e.stopPropagation()}><button className="pequeno" onClick={() => setForm(p)}>Editar</button><button className="pequeno perigo" onClick={() => excluir(p)}>Excluir</button></td></tr>)}</tbody>
+        <td className="acoes" onClick={e => e.stopPropagation()}><button className="pequeno" onClick={() => setForm(p)}>Editar</button><button className="pequeno perigo" onClick={async () => await excluir(p)}>Excluir</button></td></tr>)}</tbody>
     </table>{lista.length === 0 && <div className="vazio">Nenhuma previsão.</div>}</div>
 
     {form && <Modal titulo={form.id ? `Previsão: ${form.nome}` : 'Nova previsão'} onFechar={() => setForm(null)}>
@@ -874,7 +875,7 @@ export function RelatoriosAgendados() {
   const editar = (a: any) => { const [m, h] = a.cron.split(' '); setForm({ ...a, horario: `${h.padStart(2, '0')}:${m.padStart(2, '0')}`, dia_semana: Number(a.cron.split(' ')[4]) || 1, dia_mes: Number(a.cron.split(' ')[2]) || 1 }) }
   const salvar = () => tentar(() => api(form.id ? `${B}/agendamentos/${form.id}` : `${B}/agendamentos`, { method: form.id ? 'PUT' : 'POST', body: { ...form, cron: form.cron || null } }), setErro, () => { setForm(null); carregar() })
   const executar = (a: any) => tentar(() => api(`${B}/agendamentos/${a.id}/executar`, { body: {} }), setErro, carregar)
-  const excluir = (a: any) => confirmar(`Excluir o agendamento ${a.nome}? As execuções ficam no histórico.`) && tentar(() => api(`${B}/agendamentos/${a.id}`, { method: 'DELETE' }), setErro, carregar)
+  const excluir = async (a: any) => (await confirmar(`Excluir o agendamento ${a.nome}? As execuções ficam no histórico.`)) && tentar(() => api(`${B}/agendamentos/${a.id}`, { method: 'DELETE' }), setErro, carregar)
   const baixarArq = (e: any) => tentar(() => baixar(e.url_protegida), setErro)
   return <>
     <div className="topo"><h1>Relatórios agendados</h1><div className="botoes" style={{ marginTop: 0 }}><button className="primario" onClick={() => setForm(novo)}>Novo agendamento</button></div></div>
@@ -883,7 +884,7 @@ export function RelatoriosAgendados() {
       <thead><tr><th>Agendamento</th><th>Relatório</th><th>Formato</th><th>Cron</th><th>Fuso</th><th className="num">Destinatários</th><th>Próxima</th><th>Última</th><th></th></tr></thead>
       <tbody>{lista.map(a => <tr key={a.id}><td>{a.nome}{!a.ativo && <span className="muted"> (inativo)</span>}</td><td>{a.relatorio}</td><td>{a.formato.toUpperCase()}</td><td><code>{a.cron}</code></td><td>{a.fuso}</td>
         <td className="num">{a.destinatarios.length}</td><td>{dataBR(a.proxima_execucao)} {String(a.proxima_execucao ?? '').slice(11, 16)}</td><td>{dataBR(a.ultima_execucao)} {String(a.ultima_execucao ?? '').slice(11, 16)}</td>
-        <td className="acoes"><button className="pequeno primario" onClick={() => executar(a)}>Executar agora</button><button className="pequeno" onClick={() => editar(a)}>Editar</button><button className="pequeno perigo" onClick={() => excluir(a)}>Excluir</button></td></tr>)}</tbody>
+        <td className="acoes"><button className="pequeno primario" onClick={() => executar(a)}>Executar agora</button><button className="pequeno" onClick={() => editar(a)}>Editar</button><button className="pequeno perigo" onClick={async () => await excluir(a)}>Excluir</button></td></tr>)}</tbody>
     </table>{lista.length === 0 && <div className="vazio">Nenhum agendamento. Salve um relatório no construtor ou um modelo nas telas de aging, margem e caixa.</div>}</div>
     <h2 style={{ marginTop: 16 }}>Execuções</h2>
     <div className="tabela"><table>
@@ -933,7 +934,7 @@ export function AuditoriaDados() {
   const ent = regras.find(r => r.entidade === form.entidade)
   const executar = () => tentar(async () => setDet(await api(`${B}/auditorias`, { body: { ...form, data_de: form.data_de || null, data_ate: form.data_ate || null } })), setErro, carregar)
   const abrir = (id: number) => tentar(async () => setDet(await api(`${B}/auditorias/${id}`)), setErro)
-  const tratar = (i: any) => { const obs = pedir('Como foi tratada a inconsistência?'); if (obs) tentar(() => api(`${B}/inconsistencias/${i.id}/tratar`, { body: { observacao: obs } }), setErro, () => { abrir(det.id); carregar() }) }
+  const tratar = async (i: any) => { const obs = await pedir('Como foi tratada a inconsistência?'); if (obs) tentar(() => api(`${B}/inconsistencias/${i.id}/tratar`, { body: { observacao: obs } }), setErro, () => { abrir(det.id); carregar() }) }
   return <>
     <div className="topo"><h1>Auditoria de dados</h1></div>
     {erro && <div className="erro">{erro}</div>}

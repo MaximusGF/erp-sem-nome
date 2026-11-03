@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, baixar, brl, dataBR, num } from '../api'
 import Modal from '../components/Modal'
+import { confirmar, pedirTexto } from '../components/Dialogo'
 
 const B = '/portais'
 async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: () => void) {
@@ -49,8 +50,8 @@ export function Contas() {
         <tbody>{lista.map((c: any) => <tr key={c.id}><td>{c.tipo}</td><td>{c.parceiro}</td><td>{c.nome}</td><td>{c.email}</td><td><Situacao s={c.status} />{c.motivo_bloqueio ? ` ${c.motivo_bloqueio}` : ''}</td><td>{dataBR(c.ultimo_acesso)}</td>
           <td className="botoes" style={{ marginTop: 0 }}>
             {c.status === 'BLOQUEADO' ? <button className="pequeno" onClick={() => acao(c.id, 'desbloquear')}>Desbloquear</button>
-              : <button className="pequeno perigo" onClick={() => { const motivo = window.prompt('Motivo do bloqueio'); if (motivo) acao(c.id, 'bloquear', { motivo }) }}>Bloquear</button>}
-            {c.status !== 'BLOQUEADO' && <button className="pequeno" onClick={() => window.confirm('Apagar a senha e gerar novo convite?') && acao(c.id, 'redefinir')}>Redefinir acesso</button>}</td></tr>)}</tbody></table>
+              : <button className="pequeno perigo" onClick={async () => { const motivo = await pedirTexto('Motivo do bloqueio'); if (motivo) acao(c.id, 'bloquear', { motivo }) }}>Bloquear</button>}
+            {c.status !== 'BLOQUEADO' && <button className="pequeno" onClick={async () => (await confirmar('Apagar a senha e gerar novo convite?')) && acao(c.id, 'redefinir')}>Redefinir acesso</button>}</td></tr>)}</tbody></table>
         {lista.length === 0 && <div className="vazio">Nenhuma conta.</div>}</div>
       {nova && <Modal titulo="Convidar para o portal" onFechar={() => setNova(null)}>
         <div className="form">
@@ -72,13 +73,13 @@ export function Cadastros() {
   const [pre, recPre, erro, setErro] = useLista(`${B}/pre-cadastros`)
   const [alts, recAlt] = useLista(`${B}/alteracoes-cadastro`)
   const [convite, setConvite] = useState<any | null>(null)
-  const decidirPre = (id: number, aprovar: boolean) => {
-    const motivo = aprovar ? null : window.prompt('Motivo da recusa')
+  const decidirPre = async (id: number, aprovar: boolean) => {
+    const motivo = aprovar ? null : await pedirTexto('Motivo da recusa')
     if (!aprovar && !motivo) return
     tentar(async () => { const r = await api(`${B}/pre-cadastros/${id}/decidir`, { body: { aprovar, motivo } }); if (r.conta) setConvite(r.conta) }, setErro, recPre)
   }
-  const decidirAlt = (id: number, aprovar: boolean) => {
-    const motivo = aprovar ? null : window.prompt('Motivo da recusa')
+  const decidirAlt = async (id: number, aprovar: boolean) => {
+    const motivo = aprovar ? null : await pedirTexto('Motivo da recusa')
     if (!aprovar && !motivo) return
     tentar(() => api(`${B}/alteracoes-cadastro/${id}/decidir`, { body: { aprovar, motivo } }), setErro, recAlt)
   }
@@ -233,7 +234,7 @@ export function DevolucoesPortal() {
             <td><input type="checkbox" checked={i.aprovado} onChange={e => setInsp({ ...insp, itens: insp.itens.map((x: any, m: number) => m === n ? { ...x, aprovado: e.target.checked } : x) })} /></td>
             <td><input value={i.resultado_inspecao} onChange={e => setInsp({ ...insp, itens: insp.itens.map((x: any, m: number) => m === n ? { ...x, resultado_inspecao: e.target.value } : x) })} /></td></tr>)}</tbody></table></div>
         <div className="form"><label className="span4">Parecer<input value={insp.parecer} onChange={e => setInsp({ ...insp, parecer: e.target.value })} /></label></div>
-        <div className="botoes"><button className="primario" onClick={() => window.confirm('Itens aprovados geram a devolução de venda (estoque e fiscal). Confirmar?') && tentar(() => api(`${B}/devolucoes/${insp.d.id}/decidir`, { body: { itens: insp.itens, parecer: insp.parecer } }), setErro, () => { setInsp(null); recarregar() })}>Registrar decisão</button></div>
+        <div className="botoes"><button className="primario" onClick={async () => (await confirmar('Itens aprovados geram a devolução de venda (estoque e fiscal). Confirmar?')) && tentar(() => api(`${B}/devolucoes/${insp.d.id}/decidir`, { body: { itens: insp.itens, parecer: insp.parecer } }), setErro, () => { setInsp(null); recarregar() })}>Registrar decisão</button></div>
       </Modal>}
     </>
   )
@@ -267,8 +268,8 @@ export function FornecedoresPortal() {
   const [ocos, recOcos] = useLista(`${F}/ocorrencias`)
   const [resposta, setResposta] = useState<any | null>(null)
   const [oco, setOco] = useState<any | null>(null)
-  const decidir = (id: number, aprovar: boolean) => {
-    const motivo = aprovar ? null : window.prompt('Motivo da rejeição')
+  const decidir = async (id: number, aprovar: boolean) => {
+    const motivo = aprovar ? null : await pedirTexto('Motivo da rejeição')
     if (!aprovar && !motivo) return
     tentar(() => api(`${F}/documentos/${id}/decidir`, { body: { aprovar, motivo } }), setErro, recDocs)
   }

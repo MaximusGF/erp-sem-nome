@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, brl, dataBR, getToken, hoje, MESES } from '../api'
 import Modal from '../components/Modal'
+import { pedirTexto } from '../components/Dialogo'
 
 async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: () => void) {
   try { setErro(''); await f(); depois?.() } catch (e: any) { setErro(e.message) }
@@ -264,7 +265,7 @@ export function Moedas() {
       {sel && <>
         <div className="topo" style={{ marginTop: 16 }}><h2>Cotações de {sel}</h2>
           <div className="botoes" style={{ marginTop: 0 }}>
-            <button onClick={() => { const de = prompt('Buscar PTAX no Bacen desde (AAAA-MM-DD):', hoje().slice(0, 8) + '01'); if (de) tentar(async () => { const r: any = await api(`/corporativo/cotacoes/${sel}/bcb?de=${de}&ate=${hoje()}`, { method: 'POST' }); setMsg(`${r.importadas} dia(s) de PTAX importado(s) do Bacen.`) }, setErro, () => { carregar(); carregarCot() }) }}>Buscar PTAX no Bacen</button>
+            <button onClick={async () => { const de = await pedirTexto('Buscar PTAX no Bacen desde (AAAA-MM-DD):', hoje().slice(0, 8) + '01'); if (de) tentar(async () => { const r: any = await api(`/corporativo/cotacoes/${sel}/bcb?de=${de}&ate=${hoje()}`, { method: 'POST' }); setMsg(`${r.importadas} dia(s) de PTAX importado(s) do Bacen.`) }, setErro, () => { carregar(); carregarCot() }) }}>Buscar PTAX no Bacen</button>
             <label className="botao">Importar CSV (data;valor)<input type="file" accept=".csv,.txt" hidden onChange={e => e.target.files?.[0] && importar(e.target.files[0])} /></label>
             <button className="primario" onClick={() => setCot({ moeda_origem: sel, moeda_destino: 'BRL', data: hoje(), tipo: 'PTAX', valor: '' })}>Nova cotação</button></div></div>
         <div className="tabela"><table>

@@ -3,6 +3,7 @@ import { api, brl, dataBR, hoje, num } from '../api'
 import { useAuth } from '../auth'
 import Modal from '../components/Modal'
 import { Abas, Kpi, Selecao, Situacao, n, tentar, useCadastrosCompras } from './compras_comum'
+import { confirmar, pedirTexto } from '../components/Dialogo'
 
 // ---- Aprovação da compra (ERP-0044) -------------------------------------------------------
 
@@ -16,9 +17,9 @@ export function AprovacaoCompra() {
   const [erro, setErro] = useState('')
   const carregar = useCallback(() => { api<any[]>(`/compras/aprovacoes?pendentes=${pendentes}`).then(l => { setLista(l); setSel((s: any) => l.find(x => x.id === s?.id) ?? null) }).catch(e => setErro(e.message)) }, [pendentes])
   useEffect(carregar, [carregar])
-  const decidir = (aprovar: boolean) => {
+  const decidir = async (aprovar: boolean) => {
     if (!aprovar && !parecer.trim()) { setErro('Informe o motivo da reprovação'); return }
-    if (!confirm(aprovar ? 'Aprovar este nível?' : 'Reprovar a requisição?')) return
+    if (!(await confirmar(aprovar ? 'Aprovar este nível?' : 'Reprovar a requisição?'))) return
     tentar(() => api(`/compras/requisicoes/${sel.id}/${aprovar ? 'aprovar' : 'reprovar'}`, { body: { observacao: parecer || null } }), setErro, () => { setParecer(''); carregar() })
   }
   return (
@@ -95,7 +96,7 @@ export function AcompanhamentoOcs() {
           {['EMITIDA', 'CONFIRMADA', 'PARCIAL'].includes(sel.status) && pode('CMP_ORDENS', 'alterar') && <>
             <button onClick={() => setModal({ tipo: 'followup', tipo_ocorrencia: 'CONTATO', ocorrencia: '', nova_previsao: '', escalonado_para: '' })}>Registrar follow-up</button>
             <button onClick={() => setModal({ tipo: 'custo', tipo_custo: 'FRETE', descricao: '', valor: '', criterio: 'VALOR', fornecedor_id: '', vencimento: '' })}>Custo adicional</button></>}
-          {['EMITIDA', 'CONFIRMADA', 'PARCIAL'].includes(sel.status) && pode('CMP_ORDENS', 'encerrar') && <button className="perigo" onClick={() => { const j = prompt('Justificativa do encerramento do saldo pendente:'); if (j) enviar('encerrar-saldo', { justificativa: j }) }}>Encerrar saldo</button>}
+          {['EMITIDA', 'CONFIRMADA', 'PARCIAL'].includes(sel.status) && pode('CMP_ORDENS', 'encerrar') && <button className="perigo" onClick={async () => { const j = await pedirTexto('Justificativa do encerramento do saldo pendente:'); if (j) enviar('encerrar-saldo', { justificativa: j }) }}>Encerrar saldo</button>}
         </div>
         <h2>Entregas por item</h2>
         <div className="tabela"><table><thead><tr><th>Item</th><th>Descrição</th><th className="num">Pedida</th><th className="num">Recebida</th><th className="num">Aceita</th><th className="num">Rejeitada</th><th className="num">Faturada</th><th className="num">Devolvida</th><th className="num">Encerrada</th><th className="num">Saldo</th><th>Previsão</th><th className="num">Custo entrada</th></tr></thead>
@@ -112,7 +113,7 @@ export function AcompanhamentoOcs() {
         {sel.custos.length > 0 && <><h2>Custos adicionais (rateados no custo de entrada)</h2>
           <div className="tabela"><table><thead><tr><th>Tipo</th><th>Descrição</th><th>Critério</th><th className="num">Valor</th><th>Título</th><th /></tr></thead>
             <tbody>{sel.custos.map((c: any) => <tr key={c.id}><td>{c.tipo}</td><td>{c.descricao}</td><td>{c.criterio}</td><td className="num">{brl(c.valor)}</td><td>{c.gerou_titulo ? 'gerado' : ''}</td>
-              <td>{pode('CMP_ORDENS', 'alterar') && <button className="pequeno perigo" onClick={() => confirm('Remover o custo?') && enviar(`custos/${c.id}`, undefined, 'DELETE')}>×</button>}</td></tr>)}</tbody></table></div></>}
+              <td>{pode('CMP_ORDENS', 'alterar') && <button className="pequeno perigo" onClick={async () => (await confirmar('Remover o custo?')) && enviar(`custos/${c.id}`, undefined, 'DELETE')}>×</button>}</td></tr>)}</tbody></table></div></>}
         {sel.titulos.length > 0 && <p className="muted">Título gerado na emissão: {sel.titulos.map((t: any) => `${t.numero}/${t.parcela} ${brl(t.valor)} (${t.status})`).join('; ')}</p>}
       </>}
       {modal?.tipo === 'confirmar' && <Modal estreito titulo="Resposta do fornecedor" onFechar={() => setModal(null)}>
@@ -184,8 +185,8 @@ export function Recebimentos() {
           <td>{r.itens.map((i: any) => `${i.item}: ${num(i.quantidade_oc, 2)} / ${num(i.quantidade_entregue, 2)} / ${num(i.quantidade_aceita, 2)}${i.divergencia ? ` / ${num(i.divergencia, 2)}` : ''}`).join(' · ')}</td><td><Situacao s={r.status} /></td>
           <td className="acoes">
             {r.status === 'EM_CONFERENCIA' && pode('CMP_RECEBIMENTOS', 'incluir') && <button className="pequeno" onClick={() => editar(r)}>Editar</button>}
-            {r.status === 'EM_CONFERENCIA' && pode('CMP_RECEBIMENTOS', 'aceitar') && <button className="pequeno primario" onClick={() => confirm('Aceitar e lançar no estoque?') && tentar(() => api(`/compras/recebimentos/${r.id}/aceitar`, { method: 'POST' }), setErro, carregar)}>Aceitar</button>}
-            {r.status !== 'ESTORNADO' && pode('CMP_RECEBIMENTOS', 'estornar') && <button className="pequeno perigo" onClick={() => { const m = prompt('Motivo do estorno:'); if (m) tentar(() => api(`/compras/recebimentos/${r.id}/estornar`, { body: { motivo: m } }), setErro, carregar) }}>Estornar</button>}
+            {r.status === 'EM_CONFERENCIA' && pode('CMP_RECEBIMENTOS', 'aceitar') && <button className="pequeno primario" onClick={async () => (await confirmar('Aceitar e lançar no estoque?')) && tentar(() => api(`/compras/recebimentos/${r.id}/aceitar`, { method: 'POST' }), setErro, carregar)}>Aceitar</button>}
+            {r.status !== 'ESTORNADO' && pode('CMP_RECEBIMENTOS', 'estornar') && <button className="pequeno perigo" onClick={async () => { const m = await pedirTexto('Motivo do estorno:'); if (m) tentar(() => api(`/compras/recebimentos/${r.id}/estornar`, { body: { motivo: m } }), setErro, carregar) }}>Estornar</button>}
           </td></tr>)}</tbody>
       </table>{lista.length === 0 && <div className="vazio">Nenhum recebimento.</div>}</div>
       {form && <Modal largo titulo={form.id ? 'Recebimento em conferência' : 'Novo recebimento'} onFechar={() => setForm(null)}>
@@ -258,8 +259,8 @@ export function NotasFornecedor() {
           {sel.divergencias.length === 0 && <div className="vazio">Sem divergências.</div>}</div>
         <div className="botoes">
           {['EM_CONFERENCIA', 'DIVERGENTE', 'CONFERIDA'].includes(sel.status) && pode('CMP_NOTAS', 'incluir') && <button onClick={() => acao('reconferir')}>Reconferir</button>}
-          {sel.status === 'CONFERIDA' && pode('CMP_NOTAS', 'liberar') && <button className="primario" onClick={() => confirm('Liberar a nota e gerar o título a pagar?') && acao('liberar')}>Liberar (gera título)</button>}
-          {sel.status !== 'CANCELADA' && pode('CMP_NOTAS', 'cancelar') && <button className="perigo" onClick={() => { const m = prompt('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar nota</button>}
+          {sel.status === 'CONFERIDA' && pode('CMP_NOTAS', 'liberar') && <button className="primario" onClick={async () => (await confirmar('Liberar a nota e gerar o título a pagar?')) && acao('liberar')}>Liberar (gera título)</button>}
+          {sel.status !== 'CANCELADA' && pode('CMP_NOTAS', 'cancelar') && <button className="perigo" onClick={async () => { const m = await pedirTexto('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar nota</button>}
         </div>
       </>}
       {form && <Modal largo titulo="Registrar nota do fornecedor" onFechar={() => setForm(null)}>
@@ -312,7 +313,7 @@ export function Divergencias() {
           <td className="num">{num(d.qtd_pedida, 2)}</td><td className="num">{num(d.qtd_entregue, 2)}</td><td className="num">{num(d.valor_oc, 4)}</td><td className="num">{num(d.valor_nf, 4)}</td><td className="num">{num(d.diferenca, 4)}</td>
           <td>{d.tratamento_proposto}</td><td>{d.status === 'ABERTA' ? <Situacao s="ABERTA" /> : <>{d.decisao} · {d.observacao}</>}</td>
           <td className="acoes">{d.status === 'ABERTA' && pode('CMP_NOTAS', 'decidir') && <>
-            <button className="pequeno" onClick={() => { const t = prompt('Tratamento proposto:', d.tratamento_proposto ?? ''); if (t) tentar(() => api(`/compras/divergencias/${d.id}`, { method: 'PUT', body: { tratamento_proposto: t } }), setErro, carregar) }}>Tratamento</button>
+            <button className="pequeno" onClick={async () => { const t = await pedirTexto('Tratamento proposto:', d.tratamento_proposto ?? ''); if (t) tentar(() => api(`/compras/divergencias/${d.id}`, { method: 'PUT', body: { tratamento_proposto: t } }), setErro, carregar) }}>Tratamento</button>
             <button className="pequeno primario" onClick={() => setDec({ id: d.id, decisao: 'ACEITAR', observacao: '' })}>Decidir</button></>}</td></tr>)}</tbody>
       </table>{lista.length === 0 && <div className="vazio">Nenhuma divergência.</div>}</div>
       {dec && <Modal estreito titulo="Decisão da divergência" onFechar={() => setDec(null)}>
@@ -352,10 +353,10 @@ export function Devolucoes() {
         <tbody>{lista.map(d => <tr key={d.id}><td>{d.numero}</td><td>{d.fornecedor}</td><td>{d.ordem_numero} / {d.recebimento_numero}</td><td>{d.motivo}</td><td>{d.tratamento}</td><td className="num">{brl(d.credito_esperado)}</td>
           <td>{d.autorizacao_fornecedor}</td><td>{d.documento_fiscal_retorno}</td><td><Situacao s={d.status} /></td>
           <td className="acoes">
-            {d.status === 'SOLICITADA' && pode('CMP_DEVOLUCOES', 'inspecionar') && <button className="pequeno primario" onClick={() => { const r = prompt('Resultado da inspeção:'); if (r) acao(d, 'inspecionar', { procedente: confirm('A devolução procede?'), resultado: r }) }}>Inspecionar</button>}
-            {d.status === 'INSPECIONADA' && pode('CMP_DEVOLUCOES', 'autorizar') && <button className="pequeno primario" onClick={() => { const a = prompt('Número da autorização (RMA) do fornecedor:'); if (a) acao(d, 'autorizar', { autorizacao: a }) }}>Autorizar</button>}
-            {d.status === 'AUTORIZADA' && pode('CMP_DEVOLUCOES', 'expedir') && <button className="pequeno primario" onClick={() => { const nf = prompt('Documento fiscal de retorno (NF de devolução):'); if (nf) acao(d, 'expedir', { documento_fiscal_retorno: nf }) }}>Expedir</button>}
-            {['SOLICITADA', 'INSPECIONADA', 'AUTORIZADA'].includes(d.status) && pode('CMP_DEVOLUCOES', 'cancelar') && <button className="pequeno perigo" onClick={() => { const m = prompt('Motivo do cancelamento:'); if (m) acao(d, 'cancelar', { motivo: m }) }}>Cancelar</button>}
+            {d.status === 'SOLICITADA' && pode('CMP_DEVOLUCOES', 'inspecionar') && <button className="pequeno primario" onClick={async () => { const r = await pedirTexto('Resultado da inspeção:'); if (r) acao(d, 'inspecionar', { procedente: await confirmar('A devolução procede?'), resultado: r }) }}>Inspecionar</button>}
+            {d.status === 'INSPECIONADA' && pode('CMP_DEVOLUCOES', 'autorizar') && <button className="pequeno primario" onClick={async () => { const a = await pedirTexto('Número da autorização (RMA) do fornecedor:'); if (a) acao(d, 'autorizar', { autorizacao: a }) }}>Autorizar</button>}
+            {d.status === 'AUTORIZADA' && pode('CMP_DEVOLUCOES', 'expedir') && <button className="pequeno primario" onClick={async () => { const nf = await pedirTexto('Documento fiscal de retorno (NF de devolução):'); if (nf) acao(d, 'expedir', { documento_fiscal_retorno: nf }) }}>Expedir</button>}
+            {['SOLICITADA', 'INSPECIONADA', 'AUTORIZADA'].includes(d.status) && pode('CMP_DEVOLUCOES', 'cancelar') && <button className="pequeno perigo" onClick={async () => { const m = await pedirTexto('Motivo do cancelamento:'); if (m) acao(d, 'cancelar', { motivo: m }) }}>Cancelar</button>}
           </td></tr>)}</tbody>
       </table>{lista.length === 0 && <div className="vazio">Nenhuma devolução.</div>}</div>
       {form && <Modal largo titulo="Nova devolução" onFechar={() => setForm(null)}>
@@ -412,10 +413,10 @@ export function Homologacoes() {
           <td>{h.documentos.map((d: any) => `${d.tipo}: ${d.status.toLowerCase()}`).join(' · ')}</td><td>{dataBR(h.validade)}</td><td>{nomeUsuario(h.aprovado_por)}</td><td><Situacao s={h.status} /></td>
           <td className="acoes">
             {h.status === 'EM_ANALISE' && pode('CMP_HOMOLOGACAO', 'alterar') && <button className="pequeno" onClick={() => { setAba('id'); setForm({ ...h, avaliacao_qualidade: h.avaliacao_qualidade ?? '', parecer: h.parecer ?? '', documentos: h.documentos.map((d: any) => ({ ...d, validade: d.validade ?? '', arquivo_nome: d.arquivo_nome ?? '' })) }) }}>Editar</button>}
-            {h.status === 'EM_ANALISE' && pode('CMP_HOMOLOGACAO', 'aprovar') && <><button className="pequeno primario" onClick={() => { const p = prompt('Parecer (obrigatório para risco alto):', h.parecer ?? ''); if (p !== null) acao(h, 'aprovar', { parecer: p || null }) }}>Aprovar</button>
-              <button className="pequeno perigo" onClick={() => { const m = prompt('Motivo da reprovação:'); if (m) acao(h, 'situacao', { situacao: 'REPROVADA', motivo: m }) }}>Reprovar</button></>}
-            {h.status === 'APROVADA' && pode('CMP_HOMOLOGACAO', 'aprovar') && <button className="pequeno perigo" onClick={() => { const m = prompt('Motivo da suspensão:'); if (m) acao(h, 'situacao', { situacao: 'SUSPENSA', motivo: m }) }}>Suspender</button>}
-            {['SUSPENSA', 'REPROVADA'].includes(h.status) && pode('CMP_HOMOLOGACAO', 'aprovar') && <button className="pequeno" onClick={() => { const m = prompt('Motivo da reanálise:'); if (m) acao(h, 'situacao', { situacao: 'EM_ANALISE', motivo: m }) }}>Reanalisar</button>}
+            {h.status === 'EM_ANALISE' && pode('CMP_HOMOLOGACAO', 'aprovar') && <><button className="pequeno primario" onClick={async () => { const p = await pedirTexto('Parecer (obrigatório para risco alto):', h.parecer ?? ''); if (p !== null) acao(h, 'aprovar', { parecer: p || null }) }}>Aprovar</button>
+              <button className="pequeno perigo" onClick={async () => { const m = await pedirTexto('Motivo da reprovação:'); if (m) acao(h, 'situacao', { situacao: 'REPROVADA', motivo: m }) }}>Reprovar</button></>}
+            {h.status === 'APROVADA' && pode('CMP_HOMOLOGACAO', 'aprovar') && <button className="pequeno perigo" onClick={async () => { const m = await pedirTexto('Motivo da suspensão:'); if (m) acao(h, 'situacao', { situacao: 'SUSPENSA', motivo: m }) }}>Suspender</button>}
+            {['SUSPENSA', 'REPROVADA'].includes(h.status) && pode('CMP_HOMOLOGACAO', 'aprovar') && <button className="pequeno" onClick={async () => { const m = await pedirTexto('Motivo da reanálise:'); if (m) acao(h, 'situacao', { situacao: 'EM_ANALISE', motivo: m }) }}>Reanalisar</button>}
           </td></tr>)}</tbody>
       </table>{lista.length === 0 && <div className="vazio">Nenhuma homologação.</div>}</div>
       {form && <Modal largo titulo={form.id ? 'Homologação' : 'Nova homologação'} onFechar={() => setForm(null)}>
@@ -477,7 +478,7 @@ export function AvaliacoesFornecedor() {
         <div className="form"><label className="span4">Plano de ação (obrigatório com nota abaixo de 70)<textarea rows={2} disabled={sel.status !== 'RASCUNHO'} value={sel.plano_de_acao ?? ''} onChange={e => setSel({ ...sel, plano_de_acao: e.target.value })} /></label></div>
         {sel.status === 'RASCUNHO' && <div className="botoes">
           {pode('CMP_AVALIACAO', 'alterar') && <button onClick={() => salvar()}>Salvar</button>}
-          {pode('CMP_AVALIACAO', 'concluir') && <button className="primario" onClick={() => confirm('Concluir a avaliação?') && salvar(() => tentar(() => api(`/compras/avaliacoes/${sel.id}/concluir`, { body: { aplicar_suspensao: sel.situacao_homologacao === 'SUSPENDER' && confirm('Suspender as homologações do fornecedor?') } }), setErro, r => { setSel(r); carregar() }))}>Concluir</button>}
+          {pode('CMP_AVALIACAO', 'concluir') && <button className="primario" onClick={async () => (await confirmar('Concluir a avaliação?')) && salvar(() => tentar(async () => api(`/compras/avaliacoes/${sel.id}/concluir`, { body: { aplicar_suspensao: sel.situacao_homologacao === 'SUSPENDER' && (await confirmar('Suspender as homologações do fornecedor?')) } }), setErro, r => { setSel(r); carregar() }))}>Concluir</button>}
         </div>}
       </>}
       {nova && <Modal estreito titulo="Nova avaliação" onFechar={() => setNova(null)}>
@@ -529,8 +530,8 @@ export function Savings() {
         <div className="botoes">
           {sel.status !== 'VALIDADO' && pode('CMP_SAVINGS', 'apurar') && <button onClick={() => tentar(() => api(`/compras/savings/${sel.id}/reapurar`, { method: 'POST' }), setErro, r => { setSel(r); carregar() })}>Reapurar</button>}
           {sel.status === 'APURADO' && pode('CMP_SAVINGS', 'validar') && <>
-            <button className="perigo" onClick={() => { const m = prompt('Motivo da contestação:'); if (m) tentar(() => api(`/compras/savings/${sel.id}/validar`, { body: { aprovar: false, motivo: m } }), setErro, carregar) }}>Contestar</button>
-            <button className="primario" onClick={() => confirm('Validar o saving?') && tentar(() => api(`/compras/savings/${sel.id}/validar`, { body: { aprovar: true } }), setErro, carregar)}>Validar</button></>}
+            <button className="perigo" onClick={async () => { const m = await pedirTexto('Motivo da contestação:'); if (m) tentar(() => api(`/compras/savings/${sel.id}/validar`, { body: { aprovar: false, motivo: m } }), setErro, carregar) }}>Contestar</button>
+            <button className="primario" onClick={async () => (await confirmar('Validar o saving?')) && tentar(() => api(`/compras/savings/${sel.id}/validar`, { body: { aprovar: true } }), setErro, carregar)}>Validar</button></>}
         </div>
       </>}
     </>

@@ -4,6 +4,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { brl, dataBR, hoje, num } from '../api'
 import Modal from '../components/Modal'
 import { arquivoBase64, criarApi, LoginPortal, MolduraPortal, Situacao, tentar, tokenPortal } from './portal_externo'
+import { pedirTexto } from '../components/Dialogo'
 
 const { api, baixar } = criarApi('fornecedor')
 const B = '/portal-fornecedor'
@@ -70,7 +71,7 @@ function Rfqs() {
           <div className="botoes"><button onClick={() => tentar(async () => { await api(`/rfqs/${det.id}/esclarecimentos`, { body: { conteudo: pergunta } }); setPergunta(''); abrir(det.id) }, setErro)}>Perguntar</button></div></div>
         <div className="botoes">
           {det.pode_responder && <button className="primario" onClick={novaProposta}>Enviar proposta</button>}
-          {det.pode_responder && <button className="perigo" onClick={() => { const motivo = window.prompt('Motivo do declínio'); if (motivo) tentar(async () => setDet(await api(`/rfqs/${det.id}/declinar`, { body: { motivo } })), setErro, recarregar) }}>Declinar</button>}
+          {det.pode_responder && <button className="perigo" onClick={async () => { const motivo = await pedirTexto('Motivo do declínio'); if (motivo) tentar(async () => setDet(await api(`/rfqs/${det.id}/declinar`, { body: { motivo } })), setErro, recarregar) }}>Declinar</button>}
         </div>
       </Modal>}
       {prop && <Modal titulo={`Proposta para a RFQ ${det.convite_cotacao}`} largo onFechar={() => setProp(null)}>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, baixar, brl, hoje } from '../api'
 import Modal from '../components/Modal'
+import { pedirTexto } from '../components/Dialogo'
 
 async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: () => void) {
   try { setErro(''); await f(); depois?.() } catch (e: any) { setErro(e.message) }
@@ -195,7 +196,7 @@ export function Retencoes() {
           const r = await api<any>('/fiscal/retencoes/aplicar', { body: { titulo_id: titulo, data: hoje() } })
           setMsg(`Retenções aplicadas; líquido a pagar ${brl(r.saldo_liquido)}.`); setSim(null)
         }, setErro, carregar)}>Aplicar</button>
-        <button disabled={!titulo} onClick={() => { const motivo = prompt('Motivo do estorno'); if (motivo) tentar(() => api('/fiscal/retencoes/estornar', { body: { titulo_id: titulo, motivo } }), setErro, carregar) }}>Estornar retenções</button>
+        <button disabled={!titulo} onClick={async () => { const motivo = await pedirTexto('Motivo do estorno'); if (motivo) tentar(() => api('/fiscal/retencoes/estornar', { body: { titulo_id: titulo, motivo } }), setErro, carregar) }}>Estornar retenções</button>
       </div>
       {sim && <div className="tabela"><table>
         <thead><tr><th>Tributo</th><th className="num">Base</th><th className="num">Alíquota</th><th className="num">Valor</th><th>Situação</th></tr></thead>
@@ -314,8 +315,8 @@ export function DocumentosRecebidos() {
   const [erro, setErro] = useState('')
   const carregar = useCallback(() => { api(`/fiscal/recebidos?pendentes=${pendentes}`).then(setD).catch(e => setErro(e.message)) }, [pendentes])
   useEffect(carregar, [carregar])
-  const manifestar = (id: number, tipo: string) => {
-    const justificativa = tipo === 'NAO_REALIZADA' ? prompt('Justificativa (15 a 255 caracteres)') : null
+  const manifestar = async (id: number, tipo: string) => {
+    const justificativa = tipo === 'NAO_REALIZADA' ? await pedirTexto('Justificativa (15 a 255 caracteres)') : null
     if (tipo === 'NAO_REALIZADA' && !justificativa) return
     tentar(() => api(`/fiscal/recebidos/${id}/manifestar`, { body: { tipo, justificativa } }), setErro, carregar)
   }

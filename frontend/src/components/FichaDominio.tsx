@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, brl, dataBR, num } from '../api'
 import Modal from './Modal'
+import { confirmar } from './Dialogo'
 
 export type Campo = {
   k: string; r: string
@@ -122,7 +123,7 @@ export default function FichaDominio(p: Props) {
   }
   const executar = async () => {
     if (!acao) return
-    if (acao.a.confirma && !window.confirm(acao.a.confirma)) return
+    if (acao.a.confirma && !(await confirmar(acao.a.confirma))) return
     try {
       setErro('')
       const campos = acao.a.campos ?? []
@@ -133,9 +134,9 @@ export default function FichaDominio(p: Props) {
       if (!p.semDetalhe) { if (r && r.id === acao.x.id) setSel(r); else abrir(acao.x) }
     } catch (e: any) { setErro(e.message) }
   }
-  const iniciarAcao = (a: Acao, x: any) => {
+  const iniciarAcao = async (a: Acao, x: any) => {
     if (!a.campos && !a.grade) {
-      if (a.confirma && !window.confirm(a.confirma)) return
+      if (a.confirma && !(await confirmar(a.confirma))) return
       api(a.url(x), { method: a.metodo ?? 'POST', body: {} }).then((r: any) => { carregar(); if (!p.semDetalhe) { if (r && r.id === x.id) setSel(r); else abrir(x) } })
         .catch(e => setErro(e.message))
       return

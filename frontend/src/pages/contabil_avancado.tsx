@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, brl, dataBR, hoje } from '../api'
 import Modal from '../components/Modal'
+import { confirmar, pedirTexto } from '../components/Dialogo'
 
 async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: () => void) {
   try { setErro(''); await f(); depois?.() } catch (e: any) { setErro(e.message) }
@@ -94,7 +95,7 @@ export function EventosBaixa() {
           <td>{naturezas.find(n => n.id === e.natureza_id)?.descricao ?? 'todas'}</td><td>{e.forma_pagamento ?? 'todas'}</td>
           <td>{(() => { const c = contas.find(x => x.id === e.conta_id); return c ? `${c.codigo} - ${c.descricao}` : e.conta_id })()}</td><td>{e.historico ?? ''}</td>
           <td><button className="pequeno" onClick={() => setEdit({ ...e, natureza_id: e.natureza_id ?? '', forma_pagamento: e.forma_pagamento ?? '', centro_custo_id: e.centro_custo_id ?? '', historico: e.historico ?? '' })}>Editar</button>
-            <button className="pequeno perigo" onClick={() => confirm('Excluir o evento?') && tentar(() => api(`/contabil/eventos-baixa/${e.id}`, { method: 'DELETE' }), setErro, lista.recarregar)}>Excluir</button></td></tr>)}</tbody></table>
+            <button className="pequeno perigo" onClick={async () => (await confirmar('Excluir o evento?')) && tentar(() => api(`/contabil/eventos-baixa/${e.id}`, { method: 'DELETE' }), setErro, lista.recarregar)}>Excluir</button></td></tr>)}</tbody></table>
         {lista.dado?.length === 0 && <div className="vazio">Nenhum evento: a baixa usa os parâmetros contábeis.</div>}</div>
       {edit && <Modal titulo={edit.id ? 'Editar evento' : 'Novo evento'} onFechar={() => setEdit(null)}><div className="form">
         <label>Título<select value={edit.tipo_titulo} onChange={e => setEdit({ ...edit, tipo_titulo: e.target.value })}><option>RECEBER</option><option>PAGAR</option></select></label>
@@ -162,7 +163,7 @@ export function Receitas() {
           <label>Vencimento<input type="date" value={fat.vencimento} onChange={e => setFat({ ...fat, vencimento: e.target.value })} /></label>
           <div className="botoes"><button onClick={() => acao(`/contabil/receitas/${aberto.id}/faturar`, { ...fat, valor: Number(fat.valor) })}>Faturar</button>
             <button onClick={() => acao(`/contabil/receitas/${aberto.id}/reconhecer`, { ate: hoje() })}>Reconhecer até hoje</button>
-            <button className="perigo" onClick={() => confirm('Cancelar o contrato?') && acao(`/contabil/receitas/${aberto.id}/cancelar`)}>Cancelar</button></div></div>}
+            <button className="perigo" onClick={async () => (await confirmar('Cancelar o contrato?')) && acao(`/contabil/receitas/${aberto.id}/cancelar`)}>Cancelar</button></div></div>}
         <h3>Movimentos</h3>
         <table><thead><tr><th>Data</th><th>Tipo</th><th>Histórico</th><th className="num">Valor</th></tr></thead>
           <tbody>{aberto.movimentos.map((m: any) => <tr key={m.id}><td>{dataBR(m.data)}</td><td>{m.tipo}</td><td>{m.historico}</td><td className="num">{brl(m.valor)}</td></tr>)}</tbody></table>
@@ -224,7 +225,7 @@ export function EspelhosConsolidacao() {
         <tbody>{(lista.dado ?? []).map(e => <tr key={e.id} title={e.titulos.map((t: any) => `${t.tipo} ${t.documento} ${t.saldo}`).join('\n')}>
           <td>{nome(e.coligada_credora_id)} → {nome(e.coligada_devedora_id)}<div className="muted">{e.conta_receber} × {e.conta_pagar}</div></td>
           <td className="num">{brl(e.saldo_receber)}</td><td className="num">{brl(e.saldo_pagar)}</td><td className="num">{brl(e.eliminado)}</td><td className="num">{brl(e.diferenca)}</td>
-          <td><Est e={e.situacao} /></td><td>{e.justificativa ?? (e.situacao === 'DIVERGENTE' && <button className="pequeno" onClick={() => { const j = prompt('Justificativa da diferença:'); if (j) tentar(() => api(`/contabil/consolidacao/espelhos/${e.id}/justificar`, { body: { justificativa: j } }), setErro, lista.recarregar) }}>Justificar</button>)}</td></tr>)}</tbody></table>
+          <td><Est e={e.situacao} /></td><td>{e.justificativa ?? (e.situacao === 'DIVERGENTE' && <button className="pequeno" onClick={async () => { const j = await pedirTexto('Justificativa da diferença:'); if (j) tentar(() => api(`/contabil/consolidacao/espelhos/${e.id}/justificar`, { body: { justificativa: j } }), setErro, lista.recarregar) }}>Justificar</button>)}</td></tr>)}</tbody></table>
         {lista.dado?.length === 0 && <div className="vazio">Nenhum espelho para a data.</div>}</div>
     </>
   )

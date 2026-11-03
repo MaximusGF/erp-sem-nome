@@ -4,6 +4,7 @@ import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-rou
 import { brl, dataBR, num } from '../api'
 import Modal from '../components/Modal'
 import { criarApi, LoginPortal, MolduraPortal, Situacao, tentar, tokenPortal } from './portal_externo'
+import { confirmar, pedirTexto } from '../components/Dialogo'
 
 const { api, baixar, imagem } = criarApi('cliente')
 const B = '/portal-cliente'
@@ -209,8 +210,8 @@ function Pedidos() {
   const [notas] = useCarregar<any[]>('/notas', [])
   const [det, setDet] = useState<any | null>(null)
   const abrir = (id: number) => tentar(async () => setDet(await api(`/pedidos/${id}`)), setErro)
-  const cancelar = () => {
-    const motivo = window.prompt('Motivo do cancelamento')
+  const cancelar = async () => {
+    const motivo = await pedirTexto('Motivo do cancelamento')
     if (motivo) tentar(async () => setDet(await api(`/pedidos/${det.id}/cancelar`, { body: { motivo } })), setErro, recarregar)
   }
   return (
@@ -309,7 +310,7 @@ function Devolucoes() {
       <div className="tabela"><table><thead><tr><th>Nº</th><th>Nota</th><th>Itens</th><th>Condição</th><th>Reembolso</th><th>Situação</th><th>Parecer</th><th /></tr></thead>
         <tbody>{lista.map(d => <tr key={d.id}><td>{d.id}</td><td>{d.nota}</td><td>{d.itens.map((i: any) => `${i.sku} × ${num(i.qtd, 0)}${i.resultado_inspecao ? ` (${i.resultado_inspecao})` : ''}`).join('; ')}</td>
           <td>{d.condicao_produto}</td><td>{d.forma_reembolso}</td><td><Situacao s={d.status} /></td><td>{d.parecer ?? '—'}</td>
-          <td>{d.status === 'SOLICITADA' && <button className="pequeno perigo" onClick={() => window.confirm('Cancelar a solicitação?') && tentar(() => api(`/devolucoes/${d.id}/cancelar`, { method: 'POST' }), setErro, recarregar)}>Cancelar</button>}</td></tr>)}</tbody></table>
+          <td>{d.status === 'SOLICITADA' && <button className="pequeno perigo" onClick={async () => (await confirmar('Cancelar a solicitação?')) && tentar(() => api(`/devolucoes/${d.id}/cancelar`, { method: 'POST' }), setErro, recarregar)}>Cancelar</button>}</td></tr>)}</tbody></table>
         {lista.length === 0 && <div className="vazio">Nenhuma solicitação.</div>}</div>
       {nova && <Modal titulo="Solicitar devolução" largo onFechar={() => setNova(null)}>
         <div className="form">
@@ -437,7 +438,7 @@ function Cadastro() {
       <div className="tabela"><table><thead><tr><th>Tipo</th><th>CEP</th><th>Rua</th><th>Número</th><th>Cidade</th><th>UF</th><th /></tr></thead>
         <tbody>{c.enderecos.map((e: any) => <tr key={e.id}><td>{e.tipo}{e.principal ? ' (principal)' : ''}</td><td>{e.cep}</td><td>{e.rua}</td><td>{e.numero}</td><td>{e.cidade}</td><td>{e.uf}</td>
           <td className="botoes" style={{ marginTop: 0 }}><button className="pequeno" onClick={() => setEnd({ ...ENDERECO_VAZIO, ...e, logradouro: e.rua, cep: e.cep ?? '', numero: e.numero ?? '', complemento: e.complemento ?? '', bairro: e.bairro ?? '', descricao: e.descricao ?? '' })}>Alterar</button>
-            <button className="pequeno perigo" onClick={() => window.confirm('Remover endereço?') && tentar(() => api(`/cadastro/enderecos/${e.id}`, { method: 'DELETE' }), setErro, recarregar)}>Remover</button></td></tr>)}</tbody></table>
+            <button className="pequeno perigo" onClick={async () => (await confirmar('Remover endereço?')) && tentar(() => api(`/cadastro/enderecos/${e.id}`, { method: 'DELETE' }), setErro, recarregar)}>Remover</button></td></tr>)}</tbody></table>
         {c.enderecos.length === 0 && <div className="vazio">Sem endereços adicionais: usamos o endereço do cadastro.</div>}</div>
       {end && <Modal titulo="Endereço" onFechar={() => setEnd(null)}>
         <div className="form">

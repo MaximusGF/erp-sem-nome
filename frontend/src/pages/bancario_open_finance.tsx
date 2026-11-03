@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, brl, dataBR } from '../api'
 import Modal from '../components/Modal'
+import { confirmar } from '../components/Dialogo'
 
 const B = '/bancario/open-finance'
 const carregados: Record<string, Promise<void>> = {}
@@ -88,7 +89,7 @@ export function OpenFinance() {
           <button onClick={() => acao(`conexoes/${c.id}/sincronizar`, {}, r => `${r.importadas} transação(ões) importada(s) para a conciliação.`)}>Sincronizar extrato</button>
           <button onClick={() => acao(`conexoes/${c.id}/contas`)}>Atualizar contas</button>
           <button onClick={() => reconectar(c.id)}>Reconectar</button>
-          <button className="perigo" onClick={() => window.confirm(`Desconectar ${c.banco}? O consentimento é revogado no agregador.`) && acao(`conexoes/${c.id}/desconectar`)}>Desconectar</button></>}</div>
+          <button className="perigo" onClick={async () => (await confirmar(`Desconectar ${c.banco}? O consentimento é revogado no agregador.`)) && acao(`conexoes/${c.id}/desconectar`)}>Desconectar</button></>}</div>
       </div>)}
       {form && <Modal titulo="Agregador Pluggy" onFechar={() => setForm(null)}>
         <div className="form">

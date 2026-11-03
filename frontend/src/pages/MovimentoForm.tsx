@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, baixar, brl, dataBR, hoje, num } from '../api'
 import Modal from '../components/Modal'
+import { confirmar as confirmarDialogo } from '../components/Dialogo'
 
 type Item = { produto_id: string; quantidade: string; preco_unitario: string; desconto_percentual: string; impostos?: any }
 const itemVazio: Item = { produto_id: '', quantidade: '1', preco_unitario: '', desconto_percentual: '0' }
@@ -97,7 +98,7 @@ export default function MovimentoForm() {
   }
 
   const acao = async (nome: string, corpo?: unknown, confirmar?: string) => {
-    if (confirmar && !confirm(confirmar)) return
+    if (confirmar && !(await confirmarDialogo(confirmar))) return
     setErro(''); setAviso('')
     try {
       const r = await api(`/movimentos/${id}/${nome}`, { method: 'POST', body: corpo })
@@ -110,7 +111,7 @@ export default function MovimentoForm() {
   }
 
   const excluir = async () => {
-    if (!confirm('Excluir este documento em aberto?')) return
+    if (!(await confirmarDialogo('Excluir este documento em aberto?'))) return
     try { await api(`/movimentos/${id}`, { method: 'DELETE' }); navigate(-1) } catch (e: any) { setErro(e.message) }
   }
 

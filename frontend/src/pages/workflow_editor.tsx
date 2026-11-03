@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 import Modal from '../components/Modal'
+import { pedirTexto } from '../components/Dialogo'
 
 type Estado = { codigo: string; nome: string; tipo: string; sla_horas: number | null; responsavel_perfil_id: number | null; x: number; y: number }
 type Transicao = { origem: string; destino: string; acao: string; condicao: string | null; perfil_id: number | null; exige_motivo: boolean; formulario_id: number | null }
@@ -63,8 +64,8 @@ export function EditorFluxos() {
       <div className="topo">
         <h1>Editor de fluxos</h1>
         <div className="botoes" style={{ marginTop: 0 }}>
-          <button onClick={() => {
-            const codigo = (prompt('Código do estado (MAIÚSCULAS, sem espaço)') || '').trim().toUpperCase()
+          <button onClick={async () => {
+            const codigo = ((await pedirTexto('Código do estado (MAIÚSCULAS, sem espaço)')) || '').trim().toUpperCase()
             if (!codigo) return
             if (estados.some(e => e.codigo === codigo)) { setErro('Já existe um estado com esse código'); return }
             setEstados([...estados, { codigo, nome: codigo, tipo: estados.length ? 'INTERMEDIARIO' : 'INICIAL', sla_horas: null,
@@ -191,8 +192,8 @@ function DocumentosNoFluxo({ processoId }: { processoId: number | null }) {
         <Modal titulo={`${aberto.documento_tipo} ${aberto.documento_id} — ${aberto.estado}`} onFechar={() => setAberto(null)}>
           <div className="botoes" style={{ justifyContent: 'flex-start' }}>
             {aberto.acoes.map((a: any) => (
-              <button key={a.acao + a.destino} onClick={() => {
-                const motivo = a.exige_motivo ? prompt('Motivo') : null
+              <button key={a.acao + a.destino} onClick={async () => {
+                const motivo = a.exige_motivo ? await pedirTexto('Motivo') : null
                 if (a.exige_motivo && !motivo) return
                 tentar(async () => setAberto(await api(`/workflow/fluxos/documentos/${aberto.id}/transicionar`, { body: { acao: a.acao, motivo } })), setErro, carregar)
               }}>{a.acao} → {a.destino}</button>

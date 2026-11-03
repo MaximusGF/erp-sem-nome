@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, brl, dataBR, getToken, hoje } from '../api'
 import Modal from '../components/Modal'
+import { avisar, pedirTexto } from '../components/Dialogo'
 
 async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: () => void) {
   try { setErro(''); await f(); depois?.() } catch (e: any) { setErro(e.message) }
@@ -21,9 +22,9 @@ const Est = ({ e }: { e: string }) => <span className={`status ${['AUTORIZADO', 
 const Acoes = ({ base, id, setErro }: { base: string; id: number; setErro: (m: string) => void }) => <>
   <button className="pequeno" onClick={() => tentar(() => abrir(`${base}/${id}/pdf`), setErro)}>PDF</button>
   <button className="pequeno" onClick={() => tentar(() => abrir(`${base}/${id}/xml`), setErro)}>XML</button></>
-const pedirJust = (): string | null => {
-  const j = prompt('Justificativa (15 a 255 caracteres):')
-  return j && j.trim().length >= 15 ? j : (j ? (alert('Mínimo de 15 caracteres'), null) : null)
+const pedirJust = async (): Promise<string | null> => {
+  const j = await pedirTexto('Justificativa (15 a 255 caracteres):')
+  return j && j.trim().length >= 15 ? j : (j ? ((await avisar('Mínimo de 15 caracteres')), null) : null)
 }
 const usePart = () => useLista<any>('/cadastros/parceiros?ativo=true').itens
 
@@ -135,7 +136,7 @@ export function NFSe() {
           <td className="num">{brl(n.valor_servico)}</td><td className="num">{brl(n.valor_iss)}{n.iss_retido && ' (retido)'}</td><td className="num">{brl(n.valor_liquido)}</td><td><Est e={n.estado} /></td>
           <td className="acoes"><Acoes base="/fiscal/nfse" id={n.id} setErro={setErro} />
             {['RASCUNHO', 'REJEITADO'].includes(n.estado) && <button className="pequeno primario" onClick={() => tentar(() => api(`/fiscal/nfse/${n.id}/emitir`, { method: 'POST' }), setErro, lista.recarregar)}>Emitir</button>}
-            {n.estado === 'AUTORIZADO' && <button className="pequeno" onClick={() => { const j = pedirJust(); if (j) tentar(() => api(`/fiscal/nfse/${n.id}/cancelar`, { body: { justificativa: j, codigo_motivo: 1 } }), setErro, lista.recarregar) }}>Cancelar</button>}</td></tr>)}</tbody></table>
+            {n.estado === 'AUTORIZADO' && <button className="pequeno" onClick={async () => { const j = await pedirJust(); if (j) tentar(() => api(`/fiscal/nfse/${n.id}/cancelar`, { body: { justificativa: j, codigo_motivo: 1 } }), setErro, lista.recarregar) }}>Cancelar</button>}</td></tr>)}</tbody></table>
         {lista.itens.length === 0 && <div className="vazio">Nenhuma NFS-e.</div>}</div>
       {form && <Modal titulo="Nova NFS-e" onFechar={() => { setForm(null); setCalc(null) }} largo>
         <div className="form">
@@ -177,7 +178,7 @@ export function CTe() {
         <tbody>{lista.itens.map((c: any) => <tr key={c.id}><td>{c.numero}</td><td>{c.cfop}</td><td>{c.uf_inicio} → {c.uf_fim}</td><td className="num">{brl(c.valor_prestacao)}</td><td className="num">{brl(c.valor_icms)}</td><td>{c.documentos.length}</td><td><Est e={c.estado} /></td>
           <td className="acoes"><Acoes base="/fiscal/cte" id={c.id} setErro={setErro} />
             {['RASCUNHO', 'REJEITADO'].includes(c.estado) && <button className="pequeno primario" onClick={() => tentar(() => api(`/fiscal/cte/${c.id}/emitir`, { method: 'POST' }), setErro, lista.recarregar)}>Emitir</button>}
-            {c.estado === 'AUTORIZADO' && <button className="pequeno" onClick={() => { const j = pedirJust(); if (j) tentar(() => api(`/fiscal/cte/${c.id}/cancelar`, { body: { justificativa: j } }), setErro, lista.recarregar) }}>Cancelar</button>}</td></tr>)}</tbody></table>
+            {c.estado === 'AUTORIZADO' && <button className="pequeno" onClick={async () => { const j = await pedirJust(); if (j) tentar(() => api(`/fiscal/cte/${c.id}/cancelar`, { body: { justificativa: j } }), setErro, lista.recarregar) }}>Cancelar</button>}</td></tr>)}</tbody></table>
         {lista.itens.length === 0 && <div className="vazio">Nenhum CT-e.</div>}</div>
       {form && <Modal titulo="Novo CT-e (rodoviário)" onFechar={() => setForm(null)} largo>
         <div className="form">
@@ -225,8 +226,8 @@ export function MDFe() {
           <td className="acoes"><Acoes base="/fiscal/mdfe" id={m.id} setErro={setErro} />
             {['RASCUNHO', 'REJEITADO'].includes(m.estado) && <button className="pequeno primario" onClick={() => tentar(() => api(`/fiscal/mdfe/${m.id}/emitir`, { method: 'POST' }), setErro, lista.recarregar)}>Emitir</button>}
             {m.estado === 'AUTORIZADO' && <>
-              <button className="pequeno" onClick={() => { const mun = prompt('Município de encerramento (código IBGE):', m.descarregamento[0]?.codigo_ibge); if (mun) tentar(() => api(`/fiscal/mdfe/${m.id}/encerrar`, { body: { data: hoje(), municipio: mun } }), setErro, lista.recarregar) }}>Encerrar</button>
-              <button className="pequeno" onClick={() => { const j = pedirJust(); if (j) tentar(() => api(`/fiscal/mdfe/${m.id}/cancelar`, { body: { justificativa: j } }), setErro, lista.recarregar) }}>Cancelar</button></>}</td></tr>)}</tbody></table>
+              <button className="pequeno" onClick={async () => { const mun = await pedirTexto('Município de encerramento (código IBGE):', m.descarregamento[0]?.codigo_ibge); if (mun) tentar(() => api(`/fiscal/mdfe/${m.id}/encerrar`, { body: { data: hoje(), municipio: mun } }), setErro, lista.recarregar) }}>Encerrar</button>
+              <button className="pequeno" onClick={async () => { const j = await pedirJust(); if (j) tentar(() => api(`/fiscal/mdfe/${m.id}/cancelar`, { body: { justificativa: j } }), setErro, lista.recarregar) }}>Cancelar</button></>}</td></tr>)}</tbody></table>
         {lista.itens.length === 0 && <div className="vazio">Nenhum MDF-e.</div>}</div>
       {form && <Modal titulo="Novo MDF-e (rodoviário)" onFechar={() => setForm(null)} largo>
         <div className="form">

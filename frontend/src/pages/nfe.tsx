@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, baixar, brl, dataBR } from '../api'
 import { useAuth } from '../auth'
 import Modal from '../components/Modal'
+import { pedirTexto } from '../components/Dialogo'
 
 const SITUACOES = ['GERADA', 'AUTORIZADA', 'REJEITADA', 'DENEGADA', 'CANCELADA']
 
@@ -52,15 +53,15 @@ export function MonitorNFe() {
     return r
   })
 
-  const cancelar = (l: any) => {
-    const justificativa = prompt('Justificativa do cancelamento (mínimo 15 caracteres, exigência da SEFAZ):')
+  const cancelar = async (l: any) => {
+    const justificativa = await pedirTexto('Justificativa do cancelamento (mínimo 15 caracteres, exigência da SEFAZ):')
     if (!justificativa) return
     executar(() => api(`/fiscal/nfe/${l.id}/cancelar`, { body: { justificativa } }),
       `NF-e ${l.numero} cancelada na SEFAZ e revertida no ERP`)
   }
 
-  const corrigir = (l: any) => {
-    const texto = prompt('Texto da carta de correção (15 a 1000 caracteres):')
+  const corrigir = async (l: any) => {
+    const texto = await pedirTexto('Texto da carta de correção (15 a 1000 caracteres):')
     if (!texto) return
     executar(() => api(`/fiscal/nfe/${l.id}/carta-correcao`, { body: { texto } }),
       `Carta de correção registrada para a NF-e ${l.numero}`)

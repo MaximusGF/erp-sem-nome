@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, dataBR, documento } from '../api'
 import Modal from '../components/Modal'
+import { confirmar } from '../components/Dialogo'
 
 // ---- Coligadas --------------------------------------------------------------
 
@@ -185,7 +186,7 @@ export function Perfis() {
     } catch (e: any) { setErro(e.message) }
   }
   const excluir = async () => {
-    if (!confirm('Excluir perfil?')) return
+    if (!(await confirmar('Excluir perfil?'))) return
     try { await api(`/perfis/${ed.id}`, { method: 'DELETE' }); setEd(null); carregar() } catch (e: any) { setErro(e.message) }
   }
   return (

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, baixar, brl, dataBR, hoje, num } from '../api'
 import { useAuth } from '../auth'
 import Modal from '../components/Modal'
+import { confirmar, pedirTexto } from '../components/Dialogo'
 
 const STATUS = ['RASCUNHO', 'EM_APROVACAO', 'APROVADA', 'EM_COTACAO', 'COTACAO_APROVADA', 'ORDEM_EMITIDA',
   'CONCLUIDA', 'REPROVADA', 'CANCELADA']
@@ -273,8 +274,8 @@ export function Requisicoes() {
 function DetalheRequisicao({ r, erro, pode, fornecedorNome, onFechar, acao, abrirEdicao, abrirCotacao, abrirEmissao }: any) {
   const podeAprovar = pode('CMP_COTACOES', 'aprovar')
   const podeAlterar = pode('CMP_COTACOES', 'alterar')
-  const decidir = (aprovado: boolean) => {
-    const observacao = aprovado ? null : prompt('Motivo da reprovação:')
+  const decidir = async (aprovado: boolean) => {
+    const observacao = aprovado ? null : await pedirTexto('Motivo da reprovação:')
     if (!aprovado && !observacao) return
     acao(() => api(`/compras/requisicoes/${r.id}/${aprovado ? 'aprovar' : 'reprovar'}`, { body: { observacao } }))
   }
@@ -328,7 +329,7 @@ function DetalheRequisicao({ r, erro, pode, fornecedorNome, onFechar, acao, abri
                 <td className="num">{brl(c.valor_total)}</td>
                 <td className="acoes">
                   {r.status === 'EM_COTACAO' && podeAlterar && <button className="pequeno primario" onClick={() => acao(() => api(`/compras/requisicoes/${r.id}/cotacoes/${c.id}/vencedora`, { method: 'POST' }))}>Escolher</button>}
-                  {r.status === 'EM_COTACAO' && podeAlterar && !c.vencedora && <button className="pequeno perigo" onClick={() => confirm('Remover esta cotação?') && acao(() => api(`/compras/requisicoes/${r.id}/cotacoes/${c.id}`, { method: 'DELETE' }))}>×</button>}
+                  {r.status === 'EM_COTACAO' && podeAlterar && !c.vencedora && <button className="pequeno perigo" onClick={async () => (await confirmar('Remover esta cotação?')) && acao(() => api(`/compras/requisicoes/${r.id}/cotacoes/${c.id}`, { method: 'DELETE' }))}>×</button>}
                 </td>
               </tr>
             ))}</tbody>
@@ -351,7 +352,7 @@ function DetalheRequisicao({ r, erro, pode, fornecedorNome, onFechar, acao, abri
 
       <div className="botoes">
         {r.status === 'RASCUNHO' && pode('CMP_COTACOES', 'alterar') && <button onClick={abrirEdicao}>Editar</button>}
-        {r.status === 'RASCUNHO' && pode('CMP_COTACOES', 'excluir') && <button className="perigo" onClick={() => confirm('Excluir a requisição?') && acao(() => api(`/compras/requisicoes/${r.id}`, { method: 'DELETE' }), onFechar)}>Excluir</button>}
+        {r.status === 'RASCUNHO' && pode('CMP_COTACOES', 'excluir') && <button className="perigo" onClick={async () => (await confirmar('Excluir a requisição?')) && acao(() => api(`/compras/requisicoes/${r.id}`, { method: 'DELETE' }), onFechar)}>Excluir</button>}
         {r.status === 'RASCUNHO' && pode('CMP_COTACOES', 'incluir') && <button className="primario" onClick={() => acao(() => api(`/compras/requisicoes/${r.id}/submeter`, { method: 'POST' }))}>Enviar para aprovação</button>}
         {r.status === 'EM_APROVACAO' && podeAprovar && <button className="perigo" onClick={() => decidir(false)}>Reprovar</button>}
         {r.status === 'EM_APROVACAO' && podeAprovar && <button className="primario" onClick={() => decidir(true)}>Aprovar nível {r.nivel_atual}</button>}
@@ -359,7 +360,7 @@ function DetalheRequisicao({ r, erro, pode, fornecedorNome, onFechar, acao, abri
         {(r.status === 'APROVADA' || r.status === 'EM_COTACAO') && podeAlterar && <button className="primario" onClick={abrirCotacao}>Adicionar cotação</button>}
         {r.status === 'COTACAO_APROVADA' && pode('CMP_COTACOES', 'emitir') && <button className="primario" onClick={abrirEmissao}>Emitir ordem de compra</button>}
         {r.status === 'ORDEM_EMITIDA' && pode('CMP_COTACOES', 'concluir') && <button className="primario" onClick={() => acao(() => api(`/compras/requisicoes/${r.id}/concluir`, { method: 'POST' }))}>Concluir</button>}
-        {!['CANCELADA', 'CONCLUIDA', 'REPROVADA'].includes(r.status) && pode('CMP_COTACOES', 'cancelar') && <button className="perigo" onClick={() => { const m = prompt('Motivo do cancelamento:'); if (m) acao(() => api(`/compras/requisicoes/${r.id}/cancelar`, { body: { motivo: m } })) }}>Cancelar</button>}
+        {!['CANCELADA', 'CONCLUIDA', 'REPROVADA'].includes(r.status) && pode('CMP_COTACOES', 'cancelar') && <button className="perigo" onClick={async () => { const m = await pedirTexto('Motivo do cancelamento:'); if (m) acao(() => api(`/compras/requisicoes/${r.id}/cancelar`, { body: { motivo: m } })) }}>Cancelar</button>}
         <button onClick={onFechar}>Fechar</button>
       </div>
     </Modal>
@@ -390,7 +391,7 @@ export function Alcadas() {
     const req = f.id ? api(`/compras/alcadas/${f.id}`, { method: 'PUT', body: corpo }) : api('/compras/alcadas', { body: corpo })
     req.then(() => { setErro(''); setForm(null); carregar() }).catch(e => setErro(e.message))
   }
-  const excluir = (id: number) => confirm('Excluir a alçada?') && api(`/compras/alcadas/${id}`, { method: 'DELETE' }).then(carregar).catch(e => setErro(e.message))
+  const excluir = async (id: number) => (await confirmar('Excluir a alçada?')) && api(`/compras/alcadas/${id}`, { method: 'DELETE' }).then(carregar).catch(e => setErro(e.message))
 
   return (
     <>
@@ -413,7 +414,7 @@ export function Alcadas() {
                 <td>{a.ativo ? 'Sim' : 'Não'}</td>
                 <td className="acoes">{podeEditar && <>
                   <button className="pequeno" onClick={() => { setErro(''); setForm({ id: a.id, ordem: a.ordem, descricao: a.descricao, valor_minimo: String(a.valor_minimo), perfil_id: a.perfil_id ? String(a.perfil_id) : '', aprovador_id: a.aprovador_id ? String(a.aprovador_id) : '', quorum: a.quorum ?? 1, substituto_id: a.substituto_id ? String(a.substituto_id) : '', substituto_ate: a.substituto_ate ?? '', ativo: a.ativo }) }}>Editar</button>
-                  <button className="pequeno perigo" onClick={() => excluir(a.id)}>Excluir</button>
+                  <button className="pequeno perigo" onClick={async () => await excluir(a.id)}>Excluir</button>
                 </>}</td>
               </tr>
             ))}

@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useState } from 'react'
 import { api, brl, dataBR, hoje, MESES } from '../api'
 import DrillConta from '../components/DrillConta'
 import Modal from '../components/Modal'
+import { confirmar } from '../components/Dialogo'
 
 const inicioAno = () => `${hoje().slice(0, 4)}-01-01`
 const sinal = (v: number, natureza?: string) => {
@@ -59,7 +60,7 @@ export function Lancamentos() {
     } catch (e: any) { setErro(e.message) }
   }
   const estornar = async (id: number) => {
-    if (!confirm('Estornar este lançamento?')) return
+    if (!(await confirmar('Estornar este lançamento?'))) return
     try { await api(`/contabil/lancamentos/${id}/estornar`, { method: 'POST' }); carregar() } catch (e: any) { setErro(e.message) }
   }
 
@@ -295,7 +296,7 @@ export function Periodos() {
     catch (e: any) { setErro(e.message) }
   }
   const apurar = async () => {
-    if (!confirm('Encerrar as contas de resultado contra Lucros/Prejuízos acumulados?')) return
+    if (!(await confirmar('Encerrar as contas de resultado contra Lucros/Prejuízos acumulados?'))) return
     setErro(''); setMsg('')
     try { const l = await api('/contabil/apuracao-resultado', { body: { data: dataApuracao } }); setMsg(`Lançamento ${l.numero} gerado.`) }
     catch (e: any) { setErro(e.message) }

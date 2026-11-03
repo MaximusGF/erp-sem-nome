@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, num } from '../api'
 import Modal from '../components/Modal'
+import { pedirTexto } from '../components/Dialogo'
 
 type Sistema = { id: number; codigo: string; nome: string; tipo: string; responsavel: string | null; ativo: boolean }
 type Chave = {
@@ -60,7 +61,7 @@ export function Sistemas() {
   }
 
   const rotacionar = async (id: number) => {
-    const dias = prompt('Dias em que a credencial antiga continua valendo', '7')
+    const dias = await pedirTexto('Dias em que a credencial antiga continua valendo', '7')
     if (dias === null) return
     try {
       const r = await api<any>(`/integracoes/chaves/${id}/rotacionar`, { body: { dias_transicao: Number(dias) } })

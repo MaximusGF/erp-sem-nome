@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api'
 import Modal from '../components/Modal'
+import { pedirTexto } from '../components/Dialogo'
 
 async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: () => void) {
   try { setErro(''); await f(); depois?.() } catch (e: any) { setErro(e.message) }
@@ -56,7 +57,7 @@ export function ResolucaoCadastral() {
             <label>UF<input value={cadastro.uf} maxLength={2} onChange={e => setCadastro({ ...cadastro, uf: e.target.value.toUpperCase() })} /></label>
             <label>Cidade<input value={cadastro.cidade} onChange={e => setCadastro({ ...cadastro, cidade: e.target.value })} /></label>
             <div className="botoes span4"><button onClick={() => tentar(async () => { resultado(await api(`/integracoes/pendencias-cadastrais/${aberta.id}/cadastrar`, { body: { ...cadastro, cidade: cadastro.cidade || null } })); setAberta(null) }, setErro, fila.recarregar)}>Cadastrar e reprocessar</button></div></div></>}
-        <div className="botoes"><button className="perigo" onClick={() => { const m = prompt('Motivo do descarte (as operações serão rejeitadas):'); if (m) tentar(async () => { const r: any = await api(`/integracoes/pendencias-cadastrais/${aberta.id}/descartar`, { body: { motivo: m } }); setMsg(`${r.operacoes_rejeitadas} operação(ões) rejeitada(s)`); setAberta(null) }, setErro, fila.recarregar) }}>Descartar</button></div>
+        <div className="botoes"><button className="perigo" onClick={async () => { const m = await pedirTexto('Motivo do descarte (as operações serão rejeitadas):'); if (m) tentar(async () => { const r: any = await api(`/integracoes/pendencias-cadastrais/${aberta.id}/descartar`, { body: { motivo: m } }); setMsg(`${r.operacoes_rejeitadas} operação(ões) rejeitada(s)`); setAberta(null) }, setErro, fila.recarregar) }}>Descartar</button></div>
       </Modal>}
     </>
   )

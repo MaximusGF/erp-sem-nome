@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, brl, dataBR, hoje, MESES, num } from '../api'
 import Modal from '../components/Modal'
 import { useAuth } from '../auth'
+import { confirmar } from '../components/Dialogo'
 
 const anoAtual = Number(hoje().slice(0, 4))
 const mesAtual = Number(hoje().slice(5, 7))
@@ -210,7 +211,7 @@ export function FeriasPage() {
     } catch (e: any) { setErro(e.message) }
   }
   const cancelar = async (id: number) => {
-    if (!confirm('Cancelar estas férias?')) return
+    if (!(await confirmar('Cancelar estas férias?'))) return
     try { await api(`/folha/ferias/${id}/cancelar`, { method: 'POST' }); carregar() } catch (e: any) { setErro(e.message) }
   }
   return (
@@ -281,7 +282,7 @@ export function Rescisoes() {
     } catch (e: any) { setErro(e.message) }
   }
   const estornar = async (id: number) => {
-    if (!confirm('Estornar a rescisão e reativar o funcionário?')) return
+    if (!(await confirmar('Estornar a rescisão e reativar o funcionário?'))) return
     try { await api(`/folha/rescisoes/${id}`, { method: 'DELETE' }); carregar() } catch (e: any) { setErro(e.message) }
   }
   return (

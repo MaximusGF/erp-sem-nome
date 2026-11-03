@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, brl, dataBR, hoje } from '../api'
 import Modal from '../components/Modal'
 import TituloFicha from '../components/TituloFicha'
+import { pedirTexto } from '../components/Dialogo'
 
 type Props = { tipo: 'RECEBER' | 'PAGAR' }
 
@@ -96,7 +97,7 @@ export default function Titulos({ tipo }: Props) {
                     <button className="pequeno" onClick={() => setFicha(t.id)}>Ficha</button>
                     <button className="pequeno" onClick={() => abrirDetalhe(t.id)}>Baixas</button>
                     {t.origem === 'MANUAL' && ['ABERTO', 'APROVACAO'].includes(t.status) && (
-                      <button className="pequeno perigo" onClick={() => { const motivo = prompt('Motivo do cancelamento:'); if (motivo) executar(() => api(`/financeiro/titulos/${t.id}/cancelar`, { body: { motivo, data: hj } })) }}>Cancelar</button>
+                      <button className="pequeno perigo" onClick={async () => { const motivo = await pedirTexto('Motivo do cancelamento:'); if (motivo) executar(() => api(`/financeiro/titulos/${t.id}/cancelar`, { body: { motivo, data: hj } })) }}>Cancelar</button>
                     )}
                   </td>
                 </tr>
@@ -111,9 +112,9 @@ export default function Titulos({ tipo }: Props) {
       </div>
 
       {marcados.length >= 2 && <div className="botoes">
-        <button className="primario" onClick={() => {
-          const numero = prompt('Número do título agrupado:'); if (!numero) return
-          const venc = prompt('Vencimento (AAAA-MM-DD):', hj); if (!venc) return
+        <button className="primario" onClick={async () => {
+          const numero = await pedirTexto('Número do título agrupado:'); if (!numero) return
+          const venc = await pedirTexto('Vencimento (AAAA-MM-DD):', hj); if (!venc) return
           executar(() => api('/financeiro/titulos/agrupar', { body: { titulos: marcados, numero, vencimento: venc } }), () => setMarcados([]))
         }}>Agrupar {marcados.length} títulos</button></div>}
       {ficha && <TituloFicha id={ficha} onFechar={() => setFicha(null)} onMudou={carregar} />}
@@ -168,10 +169,10 @@ export default function Titulos({ tipo }: Props) {
                     <td className="num">{brl(b.valor_movimento)}</td>
                     <td className="acoes">
                       {!b.estornada && detalhe.status !== 'CANCELADO' && (
-                        <button className="pequeno perigo" onClick={() => {
-                          const data = prompt('Data do estorno (AAAA-MM-DD) — pode ser diferente da baixa:', hoje())
+                        <button className="pequeno perigo" onClick={async () => {
+                          const data = await pedirTexto('Data do estorno (AAAA-MM-DD) — pode ser diferente da baixa:', hoje())
                           if (!data) return
-                          const motivo = prompt('Motivo do estorno:')
+                          const motivo = await pedirTexto('Motivo do estorno:')
                           if (!motivo) return
                           executar(() => api(`/financeiro/baixas/${b.id}/estornar`, { body: { data, motivo } }),
                             () => abrirDetalhe(detalhe.id))

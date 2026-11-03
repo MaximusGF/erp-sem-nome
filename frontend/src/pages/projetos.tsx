@@ -4,6 +4,7 @@ import { api, brl, dataBR, hoje, num } from '../api'
 import { useAuth } from '../auth'
 import Modal from '../components/Modal'
 import { Abas, Eventos, Grade, Sel, Situacao, n, pedirMotivo, tentar, useCad, useLista } from './estoque_wms'
+import { avisar, confirmar, pedirTexto } from '../components/Dialogo'
 
 const TIPOS_PROJETO = ['OBRA', 'IMPLANTACAO', 'SERVICO', 'INTERNO', 'PD']
 const PRIORIDADES = ['BAIXA', 'MEDIA', 'ALTA', 'CRITICA']
@@ -111,12 +112,12 @@ export function CadastroProjetos() {
         <h2>{sel.codigo} · {sel.nome}{sel.motivo && ` · ${sel.motivo}`}</h2>
         <div className="botoes">
           {['PLANEJAMENTO', 'EM_ANDAMENTO', 'SUSPENSO'].includes(sel.status) && pode('PRJ_PROJETOS', 'alterar') && <button onClick={() => { setAba('id'); setForm(editar(sel)) }}>Alterar</button>}
-          {sel.status === 'PLANEJAMENTO' && pode('PRJ_PROJETOS', 'iniciar') && <button className="primario" onClick={() => confirm('Iniciar o projeto?') && acao('iniciar')}>Iniciar</button>}
-          {sel.status === 'EM_ANDAMENTO' && pode('PRJ_PROJETOS', 'suspender') && <button onClick={() => { const m = pedirMotivo('Motivo da suspensão:'); if (m) acao('suspender', { motivo: m }) }}>Suspender</button>}
+          {sel.status === 'PLANEJAMENTO' && pode('PRJ_PROJETOS', 'iniciar') && <button className="primario" onClick={async () => (await confirmar('Iniciar o projeto?')) && acao('iniciar')}>Iniciar</button>}
+          {sel.status === 'EM_ANDAMENTO' && pode('PRJ_PROJETOS', 'suspender') && <button onClick={async () => { const m = await pedirMotivo('Motivo da suspensão:'); if (m) acao('suspender', { motivo: m }) }}>Suspender</button>}
           {sel.status === 'SUSPENSO' && pode('PRJ_PROJETOS', 'suspender') && <button className="primario" onClick={() => acao('retomar')}>Retomar</button>}
           {sel.status === 'EM_ANDAMENTO' && pode('PRJ_REQUISICOES', 'incluir') && <button onClick={() => setReq({ atividade_id: '', justificativa: '', data_necessidade: '', prioridade: 'MEDIA', tipo_necessidade: 'MATERIAL', enviar_aprovacao: false, itens: [{ produto_id: '', descricao: '', unidade: 'UN', quantidade: '', valor_estimado: '' }] })}>Requisitar compra</button>}
-          {['PLANEJAMENTO', 'EM_ANDAMENTO', 'SUSPENSO'].includes(sel.status) && pode('PRJ_PROJETOS', 'cancelar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
-          {sel.status === 'PLANEJAMENTO' && pode('PRJ_PROJETOS', 'excluir') && <button className="perigo" onClick={() => confirm('Excluir o projeto?') && tentar(() => api(`/projetos/projetos/${sel.id}`, { method: 'DELETE' }), setErro, () => { setSel(null); carregar() })}>Excluir</button>}
+          {['PLANEJAMENTO', 'EM_ANDAMENTO', 'SUSPENSO'].includes(sel.status) && pode('PRJ_PROJETOS', 'cancelar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
+          {sel.status === 'PLANEJAMENTO' && pode('PRJ_PROJETOS', 'excluir') && <button className="perigo" onClick={async () => (await confirmar('Excluir o projeto?')) && tentar(() => api(`/projetos/projetos/${sel.id}`, { method: 'DELETE' }), setErro, () => { setSel(null); carregar() })}>Excluir</button>}
         </div>
         <p className="muted">Patrocinador: {sel.patrocinador} · gerente {sel.gerente} · {sel.local_execucao ?? sel.area_solicitante} · CR {sel.centro_resultado ?? '—'}{sel.contrato && ` · contrato ${sel.contrato}`}</p>
         <p>{sel.objetivo}</p>
@@ -142,7 +143,7 @@ export function CadastroProjetos() {
         {erro && <div className="erro">{erro}</div>}
         <ReqForm req={req} setReq={setReq} projetoId={String(sel.id)} cad={cad} />
         <div className="botoes"><button onClick={() => setReq(null)}>Cancelar</button><button className="primario" onClick={() => tentar(() => api(`/projetos/projetos/${sel.id}/requisicoes`, { body: { ...req, atividade_id: n(req.atividade_id), data_necessidade: req.data_necessidade || null,
-          itens: req.itens.map((i: any) => ({ produto_id: n(i.produto_id), descricao: i.descricao, unidade: i.unidade || 'UN', quantidade: Number(i.quantidade), valor_estimado: Number(i.valor_estimado || 0) })) } }), setErro, r => { setReq(null); alert(`Requisição ${r.numero} criada em Compras (${r.status.toLowerCase()})`); abrir(sel.id) })}>Requisitar</button></div>
+          itens: req.itens.map((i: any) => ({ produto_id: n(i.produto_id), descricao: i.descricao, unidade: i.unidade || 'UN', quantidade: Number(i.quantidade), valor_estimado: Number(i.valor_estimado || 0) })) } }), setErro, async r => { setReq(null); await avisar(`Requisição ${r.numero} criada em Compras (${r.status.toLowerCase()})`); abrir(sel.id) })}>Requisitar</button></div>
       </Modal>}
       {form && <Modal largo titulo={form.id ? `Projeto ${form.codigo}` : 'Novo projeto'} onFechar={() => setForm(null)}>
         {erro && <div className="erro">{erro}</div>}
@@ -228,10 +229,10 @@ export function EapProjeto() {
         <div className="botoes">
           {sel.status === 'PLANEJADA' && pode('PRJ_EAP', 'alterar') && <button onClick={() => { setAba('id'); setForm({ ...sel, pai_id: sel.pai_id ?? '', inicio_previsto: sel.inicio_previsto ?? '', fim_previsto: sel.fim_previsto ?? '', dependencias: sel.dependencias.map((d: any) => ({ antecessora_id: d.antecessora_id, tipo: d.tipo, defasagem_dias: d.defasagem_dias })) }) }}>Alterar</button>}
           {sel.status === 'PLANEJADA' && pode('PRJ_EAP', 'executar') && <button className="primario" onClick={() => acao('iniciar', { data: hoje() })}>Iniciar</button>}
-          {sel.status === 'EM_EXECUCAO' && pode('PRJ_EAP', 'executar') && <><button onClick={() => { const p = prompt('Percentual concluído:', String(sel.percentual_concluido)); if (p) acao('progresso', { percentual_concluido: Number(p) }) }}>Registrar avanço</button>
-            <button className="primario" onClick={() => confirm('Concluir a atividade?') && acao('concluir', { data: hoje() })}>Concluir</button></>}
-          {['PLANEJADA', 'EM_EXECUCAO'].includes(sel.status) && pode('PRJ_EAP', 'cancelar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
-          {sel.status === 'PLANEJADA' && pode('PRJ_EAP', 'excluir') && <button className="perigo" onClick={() => confirm('Excluir a atividade?') && tentar(() => api(`/projetos/atividades/${sel.id}`, { method: 'DELETE' }), setErro, () => { setSel(null); carregar() })}>Excluir</button>}
+          {sel.status === 'EM_EXECUCAO' && pode('PRJ_EAP', 'executar') && <><button onClick={async () => { const p = await pedirTexto('Percentual concluído:', String(sel.percentual_concluido)); if (p) acao('progresso', { percentual_concluido: Number(p) }) }}>Registrar avanço</button>
+            <button className="primario" onClick={async () => (await confirmar('Concluir a atividade?')) && acao('concluir', { data: hoje() })}>Concluir</button></>}
+          {['PLANEJADA', 'EM_EXECUCAO'].includes(sel.status) && pode('PRJ_EAP', 'cancelar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
+          {sel.status === 'PLANEJADA' && pode('PRJ_EAP', 'excluir') && <button className="perigo" onClick={async () => (await confirmar('Excluir a atividade?')) && tentar(() => api(`/projetos/atividades/${sel.id}`, { method: 'DELETE' }), setErro, () => { setSel(null); carregar() })}>Excluir</button>}
         </div>
         <p>{sel.descricao}</p>
         {sel.inicio_real && <p className="muted">Real: {dataBR(sel.inicio_real)} a {dataBR(sel.fim_real)}</p>}
@@ -293,8 +294,8 @@ export function CronogramaProjeto() {
           <tbody>{c.marcos.map((m: any) => <tr key={m.id} className={m.atrasado ? 'alerta' : ''}><td>{m.descricao}</td><td>{dataBR(m.data_alvo)}{m.atrasado && ' (atrasado)'}</td><td>{m.criterio_aceite}</td><td>{dataBR(m.data_atingido)}</td><td>{m.evidencia}</td><td><Situacao s={m.status} /></td>
             <td>{m.status === 'PENDENTE' && <>
               {pode('PRJ_CRONOGRAMA', 'alterar') && <button className="pequeno" onClick={() => setForm({ id: m.id, atividade_id: m.atividade_id ?? '', descricao: m.descricao, data_alvo: m.data_alvo, criterio_aceite: m.criterio_aceite })}>Alterar</button>}
-              {pode('PRJ_CRONOGRAMA', 'atingir') && <button className="pequeno" onClick={() => { const ev = prompt('Evidência do marco:'); if (ev && ev.trim().length >= 2) acaoMarco(m.id, 'atingir', { evidencia: ev.trim() }) }}>Atingir</button>}
-              {pode('PRJ_CRONOGRAMA', 'cancelar') && <button className="pequeno perigo" onClick={() => { const mo = pedirMotivo('Motivo do cancelamento:'); if (mo) acaoMarco(m.id, 'cancelar', { motivo: mo }) }}>Cancelar</button>}</>}</td></tr>)}</tbody></table>
+              {pode('PRJ_CRONOGRAMA', 'atingir') && <button className="pequeno" onClick={async () => { const ev = await pedirTexto('Evidência do marco:'); if (ev && ev.trim().length >= 2) acaoMarco(m.id, 'atingir', { evidencia: ev.trim() }) }}>Atingir</button>}
+              {pode('PRJ_CRONOGRAMA', 'cancelar') && <button className="pequeno perigo" onClick={async () => { const mo = await pedirMotivo('Motivo do cancelamento:'); if (mo) acaoMarco(m.id, 'cancelar', { motivo: mo }) }}>Cancelar</button>}</>}</td></tr>)}</tbody></table>
           {c.marcos.length === 0 && <div className="vazio">Sem marcos.</div>}</div>
       </>}
       {form && <Modal estreito titulo={form.id ? 'Alterar marco' : 'Novo marco'} onFechar={() => setForm(null)}>
@@ -344,8 +345,8 @@ export function AlocacoesProjeto() {
         <div className="botoes">
           {sel.status === 'RASCUNHO' && pode('PRJ_ALOCACOES', 'alterar') && <button onClick={() => { setAba('id'); setFormProjeto(String(sel.projeto_id)); setForm({ ...sel, atividade_id: sel.atividade_id ?? '', taxa_custo: sel.taxa_custo ?? '', observacao: sel.observacao ?? '', semanas: sel.semanas.map((s: any) => ({ semana: s.semana, horas: s.horas, centro_custo_id: s.centro_custo_id ?? '' })) }) }}>Alterar</button>}
           {sel.status === 'RASCUNHO' && pode('PRJ_ALOCACOES', 'confirmar') && <button className="primario" onClick={() => acao('confirmar')}>Confirmar</button>}
-          {sel.status === 'CONFIRMADA' && pode('PRJ_ALOCACOES', 'encerrar') && <button onClick={() => { const m = pedirMotivo('Motivo do encerramento:'); if (m) acao('encerrar', { motivo: m }) }}>Encerrar</button>}
-          {['RASCUNHO', 'CONFIRMADA'].includes(sel.status) && pode('PRJ_ALOCACOES', 'cancelar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
+          {sel.status === 'CONFIRMADA' && pode('PRJ_ALOCACOES', 'encerrar') && <button onClick={async () => { const m = await pedirMotivo('Motivo do encerramento:'); if (m) acao('encerrar', { motivo: m }) }}>Encerrar</button>}
+          {['RASCUNHO', 'CONFIRMADA'].includes(sel.status) && pode('PRJ_ALOCACOES', 'cancelar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
         </div>
         <div className="tabela"><table><thead><tr><th>Semana</th><th className="num">Horas</th><th className="num">Outras alocações</th><th className="num">Capacidade</th><th className="num">Disponibilidade</th><th>Conflito</th></tr></thead>
           <tbody>{sel.conflitos.map((c: any) => <tr key={c.semana} className={c.conflito ? 'alerta' : ''}><td>{dataBR(c.semana)}</td><td className="num">{num(c.horas, 1)}</td><td className="num">{num(c.outras_alocacoes, 1)}</td><td className="num">{num(c.capacidade, 1)}</td><td className="num">{num(c.disponibilidade, 1)}</td><td>{c.conflito ? 'sim' : ''}</td></tr>)}</tbody></table></div>
@@ -406,8 +407,8 @@ export function ApontamentosProjeto() {
           {['RASCUNHO', 'REPROVADO'].includes(sel.status) && pode('PRJ_APONTAMENTOS', 'alterar') && <button onClick={() => { setAba('id'); setFormProjeto(String(sel.projeto_id)); setForm({ ...sel, taxa_aprovada: sel.taxa_aprovada ?? '', eventos: sel.eventos.map((e: any) => ({ horas: e.horas, descricao: e.descricao, conta_custo_id: e.conta_custo_id ?? '' })) }) }}>Alterar</button>}
           {sel.status === 'RASCUNHO' && pode('PRJ_APONTAMENTOS', 'enviar') && <button className="primario" onClick={() => acao('enviar')}>Enviar para aprovação</button>}
           {sel.status === 'ENVIADO' && pode('PRJ_APONTAMENTOS', 'aprovar') && <button className="primario" onClick={() => acao('aprovar')}>Aprovar</button>}
-          {sel.status === 'ENVIADO' && pode('PRJ_APONTAMENTOS', 'reprovar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo da reprovação:'); if (m) acao('reprovar', { motivo: m }) }}>Reprovar</button>}
-          {sel.status === 'APROVADO' && pode('PRJ_APONTAMENTOS', 'estornar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do estorno:'); if (m) acao('estornar', { motivo: m }) }}>Estornar</button>}
+          {sel.status === 'ENVIADO' && pode('PRJ_APONTAMENTOS', 'reprovar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo da reprovação:'); if (m) acao('reprovar', { motivo: m }) }}>Reprovar</button>}
+          {sel.status === 'APROVADO' && pode('PRJ_APONTAMENTOS', 'estornar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do estorno:'); if (m) acao('estornar', { motivo: m }) }}>Estornar</button>}
         </div>
         <p>{sel.atividade_executada}</p>
         <div className="tabela"><table><thead><tr><th>Descrição</th><th className="num">Horas</th><th>Conta de custo</th></tr></thead>
@@ -471,8 +472,8 @@ export function DespesasProjeto() {
         <div className="botoes">
           {sel.status === 'RASCUNHO' && pode('PRJ_DESPESAS', 'alterar') && <button onClick={() => { setAba('id'); setFormProjeto(String(sel.projeto_id)); setForm({ ...sel, atividade_id: sel.atividade_id ?? '', fornecedor_id: sel.fornecedor_id ?? '', documento_fiscal: sel.documento_fiscal ?? '', vencimento: sel.vencimento ?? '', itens: sel.itens.map((i: any) => ({ documento: i.documento, tipo: i.tipo, descricao: i.descricao ?? '', valor: i.valor })) }) }}>Alterar</button>}
           {sel.status === 'RASCUNHO' && pode('PRJ_DESPESAS', 'aprovar') && <button className="primario" onClick={() => acao('aprovar')}>Aprovar</button>}
-          {sel.status === 'APROVADA' && pode('PRJ_DESPESAS', 'lancar') && <button className="primario" onClick={() => confirm('Lançar a despesa (título e apropriação)?') && acao('lancar')}>Lançar</button>}
-          {sel.status !== 'CANCELADA' && pode('PRJ_DESPESAS', 'cancelar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
+          {sel.status === 'APROVADA' && pode('PRJ_DESPESAS', 'lancar') && <button className="primario" onClick={async () => (await confirmar('Lançar a despesa (título e apropriação)?')) && acao('lancar')}>Lançar</button>}
+          {sel.status !== 'CANCELADA' && pode('PRJ_DESPESAS', 'cancelar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
         </div>
         <p className="muted">Comprometido {brl(sel.valor_comprometido)} · incorrido {brl(sel.valor_incorrido)}{sel.aprovador && ` · aprovada por ${sel.aprovador}`}{sel.motivo && ` · ${sel.motivo}`}</p>
         <div className="tabela"><table><thead><tr><th>Documento</th><th>Tipo</th><th>Descrição</th><th className="num">Valor</th><th>Situação</th></tr></thead>
@@ -529,9 +530,9 @@ export function ConsumosProjeto() {
         <h2>Consumo {sel.numero} · {sel.projeto}{sel.motivo && ` · ${sel.motivo}`}</h2>
         <div className="botoes">
           {sel.status === 'RASCUNHO' && pode('PRJ_CONSUMOS', 'alterar') && <button onClick={() => { setFormProjeto(String(sel.projeto_id)); setForm({ ...sel, atividade_id: sel.atividade_id ?? '', local_id: sel.local_id ?? '', linhas: sel.linhas.map((l: any) => ({ produto_id: l.produto_id, quantidade: l.quantidade, lote_id: l.lote_id ?? '' })) }) }}>Alterar</button>}
-          {sel.status === 'RASCUNHO' && pode('PRJ_CONSUMOS', 'baixar') && <button className="primario" onClick={() => confirm('Baixar o material do estoque?') && acao('baixar')}>Baixar</button>}
-          {sel.status === 'BAIXADO' && pode('PRJ_CONSUMOS', 'estornar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do estorno:'); if (m) acao('estornar', { motivo: m }) }}>Estornar</button>}
-          {sel.status === 'RASCUNHO' && pode('PRJ_CONSUMOS', 'cancelar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
+          {sel.status === 'RASCUNHO' && pode('PRJ_CONSUMOS', 'baixar') && <button className="primario" onClick={async () => (await confirmar('Baixar o material do estoque?')) && acao('baixar')}>Baixar</button>}
+          {sel.status === 'BAIXADO' && pode('PRJ_CONSUMOS', 'estornar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do estorno:'); if (m) acao('estornar', { motivo: m }) }}>Estornar</button>}
+          {sel.status === 'RASCUNHO' && pode('PRJ_CONSUMOS', 'cancelar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
         </div>
         <div className="tabela"><table><thead><tr><th>Produto</th><th className="num">Quantidade</th><th className="num">Custo unitário</th><th className="num">Valor</th></tr></thead>
           <tbody>{sel.linhas.map((l: any) => <tr key={l.id}><td>{l.produto}</td><td className="num">{num(l.quantidade, 4)}</td><td className="num">{l.custo_unitario === null ? '' : num(l.custo_unitario, 4)}</td><td className="num">{l.valor === null ? '' : brl(l.valor)}</td></tr>)}</tbody></table></div>
@@ -590,9 +591,9 @@ export function MedicoesProjeto() {
           {['RASCUNHO', 'REPROVADA'].includes(sel.status) && pode('PRJ_MEDICOES', 'alterar') && <button onClick={() => { setAba('id'); setFormProjeto(String(sel.projeto_id)); setForm({ ...sel, contrato_id: sel.contrato_id ?? '', atividade_id: sel.atividade_id ?? '', evidencia: sel.evidencia ?? '', itens: sel.itens.map((i: any) => ({ servico: i.servico, unidade: i.unidade, qtd_contratada: i.qtd_contratada, qtd_medida: i.qtd_medida, preco_unitario: i.preco_unitario })) }) }}>Alterar</button>}
           {sel.status === 'RASCUNHO' && pode('PRJ_MEDICOES', 'enviar') && <button className="primario" onClick={() => acao('enviar')}>Enviar ao fiscal</button>}
           {sel.status === 'EM_APROVACAO' && pode('PRJ_MEDICOES', 'aprovar') && <button className="primario" onClick={() => acao('aprovar')}>Aprovar</button>}
-          {sel.status === 'EM_APROVACAO' && pode('PRJ_MEDICOES', 'reprovar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo da reprovação:'); if (m) acao('reprovar', { motivo: m }) }}>Reprovar</button>}
-          {sel.status === 'APROVADA' && pode('PRJ_MEDICOES', 'faturar') && <button className="primario" onClick={() => { const v = prompt('Vencimento (AAAA-MM-DD, vazio = prazo do parâmetro):', ''); if (v !== null) acao('faturar', { vencimento: v || null }) }}>Faturar</button>}
-          {sel.status !== 'CANCELADA' && sel.status !== 'FATURADA' && pode('PRJ_MEDICOES', 'cancelar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
+          {sel.status === 'EM_APROVACAO' && pode('PRJ_MEDICOES', 'reprovar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo da reprovação:'); if (m) acao('reprovar', { motivo: m }) }}>Reprovar</button>}
+          {sel.status === 'APROVADA' && pode('PRJ_MEDICOES', 'faturar') && <button className="primario" onClick={async () => { const v = await pedirTexto('Vencimento (AAAA-MM-DD, vazio = prazo do parâmetro):', ''); if (v !== null) acao('faturar', { vencimento: v || null }) }}>Faturar</button>}
+          {sel.status !== 'CANCELADA' && sel.status !== 'FATURADA' && pode('PRJ_MEDICOES', 'cancelar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
         </div>
         {boletim && <>
           <p className="muted">Boletim: anterior {brl(boletim.valor_anterior)} · esta medição {brl(boletim.valor_medicao)} · acumulado {brl(boletim.valor_acumulado)}{boletim.saldo_contrato !== null && ` · saldo do contrato ${brl(boletim.saldo_contrato)}`}{boletim.evidencia && ` · evidência ${boletim.evidencia}`}</p>
@@ -655,9 +656,9 @@ export function MudancasEscopo() {
         <div className="botoes">
           {sel.status === 'RASCUNHO' && pode('PRJ_MUDANCAS', 'alterar') && <button onClick={() => { setAba('id'); setFormProjeto(String(sel.projeto_id)); setForm({ ...sel, risco: sel.risco ?? '', aprovacao_patrocinador: sel.aprovacao_patrocinador ?? '', itens: sel.itens.map((i: any) => ({ entregavel: i.entregavel, atividade_id: i.atividade_id ?? '', custo_delta: i.custo_delta, prazo_delta: i.prazo_delta })) }) }}>Alterar</button>}
           {sel.status === 'RASCUNHO' && pode('PRJ_MUDANCAS', 'submeter') && <button className="primario" onClick={() => acao('submeter')}>Submeter</button>}
-          {sel.status === 'EM_ANALISE' && pode('PRJ_MUDANCAS', 'aprovar') && <button className="primario" onClick={() => confirm('Aprovar e aplicar a mudança ao projeto?') && acao('aprovar')}>Aprovar</button>}
-          {sel.status === 'EM_ANALISE' && pode('PRJ_MUDANCAS', 'reprovar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo da reprovação:'); if (m) acao('reprovar', { motivo: m }) }}>Reprovar</button>}
-          {['RASCUNHO', 'EM_ANALISE'].includes(sel.status) && pode('PRJ_MUDANCAS', 'cancelar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
+          {sel.status === 'EM_ANALISE' && pode('PRJ_MUDANCAS', 'aprovar') && <button className="primario" onClick={async () => (await confirmar('Aprovar e aplicar a mudança ao projeto?')) && acao('aprovar')}>Aprovar</button>}
+          {sel.status === 'EM_ANALISE' && pode('PRJ_MUDANCAS', 'reprovar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo da reprovação:'); if (m) acao('reprovar', { motivo: m }) }}>Reprovar</button>}
+          {['RASCUNHO', 'EM_ANALISE'].includes(sel.status) && pode('PRJ_MUDANCAS', 'cancelar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
         </div>
         <p>{sel.descricao}</p><p className="muted">Justificativa: {sel.justificativa}{sel.risco && ` · risco: ${sel.risco}`} · patrocinador: {sel.aprovacao_patrocinador ?? '(pendente)'}</p>
         {a && <>
@@ -725,8 +726,8 @@ export function RiscosProjeto() {
         <div className="botoes">
           {['ABERTO', 'EM_TRATAMENTO'].includes(sel.status) && pode('PRJ_RISCOS', 'alterar') && <button onClick={() => { setAba('id'); setForm({ ...sel, planos: sel.planos.map((p: any) => ({ acao: p.acao, responsavel_id: p.responsavel_id, prazo: p.prazo, evidencia: p.evidencia ?? '', concluido: p.concluido })) }) }}>Alterar</button>}
           {sel.status === 'ABERTO' && pode('PRJ_RISCOS', 'tratar') && <button className="primario" onClick={() => acao('tratar')}>Iniciar tratamento</button>}
-          {sel.status === 'EM_TRATAMENTO' && pode('PRJ_RISCOS', 'encerrar') && <button className="primario" onClick={() => { const m = pedirMotivo('Como foi mitigado:'); if (m) acao('mitigar', { motivo: m }) }}>Dar como mitigado</button>}
-          {['ABERTO', 'EM_TRATAMENTO'].includes(sel.status) && pode('PRJ_RISCOS', 'encerrar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do encerramento:'); if (m) acao('encerrar', { motivo: m }) }}>Encerrar</button>}
+          {sel.status === 'EM_TRATAMENTO' && pode('PRJ_RISCOS', 'encerrar') && <button className="primario" onClick={async () => { const m = await pedirMotivo('Como foi mitigado:'); if (m) acao('mitigar', { motivo: m }) }}>Dar como mitigado</button>}
+          {['ABERTO', 'EM_TRATAMENTO'].includes(sel.status) && pode('PRJ_RISCOS', 'encerrar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do encerramento:'); if (m) acao('encerrar', { motivo: m }) }}>Encerrar</button>}
         </div>
         <p>{sel.plano_resposta}</p>
         <div className="tabela"><table><thead><tr><th>Ação</th><th>Responsável</th><th>Prazo</th><th>Evidência</th><th>Concluída</th></tr></thead>
@@ -792,8 +793,8 @@ export function EntregasProjeto() {
           {['RASCUNHO', 'RECUSADA'].includes(sel.status) && pode('PRJ_ENTREGAS', 'alterar') && <button onClick={() => { setAba('id'); setFormProjeto(String(sel.projeto_id)); setForm({ ...sel, atividade_id: sel.atividade_id ?? '', termo_assinado: sel.termo_assinado ?? '', pendencias: sel.pendencias ?? '', checkpoints: sel.checkpoints.map((c: any) => ({ criterio: c.criterio, evidencia: c.evidencia, resultado: c.resultado })) }) }}>Alterar</button>}
           {sel.status === 'RASCUNHO' && pode('PRJ_ENTREGAS', 'registrar') && <button className="primario" onClick={() => acao('registrar')}>Registrar entrega</button>}
           {sel.status === 'ENTREGUE' && pode('PRJ_ENTREGAS', 'aceitar') && <button className="primario" onClick={() => setAceite({ termo_assinado: sel.termo_assinado ?? '', pendencias: '', com_ressalva: false, data: hoje(), resultados: Object.fromEntries(sel.checkpoints.map((c: any) => [c.id, c.resultado === 'PENDENTE' ? 'CONFORME' : c.resultado])) })}>Registrar aceite</button>}
-          {sel.status === 'ENTREGUE' && pode('PRJ_ENTREGAS', 'recusar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo da recusa:'); if (m) acao('recusar', { motivo: m }) }}>Recusar</button>}
-          {['RASCUNHO', 'RECUSADA'].includes(sel.status) && pode('PRJ_ENTREGAS', 'cancelar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
+          {sel.status === 'ENTREGUE' && pode('PRJ_ENTREGAS', 'recusar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo da recusa:'); if (m) acao('recusar', { motivo: m }) }}>Recusar</button>}
+          {['RASCUNHO', 'RECUSADA'].includes(sel.status) && pode('PRJ_ENTREGAS', 'cancelar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
         </div>
         <div className="tabela"><table><thead><tr><th>Critério</th><th>Evidência</th><th>Resultado</th></tr></thead>
           <tbody>{sel.checkpoints.map((c: any) => <tr key={c.id}><td>{c.criterio}</td><td>{c.evidencia}</td><td><Situacao s={c.resultado} /></td></tr>)}</tbody></table></div>
@@ -867,8 +868,8 @@ export function EncerramentoProjeto() {
         <div className="botoes">
           {['RASCUNHO', 'REPROVADO'].includes(sel.status) && pode('PRJ_ENCERRAMENTO', 'alterar') && <button onClick={() => { setAba('id'); verPendencias(String(sel.projeto_id)); setForm({ ...sel, licoes: sel.licoes.map((l: any) => ({ tema: l.tema, ocorrencia: l.ocorrencia, acao_futura: l.acao_futura })) }) }}>Alterar</button>}
           {sel.status === 'RASCUNHO' && pode('PRJ_ENCERRAMENTO', 'submeter') && <button className="primario" onClick={() => acao('submeter')}>Submeter</button>}
-          {sel.status === 'EM_APROVACAO' && pode('PRJ_ENCERRAMENTO', 'aprovar') && <button className="primario" onClick={() => confirm('Aprovar e encerrar o projeto?') && acao('aprovar')}>Aprovar</button>}
-          {sel.status === 'EM_APROVACAO' && pode('PRJ_ENCERRAMENTO', 'reprovar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo da reprovação:'); if (m) acao('reprovar', { motivo: m }) }}>Reprovar</button>}
+          {sel.status === 'EM_APROVACAO' && pode('PRJ_ENCERRAMENTO', 'aprovar') && <button className="primario" onClick={async () => (await confirmar('Aprovar e encerrar o projeto?')) && acao('aprovar')}>Aprovar</button>}
+          {sel.status === 'EM_APROVACAO' && pode('PRJ_ENCERRAMENTO', 'reprovar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo da reprovação:'); if (m) acao('reprovar', { motivo: m }) }}>Reprovar</button>}
         </div>
         {sel.pendencias_bloqueantes.length > 0 && <div className="aviso">Pendências que impedem a aprovação: {sel.pendencias_bloqueantes.join('; ')}</div>}
         <p className="muted">Termo: {sel.termo_encerramento} · resultados: {sel.resultados_entregues} · pendências declaradas: {sel.pendencias}</p>

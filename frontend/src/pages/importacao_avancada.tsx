@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, brl, dataBR, hoje } from '../api'
 import Modal from '../components/Modal'
+import { confirmar, pedirTexto } from '../components/Dialogo'
 
 async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: () => void) {
   try { setErro(''); await f(); depois?.() } catch (e: any) { setErro(e.message) }
@@ -51,7 +52,7 @@ export function Conectores() {
             <button className="pequeno" onClick={() => tentar(async () => setExecucoes({ c, lista: await api(`/importacao/conectores/${c.id}/execucoes`) }), setErro)}>Histórico</button>
             <button className="pequeno" onClick={() => setEdit({ ...c, endereco: '', cabecalhos: '', consulta: c.consulta ?? '', campo_proxima_pagina: c.campo_proxima_pagina ?? '',
               mapeamento: c.mapeamento ? JSON.stringify(c.mapeamento) : '', padroes: c.padroes ? JSON.stringify(c.padroes) : '' })}>Editar</button>
-            <button className="pequeno perigo" onClick={() => confirm('Excluir o conector? (com histórico, só desativa)') && tentar(() => api(`/importacao/conectores/${c.id}`, { method: 'DELETE' }), setErro, lista.recarregar)}>Excluir</button></td></tr>)}</tbody></table>
+            <button className="pequeno perigo" onClick={async () => (await confirmar('Excluir o conector? (com histórico, só desativa)')) && tentar(() => api(`/importacao/conectores/${c.id}`, { method: 'DELETE' }), setErro, lista.recarregar)}>Excluir</button></td></tr>)}</tbody></table>
         {lista.dado?.length === 0 && <div className="vazio">Nenhum conector.</div>}</div>
       {edit && <Modal titulo={edit.id ? `Conector ${edit.nome}` : 'Novo conector'} onFechar={() => setEdit(null)} largo><div className="form">
         <label className="span2">Nome<input value={edit.nome} onChange={e => setEdit({ ...edit, nome: e.target.value })} /></label>
@@ -143,8 +144,8 @@ export function AprovacoesCarga() {
   const entidades = useDado<any[]>('/importacao/entidades').dado ?? []
   const [erro, setErro] = useState('')
   const [nova, setNova] = useState<any | null>(null)
-  const decidir = (ap: any, aprovar: boolean) => {
-    const comentario = aprovar ? prompt('Comentário (opcional):') ?? '' : prompt('Motivo da rejeição:')
+  const decidir = async (ap: any, aprovar: boolean) => {
+    const comentario = aprovar ? (await pedirTexto('Comentário (opcional):')) ?? '' : await pedirTexto('Motivo da rejeição:')
     if (!aprovar && !comentario) return
     tentar(() => api(`/importacao/jobs/${ap.job_id}/aprovacao/decidir`, { body: { aprovar, comentario: comentario || null } }), setErro, pend.recarregar)
   }

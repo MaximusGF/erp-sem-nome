@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, dataBR } from '../api'
 import Modal from '../components/Modal'
+import { confirmar } from '../components/Dialogo'
 
 async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: () => void) {
   try { setErro(''); await f(); depois?.() } catch (e: any) { setErro(e.message) }
@@ -135,7 +136,7 @@ export function TabelasReferencia() {
       <div className="tabela"><table><thead><tr><th>Código</th><th>Descrição</th><th>Fonte</th><th className="num">Itens</th><th /></tr></thead>
         <tbody>{(lista.dado ?? []).map(t => <tr key={t.id} className="clicavel" onClick={() => setAberta(t.codigo)}><td>{t.codigo}{t.sistema && <span className="muted"> · oficial</span>}</td>
           <td>{t.descricao}</td><td>{t.fonte ?? ''}</td><td className="num">{t.total_itens}</td>
-          <td>{!t.sistema && <button className="pequeno perigo" onClick={ev => { ev.stopPropagation(); if (confirm('Excluir a tabela?')) tentar(() => api(`/plataforma/tabelas/${t.codigo}`, { method: 'DELETE' }), setErro, lista.recarregar) }}>Excluir</button>}</td></tr>)}</tbody></table></div>
+          <td>{!t.sistema && <button className="pequeno perigo" onClick={async ev => { ev.stopPropagation(); if (await confirmar('Excluir a tabela?')) tentar(() => api(`/plataforma/tabelas/${t.codigo}`, { method: 'DELETE' }), setErro, lista.recarregar) }}>Excluir</button>}</td></tr>)}</tbody></table></div>
       {aberta && tabela.dado && <Modal titulo={`${tabela.dado.codigo} — ${tabela.dado.descricao}`} onFechar={() => setAberta(null)} largo>
         <div className="botoes"><button onClick={() => setItem({ chave: '', descricao: '', valores: Object.fromEntries(tabela.dado.colunas.map((c: string) => [c, ''])), vigencia_inicio: '2000-01-01', vigencia_fim: '', ativo: true })}>Novo item</button></div>
         <table><thead><tr><th>Chave</th><th>Descrição</th>{tabela.dado.colunas.map((c: string) => <th key={c}>{c}</th>)}<th>Vigência</th><th /></tr></thead>

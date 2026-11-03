@@ -4,6 +4,7 @@ import { api, brl, dataBR, hoje, MESES, num } from '../api'
 import Modal from '../components/Modal'
 import { useAuth } from '../auth'
 import { Holerite } from './folha'
+import { avisar, confirmar, pedirTexto } from '../components/Dialogo'
 
 const anoAtual = Number(hoje().slice(0, 4))
 const mesAtual = Number(hoje().slice(5, 7))
@@ -38,10 +39,10 @@ function useCadastro(caminho: string) {
 /** Executa uma ação de estado com confirmação e, se pedido, motivo; devolve o resultado ou null. */
 async function acaoEstado(caminho: string, opcoes: { confirmar?: string; motivo?: string; body?: any } = {},
                           setErro?: (m: string) => void): Promise<any> {
-  if (opcoes.confirmar && !confirm(opcoes.confirmar)) return null
+  if (opcoes.confirmar && !(await confirmar(opcoes.confirmar))) return null
   let body = opcoes.body
   if (opcoes.motivo) {
-    const m = prompt(opcoes.motivo)
+    const m = await pedirTexto(opcoes.motivo)
     if (!m) return null
     body = { ...(body ?? {}), motivo: m }
   }
@@ -165,7 +166,7 @@ export function Vagas() {
     if (r) { setDet(r); vagas.carregar() }
   }
   const decidir = async (v: any, aprovar: boolean) => {
-    const parecer = prompt(aprovar ? 'Parecer (opcional)' : 'Motivo da reprovação')
+    const parecer = await pedirTexto(aprovar ? 'Parecer (opcional)' : 'Motivo da reprovação')
     if (parecer === null) return
     await acao(v, 'decidir', { body: { aprovar, parecer } })
   }
@@ -263,7 +264,7 @@ export function Recrutamento() {
       for (const k of ['nota', 'salario_proposto']) if (d[k] !== undefined) d[k] = d[k] === '' ? null : Number(d[k])
       const r = await api(`/folha/candidaturas/${det.id}/${sub!.tipo}`, { body: d })
       setSub(null); cands.carregar()
-      if (sub!.tipo === 'contratar') { setDet(null); alert(`Admissão ${r.numero} aberta. Conclua a documentação em Admissões.`) } else setDet(r)
+      if (sub!.tipo === 'contratar') { setDet(null); await avisar(`Admissão ${r.numero} aberta. Conclua a documentação em Admissões.`) } else setDet(r)
     } catch (e: any) { setErro(e.message) }
   }
   const vaga = (id: any) => vagas.lista.find(v => v.id === id)
@@ -685,7 +686,7 @@ export function TratamentoPonto() {
     if (r) { setDet(r); aps.carregar() }
   }
   const justificar = async (o: any, abonar: boolean) => {
-    const j = prompt(abonar ? 'Justificativa do abono (ex.: atestado)' : 'Justificativa')
+    const j = await pedirTexto(abonar ? 'Justificativa do abono (ex.: atestado)' : 'Justificativa')
     if (!j) return
     try { setDet(await api(`/folha/ponto/apuracoes/${det.id}/justificar`, { body: { ocorrencia_id: o.id, justificativa: j, abonar } })); aps.carregar() } catch (e: any) { setErro(e.message) }
   }
@@ -828,7 +829,7 @@ export function Beneficios() {
     } catch (e: any) { setErro(e.message) }
   }
   const encerrar = async (b: any) => {
-    const fim = prompt('Data de término (aaaa-mm-dd)', hoje())
+    const fim = await pedirTexto('Data de término (aaaa-mm-dd)', hoje())
     if (!fim) return
     if (await acaoEstado(`/folha/beneficios/${b.id}/encerrar`, { body: { fim } }, setErro)) lista.carregar()
   }
@@ -873,9 +874,9 @@ export function DecimoTerceiro() {
   const [det, setDet] = useState<any | null>(null)
   const [erro, setErro] = useState('')
   const complementar = async () => {
-    if (!confirm(`Calcular a folha complementar do 13º de ${ano} (competência 01/${ano + 1}, pagamento até 10/01)?`)) return
+    if (!(await confirmar(`Calcular a folha complementar do 13º de ${ano} (competência 01/${ano + 1}, pagamento até 10/01)?`))) return
     setErro('')
-    try { await api('/folha/folhas', { body: { ano: ano + 1, mes: 1, tipo: 'DECIMO_COMPL' } }); lista.carregar(); alert('Folha complementar calculada. Feche-a em Cálculo da folha.') } catch (e: any) { setErro(e.message) }
+    try { await api('/folha/folhas', { body: { ano: ano + 1, mes: 1, tipo: 'DECIMO_COMPL' } }); lista.carregar(); await avisar('Folha complementar calculada. Feche-a em Cálculo da folha.') } catch (e: any) { setErro(e.message) }
   }
   return <>
     <div className="topo"><h1>13º salário</h1>{pode('RH_FOLHA', 'calcular') && <button className="primario" onClick={complementar}>Calcular complemento (diferença de médias)</button>}</div>
@@ -907,9 +908,9 @@ export function ESocial() {
   const [erro, setErro] = useState('')
   const abrir = async (id: number) => { setErro(''); try { setDet(await api(`/folha/esocial/eventos/${id}`)) } catch (e: any) { setErro(e.message) } }
   const transmitir = async () => {
-    if (!sel.length || !confirm(`Transmitir ${sel.length} evento(s) em lote?`)) return
+    if (!sel.length || !(await confirmar(`Transmitir ${sel.length} evento(s) em lote?`))) return
     setErro('')
-    try { const r = await api('/folha/esocial/transmitir', { body: { eventos: sel } }); alert(`Lote ${r.lote} gerado.`); setSel([]); lista.carregar() } catch (e: any) { setErro(e.message) }
+    try { const r = await api('/folha/esocial/transmitir', { body: { eventos: sel } }); await avisar(`Lote ${r.lote} gerado.`); setSel([]); lista.carregar() } catch (e: any) { setErro(e.message) }
   }
   const registrar = async (e: React.FormEvent) => {
     e.preventDefault(); setErro('')
@@ -1036,7 +1037,7 @@ export function Treinamentos() {
     } catch (e: any) { setErro(e.message) }
   }
   const concluir = async (t: any) => {
-    const r = prompt('Resultado da avaliação de reação (opcional)', '')
+    const r = await pedirTexto('Resultado da avaliação de reação (opcional)', '')
     if (r === null) return
     const res = await acaoEstado(`/folha/treinamentos/${t.id}/concluir`, { body: { resultado_avaliacao: r || null } }, setErro)
     if (res) { lista.carregar(); setDet(res) }
@@ -1226,7 +1227,7 @@ export function AtendimentoRH() {
     if (aba === 'integracao') api('/folha/integracao').then(i => setInteg(i ?? { parceiro_salarios_id: '', parceiro_inss_id: '', parceiro_fgts_id: '', parceiro_irrf_id: '', natureza_id: '', dia_vencimento_guias: 20, titulo_por_funcionario: true })).catch(e => setErro(e.message))
   }, [aba])
   const atender = async (s: any, aprovar: boolean) => {
-    const resposta = prompt(aprovar ? 'Resposta ao colaborador' : 'Motivo da recusa')
+    const resposta = await pedirTexto(aprovar ? 'Resposta ao colaborador' : 'Motivo da recusa')
     if (!resposta) return
     if (await acaoEstado(`/folha/solicitacoes/${s.id}/atender`, { body: { aprovar, resposta } }, setErro)) sols.carregar()
   }

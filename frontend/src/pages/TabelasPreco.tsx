@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, brl } from '../api'
 import Modal from '../components/Modal'
+import { confirmar } from '../components/Dialogo'
 
 type Item = { produto_id: string; preco: string }
 
@@ -38,7 +39,7 @@ export default function TabelasPreco() {
   }
 
   const excluir = async () => {
-    if (!confirm('Excluir esta tabela de preço?')) return
+    if (!(await confirmar('Excluir esta tabela de preço?'))) return
     try {
       await api(`/movimentos/tabelas-preco/${editando.id}`, { method: 'DELETE' })
       setEditando(null)

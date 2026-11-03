@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, dataBR, documento } from '../api'
 import { useAuth } from '../auth'
 import Modal from '../components/Modal'
+import { confirmar } from '../components/Dialogo'
 
 type Certificado = {
   id: number; filial_id: number; nome_arquivo: string; titular: string; cnpj: string | null
@@ -41,7 +42,7 @@ export default function Certificados() {
   }
 
   const acao = async (c: Certificado, tipo: 'ativar' | 'excluir') => {
-    if (tipo === 'excluir' && !confirm(`Excluir o certificado de ${c.titular}?`)) return
+    if (tipo === 'excluir' && !(await confirmar(`Excluir o certificado de ${c.titular}?`))) return
     setErro(''); setMsg('')
     try {
       if (tipo === 'ativar') await api(`/fiscal/certificados/${c.id}/ativar`, { method: 'POST' })
