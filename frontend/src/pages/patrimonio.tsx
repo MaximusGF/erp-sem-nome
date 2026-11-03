@@ -251,11 +251,11 @@ export function AquisicoesPatrimonio() {
         {erro && <div className="erro">{erro}</div>}
         <Abas abas={[['id', 'Bem e origem'], ['cont', 'Contabilização e uso'], ...(form.tipo !== 'OBRA' ? [['cus', 'Custos incorporados'] as [string, string]] : [])]} ativa={aba} onTrocar={setAba} />
         {aba === 'id' && <div className="form">
-          {form.tipo === 'NOTA' && <label className="span4">Item da nota fiscal de entrada *<Sel itens={notas.map(x => ({ ...x, id: x.movimento_item_id }))} value={form.movimento_item_id} rotulo={x => `NF ${x.nota_fiscal} · item ${x.item} · ${x.produto ?? ''} · ${x.fornecedor ?? ''} · ${brl(x.custo_elegivel)}`} onChange={v => setForm({ ...form, movimento_item_id: v })} /></label>}
+          {form.tipo === 'NOTA' && <label className="span4">Item da nota fiscal de entrada *<Sel itens={notas.map(x => ({ ...x, id: x.movimento_item_id }))} value={form.movimento_item_id} rotulo={x => `NF ${x.nota_fiscal} · item ${x.item} · ${x.produto ?? ''} · ${x.fornecedor ?? ''} · ${brl(x.custo_elegivel)}`} onChange={v => setForm({ ...form, movimento_item_id: v, custos: [] })} /></label>}
           {nota && nota.custos.length > 0 && <p className="span4 muted">Custos sugeridos: {nota.custos.map((c: any) => `${rot(c.tipo)} ${brl(c.valor)}${c.elegivel ? '' : ' (fora)'}`).join(' · ')} — proporcionais à quantidade incorporada.</p>}
           <label className="span2">Descrição *<input value={form.descricao} onChange={e => setForm({ ...form, descricao: e.target.value })} /></label>
           <label>Plaqueta *<input value={form.plaqueta} onChange={e => setForm({ ...form, plaqueta: e.target.value })} /></label>
-          <label>Quantidade (bens)<input type="number" min={1} value={form.quantidade} onChange={e => setForm({ ...form, quantidade: e.target.value })} /></label>
+          <label>Quantidade (bens)<input type="number" min={1} value={form.quantidade} onChange={e => setForm({ ...form, quantidade: e.target.value, ...(form.tipo === 'NOTA' ? { custos: [] } : {}) })} /></label>
           <label className="span2">Grupo patrimonial *<Sel itens={apoio.grupos} value={form.grupo_id} rotulo={apoio.rotGrupo} onChange={v => setForm({ ...form, grupo_id: v })} /></label>
           {form.tipo === 'AVULSA' && <><label className="span2">Fornecedor *<Sel itens={cad.parceiros} value={form.fornecedor_id} rotulo={p => p.nome} onChange={v => setForm({ ...form, fornecedor_id: v })} /></label>
             <label>Documento fiscal *<input value={form.nota_fiscal} onChange={e => setForm({ ...form, nota_fiscal: e.target.value })} /></label></>}
@@ -529,7 +529,8 @@ export function AjustesPatrimonio() {
   const acao = (caminho: string, body?: any) => tentar(() => api(`/patrimonio/ajustes/${sel.id}/${caminho}`, { body: body ?? {} }), setErro, r => { setSel(r); carregar(); apoio.carregarBens() })
   const salvar = () => tentar(() => api(form.id ? `/patrimonio/ajustes/${form.id}` : '/patrimonio/ajustes', { method: form.id ? 'PUT' : 'POST', body: {
     bem_id: n(form.bem_id), tipo_alteracao: form.tipo_alteracao, data_vigencia: form.data_vigencia, laudo: form.laudo || null, justificativa: form.justificativa,
-    valor_proposto: comValor(form.tipo_alteracao) ? n(form.valor_proposto) : null, nova_vida_util_meses: n(form.nova_vida_util_meses), novo_valor_residual: n(form.novo_valor_residual), conta_contrapartida_id: n(form.conta_contrapartida_id) } }),
+    valor_proposto: comValor(form.tipo_alteracao) ? n(form.valor_proposto) : null, nova_vida_util_meses: ['REVISAO_VIDA_UTIL', 'BENFEITORIA', 'REAVALIACAO'].includes(form.tipo_alteracao) ? n(form.nova_vida_util_meses) : null,
+    novo_valor_residual: ['REVISAO_RESIDUAL', 'REAVALIACAO'].includes(form.tipo_alteracao) ? n(form.novo_valor_residual) : null, conta_contrapartida_id: n(form.conta_contrapartida_id) } }),
     setErro, r => { setForm(null); setSel(r); carregar() })
   const bem = apoio.bens.find(b => String(b.id) === String(form?.bem_id))
   return (
@@ -590,7 +591,8 @@ export function BaixasPatrimonio() {
   const abrir = (id: number) => api(`/patrimonio/baixas/${id}`).then(setSel).catch(e => setErro(e.message))
   const acao = (caminho: string, body?: any) => tentar(() => api(`/patrimonio/baixas/${sel.id}/${caminho}`, { body: body ?? {} }), setErro, r => { setSel(r); carregar(); apoio.carregarBens() })
   const salvar = () => tentar(() => api(form.id ? `/patrimonio/baixas/${form.id}` : '/patrimonio/baixas', { method: form.id ? 'PUT' : 'POST', body: {
-    bem_id: n(form.bem_id), tipo_baixa: form.tipo_baixa, data_baixa: form.data_baixa, comprador_id: n(form.comprador_id), preco_venda: Number(form.preco_venda || 0), documento_fiscal: form.documento_fiscal || null,
+    bem_id: n(form.bem_id), tipo_baixa: form.tipo_baixa, data_baixa: form.data_baixa, comprador_id: ['VENDA', 'DOACAO', 'SINISTRO'].includes(form.tipo_baixa) ? n(form.comprador_id) : null,
+    preco_venda: ['VENDA', 'SINISTRO'].includes(form.tipo_baixa) ? Number(form.preco_venda || 0) : 0, documento_fiscal: ['VENDA', 'SINISTRO'].includes(form.tipo_baixa) ? form.documento_fiscal || null : null,
     movimento_id: n(form.movimento_id), gerar_titulo: ['VENDA', 'SINISTRO'].includes(form.tipo_baixa) && form.gerar_titulo, vencimento: form.vencimento || null, motivo: form.motivo } }), setErro, r => { setForm(null); setSel(r); carregar() })
   const bem = apoio.bens.find(b => String(b.id) === String(form?.bem_id))
   return (
@@ -703,7 +705,7 @@ export function ManutencoesPatrimonio() {
         {erro && <div className="erro">{erro}</div>}
         <div className="form">
           <label className="span2">Ativo *<Sel itens={apoio.bens} value={form.bem_id} rotulo={apoio.rotBem} onChange={v => setForm({ ...form, bem_id: v })} /></label>
-          <label>Tipo<Opcoes valor={form.tipo} onChange={v => setForm({ ...form, tipo: v })} opcoes={['PREVENTIVA', 'CORRETIVA']} /></label>
+          <label>Tipo<Opcoes valor={form.tipo} onChange={v => setForm({ ...form, tipo: v, periodicidade: v === 'PREVENTIVA' && form.periodicidade === 'NENHUMA' ? 'SEMESTRAL' : form.periodicidade })} opcoes={['PREVENTIVA', 'CORRETIVA']} /></label>
           {form.tipo === 'PREVENTIVA' && <label>Periodicidade<Opcoes valor={form.periodicidade} onChange={v => setForm({ ...form, periodicidade: v })} opcoes={['MENSAL', 'BIMESTRAL', 'TRIMESTRAL', 'SEMESTRAL', 'ANUAL']} /></label>}
           <label className="span2">Equipe *<input value={form.equipe} onChange={e => setForm({ ...form, equipe: e.target.value })} /></label>
           <label>Data programada *<input type="date" value={form.data_programada} onChange={e => setForm({ ...form, data_programada: e.target.value })} /></label>

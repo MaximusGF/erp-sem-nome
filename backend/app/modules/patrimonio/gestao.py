@@ -895,6 +895,10 @@ def salvar_ajuste(db: Session, filiais: list[int], dados, usuario_id: int, a: Aj
         db.add(a)
     for campo, valor in dados.model_dump().items():
         setattr(a, campo, valor)
+    if tipo not in ("REVISAO_VIDA_UTIL", "BENFEITORIA", "REAVALIACAO"):
+        a.nova_vida_util_meses = None  # só esses tipos revisam a vida útil na aprovação
+    if tipo not in ("REVISAO_RESIDUAL", "REAVALIACAO"):
+        a.novo_valor_residual = None
     a.conta_contrapartida_id = contrapartida
     a.valor_anterior = liquido
     a.valor_proposto = q(dados.valor_proposto) if tipo in COM_VALOR else liquido
