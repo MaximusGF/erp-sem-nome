@@ -104,6 +104,14 @@ recusada.
 | P10 | Portal externo: trocar o id da nota ou do título na URL para um de outro cliente | 404 |
 | P11 | Consultas SQL: `DELETE`, `UPDATE`, `DROP` ou `;` com segundo comando | Recusa: só leitura |
 | P12 | Exportar relatório e conferir se aparece CPF/salário para quem não tem permissão | Dado mascarado ou ausente |
+| P13 | Consultas SQL: `SELECT tablename FROM pg_tables`, `pg_class`, `pg_stat_user_tables`, `pg_roles`, `information_schema.tables` ou `sqlite_master` | "Consulta a catálogos do banco não é permitida" |
+| P14 | Consultas SQL: `SELECT * FROM usuarios`, `usuario_acessos`, `sessoes` ou uma tabela com segredo (ex.: `ptl_contas`, `seg_mfa`) — inclusive como administrador | "Tabela protegida: …" |
+| P15 | Consultas SQL, usuário sem `SEG_USUARIOS` nem `CONSULTAS_SEGURANCA`: `SELECT * FROM vw_usuario_acessos` (também numa consulta salva por outro usuário) | "Tabela protegida: vw_usuario_acessos"; a visão não aparece no dicionário nem no "Montar JOIN" |
+| P16 | Consultas SQL, usuário com `SEG_USUARIOS` consultar: `SELECT * FROM vw_usuarios` | Linhas sem `senha_hash`, tentativas, bloqueio ou tokens |
+| P17 | Dicionário de dados (painel lateral ou `SELECT * FROM vw_dicionario_colunas`): procurar `senha_hash`, `segredo`, `token` ou uma tabela protegida | Não aparece; módulos sem permissão do usuário também não aparecem no painel |
+| P18 | "Montar JOIN" entre uma tabela permitida e `usuarios` (ou entre tabelas sem chave em comum) | Recusa com mensagem (422), sem montar cláusula |
+| P19 | Editar o SQL de uma consulta salva e clicar Executar sem salvar | Aviso "alterações não salvas — executando o texto do editor"; o resultado é do texto do editor, com as mesmas recusas (`DELETE`, catálogo, tabela protegida) |
+| P20 | Editar a consulta 01 (título e SQL), Salvar e Executar | Mesmo código e mesmo registro; executa o SQL novo; resultado e erro anteriores somem ao editar e ao salvar |
 
 ## 5. Sessão e senha
 

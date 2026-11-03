@@ -27,3 +27,34 @@ class CuboVisao(Timestamped, Base):
     nome: Mapped[str] = mapped_column(String(80))
     configuracao: Mapped[str] = mapped_column(Text)  # JSON
     compartilhada: Mapped[bool] = mapped_column(default=False)
+
+
+# claude-1 — dicionário ------------------------------------------------------------------------------
+
+class DicTabela(Base):
+    """Dicionário de dados: tabela ou visão consultável (regenerado na subida a partir dos modelos)."""
+    __tablename__ = "dic_tabelas"
+
+    tabela: Mapped[str] = mapped_column(String(80), primary_key=True)
+    modulo: Mapped[str] = mapped_column(String(20), index=True)  # sistema/módulo (FINANCEIRO, ESTOQUE...)
+    descricao: Mapped[str] = mapped_column(String(500))
+    colunas: Mapped[int] = mapped_column(default=0)
+    registros_aprox: Mapped[int | None]
+    visao: Mapped[bool] = mapped_column(default=False)
+
+
+class DicColuna(Base):
+    """Dicionário de dados: coluna de uma tabela consultável (sem colunas sensíveis)."""
+    __tablename__ = "dic_colunas"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tabela: Mapped[str] = mapped_column(String(80), index=True)
+    ordem: Mapped[int] = mapped_column(default=0)
+    coluna: Mapped[str] = mapped_column(String(80))
+    tipo: Mapped[str] = mapped_column(String(60))
+    aceita_nulo: Mapped[bool] = mapped_column(default=True)
+    descricao: Mapped[str] = mapped_column(String(500))
+    referencia: Mapped[str | None] = mapped_column(String(120))  # tabela.coluna da chave estrangeira
+
+
+from app.modules.consultas import visoes as _visoes  # noqa: E402,F401  claude-1 — dicionário: registra as visões
