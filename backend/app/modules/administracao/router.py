@@ -870,6 +870,7 @@ class PlanoIn(BaseModel):
     rto_horas: int = Field(default=4, ge=1, le=720)
     responsavel_tecnico: str | None = Field(default=None, max_length=120)
     ativo: bool = True
+    hora_inicio: int | None = Field(default=None, ge=0, le=23)  # claude-1 — produção
 
 
 def _validar_plano(db: Session, dados: PlanoIn, id_atual: int = 0) -> None:

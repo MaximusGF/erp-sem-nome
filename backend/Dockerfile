@@ -8,10 +8,21 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 TZ=America/Manaus
 COPY --from=certs . /usr/local/share/ca-certificates/extra/
 RUN find /usr/local/share/ca-certificates/extra -type f ! -name '*.crt' -delete && update-ca-certificates
 
-# base de fusos horários do sistema (TZ)
+# base de fusos horários do sistema (TZ) e cliente do PostgreSQL 16 (pg_dump/pg_restore do backup automático),
+# do repositório oficial PGDG, na mesma versão maior do servidor
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends tzdata \
-    && rm -rf /var/lib/apt/lists/*
+    && apt-get install -y --no-install-recommends tzdata curl ca-certificates \
+    && install -d /usr/share/postgresql-common/pgdg \
+    && curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+        https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+    && . /etc/os-release \
+    && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
+        > /etc/apt/sources.list.d/pgdg.list \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends postgresql-client-16 \
+    && apt-get purge -y curl && apt-get autoremove -y \
+    && rm -rf /var/lib/apt/lists/* \
+    && pg_dump --version
 ENV PIP_CERT=/etc/ssl/certs/ca-certificates.crt
 # rede com inspeção HTTPS (antivírus) é lenta: timeout e retries altos para o pip
 ENV PIP_DEFAULT_TIMEOUT=180 PIP_RETRIES=10

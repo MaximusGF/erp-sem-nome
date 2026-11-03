@@ -30,6 +30,14 @@ services:
       SEED_DEMO: ${SEED_DEMO:-true}
       ENABLE_DOCS: ${ENABLE_DOCS:-true}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:-dev-chave-de-certificados-troque-em-producao}
+      # backup automático diário (pg_dump cifrado + SHA-256) no volume "backups"; veja docs/implantacao-producao.md
+      BACKUP_AUTOMATICO: ${BACKUP_AUTOMATICO:-true}
+      BACKUP_DIR: /backups
+      BACKUP_RETENCAO_DIAS: ${BACKUP_RETENCAO_DIAS:-14}
+      BACKUP_HORA: ${BACKUP_HORA:-2}
+      BACKUP_TESTE_RESTAURACAO_DIAS: ${BACKUP_TESTE_RESTAURACAO_DIAS:-7}
+    volumes:
+      - backups:/backups
     depends_on:
       db:
         condition: service_healthy
@@ -46,3 +54,4 @@ services:
 
 volumes:
   pgdata:
+  backups:

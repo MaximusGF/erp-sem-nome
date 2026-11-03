@@ -106,11 +106,13 @@ Tela em `frontend/src/pages/administracao.tsx` (usa a `TelaCrud` de `seguranca_i
 `adm_releases`, `adm_release_itens`, `adm_parametros_integracao`, `adm_integracao_roteamentos`,
 `adm_repositorios_storage`, `adm_config_logs`, `adm_log_indices`, `adm_suites_teste`, `adm_casos_teste`,
 `adm_itens_configuracao`, `adm_incidentes_ti`, `adm_problemas`, `adm_mudancas`, `adm_extensoes`.
-Nenhuma coluna nova em tabela existente.
+Coluna nova em tabela existente (claude-1 — produção): `adm_planos_backup.hora_inicio` (anulável).
 
 ## Lacunas
 - O laço do agendador (`agendador.laco`) roda todas as rotinas a cada intervalo: cron e habilitação valem para a
   execução manual e a previsão. Respeitá-los no laço exige um gancho em `agendador.py`, que é compartilhado.
 - Filas: retenção e expurgo das mensagens são informativos (as tabelas pertencem aos módulos donos).
-- Backup no PostgreSQL depende do `pg_dump` no contêiner do backend; sem ele, o comando fica registrado para o host.
+- Backup no PostgreSQL: a imagem do backend traz o `postgresql-client-16` (pg_dump/pg_restore). O plano diário
+  automático (BACKUP_AUTOMATICO), a hora de início, a retenção e a prova de restauração num banco temporário estão em
+  `docs/implantacao-producao.md`; sem `pg_dump` (fora do Docker), o comando fica registrado para o host.
 - Configuração de logs ajusta o nível; destino (arquivo/syslog) e índices são cadastro, sem coletor próprio.

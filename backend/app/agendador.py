@@ -115,6 +115,7 @@ def _seguranca_selar_logs(db: Session) -> str:
 def _administracao_operacao(db: Session) -> str:
     from app.modules.administracao import service as adm
     metricas = len(adm.coletar_metricas(db))
+    adm.garantir_plano_padrao(db)  # claude-1 — produção: plano diário no volume de backups (BACKUP_AUTOMATICO)
     backups = adm.backups_vencidos(db)
     licencas = adm.expirar_licencas(db)
     return f"{metricas} métrica(s) do banco, {backups} backup(s) executado(s), {licencas} licença(s) expirada(s)"

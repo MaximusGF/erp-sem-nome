@@ -1,10 +1,12 @@
 """Regras da administração técnica. Levantam RegraNegocio (422), dão flush e nunca fazem commit."""
 import hashlib
 import json
+import logging
 import os
 import platform
 import random
 import re
+import shutil
 import socket
 import sqlite3
 import subprocess
@@ -25,6 +27,7 @@ from app.modules.administracao.models import (
     MetricaBanco, PlanoBackup, Restauracao, TarefaAgendada, ValorConfiguracao, VersaoConfiguracao,
 )
 
+log = logging.getLogger(__name__)
 INICIO_PROCESSO = datetime.now()
 TIPOS_CONFIG = ("TEXTO", "INTEIRO", "DECIMAL", "BOOLEANO", "LISTA", "JSON")
 
@@ -541,6 +544,17 @@ def _cifrar_arquivo(caminho: Path) -> Path:
     return destino
 
 
+def _dialeto() -> str:
+    return engine.dialect.name
+
+
+def _conexao_pg() -> tuple[list[str], dict]:
+    """Parâmetros de conexão do pg_dump/pg_restore (a senha vai por PGPASSWORD, nunca na linha de comando)."""
+    u = engine.url
+    return (["-h", u.host or "localhost", "-p", str(u.port or 5432), "-U", u.username or ""],
+            {**os.environ, "PGPASSWORD": u.password or ""})
+
+
 def executar_backup(db: Session, plano: PlanoBackup, origem: str = "MANUAL") -> ExecucaoBackup:
     if not plano.ativo:
         raise RegraNegocio("Plano de backup inativo")
@@ -551,7 +565,7 @@ def executar_backup(db: Session, plano: PlanoBackup, origem: str = "MANUAL") -> 
     ex = ExecucaoBackup(plano_id=plano.id, inicio=inicio, status="FALHA", origem=origem)
     url = settings.database_url
     try:
-        if engine.dialect.name == "sqlite":
+        if _dialeto() == "sqlite":
             destino = pasta / f"{nome}.sqlite3"
             alvo = sqlite3.connect(destino)
             conexao = engine.raw_connection()
@@ -563,21 +577,20 @@ def executar_backup(db: Session, plano: PlanoBackup, origem: str = "MANUAL") -> 
             ex.comando = "sqlite3 backup API (cópia consistente on-line)"
         else:
             destino = pasta / f"{nome}.dump"
-            u = engine.url
-            comando = ["pg_dump", "-Fc", "-h", u.host or "localhost", "-p", str(u.port or 5432), "-U",
-                       u.username or "", "-f", str(destino), u.database or ""]
+            conexao_pg, ambiente_pg = _conexao_pg()
+            comando = ["pg_dump", "-Fc", *conexao_pg, "-f", str(destino), engine.url.database or ""]
             ex.comando = " ".join(comando) + "  (PGPASSWORD=***)"
-            from shutil import which
-            if which("pg_dump") is None:
+            if shutil.which("pg_dump") is None:
                 ex.status, ex.fim = "COMANDO_GERADO", datetime.now()
                 ex.mensagem = "pg_dump não está instalado neste contêiner; execute o comando no host do banco"
                 db.add(ex)
                 db.flush()
                 return ex
-            r = subprocess.run(comando, env={**os.environ, "PGPASSWORD": u.password or ""}, capture_output=True,
-                               text=True, timeout=3600)
+            r = subprocess.run(comando, env=ambiente_pg, capture_output=True, text=True, timeout=3600)
             if r.returncode != 0:
                 raise RuntimeError(sanitizar(r.stderr[-1500:]))
+            if not destino.exists() or destino.stat().st_size == 0:
+                raise RuntimeError("pg_dump terminou sem gerar o arquivo")
         if plano.criptografia:
             destino = _cifrar_arquivo(destino)
         ex.arquivo, ex.tamanho, ex.sha256 = str(destino), destino.stat().st_size, _sha256_arquivo(destino)
@@ -649,14 +662,16 @@ def testar_restauracao(db: Session, plano: PlanoBackup, ex: ExecucaoBackup, ambi
                 resultado = "OK" if integridade == "ok" else "FALHA"
                 detalhe = f"integridade {integridade}; {tabelas} tabela(s); {usuarios} usuário(s) restaurado(s)"
             else:
-                from shutil import which
-                if which("pg_restore") is None:
+                if shutil.which("pg_restore") is None:
                     detalhe = "pg_restore indisponível: conferido apenas o hash do arquivo"
                 else:
                     r = subprocess.run(["pg_restore", "--list", str(temporario)], capture_output=True, text=True,
                                        timeout=600)
                     resultado = "OK" if r.returncode == 0 else "FALHA"
                     detalhe = f"catálogo do dump com {len(r.stdout.splitlines())} entrada(s)"
+                    if resultado == "OK" and _dialeto() == "postgresql":
+                        resultado, extra = restaurar_em_banco_temporario(temporario)
+                        detalhe = f"{detalhe}; {extra}"
         finally:
             if temporario != caminho and temporario.exists():
                 temporario.unlink()
@@ -670,18 +685,126 @@ def testar_restauracao(db: Session, plano: PlanoBackup, ex: ExecucaoBackup, ambi
     return r
 
 
+def _sql_admin(sql: str) -> None:
+    """Executa CREATE/DROP DATABASE no banco de manutenção `postgres` (fora de transação)."""
+    from sqlalchemy import create_engine
+    from sqlalchemy.pool import NullPool
+    admin = create_engine(engine.url.set(database="postgres"), isolation_level="AUTOCOMMIT", poolclass=NullPool)
+    try:
+        with admin.connect() as c:
+            c.execute(text(sql))
+    finally:
+        admin.dispose()
+
+
+def _contar_objetos_pg(banco: str) -> dict:
+    from sqlalchemy import create_engine
+    from sqlalchemy.pool import NullPool
+    alvo = create_engine(engine.url.set(database=banco), poolclass=NullPool)
+    try:
+        with alvo.connect() as c:
+            contagem = dict(c.execute(text(
+                "SELECT CASE relkind WHEN 'r' THEN 'tabelas' WHEN 'i' THEN 'indices' WHEN 'S' THEN 'sequencias' "
+                "WHEN 'v' THEN 'visoes' ELSE 'outros' END, count(*) FROM pg_class c "
+                "JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' GROUP BY 1")).all())
+            try:
+                contagem["usuarios"] = c.execute(text("SELECT count(*) FROM usuarios")).scalar()
+            except Exception:  # noqa: BLE001 — dump sem a tabela de usuários: só a contagem de objetos
+                contagem["usuarios"] = None
+        return contagem
+    finally:
+        alvo.dispose()
+
+
+def restaurar_em_banco_temporario(arquivo: Path) -> tuple[str, str]:
+    """Restaura o dump num banco temporário, lista os objetos restaurados e exclui o banco (prova de restauração
+    sem tocar na produção). Devolve (OK|FALHA, detalhe)."""
+    banco = f"erp_teste_restauracao_{datetime.now():%Y%m%d%H%M%S}_{os.getpid()}"
+    conexao_pg, ambiente_pg = _conexao_pg()
+    criado = False
+    try:
+        _sql_admin(f'CREATE DATABASE "{banco}"')
+        criado = True
+        r = subprocess.run(["pg_restore", "--no-owner", "--no-privileges", *conexao_pg, "-d", banco, str(arquivo)],
+                           env=ambiente_pg, capture_output=True, text=True, timeout=7200)
+        if r.returncode != 0:
+            return "FALHA", f"pg_restore no banco temporário falhou: {sanitizar(r.stderr[-800:])}"
+        n = _contar_objetos_pg(banco)
+        usuarios = n.get("usuarios")
+        resultado = "OK" if n.get("tabelas") else "FALHA"
+        return resultado, (f"restaurado no banco temporário {banco}: {n.get('tabelas', 0)} tabela(s), "
+                           f"{n.get('indices', 0)} índice(s), {n.get('sequencias', 0)} sequência(s), "
+                           f"{n.get('visoes', 0)} visão(ões)"
+                           + (f", {usuarios} usuário(s)" if usuarios is not None else "") + "; banco temporário excluído")
+    except Exception as exc:  # noqa: BLE001 — o teste de restauração registra a falha
+        return "FALHA", sanitizar(f"restauração no banco temporário falhou: {type(exc).__name__}: {exc}")[:1500]
+    finally:
+        if criado:
+            try:
+                _sql_admin(f'DROP DATABASE IF EXISTS "{banco}" WITH (FORCE)')
+            except Exception:  # noqa: BLE001 — o nome fica no log para exclusão manual
+                log.exception("Não foi possível excluir o banco temporário %s", banco)
+
+
 FREQUENCIAS = {"HORARIO": timedelta(hours=1), "DIARIO": timedelta(days=1), "SEMANAL": timedelta(days=7)}
+NOME_PLANO_PADRAO = "Backup diário automático"
+
+
+def plano_vencido(plano: PlanoBackup, ultimo_sucesso: datetime | None, ultima_tentativa: datetime | None,
+                  agora: datetime) -> bool:
+    """O plano deve rodar agora? Considera o último sucesso; depois de uma falha, tenta de novo após 1 hora.
+    DIARIO/SEMANAL com `hora_inicio` só rodam a partir daquela hora local (ex.: 2 = madrugada)."""
+    if ultima_tentativa and ultima_tentativa != ultimo_sucesso and agora - ultima_tentativa < timedelta(hours=1):
+        return False
+    if ultimo_sucesso is None:
+        return plano.hora_inicio is None or plano.frequencia == "HORARIO" or agora.hour >= plano.hora_inicio
+    intervalo = FREQUENCIAS.get(plano.frequencia, timedelta(days=1))
+    if plano.frequencia == "HORARIO" or plano.hora_inicio is None:
+        return agora - ultimo_sucesso >= intervalo
+    marco = agora.replace(hour=plano.hora_inicio, minute=0, second=0, microsecond=0)
+    if agora < marco:
+        marco -= timedelta(days=1)
+    return ultimo_sucesso < marco - (intervalo - timedelta(days=1))
 
 
 def backups_vencidos(db: Session) -> int:
     n = 0
+    agora = datetime.now()
     for plano in db.scalars(select(PlanoBackup).where(PlanoBackup.ativo)):
-        ultimo = db.scalars(select(ExecucaoBackup).where(ExecucaoBackup.plano_id == plano.id)
-                            .order_by(ExecucaoBackup.inicio.desc())).first()
-        if ultimo is None or datetime.now() - ultimo.inicio >= FREQUENCIAS.get(plano.frequencia, timedelta(days=1)):
-            executar_backup(db, plano, "AGENDA")
+        ultimo_sucesso = db.scalar(select(func.max(ExecucaoBackup.inicio)).where(
+            ExecucaoBackup.plano_id == plano.id, ExecucaoBackup.status.in_(("SUCESSO", "EXPURGADO"))))
+        ultima = db.scalar(select(func.max(ExecucaoBackup.inicio)).where(ExecucaoBackup.plano_id == plano.id))
+        if plano_vencido(plano, ultimo_sucesso, ultima, agora):
+            if _dialeto() == "sqlite":
+                # a API de backup do SQLite não copia uma conexão com escrita pendente (fica esperando o lock):
+                # no SQLite (desenvolvimento/testes) a rodada confirma antes; no PostgreSQL o pg_dump é outro processo
+                db.commit()
+            ex = executar_backup(db, plano, "AGENDA")
             n += 1
+            dias = settings.backup_teste_restauracao_dias
+            if (ex.status == "SUCESSO" and dias > 0 and
+                    (plano.teste_restore_ultimo is None or agora - plano.teste_restore_ultimo >= timedelta(days=dias))):
+                testar_restauracao(db, plano, ex, True, None)  # prova periódica de que o backup restaura
     return n
+
+
+def garantir_plano_padrao(db: Session) -> PlanoBackup | None:
+    """Cria uma vez o plano diário automático (BACKUP_AUTOMATICO=true) no volume de backups. Se o administrador
+    inativar ou alterar o plano, ele é respeitado: só se cria quando não existe plano com esse nome."""
+    if not settings.backup_automatico:
+        return None
+    existente = db.scalar(select(PlanoBackup).where(PlanoBackup.nome == NOME_PLANO_PADRAO))
+    if existente:
+        return existente
+    ambiente = "PRODUCAO" if ambiente_atual() == "PRODUCAO" else "HOMOLOGACAO"
+    plano = PlanoBackup(nome=NOME_PLANO_PADRAO, ambiente=ambiente, fonte_dados=_url_sem_senha(
+        settings.database_url)[:200], frequencia="DIARIO", criptografia=bool(settings.chave_cripto),
+        local_backup=settings.backup_dir, retencao=settings.backup_retencao_dias, rpo_horas=24, rto_horas=4,
+        responsavel_tecnico="Configuração da instalação (BACKUP_*)", hora_inicio=settings.backup_hora, ativo=True)
+    validar_local(plano.local_backup)
+    db.add(plano)
+    db.flush()
+    return plano
 
 
 # ---- extensões -------------------------------------------------------------------------------------------

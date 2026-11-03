@@ -205,6 +205,8 @@ class PlanoBackup(Timestamped, Base):
     rto_horas: Mapped[int] = mapped_column(default=4)
     responsavel_tecnico: Mapped[str | None] = mapped_column(String(120))
     teste_restore_ultimo: Mapped[datetime | None] = mapped_column(DateTime)
+    # claude-1 — produção: hora local (0–23) a partir da qual o plano DIARIO/SEMANAL roda; vazio = pelo intervalo
+    hora_inicio: Mapped[int | None]
     ativo: Mapped[bool] = mapped_column(default=True)
 
     restauracoes: Mapped[list["Restauracao"]] = relationship(cascade="all, delete-orphan", lazy="selectin",

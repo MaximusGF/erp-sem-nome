@@ -45,6 +45,13 @@ class Settings:
     # agendador interno de rotinas (escalonamento, outbox, prazos); intervalo em segundos
     agendador_ativo = os.getenv("AGENDADOR_ATIVO", "true").lower() == "true"
     agendador_intervalo = int(os.getenv("AGENDADOR_INTERVALO", "300"))
+    # backup automático do banco (rotina administracao_operacao): plano diário criado uma vez, no volume montado
+    backup_automatico = os.getenv("BACKUP_AUTOMATICO", "false").lower() == "true"
+    backup_dir = os.getenv("BACKUP_DIR", "/backups")
+    backup_retencao_dias = int(os.getenv("BACKUP_RETENCAO_DIAS", "14"))
+    backup_hora = int(os.getenv("BACKUP_HORA", "2"))  # hora local a partir da qual o backup do dia roda
+    # a cada N dias, o backup do agendador é restaurado num banco temporário para provar que abre (0 desliga)
+    backup_teste_restauracao_dias = int(os.getenv("BACKUP_TESTE_RESTAURACAO_DIAS", "7"))
 
     @property
     def producao(self) -> bool:

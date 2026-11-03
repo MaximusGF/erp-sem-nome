@@ -93,3 +93,65 @@ os portais de clientes e fornecedores. O bloqueio por usuário da política de s
 - A contagem é **em memória e por processo**: com vários workers (`WEB_CONCURRENCY`) cada um conta as suas falhas, e
   com várias máquinas cada uma conta as suas. É uma instalação de nó único; para um limite global seria preciso um
   armazenamento compartilhado (Redis ou tabela).
+
+## 3. Backup automático do PostgreSQL
+
+### 3.1 Como funciona
+
+| Peça | Detalhe |
+|---|---|
+| Ferramentas | a imagem do backend traz `postgresql-client-16` (repositório PGDG): `pg_dump` e `pg_restore` na mesma versão maior do servidor |
+| Plano padrão | com `BACKUP_AUTOMATICO=true` (padrão no compose), a rotina `administracao_operacao` cria **uma vez** o plano "Backup diário automático": diário, cifrado, em `BACKUP_DIR` (`/backups`), retenção `BACKUP_RETENCAO_DIAS` (14), a partir de `BACKUP_HORA` (2 = 02:00 de Manaus). Inativar ou alterar o plano na tela é respeitado |
+| Destino | volume Docker `backups` montado em `/backups` no backend |
+| Formato | `pg_dump -Fc` (formato custom, comprimido), senha por `PGPASSWORD` (nunca na linha de comando) |
+| Cifragem | o arquivo é cifrado com a `ENCRYPTION_KEY` (Fernet/AES) e vira `*.dump.enc`; o SHA-256 do arquivo cifrado fica registrado na execução |
+| Retenção | a cada backup, os arquivos com mais de N dias são apagados (situação `EXPURGADO`); o último backup com sucesso nunca é apagado |
+| Falha | fica registrada (situação `FALHA`, mensagem sem senhas) e é tentada de novo depois de 1 hora |
+| Prova de restauração | a cada `BACKUP_TESTE_RESTAURACAO_DIAS` (7), o backup recém-feito é conferido pelo SHA-256, decifrado, restaurado num **banco temporário** (`erp_teste_restauracao_*`), os objetos são contados (tabelas, índices, sequências, visões, usuários) e o banco é excluído. O resultado aparece em **Administração técnica → Backup e restauração → Restaurações**. O botão "Testar restauração" faz o mesmo sob demanda |
+| Agendador | rotina `administracao_operacao` (a cada `AGENDADOR_INTERVALO`); só um processo da API roda o agendador (seção 4) |
+
+A cifragem carrega o dump inteiro na memória; para bancos acima de alguns GB, prefira cifrar no destino
+externo (seção 3.3) e desligar a criptografia do plano.
+
+### 3.2 Onde ficam os arquivos
+
+```bash
+docker compose exec backend ls -lh /backups
+docker volume inspect totvs-eng-revers_backups      # caminho no host (Linux: /var/lib/docker/volumes/...)
+```
+
+### 3.3 Cópia para fora da máquina (obrigatório)
+
+Backup que só existe no mesmo servidor não protege contra perda do disco, roubo ou ransomware. Copie todo dia:
+
+```bash
+# 1) copiar do volume para uma pasta do host
+docker compose cp backend:/backups ./copia-backups
+# 2) enviar para fora (exemplos)
+rclone copy ./copia-backups remoto:erp-backups --max-age 48h   # S3, Google Drive, OneDrive, Backblaze...
+rsync -av ./copia-backups/ usuario@servidor-backup:/srv/erp/   # outro servidor
+```
+
+Agende com `cron` (Linux) ou o Agendador de Tarefas (Windows). Guarde a **`ENCRYPTION_KEY` fora do servidor**
+(cofre de senhas): sem ela os arquivos `.enc` não abrem.
+
+### 3.4 Restaurar
+
+1. Decifre e confira o hash (o SHA-256 está na tela de backups):
+
+   ```bash
+   docker compose exec backend python tools/decifrar_backup.py /backups/<arquivo>.dump.enc --sha256 <hash> --saida /backups/restaurar.dump
+   ```
+
+2. Restaure num banco **novo** e confira antes de trocar:
+
+   ```bash
+   docker compose exec db createdb -U erp erp_restaurado
+   docker compose exec backend sh -c 'PGPASSWORD=$DB_PASSWORD pg_restore --no-owner --no-privileges -h db -U erp -d erp_restaurado /backups/restaurar.dump'
+   ```
+
+3. Para trocar a produção pelo restaurado (com o sistema parado: `docker compose stop backend`), renomeie os bancos
+   num `psql` conectado ao banco `postgres`: `ALTER DATABASE erp RENAME TO erp_antigo; ALTER DATABASE erp_restaurado RENAME TO erp;`
+   e suba o backend. Mantenha `erp_antigo` até conferir.
+
+No compose de desenvolvimento a variável `DB_PASSWORD` não é repassada ao backend; use a senha do `.env`.
