@@ -43,6 +43,7 @@ export default function Dashboard() {
         <Link to="/bi/executivo">Painel executivo completo →</Link>{/* claude-1 — BI */}
       </div>
       {erro && <div className="erro">{erro}</div>}
+      {!r && !erro && <div className="cards" aria-busy="true">{Array.from({ length: 4 }, (_, i) => <div key={i} className="card kpi"><div className="esqueleto"><i /><i /></div></div>)}</div>}
       {r && <>
         <h2 className="bloco-titulo">Comercial e estoque</h2>
         <div className="cards">

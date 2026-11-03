@@ -172,7 +172,7 @@ export default function Casca({ children }: { children: ReactNode }) {
                   const naArea = pathname === `/area/${area.id}`
                   return <>
                     <li>{naArea ? <span aria-current="page">{area.nome}</span> : <Link to={`/area/${area.id}`}>{area.nome}</Link>}</li>
-                    {local && !naArea && <li><span>{local.sub.nome}</span></li>}
+                    {local && !naArea && local.sub.nome !== local.tela[1] && <li><span>{local.sub.nome}</span></li>}
                     {local && !naArea && <li><span aria-current={telaAtual ? 'page' : undefined}>{local.tela[1]}{!telaAtual && ' · detalhe'}</span></li>}
                   </>
                 })()}

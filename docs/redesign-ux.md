@@ -1,5 +1,23 @@
 # Redesign UX/UI do ERP — divisão Claude 1 × Claude 2 (2026-10-29)
 
+> **Atualização 2026-11-03 — o Claude 2 faz todas as telas.** O usuário pediu que o redesign do sistema inteiro
+> fique com o Claude 2, agrupando os submódulos e sem deixar nenhuma funcionalidade de fora. A divisão por metades
+> das seções 2 a 7 fica como histórico. **O Claude 1 não mexe no frontend do redesign** enquanto a branch
+> `redesign` (worktree `.worktrees/redesign`) não for aprovada e integrada por ele.
+>
+> **Feito na `redesign`:**
+> - Design System da marca e casca do app com navegação por 15 áreas e submódulos (as 426 telas preservadas);
+> - busca rápida, favoritos e recentes, Início e visões gerais de área em bento;
+> - páginas sob demanda (JavaScript inicial de 2.853 KB para 250 KB) e cache de cadastros;
+> - Modal e Cadastro acessíveis, e os 252 `confirm`/`prompt`/`alert` trocados por diálogos acessíveis.
+>
+> Detalhes em `docs/design-system.md`.
+>
+> **Próximas fases:**
+> 1. reorganização tela a tela dos formulários longos, começando pelo piloto (Formalização de vendas), com
+>    comparação de campos antes × depois;
+> 2. regressão visual e funcional por módulo.
+
 Plano para executar o briefing "REDESIGN UX/UI — ERP GRUPO IJP" (auditoria → Design System → componentes →
 reorganização por tela → piloto → regressão → migração gradual) com as duas frentes ao mesmo tempo, mais o pedido
 de **sistema rápido**.

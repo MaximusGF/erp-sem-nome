@@ -136,6 +136,8 @@ kbd { font-family: var(--fonte); font-size: 11px; padding: 1px 6px; border: 1px 
 .trilha [aria-current="page"] { color: var(--text); font-weight: 600; }
 .favoritar { background: none; border: 0; padding: 4px 6px; min-height: 0; color: var(--olive); line-height: 0; }
 .favoritar:hover:not(:disabled) { background: var(--olive-50); }
+.lista-links .favoritar { opacity: .3; transition: opacity var(--duracao); }
+.lista-links li:hover .favoritar, .lista-links .favoritar:focus-visible, .lista-links .favoritar[aria-pressed="true"] { opacity: 1; }
 
 .conteudo { padding: 24px 28px 56px; min-width: 0; }
 .conteudo:focus { outline: none; }
@@ -366,6 +368,45 @@ textarea.sql { resize: vertical; }
 .bi-grade { display: grid; gap: 12px; }
 .bi-modulo h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 18px 0 8px; }
 
+/* ---- documento com fluxo: resumo, linha de etapas, próxima ação, seções recolhíveis e linha do tempo ---------- */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.resumo-documento { display: flex; flex-wrap: wrap; gap: 10px 28px; padding: 12px 16px; margin-bottom: 14px; background: var(--off-white);
+  border: 1px solid var(--border); border-radius: var(--radius); }
+.resumo-documento > div { display: flex; flex-direction: column; gap: 2px; font-variant-numeric: tabular-nums; }
+.resumo-documento .rotulo { font-size: var(--tam-micro); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.resumo-documento small { color: var(--muted); }
+.etapas { display: flex; list-style: none; margin: 0 0 16px; padding: 0; gap: 4px; overflow-x: auto; }
+.etapa { flex: 1 1 0; min-width: 104px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center;
+  position: relative; font-size: 12px; color: var(--muted); }
+.etapa::before { content: ''; position: absolute; top: 13px; left: calc(-50% + 16px); right: calc(50% + 16px); height: 2px; background: var(--border); }
+.etapa:first-child::before { display: none; }
+.etapa .marcador { width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  border: 1.5px solid var(--border-forte); background: var(--surface); font-weight: 600; font-size: 12px; position: relative; z-index: 1; }
+.etapa .nome { display: flex; flex-direction: column; line-height: 1.3; }
+.etapa .nome small { color: var(--olive-texto); font-weight: 600; }
+.etapa.feita { color: var(--text); }
+.etapa.feita .marcador { background: var(--olive-100); border-color: var(--olive); color: var(--olive-texto); }
+.etapa.feita::before, .etapa.atual::before { background: var(--olive); }
+.etapa.atual { color: var(--text); font-weight: 600; }
+.etapa.atual .marcador { background: var(--olive); border-color: var(--olive); color: #fff; box-shadow: 0 0 0 4px var(--olive-100); }
+.proxima-acao { border: 1px solid var(--border-forte); border-left: 3px solid var(--olive); border-radius: var(--radius); padding: 12px 16px;
+  margin-bottom: 6px; background: var(--surface); }
+.proxima-acao p { margin: 0 0 8px; }
+.proxima-acao ul { margin: 6px 0 0; padding-left: 18px; }
+details.secao { border: 1px solid var(--border); border-radius: var(--radius); margin-top: 12px; background: var(--surface); }
+details.secao > summary { cursor: pointer; padding: 11px 14px; font-weight: 600; list-style: none; display: flex; align-items: center; gap: 8px; }
+details.secao > summary::-webkit-details-marker { display: none; }
+details.secao > summary::before { content: '›'; color: var(--olive); font-size: 18px; line-height: 1; transition: transform var(--duracao); }
+details.secao[open] > summary::before { transform: rotate(90deg); }
+details.secao > :not(summary) { margin-left: 14px; margin-right: 14px; }
+details.secao[open] { padding-bottom: 14px; }
+.linha-do-tempo { list-style: none; padding: 0 0 0 4px; margin: 4px 0 0; border-left: 2px solid var(--border); }
+.linha-do-tempo li { position: relative; padding: 4px 0 14px 18px; }
+.linha-do-tempo li::before { content: ''; position: absolute; left: -7px; top: 10px; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--surface); border: 2px solid var(--olive); }
+.linha-do-tempo li:first-child::before { background: var(--olive); }
+@media (max-width: 600px) { .etapa { min-width: 84px; } .etapa .nome { font-size: 11px; } }
+
 /* ---- responsivo ---------------------------------------------------------------------------------------------- */
 @media (max-width: 1100px) {
   .bento > *, .bento > .larga, .bento > .metade { grid-column: span 6; }
@@ -382,6 +423,12 @@ textarea.sql { resize: vertical; }
   .barra-busca span, .barra-busca kbd, .barra-acoes select { display: none; }
   .lateral-rodape.so-celular-bloco { display: grid; gap: 8px; border-top: 0; padding-top: 0; }
   .conteudo { padding: 18px 16px 48px; }
+}
+@media (max-width: 600px) {
+  /* no celular a trilha vira só o “voltar para a área” (o título da tela já aparece logo abaixo) */
+  .trilha li { display: none; }
+  .trilha li:only-child, .trilha li:nth-child(2) { display: flex; }
+  .trilha li:nth-child(2)::before { content: '‹'; }
 }
 @media (max-width: 800px) {
   .form { grid-template-columns: 1fr 1fr; }
