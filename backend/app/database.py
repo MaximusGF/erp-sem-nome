@@ -20,6 +20,10 @@ def opcoes_engine(url: str) -> dict:
             kwargs["poolclass"] = StaticPool
     elif url.startswith("postgresql"):
         kwargs["connect_args"] = {"options": f"-c timezone={settings.tz}"}
+        # pool por processo: com WEB_CONCURRENCY workers, o total de conexões chega a
+        # workers × (DB_POOL_SIZE + DB_MAX_OVERFLOW) + 1 (liderança do agendador); fique abaixo do max_connections (100)
+        kwargs.update(pool_size=settings.db_pool_size, max_overflow=settings.db_max_overflow,
+                      pool_recycle=settings.db_pool_recycle, pool_timeout=settings.db_pool_timeout)
     return kwargs
 
 

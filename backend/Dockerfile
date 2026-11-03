@@ -35,4 +35,6 @@ COPY app ./app
 COPY tools ./tools
 
 EXPOSE 8000
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# vários processos (WEB_CONCURRENCY, padrão 2): o agendador roda só no líder (advisory lock do PostgreSQL)
+ENV WEB_CONCURRENCY=2
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers ${WEB_CONCURRENCY} --timeout-keep-alive 30"]

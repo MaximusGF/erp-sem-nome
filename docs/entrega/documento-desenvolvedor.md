@@ -226,7 +226,8 @@ A rota abre uma transação; o serviço do domínio chama os serviços dos outro
 
 `app/agendador.py` roda dentro do processo da API a cada `AGENDADOR_INTERVALO` segundos (padrão 300). Cada rotina
 abre a própria sessão, confirma sozinha e registra a execução em `wkf_execucoes_rotina`; uma falha não derruba as
-outras. Com mais de uma réplica, ligue o agendador em uma só (`AGENDADOR_ATIVO=false` nas demais).
+outras. Com vários workers ou réplicas, só o líder (advisory lock do PostgreSQL) roda as rotinas, e cada rotina
+respeita a habilitação e o cron da tela Tarefas agendadas ([implantacao-producao.md](../implantacao-producao.md)).
 
 | Rotina | O que faz |
 |---|---|
@@ -431,6 +432,8 @@ docker compose up -d --build
 | `FISCAL_SEFAZ_MODO` / `FISCAL_AMBIENTE` | `SIMULADO` / 2 | NF-e real ou simulada; produção (1) ou homologação (2) |
 | `SMTP_*` | vazio | envio de e-mail |
 | `AGENDADOR_ATIVO` / `AGENDADOR_INTERVALO` | `true` / 300 | rotinas periódicas |
+| `WEB_CONCURRENCY` | 2 | workers do uvicorn (o agendador roda só no líder) |
+| `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` / `DB_POOL_RECYCLE` / `DB_POOL_TIMEOUT` | 5 / 10 / 1800 / 30 | pool de conexões por worker |
 | `CONSULTA_DB_USER` / `CONSULTA_DB_PASSWORD` | — | usuário somente leitura das consultas SQL e cubos |
 
 Em produção, troque `SECRET_KEY`, `ENCRYPTION_KEY`, `ADMIN_PASSWORD` e `DB_PASSWORD`, desligue `SEED_DEMO` e

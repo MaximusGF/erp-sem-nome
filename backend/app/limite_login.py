@@ -1,7 +1,7 @@
 """Limite de tentativas de login com falha por IP (janela deslizante, em memória).
 
-Escopo: um processo. Com vários workers (WEB_CONCURRENCY > 1) cada worker conta as próprias falhas, então o limite
-efetivo por IP fica até N × workers; com várias máquinas, cada uma conta as suas. Para um limite global, troque o
+Escopo: um processo (worker). Com vários workers (WEB_CONCURRENCY > 1, padrão 2 na imagem) cada worker conta as
+próprias falhas, então o limite efetivo por IP fica até N × workers; com várias máquinas, cada uma conta as suas. Para um limite global, troque o
 armazenamento por um compartilhado (Redis ou tabela). O bloqueio por usuário (política de senha) continua valendo
 à parte, no banco.
 """

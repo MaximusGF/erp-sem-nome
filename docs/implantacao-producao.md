@@ -155,3 +155,17 @@ Agende com `cron` (Linux) ou o Agendador de Tarefas (Windows). Guarde a **`ENCRY
    e suba o backend. Mantenha `erp_antigo` até conferir.
 
 No compose de desenvolvimento a variável `DB_PASSWORD` não é repassada ao backend; use a senha do `.env`.
+
+## 4. Vários processos na API
+
+| Item | Como |
+|---|---|
+| Workers | a imagem sobe `uvicorn --workers ${WEB_CONCURRENCY}` (padrão 2). Regra prática: 2 × núcleos de CPU, limitado pela memória (cada worker carrega o app inteiro, ~250 MB) |
+| Preparação do banco | na subida, `create_all` e a carga inicial rodam sob um advisory lock: um worker por vez; os outros encontram tudo pronto |
+| Agendador | todos os workers sobem o laço, mas só o **líder** roda as rotinas: quem obtém `pg_try_advisory_lock(720261101)` numa conexão própria. Se o líder cair, a conexão fecha, o lock solta e outro worker assume na rodada seguinte. No SQLite (desenvolvimento) o processo é sempre líder |
+| Rotinas | o laço respeita **Administração técnica → Tarefas agendadas**: rotina desabilitada não roda; o cron (no fuso da tarefa) decide se ela está devida; rotina ainda em execução dentro do tempo máximo não é disparada de novo. Sem configuração, a rotina roda a cada rodada (`AGENDADOR_INTERVALO`) |
+| Pool | por worker: `DB_POOL_SIZE` (5), `DB_MAX_OVERFLOW` (10), `DB_POOL_RECYCLE` (1800 s), `DB_POOL_TIMEOUT` (30 s), `pool_pre_ping` ligado. Total de conexões: `WEB_CONCURRENCY × (DB_POOL_SIZE + DB_MAX_OVERFLOW) + 1`, que precisa ficar abaixo do `max_connections` do PostgreSQL (100) |
+| Limite de login | contado em memória **por worker** (seção 2.5) |
+
+Mais de uma máquina no mesmo banco funciona do mesmo jeito (o lock é do banco); o limite de login e as cotas da API
+pública continuam por processo.

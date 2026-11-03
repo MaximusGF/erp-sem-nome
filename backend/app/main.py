@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from app import agendador, seed
@@ -87,12 +88,31 @@ except ConfiguracaoInsegura as exc:
 instalar_log_alteracoes()
 
 
-@asynccontextmanager
-async def lifespan(aplicacao: FastAPI):
-    if not getattr(aplicacao.state, "banco_pronto", False):  # os testes restauram um banco já montado
+CHAVE_SUBIDA = 720_261_102  # advisory lock da preparação do banco (vários workers sobem juntos)
+
+
+def _preparar_banco() -> None:
+    """create_all e carga inicial. Com vários workers no PostgreSQL, um de cada vez (advisory lock): o primeiro cria,
+    os outros encontram tudo pronto."""
+    def preparar():
         Base.metadata.create_all(engine)
         with SessionLocal() as db:
             seed.executar(db)
+    if engine.dialect.name != "postgresql":
+        preparar()
+        return
+    with engine.connect() as trava:
+        trava.execute(text("SELECT pg_advisory_lock(:k)"), {"k": CHAVE_SUBIDA})
+        try:
+            preparar()
+        finally:
+            trava.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": CHAVE_SUBIDA})
+
+
+@asynccontextmanager
+async def lifespan(aplicacao: FastAPI):
+    if not getattr(aplicacao.state, "banco_pronto", False):  # os testes restauram um banco já montado
+        _preparar_banco()
     tarefa = asyncio.create_task(agendador.laco()) if settings.agendador_ativo else None
     yield
     if tarefa:

@@ -109,8 +109,8 @@ Tela em `frontend/src/pages/administracao.tsx` (usa a `TelaCrud` de `seguranca_i
 Coluna nova em tabela existente (claude-1 — produção): `adm_planos_backup.hora_inicio` (anulável).
 
 ## Lacunas
-- O laço do agendador (`agendador.laco`) roda todas as rotinas a cada intervalo: cron e habilitação valem para a
-  execução manual e a previsão. Respeitá-los no laço exige um gancho em `agendador.py`, que é compartilhado.
+- (resolvido — claude-1, produção) o laço do agendador respeita a habilitação e o cron de cada tarefa, e roda só no
+  processo líder (advisory lock do PostgreSQL); veja `docs/implantacao-producao.md`.
 - Filas: retenção e expurgo das mensagens são informativos (as tabelas pertencem aos módulos donos).
 - Backup no PostgreSQL: a imagem do backend traz o `postgresql-client-16` (pg_dump/pg_restore). O plano diário
   automático (BACKUP_AUTOMATICO), a hora de início, a retenção e a prova de restauração num banco temporário estão em

@@ -16,6 +16,11 @@ class Settings:
     proxies_confiaveis = [p.strip() for p in os.getenv(
         "PROXIES_CONFIAVEIS", "127.0.0.1/32,::1/128,172.16.0.0/12").split(",") if p.strip()]
     database_url = os.getenv("DATABASE_URL", "sqlite:///./erp.db")
+    # pool de conexões do SQLAlchemy (por processo/worker da API; PostgreSQL)
+    db_pool_size = int(os.getenv("DB_POOL_SIZE", "5"))
+    db_max_overflow = int(os.getenv("DB_MAX_OVERFLOW", "10"))
+    db_pool_recycle = int(os.getenv("DB_POOL_RECYCLE", "1800"))  # segundos
+    db_pool_timeout = int(os.getenv("DB_POOL_TIMEOUT", "30"))
     secret_key = os.getenv("SECRET_KEY", "dev-secret-troque-em-producao-0123456789")
     token_minutes = int(os.getenv("TOKEN_MINUTES", "480"))
     admin_email = os.getenv("ADMIN_EMAIL", "admin@erp.local")
