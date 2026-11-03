@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.common import RegraNegocio
 from app.database import get_db
 from app.modules.consultas import cubos as cb
+from app.modules.consultas import dicionario as dic  # claude-1 — dicionário
 from app.modules.consultas import executor, exportacao
 from app.modules.consultas.models import ConsultaSQL, CuboVisao
 from app.modules.seguranca.models import UsuarioAcesso
@@ -68,7 +69,7 @@ def listar_consultas(ctx: Contexto = Depends(perm("CONSULTAS_SQL", "consultar"))
 def _aplicar(c: ConsultaSQL, dados: ConsultaIn, ctx: Contexto) -> None:
     if dados.sistema not in SISTEMAS:
         raise RegraNegocio("Sistema inválido")
-    executor.validar(dados.sentenca)
+    executor.validar(dados.sentenca, dic.visoes_permitidas(ctx))  # claude-1 — dicionário
     c.codigo, c.titulo, c.sistema, c.sentenca = dados.codigo, dados.titulo, dados.sistema, dados.sentenca
     c.perfis = ",".join(str(p) for p in sorted(set(dados.perfis))) or None
     c.coligada_id = ctx.coligada.id if dados.somente_coligada_atual else None
@@ -110,7 +111,8 @@ def executar_consulta(id: int, dados: ExecucaoIn, ctx: Contexto = Depends(perm("
     c = _consulta(db, id, ctx)
     if not _pode_executar(db, ctx, c):
         raise HTTPException(403, "Seu perfil não tem acesso a esta consulta")
-    return executor.executar(c.sentenca, dados.parametros, _contexto_sql(ctx), dados.max_linhas)
+    return executor.executar(c.sentenca, dados.parametros, _contexto_sql(ctx), dados.max_linhas,
+                             dic.visoes_permitidas(ctx))  # claude-1 — dicionário: visões pela permissão de quem executa
 
 
 class TesteIn(ExecucaoIn):
@@ -119,7 +121,56 @@ class TesteIn(ExecucaoIn):
 
 @router.post("/consultas-sql/testar")
 def testar_consulta(dados: TesteIn, ctx: Contexto = Depends(perm("CONSULTAS_SQL", "incluir"))):
-    return executor.executar(dados.sentenca, dados.parametros, _contexto_sql(ctx), min(dados.max_linhas, 500))
+    return executor.executar(dados.sentenca, dados.parametros, _contexto_sql(ctx), min(dados.max_linhas, 500),
+                             dic.visoes_permitidas(ctx))  # claude-1 — dicionário
+
+
+# claude-1 — dicionário: prévia do texto do editor, dicionário de dados e "Montar JOIN" -------------
+
+class PreviaIn(ExecucaoIn):
+    sentenca: str = Field(min_length=6, max_length=20000)
+    consulta_id: int | None = None  # consulta em edição (confere o escopo da coligada e o acesso do perfil)
+
+
+@router.get("/consultas-sql/{id}")
+def obter_consulta(id: int, ctx: Contexto = Depends(perm("CONSULTAS_SQL", "consultar")),
+                   db: Session = Depends(get_db)):
+    c = _consulta(db, id, ctx)
+    if not _pode_executar(db, ctx, c):
+        raise HTTPException(403, "Seu perfil não tem acesso a esta consulta")
+    return _out(c)
+
+
+@router.post("/consultas-sql/previa")
+def previa_consulta(dados: PreviaIn, ctx: Contexto = Depends(perm("CONSULTAS_SQL", "executar")),
+                    db: Session = Depends(get_db)):
+    """Executa o texto do editor (ainda não salvo) com as mesmas validações e limites do Executar."""
+    if dados.consulta_id is not None:
+        c = _consulta(db, dados.consulta_id, ctx)
+        if not _pode_executar(db, ctx, c):
+            raise HTTPException(403, "Seu perfil não tem acesso a esta consulta")
+    return executor.executar(dados.sentenca, dados.parametros, _contexto_sql(ctx), dados.max_linhas,
+                             dic.visoes_permitidas(ctx))
+
+
+@router.get("/consultas/dicionario")
+def dicionario_dados(ctx: Contexto = Depends(perm("CONSULTAS_SQL", "consultar")), db: Session = Depends(get_db)):
+    return dic.dicionario(ctx, db)
+
+
+@router.get("/consultas/dicionario/juncao")
+def montar_juncao(de: str, para: str, ctx: Contexto = Depends(perm("CONSULTAS_SQL", "consultar")),
+                  db: Session = Depends(get_db)):
+    return dic.juncao(ctx, db, de, para)
+
+
+@router.post("/consultas/dicionario/regenerar")
+def regenerar_dicionario(ctx: Contexto = Depends(perm("CONSULTAS_SQL", "alterar")), db: Session = Depends(get_db)):
+    """Regrava dic_tabelas/dic_colunas (as visões vw_dicionario_*) com as contagens atuais."""
+    tabelas = dic.regenerar(db.connection())
+    db.commit()
+    return {"tabelas": tabelas}
+# claude-1 — dicionário (fim)
 
 
 # ---- Cubos ------------------------------------------------------------------------

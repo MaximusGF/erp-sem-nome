@@ -31,6 +31,33 @@ FUNCOES_PROIBIDAS = ("pg_sleep", "pg_read_file", "pg_read_binary_file", "pg_ls_d
 TABELAS_PROTEGIDAS = ("usuarios", "sessoes", "senha_historico", "certificados_digitais", "chaves_api",
                       "politica_senha", "usuario_acessos", "usuario_filiais", "integracoes", "auditoria",
                       "auditoria_alteracoes")
+# claude-1 — dicionário: colunas com segredo (senha, hash de login, token, chave cifrada). A tabela que tiver uma
+# delas também fica protegida — `SELECT *` não pode devolver segredo — e não aparece no dicionário de dados.
+COLUNA_SENSIVEL = re.compile(
+    r"^(senha.*|.*_senha|segredos?|segredo_.*|.*_segredo|.*secret.*|token|.*token_hash|token_id_hash|"
+    r"token_pagamento|convite_hash|licenca_chave_hash|cofre_.*|.*_cifrad[oa]s?|.*criptografad[oa]s?|pfx.*|jti|"
+    r"code_verifier|nonce|codigos_recuperacao|tentativas_falhas|bloqueado_ate)$")
+
+
+def tabelas_protegidas() -> frozenset[str]:
+    """Lista fixa + toda tabela do modelo com coluna sensível (calculada no primeiro uso)."""
+    global _protegidas
+    if _protegidas is None:
+        from app.database import Base
+        sensiveis = {t.name for t in Base.metadata.tables.values()
+                     if any(COLUNA_SENSIVEL.match(c.name) for c in t.columns)}
+        _protegidas = frozenset(TABELAS_PROTEGIDAS) | frozenset(sensiveis)
+    return _protegidas
+
+
+_protegidas: frozenset[str] | None = None
+
+
+def visoes_seguras() -> frozenset[str]:
+    from app.modules.consultas.visoes import VISOES
+    return frozenset(VISOES)
+# claude-1 — dicionário (fim)
+
 VARIAVEIS = {"CODCOLIGADA", "CODFILIAL", "CODUSUARIO"}
 MAX_LINHAS = 20000
 TIMEOUT_MS = 30000
@@ -42,7 +69,8 @@ def _sem_comentarios_e_textos(sql: str) -> str:
     return re.sub(r"'(?:[^']|'')*'", "''", sql)
 
 
-def validar(sql: str) -> str:
+def validar(sql: str, visoes_permitidas: frozenset[str] | set[str] = frozenset()) -> str:
+    """Recusa o que não é leitura. `visoes_permitidas`: visões seguras que o usuário pode consultar (padrão: nenhuma)."""
     sentenca = sql.strip().rstrip(";").strip()
     if not sentenca:
         raise RegraNegocio("Sentença vazia")
@@ -61,10 +89,15 @@ def validar(sql: str) -> str:
     for f in FUNCOES_PROIBIDAS:
         if re.search(rf"\b{f}\s*\(", baixo):
             raise RegraNegocio(f"Função não permitida: {f}")
-    for t in TABELAS_PROTEGIDAS:
+    for t in sorted(tabelas_protegidas()):  # claude-1 — dicionário: lista fixa + tabelas com coluna sensível
         if re.search(rf"\b{t}\b", baixo):
             raise RegraNegocio(f"Tabela protegida: {t}")
-    if re.search(r"\b(pg_catalog|information_schema|pg_shadow|pg_authid|sqlite_master)\b", baixo):
+    for v in sorted(visoes_seguras() - set(visoes_permitidas)):  # claude-1 — dicionário: visão sem permissão
+        if re.search(rf"\b{v}\b", baixo):
+            raise RegraNegocio(f"Tabela protegida: {v}")
+    # claude-1 — dicionário: qualquer identificador pg_* ou sqlite_* (pg_tables, pg_class, pg_stat_*, pg_roles,
+    # sqlite_schema...) e o information_schema. Funções liberadas não começam com pg_.
+    if re.search(r"\b(pg_[a-z0-9_$]*|sqlite_[a-z0-9_]*|information_schema)\b", baixo):
         raise RegraNegocio("Consulta a catálogos do banco não é permitida")
     return sentenca
 
@@ -120,8 +153,9 @@ def _json(v):
     return v
 
 
-def executar(sql: str, valores: dict, contexto: dict, max_linhas: int = MAX_LINHAS) -> dict:
-    sentenca, binds = _preparar(validar(sql), valores, contexto)
+def executar(sql: str, valores: dict, contexto: dict, max_linhas: int = MAX_LINHAS,
+             visoes_permitidas: frozenset[str] | set[str] = frozenset()) -> dict:
+    sentenca, binds = _preparar(validar(sql, visoes_permitidas), valores, contexto)
     eng = _engine()
     inicio = time.perf_counter()
     with eng.connect() as conn:
@@ -169,6 +203,6 @@ def configurar_usuario_somente_leitura() -> None:
         conn.exec_driver_sql(f"GRANT USAGE ON SCHEMA public TO {usuario}")
         conn.exec_driver_sql(f"REVOKE CREATE ON SCHEMA public FROM {usuario}")
         conn.exec_driver_sql(f"GRANT SELECT ON ALL TABLES IN SCHEMA public TO {usuario}")
-        for tabela in TABELAS_PROTEGIDAS:
+        for tabela in sorted(tabelas_protegidas()):  # claude-1 — dicionário: inclui as tabelas com coluna sensível
             if conn.execute(text("SELECT to_regclass(:t)"), {"t": f"public.{tabela}"}).scalar():
                 conn.exec_driver_sql(f"REVOKE ALL ON {tabela} FROM {usuario}")

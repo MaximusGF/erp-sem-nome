@@ -5,7 +5,9 @@ tabelas que já existem. Em um banco já em uso (com dados que não se quer perd
 
 - cria as tabelas que faltam (o mesmo que o `create_all` da subida faz);
 - gera `ALTER TABLE ... ADD COLUMN` para cada coluna do modelo que não existe no banco;
-- nunca remove coluna, nunca troca tipo e nunca mexe em dado — o que não cabe nessas regras é só listado.
+- nunca remove coluna, nunca troca tipo e nunca mexe em dado — o que não cabe nessas regras é só listado;
+- cria ou atualiza as visões das Consultas SQL (`vw_usuarios`, `vw_usuario_acessos`, `vw_perfis_permissoes`,
+  `vw_dicionario_tabelas`, `vw_dicionario_colunas`) e regenera o dicionário de dados.
 
 Uso:
     docker compose exec backend python tools/sincronizar_esquema.py            # mostra o que falta
@@ -86,5 +88,20 @@ def main() -> None:
           "Nenhum dado foi removido.")
 
 
+def visoes_seguras() -> None:
+    """claude-1 — dicionário: cria/atualiza as visões das Consultas SQL e regenera dic_tabelas/dic_colunas."""
+    from app.modules.consultas.dicionario import regenerar
+    from app.modules.consultas.visoes import VISOES, VISOES_DICIONARIO, criar_visoes
+    if "--aplicar" not in sys.argv:
+        print(f"Visões a criar/atualizar com --aplicar: {', '.join([*VISOES, *VISOES_DICIONARIO])}; "
+              "e o dicionário de dados (dic_tabelas/dic_colunas) é regenerado")
+        return
+    with engine.begin() as conexao:
+        criadas = criar_visoes(conexao)
+        tabelas = regenerar(conexao)
+    print(f"Visões criadas/atualizadas: {', '.join(criadas) or 'nenhuma'}; dicionário com {tabelas} tabela(s)")
+
+
 if __name__ == "__main__":
     main()
+    visoes_seguras()  # claude-1 — dicionário
