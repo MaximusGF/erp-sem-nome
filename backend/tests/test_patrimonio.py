@@ -108,15 +108,16 @@ def test_parametros_e_aquisicao_avulsa_obra_e_nota(client):
     aq = _ok(client.post("/api/patrimonio/aquisicoes", json={**base, "nota_fiscal": "900", "custos": custos}), 201)
     assert aq["status"] == "RASCUNHO" and aq["custo_aquisicao"] == 10400 and aq["frete_capitalizavel"] == 400
     assert aq["custos_nao_elegiveis"] == 1200 and aq["plaquetas"] == ["CAD-100-001", "CAD-100-002"]
-    aq = _ok(client.post(f"/api/patrimonio/aquisicoes/{aq['id']}/enviar"))
+    aq = _ok(client.post(f"/api/patrimonio/aquisicoes/{aq['id']}/enviar", json={}))  # a tela manda corpo vazio
     assert aq["status"] == "EM_APROVACAO"
-    _erro(client.post(f"/api/patrimonio/aquisicoes/{aq['id']}/aprovar"), "usuário diferente")
-    aq = _ok(client.post(f"/api/patrimonio/aquisicoes/{aq['id']}/aprovar", headers=h2))
+    _erro(client.post(f"/api/patrimonio/aquisicoes/{aq['id']}/aprovar", json={}), "usuário diferente")
+    aq = _ok(client.post(f"/api/patrimonio/aquisicoes/{aq['id']}/aprovar", json={}, headers=h2))
     assert aq["status"] == "INCORPORADA" and [b["valor_aquisicao"] for b in aq["bens"]] == [5200, 5200]
     lanc = _lancamentos(client, "PAT_AQUISICAO")
     assert lanc and lanc[0]["valor"] == 10400
     ficha = _ok(client.get(f"/api/patrimonio/bens/{aq['bens'][0]['id']}/ficha"))
     assert ficha["responsavel"] == "Ana" and ficha["valor_residual"] == 100 and ficha["historico_valor"][0]["tipo"] == "AQUISICAO"
+    assert client.post(f"/api/patrimonio/aquisicoes/{aq['id']}/estornar", json={}).status_code == 422  # exige motivo
     estornada = _ok(client.post(f"/api/patrimonio/aquisicoes/{aq['id']}/estornar", json={"motivo": "Lançada em dobro"}))
     assert estornada["status"] == "ESTORNADA" and estornada["bens"] == []
 
@@ -260,6 +261,12 @@ def test_reavaliacao_reducao_reversao_e_alienacao(client):
     _erro(client.post("/api/patrimonio/ajustes", json={
         "bem_id": bem["id"], "tipo_alteracao": "REVERSAO_IMPAIRMENT", "data_vigencia": str(HOJE),
         "justificativa": "Recuperação", "valor_proposto": 12500}), "não pode passar")
+    sobra = _ok(client.post("/api/patrimonio/ajustes", json={  # campo de outro tipo não é gravado
+        "bem_id": bem["id"], "tipo_alteracao": "IMPAIRMENT", "data_vigencia": str(HOJE), "laudo": "L2",
+        "justificativa": "Teste de campos", "valor_proposto": 10000, "novo_valor_residual": 1000,
+        "nova_vida_util_meses": 12}), 201)
+    assert sobra["novo_valor_residual"] is None and sobra["nova_vida_util_meses"] is None
+    _ok(client.post(f"/api/patrimonio/ajustes/{sobra['id']}/cancelar", json={"motivo": "Só teste"}))
     _ok(client.post(f"/api/patrimonio/ajustes/{ajuste('REVERSAO_IMPAIRMENT', 11500)['id']}/aprovar", headers=h2))
     assert len(_lancamentos(client, "PAT_AJUSTE")) == 3
     assert _ok(client.get(f"/api/patrimonio/bens/{bem['id']}/ficha"))["valor_contabil"] == 11500
