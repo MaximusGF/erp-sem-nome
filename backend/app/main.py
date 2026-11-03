@@ -11,6 +11,7 @@ from app.auditoria import AuditoriaMiddleware, instalar_log_alteracoes
 from app.common import RegraNegocio
 from app.config import settings
 from app.database import Base, SessionLocal, engine
+from app.instalacao import ConfiguracaoInsegura, verificar_instalacao
 from app.modules import dashboard
 from app.modules.atlas.router import router as atlas_router
 from app.modules.bancario.integracao_router import router as bancario_canais_router
@@ -76,6 +77,12 @@ from app.modules.projetos.router import router as projetos_router  # claude-2 �
 from app.modules.producao.router import router as producao_router  # claude-2 — produção e MRP
 from app.modules.patrimonio.router_gestao import router as patrimonio_gestao_router  # claude-2 — patrimônio
 from app.modules.manutencao.router import router as manutencao_router  # claude-2 — manutenção e facilities
+
+# claude-1 — produção: em AMBIENTE=producao, segredos padrão/fracos impedem a subida (mensagem clara no log)
+try:
+    verificar_instalacao(settings)
+except ConfiguracaoInsegura as exc:
+    raise SystemExit(f"ERRO DE CONFIGURAÇÃO\n{exc}") from None
 
 instalar_log_alteracoes()
 

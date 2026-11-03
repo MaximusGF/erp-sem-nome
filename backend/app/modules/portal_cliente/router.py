@@ -31,7 +31,8 @@ EMAIL = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
 
 
 def _ip(request: Request) -> str | None:
-    return request.client.host if request.client else None
+    from app.limite_login import ip_cliente
+    return ip_cliente(request)
 
 
 def _404(f, *args):

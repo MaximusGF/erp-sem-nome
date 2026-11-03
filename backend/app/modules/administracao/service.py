@@ -324,7 +324,9 @@ def painel_saude(db: Session) -> dict:
 
 
 def ambiente_atual() -> str:
-    return os.getenv("ERP_AMBIENTE", "PRODUCAO" if settings.database_url.startswith("postgres") else "DESENVOLVIMENTO")
+    if os.getenv("ERP_AMBIENTE"):
+        return os.getenv("ERP_AMBIENTE")
+    return "PRODUCAO" if settings.producao or settings.database_url.startswith("postgres") else "DESENVOLVIMENTO"
 
 
 def _url_sem_senha(url: str) -> str:

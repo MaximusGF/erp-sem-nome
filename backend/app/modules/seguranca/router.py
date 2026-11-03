@@ -32,15 +32,19 @@ class Orm(BaseModel):
 @router.post("/auth/login")
 def login(request: Request, form: OAuth2PasswordRequestForm = Depends(), codigo_mfa: str | None = Form(default=None),
           db: Session = Depends(get_db)):
+    from app.limite_login import ip_cliente, limitador  # claude-1 — produção: limite de falhas por IP
+    ip = ip_cliente(request)
+    limitador.verificar(ip)
     email = form.username.strip().lower()
     user = db.scalar(select(Usuario).where(Usuario.email == email))
-    ip = request.client.host if request.client else None
     hoje = date.today()
 
     def registrar(status: int, detalhe: str):
         db.add(Auditoria(data_hora=agora(), usuario_id=user.id if user else None, usuario_email=email, ip=ip,
                    metodo="LOGIN", rota="/auth/login", status=status, detalhe=detalhe))
         db.commit()
+        if status == 401:
+            limitador.registrar_falha(ip)
 
     # mensagem única: não revela se o usuário existe nem o motivo exato
     if user is None or not user.ativo or seg.esta_bloqueado(user):

@@ -6,6 +6,15 @@ class Settings:
     # fuso de operação: datas "de hoje", criado_em e eventos ficam no horário local (Manaus = UTC-4, sem horário
     # de verão). O contêiner e o PostgreSQL usam o mesmo TZ (docker-compose.yml).
     tz = os.getenv("TZ", "America/Manaus")
+    # producao: a subida recusa segredos padrão/fracos e força SEED_DEMO=false e ENABLE_DOCS=false (app/instalacao.py)
+    ambiente = os.getenv("AMBIENTE", "desenvolvimento").strip().lower()
+    # limite de tentativas de login com falha por IP, numa janela deslizante (0 desliga); contado em memória, por
+    # processo (com WEB_CONCURRENCY > 1, cada worker conta o seu)
+    login_limite_falhas = int(os.getenv("LOGIN_LIMITE_FALHAS", "10"))
+    login_limite_janela = int(os.getenv("LOGIN_LIMITE_JANELA", "900"))  # segundos
+    # proxies cujo cabeçalho X-Real-IP / X-Forwarded-For é aceito como IP do cliente (nginx e Caddy na rede do compose)
+    proxies_confiaveis = [p.strip() for p in os.getenv(
+        "PROXIES_CONFIAVEIS", "127.0.0.1/32,::1/128,172.16.0.0/12").split(",") if p.strip()]
     database_url = os.getenv("DATABASE_URL", "sqlite:///./erp.db")
     secret_key = os.getenv("SECRET_KEY", "dev-secret-troque-em-producao-0123456789")
     token_minutes = int(os.getenv("TOKEN_MINUTES", "480"))
@@ -36,6 +45,10 @@ class Settings:
     # agendador interno de rotinas (escalonamento, outbox, prazos); intervalo em segundos
     agendador_ativo = os.getenv("AGENDADOR_ATIVO", "true").lower() == "true"
     agendador_intervalo = int(os.getenv("AGENDADOR_INTERVALO", "300"))
+
+    @property
+    def producao(self) -> bool:
+        return self.ambiente in ("producao", "produção", "production", "prod")
 
 
 settings = Settings()
