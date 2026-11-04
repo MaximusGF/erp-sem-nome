@@ -176,6 +176,16 @@ export function Filiais() {
   const uf = useUfDaEmpresa()
   const [coligadas, setColigadas] = useState<any[]>([])
   const [filiais, setFiliais] = useState<any[]>([])
+  const [salvaEm, setSalvaEm] = useState('')  // filial nova gravada em outra coligada: avisa onde ela está
+  // /filiais grava sempre na empresa selecionada no topo (ignora a coligada do formulário); filial de outra coligada vai
+  // pela rota própria do backend, que grava na coligada escolhida (só administrador)
+  const outraColigada = (f: Record<string, any>) => f.coligada_id && String(f.coligada_id) !== String(me.coligada.id)
+  const enderecoCriacao = (f: Record<string, any>) => (outraColigada(f) && me.usuario.admin ? `/coligadas/${f.coligada_id}/filiais` : '/filiais')
+  const aoSalvar = (salvo: any, novo: boolean) => {
+    const c = coligadas.find(x => x.id === salvo?.coligada_id)
+    setSalvaEm(novo && salvo && salvo.coligada_id !== me.coligada.id ? `Filial ${salvo.codigo} — ${salvo.razao_social} salva na coligada “${c?.razao_social ?? salvo.coligada_id}”. `
+      + 'Ela aparece nesta lista quando você seleciona essa empresa no topo.' : '')
+  }
   useEffect(() => {
     api('/coligadas').then(setColigadas).catch(() => undefined)
     api('/filiais').then(setFiliais).catch(() => undefined)
@@ -202,15 +212,21 @@ export function Filiais() {
     return patch
   }
   // a lista é da empresa selecionada no topo: filial salva em outra coligada não aparece aqui até trocar a empresa
-  const aviso = coligadas.length > 1
-    ? <>A lista mostra as filiais de <strong>{me.coligada.nome}</strong>, a empresa selecionada no topo. Uma filial cadastrada em outra
-      coligada fica salva e aparece aqui quando você troca a empresa no seletor do topo.</>
-    : undefined
+  const aviso = salvaEm ? <span role="status">{salvaEm}</span>
+    : coligadas.length > 1
+      ? <>A lista mostra as filiais de <strong>{me.coligada.nome}</strong>, a empresa selecionada no topo. Uma filial cadastrada em outra
+        coligada fica salva e aparece aqui quando você troca a empresa no seletor do topo.</>
+      : undefined
   // antes de enviar: a raiz do CNPJ digitado é a da coligada? (a mesma regra do backend, mas dizendo qual raiz é qual)
   const fmt = (d: string) => d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5')
   const fmtRaiz = (d: string) => d.slice(0, 8).replace(/^(\d{2})(\d{3})(\d{3})$/, '$1.$2.$3')
   const validar = (f: Record<string, any>) => {
     const c = coligadas.find(x => String(x.id) === String(f.coligada_id))
+    const original = f.id ? filiais.find(x => x.id === f.id) : null
+    if (original && String(original.coligada_id) !== String(f.coligada_id))
+      return 'Uma filial já cadastrada não muda de coligada (o CNPJ dela é dessa empresa). Volte a coligada original ou cadastre uma filial nova na outra coligada.'
+    if (!f.id && outraColigada(f) && !me.usuario.admin)
+      return `Para cadastrar filial da coligada “${c?.razao_social ?? f.coligada_id}”, selecione essa empresa no seletor do topo e abra o cadastro de novo.`
     const cnpj = digitos(f.cnpj)
     if (!c?.cnpj || cnpj.length < 8 || cnpj.slice(0, 8) === digitos(c.cnpj).slice(0, 8)) return null
     return `O CNPJ ${cnpj.length === 14 ? fmt(cnpj) : cnpj} começa com ${fmtRaiz(cnpj)}, mas a coligada “${c.razao_social}” foi cadastrada com o CNPJ ` +
@@ -218,14 +234,15 @@ export function Filiais() {
       `precisam ser iguais. Se o CNPJ da filial está certo, ela é de outra empresa: cadastre-a na coligada dessa empresa, ou corrija o CNPJ ` +
       `da coligada em Administração do sistema → Coligadas.`
   }
-  return <CadastroFiliais aoMudar={aoMudar} aviso={aviso} uf={uf} validar={validar} />
+  return <CadastroFiliais aoMudar={aoMudar} aviso={aviso} uf={uf} validar={validar} enderecoCriacao={enderecoCriacao} aoSalvar={aoSalvar} />
 }
 
-const CadastroFiliais = ({ aoMudar, aviso, uf, validar }: {
+const CadastroFiliais = ({ aoMudar, aviso, uf, validar, enderecoCriacao, aoSalvar }: {
   aoMudar: (campo: string, valor: any, f: Record<string, any>) => Record<string, any> | Promise<Record<string, any> | undefined> | undefined
   aviso?: React.ReactNode; uf: string; validar: (f: Record<string, any>) => string | null
+  enderecoCriacao: (f: Record<string, any>) => string; aoSalvar: (salvo: any, novo: boolean) => void
 }) => (
-  <Cadastro titulo="Filiais" endpoint="/filiais" aoMudar={aoMudar} aviso={aviso} validar={validar}
+  <Cadastro titulo="Filiais" endpoint="/filiais" aoMudar={aoMudar} aviso={aviso} validar={validar} enderecoCriacao={enderecoCriacao} aoSalvar={aoSalvar}
     padrao={{ crt: '3', regime_pis_cofins: 'CUMULATIVO', uf, ambiente_nfe: '2', ativa: true }}
     colunas={[{ key: 'codigo', label: 'Código' }, { key: 'razao_social', label: 'Razão social' }, { key: 'cnpj', label: 'CNPJ', formato: documento },
       { key: 'uf', label: 'UF' }, { key: 'crt', label: 'CRT' }, { key: 'ativa', label: 'Ativa', formato: simNao }]}

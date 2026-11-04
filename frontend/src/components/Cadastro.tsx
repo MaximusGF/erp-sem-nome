@@ -43,6 +43,10 @@ type Props = {
   aviso?: React.ReactNode
   /** conferência antes de enviar, com mensagem que explica o que fazer (o backend continua validando) */
   validar?: (registro: Record<string, any>) => string | null
+  /** endereço para incluir um registro novo quando não é o `endpoint` (ex.: filial de outra coligada) */
+  enderecoCriacao?: (registro: Record<string, any>) => string
+  /** depois de salvar com sucesso (o registro devolvido pela API e se era novo) */
+  aoSalvar?: (registro: any, novo: boolean) => void
 }
 type Patch = Record<string, any> | undefined
 
@@ -61,7 +65,7 @@ export function useOpcoes(campos: Campo[]) {
 }
 
 /** Tela genérica de cadastro: lista com busca + formulário em modal. */
-export default function Cadastro({ titulo, endpoint, colunas, campos, padrao, semBusca, acoes, somenteLeitura, aoMudar, aviso, validar }: Props) {
+export default function Cadastro({ titulo, endpoint, colunas, campos, padrao, semBusca, acoes, somenteLeitura, aoMudar, aviso, validar, enderecoCriacao, aoSalvar }: Props) {
   const [linhas, setLinhas] = useState<any[] | null>(null)
   // a busca pode vir no endereço (?q=…), por exemplo de um resultado da busca universal
   const [params] = useSearchParams()
@@ -100,8 +104,9 @@ export default function Cadastro({ titulo, endpoint, colunas, campos, padrao, se
     }
     try {
       setErro('')
-      if (editando.id) await api(`${base}/${editando.id}`, { method: 'PUT', body: corpo })
-      else await api(base, { body: corpo })
+      const salvo = editando.id ? await api(`${base}/${editando.id}`, { method: 'PUT', body: corpo })
+        : await api(enderecoCriacao?.(editando) ?? base, { body: corpo })
+      aoSalvar?.(salvo, !editando.id)
       setEditando(null)
       carregar()
     } catch (e: any) { setErro(e.message) }
