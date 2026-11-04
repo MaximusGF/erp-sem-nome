@@ -5,6 +5,20 @@ import { brl, dataBR, num } from '../api'
 import Modal from '../components/Modal'
 import { criarApi, LoginPortal, MolduraPortal, Situacao, tentar, tokenPortal } from './portal_externo'
 import { confirmar, pedirTexto } from '../components/Dialogo'
+import { buscarCep, enderecoDoCep } from '../cep'
+
+/** CEP completo traz rua, bairro, cidade e UF (a API do portal não recebe código IBGE); só entra se o CEP não mudou
+ *  enquanto a consulta voltava. Sem resposta do serviço de CEP, nada muda e o cliente digita. */
+function preencherPeloCep(cep: string, set: (f: (x: any) => any) => void) {
+  buscarCep(cep).then(r => {
+    if (!r) return
+    set((x: any) => {
+      if (!x || x.cep !== cep) return x
+      const { codigo_ibge: _ibge, ...e } = enderecoDoCep(r, x)
+      return { ...x, ...e }
+    })
+  })
+}
 
 const { api, baixar, imagem } = criarApi('cliente')
 const B = '/portal-cliente'
@@ -444,14 +458,14 @@ function Cadastro() {
         <div className="form">
           <label>Tipo<select value={end.tipo} onChange={e => setEnd({ ...end, tipo: e.target.value })}><option value="ENTREGA">Entrega</option><option value="COBRANCA">Cobrança</option></select></label>
           <label>Descrição<input value={end.descricao} onChange={e => setEnd({ ...end, descricao: e.target.value })} /></label>
-          {(['cep', 'logradouro', 'numero', 'complemento', 'bairro', 'cidade', 'uf'] as const).map(k => <label key={k}>{k === 'logradouro' ? 'Rua' : k[0].toUpperCase() + k.slice(1)}<input value={end[k]} onChange={e => setEnd({ ...end, [k]: e.target.value })} /></label>)}
+          {(['cep', 'logradouro', 'numero', 'complemento', 'bairro', 'cidade', 'uf'] as const).map(k => <label key={k}>{k === 'logradouro' ? 'Rua' : k[0].toUpperCase() + k.slice(1)}<input value={end[k]} onChange={e => { const v = e.target.value; setEnd({ ...end, [k]: v }); if (k === 'cep') preencherPeloCep(v, setEnd) }} /></label>)}
           <label className="check"><input type="checkbox" checked={end.principal} onChange={e => setEnd({ ...end, principal: e.target.checked })} /> Principal</label>
         </div>
         <div className="botoes"><button className="primario" onClick={salvarEnd}>Salvar</button></div>
       </Modal>}
       {alt && <Modal titulo="Alteração de dados fiscais (passa por análise)" onFechar={() => setAlt(null)}>
         <div className="form">
-          {(['nome', 'inscricao_estadual', 'cep', 'logradouro', 'numero', 'complemento', 'bairro', 'cidade', 'uf'] as const).map(k => <label key={k} className={k === 'nome' ? 'span2' : ''}>{k.replace('_', ' ')}<input value={alt[k] ?? ''} onChange={e => setAlt({ ...alt, [k]: e.target.value })} /></label>)}
+          {(['nome', 'inscricao_estadual', 'cep', 'logradouro', 'numero', 'complemento', 'bairro', 'cidade', 'uf'] as const).map(k => <label key={k} className={k === 'nome' ? 'span2' : ''}>{k.replace('_', ' ')}<input value={alt[k] ?? ''} onChange={e => { const v = e.target.value; setAlt({ ...alt, [k]: v }); if (k === 'cep') preencherPeloCep(v, setAlt) }} /></label>)}
           <label className="span4">Justificativa<input value={alt.justificativa} onChange={e => setAlt({ ...alt, justificativa: e.target.value })} /></label>
         </div>
         <div className="botoes"><button className="primario" onClick={() => tentar(() => api('/cadastro/alteracoes', { body: Object.fromEntries(Object.entries(alt).filter(([k]) => k !== 'codigo_ibge').map(([k, v]) => [k, v || null])) }), setErro, () => { setAlt(null); recarregar() })}>Enviar para análise</button></div>
@@ -474,7 +488,7 @@ function Autocadastro() {
       {ok ? <><div className="aviso">{ok}</div><Link to={`${B}/login`}>Voltar ao login</Link></> : <>
         <div className="form">
           <label>Tipo<select value={f.tipo_pessoa} onChange={e => setF({ ...f, tipo_pessoa: e.target.value })}><option value="F">Pessoa física</option><option value="J">Pessoa jurídica</option></select></label>
-          {campos.map(([k, rot]) => <label key={k} className={k === 'nome' || k === 'logradouro' ? 'span2' : ''}>{rot}<input value={f[k]} onChange={e => setF({ ...f, [k]: e.target.value })} /></label>)}
+          {campos.map(([k, rot]) => <label key={k} className={k === 'nome' || k === 'logradouro' ? 'span2' : ''}>{rot}<input value={f[k]} onChange={e => { const v = e.target.value; setF({ ...f, [k]: v }); if (k === 'cep') preencherPeloCep(v, setF) }} /></label>)}
           <label className="check span4"><input type="checkbox" checked={f.termos_aceitos} onChange={e => setF({ ...f, termos_aceitos: e.target.checked })} /> Aceito os termos de uso e a política de privacidade</label>
           <label className="check span4"><input type="checkbox" checked={f.consentimento_marketing} onChange={e => setF({ ...f, consentimento_marketing: e.target.checked })} /> Aceito receber comunicações de ofertas</label>
         </div>
