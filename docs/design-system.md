@@ -84,7 +84,9 @@ escopo por registro.
 | `Dialogo` (`confirmar`, `pedirTexto`, `avisar`) | `components/Dialogo.tsx` | confirmação e motivo acessíveis no lugar de `confirm`/`prompt`/`alert`; botão vermelho quando a ação é destrutiva |
 | `LinhaEtapas` (stepper) e `ProximaAcao` | `components/Fluxo.tsx` | etapas feitas/atual/futuras (nenhuma ativa se cancelado), o que fazer agora, o que impede de avançar e os botões do passo |
 | `LinhaDoTempo` (timeline) | `components/LinhaDoTempo.tsx` | eventos do documento com marcador na cor semântica do evento |
-| `Cadastro` | `components/Cadastro.tsx` | CRUD genérico: busca com espera (também por `?q=` no endereço), contagem, esqueleto, vazio orientativo, ajuda do campo, **grupos de campos** (`grupo`), exclusão confirmada |
+| `Cadastro` | `components/Cadastro.tsx` | CRUD genérico: busca com espera (também por `?q=` no endereço), contagem, esqueleto, vazio orientativo, ajuda do campo, **grupos de campos** (`grupo`), exclusão confirmada; `aoMudar` completa campos quando outro muda (síncrono ou por consulta), `validar` confere antes de enviar com mensagem explicada, `aviso` orienta sobre a lista |
+| `buscarCep` / `enderecoDoCep` | `cep.ts` | CEP traz logradouro, bairro, cidade, UF e código IBGE (ViaCEP, serviço público; só o CEP sai do navegador; sem resposta, a pessoa digita) — filiais, clientes e fornecedores, endereços do cliente |
+| `useUfDaEmpresa` | `empresa.ts` | UF sugerida = a da filial em uso (antes SP fixo) em clientes e fornecedores, filiais, simulador tributário e frete |
 | `MenuAcoes` | `components/MenuAcoes.tsx` | ações secundárias num menu, para o topo da tela mostrar só a principal |
 | `Carregando` (loader) | `components/Casca.tsx` | esqueleto de carregamento |
 | `rotuloCodigo` | `rotulos.ts` | código de situação em texto legível (`EM_COTACAO` → "Em cotação"); classe do selo e filtros continuam no código |
@@ -102,6 +104,7 @@ Botões: `primario` (ação principal), padrão (secundária), `perigo` (destrut
 | Situação | Padrão |
 |---|---|
 | Consulta (lista) | título + uma ação primária; filtros principais à vista com rótulo; contagem; esqueleto/barra de carregamento; vazio que diz o que fazer; linha clicável abre o detalhe (Tab + Enter) |
+| Dado que já se sabe | a tela preenche o que vem de outro cadastro (filial ← coligada: CNPJ/raiz, razão social, regime; subconta ← conta superior: grupo, natureza, DRE; endereço ← CEP) e continua editável; regra que exige igualdade é conferida antes de enviar com mensagem que mostra os dois valores |
 | Criação e edição | formulário em seções com título (`.grupo-form`/`.secao-form`), avançado recolhido (`details.secao`), `*` = obrigatório, validação no próprio campo depois que a pessoa mexe ("Preencha este campo corretamente."), Salvar fixo em formulário longo |
 | Detalhe com fluxo / aprovação | resumo do documento → etapas → próxima ação (o que fazer, o que impede, botões do passo) → dados → histórico |
 | Operação irreversível | `confirmar(...)` com botão vermelho; motivo por `pedirTexto` ou formulário com campo próprio (data com seletor, não texto "AAAA-MM-DD") |

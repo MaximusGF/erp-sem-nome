@@ -289,7 +289,9 @@ label.botao:hover { background: var(--olive-50); }
 
 /* ---- tabelas ------------------------------------------------------------------------------------------------- */
 table { width: 100%; border-collapse: collapse; background: var(--surface); }
-.tabela { border: 1px solid var(--border); border-radius: var(--radius); overflow-x: auto; background: var(--surface); }
+/* position: relative segura dentro da rolagem da tabela o que é absoluto (ex.: rótulo .sr-only do cabeçalho de ações);
+   sem isso, tabela mais larga que a tela empurrava a página inteira para o lado */
+.tabela { position: relative; border: 1px solid var(--border); border-radius: var(--radius); overflow-x: auto; background: var(--surface); }
 th, td { padding: 9px 12px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
 td { font-size: 13.5px; }
 th { font-size: var(--tam-micro); color: var(--olive-texto); font-weight: 600; text-transform: uppercase; letter-spacing: .07em;
