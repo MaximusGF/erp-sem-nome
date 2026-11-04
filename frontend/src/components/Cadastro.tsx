@@ -36,6 +36,10 @@ type Props = {
   semBusca?: boolean
   acoes?: (row: any, recarregar: () => void) => React.ReactNode
   somenteLeitura?: (row: any) => boolean
+  /** quando um campo muda, a tela pode completar outros (ex.: filial puxa a raiz do CNPJ da coligada) */
+  aoMudar?: (campo: string, valor: any, registro: Record<string, any>) => Record<string, any> | undefined
+  /** orientação sobre a lista, logo abaixo do título (ex.: qual empresa a lista mostra) */
+  aviso?: React.ReactNode
 }
 
 export function useOpcoes(campos: Campo[]) {
@@ -53,7 +57,7 @@ export function useOpcoes(campos: Campo[]) {
 }
 
 /** Tela genérica de cadastro: lista com busca + formulário em modal. */
-export default function Cadastro({ titulo, endpoint, colunas, campos, padrao, semBusca, acoes, somenteLeitura }: Props) {
+export default function Cadastro({ titulo, endpoint, colunas, campos, padrao, semBusca, acoes, somenteLeitura, aoMudar, aviso }: Props) {
   const [linhas, setLinhas] = useState<any[] | null>(null)
   // a busca pode vir no endereço (?q=…), por exemplo de um resultado da busca universal
   const [params] = useSearchParams()
@@ -107,7 +111,10 @@ export default function Cadastro({ titulo, endpoint, colunas, campos, padrao, se
     } catch (e: any) { setErro(e.message) }
   }
 
-  const set = (k: string, v: any) => setEditando(prev => ({ ...prev!, [k]: v }))
+  const set = (k: string, v: any) => setEditando(prev => {
+    const novo = { ...prev!, [k]: v }
+    return { ...novo, ...(aoMudar?.(k, v, novo) ?? {}) }
+  })
   const abrir = (registro: Record<string, any>) => { setErro(''); setConfirmarExclusao(false); setEditando(registro) }
   const rotuloOpcao = (c: Campo, v: any) => (c.opcoes ?? opcoes[c.key] ?? []).find(o => o.value === String(v))?.label
   const bloqueado = editando && somenteLeitura ? somenteLeitura(editando) : false
@@ -119,6 +126,7 @@ export default function Cadastro({ titulo, endpoint, colunas, campos, padrao, se
         {linhas && <span className="contagem">{linhas.length} registro{linhas.length === 1 ? '' : 's'}</span>}
         <button className="primario" onClick={() => abrir({ ...padrao })}>Novo</button>
       </div>
+      {aviso && <div className="info">{aviso}</div>}
       {!semBusca && (
         <div className="filtros">
           <input type="search" placeholder="Buscar…" aria-label={`Buscar em ${titulo}`} value={busca} onChange={e => setBusca(e.target.value)} />

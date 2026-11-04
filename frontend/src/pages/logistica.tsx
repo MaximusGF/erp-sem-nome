@@ -4,6 +4,7 @@ import { api, brl, dataBR, hoje, num } from '../api'
 import Modal from '../components/Modal'
 import { confirmar as confirmarDialogo, pedirTexto } from '../components/Dialogo'
 import { rotuloCodigo } from '../rotulos'
+import { useUfDaEmpresa } from '../empresa'
 
 const B = '/logistica'
 async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: () => void) {
@@ -116,6 +117,7 @@ export function PainelLogistico() {
 
 export function ContratacaoFrete() {
   const aux = useAux(['transportadoras', 'pedidos'])
+  const ufEmpresa = useUfDaEmpresa()  // origem sugerida = UF da filial (antes SP fixo)
   const [aba, setAba] = useState<'contratacoes' | 'tabelas'>('contratacoes')
   const [estado, setEstado] = useState('')
   const [lista, setLista] = useState<any[]>([])
@@ -131,7 +133,7 @@ export function ContratacaoFrete() {
     api<any[]>(`${B}/tabelas-frete`).then(setTabelas).catch(e => setErro(e.message))
   }, [estado])
   useEffect(carregar, [carregar])
-  const novo = { pedido_id: null, referencia_pedido: '', origem: '', destino: '', uf_origem: 'SP', uf_destino: '', distancia_km: 0, modal: 'RODOVIARIO', tipo_carga: 'FRACIONADA', peso_estimado: '', volume_estimado: 0, valor_mercadoria: 0, seguro: false, apolice_seguro: '', data_coleta: hoje() }
+  const novo = { pedido_id: null, referencia_pedido: '', origem: '', destino: '', uf_origem: ufEmpresa, uf_destino: '', distancia_km: 0, modal: 'RODOVIARIO', tipo_carga: 'FRACIONADA', peso_estimado: '', volume_estimado: 0, valor_mercadoria: 0, seguro: false, apolice_seguro: '', data_coleta: hoje() }
   const salvar = () => tentar(() => api(form.id ? `${B}/contratacoes/${form.id}` : `${B}/contratacoes`, {
     method: form.id ? 'PUT' : 'POST', body: { ...form, referencia_pedido: nulo(form.referencia_pedido), apolice_seguro: nulo(form.apolice_seguro), peso_estimado: Number(form.peso_estimado) },
   }), setErro, () => { setForm(null); carregar() })

@@ -3,6 +3,7 @@ import { api, baixar, brl, hoje } from '../api'
 import Modal from '../components/Modal'
 import { pedirTexto } from '../components/Dialogo'
 import { rotuloCodigo } from '../rotulos'
+import { useUfDaEmpresa } from '../empresa'
 
 async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: () => void) {
   try { setErro(''); await f(); depois?.() } catch (e: any) { setErro(e.message) }
@@ -57,6 +58,9 @@ export function SimuladorTributario() {
   const [produtos, setProdutos] = useState<any[]>([])
   const [parceiros, setParceiros] = useState<any[]>([])
   const [f, setF] = useState<any>({ operacao: 'SAIDA', tipo_movimento_id: null, parceiro_id: null, uf: 'SP', contribuinte: 1, consumidor_final: false })
+  // começa pela UF da própria empresa (operação interna) em vez de SP fixo; a pessoa troca para simular outra UF
+  const ufEmpresa = useUfDaEmpresa()
+  useEffect(() => { setF((x: any) => (x.uf === 'SP' ? { ...x, uf: ufEmpresa } : x)) }, [ufEmpresa])
   const [itens, setItens] = useState<any[]>([{ produto_id: null, quantidade: 1, valor_unitario: 100 }])
   const [r, setR] = useState<any | null>(null)
   const [erro, setErro] = useState('')
