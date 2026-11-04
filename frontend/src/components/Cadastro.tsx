@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import Modal from './Modal'
@@ -36,11 +36,15 @@ type Props = {
   semBusca?: boolean
   acoes?: (row: any, recarregar: () => void) => React.ReactNode
   somenteLeitura?: (row: any) => boolean
-  /** quando um campo muda, a tela pode completar outros (ex.: filial puxa a raiz do CNPJ da coligada) */
-  aoMudar?: (campo: string, valor: any, registro: Record<string, any>) => Record<string, any> | undefined
+  /** quando um campo muda, a tela pode completar outros (ex.: filial puxa a raiz do CNPJ da coligada; CEP traz o
+   *  endereço). Pode devolver uma Promise: o resultado entra se o campo ainda tiver o mesmo valor quando ela voltar. */
+  aoMudar?: (campo: string, valor: any, registro: Record<string, any>) => Patch | Promise<Patch> | undefined
   /** orientação sobre a lista, logo abaixo do título (ex.: qual empresa a lista mostra) */
   aviso?: React.ReactNode
+  /** conferência antes de enviar, com mensagem que explica o que fazer (o backend continua validando) */
+  validar?: (registro: Record<string, any>) => string | null
 }
+type Patch = Record<string, any> | undefined
 
 export function useOpcoes(campos: Campo[]) {
   const [opcoes, setOpcoes] = useState<Record<string, Opcao[]>>({})
@@ -57,7 +61,7 @@ export function useOpcoes(campos: Campo[]) {
 }
 
 /** Tela genérica de cadastro: lista com busca + formulário em modal. */
-export default function Cadastro({ titulo, endpoint, colunas, campos, padrao, semBusca, acoes, somenteLeitura, aoMudar, aviso }: Props) {
+export default function Cadastro({ titulo, endpoint, colunas, campos, padrao, semBusca, acoes, somenteLeitura, aoMudar, aviso, validar }: Props) {
   const [linhas, setLinhas] = useState<any[] | null>(null)
   // a busca pode vir no endereço (?q=…), por exemplo de um resultado da busca universal
   const [params] = useSearchParams()
@@ -84,6 +88,8 @@ export default function Cadastro({ titulo, endpoint, colunas, campos, padrao, se
   const salvar = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!editando) return
+    const problema = validar?.(editando)
+    if (problema) { setErro(problema); return }
     const corpo: Record<string, any> = {}
     for (const c of campos) {
       const v = editando[c.key]
@@ -111,10 +117,16 @@ export default function Cadastro({ titulo, endpoint, colunas, campos, padrao, se
     } catch (e: any) { setErro(e.message) }
   }
 
-  const set = (k: string, v: any) => setEditando(prev => {
-    const novo = { ...prev!, [k]: v }
-    return { ...novo, ...(aoMudar?.(k, v, novo) ?? {}) }
-  })
+  const editandoRef = useRef(editando)
+  editandoRef.current = editando
+  const set = (k: string, v: any) => {
+    const novo = { ...editandoRef.current!, [k]: v }
+    const extra = aoMudar?.(k, v, novo)
+    if (extra instanceof Promise) {
+      setEditando(novo)
+      extra.then(p => { if (p) setEditando(atual => (atual && atual[k] === v ? { ...atual, ...p } : atual)) }).catch(() => undefined)
+    } else setEditando({ ...novo, ...(extra ?? {}) })
+  }
   const abrir = (registro: Record<string, any>) => { setErro(''); setConfirmarExclusao(false); setEditando(registro) }
   const rotuloOpcao = (c: Campo, v: any) => (c.opcoes ?? opcoes[c.key] ?? []).find(o => o.value === String(v))?.label
   const bloqueado = editando && somenteLeitura ? somenteLeitura(editando) : false

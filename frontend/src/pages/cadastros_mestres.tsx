@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, brl, dataBR, getToken } from '../api'
 import Modal from '../components/Modal'
 import { rotuloCodigo } from '../rotulos'
+import { buscarCep, enderecoDoCep } from '../cep'
 
 async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: () => void) {
   try { setErro(''); await f(); depois?.() } catch (e: any) { setErro(e.message) }
@@ -308,7 +309,12 @@ export function ContatosEnderecos() {
         <div className="form">
           <label>Tipo<select value={endereco.tipo} onChange={e => setEndereco({ ...endereco, tipo: e.target.value })}>{['ENTREGA', 'COBRANCA', 'FATURAMENTO', 'RETIRADA', 'OBRA'].map(t => <option key={t}>{t}</option>)}</select></label>
           <label className="span2">Descrição<input value={endereco.descricao} onChange={e => setEndereco({ ...endereco, descricao: e.target.value })} /></label>
-          <label>CEP<input value={endereco.cep} maxLength={8} onChange={e => setEndereco({ ...endereco, cep: e.target.value.replace(/\D/g, '') })} /></label>
+          <label>CEP<input value={endereco.cep} maxLength={8} onChange={e => {
+            const cep = e.target.value.replace(/\D/g, '')
+            setEndereco({ ...endereco, cep })
+            // CEP completo traz logradouro, bairro, cidade, UF e IBGE (se o CEP não mudou enquanto a consulta voltava)
+            buscarCep(cep).then(r => { if (r) setEndereco((atual: any) => (atual && atual.cep === cep ? { ...atual, ...enderecoDoCep(r, atual) } : atual)) })
+          }} /></label>
           <label className="span3">Logradouro<input value={endereco.logradouro} onChange={e => setEndereco({ ...endereco, logradouro: e.target.value })} /></label>
           <label>Número<input value={endereco.numero} onChange={e => setEndereco({ ...endereco, numero: e.target.value })} /></label>
           <label className="span2">Complemento<input value={endereco.complemento} onChange={e => setEndereco({ ...endereco, complemento: e.target.value })} /></label>

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { api, brl, dataBR, documento, num } from '../api'
 import { useAuth } from '../auth'
 import { useUfDaEmpresa } from '../empresa'
+import { buscarCep, enderecoDoCep } from '../cep'
 
 const simNao = (v: boolean) => (v ? 'Sim' : 'Não')
 const op = (...pares: [string | number, string][]): Opcao[] => pares.map(([value, label]) => ({ value: String(value), label }))
@@ -32,6 +33,7 @@ export function Parceiros() {
   const uf = useUfDaEmpresa()  // UF sugerida = a da empresa (antes era SP fixo, mesmo para empresa de outro estado)
   return (
   <Cadastro titulo="Clientes e fornecedores" endpoint="/cadastros/parceiros"
+    aoMudar={(campo, valor, f) => (campo === 'cep' ? buscarCep(valor).then(e => (e ? enderecoDoCep(e, f) : undefined)) : undefined)}
     padrao={{ tipo_pessoa: 'J', contribuinte_icms: '9', consumidor_final: true, eh_cliente: true, uf, limite_credito: 0,
       dias_tolerancia_atraso: 0, ativo: true }}
     colunas={[
@@ -180,6 +182,7 @@ export function Filiais() {
   }, [])
   const digitos = (v: any) => String(v ?? '').replace(/\D/g, '')
   const aoMudar = (campo: string, valor: any, f: Record<string, any>) => {
+    if (campo === 'cep') return buscarCep(valor).then(e => (e ? enderecoDoCep(e, f) : undefined))
     if (campo !== 'coligada_id' || !valor) return undefined
     const c = coligadas.find(x => String(x.id) === String(valor))
     if (!c?.cnpj) return undefined
@@ -203,13 +206,27 @@ export function Filiais() {
     ? <>A lista mostra as filiais de <strong>{me.coligada.nome}</strong>, a empresa selecionada no topo. Uma filial cadastrada em outra
       coligada fica salva e aparece aqui quando você troca a empresa no seletor do topo.</>
     : undefined
-  return <CadastroFiliais aoMudar={aoMudar} aviso={aviso} uf={uf} />
+  // antes de enviar: a raiz do CNPJ digitado é a da coligada? (a mesma regra do backend, mas dizendo qual raiz é qual)
+  const fmt = (d: string) => d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5')
+  const fmtRaiz = (d: string) => d.slice(0, 8).replace(/^(\d{2})(\d{3})(\d{3})$/, '$1.$2.$3')
+  const validar = (f: Record<string, any>) => {
+    const c = coligadas.find(x => String(x.id) === String(f.coligada_id))
+    const cnpj = digitos(f.cnpj)
+    if (!c?.cnpj || cnpj.length < 8 || cnpj.slice(0, 8) === digitos(c.cnpj).slice(0, 8)) return null
+    return `O CNPJ ${cnpj.length === 14 ? fmt(cnpj) : cnpj} começa com ${fmtRaiz(cnpj)}, mas a coligada “${c.razao_social}” foi cadastrada com o CNPJ ` +
+      `${fmt(digitos(c.cnpj))} (raiz ${fmtRaiz(digitos(c.cnpj))}).\n\nFilial é um estabelecimento da mesma empresa, então os 8 primeiros dígitos ` +
+      `precisam ser iguais. Se o CNPJ da filial está certo, ela é de outra empresa: cadastre-a na coligada dessa empresa, ou corrija o CNPJ ` +
+      `da coligada em Administração do sistema → Coligadas.`
+  }
+  return <CadastroFiliais aoMudar={aoMudar} aviso={aviso} uf={uf} validar={validar} />
 }
 
-const CadastroFiliais = ({ aoMudar, aviso, uf }: {
-  aoMudar: (campo: string, valor: any, f: Record<string, any>) => Record<string, any> | undefined; aviso?: React.ReactNode; uf: string
+const CadastroFiliais = ({ aoMudar, aviso, uf, validar }: {
+  aoMudar: (campo: string, valor: any, f: Record<string, any>) => Record<string, any> | Promise<Record<string, any> | undefined> | undefined
+  aviso?: React.ReactNode; uf: string; validar: (f: Record<string, any>) => string | null
 }) => (
-  <Cadastro titulo="Filiais" endpoint="/filiais" aoMudar={aoMudar} aviso={aviso} padrao={{ crt: '3', regime_pis_cofins: 'CUMULATIVO', uf, ambiente_nfe: '2', ativa: true }}
+  <Cadastro titulo="Filiais" endpoint="/filiais" aoMudar={aoMudar} aviso={aviso} validar={validar}
+    padrao={{ crt: '3', regime_pis_cofins: 'CUMULATIVO', uf, ambiente_nfe: '2', ativa: true }}
     colunas={[{ key: 'codigo', label: 'Código' }, { key: 'razao_social', label: 'Razão social' }, { key: 'cnpj', label: 'CNPJ', formato: documento },
       { key: 'uf', label: 'UF' }, { key: 'crt', label: 'CRT' }, { key: 'ativa', label: 'Ativa', formato: simNao }]}
     campos={[{ key: 'coligada_id', label: 'Coligada', obrigatorio: true, span: 2, fonte: fonte('/coligadas', x => `${x.codigo} - ${x.razao_social}`) },
