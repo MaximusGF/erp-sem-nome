@@ -1,0 +1,813 @@
+"""Popula o sistema com dados para o teste manual de todos os fluxos, do início ao fim.
+
+Tudo passa pela API (as mesmas regras das telas), com usuários de teste próprios. Cada fluxo deixa
+registros **em várias etapas** — um esperando aprovação, outro aprovado, outro concluído — para que o
+teste manual possa seguir de qualquer ponto. Nada é apagado; rodar de novo pula o que já foi criado.
+
+Não transmite nada para fora: não emite NF-e na SEFAZ, não envia e-mail de cobrança nem chama bancos.
+
+Uso (no container):
+    docker compose exec -T backend python - < tools/popular_testes.py
+Usuários criados (senha de todos: Teste@2026):
+    carga.testes@erp.local (administrador da carga), consultor@teste.local, vendedor@teste.local,
+    comprador@teste.local, aprovador@teste.local, financeiro@teste.local, rh@teste.local
+"""
+import json
+import secrets
+import sys
+import traceback
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent) if "__file__" in globals() else "/app")
+
+from fastapi.testclient import TestClient  # noqa: E402
+from sqlalchemy import select  # noqa: E402
+
+from app.database import SessionLocal  # noqa: E402
+from app.main import app  # noqa: E402
+from app.modules.core.models import Usuario  # noqa: E402
+from app.security import hash_password  # noqa: E402
+
+SENHA = "Teste@2026"  # usuários de teste (não administradores)
+SENHA_CARGA = secrets.token_urlsafe(24) + "aA1!"  # administrador da carga: aleatória e desativado ao terminar
+CARGA = "carga.testes@erp.local"
+HOJE = date.today()
+API = "/api"
+RESUMO: list[tuple[str, str, str]] = []
+
+
+def d(dias: int = 0) -> str:
+    return str(HOJE + timedelta(days=dias))
+
+
+def proximo_util(dias: int) -> str:
+    alvo = HOJE + timedelta(days=dias)
+    while alvo.weekday() >= 5:
+        alvo += timedelta(days=1)
+    return str(alvo)
+
+
+def cnpj(base12: str) -> str:
+    def dv(n):
+        pesos = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2][-len(n):]
+        r = sum(int(a) * b for a, b in zip(n, pesos)) % 11
+        return "0" if r < 2 else str(11 - r)
+    d1 = dv(base12)
+    return base12 + d1 + dv(base12 + d1)
+
+
+def cpf(base9: str) -> str:
+    def dv(n):
+        s = sum(int(a) * b for a, b in zip(n, range(len(n) + 1, 1, -1))) % 11
+        return "0" if s < 2 else str(11 - s)
+    d1 = dv(base9)
+    return base9 + d1 + dv(base9 + d1)
+
+
+class Falha(Exception):
+    pass
+
+
+class Api:
+    """Cliente HTTP da carga: cada usuário tem a sua sessão (login de verdade)."""
+
+    def __init__(self):
+        self.http = TestClient(app, raise_server_exceptions=False)
+        self.tokens: dict[str, str] = {}
+        self.como = "carga.testes@erp.local"
+
+    def login(self, email: str) -> None:
+        senha = SENHA_CARGA if email == CARGA else SENHA
+        r = self.http.post(f"{API}/auth/login", data={"username": email, "password": senha})
+        if r.status_code != 200:
+            raise Falha(f"login {email}: {r.status_code} {r.text[:300]}")
+        self.tokens[email] = r.json()["access_token"]
+
+    def _req(self, metodo: str, caminho: str, esperado=(200, 201, 204), usuario: str | None = None, **kw):
+        email = usuario or self.como
+        if email not in self.tokens:
+            self.login(email)
+        r = self.http.request(metodo, f"{API}{caminho}", headers={"Authorization": f"Bearer {self.tokens[email]}"}, **kw)
+        if r.status_code == 401 and email in self.tokens:  # sessão expirada: entra de novo
+            self.login(email)
+            r = self.http.request(metodo, f"{API}{caminho}", headers={"Authorization": f"Bearer {self.tokens[email]}"}, **kw)
+        if esperado and r.status_code not in esperado:
+            raise Falha(f"{metodo} {caminho} [{email}] -> {r.status_code}: {r.text[:400]}")
+        if r.status_code == 204 or not r.content:
+            return None
+        try:
+            return r.json()
+        except json.JSONDecodeError:
+            return r.text
+
+    def get(self, caminho, **kw):
+        return self._req("GET", caminho, **kw)
+
+    def post(self, caminho, corpo=None, **kw):
+        return self._req("POST", caminho, json=corpo, **kw)
+
+    def put(self, caminho, corpo=None, **kw):
+        return self._req("PUT", caminho, json=corpo, **kw)
+
+    def patch(self, caminho, corpo=None, **kw):
+        return self._req("PATCH", caminho, json=corpo, **kw)
+
+
+api = Api()
+CTX: dict = {}  # ids que as etapas compartilham
+
+
+def etapa(nome: str):
+    def deco(fn):
+        def rodar():
+            try:
+                detalhe = fn() or ""
+                RESUMO.append(("OK", nome, str(detalhe)))
+                print(f"[OK]   {nome} {detalhe}", flush=True)
+            except Exception as exc:  # noqa: BLE001 — uma etapa com erro não impede as outras
+                RESUMO.append(("ERRO", nome, str(exc)[:600]))
+                print(f"[ERRO] {nome}: {str(exc)[:600]}", flush=True)
+                if not isinstance(exc, Falha):
+                    traceback.print_exc()
+        rodar.__name__ = fn.__name__
+        ETAPAS.append(rodar)
+        return rodar
+    return deco
+
+
+ETAPAS: list = []
+
+
+def por(lista, campo, valor):
+    for x in lista:
+        if x.get(campo) == valor:
+            return x
+    return None
+
+
+def lista(caminho):
+    r = api.get(caminho)
+    if isinstance(r, dict):
+        for chave in ("itens", "linhas", "dados", "resultados"):
+            if chave in r and isinstance(r[chave], list):
+                return r[chave]
+    return r
+
+
+# ---- 0. administrador da carga e usuários de teste ------------------------------------------
+
+def garantir_admin_da_carga(ativo: bool = True) -> None:
+    with SessionLocal() as db:
+        u = db.scalar(select(Usuario).where(Usuario.email == CARGA))
+        if u is None:
+            u = Usuario(nome="Carga de testes", email=CARGA, admin=True, trocar_senha=False, senha_hash="")
+            db.add(u)
+        u.senha_hash, u.ativo, u.trocar_senha = hash_password(SENHA_CARGA), ativo, False
+        db.commit()
+
+
+USUARIOS = {
+    # e-mail: (nome, {sistema: [(recurso, ações)]})
+    "consultor@teste.local": ("Carla Consultora", {
+        "COMERCIAL": [("CML_DOSSIES", ["consultar", "incluir", "alterar"]),
+                      ("CML_FORMALIZACOES", ["consultar", "incluir", "alterar", "enviar"]),
+                      ("CML_PENDENCIAS", ["consultar", "incluir", "alterar"])]}),
+    "vendedor@teste.local": ("Vitor Vendedor", {
+        "COMERCIAL": [("MOV_VENDA", ["consultar", "incluir", "alterar"]), ("CRM_LEADS", ["consultar", "incluir", "alterar"]),
+                      ("CRM_OPORTUNIDADES", ["consultar", "incluir", "alterar"])]}),
+    "comprador@teste.local": ("Clara Compradora", {
+        "COMPRAS": [("MOV_COMPRA", ["consultar", "incluir", "alterar"]),
+                    ("CMP_COTACOES", ["consultar", "incluir", "alterar", "emitir"])]}),
+    "aprovador@teste.local": ("Augusto Aprovador", {
+        "COMPRAS": [("MOV_COMPRA", ["consultar", "aprovar"]), ("CMP_COTACOES", ["consultar", "aprovar"])],
+        "COMERCIAL": [("MOV_VENDA", ["consultar", "aprovar"])]}),
+    "financeiro@teste.local": ("Fernanda Financeiro", {
+        "FINANCEIRO": [("FIN_TITULOS", ["consultar", "incluir", "alterar", "baixar"])]}),
+    "rh@teste.local": ("Roberto RH", {
+        "RH": [("RH_FOLHA", ["consultar", "calcular", "fechar"])]}),
+}
+
+
+@etapa("Usuários e perfis de teste")
+def usuarios():
+    from app.modules.seguranca.recursos import RECURSOS
+    coligada = api.get("/coligadas")[0]["id"]
+    CTX["coligada"] = coligada
+    existentes = {u["email"]: u for u in lista("/usuarios")}
+    perfis = {(p["sistema"], p["codigo"]): p for p in lista("/perfis")}
+    criados = 0
+    for i, (email, (nome, sistemas)) in enumerate(USUARIOS.items()):
+        acessos = []
+        for sistema, permissoes in sistemas.items():
+            permissoes = [(r, [a for a in acoes if a in RECURSOS.get(r, ("", "", ()))[2]])
+                          for r, acoes in permissoes if r in RECURSOS]
+            codigo = f"TST{i:02d}{sistema[:3]}"
+            perfil = perfis.get((sistema, codigo)) or api.post("/perfis", {
+                "sistema": sistema, "codigo": codigo, "nome": f"Teste — {nome} ({sistema.lower()})",
+                "permissoes": [{"recurso": r, "acoes": a} for r, a in permissoes if a]})
+            acessos.append({"coligada_id": coligada, "sistema": sistema, "perfil_id": perfil["id"], "supervisor": False})
+        u = existentes.get(email)
+        if u is None:
+            u = api.post("/usuarios", {"nome": nome, "email": email, "senha": SENHA, "admin": False, "trocar_senha": False})
+            criados += 1
+        api.put(f"/usuarios/{u['id']}/acessos", {"acessos": acessos, "filiais": []})
+        CTX.setdefault("usuarios", {})[email] = u["id"]
+    return f"({criados} novos, {len(USUARIOS)} no total)"
+
+
+# ---- 1. cadastros -----------------------------------------------------------------------------
+
+CLIENTES = [
+    # (nome, documento, pessoa, uf, cidade, ibge, extra)
+    ("Construtora Horizonte Ltda", cnpj("451230980001"), "J", "AM", "Manaus", "1302603",
+     {"inscricao_estadual": None, "contribuinte_icms": 9, "limite_credito": 150000}),
+    ("Residencial Ponta Negra SPE Ltda", cnpj("562340910001"), "J", "AM", "Manaus", "1302603",
+     {"contribuinte_icms": 9, "limite_credito": 300000}),
+    ("Helena Costa Araújo", cpf("390533447"), "F", "AM", "Manaus", "1302603", {"limite_credito": 60000}),
+    ("Ricardo Mendes Farias", cpf("714602269"), "F", "SP", "São Paulo", "3550308", {"limite_credito": 80000}),
+    ("Juliana Prado Lima", cpf("852147963"), "F", "MG", "Belo Horizonte", "3106200", {"limite_credito": 40000}),
+    ("Clínica Bem Viver Ltda", cnpj("673450120001"), "J", "RJ", "Rio de Janeiro", "3304557",
+     {"contribuinte_icms": 9, "limite_credito": 90000}),
+    ("Cliente Bloqueado Teste Ltda", cnpj("784560230001"), "J", "AM", "Manaus", "1302603",
+     {"contribuinte_icms": 9, "limite_credito": 1000}),
+]
+FORNECEDORES = [
+    ("Bontempo Indústria de Móveis Ltda", cnpj("895670340001"), "RS", "Bento Gonçalves", "4302105"),
+    ("Madeireira Amazonas Ltda", cnpj("906780450001"), "AM", "Manaus", "1302603"),
+    ("Ferragens Norte Distribuidora Ltda", cnpj("117890560001"), "AM", "Manaus", "1302603"),
+    ("Iluminação LED Brasil Ltda", cnpj("228901670001"), "SP", "São Paulo", "3550308"),
+]
+PRODUTOS = [
+    # (código, descrição, unidade, ncm, preço de venda)
+    ("T100", "Chapa MDF 18mm branco TX 2,75x1,85", "UN", "44111492", 420.00),
+    ("T101", "Chapa MDF 15mm carvalho 2,75x1,85", "UN", "44111492", 465.00),
+    ("T102", "Dobradiça 35mm com amortecedor", "UN", "83021000", 18.90),
+    ("T103", "Corrediça telescópica 450mm (par)", "PAR", "83024200", 64.50),
+    ("T104", "Perfil de LED 2m com fita 3000K", "UN", "94054090", 189.00),
+    ("T105", "Puxador cava alumínio 3m", "UN", "83024200", 98.00),
+    ("T106", "Cola de contato 2,8kg", "UN", "35069190", 79.00),
+]
+
+
+@etapa("Cadastros: clientes, fornecedores, transportadora e produtos")
+def cadastros():
+    existentes = {p["cpf_cnpj"]: p for p in lista("/cadastros/parceiros")}
+    CTX["clientes"], CTX["fornecedores"] = [], []
+    for nome, doc, pessoa, uf, cidade, ibge, extra in CLIENTES:
+        p = existentes.get(doc) or api.post("/cadastros/parceiros", {
+            "nome": nome, "cpf_cnpj": doc, "tipo_pessoa": pessoa, "uf": uf, "cidade": cidade, "codigo_ibge": ibge,
+            "eh_cliente": True, "eh_fornecedor": False, "telefone": "(92) 3333-4444", "contribuinte_icms": 9,
+            "logradouro": "Rua de Teste", "numero": "100", "bairro": "Centro", "cep": "69000000",
+            **{k: v for k, v in extra.items() if v is not None}})
+        if not p.get("logradouro"):  # registros de uma carga anterior sem endereço completo para a NF-e
+            p = api.put(f"/cadastros/parceiros/{p['id']}", {**{k: v for k, v in p.items() if k != "id"},
+                                                            "logradouro": "Rua de Teste", "numero": "100",
+                                                            "bairro": "Centro", "cep": "69000000"})
+        CTX["clientes"].append(p["id"])
+    for nome, doc, uf, cidade, ibge in FORNECEDORES:
+        p = existentes.get(doc) or api.post("/cadastros/parceiros", {
+            "nome": nome, "cpf_cnpj": doc, "tipo_pessoa": "J", "uf": uf, "cidade": cidade, "codigo_ibge": ibge,
+            "eh_cliente": False, "eh_fornecedor": True, "contribuinte_icms": 9, "logradouro": "Av. Industrial", "numero": "500",
+            "bairro": "Distrito Industrial", "cep": "69075000"})
+        CTX["fornecedores"].append(p["id"])
+    transp = cnpj("339012780001")
+    t = existentes.get(transp) or api.post("/cadastros/parceiros", {
+        "nome": "Transportes Rio Negro Ltda", "cpf_cnpj": transp, "tipo_pessoa": "J", "uf": "AM", "cidade": "Manaus",
+        "codigo_ibge": "1302603", "eh_cliente": False, "eh_fornecedor": True, "contribuinte_icms": 9})
+    CTX["transportadora"] = t["id"]
+
+    produtos = {p["codigo"]: p for p in lista("/cadastros/produtos")}
+    CTX["produtos"] = {}
+    for codigo, descricao, unidade, ncm, preco in PRODUTOS:
+        p = produtos.get(codigo) or api.post("/cadastros/produtos", {
+            "codigo": codigo, "descricao": descricao, "unidade": unidade, "ncm": ncm, "preco_venda": preco,
+            "origem": "0"})
+        CTX["produtos"][codigo] = p["id"]
+    for codigo in ("1001", "1002", "2001", "3001"):
+        if codigo in produtos:
+            CTX["produtos"][codigo] = produtos[codigo]["id"]
+    return f"({len(CTX['clientes'])} clientes, {len(CTX['fornecedores'])} fornecedores, {len(CTX['produtos'])} produtos)"
+
+
+def ids_basicos():
+    if "tipos" in CTX:
+        return
+    CTX["tipos"] = {t["codigo"]: t["id"] for t in lista("/movimentos/tipos")}
+    CTX["condicoes"] = {c["codigo"]: c["id"] for c in lista("/cadastros/condicoes-pagamento")}
+    CTX["contas"] = {c["descricao"]: c["id"] for c in lista("/financeiro/contas")}
+    CTX["locais"] = {l["codigo"]: l["id"] for l in lista("/estoque/locais")}
+    parceiros = lista("/cadastros/parceiros")
+    for nome, chave in (("Distribuidora Beta Ltda", "beta"), ("Construtora Alfa Ltda", "alfa"), ("Maria da Silva", "maria")):
+        p = por(parceiros, "nome", nome)
+        if p:
+            CTX[chave] = p["id"]
+
+
+# ---- 2. compras por movimento: pedido → aprovação → nota (estoque, título, contábil) --------------
+
+def _ja_existe_movimento(observacao: str) -> dict | None:
+    for m in lista("/movimentos?limit=500"):
+        if (m.get("observacao") or "") == observacao:
+            return m
+    return None
+
+
+def _chave(uf: str, cnpj_emit: str, numero: int) -> str:
+    from app.modules.fiscal.nfe import montar_chave
+    return montar_chave(uf, datetime.now(), cnpj_emit, "55", "1", numero)
+
+
+@etapa("Compras: pedidos em cada etapa e notas que dão estoque")
+def compras():
+    ids_basicos()
+    f_madeira, f_ferragem, f_led = CTX["fornecedores"][1], CTX["fornecedores"][2], CTX["fornecedores"][3]
+    p = CTX["produtos"]
+    feitos = []
+    entradas = [  # (marcador, fornecedor, cnpj do fornecedor, número da NF, itens)
+        ("TESTE compra MDF", f_madeira, FORNECEDORES[1][1], 5101, [(p["T100"], 120, 260), (p["T101"], 80, 290)]),
+        ("TESTE compra ferragens", f_ferragem, FORNECEDORES[2][1], 7702,
+         [(p["T102"], 2000, 9.5), (p["T103"], 600, 31), (p["T105"], 150, 52), (p["T106"], 100, 41)]),
+        ("TESTE compra LED", f_led, FORNECEDORES[3][1], 3303, [(p["T104"], 300, 96)]),
+    ]
+    if "1001" in p and CTX.get("beta"):
+        entradas.append(("TESTE compra cimento", CTX["beta"], "12345678000195", 8804, [(p["1001"], 500, 30)]))
+    for marcador, forn, doc, numero, itens in entradas:
+        if _ja_existe_movimento(marcador):
+            continue
+        ped = api.post("/movimentos", {"tipo_id": CTX["tipos"]["1.1.01"], "parceiro_id": forn,
+                                       "condicao_pagamento_id": CTX["condicoes"]["003"], "observacao": marcador,
+                                       "itens": [{"produto_id": i, "quantidade": q, "preco_unitario": c} for i, q, c in itens]})
+        api.post(f"/movimentos/{ped['id']}/aprovar")
+        uf = "SP" if doc.startswith(("12345678", "2289")) else "AM"
+        api.post(f"/movimentos/{ped['id']}/faturar", {"numero": numero, "serie": "1", "chave_acesso": _chave(uf, doc, numero)})
+        feitos.append(marcador)
+    # pedido aberto (para aprovar) e pedido aprovado (para faturar com a NF do fornecedor)
+    if not _ja_existe_movimento("TESTE pedido de compra ABERTO — aprovar"):
+        api.post("/movimentos", {"tipo_id": CTX["tipos"]["1.1.01"], "parceiro_id": f_ferragem,
+                                 "condicao_pagamento_id": CTX["condicoes"]["004"],
+                                 "observacao": "TESTE pedido de compra ABERTO — aprovar",
+                                 "itens": [{"produto_id": p["T102"], "quantidade": 500, "preco_unitario": 9.2}]})
+        feitos.append("pedido aberto")
+    if not _ja_existe_movimento("TESTE pedido de compra APROVADO — faturar"):
+        ped = api.post("/movimentos", {"tipo_id": CTX["tipos"]["1.1.01"], "parceiro_id": f_madeira,
+                                       "condicao_pagamento_id": CTX["condicoes"]["003"],
+                                       "observacao": "TESTE pedido de compra APROVADO — faturar",
+                                       "itens": [{"produto_id": p["T100"], "quantidade": 40, "preco_unitario": 255}]})
+        api.post(f"/movimentos/{ped['id']}/aprovar")
+        feitos.append("pedido aprovado")
+    return f"({', '.join(feitos) or 'já existiam'})"
+
+
+@etapa("Compras P2P: requisição, cotação, OC e recebimento em etapas")
+def compras_p2p():
+    p = CTX["produtos"]
+    reqs = lista("/compras/requisicoes")
+    titulos = {r.get("titulo") for r in reqs}
+    item = lambda prod, desc, un, q, v: {"produto_id": prod, "descricao": desc, "unidade": un, "quantidade": q,
+                                         "valor_estimado": v}
+    feitos = []
+    if "TESTE Requisição em rascunho" not in titulos:
+        api.post("/compras/requisicoes", {"titulo": "TESTE Requisição em rascunho", "setor": "Fábrica",
+                                          "data_necessidade": d(25), "itens": [item(p["T106"], "Cola de contato 2,8kg", "UN", 40, 41)]})
+        feitos.append("rascunho")
+    if "TESTE Requisição aguardando aprovação" not in titulos:
+        r = api.post("/compras/requisicoes", {"titulo": "TESTE Requisição aguardando aprovação", "setor": "Montagem",
+                                              "data_necessidade": d(20), "itens": [item(p["T103"], "Corrediça 450mm", "PAR", 300, 31)]})
+        api.post(f"/compras/requisicoes/{r['id']}/submeter")
+        feitos.append("em aprovação")
+    if "TESTE Requisição aprovada — cotar" not in titulos:
+        r = api.post("/compras/requisicoes", {"titulo": "TESTE Requisição aprovada — cotar", "setor": "Fábrica",
+                                              "data_necessidade": d(30), "itens": [item(p["T101"], "MDF 15mm carvalho", "UN", 60, 290)]})
+        sub = api.post(f"/compras/requisicoes/{r['id']}/submeter")
+        while sub["status"] == "EM_APROVACAO":
+            sub = api.post(f"/compras/requisicoes/{r['id']}/aprovar", {"observacao": "Aprovada na carga de testes"})
+        feitos.append("aprovada")
+    if "TESTE Requisição com OC — receber" not in titulos:
+        r = api.post("/compras/requisicoes", {"titulo": "TESTE Requisição com OC — receber", "setor": "Fábrica",
+                                              "data_necessidade": d(15), "itens": [item(p["T100"], "MDF 18mm branco", "UN", 50, 260)]})
+        sub = api.post(f"/compras/requisicoes/{r['id']}/submeter")
+        while sub["status"] == "EM_APROVACAO":
+            sub = api.post(f"/compras/requisicoes/{r['id']}/aprovar", {"observacao": "ok"})
+        for forn, preco in ((CTX["fornecedores"][1], 258), (CTX["fornecedores"][2], 271)):
+            det = api.post(f"/compras/requisicoes/{r['id']}/cotacoes", {
+                "fornecedor_id": forn, "condicao_pagamento_id": CTX["condicoes"]["003"], "prazo_entrega_dias": 7,
+                "moeda": "BRL", "itens": [{"requisicao_item_id": sub["itens"][0]["id"], "preco_unitario": preco,
+                                           "aliquota_ipi": 0}]})
+        vencedora = min(det["cotacoes"], key=lambda c: c.get("valor_total", 0) or 0)
+        api.post(f"/compras/requisicoes/{r['id']}/cotacoes/{vencedora['id']}/vencedora")
+        api.post(f"/compras/requisicoes/{r['id']}/ordem", {"gerar_titulo": False, "local_id": CTX["locais"]["01"]})
+        feitos.append("OC emitida")
+    return f"({', '.join(feitos) or 'já existiam'})"
+
+
+# ---- 3. vendas -----------------------------------------------------------------------------------
+
+@etapa("Vendas: pedidos em cada etapa, NF faturada e venda interestadual")
+def vendas():
+    ids_basicos()
+    p = CTX["produtos"]
+    cli = CTX["clientes"]
+    feitos = []
+    # alíquotas internas das UFs dos clientes (DIFAL para consumidor final de outra UF)
+    for uf, aliquota, fcp in (("AM", 20, 0), ("MG", 18, 2), ("RJ", 20, 2)):
+        api.put("/fiscal/aliquotas-uf", {"uf": uf, "aliquota_interna": aliquota, "fcp": fcp})
+
+    def pedido(marcador, cliente, cond, itens, frete=0):
+        return api.post("/movimentos", {"tipo_id": CTX["tipos"]["2.1.01"], "parceiro_id": cliente,
+                                        "condicao_pagamento_id": CTX["condicoes"][cond], "valor_frete": frete,
+                                        "observacao": marcador,
+                                        "itens": [{"produto_id": i, "quantidade": q, **x} for i, q, x in itens]})
+
+    if not _ja_existe_movimento("TESTE venda ABERTA — aprovar"):
+        pedido("TESTE venda ABERTA — aprovar", cli[0], "004", [(p["T100"], 10, {}), (p["T102"], 40, {})], frete=120)
+        feitos.append("aberta")
+    if not _ja_existe_movimento("TESTE venda APROVADA — faturar"):
+        ped = pedido("TESTE venda APROVADA — faturar", cli[1], "003", [(p["T101"], 12, {"desconto_percentual": 3}),
+                                                                        (p["T103"], 30, {})])
+        api.post(f"/movimentos/{ped['id']}/aprovar")
+        feitos.append("aprovada")
+    ped = _ja_existe_movimento("TESTE venda faturada PARCIAL — faturar o resto")
+    if not ped:
+        ped = pedido("TESTE venda faturada PARCIAL — faturar o resto", cli[0], "004", [(p["T104"], 50, {})], frete=60)
+    if ped["status"] in ("ABERTO", "APROVADO"):
+        ped = api.get(f"/movimentos/{ped['id']}")
+        if ped["status"] == "ABERTO":
+            api.post(f"/movimentos/{ped['id']}/aprovar")
+        api.post(f"/movimentos/{ped['id']}/faturar", {"itens": [{"item_id": ped["itens"][0]["id"], "quantidade": 20}]})
+        feitos.append("parcial")
+    ped = _ja_existe_movimento("TESTE venda faturada — devolver ou cancelar")
+    if not ped:
+        ped = pedido("TESTE venda faturada — devolver ou cancelar", cli[2], "002", [(p["T105"], 6, {}), (p["T102"], 24, {})])
+    if ped["status"] in ("ABERTO", "APROVADO"):
+        if ped["status"] == "ABERTO":
+            api.post(f"/movimentos/{ped['id']}/aprovar")
+        api.post(f"/movimentos/{ped['id']}/faturar")
+        feitos.append("faturada")
+    if not _ja_existe_movimento("TESTE venda para MG (DIFAL)"):
+        api.post("/movimentos", {"tipo_id": CTX["tipos"]["2.2.01"], "parceiro_id": cli[4],
+                                 "condicao_pagamento_id": CTX["condicoes"]["002"], "observacao": "TESTE venda para MG (DIFAL)",
+                                 "itens": [{"produto_id": p["T104"], "quantidade": 4, "preco_unitario": 189}]})
+        feitos.append("nota MG em rascunho")
+    if not _ja_existe_movimento("TESTE venda acima do limite — aprovar deve recusar"):
+        pedido("TESTE venda acima do limite — aprovar deve recusar", cli[6], "003", [(p["T100"], 20, {})])
+        feitos.append("acima do limite")
+    return f"({', '.join(feitos) or 'já existiam'})"
+
+
+# ---- 4. financeiro -------------------------------------------------------------------------------
+
+@etapa("Financeiro: títulos a pagar e receber em aberto, vencidos, parciais e baixados")
+def financeiro():
+    ids_basicos()
+    existentes = {(t["tipo"], t["numero"]) for t in lista("/financeiro/titulos?limit=2000")}
+    naturezas = {n["codigo"]: n["id"] for n in lista("/cadastros/naturezas")}
+    banco = next(iter(CTX["contas"].values()))
+    feitos = 0
+    modelos = [  # (tipo, número, parceiro, emissão, vencimento, valor, natureza, baixa parcial)
+        ("PAGAR", "TST-ALUGUEL-11", CTX["fornecedores"][1], -5, 10, 8500, "2.02", 0),
+        ("PAGAR", "TST-ENERGIA-10", CTX["fornecedores"][2], -40, -10, 1830.45, "2.02", 0),
+        ("PAGAR", "TST-SERVICO-PARC", CTX["fornecedores"][3], -30, -2, 4200, "2.02", 1500),
+        ("PAGAR", "TST-PAGO", CTX["fornecedores"][2], -20, -5, 990, "2.02", 990),
+        ("RECEBER", "TST-PROJ-001", CTX["clientes"][0], -15, 15, 26000, "1.01", 0),
+        ("RECEBER", "TST-PROJ-002", CTX["clientes"][1], -60, -30, 18750, "1.01", 0),
+        ("RECEBER", "TST-PROJ-003", CTX["clientes"][2], -10, 5, 12400, "1.01", 4000),
+        ("RECEBER", "TST-PROJ-004", CTX["clientes"][3], -45, -15, 7300, "1.01", 7300),
+        ("RECEBER", "TST-PROJ-005", CTX["clientes"][5], 0, 45, 33900, "1.01", 0),
+    ]
+    for tipo, numero, parceiro, emis, venc, valor, nat, baixa in modelos:
+        if (tipo, numero) in existentes:
+            continue
+        t = api.post("/financeiro/titulos", {"tipo": tipo, "numero": numero, "parceiro_id": parceiro,
+                                             "emissao": d(emis), "vencimento": d(venc), "valor": valor,
+                                             "natureza_id": naturezas.get(nat)})
+        if baixa:
+            api.post(f"/financeiro/titulos/{t['id']}/baixas", {"data": str(HOJE), "valor": baixa,
+                                                              "conta_bancaria_id": banco})
+        feitos += 1
+    return f"({feitos} títulos novos)"
+
+
+# ---- 5. formalização de vendas (Comercial IJP) ------------------------------------------------------
+
+FORMALIZACOES = [
+    # (projeto do dossiê, marca, etapa-alvo)
+    ("TESTE Apartamento Adrianópolis — formalização em rascunho", "ARTEFACTO", "RASCUNHO"),
+    ("TESTE Casa Ponta Negra — em conferência", "ARTEFACTO", "EM_CONFERENCIA"),
+    ("TESTE Cobertura Vieiralves — aprovação comercial", "ARTEFACTO", "APROVACAO_COMERCIAL"),
+    ("TESTE Loft Centro — aprovação financeira", "ARTEFACTO", "APROVACAO_FINANCEIRA"),
+    ("TESTE Clínica Bem Viver — aguardando assinatura", "ARTEFACTO", "AGUARDANDO_ASSINATURA"),
+    ("TESTE Apartamento Chapada — liberada", "ARTEFACTO", "LIBERADA"),
+]
+
+
+@etapa("Formalização de vendas: dossiês e formalizações em cada etapa")
+def formalizacoes():
+    cons = "consultor@teste.local"
+    marcas = {m["codigo"]: m["id"] for m in lista("/comercial/marcas")}
+    existentes = {x["nome_projeto"] for x in lista("/comercial/dossies")}
+    feitos = []
+    for i, (projeto, marca, alvo) in enumerate(FORMALIZACOES):
+        if projeto in existentes or marca not in marcas:
+            continue
+        dossie = api.post("/comercial/dossies", {
+            "cliente_id": CTX["clientes"][i % 6], "nome_projeto": projeto, "tipo_projeto": "RESIDENCIAL",
+            "endereco_obra": "Rua do Teste, 250", "cidade": "Manaus", "uf": "AM",
+            "ambientes": [{"ordem": 1, "nome": "Sala de estar", "area_m2": 30}, {"ordem": 2, "nome": "Varanda", "area_m2": 12}]},
+            usuario=cons)["dossie"]
+        f = api.post("/comercial/formalizacoes", {
+            "dossie_id": dossie["id"], "marca_id": marcas[marca], "cliente_id": dossie["cliente_id"],
+            "condicao_pagamento_id": CTX["condicoes"]["003"], "data_necessidade": d(30),
+            "itens": [{"produto_id": CTX["produtos"]["T105"], "quantidade": 4, "preco_tabela": 98, "preco_negociado": 95,
+                       "custo_unitario": 52, "origem_atendimento": "ESTOQUE"},
+                      {"produto_id": CTX["produtos"]["T104"], "quantidade": 6, "preco_tabela": 189, "preco_negociado": 180,
+                       "custo_unitario": 96, "origem_atendimento": "ESTOQUE"}]}, usuario=cons)
+        fid = f["formalizacao"]["id"]
+        F = f"/comercial/formalizacoes/{fid}"
+        passos = [("EM_CONFERENCIA", f"{F}/enviar", None),
+                  ("APROVACAO_COMERCIAL", f"{F}/conferir", {"documentacao_ok": True}),
+                  ("APROVACAO_FINANCEIRA", f"{F}/aprovar-comercial", {"parecer": "Desconto dentro da política"}),
+                  ("AGUARDANDO_ASSINATURA", f"{F}/aprovar-financeira", {"parecer": "Crédito aprovado"})]
+        ordem = ["RASCUNHO"] + [p[0] for p in passos] + ["LIBERADA"]
+        for estado, rota, corpo in passos:
+            if ordem.index(estado) > ordem.index(alvo):
+                break
+            api.post(rota, corpo)
+        if alvo == "LIBERADA":
+            api.post(f"{F}/contrato", {"numero": f"CT-TESTE-{fid}", "modelo": "Venda de mobiliário", "sistema_dono": "ERP",
+                                       "assinantes": "Cliente e gerente da loja"})
+            api.post(f"{F}/assinar", {})
+        feitos.append(alvo)
+    return f"({', '.join(feitos) or 'já existiam'})"
+
+
+# ---- 7. CRM ------------------------------------------------------------------------------------------
+
+@etapa("CRM: leads em cada estado, oportunidades no kanban e orçamento")
+def crm():
+    leads = {l["nome"]: l for l in lista("/crm/leads")}
+    feitos = []
+    modelos = [("Bianca Torres (lead novo)", "NOVO"), ("Eduardo Pinheiro (lead em qualificação)", "EM_QUALIFICACAO"),
+               ("Larissa Moura (lead qualificado — converter)", "QUALIFICADO")]
+    for i, (nome, alvo) in enumerate(modelos):
+        if nome in leads:
+            continue
+        lead = api.post("/crm/leads", {"nome": nome, "empresa": "Arquitetura Teste", "email": f"lead{i}@teste.local",
+                                       "origem": "ARQUITETO", "interesse": "Cozinha e closet planejados",
+                                       "valor_estimado": 45000 + i * 10000}, usuario="vendedor@teste.local")
+        if alvo != "NOVO":
+            api.post(f"/crm/leads/{lead['id']}/atividades", {"tipo": "LIGACAO", "assunto": "Primeiro contato",
+                                                             "data_realizada": str(HOJE), "resultado": "Pediu visita"},
+                     usuario="vendedor@teste.local")
+        if alvo == "QUALIFICADO":
+            api.post(f"/crm/leads/{lead['id']}/qualificar", usuario="vendedor@teste.local")
+        feitos.append(alvo)
+    estagios = api.get("/crm/estagios")
+    vendedores = lista("/cadastros/vendedores")
+    vendedor = vendedores[0]["id"] if vendedores else None
+    ops = {o["titulo"] for o in lista("/crm/oportunidades")}
+    for nome_estagio, titulo in (("Prospecção", "TESTE Oportunidade — cozinha Horizonte"),
+                                 ("Proposta", "TESTE Oportunidade — closet Helena (ganhar)"),
+                                 ("Qualificação", "TESTE Oportunidade — clínica (perder)")):
+        if titulo in ops:
+            continue
+        op = api.post("/crm/oportunidades", {"titulo": titulo, "cliente_id": CTX["clientes"][0], "vendedor_id": vendedor,
+                                             "produtos": [{"produto_id": CTX["produtos"]["T100"], "quantidade": 15}]})
+        alvo = por(estagios, "nome", nome_estagio)
+        if alvo and nome_estagio != "Prospecção":
+            api.post(f"/crm/oportunidades/{op['id']}/mover", {"estagio_id": alvo["id"]})
+        feitos.append(nome_estagio)
+    if not any((o.get("observacao") or "").startswith("TESTE") for o in lista("/crm/orcamentos")):
+        api.post("/crm/orcamentos", {"cliente_id": CTX["clientes"][1], "vendedor_id": vendedor,
+                                     "condicao_pagamento_id": CTX["condicoes"]["003"], "validade": d(10),
+                                     "observacao": "TESTE orçamento — enviar e aprovar",
+                                     "itens": [{"produto_id": CTX["produtos"]["T101"], "quantidade": 20},
+                                               {"produto_id": CTX["produtos"]["T105"], "quantidade": 8}]})
+        feitos.append("orçamento")
+    return f"({', '.join(feitos) or 'já existiam'})"
+
+
+# ---- 8. serviços e chamados ------------------------------------------------------------------------------
+
+@etapa("Serviços: catálogo, técnico, SLA, chamados em estados e OS")
+def servicos():
+    S = "/servicos"
+    catalogo = {s["codigo"]: s for s in lista(f"{S}/catalogo")}
+    serv = catalogo.get("TST-MONT") or api.post(f"{S}/catalogo", {
+        "codigo": "TST-MONT", "descricao": "Montagem de móveis planejados", "categoria": "INSTALACAO",
+        "prazo_padrao_horas": 8, "garantia_dias": 90, "preco_base": 650, "codigo_tributacao_nacional": "140101",
+        "aliquota_iss": 5})
+    assist = catalogo.get("TST-ASSIST") or api.post(f"{S}/catalogo", {
+        "codigo": "TST-ASSIST", "descricao": "Assistência técnica (regulagem e troca de ferragem)",
+        "categoria": "MANUTENCAO_CORRETIVA", "prazo_padrao_horas": 2, "garantia_dias": 30, "preco_base": 180,
+        "codigo_tributacao_nacional": "140101", "aliquota_iss": 5})
+    tecnicos = {t["nome"]: t for t in lista(f"{S}/tecnicos")}
+    tec = tecnicos.get("Teste — Jorge Montador") or api.post(f"{S}/tecnicos", {
+        "nome": "Teste — Jorge Montador", "regiao_ufs": "AM", "habilidades": "INSTALACAO,MANUTENCAO_CORRETIVA",
+        "jornada_inicio": "08:00", "jornada_fim": "17:00", "deslocamento_padrao_min": 40})
+    if not any(p["codigo"] == "TST-SLA" for p in lista(f"{S}/sla/politicas")):
+        api.post(f"{S}/sla/politicas", {"codigo": "TST-SLA", "descricao": "SLA padrão pós-venda (teste)",
+                                         "contrato": "TESTE", "regras": [
+                                             {"prioridade": p, "resposta_horas": r, "resolucao_horas": s}
+                                             for p, r, s in (("CRITICA", 1, 4), ("ALTA", 2, 10), ("MEDIA", 4, 24),
+                                                             ("BAIXA", 8, 48))],
+                                         "niveis": [{"nivel": 1, "percentual": 50, "responsavel": "Coordenação"},
+                                                    {"nivel": 2, "percentual": 100, "responsavel": "Gerência"}]})
+    chamados = {c["assunto"] for c in lista(f"{S}/chamados")}
+    feitos = []
+    for assunto, prioridade, mover in (("TESTE Porta do armário desalinhada", "MEDIA", None),
+                                       ("TESTE Gaveta travando na cozinha", "ALTA", "EM_TRIAGEM"),
+                                       ("TESTE Aguardando peça de reposição", "BAIXA", "AGUARDANDO_CLIENTE")):
+        if assunto in chamados:
+            continue
+        c = api.post(f"{S}/chamados", {"cliente_id": CTX["clientes"][2], "assunto": assunto,
+                                       "descricao": "Aberto pela carga de testes", "prioridade": prioridade})
+        if mover:
+            api.post(f"{S}/chamados/{c['id']}/mover", {"estado": "EM_TRIAGEM"})
+            if mover != "EM_TRIAGEM":
+                api.post(f"{S}/chamados/{c['id']}/mover", {"estado": mover})
+        feitos.append(prioridade)
+    if not any((o.get("descricao_escopo") or "").startswith("TESTE") for o in lista(f"{S}/ordens")):
+        api.post(f"{S}/ordens", {"cliente_id": CTX["clientes"][0], "servico_id": serv["id"],
+                                 "descricao_escopo": "TESTE Montagem da cozinha — agendar técnico",
+                                 "atividades": [{"tarefa": "Montagem", "servico_id": serv["id"], "horas_previstas": 8}],
+                                 "materiais": []})
+        feitos.append("OS")
+    return f"({', '.join(feitos) or 'já existiam'}; técnico {tec['id']}, serviço {assist['id']})"
+
+
+# ---- 9. contratos -------------------------------------------------------------------------------------------
+
+@etapa("Contratos: minuta, em aprovação e vigente com cronograma")
+def contratos():
+    C = "/contratos/contratos"
+    existentes = {c["objeto"] for c in lista(C)}
+    eu = CTX["usuarios"].get("financeiro@teste.local") or lista("/usuarios")[0]["id"]
+    inicio = HOJE.replace(day=1)
+
+    def corpo(objeto, valor):
+        return {"tipo_contrato": "PRESTACAO_SERVICO", "natureza": "RECEITA", "objeto": objeto,
+                "contraparte_id": CTX["clientes"][1], "contratante": CLIENTES[1][0], "contratado": "Empresa demonstração",
+                "gestor_id": eu, "responsavel_juridico_id": eu, "vigencia_inicio": str(inicio),
+                "vigencia_fim": str(inicio.replace(year=inicio.year + 1) - timedelta(days=1)), "valor_contrato": valor,
+                "anexo_minuta": "minuta-teste.pdf", "multa_rescisoria_percentual": 10, "lei_aplicavel": "Lei brasileira",
+                "partes": [{"parceiro_id": CTX["clientes"][1], "papel": "CONTRATANTE", "representante": "Diretor Teste",
+                            "documento": "52998224725"}],
+                "clausulas": [{"titulo": "Objeto", "texto": objeto}]}
+    feitos = []
+    hash_ = "ab" * 32
+    for objeto, alvo, valor in (("TESTE Manutenção dos móveis do condomínio — minuta", "MINUTA", 24000),
+                                ("TESTE Assistência pós-venda anual — em aprovação", "EM_APROVACAO", 36000),
+                                ("TESTE Montagem das unidades decoradas — vigente", "VIGENTE", 120000)):
+        if objeto in existentes:
+            continue
+        c = api.post(C, corpo(objeto, valor))
+        if alvo != "MINUTA":
+            api.post(f"{C}/{c['id']}/enviar-revisao")
+            api.post(f"{C}/{c['id']}/parecer-juridico", {"favoravel": True, "parecer": "Minuta conforme"})
+        if alvo == "VIGENTE":
+            api.post(f"{C}/{c['id']}/aprovacoes", {"area": "FINANCEIRO", "aprovar": True})
+            c = api.post(f"{C}/{c['id']}/enviar-assinatura", {"hash_documento": hash_, "signatarios": [
+                {"nome": "Diretor Teste", "email": "diretor@teste.local", "ordem": 1}]})
+            api.post(f"{C}/{c['id']}/assinaturas", {"signatario_id": c["signatarios"][0]["id"], "hash_conferido": hash_,
+                                                     "evidencia": "Carga de testes"})
+            api.post(f"{C}/{c['id']}/cronograma")
+        feitos.append(alvo)
+    return f"({', '.join(feitos) or 'já existiam'})"
+
+
+# ---- 10. patrimônio -------------------------------------------------------------------------------------------
+
+@etapa("Patrimônio: bens para depreciar, transferir e baixar")
+def patrimonio():
+    grupos = {g["codigo"]: g["id"] for g in lista("/patrimonio/grupos")}
+    bens = {b["plaqueta"] for b in lista("/patrimonio/bens")}
+    aquis = (HOJE.replace(day=1) - timedelta(days=1)).replace(day=1)
+    feitos = 0
+    for plaqueta, descricao, grupo, valor in (("TST-001", "Seccionadora de painéis", "01", 185000),
+                                              ("TST-002", "Coladeira de bordas", "01", 96000),
+                                              ("TST-003", "Furgão de montagem", "02", 168000),
+                                              ("TST-004", "Mostruário cozinha showroom", "01", 42000)):
+        if plaqueta in bens or grupo not in grupos:
+            continue
+        api.post("/patrimonio/bens", {"plaqueta": plaqueta, "descricao": descricao, "grupo_id": grupos[grupo],
+                                      "data_aquisicao": str(aquis), "valor_aquisicao": valor})
+        feitos += 1
+    return f"({feitos} bens novos; calcule a depreciação de {aquis:%m/%Y} na tela)"
+
+
+# ---- 11. RH e folha --------------------------------------------------------------------------------------------
+
+def pis(base10: str) -> str:
+    pesos = [3, 2, 9, 8, 7, 6, 5, 4, 3, 2]
+    r = 11 - sum(int(a) * b for a, b in zip(base10, pesos)) % 11
+    return base10 + ("0" if r >= 10 else str(r))
+
+
+@etapa("RH: funcionários admitidos e lançamentos do mês para calcular a folha")
+def rh():
+    funcs = {f["matricula"]: f for f in lista("/folha/funcionarios")}
+    cargos = lista("/folha/cargos")
+    deps = lista("/folha/departamentos")
+    feitos = 0
+    for i, (mat, nome, cpf9, nasc, sexo, sal) in enumerate((
+            ("T101", "Teste — Bruno Marceneiro", "111444777", "1990-03-12", "M", 3200),
+            ("T102", "Teste — Carina Projetista", "222555888", "1994-07-25", "F", 4800),
+            ("T103", "Teste — Diego Montador", "333666999", "1988-11-02", "M", 2900),
+            ("T104", "Teste — Elisa Conferente", "444777000", "1992-01-30", "F", 4100))):
+        if mat in funcs:
+            continue
+        funcs[mat] = api.post("/folha/funcionarios", {
+            "matricula": mat, "nome": nome, "cpf": cpf(cpf9), "pis": pis(f"12{i}5223567"[:10]), "data_nascimento": nasc,
+            "sexo": sexo, "data_admissao": str(HOJE.replace(day=1) - timedelta(days=200)), "cargo_id": cargos[0]["id"],
+            "departamento_id": deps[0]["id"], "salario": sal})
+        feitos += 1
+    eventos = {e["codigo"]: e["id"] for e in lista("/folha/eventos")}
+    lancados = 0
+    if "002" in eventos:
+        for mat, horas in (("T101", 12), ("T103", 8)):
+            r = api._req("POST", "/folha/lancamentos", esperado=None, json={
+                "funcionario_id": funcs[mat]["id"], "ano": HOJE.year, "mes": HOJE.month, "evento_id": eventos["002"],
+                "referencia": horas})
+            lancados += 1 if r and "id" in r else 0
+    return f"({feitos} funcionários novos; {lancados} lançamentos de hora extra)"
+
+
+# ---- 12. manutenção, projetos e qualidade ------------------------------------------------------------------------
+
+@etapa("Manutenção: equipamentos e solicitação aguardando aprovação")
+def manutencao():
+    equips = {e["codigo"]: e for e in lista("/manutencao/equipamentos")}
+    feitos = []
+    for codigo, desc, crit in (("TST-SEC", "Seccionadora de painéis", "B"), ("TST-COL", "Coladeira de bordas", "B"),
+                               ("TST-CMP", "Compressor de ar", "B")):
+        if codigo not in equips:
+            equips[codigo] = api.post("/manutencao/equipamentos", {"codigo": codigo, "descricao": desc,
+                                                                   "localizacao": "Fábrica", "unidade_fisica": "Fábrica",
+                                                                   "criticidade": crit, "fabricante": "Biesse", "modelo": "Linha 2026",
+                                                                   "manual_tecnico": "manual-tecnico.pdf"})
+            feitos.append(codigo)
+    if not any((s.get("descricao_defeito") or "").startswith("TESTE") for s in lista("/manutencao/solicitacoes")):
+        api.post("/manutencao/solicitacoes", {"local": "Fábrica", "equipamento_id": equips["TST-COL"]["id"],
+                                              "descricao_defeito": "TESTE Coladeira descolando a borda",
+                                              "impacto_operacao": "PARCIAL", "prioridade": "ALTA", "prazo_desejado": d(2),
+                                              "evidencias": [{"arquivo": "coladeira.jpg", "categoria": "FOTO", "data": str(HOJE)}]})
+        feitos.append("solicitação")
+    return f"({', '.join(feitos) or 'já existiam'})"
+
+
+@etapa("Projetos: projeto em planejamento e projeto em andamento")
+def projetos():
+    projs = {p["codigo"] for p in lista("/projetos/projetos")}
+    ccs = {c["codigo"]: c["id"] for c in lista("/contabil/centros-custo")}
+    cc = ccs.get("TSTOBRA") or api.post("/contabil/centros-custo", {"codigo": "TSTOBRA", "descricao": "Obras de teste"})["id"]
+    funcs = {f["matricula"]: f["id"] for f in lista("/folha/funcionarios")}
+    eu = api.get("/auth/me")["usuario"]["id"]
+    feitos = []
+    for codigo, nome, iniciar in (("TST-OB1", "Teste — Montagem Residencial Ponta Negra", True),
+                                  ("TST-OB2", "Teste — Reforma do showroom", False)):
+        if codigo in projs:
+            continue
+        equipe = [{"funcionario_id": funcs["T103"], "funcao": "Montador", "dedicacao_percentual": 50,
+                   "inicio": str(HOJE)}] if "T103" in funcs else []
+        p = api.post("/projetos/projetos", {
+            "codigo": codigo, "nome": nome, "tipo_projeto": "OBRA", "cliente_id": CTX["clientes"][1],
+            "patrocinador": "Diretoria", "gerente_id": eu, "objetivo": "Entregar os ambientes montados",
+            "data_inicio": str(HOJE), "fim_previsto": d(90), "local_execucao": "Manaus/AM", "orcamento": 80000,
+            "valor_contratado": 120000, "prioridade": "ALTA", "centro_custo_id": cc, "equipe": equipe})
+        api.post("/projetos/atividades", {"projeto_id": p["id"], "codigo": "A1", "descricao": "Montagem da cozinha",
+                                          "entregavel": "Cozinha montada", "custo_previsto": 30000,
+                                          "inicio_previsto": str(HOJE), "fim_previsto": d(20)})
+        if iniciar:
+            api.post(f"/projetos/projetos/{p['id']}/iniciar")
+        feitos.append(codigo)
+    return f"({', '.join(feitos) or 'já existiam'})"
+
+
+@etapa("Qualidade: não conformidade aberta")
+def qualidade():
+    if any((n.get("descricao") or "").startswith("TESTE") for n in lista("/qualidade/nao-conformidades")):
+        return "(já existia)"
+    eu = api.get("/auth/me")["usuario"]["id"]
+    api.post("/qualidade/nao-conformidades", {"origem": "INTERNA", "descricao": "TESTE Lote de MDF com empeno",
+                                              "severidade": "ALTA", "responsavel_id": eu, "servico_afetado": "Corte",
+                                              "custo": 850})
+    return "(1 não conformidade)"
+
+
+def main():
+    garantir_admin_da_carga()
+    try:
+        for rodar in ETAPAS:
+            rodar()
+    finally:
+        garantir_admin_da_carga(ativo=False)  # o administrador da carga não fica disponível para login
+    print("\n==== RESUMO ====")
+    for situacao, nome, detalhe in RESUMO:
+        print(f"{situacao:5} {nome} {detalhe if situacao == 'OK' else ''}")
+    erros = [r for r in RESUMO if r[0] == "ERRO"]
+    print(f"\n{len(RESUMO) - len(erros)} etapas OK, {len(erros)} com erro")
+
+
+if __name__ == "__main__":
+    main()
