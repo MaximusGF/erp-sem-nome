@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, baixar, brl, hoje } from '../api'
 import Modal from '../components/Modal'
+import { pedirTexto } from '../components/Dialogo'
+import { rotuloCodigo } from '../rotulos'
+import { useUfDaEmpresa } from '../empresa'
 
 async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: () => void) {
   try { setErro(''); await f(); depois?.() } catch (e: any) { setErro(e.message) }
@@ -55,6 +58,9 @@ export function SimuladorTributario() {
   const [produtos, setProdutos] = useState<any[]>([])
   const [parceiros, setParceiros] = useState<any[]>([])
   const [f, setF] = useState<any>({ operacao: 'SAIDA', tipo_movimento_id: null, parceiro_id: null, uf: 'SP', contribuinte: 1, consumidor_final: false })
+  // começa pela UF da própria empresa (operação interna) em vez de SP fixo; a pessoa troca para simular outra UF
+  const ufEmpresa = useUfDaEmpresa()
+  useEffect(() => { setF((x: any) => (x.uf === 'SP' ? { ...x, uf: ufEmpresa } : x)) }, [ufEmpresa])
   const [itens, setItens] = useState<any[]>([{ produto_id: null, quantidade: 1, valor_unitario: 100 }])
   const [r, setR] = useState<any | null>(null)
   const [erro, setErro] = useState('')
@@ -141,7 +147,7 @@ export function AuditoriaFiscal() {
       {d && <div className="tabela"><table>
         <thead><tr><th>Severidade</th><th>Regra</th><th>Achado</th><th>Referência</th></tr></thead>
         <tbody>{d.achados.map((a: any, i: number) => (
-          <tr key={i}><td><span className={`status ${SEV[a.severidade]}`}>{a.severidade}</span></td><td><code>{a.regra}</code></td>
+          <tr key={i}><td><span className={`status ${SEV[a.severidade]}`}>{rotuloCodigo(a.severidade)}</span></td><td><code>{a.regra}</code></td>
             <td style={{ whiteSpace: 'normal' }}>{a.mensagem}</td><td>{a.link ? <a href={a.link}>{a.referencia ?? 'abrir'}</a> : a.referencia}</td></tr>
         ))}</tbody>
       </table>{d.achados.length === 0 && <div className="vazio">Nenhuma inconsistência encontrada.</div>}</div>}
@@ -195,7 +201,7 @@ export function Retencoes() {
           const r = await api<any>('/fiscal/retencoes/aplicar', { body: { titulo_id: titulo, data: hoje() } })
           setMsg(`Retenções aplicadas; líquido a pagar ${brl(r.saldo_liquido)}.`); setSim(null)
         }, setErro, carregar)}>Aplicar</button>
-        <button disabled={!titulo} onClick={() => { const motivo = prompt('Motivo do estorno'); if (motivo) tentar(() => api('/fiscal/retencoes/estornar', { body: { titulo_id: titulo, motivo } }), setErro, carregar) }}>Estornar retenções</button>
+        <button disabled={!titulo} onClick={async () => { const motivo = await pedirTexto('Motivo do estorno'); if (motivo) tentar(() => api('/fiscal/retencoes/estornar', { body: { titulo_id: titulo, motivo } }), setErro, carregar) }}>Estornar retenções</button>
       </div>
       {sim && <div className="tabela"><table>
         <thead><tr><th>Tributo</th><th className="num">Base</th><th className="num">Alíquota</th><th className="num">Valor</th><th>Situação</th></tr></thead>
@@ -314,8 +320,8 @@ export function DocumentosRecebidos() {
   const [erro, setErro] = useState('')
   const carregar = useCallback(() => { api(`/fiscal/recebidos?pendentes=${pendentes}`).then(setD).catch(e => setErro(e.message)) }, [pendentes])
   useEffect(carregar, [carregar])
-  const manifestar = (id: number, tipo: string) => {
-    const justificativa = tipo === 'NAO_REALIZADA' ? prompt('Justificativa (15 a 255 caracteres)') : null
+  const manifestar = async (id: number, tipo: string) => {
+    const justificativa = tipo === 'NAO_REALIZADA' ? await pedirTexto('Justificativa (15 a 255 caracteres)') : null
     if (tipo === 'NAO_REALIZADA' && !justificativa) return
     tentar(() => api(`/fiscal/recebidos/${id}/manifestar`, { body: { tipo, justificativa } }), setErro, carregar)
   }
@@ -346,7 +352,7 @@ export function DocumentosRecebidos() {
         <tbody>{d.documentos.map((x: any) => (
           <tr key={x.id}><td>{x.nome_emitente ?? x.cnpj_emitente}</td><td><code style={{ fontSize: 11 }}>{x.chave}</code></td>
             <td>{x.data_emissao ?? '—'}</td><td className="num">{x.valor !== null ? brl(x.valor) : '—'}</td>
-            <td><span className={`status ${x.situacao_sefaz === 'AUTORIZADA' ? 'FATURADO' : 'CANCELADO'}`}>{x.situacao_sefaz}</span></td>
+            <td><span className={`status ${x.situacao_sefaz === 'AUTORIZADA' ? 'FATURADO' : 'CANCELADO'}`}>{rotuloCodigo(x.situacao_sefaz)}</span></td>
             <td>{x.origem}{x.tem_xml ? ' · XML' : ' · resumo'}</td><td>{x.manifestacao}</td>
             <td className="acoes">
               {['NENHUMA', 'CIENCIA'].includes(x.manifestacao) && Object.entries(MANIF)

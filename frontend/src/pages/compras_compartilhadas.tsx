@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, brl, dataBR, num } from '../api'
 import Modal from '../components/Modal'
 import { Situacao, tentar } from './compras_comum'
+import { pedirTexto } from '../components/Dialogo'
 
 const B = '/compras/compartilhadas'
 
@@ -30,8 +31,8 @@ export function ComprasCompartilhadas() {
     nota_fiscal: rec.nota_fiscal || null,
     itens: rec.itens.filter((i: any) => Number(i.entregue) > 0).map((i: any) => ({ oc_item_id: i.id, quantidade_entregue: Number(i.entregue), quantidade_aceita: Number(i.aceita) })) } }),
   setErro, () => { setRec(null); abrir(det.id) })
-  const cancelar = () => {
-    const motivo = window.prompt('Motivo do cancelamento')
+  const cancelar = async () => {
+    const motivo = await pedirTexto('Motivo do cancelamento')
     if (motivo) tentar(async () => setDet(await api(`${B}/${det.id}/cancelar`, { body: { motivo } })), setErro, carregar)
   }
   const novoRecebimento = (filial_id: number) => {

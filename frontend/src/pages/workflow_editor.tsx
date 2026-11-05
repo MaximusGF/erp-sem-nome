@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 import Modal from '../components/Modal'
+import { pedirTexto } from '../components/Dialogo'
 
 type Estado = { codigo: string; nome: string; tipo: string; sla_horas: number | null; responsavel_perfil_id: number | null; x: number; y: number }
 type Transicao = { origem: string; destino: string; acao: string; condicao: string | null; perfil_id: number | null; exige_motivo: boolean; formulario_id: number | null }
 
 const L = 150, A = 56  // largura e altura da caixa do estado
-const COR: Record<string, string> = { INICIAL: '#e7efff', INTERMEDIARIO: '#ffffff', FINAL: '#e6f4ea' }
 
 async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: () => void) {
   try { setErro(''); await f(); depois?.() } catch (e: any) { setErro(e.message) }
@@ -63,8 +63,8 @@ export function EditorFluxos() {
       <div className="topo">
         <h1>Editor de fluxos</h1>
         <div className="botoes" style={{ marginTop: 0 }}>
-          <button onClick={() => {
-            const codigo = (prompt('Código do estado (MAIÚSCULAS, sem espaço)') || '').trim().toUpperCase()
+          <button onClick={async () => {
+            const codigo = ((await pedirTexto('Código do estado (MAIÚSCULAS, sem espaço)')) || '').trim().toUpperCase()
             if (!codigo) return
             if (estados.some(e => e.codigo === codigo)) { setErro('Já existe um estado com esse código'); return }
             setEstados([...estados, { codigo, nome: codigo, tipo: estados.length ? 'INTERMEDIARIO' : 'INICIAL', sla_horas: null,
@@ -90,9 +90,9 @@ export function EditorFluxos() {
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 300px', gap: 12 }}>
         <div className="card" style={{ overflow: 'auto', padding: 0 }}>
           <svg ref={svg} width={largura} height={altura} onMouseMove={mover} onMouseUp={() => { arrasto.current = null }}
-            onMouseLeave={() => { arrasto.current = null }} style={{ display: 'block', background: '#fafbfc' }}>
+            onMouseLeave={() => { arrasto.current = null }} className="fluxo-desenho" style={{ display: 'block' }}>
             <defs><marker id="seta" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-              <path d="M 0 0 L 10 5 L 0 10 z" fill="#667085" /></marker></defs>
+              <path d="M 0 0 L 10 5 L 0 10 z" className="fluxo-seta" /></marker></defs>
             {transicoes.map((t, i) => {
               const a = centro(t.origem), b = centro(t.destino)
               const irmas = transicoes.filter(x => (x.origem === t.origem && x.destino === t.destino) || (x.origem === t.destino && x.destino === t.origem))
@@ -105,17 +105,17 @@ export function EditorFluxos() {
               const fy = b.y - Math.sin(ang) * (A / 2 + 4)
               return (
                 <g key={i}>
-                  <path d={`M ${a.x} ${a.y} Q ${mx} ${my} ${fx} ${fy}`} fill="none" stroke="#667085" strokeWidth={1.5} markerEnd="url(#seta)" />
-                  <text x={mx} y={my - 4} textAnchor="middle" fontSize={11} fill="#344054">{t.acao}{t.condicao ? ` [${t.condicao}]` : ''}</text>
+                  <path d={`M ${a.x} ${a.y} Q ${mx} ${my} ${fx} ${fy}`} className="fluxo-transicao" markerEnd="url(#seta)" />
+                  <text x={mx} y={my - 4} textAnchor="middle" fontSize={11} className="fluxo-rotulo">{t.acao}{t.condicao ? ` [${t.condicao}]` : ''}</text>
                 </g>
               )
             })}
             {estados.map(s => (
               <g key={s.codigo} onMouseDown={e => iniciarArrasto(e, s)} style={{ cursor: 'move' }}>
-                <rect x={s.x} y={s.y} width={L} height={A} rx={s.tipo === 'INTERMEDIARIO' ? 6 : 24} fill={COR[s.tipo]}
-                  stroke={selecionado === s.codigo ? '#1d4ed8' : '#98a2b3'} strokeWidth={selecionado === s.codigo ? 2 : 1} />
-                <text x={s.x + L / 2} y={s.y + 24} textAnchor="middle" fontSize={13} fontWeight={600}>{s.nome}</text>
-                <text x={s.x + L / 2} y={s.y + 42} textAnchor="middle" fontSize={10} fill="#667085">{s.codigo}{s.sla_horas ? ` · SLA ${s.sla_horas}h` : ''}</text>
+                <rect x={s.x} y={s.y} width={L} height={A} rx={s.tipo === 'INTERMEDIARIO' ? 6 : 24}
+                  className={`fluxo-no ${s.tipo}${selecionado === s.codigo ? ' selecionado' : ''}`} />
+                <text x={s.x + L / 2} y={s.y + 24} textAnchor="middle" fontSize={13} fontWeight={600} className="fluxo-nome">{s.nome}</text>
+                <text x={s.x + L / 2} y={s.y + 42} textAnchor="middle" fontSize={10} className="fluxo-codigo">{s.codigo}{s.sla_horas ? ` · SLA ${s.sla_horas}h` : ''}</text>
               </g>
             ))}
           </svg>
@@ -191,8 +191,8 @@ function DocumentosNoFluxo({ processoId }: { processoId: number | null }) {
         <Modal titulo={`${aberto.documento_tipo} ${aberto.documento_id} — ${aberto.estado}`} onFechar={() => setAberto(null)}>
           <div className="botoes" style={{ justifyContent: 'flex-start' }}>
             {aberto.acoes.map((a: any) => (
-              <button key={a.acao + a.destino} onClick={() => {
-                const motivo = a.exige_motivo ? prompt('Motivo') : null
+              <button key={a.acao + a.destino} onClick={async () => {
+                const motivo = a.exige_motivo ? await pedirTexto('Motivo') : null
                 if (a.exige_motivo && !motivo) return
                 tentar(async () => setAberto(await api(`/workflow/fluxos/documentos/${aberto.id}/transicionar`, { body: { acao: a.acao, motivo } })), setErro, carregar)
               }}>{a.acao} → {a.destino}</button>

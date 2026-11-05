@@ -5,6 +5,7 @@ import { useAuth } from '../auth'
 import Cadastro from '../components/Cadastro'
 import Modal from '../components/Modal'
 import { Abas, Eventos, Grade, Sel, Situacao, n, pedirMotivo, tentar, useCad, useLista } from './estoque_wms'
+import { confirmar, pedirTexto } from '../components/Dialogo'
 
 const qs = (f: Record<string, any>) => new URLSearchParams(Object.entries(f).filter(([, v]) => v !== '' && v !== null && v !== undefined).map(([k, v]) => [k, String(v)])).toString()
 const rot = (s?: string | null) => (s ?? '').replace(/_/g, ' ')
@@ -224,9 +225,9 @@ export function AquisicoesPatrimonio() {
           {sel.status === 'EM_ANDAMENTO' && pode('PAT_AQUISICOES', 'alterar') && <button onClick={() => setCusto(novoCusto())}>Lançar custo da obra</button>}
           {['RASCUNHO', 'EM_ANDAMENTO'].includes(sel.status) && pode('PAT_AQUISICOES', 'enviar') && <button className="primario" onClick={() => acao('enviar')}>Enviar para aprovação</button>}
           {sel.status === 'EM_APROVACAO' && pode('PAT_AQUISICOES', 'aprovar') && <button className="primario" onClick={() => acao('aprovar')}>Aprovar e incorporar</button>}
-          {sel.status === 'EM_APROVACAO' && pode('PAT_AQUISICOES', 'rejeitar') && <button onClick={() => { const m = pedirMotivo('Motivo da rejeição:'); if (m) acao('rejeitar', { motivo: m }) }}>Rejeitar</button>}
-          {['RASCUNHO', 'EM_ANDAMENTO', 'EM_APROVACAO'].includes(sel.status) && pode('PAT_AQUISICOES', 'cancelar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
-          {sel.status === 'INCORPORADA' && pode('PAT_AQUISICOES', 'estornar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do estorno:'); if (m) acao('estornar', { motivo: m }) }}>Estornar</button>}
+          {sel.status === 'EM_APROVACAO' && pode('PAT_AQUISICOES', 'rejeitar') && <button onClick={async () => { const m = await pedirMotivo('Motivo da rejeição:'); if (m) acao('rejeitar', { motivo: m }) }}>Rejeitar</button>}
+          {['RASCUNHO', 'EM_ANDAMENTO', 'EM_APROVACAO'].includes(sel.status) && pode('PAT_AQUISICOES', 'cancelar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
+          {sel.status === 'INCORPORADA' && pode('PAT_AQUISICOES', 'estornar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do estorno:'); if (m) acao('estornar', { motivo: m }) }}>Estornar</button>}
         </div>
         <div className="cards">{kpi('Custo de aquisição', brl(sel.custo_aquisicao))}{kpi('Frete capitalizável', brl(sel.frete_capitalizavel))}{kpi('Tributos não recuperáveis', brl(sel.impostos_nao_recuperaveis))}{kpi('Fora do custo', brl(sel.custos_nao_elegiveis))}</div>
         <p className="muted">Conta patrimonial {sel.conta_patrimonial ?? '(grupo sem conta: não contabiliza)'} · plaquetas {sel.plaquetas.join(', ')} · solicitante {sel.solicitante}{sel.aprovador && ` · aprovador ${sel.aprovador}`}</p>
@@ -251,11 +252,11 @@ export function AquisicoesPatrimonio() {
         {erro && <div className="erro">{erro}</div>}
         <Abas abas={[['id', 'Bem e origem'], ['cont', 'Contabilização e uso'], ...(form.tipo !== 'OBRA' ? [['cus', 'Custos incorporados'] as [string, string]] : [])]} ativa={aba} onTrocar={setAba} />
         {aba === 'id' && <div className="form">
-          {form.tipo === 'NOTA' && <label className="span4">Item da nota fiscal de entrada *<Sel itens={notas.map(x => ({ ...x, id: x.movimento_item_id }))} value={form.movimento_item_id} rotulo={x => `NF ${x.nota_fiscal} · item ${x.item} · ${x.produto ?? ''} · ${x.fornecedor ?? ''} · ${brl(x.custo_elegivel)}`} onChange={v => setForm({ ...form, movimento_item_id: v })} /></label>}
+          {form.tipo === 'NOTA' && <label className="span4">Item da nota fiscal de entrada *<Sel itens={notas.map(x => ({ ...x, id: x.movimento_item_id }))} value={form.movimento_item_id} rotulo={x => `NF ${x.nota_fiscal} · item ${x.item} · ${x.produto ?? ''} · ${x.fornecedor ?? ''} · ${brl(x.custo_elegivel)}`} onChange={v => setForm({ ...form, movimento_item_id: v, custos: [] })} /></label>}
           {nota && nota.custos.length > 0 && <p className="span4 muted">Custos sugeridos: {nota.custos.map((c: any) => `${rot(c.tipo)} ${brl(c.valor)}${c.elegivel ? '' : ' (fora)'}`).join(' · ')} — proporcionais à quantidade incorporada.</p>}
           <label className="span2">Descrição *<input value={form.descricao} onChange={e => setForm({ ...form, descricao: e.target.value })} /></label>
           <label>Plaqueta *<input value={form.plaqueta} onChange={e => setForm({ ...form, plaqueta: e.target.value })} /></label>
-          <label>Quantidade (bens)<input type="number" min={1} value={form.quantidade} onChange={e => setForm({ ...form, quantidade: e.target.value })} /></label>
+          <label>Quantidade (bens)<input type="number" min={1} value={form.quantidade} onChange={e => setForm({ ...form, quantidade: e.target.value, ...(form.tipo === 'NOTA' ? { custos: [] } : {}) })} /></label>
           <label className="span2">Grupo patrimonial *<Sel itens={apoio.grupos} value={form.grupo_id} rotulo={apoio.rotGrupo} onChange={v => setForm({ ...form, grupo_id: v })} /></label>
           {form.tipo === 'AVULSA' && <><label className="span2">Fornecedor *<Sel itens={cad.parceiros} value={form.fornecedor_id} rotulo={p => p.nome} onChange={v => setForm({ ...form, fornecedor_id: v })} /></label>
             <label>Documento fiscal *<input value={form.nota_fiscal} onChange={e => setForm({ ...form, nota_fiscal: e.target.value })} /></label></>}
@@ -313,7 +314,7 @@ export function PlanosDepreciacao() {
         <div className="botoes">
           {sel.status === 'ATIVO' && pode('PAT_PLANOS', 'alterar') && <button onClick={() => setForm({ ...sel, unidades_totais: sel.unidades_totais ?? '', conta_despesa_id: sel.conta_despesa_id ?? '', conta_acumulada_id: sel.conta_acumulada_id ?? '', observacao: sel.observacao ?? '' })}>Alterar</button>}
           {sel.status === 'ATIVO' && sel.metodo === 'UNIDADES' && pode('PAT_PLANOS', 'apontar') && <button onClick={() => setUso({ ano: Number(hoje().slice(0, 4)), mes: Number(hoje().slice(5, 7)), unidades: '' })}>Apontar unidades</button>}
-          {sel.status === 'ATIVO' && pode('PAT_PLANOS', 'encerrar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do encerramento:'); if (m) tentar(() => api(`/patrimonio/planos/${sel.id}/encerrar`, { body: { motivo: m } }), setErro, r => { setSel(r); carregar() }) }}>Encerrar</button>}
+          {sel.status === 'ATIVO' && pode('PAT_PLANOS', 'encerrar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do encerramento:'); if (m) tentar(() => api(`/patrimonio/planos/${sel.id}/encerrar`, { body: { motivo: m } }), setErro, r => { setSel(r); carregar() }) }}>Encerrar</button>}
         </div>
         <p className="muted">Contas: despesa {sel.conta_despesa ?? '(do grupo)'} · acumulada {sel.conta_acumulada ?? '(do grupo)'} · valor bruto {brl(sel.valor_bruto)} · residual {brl(sel.valor_residual)}{sel.unidades_totais && ` · ${num(sel.unidades_totais, 0)} unidades estimadas`}</p>
         {sel.apontamentos.length > 0 && <div className="tabela" style={{ maxWidth: 420 }}><table><thead><tr><th>Competência</th><th className="num">Unidades</th></tr></thead>
@@ -367,7 +368,7 @@ export function Depreciacao() {
     try { await api('/patrimonio/calculos', { body: comp }); carregar() } catch (e: any) { setErro(e.message) }
   }
   const estornar = async () => {
-    if (!confirm('Estornar o último cálculo de depreciação?')) return
+    if (!(await confirmar('Estornar o último cálculo de depreciação?'))) return
     try { await api('/patrimonio/calculos/estornar-ultimo', { method: 'POST' }); carregar() } catch (e: any) { setErro(e.message) }
   }
   return (
@@ -421,8 +422,8 @@ export function TransferenciasPatrimonio() {
           {sel.status === 'RASCUNHO' && pode('PAT_TRANSFERENCIAS', 'alterar') && <button onClick={() => setForm({ ...sel, bens: sel.itens.map((i: any) => String(i.bem_id)), filial_destino_id: sel.filial_destino_id ?? '', local_destino: sel.local_destino ?? '', responsavel_destino: sel.responsavel_destino ?? '', centro_custo_destino_id: sel.centro_custo_destino_id ?? '', termo_transferencia: sel.termo_transferencia ?? '' })}>Alterar</button>}
           {sel.status === 'RASCUNHO' && pode('PAT_TRANSFERENCIAS', 'enviar') && <button className="primario" onClick={() => acao('enviar')}>Enviar (aceite da origem)</button>}
           {sel.status === 'ENVIADA' && pode('PAT_TRANSFERENCIAS', 'aceitar') && <button className="primario" onClick={() => acao('aceitar')}>Aceitar e efetivar</button>}
-          {sel.status === 'ENVIADA' && pode('PAT_TRANSFERENCIAS', 'recusar') && <button onClick={() => { const m = pedirMotivo('Motivo da recusa:'); if (m) acao('recusar', { motivo: m }) }}>Recusar</button>}
-          {['RASCUNHO', 'ENVIADA'].includes(sel.status) && pode('PAT_TRANSFERENCIAS', 'cancelar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
+          {sel.status === 'ENVIADA' && pode('PAT_TRANSFERENCIAS', 'recusar') && <button onClick={async () => { const m = await pedirMotivo('Motivo da recusa:'); if (m) acao('recusar', { motivo: m }) }}>Recusar</button>}
+          {['RASCUNHO', 'ENVIADA'].includes(sel.status) && pode('PAT_TRANSFERENCIAS', 'cancelar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
         </div>
         {sel.termo_transferencia && <p className="muted">Termo: {sel.termo_transferencia}</p>}
         <div className="tabela"><table><thead><tr><th>Bem</th><th>Local anterior</th><th>Centro de custo anterior</th><th>Responsável anterior</th></tr></thead>
@@ -482,7 +483,7 @@ export function InventariosPatrimonio() {
           {sel.status === 'ABERTO' && pode('PAT_INVENTARIO', 'contar') && <button className="primario" onClick={() => acao('iniciar')}>Iniciar contagem</button>}
           {sel.status === 'EM_CONTAGEM' && pode('PAT_INVENTARIO', 'contar') && <button className="primario" onClick={() => setColetas([{ ...novaColeta }])}>Registrar coletas</button>}
           {sel.status === 'EM_CONTAGEM' && pode('PAT_INVENTARIO', 'concluir') && <><button onClick={() => acao('concluir', { aplicar_localizacao: false })}>Concluir</button><button onClick={() => acao('concluir', { aplicar_localizacao: true })}>Concluir e aplicar localizações</button></>}
-          {['ABERTO', 'EM_CONTAGEM'].includes(sel.status) && pode('PAT_INVENTARIO', 'cancelar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
+          {['ABERTO', 'EM_CONTAGEM'].includes(sel.status) && pode('PAT_INVENTARIO', 'cancelar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
         </div>
         {Object.keys(sel.por_situacao).length > 0 && <div className="cards">{Object.entries(sel.por_situacao).map(([k, v]) => kpi(rot(k), String(v), !['LOCALIZADO', 'PENDENTE'].includes(k)))}</div>}
         <div className="tabela"><table><thead><tr><th>Tombo</th><th>Descrição</th><th>Local esperado</th><th>Local físico</th><th>Responsável</th><th>Situação</th><th>Evidência</th><th>Observação</th></tr></thead>
@@ -529,7 +530,8 @@ export function AjustesPatrimonio() {
   const acao = (caminho: string, body?: any) => tentar(() => api(`/patrimonio/ajustes/${sel.id}/${caminho}`, { body: body ?? {} }), setErro, r => { setSel(r); carregar(); apoio.carregarBens() })
   const salvar = () => tentar(() => api(form.id ? `/patrimonio/ajustes/${form.id}` : '/patrimonio/ajustes', { method: form.id ? 'PUT' : 'POST', body: {
     bem_id: n(form.bem_id), tipo_alteracao: form.tipo_alteracao, data_vigencia: form.data_vigencia, laudo: form.laudo || null, justificativa: form.justificativa,
-    valor_proposto: comValor(form.tipo_alteracao) ? n(form.valor_proposto) : null, nova_vida_util_meses: n(form.nova_vida_util_meses), novo_valor_residual: n(form.novo_valor_residual), conta_contrapartida_id: n(form.conta_contrapartida_id) } }),
+    valor_proposto: comValor(form.tipo_alteracao) ? n(form.valor_proposto) : null, nova_vida_util_meses: ['REVISAO_VIDA_UTIL', 'BENFEITORIA', 'REAVALIACAO'].includes(form.tipo_alteracao) ? n(form.nova_vida_util_meses) : null,
+    novo_valor_residual: ['REVISAO_RESIDUAL', 'REAVALIACAO'].includes(form.tipo_alteracao) ? n(form.novo_valor_residual) : null, conta_contrapartida_id: n(form.conta_contrapartida_id) } }),
     setErro, r => { setForm(null); setSel(r); carregar() })
   const bem = apoio.bens.find(b => String(b.id) === String(form?.bem_id))
   return (
@@ -548,8 +550,8 @@ export function AjustesPatrimonio() {
           {sel.status === 'RASCUNHO' && pode('PAT_AJUSTES', 'alterar') && <button onClick={() => setForm({ ...sel, laudo: sel.laudo ?? '', valor_proposto: sel.valor_proposto ?? '', nova_vida_util_meses: sel.nova_vida_util_meses ?? '', novo_valor_residual: sel.novo_valor_residual ?? '', conta_contrapartida_id: sel.conta_contrapartida_id ?? '' })}>Alterar</button>}
           {sel.status === 'RASCUNHO' && pode('PAT_AJUSTES', 'enviar') && <button className="primario" onClick={() => acao('enviar')}>Enviar à controladoria</button>}
           {sel.status === 'EM_APROVACAO' && pode('PAT_AJUSTES', 'aprovar') && <button className="primario" onClick={() => acao('aprovar')}>Aprovar</button>}
-          {sel.status === 'EM_APROVACAO' && pode('PAT_AJUSTES', 'rejeitar') && <button onClick={() => { const m = pedirMotivo('Motivo da rejeição:'); if (m) acao('rejeitar', { motivo: m }) }}>Rejeitar</button>}
-          {['RASCUNHO', 'EM_APROVACAO'].includes(sel.status) && pode('PAT_AJUSTES', 'cancelar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
+          {sel.status === 'EM_APROVACAO' && pode('PAT_AJUSTES', 'rejeitar') && <button onClick={async () => { const m = await pedirMotivo('Motivo da rejeição:'); if (m) acao('rejeitar', { motivo: m }) }}>Rejeitar</button>}
+          {['RASCUNHO', 'EM_APROVACAO'].includes(sel.status) && pode('PAT_AJUSTES', 'cancelar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
         </div>
         <p className="muted">Justificativa: {sel.justificativa}{sel.laudo && ` · laudo ${sel.laudo}`}{sel.nova_vida_util_meses && ` · nova vida útil ${sel.nova_vida_util_meses} meses`}{sel.novo_valor_residual !== null && ` · novo residual ${brl(sel.novo_valor_residual)}`}{sel.aprovador && ` · aprovado por ${sel.aprovador}`}</p>
         <h2>Histórico de valor do bem</h2>
@@ -590,7 +592,8 @@ export function BaixasPatrimonio() {
   const abrir = (id: number) => api(`/patrimonio/baixas/${id}`).then(setSel).catch(e => setErro(e.message))
   const acao = (caminho: string, body?: any) => tentar(() => api(`/patrimonio/baixas/${sel.id}/${caminho}`, { body: body ?? {} }), setErro, r => { setSel(r); carregar(); apoio.carregarBens() })
   const salvar = () => tentar(() => api(form.id ? `/patrimonio/baixas/${form.id}` : '/patrimonio/baixas', { method: form.id ? 'PUT' : 'POST', body: {
-    bem_id: n(form.bem_id), tipo_baixa: form.tipo_baixa, data_baixa: form.data_baixa, comprador_id: n(form.comprador_id), preco_venda: Number(form.preco_venda || 0), documento_fiscal: form.documento_fiscal || null,
+    bem_id: n(form.bem_id), tipo_baixa: form.tipo_baixa, data_baixa: form.data_baixa, comprador_id: ['VENDA', 'DOACAO', 'SINISTRO'].includes(form.tipo_baixa) ? n(form.comprador_id) : null,
+    preco_venda: ['VENDA', 'SINISTRO'].includes(form.tipo_baixa) ? Number(form.preco_venda || 0) : 0, documento_fiscal: ['VENDA', 'SINISTRO'].includes(form.tipo_baixa) ? form.documento_fiscal || null : null,
     movimento_id: n(form.movimento_id), gerar_titulo: ['VENDA', 'SINISTRO'].includes(form.tipo_baixa) && form.gerar_titulo, vencimento: form.vencimento || null, motivo: form.motivo } }), setErro, r => { setForm(null); setSel(r); carregar() })
   const bem = apoio.bens.find(b => String(b.id) === String(form?.bem_id))
   return (
@@ -608,9 +611,9 @@ export function BaixasPatrimonio() {
           {sel.status === 'RASCUNHO' && pode('PAT_BAIXAS', 'alterar') && <button onClick={() => setForm({ ...sel, comprador_id: sel.comprador_id ?? '', documento_fiscal: sel.documento_fiscal ?? '', movimento_id: sel.movimento_id ?? '', vencimento: sel.vencimento ?? '' })}>Alterar</button>}
           {sel.status === 'RASCUNHO' && pode('PAT_BAIXAS', 'enviar') && <button className="primario" onClick={() => acao('enviar')}>Enviar para aprovação</button>}
           {sel.status === 'EM_APROVACAO' && pode('PAT_BAIXAS', 'aprovar') && <button className="primario" onClick={() => acao('aprovar')}>Aprovar e baixar</button>}
-          {sel.status === 'EM_APROVACAO' && pode('PAT_BAIXAS', 'rejeitar') && <button onClick={() => { const m = pedirMotivo('Motivo da rejeição:'); if (m) acao('rejeitar', { motivo: m }) }}>Rejeitar</button>}
-          {['RASCUNHO', 'EM_APROVACAO'].includes(sel.status) && pode('PAT_BAIXAS', 'cancelar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
-          {sel.status === 'BAIXADA' && pode('PAT_BAIXAS', 'estornar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do estorno:'); if (m) acao('estornar', { motivo: m }) }}>Estornar</button>}
+          {sel.status === 'EM_APROVACAO' && pode('PAT_BAIXAS', 'rejeitar') && <button onClick={async () => { const m = await pedirMotivo('Motivo da rejeição:'); if (m) acao('rejeitar', { motivo: m }) }}>Rejeitar</button>}
+          {['RASCUNHO', 'EM_APROVACAO'].includes(sel.status) && pode('PAT_BAIXAS', 'cancelar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
+          {sel.status === 'BAIXADA' && pode('PAT_BAIXAS', 'estornar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do estorno:'); if (m) acao('estornar', { motivo: m }) }}>Estornar</button>}
         </div>
         <div className="cards">{kpi('Valor contábil líquido', brl(sel.valor_contabil_liquido))}{kpi('Depreciação acumulada', brl(sel.depreciacao_acumulada))}{kpi('Preço / indenização', brl(sel.preco_venda))}{kpi('Resultado', brl(sel.resultado), sel.resultado < 0)}</div>
         <p className="muted">{sel.tratamento_contabil} · motivo: {sel.motivo}{sel.aprovador && ` · aprovado por ${sel.aprovador}`}{sel.titulo_id && ` · título a receber #${sel.titulo_id}`}</p>
@@ -675,7 +678,7 @@ export function ManutencoesPatrimonio() {
           {sel.status === 'PROGRAMADA' && pode('PAT_MANUTENCAO', 'executar') && <button className="primario" onClick={() => acao('iniciar')}>Iniciar execução</button>}
           {sel.status === 'EM_EXECUCAO' && pode('PAT_MANUTENCAO', 'executar') && <><button onClick={() => setExecucao(Object.fromEntries(sel.servicos.map((s: any) => [s.id, { status: s.status, observacao: s.observacao ?? '' }])))}>Registrar serviços</button>
             <button className="primario" onClick={() => setConclusao({ data_conclusao: hoje(), custo_real: sel.custo_estimado, resultado: '', valor_capitalizar: 0 })}>Concluir</button></>}
-          {['PROGRAMADA', 'EM_EXECUCAO'].includes(sel.status) && pode('PAT_MANUTENCAO', 'cancelar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
+          {['PROGRAMADA', 'EM_EXECUCAO'].includes(sel.status) && pode('PAT_MANUTENCAO', 'cancelar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
         </div>
         <p className="muted">Equipe {sel.equipe}{sel.pecas_previstas && ` · peças: ${sel.pecas_previstas}`}{sel.resultado && ` · resultado: ${sel.resultado}`}{sel.concluida_em && ` · concluída em ${dataBR(sel.concluida_em)}`}{sel.ajuste && ` · benfeitoria ${brl(sel.valor_capitalizar)} no ajuste ${sel.ajuste.numero} (${rot(sel.ajuste.status).toLowerCase()})`}</p>
         <div className="tabela"><table><thead><tr><th>Tarefa</th><th>Responsável</th><th>Prazo</th><th>Situação</th><th>Observação</th></tr></thead>
@@ -703,7 +706,7 @@ export function ManutencoesPatrimonio() {
         {erro && <div className="erro">{erro}</div>}
         <div className="form">
           <label className="span2">Ativo *<Sel itens={apoio.bens} value={form.bem_id} rotulo={apoio.rotBem} onChange={v => setForm({ ...form, bem_id: v })} /></label>
-          <label>Tipo<Opcoes valor={form.tipo} onChange={v => setForm({ ...form, tipo: v })} opcoes={['PREVENTIVA', 'CORRETIVA']} /></label>
+          <label>Tipo<Opcoes valor={form.tipo} onChange={v => setForm({ ...form, tipo: v, periodicidade: v === 'PREVENTIVA' && form.periodicidade === 'NENHUMA' ? 'SEMESTRAL' : form.periodicidade })} opcoes={['PREVENTIVA', 'CORRETIVA']} /></label>
           {form.tipo === 'PREVENTIVA' && <label>Periodicidade<Opcoes valor={form.periodicidade} onChange={v => setForm({ ...form, periodicidade: v })} opcoes={['MENSAL', 'BIMESTRAL', 'TRIMESTRAL', 'SEMESTRAL', 'ANUAL']} /></label>}
           <label className="span2">Equipe *<input value={form.equipe} onChange={e => setForm({ ...form, equipe: e.target.value })} /></label>
           <label>Data programada *<input type="date" value={form.data_programada} onChange={e => setForm({ ...form, data_programada: e.target.value })} /></label>
@@ -753,8 +756,8 @@ export function SegurosPatrimonio() {
         <div className="botoes">
           {sel.status === 'RASCUNHO' && pode('PAT_SEGUROS', 'alterar') && <button onClick={() => setForm({ ...sel, seguradora_id: sel.seguradora_id ?? '', beneficiario: sel.beneficiario ?? '', primeiro_vencimento: sel.primeiro_vencimento ?? '', coberturas: sel.coberturas.map((c: any) => ({ bem_id: String(c.bem_id), valor_segurado: c.valor_segurado, risco: c.risco, franquia: c.franquia })) })}>Alterar</button>}
           {sel.status === 'RASCUNHO' && pode('PAT_SEGUROS', 'ativar') && <button className="primario" onClick={() => acao('ativar')}>Ativar</button>}
-          {sel.status === 'VIGENTE' && pode('PAT_SEGUROS', 'renovar') && <button onClick={() => { const a = prompt('Número da nova apólice:'); if (a && a.trim()) acao('renovar', { apolice: a.trim() }) }}>Renovar</button>}
-          {['RASCUNHO', 'VIGENTE'].includes(sel.status) && pode('PAT_SEGUROS', 'cancelar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
+          {sel.status === 'VIGENTE' && pode('PAT_SEGUROS', 'renovar') && <button onClick={async () => { const a = await pedirTexto('Número da nova apólice:'); if (a && a.trim()) acao('renovar', { apolice: a.trim() }) }}>Renovar</button>}
+          {['RASCUNHO', 'VIGENTE'].includes(sel.status) && pode('PAT_SEGUROS', 'cancelar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
         </div>
         <p className="muted">{sel.cobertura}{sel.beneficiario && ` · beneficiário ${sel.beneficiario}`} · {sel.parcelas} parcela(s){sel.apolice_anterior_id && ' · renovação'}</p>
         <div className="tabela"><table><thead><tr><th>Bem</th><th>Risco</th><th className="num">Valor segurado</th><th className="num">Franquia</th></tr></thead>

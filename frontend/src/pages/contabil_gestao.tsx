@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, baixar, brl, dataBR, hoje } from '../api'
 import Modal from '../components/Modal'
+import { pedirTexto } from '../components/Dialogo'
+import { rotuloCodigo } from '../rotulos'
 
 async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: () => void) {
   try { setErro(''); await f(); depois?.() } catch (e: any) { setErro(e.message) }
@@ -72,7 +74,7 @@ export function Lotes() {
         <thead><tr><th>Nº</th><th>Descrição</th><th className="num">Lançamentos</th><th className="num">Total</th><th>Situação</th><th></th></tr></thead>
         <tbody>{lotes.map(l => (
           <tr key={l.id}><td>{l.numero}</td><td>{l.descricao}</td><td className="num">{l.quantidade}</td><td className="num">{brl(l.total)}</td>
-            <td><span className={`status ${l.estado === 'EFETIVADO' ? 'FATURADO' : ['CANCELADO', 'ESTORNADO'].includes(l.estado) ? 'CANCELADO' : 'ABERTO'}`}>{l.estado}</span></td>
+            <td><span className={`status ${l.estado === 'EFETIVADO' ? 'FATURADO' : ['CANCELADO', 'ESTORNADO'].includes(l.estado) ? 'CANCELADO' : 'ABERTO'}`}>{rotuloCodigo(l.estado)}</span></td>
             <td className="acoes">
               {['ABERTO', 'CONFERIDO'].includes(l.estado) && <>
                 <button className="pequeno" onClick={() => tentar(async () => setConferencia(await api(`/contabil/lotes/${l.id}/conferir`, { method: 'POST' })), setErro, carregar)}>Conferir</button>
@@ -180,10 +182,10 @@ export function ConciliacaoContabil() {
           <tr key={l.conta_id}><td>{l.conta}</td><td className="muted" style={{ whiteSpace: 'normal' }}>{l.auxiliar}</td>
             <td className="num">{brl(l.saldo_contabil)}</td><td className="num">{brl(l.saldo_auxiliar)}</td>
             <td className="num"><strong>{brl(l.diferenca)}</strong></td>
-            <td><span className={`status ${l.situacao === 'CONCILIADA' ? 'FATURADO' : l.situacao === 'JUSTIFICADA' ? 'PARCIAL' : 'CANCELADO'}`}>{l.situacao}</span>
+            <td><span className={`status ${l.situacao === 'CONCILIADA' ? 'FATURADO' : l.situacao === 'JUSTIFICADA' ? 'PARCIAL' : 'CANCELADO'}`}>{rotuloCodigo(l.situacao)}</span>
               {l.justificativa && <div className="muted">{l.justificativa}</div>}</td>
-            <td className="acoes">{l.situacao !== 'CONCILIADA' && <button className="pequeno" onClick={() => {
-              const j = prompt('Justificativa da diferença'); if (j) tentar(() => api('/contabil/conciliacao/justificar', { body: { conta_id: l.conta_id, data_base: data, justificativa: j } }), setErro, carregar)
+            <td className="acoes">{l.situacao !== 'CONCILIADA' && <button className="pequeno" onClick={async () => {
+              const j = await pedirTexto('Justificativa da diferença'); if (j) tentar(() => api('/contabil/conciliacao/justificar', { body: { conta_id: l.conta_id, data_base: data, justificativa: j } }), setErro, carregar)
             }}>Justificar</button>}</td></tr>
         ))}</tbody>
       </table>{linhas.length === 0 && <div className="vazio">Nenhuma conta com controle auxiliar parametrizada.</div>}</div>
@@ -221,13 +223,13 @@ export function FechamentoContabil() {
         <tbody>{chk.passos.map((p: any) => <tr key={p.codigo}><td>{p.ok ? '✓' : '✗'}</td><td>{p.link ? <a href={p.link}>{p.descricao}</a> : p.descricao}</td><td className="muted">{p.detalhe}</td></tr>)}</tbody>
       </table></div>}
       <div className="botoes" style={{ justifyContent: 'flex-start' }}>
-        {chk && !chk.periodo_fechado && <button className="primario" onClick={() => {
-          const motivo = chk.pronto ? null : prompt('Há pendências. Motivo para fechar mesmo assim:')
+        {chk && !chk.periodo_fechado && <button className="primario" onClick={async () => {
+          const motivo = chk.pronto ? null : await pedirTexto('Há pendências. Motivo para fechar mesmo assim:')
           if (!chk.pronto && !motivo) return
           tentar(async () => { await api('/contabil/fechamento', { body: { ano, mes, forcar: !chk.pronto, motivo } }); setMsg('Período fechado.') }, setErro, carregar)
         }}>Fechar período</button>}
-        {chk?.periodo_fechado && <button onClick={() => {
-          const motivo = prompt('Motivo da reabertura (fica registrado)')
+        {chk?.periodo_fechado && <button onClick={async () => {
+          const motivo = await pedirTexto('Motivo da reabertura (fica registrado)')
           if (motivo) tentar(async () => { await api('/contabil/periodos/reabrir', { body: { ano, mes, motivo } }); setMsg('Período reaberto.') }, setErro, carregar)
         }}>Reabrir período</button>}
       </div>

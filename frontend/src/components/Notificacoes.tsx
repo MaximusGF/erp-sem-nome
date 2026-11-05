@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
+import Icone from './Icone'
 
 type Aviso = { id: number; tipo: string; titulo: string; mensagem: string; link: string | null; criada_em: string; lida_em: string | null }
 
@@ -20,10 +21,19 @@ export default function Notificacoes() {
     setAberto(false); carregar()
     if (a.link) navigate(a.link)
   }
+  useEffect(() => {
+    if (!aberto) return
+    const fora = (e: MouseEvent) => { if (!(e.target as HTMLElement).closest?.('.notificacoes')) setAberto(false) }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setAberto(false) }
+    document.addEventListener('mousedown', fora)
+    document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('mousedown', fora); document.removeEventListener('keydown', esc) }
+  }, [aberto])
   return (
     <div className="notificacoes">
-      <button className="grupo" onClick={() => setAberto(!aberto)} aria-label="Notificações">
-        Avisos{dados.nao_lidas > 0 && <span className="contador">{dados.nao_lidas}</span>}
+      <button className="icone-botao" onClick={() => setAberto(!aberto)} aria-expanded={aberto} title="Avisos"
+        aria-label={dados.nao_lidas > 0 ? `Avisos: ${dados.nao_lidas} não lido(s)` : 'Avisos'}>
+        <Icone nome="sino" />{dados.nao_lidas > 0 && <span className="contador" aria-hidden="true">{dados.nao_lidas}</span>}
       </button>
       {aberto && (
         <div className="painel-avisos" role="dialog" aria-label="Avisos">

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, brl, dataBR, hoje } from '../api'
 import Modal from '../components/Modal'
+import { pedirTexto } from '../components/Dialogo'
 
 async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: () => void) {
   try { setErro(''); await f(); depois?.() } catch (e: any) { setErro(e.message) }
@@ -88,7 +89,7 @@ export function Aplicacoes() {
           <td>{a.indexador === 'PRE' ? `${a.taxa_pre_anual}% a.a.` : `${a.percentual_indexador}% ${a.indexador}`}</td><td>{dataBR(a.data_aplicacao)}</td><td>{dataBR(a.vencimento)}</td>
           <td className="num">{brl(a.valor_aplicado)}</td><td className="num">{brl(a.saldo_bruto)}</td><td className="num">{a.simulacao_hoje ? brl(a.simulacao_hoje.valor_liquido) : '—'}</td><td>{a.estado}</td>
           <td className="acoes">{a.estado === 'ATIVA' && <>
-            <button className="pequeno" onClick={() => { const c = prompt('Competência do rendimento (AAAA-MM):', hoje().slice(0, 7)); if (c) tentar(() => api(`/tesouraria/aplicacoes/${a.id}/rendimento?competencia=${c}`, { method: 'POST' }), setErro, recarregar) }}>Rendimento</button>
+            <button className="pequeno" onClick={async () => { const c = await pedirTexto('Competência do rendimento (AAAA-MM):', hoje().slice(0, 7)); if (c) tentar(() => api(`/tesouraria/aplicacoes/${a.id}/rendimento?competencia=${c}`, { method: 'POST' }), setErro, recarregar) }}>Rendimento</button>
             <button className="pequeno primario" onClick={() => setResg({ ap: a, valor: '', data: hoje(), sim: null })}>Resgatar</button></>}
             <button className="pequeno" onClick={() => tentar(async () => setMovs({ ap: a, linhas: await api(`/tesouraria/aplicacoes/${a.id}/movimentos`) }), setErro)}>Extrato</button></td></tr>)}</tbody>
       </table>{itens.length === 0 && <div className="vazio">Nenhuma aplicação.</div>}</div>
@@ -147,7 +148,7 @@ export function Cambio() {
       <div className="topo"><h1>Câmbio e variação cambial</h1>
         <div className="botoes" style={{ marginTop: 0 }}>
           <button onClick={() => setVinc({ titulo_id: '', moeda: 'USD', valor_moeda: '', taxa: '' })}>Título em moeda estrangeira</button>
-          <button onClick={() => { const d = prompt('Ajustar pela PTAX de (AAAA-MM-DD):', hoje()); if (d) tentar(async () => { const r: any = await api('/tesouraria/cambio/ajuste-mensal', { body: { data: d } }); setMsg(`${r.ajustados} título(s) ajustado(s). ${r.erros.join(' ')}`) }, setErro, recarregar) }}>Ajuste do mês</button>
+          <button onClick={async () => { const d = await pedirTexto('Ajustar pela PTAX de (AAAA-MM-DD):', hoje()); if (d) tentar(async () => { const r: any = await api('/tesouraria/cambio/ajuste-mensal', { body: { data: d } }); setMsg(`${r.ajustados} título(s) ajustado(s). ${r.erros.join(' ')}`) }, setErro, recarregar) }}>Ajuste do mês</button>
           <button className="primario" onClick={() => setNovo({ numero: '', tipo: 'IMPORTACAO', titulo_id: '', conta_bancaria_id: null, moeda: 'USD', valor_moeda: '', taxa: '', data_contratacao: hoje(), data_liquidacao_prevista: hoje(2), iof: 0, tarifa: 0 })}>Novo contrato</button></div></div>
       {erro && <div className="erro">{erro}</div>}{msg && <div className="aviso">{msg}</div>}
       <p className="muted">O título em moeda estrangeira guarda o valor na moeda; o saldo em reais é ajustado pela cotação (variação ativa ou passiva na contabilidade).
@@ -162,7 +163,7 @@ export function Cambio() {
         <tbody>{contratos.itens.map((c: any) => <tr key={c.id}><td>{c.numero}</td><td>{c.tipo}</td><td className="num">{c.moeda} {c.valor_moeda}</td><td className="num">{Number(c.taxa).toFixed(4)}</td><td className="num">{brl(c.valor_reais)}</td>
           <td>{dataBR(c.data_liquidacao ?? c.data_liquidacao_prevista)}</td><td>{c.estado}</td>
           <td className="acoes">{c.estado === 'ABERTO' && <>
-            <button className="pequeno primario" onClick={() => { const d = prompt('Data da liquidação:', hoje()); if (d) tentar(() => api(`/tesouraria/cambio/contratos/${c.id}/liquidar`, { body: { data: d } }), setErro, recarregar) }}>Liquidar</button>
+            <button className="pequeno primario" onClick={async () => { const d = await pedirTexto('Data da liquidação:', hoje()); if (d) tentar(() => api(`/tesouraria/cambio/contratos/${c.id}/liquidar`, { body: { data: d } }), setErro, recarregar) }}>Liquidar</button>
             <button className="pequeno" onClick={() => tentar(() => api(`/tesouraria/cambio/contratos/${c.id}/cancelar`, { method: 'POST' }), setErro, recarregar)}>Cancelar</button></>}</td></tr>)}</tbody></table></div>
 
       {vinc && <Modal estreito titulo="Título em moeda estrangeira" onFechar={() => setVinc(null)}>
@@ -388,7 +389,7 @@ export function Fechamentos() {
         <div className="botoes"><button className="primario" onClick={() => tentar(() => api('/tesouraria/fechamentos', { body: { data_ate: data, justificativa: just || null } }), setErro, () => { setJust(''); fech.recarregar() })}>Fechar período</button></div></div>
       <div className="tabela"><table><thead><tr><th>Até</th><th>Situação</th><th>Fechado em</th><th>Justificativa</th><th></th></tr></thead>
         <tbody>{fech.itens.map((f: any) => <tr key={f.id}><td>{dataBR(f.data_ate)}</td><td>{f.estado}</td><td>{dataBR(f.fechado_em)}</td><td>{f.justificativa}{f.motivo_reabertura && ` · reaberto: ${f.motivo_reabertura}`}</td>
-          <td className="acoes">{f.estado === 'FECHADO' && <button className="pequeno" onClick={() => { const m = prompt('Motivo da reabertura:'); if (m) tentar(() => api(`/tesouraria/fechamentos/${f.id}/reabrir`, { body: { motivo: m } }), setErro, fech.recarregar) }}>Reabrir</button>}</td></tr>)}</tbody></table></div>
+          <td className="acoes">{f.estado === 'FECHADO' && <button className="pequeno" onClick={async () => { const m = await pedirTexto('Motivo da reabertura:'); if (m) tentar(() => api(`/tesouraria/fechamentos/${f.id}/reabrir`, { body: { motivo: m } }), setErro, fech.recarregar) }}>Reabrir</button>}</td></tr>)}</tbody></table></div>
     </>
   )
 }
@@ -408,7 +409,7 @@ export function Indices() {
       <div className="topo"><h1>Índices econômicos</h1>
         <div className="botoes" style={{ marginTop: 0 }}>
           <select value={codigo} onChange={e => setCodigo(e.target.value)}>{['CDI', 'SELIC', 'IPCA', 'IGPM', 'INPC', 'TR', 'POUPANCA'].map(c => <option key={c}>{c}</option>)}</select>
-          <button onClick={() => { const de = prompt('Buscar no Bacen desde (AAAA-MM-DD):', `${new Date().getFullYear() - 1}-01-01`); if (de) tentar(async () => { const r: any = await api(`/tesouraria/indices/${codigo}/bcb?de=${de}&ate=${hoje()}`, { method: 'POST' }); setMsg(`${r.importados} competência(s) do Bacen (série ${r.serie}).`) }, setErro, lista.recarregar) }}>Buscar no Bacen</button>
+          <button onClick={async () => { const de = await pedirTexto('Buscar no Bacen desde (AAAA-MM-DD):', `${new Date().getFullYear() - 1}-01-01`); if (de) tentar(async () => { const r: any = await api(`/tesouraria/indices/${codigo}/bcb?de=${de}&ate=${hoje()}`, { method: 'POST' }); setMsg(`${r.importados} competência(s) do Bacen (série ${r.serie}).`) }, setErro, lista.recarregar) }}>Buscar no Bacen</button>
           <label className="botao">Importar CSV<input type="file" hidden onChange={e => { const a = e.target.files?.[0]; if (!a) return; const fd = new FormData(); fd.append('codigo', codigo); fd.append('arquivo', a); tentar(async () => { const r: any = await api('/tesouraria/indices/importar', { form: fd }); setMsg(`${r.importados} importado(s).`) }, setErro, lista.recarregar) }} /></label>
           <button onClick={() => setEmp({ id: '', indice: 'CDI', percentual_indice: 100, competencia: hoje().slice(0, 7), dados: null })}>Empréstimo pós-fixado</button>
           <button onClick={() => setRec({ id: '', indice: 'IPCA', mes_reajuste: new Date().getMonth() + 1, percentual_adicional: 0, dados: null })}>Reajuste de recorrente</button>

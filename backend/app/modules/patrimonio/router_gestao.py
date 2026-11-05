@@ -243,17 +243,17 @@ def lancar_custo(id: int, dados: CustoIn, ctx: Contexto = Depends(perm(AQU, "alt
 
 
 def _acao_aquisicao(acao: str, funcao, com_motivo: bool = False):
-    def rota(id: int, dados: MotivoIn | None = None, ctx: Contexto = Depends(perm(AQU, acao)),
-             db: Session = Depends(get_db)):
-        aq = _da_filial(db, Aquisicao, id, ctx, "Aquisição")
-        if com_motivo:
-            if dados is None:
-                raise HTTPException(422, "Informe o motivo")
-            aq = funcao(db, aq, dados.motivo, _uid(ctx))
-        else:
-            aq = funcao(db, aq, _uid(ctx))
-        db.commit()
-        return _aquisicao_out(db, aq)
+    # sem motivo, a rota não declara corpo: um `{}` enviado pela tela é ignorado em vez de validado contra MotivoIn
+    if com_motivo:
+        def rota(id: int, dados: MotivoIn, ctx: Contexto = Depends(perm(AQU, acao)), db: Session = Depends(get_db)):
+            aq = funcao(db, _da_filial(db, Aquisicao, id, ctx, "Aquisição"), dados.motivo, _uid(ctx))
+            db.commit()
+            return _aquisicao_out(db, aq)
+    else:
+        def rota(id: int, ctx: Contexto = Depends(perm(AQU, acao)), db: Session = Depends(get_db)):
+            aq = funcao(db, _da_filial(db, Aquisicao, id, ctx, "Aquisição"), _uid(ctx))
+            db.commit()
+            return _aquisicao_out(db, aq)
     return rota
 
 

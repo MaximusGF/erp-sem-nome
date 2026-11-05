@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { api, apiLista, baixar, dataBR, setToken } from '../api'
 import Modal from '../components/Modal'
 import Paginador, { TAMANHO_PAGINA } from '../components/Paginador'
+import { confirmar as confirmarDialogo, pedirTexto } from '../components/Dialogo'
 
 export const rotulo = (s?: string | null) => (s ?? '').replaceAll('_', ' ').toLowerCase().replace(/^./, c => c.toUpperCase())
 export const dataHora = (s?: string | null) => (s ? `${dataBR(s)} ${String(s).slice(11, 16)}` : '')
@@ -137,9 +138,9 @@ export function TelaCrud({ def }: { def: Def }) {
   }
   const executar = async (a: Acao) => {
     setErro(''); setAviso('')
-    if (a.confirmar && !confirm(a.confirmar)) return
-    let body = a.body ? a.body(form) : {}
-    if (a.motivo) { const m = prompt(a.motivo); if (!m) return; body = { ...body, [a.campoMotivo ?? 'motivo']: m } }
+    if (a.confirmar && !(await confirmarDialogo(a.confirmar))) return
+    let body = a.body ? await a.body(form) : {}  // o corpo pode perguntar algo ao usuário (diálogo)
+    if (a.motivo) { const m = await pedirTexto(a.motivo); if (!m) return; body = { ...body, [a.campoMotivo ?? 'motivo']: m } }
     try {
       const r = await api(a.caminho(form), { method: 'POST', body })
       if (r?.token) setAviso(`Novo token (guarde agora): ${r.token}`)
@@ -266,7 +267,7 @@ const DEF_SSO: Def = {
 
 function Vinculos() {
   const { lista, carregar, erro } = useLista('/seguranca/sso/vinculos')
-  const remover = async (id: number) => { if (confirm('Remover o vínculo com a identidade externa?')) { await api(`/seguranca/sso/vinculos/${id}`, { method: 'DELETE' }); carregar() } }
+  const remover = async (id: number) => { if (await confirmarDialogo('Remover o vínculo com a identidade externa?')) { await api(`/seguranca/sso/vinculos/${id}`, { method: 'DELETE' }); carregar() } }
   return <>{erro && <div className="erro">{erro}</div>}
     <p className="muted">Identidades externas ligadas aos usuários: sub do OIDC e externalId do SCIM. O provisionamento SCIM 2.0 fica em /api/scim/v2 com o token de uma credencial técnica do tipo SCIM.</p>
     <TabelaSimples linhas={lista} colunas={[['usuario', 'Usuário'], ['origem', 'Origem'], ['id_externo', 'Identificador externo'], ['criado_em', 'Criado', r => dataHora(r.criado_em)],
@@ -313,7 +314,7 @@ export function BotoesSso() {
 
 function SessoesAtivas() {
   const { lista, carregar, erro } = useLista('/seguranca/sessoes')
-  const encerrar = async (id: number) => { const m = prompt('Motivo da revogação'); if (!m) return; await api(`/seguranca/sessoes/${id}/revogar`, { body: { motivo: m } }); carregar() }
+  const encerrar = async (id: number) => { const m = await pedirTexto('Motivo da revogação'); if (!m) return; await api(`/seguranca/sessoes/${id}/revogar`, { body: { motivo: m } }); carregar() }
   return <>{erro && <div className="erro">{erro}</div>}<button onClick={carregar}>Atualizar</button>
     <TabelaSimples linhas={lista} vazio="Ninguém conectado." colunas={[['usuario', 'Usuário'], ['dispositivo', 'Dispositivo'], ['local_aproximado', 'Local aproximado'], ['metodo', 'Método'],
       ['inicio', 'Login', r => dataHora(r.inicio)], ['ultimo_uso', 'Última atividade', r => dataHora(r.ultimo_uso)], ['token_id_hash', 'Token (hash)'],
@@ -336,7 +337,7 @@ function Dispositivos() {
   const acao = async (id: number, nome: string, motivo?: boolean) => {
     setMsg('')
     let body = {}
-    if (motivo) { const m = prompt('Motivo do bloqueio'); if (!m) return; body = { motivo: m } }
+    if (motivo) { const m = await pedirTexto('Motivo do bloqueio'); if (!m) return; body = { motivo: m } }
     try { await api(`/seguranca/dispositivos/${id}/${nome}`, { body }); carregar() } catch (e: any) { setMsg(e.message) }
   }
   return <>{(erro || msg) && <div className="erro">{erro || msg}</div>}
@@ -368,7 +369,7 @@ const DEF_CRED: Def = {
   grades: [{ k: 'rotacoes', titulo: '08 · Rotações', ro: true, nova: () => ({}), colunas: [{ k: 'data', r: 'Data' }, { k: 'operador', r: 'Operador' }, { k: 'resultado', r: 'Resultado' }, { k: 'revogada', r: 'Anterior revogada', t: 'check' }] }],
   preparar: f => { const { rotacoes, ...resto } = f; return resto },
   acoes: [{ rotulo: 'Rotacionar', caminho: r => `/seguranca/credenciais/${r.id}/rotacionar`, quando: r => r.status === 'ATIVA',
-    body: r => r.tipo === 'EXTERNA' ? { nova_referencia: prompt('Nova referência no cofre') } : r.tipo === 'OIDC' ? { novo_segredo: prompt('Novo client secret') } : {} },
+    body: async r => r.tipo === 'EXTERNA' ? { nova_referencia: await pedirTexto('Nova referência no cofre') } : r.tipo === 'OIDC' ? { novo_segredo: await pedirTexto('Novo client secret') } : {} },
     { rotulo: 'Revogar', caminho: r => `/seguranca/credenciais/${r.id}/revogar`, quando: r => r.status === 'ATIVA', motivo: 'Motivo da revogação', perigo: true }],
 }
 
@@ -437,7 +438,7 @@ export function AcessosConcessoes() {
 
 function ItensRevisao({ c, recarregar, setErro }: { c: any; recarregar: () => void; setErro: (m: string) => void }) {
   const decidir = async (item: any, decisao: string) => {
-    const motivo = decisao === 'REVOGAR' || item.alerta ? prompt('Motivo da decisão') : ''
+    const motivo = decisao === 'REVOGAR' || item.alerta ? await pedirTexto('Motivo da decisão') : ''
     if (motivo === null) return
     try { await api(`/seguranca/revisoes/${c.id}/itens/${item.id}/decidir`, { body: { decisao, motivo } }); recarregar() } catch (e: any) { setErro(e.message) }
   }
@@ -520,7 +521,7 @@ export function MeuMfa({ aoConcluir }: { aoConcluir?: (token?: string) => void }
     setErro('')
     try { const r = await api('/auth/mfa/confirmar', { body: { codigo } }); setCodigos(r.codigos_recuperacao); setIni(null); carregar(); if (r.access_token) setToken(r.access_token) } catch (e: any) { setErro(e.message) }
   }
-  const desativar = async () => { const c = prompt('Código atual do autenticador'); if (!c) return; try { await api('/auth/mfa/desativar', { body: { codigo: c } }); carregar() } catch (e: any) { setErro(e.message) } }
+  const desativar = async () => { const c = await pedirTexto('Código atual do autenticador'); if (!c) return; try { await api('/auth/mfa/desativar', { body: { codigo: c } }); carregar() } catch (e: any) { setErro(e.message) } }
   return <div className="card" style={{ maxWidth: 560 }}>
     <h2>Autenticação em dois fatores</h2>{erro && <div className="erro">{erro}</div>}
     {st && <p>Situação: <Status s={st.ativo ? 'ATIVO' : 'INATIVO'} /> {st.exigido && <span className="aviso">A política exige MFA para você.</span>}{st.ativo && <span className="muted"> · {st.codigos_restantes} código(s) de recuperação</span>}</p>}

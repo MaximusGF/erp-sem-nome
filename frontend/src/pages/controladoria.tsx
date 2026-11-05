@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, brl, hoje, MESES } from '../api'
 import Modal from '../components/Modal'
+import { rotuloCodigo } from '../rotulos'
 
 async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: () => void) {
   try { setErro(''); await f(); depois?.() } catch (e: any) { setErro(e.message) }
@@ -20,7 +21,7 @@ const Sel = ({ itens, value, onChange, vazio }: { itens: any[]; value: any; onCh
   </select>
 )
 const Situacao = ({ s }: { s: string }) =>
-  <span className={`status ${['APROVADO', 'APROVADA', 'APLICADO', 'OK', 'CONCLUIDO'].includes(s) ? 'FATURADO' : ['REPROVADA', 'REPROVADO', 'CRITICO', 'CANCELADO'].includes(s) ? 'CANCELADO' : 'ABERTO'}`}>{s}</span>
+  <span className={`status ${['APROVADO', 'APROVADA', 'APLICADO', 'OK', 'CONCLUIDO'].includes(s) ? 'FATURADO' : ['REPROVADA', 'REPROVADO', 'CRITICO', 'CANCELADO'].includes(s) ? 'CANCELADO' : 'ABERTO'}`}>{rotuloCodigo(s)}</span>
 
 // ---- Orçamento: versões, linhas, acompanhamento, forecast e remanejamento (ERP-0170, 0173, 0175) ----
 

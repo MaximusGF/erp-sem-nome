@@ -61,12 +61,13 @@ export default function Login() {
 
   return (
     <div className="login">
+      <img className="logo-login" src="/marca/logo-ijp-olive.png" alt="Grupo IJP" width={190} height={93} />
       {etapa === 'login' ? (
         <form className="card" onSubmit={entrar}>
-          <h1>ERP — Entrar</h1>
-          {erro && <div className="erro">{erro}</div>}
-          <input type="email" placeholder="E-mail" autoFocus required value={email} onChange={e => setEmail(e.target.value)} />
-          <input type="password" placeholder="Senha" required value={senha} onChange={e => setSenha(e.target.value)} />
+          <h1>Entrar no ERP</h1>
+          {erro && <div className="erro" role="alert">{erro}</div>}
+          <input type="email" placeholder="E-mail" aria-label="E-mail" autoComplete="username" autoFocus required value={email} onChange={e => setEmail(e.target.value)} />
+          <input type="password" placeholder="Senha" aria-label="Senha" autoComplete="current-password" required value={senha} onChange={e => setSenha(e.target.value)} />
           {pedirMfa && <input inputMode="numeric" placeholder="Código MFA ou de recuperação" autoFocus value={codigoMfa} onChange={e => setCodigoMfa(e.target.value)} />}
           <button className="primario" disabled={enviando}>{enviando ? 'Entrando…' : 'Entrar'}</button>
           <BotoesSso />

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { api, apiLista } from '../api'
 import Modal from './Modal'
 import Paginador, { TAMANHO_PAGINA } from './Paginador'
@@ -16,6 +17,8 @@ export type Campo = {
   numerico?: boolean // select cujo valor deve ir como número
   span?: 1 | 2 | 3 | 4
   ajuda?: string
+  /** título do bloco a que o campo pertence; o título aparece antes do primeiro campo de cada bloco */
+  grupo?: string
 }
 
 export type Coluna = {
@@ -34,7 +37,19 @@ type Props = {
   semBusca?: boolean
   acoes?: (row: any, recarregar: () => void) => React.ReactNode
   somenteLeitura?: (row: any) => boolean
+  /** quando um campo muda, a tela pode completar outros (ex.: filial puxa a raiz do CNPJ da coligada; CEP traz o
+   *  endereço). Pode devolver uma Promise: o resultado entra se o campo ainda tiver o mesmo valor quando ela voltar. */
+  aoMudar?: (campo: string, valor: any, registro: Record<string, any>) => Patch | Promise<Patch> | undefined
+  /** orientação sobre a lista, logo abaixo do título (ex.: qual empresa a lista mostra) */
+  aviso?: React.ReactNode
+  /** conferência antes de enviar, com mensagem que explica o que fazer (o backend continua validando) */
+  validar?: (registro: Record<string, any>) => string | null
+  /** endereço para incluir um registro novo quando não é o `endpoint` (ex.: filial de outra coligada) */
+  enderecoCriacao?: (registro: Record<string, any>) => string
+  /** depois de salvar com sucesso (o registro devolvido pela API e se era novo) */
+  aoSalvar?: (registro: any, novo: boolean) => void
 }
+type Patch = Record<string, any> | undefined
 
 export function useOpcoes(campos: Campo[]) {
   const [opcoes, setOpcoes] = useState<Record<string, Opcao[]>>({})
@@ -53,20 +68,27 @@ export function useOpcoes(campos: Campo[]) {
 }
 
 /** Tela genérica de cadastro: lista com busca + formulário em modal. */
-export default function Cadastro({ titulo, endpoint, colunas, campos, padrao, semBusca, acoes, somenteLeitura }: Props) {
-  const [linhas, setLinhas] = useState<any[]>([])
+export default function Cadastro({ titulo, endpoint, colunas, campos, padrao, semBusca, acoes, somenteLeitura, aoMudar, aviso, validar, enderecoCriacao, aoSalvar }: Props) {
+  const [linhas, setLinhas] = useState<any[] | null>(null)
   const [total, setTotal] = useState(0)
   const [offset, setOffset] = useState(0)
-  const [busca, setBusca] = useState('')
+  // a busca pode vir no endereço (?q=…), por exemplo de um resultado da busca universal
+  const [params] = useSearchParams()
+  const [busca, setBusca] = useState(() => params.get('q') ?? '')
+  const [termo, setTermo] = useState(() => params.get('q') ?? '')  // a busca vai ao servidor só quando o usuário para de digitar
+  useEffect(() => { const q = params.get('q'); if (q != null) { setBusca(q); setTermo(q) } }, [params])
   const [editando, setEditando] = useState<Record<string, any> | null>(null)
+  const [confirmarExclusao, setConfirmarExclusao] = useState(false)
   const [erro, setErro] = useState('')
   const opcoes = useOpcoes(campos)
 
+  useEffect(() => { const t = window.setTimeout(() => { setTermo(busca.trim()); setOffset(0) }, 300); return () => window.clearTimeout(t) }, [busca])
+
   // paginação no servidor (X-Total-Count); a busca vai como q
   const carregar = useCallback(() => {
-    apiLista(endpoint, { limite: TAMANHO_PAGINA, offset, q: busca || undefined })
-      .then(p => { setLinhas(p.itens); setTotal(p.total) }).catch(e => setErro(e.message))
-  }, [endpoint, busca, offset])
+    apiLista(endpoint, { limite: TAMANHO_PAGINA, offset, q: termo || undefined })
+      .then(p => { setLinhas(p.itens); setTotal(p.total) }).catch(e => { setLinhas(l => l ?? []); setErro(e.message) })
+  }, [endpoint, termo, offset])
 
   useEffect(() => { carregar() }, [carregar])
   useEffect(() => { setOffset(0) }, [endpoint, busca])
@@ -76,6 +98,8 @@ export default function Cadastro({ titulo, endpoint, colunas, campos, padrao, se
   const salvar = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!editando) return
+    const problema = validar?.(editando)
+    if (problema) { setErro(problema); return }
     const corpo: Record<string, any> = {}
     for (const c of campos) {
       const v = editando[c.key]
@@ -86,15 +110,17 @@ export default function Cadastro({ titulo, endpoint, colunas, campos, padrao, se
     }
     try {
       setErro('')
-      if (editando.id) await api(`${base}/${editando.id}`, { method: 'PUT', body: corpo })
-      else await api(base, { body: corpo })
+      const salvo = editando.id ? await api(`${base}/${editando.id}`, { method: 'PUT', body: corpo })
+        : await api(enderecoCriacao?.(editando) ?? base, { body: corpo })
+      aoSalvar?.(salvo, !editando.id)
       setEditando(null)
       carregar()
     } catch (e: any) { setErro(e.message) }
   }
 
   const excluir = async () => {
-    if (!editando?.id || !confirm('Excluir este registro?')) return
+    if (!editando?.id) return
+    if (!confirmarExclusao) { setConfirmarExclusao(true); return }  // segundo clique confirma (no próprio modal)
     try {
       await api(`${base}/${editando.id}`, { method: 'DELETE' })
       setEditando(null)
@@ -102,7 +128,17 @@ export default function Cadastro({ titulo, endpoint, colunas, campos, padrao, se
     } catch (e: any) { setErro(e.message) }
   }
 
-  const set = (k: string, v: any) => setEditando(prev => ({ ...prev!, [k]: v }))
+  const editandoRef = useRef(editando)
+  editandoRef.current = editando
+  const set = (k: string, v: any) => {
+    const novo = { ...editandoRef.current!, [k]: v }
+    const extra = aoMudar?.(k, v, novo)
+    if (extra instanceof Promise) {
+      setEditando(novo)
+      extra.then(p => { if (p) setEditando(atual => (atual && atual[k] === v ? { ...atual, ...p } : atual)) }).catch(() => undefined)
+    } else setEditando({ ...novo, ...(extra ?? {}) })
+  }
+  const abrir = (registro: Record<string, any>) => { setErro(''); setConfirmarExclusao(false); setEditando(registro) }
   const rotuloOpcao = (c: Campo, v: any) => (c.opcoes ?? opcoes[c.key] ?? []).find(o => o.value === String(v))?.label
   const bloqueado = editando && somenteLeitura ? somenteLeitura(editando) : false
 
@@ -110,11 +146,13 @@ export default function Cadastro({ titulo, endpoint, colunas, campos, padrao, se
     <>
       <div className="topo">
         <h1>{titulo}</h1>
-        <button className="primario" onClick={() => { setErro(''); setEditando({ ...padrao }) }}>Novo</button>
+        {linhas && <span className="contagem">{total} registro{total === 1 ? '' : 's'}</span>}
+        <button className="primario" onClick={() => abrir({ ...padrao })}>Novo</button>
       </div>
+      {aviso && <div className="info">{aviso}</div>}
       {!semBusca && (
         <div className="filtros">
-          <input placeholder="Buscar…" value={busca} onChange={e => setBusca(e.target.value)} />
+          <input type="search" placeholder="Buscar…" aria-label={`Buscar em ${titulo}`} value={busca} onChange={e => setBusca(e.target.value)} />
         </div>
       )}
       {erro && !editando && <div className="erro">{erro}</div>}
@@ -124,8 +162,8 @@ export default function Cadastro({ titulo, endpoint, colunas, campos, padrao, se
             <tr>{colunas.map(c => <th key={c.key} className={c.num ? 'num' : ''}>{c.label}</th>)}{acoes && <th />}</tr>
           </thead>
           <tbody>
-            {linhas.map(l => (
-              <tr key={l.id ?? l.uf ?? l.chave} className="clicavel" onClick={() => { setErro(''); setEditando({ ...l }) }}>
+            {(linhas ?? []).map(l => (
+              <tr key={l.id ?? l.uf ?? l.chave} className="clicavel" onClick={() => abrir({ ...l })}>
                 {colunas.map(c => {
                   const campo = campos.find(x => x.key === c.key)
                   const valor = c.formato ? c.formato(l[c.key], l) : (campo && (campo.fonte || campo.opcoes))
@@ -137,7 +175,8 @@ export default function Cadastro({ titulo, endpoint, colunas, campos, padrao, se
             ))}
           </tbody>
         </table>
-        {linhas.length === 0 && <div className="vazio">Nenhum registro encontrado.</div>}
+        {linhas === null && <div style={{ padding: 16 }}><div className="esqueleto" role="status" aria-label="Carregando"><i /><i /><i /></div></div>}
+        {linhas?.length === 0 && <div className="vazio">{termo ? `Nada encontrado para “${termo}”.` : 'Nenhum registro ainda. Use “Novo” para incluir o primeiro.'}</div>}
       </div>
       <Paginador total={total} limite={TAMANHO_PAGINA} offset={offset} onMudar={setOffset} />
 
@@ -147,8 +186,10 @@ export default function Cadastro({ titulo, endpoint, colunas, campos, padrao, se
           <form onSubmit={salvar}>
             <fieldset disabled={bloqueado} className="sem-borda">
               <div className="form">
-                {campos.map(c => (
-                  <label key={c.key} className={`span${c.span ?? 2}${c.tipo === 'checkbox' ? ' check' : ''}`} title={c.ajuda}>
+                {campos.map((c, i) => (
+                  <Fragment key={c.key}>
+                  {c.grupo && c.grupo !== campos[i - 1]?.grupo && <div className="grupo-form">{c.grupo}</div>}
+                  <label className={`span${c.span ?? 2}${c.tipo === 'checkbox' ? ' check' : ''}`}>
                     {c.tipo === 'checkbox' ? (
                       <><input type="checkbox" checked={!!editando[c.key]} onChange={e => set(c.key, e.target.checked)} />{c.label}</>
                     ) : (
@@ -170,12 +211,15 @@ export default function Cadastro({ titulo, endpoint, colunas, campos, padrao, se
                         )}
                       </>
                     )}
+                    {c.ajuda && <small style={{ fontWeight: 400 }}>{c.ajuda}</small>}
                   </label>
+                  </Fragment>
                 ))}
               </div>
             </fieldset>
+            {campos.some(c => c.obrigatorio) && !bloqueado && <p className="muted" style={{ margin: '12px 0 0' }}>* campo obrigatório</p>}
             <div className="botoes">
-              {editando.id && !bloqueado && <button type="button" className="perigo" onClick={excluir}>Excluir</button>}
+              {editando.id && !bloqueado && <button type="button" className="perigo" onClick={excluir}>{confirmarExclusao ? 'Confirmar exclusão' : 'Excluir'}</button>}
               <button type="button" onClick={() => setEditando(null)}>Fechar</button>
               {!bloqueado && <button type="submit" className="primario">Salvar</button>}
             </div>

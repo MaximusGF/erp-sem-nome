@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, num } from '../api'
 import Modal from '../components/Modal'
+import { pedirTexto } from '../components/Dialogo'
+import { rotuloCodigo } from '../rotulos'
 
 type Sistema = { id: number; codigo: string; nome: string; tipo: string; responsavel: string | null; ativo: boolean }
 type Chave = {
@@ -60,7 +62,7 @@ export function Sistemas() {
   }
 
   const rotacionar = async (id: number) => {
-    const dias = prompt('Dias em que a credencial antiga continua valendo', '7')
+    const dias = await pedirTexto('Dias em que a credencial antiga continua valendo', '7')
     if (dias === null) return
     try {
       const r = await api<any>(`/integracoes/chaves/${id}/rotacionar`, { body: { dias_transicao: Number(dias) } })
@@ -257,7 +259,7 @@ export function Monitor() {
               <tr key={o.id}>
                 <td>{o.id}</td><td>{o.tipo}</td><td>{o.external_id ?? '—'}</td>
                 <td><code>{o.idempotency_key}</code></td>
-                <td><span className={`status ${ESTADO_CLASSE[o.estado] ?? ''}`}>{o.estado}</span></td>
+                <td><span className={`status ${ESTADO_CLASSE[o.estado] ?? ''}`}>{rotuloCodigo(o.estado)}</span></td>
                 <td>{o.documento_tipo ? `${o.documento_tipo} ${o.documento_ids ?? ''}` : '—'}</td>
                 <td className="num">{o.duracao_ms ?? '—'}</td>
                 <td>{quando(o.recebida_em)}</td>
@@ -342,7 +344,7 @@ export function CatalogoApis() {
           <tbody>
             {rotas.map(r => (
               <tr key={r.metodo + r.rota}><td><code>{r.metodo}</code></td><td><code>{r.rota}</code></td><td>{r.versao}</td>
-                <td><span className={`status ${r.estado === 'ATIVA' ? 'FATURADO' : r.estado === 'DEPRECIADA' ? 'PARCIAL' : 'CANCELADO'}`}>{r.estado}</span>
+                <td><span className={`status ${r.estado === 'ATIVA' ? 'FATURADO' : r.estado === 'DEPRECIADA' ? 'PARCIAL' : 'CANCELADO'}`}>{rotuloCodigo(r.estado)}</span>
                   {r.desligar_em && <div className="muted">desliga {r.desligar_em}</div>}</td>
                 <td>{r.escopo ?? '—'}</td><td>{r.autenticacao}</td><td style={{ whiteSpace: 'normal' }}>{r.descricao}
                   {r.contrato && <div className="muted">obrigatórios: {r.contrato.obrigatorios.join(', ')}</div>}</td>

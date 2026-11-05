@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { api, dataBR, documento } from '../api'
 import Modal from '../components/Modal'
+import { confirmar } from '../components/Dialogo'
 
 // ---- Coligadas --------------------------------------------------------------
 
@@ -8,6 +10,7 @@ export function Coligadas() {
   const [lista, setLista] = useState<any[]>([])
   const [ed, setEd] = useState<any | null>(null)
   const [erro, setErro] = useState('')
+  const [criada, setCriada] = useState('')  // razão social da coligada recém-criada: próximo passo é a matriz em Filiais
   const carregar = useCallback(() => { api('/coligadas').then(setLista).catch(e => setErro(e.message)) }, [])
   useEffect(() => { carregar() }, [carregar])
   const salvar = async (e: React.FormEvent) => {
@@ -15,15 +18,17 @@ export function Coligadas() {
     try {
       const corpo = { ...ed, codigo: Number(ed.codigo) }
       if (ed.id) await api(`/coligadas/${ed.id}`, { method: 'PUT', body: corpo })
-      else await api('/coligadas', { body: corpo })
+      else { await api('/coligadas', { body: corpo }); setCriada(ed.razao_social) }
       setEd(null); carregar()
     } catch (e: any) { setErro(e.message) }
   }
   return (
     <>
       <div className="topo"><h1>Coligadas (empresas)</h1>
-        <button className="primario" onClick={() => { setErro(''); setEd({ codigo: '', razao_social: '', cnpj: '', ativa: true }) }}>Nova coligada</button></div>
+        <button className="primario" onClick={() => { setErro(''); setCriada(''); setEd({ codigo: '', razao_social: '', cnpj: '', ativa: true }) }}>Nova coligada</button></div>
       {erro && !ed && <div className="erro">{erro}</div>}
+      {criada && !ed && <div className="ok" role="status">Coligada “{criada}” criada. Próximo passo: cadastrar a matriz em{' '}
+        <Link to="/config/filiais">Filiais</Link> — ao escolher a coligada, o CNPJ e a razão social já vêm preenchidos.</div>}
       <div className="tabela"><table>
         <thead><tr><th>Código</th><th>Razão social</th><th>CNPJ</th><th>Ativa</th></tr></thead>
         <tbody>{lista.map(c => (<tr key={c.id} className="clicavel" onClick={() => { setErro(''); setEd({ ...c }) }}>
@@ -185,7 +190,7 @@ export function Perfis() {
     } catch (e: any) { setErro(e.message) }
   }
   const excluir = async () => {
-    if (!confirm('Excluir perfil?')) return
+    if (!(await confirmar('Excluir perfil?'))) return
     try { await api(`/perfis/${ed.id}`, { method: 'DELETE' }); setEd(null); carregar() } catch (e: any) { setErro(e.message) }
   }
   return (

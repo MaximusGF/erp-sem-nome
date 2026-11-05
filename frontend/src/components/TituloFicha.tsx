@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, brl, dataBR, getToken, hoje } from '../api'
 import LinhaDoTempo from './LinhaDoTempo'
 import Modal from './Modal'
+import { pedirTexto } from './Dialogo'
+import { rotuloCodigo } from '../rotulos'
 
 const ABAS = [['identificacao', 'Identificação'], ['parcelas', 'Parcelas'], ['baixas', 'Baixas'], ['cobranca', 'Cobrança'],
   ['contabil', 'Contábil'], ['integracoes', 'Integrações'], ['documentos', 'Documentos'], ['auditoria', 'Auditoria e versões'],
@@ -42,17 +44,17 @@ export default function TituloFicha({ id, onFechar, onMudou }: { id: number; onF
     <label key={k} className={extra.span ?? ''}>{rotulo}<input type={extra.tipo ?? 'text'} value={comp?.[k] ?? ''} onChange={e => setComp({ ...comp, [k]: e.target.value })} /></label>
   return (
     <Modal titulo={`Título ${t.documento} — ${t.parceiro}`} onFechar={onFechar} largo>
-      <p><span className={`status ${t.status}`}>{t.status}</span> · {t.tipo} · origem {t.origem} · vencimento {dataBR(t.vencimento)} ·
+      <p><span className={`status ${t.status}`}>{rotuloCodigo(t.status)}</span> · {t.tipo === "RECEBER" ? "a receber" : t.tipo === "PAGAR" ? "a pagar" : rotuloCodigo(t.tipo)} · origem {rotuloCodigo(t.origem).toLowerCase()} · vencimento {dataBR(t.vencimento)} ·
         valor {brl(t.valor)} · saldo <strong>{brl(t.saldo)}</strong></p>
       {f.remessa_enviada && <div className="aviso">Em curso no banco: {f.remessa_enviada}</div>}
       {f.alertas_duplicidade.filter((a: any) => !a.resolvido).map((a: any) => <div key={a.id} className="aviso">
         Possível duplicidade com {a.semelhante.documento} ({a.motivo}).{' '}
-        <button className="pequeno" onClick={() => { const m = prompt('Como foi resolvido?'); if (m) exec(() => api(`/financeiro/titulos/duplicidades/${a.id}/resolver`, { body: { motivo: m } })) }}>Resolver</button></div>)}
+        <button className="pequeno" onClick={async () => { const m = await pedirTexto('Como foi resolvido?'); if (m) exec(() => api(`/financeiro/titulos/duplicidades/${a.id}/resolver`, { body: { motivo: m } })) }}>Resolver</button></div>)}
       {erro && <div className="erro">{erro}</div>}
       <div className="botoes" style={{ marginTop: 0 }}>
         {t.status === 'APROVACAO' && <>
           <button className="primario" onClick={() => exec(() => api(`/financeiro/titulos/${id}/aprovar`, { method: 'POST' }))}>Aprovar</button>
-          <button onClick={() => { const m = prompt('Motivo da reprovação:'); if (m) exec(() => api(`/financeiro/titulos/${id}/reprovar`, { body: { motivo: m } })) }}>Reprovar</button></>}
+          <button onClick={async () => { const m = await pedirTexto('Motivo da reprovação:'); if (m) exec(() => api(`/financeiro/titulos/${id}/reprovar`, { body: { motivo: m } })) }}>Reprovar</button></>}
         <button onClick={() => setAcao({ tipo: 'duplicar', vencimento: hoje(30), numero: '', valor: '' })}>Duplicar</button>
         {pendente && <button onClick={() => setAcao({ tipo: 'desmembrar', parcelas: [{ vencimento: t.vencimento, valor: (t.saldo / 2).toFixed(2) }, { vencimento: hoje(60), valor: (t.saldo - Number((t.saldo / 2).toFixed(2))).toFixed(2) }] })}>Desmembrar</button>}
       </div>
@@ -70,7 +72,7 @@ export default function TituloFicha({ id, onFechar, onMudou }: { id: number; onF
       {aba === 'parcelas' && <div className="tabela"><table>
         <thead><tr><th>Parcela</th><th>Vencimento</th><th className="num">Valor</th><th className="num">Saldo</th><th className="num">Juros</th><th className="num">Multa</th><th className="num">Desconto</th><th>Status</th></tr></thead>
         <tbody>{f.parcelas.map((p: any) => <tr key={p.id} className={p.atual ? 'selecionada' : ''}><td>{p.parcela}</td><td>{dataBR(p.vencimento)}</td><td className="num">{brl(p.valor)}</td>
-          <td className="num">{brl(p.saldo)}</td><td className="num">{brl(p.juros_baixados)}</td><td className="num">{brl(p.multa_baixada)}</td><td className="num">{brl(p.desconto_baixado)}</td><td><span className={`status ${p.status}`}>{p.status}</span></td></tr>)}</tbody>
+          <td className="num">{brl(p.saldo)}</td><td className="num">{brl(p.juros_baixados)}</td><td className="num">{brl(p.multa_baixada)}</td><td className="num">{brl(p.desconto_baixado)}</td><td><span className={`status ${p.status}`}>{rotuloCodigo(p.status)}</span></td></tr>)}</tbody>
       </table></div>}
 
       {aba === 'baixas' && <div className="tabela"><table>

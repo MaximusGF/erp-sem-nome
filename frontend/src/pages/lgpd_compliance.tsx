@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, baixar, dataBR, hoje } from '../api'
 import { useAuth } from '../auth'
 import Modal from '../components/Modal'
+import { confirmar } from '../components/Dialogo'
+import { rotuloCodigo } from '../rotulos'
 
 // Governança de privacidade e compliance (Atlas ERP-0409 a 0415): bases legais, operadores, retenção e
 // anonimização, RIPD, auditoria de compliance e due diligence de terceiros.
@@ -23,7 +25,7 @@ const MECANISMOS = ['', 'PAIS_ADEQUADO', 'CLAUSULAS_PADRAO', 'CLAUSULAS_ESPECIFI
 const quando = (v: string | null) => v ? new Date(`${v.slice(0, 19)}Z`).toLocaleString('pt-BR') : '—'
 const Situacao = ({ s }: { s: string }) =>
   <span className={`status ${['ATIVO', 'ATIVA', 'VALIDADO', 'APROVADO', 'APROVADO_COM_RESSALVAS', 'CONCLUIDA'].includes(s) ? 'FATURADO'
-    : ['REVOGADO', 'ENCERRADO', 'REPROVADO', 'CANCELADA', 'INATIVA', 'SUSPENSO'].includes(s) ? 'CANCELADO' : 'ABERTO'}`}>{s}</span>
+    : ['REVOGADO', 'ENCERRADO', 'REPROVADO', 'CANCELADA', 'INATIVA', 'SUSPENSO'].includes(s) ? 'CANCELADO' : 'ABERTO'}`}>{rotuloCodigo(s)}</span>
 
 function useApoio() {
   const [usuarios, setUsuarios] = useState<any[]>([])
@@ -106,9 +108,9 @@ function TelaCompliance({ cfg, Detalhe }: { cfg: Config; Detalhe?: (p: { d: any;
       setEdicao(null); setDetalhe(item)
     })
   }
-  const decidir = (e: React.FormEvent) => {
+  const decidir = async (e: React.FormEvent) => {
     e.preventDefault(); if (!decisao) return
-    if (decisao.perigo && !confirm(`Confirmar "${decisao.nome}"?`)) return
+    if (decisao.perigo && !(await confirmar(`Confirmar "${decisao.nome}"?`))) return
     executar(async () => {
       setDetalhe(await api(`/lgpd/${cfg.entidade}/${detalhe.id}/${decisao.caminho}`, { body: { versao: detalhe.versao, motivo, evidencia, ...(decisao.ressalvas ? { ressalvas } : {}) } }))
       setDecisao(null)
@@ -300,8 +302,8 @@ function DetalheRetencao({ d, atualizar, setErro }: { d: any; atualizar: (d: any
       <label className="span4">Justificativa<input minLength={5} value={motivo} onChange={e => setMotivo(e.target.value)} /></label>
       <div className="span2 botoes"><button onClick={() => rodar('simular', { versao: d.versao, motivo })}>Simular (dry-run)</button></div>
       {d.acao_expirado === 'ANONIMIZAR' && simulacao && <><label className="span2">Digite ANONIMIZAR para confirmar<input value={confirmacao} onChange={e => setConfirmacao(e.target.value)} /></label>
-        <div className="span4 botoes"><button className="perigo" disabled={confirmacao !== 'ANONIMIZAR'} onClick={() => {
-          if (confirm(`Anonimizar de forma irreversível os registros elegíveis da simulação #${simulacao.id}?`)) void rodar('executar', { versao: d.versao, simulacao_id: simulacao.id, confirmacao, motivo })
+        <div className="span4 botoes"><button className="perigo" disabled={confirmacao !== 'ANONIMIZAR'} onClick={async () => {
+          if (await confirmar(`Anonimizar de forma irreversível os registros elegíveis da simulação #${simulacao.id}?`)) void rodar('executar', { versao: d.versao, simulacao_id: simulacao.id, confirmacao, motivo })
         }}>Executar anonimização da simulação #{simulacao.id}</button></div></>}
     </div>}
     <div className="tabela"><table><thead><tr><th>Execução</th><th>Modo</th><th>Data</th><th>Candidatos</th><th>Elegíveis</th><th>Anonimizados</th><th>Bloqueados</th><th></th></tr></thead>

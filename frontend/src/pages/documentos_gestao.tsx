@@ -3,13 +3,15 @@ import { useParams } from 'react-router-dom'
 import { api, baixar, brl, dataBR, hoje } from '../api'
 import { useAuth } from '../auth'
 import Modal from '../components/Modal'
+import { confirmar } from '../components/Dialogo'
+import { rotuloCodigo } from '../rotulos'
 
 // Gestão documental: modelos (ERP-0399), geração (0400), assinaturas (0401), versões (0402),
 // temporalidade e descarte (0403), pesquisa e auditoria (0404) e repositório fiscal (0405).
 
 const Situacao = ({ s }: { s: string }) =>
   <span className={`status ${['APROVADO', 'GERADO', 'CONCLUIDO', 'EXECUTADO', 'ASSINADO', 'PERMITIDO', 'AUTORIZADA', 'AUTORIZADO', 'EM_GUARDA'].includes(s) ? 'FATURADO'
-    : ['ERRO', 'RECUSADO', 'CANCELADO', 'REPROVADO', 'NEGADO', 'INATIVO', 'DESCARTADO', 'LEGAL_HOLD', 'CANCELADA'].includes(s) ? 'CANCELADO' : 'ABERTO'}`}>{s}</span>
+    : ['ERRO', 'RECUSADO', 'CANCELADO', 'REPROVADO', 'NEGADO', 'INATIVO', 'DESCARTADO', 'LEGAL_HOLD', 'CANCELADA'].includes(s) ? 'CANCELADO' : 'ABERTO'}`}>{rotuloCodigo(s)}</span>
 const quando = (v?: string | null) => v ? `${dataBR(v)} ${v.slice(11, 16)}` : '—'
 const Hash = ({ h }: { h?: string | null }) => <small style={{ overflowWrap: 'anywhere' }}>{h ?? '—'}</small>
 
@@ -111,7 +113,7 @@ export function Modelos() {
           {sel.estado === 'RASCUNHO' && pode('DOC_MODELOS', 'alterar') && <button disabled={ocupado} onClick={() => acao('enviar')}>Enviar para aprovação</button>}
           {sel.estado === 'EM_APROVACAO' && pode('DOC_MODELOS', 'aprovar') && <><button className="primario" disabled={ocupado} onClick={() => acao('decisao/aprovar')}>Aprovar revisão</button><button disabled={ocupado} onClick={() => acao('decisao/devolver')}>Devolver</button></>}
           {sel.estado === 'APROVADO' && pode('DOC_MODELOS', 'alterar') && <button disabled={ocupado} onClick={() => acao('nova-revisao')}>Abrir nova revisão</button>}
-          {sel.estado !== 'INATIVO' ? pode('DOC_MODELOS', 'alterar') && <button className="perigo" disabled={ocupado} onClick={() => confirm('Inativar o modelo?') && acao('inativar')}>Inativar</button>
+          {sel.estado !== 'INATIVO' ? pode('DOC_MODELOS', 'alterar') && <button className="perigo" disabled={ocupado} onClick={async () => (await confirmar('Inativar o modelo?')) && acao('inativar')}>Inativar</button>
             : <button disabled={ocupado} onClick={() => acao('reativar')}>Reativar</button>}
         </div>
         <p className="muted">O aprovador precisa ser outra pessoa, diferente de quem elaborou ou enviou o modelo.</p>
@@ -262,9 +264,9 @@ export function Assinaturas() {
       <div className="botoes" style={{ justifyContent: 'flex-start' }}>
         {sel.estado === 'RASCUNHO' && pode('DOC_ASSINATURAS', 'alterar') && <button onClick={editar}>Editar</button>}
         {sel.estado === 'RASCUNHO' && pode('DOC_ASSINATURAS', 'enviar') && <button className="primario" disabled={ocupado} onClick={() => executar(async () => { const r = await api(`/documentos/assinaturas/${sel.id}/enviar`, { body: {} }); setSel(r.envelope); setLinks(r.links); carregar() })}>Enviar para assinatura</button>}
-        {meu && pode('DOC_ASSINATURAS', 'assinar') && <><button className="primario" disabled={ocupado || !meu.liberado} onClick={() => executar(async () => { if (!confirm(`Assinar eletronicamente ${sel.nome_arquivo}?`)) return; setSel(await api(`/documentos/assinaturas/${sel.id}/assinar`, { body: {} })); carregar() })}>{sel.metodo_verificacao === 'CERTIFICADO_ICP' ? 'Assinar com certificado ICP-Brasil' : 'Assinar'}</button>
+        {meu && pode('DOC_ASSINATURAS', 'assinar') && <><button className="primario" disabled={ocupado || !meu.liberado} onClick={() => executar(async () => { if (!(await confirmar(`Assinar eletronicamente ${sel.nome_arquivo}?`))) return; setSel(await api(`/documentos/assinaturas/${sel.id}/assinar`, { body: {} })); carregar() })}>{sel.metodo_verificacao === 'CERTIFICADO_ICP' ? 'Assinar com certificado ICP-Brasil' : 'Assinar'}</button>
           <button disabled={ocupado} onClick={() => executar(async () => { setSel(await api(`/documentos/assinaturas/${sel.id}/recusar`, { body: { motivo } })); carregar() })}>Recusar</button></>}
-        {['RASCUNHO', 'EM_ASSINATURA'].includes(sel.estado) && pode('DOC_ASSINATURAS', 'cancelar') && <button className="perigo" disabled={ocupado} onClick={() => executar(async () => { if (!confirm('Cancelar o envelope? Os links deixam de funcionar.')) return; setSel(await api(`/documentos/assinaturas/${sel.id}/cancelar`, { body: { motivo } })); carregar() })}>Cancelar envelope</button>}
+        {['RASCUNHO', 'EM_ASSINATURA'].includes(sel.estado) && pode('DOC_ASSINATURAS', 'cancelar') && <button className="perigo" disabled={ocupado} onClick={() => executar(async () => { if (!(await confirmar('Cancelar o envelope? Os links deixam de funcionar.'))) return; setSel(await api(`/documentos/assinaturas/${sel.id}/cancelar`, { body: { motivo } })); carregar() })}>Cancelar envelope</button>}
         {sel.manifesto_sha256 && <button onClick={() => executar(() => baixar(`/documentos/assinaturas/${sel.id}/manifesto`))}>Manifesto de evidências (PDF)</button>}
       </div>
       {links.length > 0 && <div className="aviso"><p>Links secretos dos signatários externos — copie agora, eles não serão exibidos de novo:</p>
@@ -368,7 +370,7 @@ export function VersoesDocumentos() {
       <p>Hash antes <Hash h={comparacao.hash_antes} /><br />Hash depois <Hash h={comparacao.hash_depois} /></p>
       {!comparacao.comparavel && <p className="aviso">{comparacao.observacao}</p>}
       <div className="tabela"><table><thead><tr><th>Seção</th><th>Anterior</th><th>Novo</th></tr></thead>
-        <tbody>{comparacao.diferencas.map((d: any, i: number) => <tr key={i}><td>{d.secao}</td><td style={{ whiteSpace: 'pre-wrap', background: '#fdecea' }}>{d.anterior}</td><td style={{ whiteSpace: 'pre-wrap', background: '#e8f5e9' }}>{d.novo}</td></tr>)}</tbody></table>
+        <tbody>{comparacao.diferencas.map((d: any, i: number) => <tr key={i}><td>{d.secao}</td><td className="diff-removido">{d.anterior}</td><td className="diff-incluido">{d.novo}</td></tr>)}</tbody></table>
         {comparacao.comparavel && !comparacao.diferencas.length && <p className="vazio">Sem diferença de texto (mudou só o arquivo).</p>}</div></Modal>}
     {restaurar && <Modal titulo={`Restaurar v${restaurar.numero} de ${restaurar.documento}`} onFechar={() => setRestaurar(null)} estreito>
       {erro && <div className="erro" role="alert">{erro}</div>}
@@ -454,7 +456,7 @@ export function Temporalidade() {
       {['RASCUNHO', 'EM_APROVACAO'].includes(lote.estado) && <><label>Parecer / justificativa<input value={parecer} onChange={e => setParecer(e.target.value)} /></label>
         <div className="botoes" style={{ justifyContent: 'flex-start' }}>
           {lote.estado === 'RASCUNHO' && pode('DOC_TEMPORALIDADE', 'alterar') && <button disabled={ocupado} onClick={() => decidir('enviar')}>Enviar para aprovação</button>}
-          {lote.estado === 'EM_APROVACAO' && pode('DOC_TEMPORALIDADE', 'aprovar') && <><button className="perigo" disabled={ocupado || lote.solicitante_id === me.usuario.id} onClick={() => confirm('Eliminar definitivamente os arquivos? Hashes e eventos ficam preservados.') && decidir('decisao/aprovar')}>Aprovar e eliminar</button>
+          {lote.estado === 'EM_APROVACAO' && pode('DOC_TEMPORALIDADE', 'aprovar') && <><button className="perigo" disabled={ocupado || lote.solicitante_id === me.usuario.id} onClick={async () => (await confirmar('Eliminar definitivamente os arquivos? Hashes e eventos ficam preservados.')) && decidir('decisao/aprovar')}>Aprovar e eliminar</button>
             <button disabled={ocupado || lote.solicitante_id === me.usuario.id} onClick={() => decidir('decisao/reprovar')}>Reprovar</button></>}
           {pode('DOC_TEMPORALIDADE', 'alterar') && <button disabled={ocupado} onClick={() => decidir('cancelar')}>Cancelar pedido</button>}
         </div><p className="muted">A aprovação exige outra pessoa e revalida legal hold e prazo de cada documento.</p></>}

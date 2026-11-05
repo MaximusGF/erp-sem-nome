@@ -4,6 +4,21 @@ import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-rou
 import { brl, dataBR, num } from '../api'
 import Modal from '../components/Modal'
 import { criarApi, LoginPortal, MolduraPortal, Situacao, tentar, tokenPortal } from './portal_externo'
+import { confirmar, pedirTexto } from '../components/Dialogo'
+import { buscarCep, enderecoDoCep } from '../cep'
+
+/** CEP completo traz rua, bairro, cidade e UF (a API do portal não recebe código IBGE); só entra se o CEP não mudou
+ *  enquanto a consulta voltava. Sem resposta do serviço de CEP, nada muda e o cliente digita. */
+function preencherPeloCep(cep: string, set: (f: (x: any) => any) => void) {
+  buscarCep(cep).then(r => {
+    if (!r) return
+    set((x: any) => {
+      if (!x || x.cep !== cep) return x
+      const { codigo_ibge: _ibge, ...e } = enderecoDoCep(r, x)
+      return { ...x, ...e }
+    })
+  })
+}
 
 const { api, baixar, imagem } = criarApi('cliente')
 const B = '/portal-cliente'
@@ -209,8 +224,8 @@ function Pedidos() {
   const [notas] = useCarregar<any[]>('/notas', [])
   const [det, setDet] = useState<any | null>(null)
   const abrir = (id: number) => tentar(async () => setDet(await api(`/pedidos/${id}`)), setErro)
-  const cancelar = () => {
-    const motivo = window.prompt('Motivo do cancelamento')
+  const cancelar = async () => {
+    const motivo = await pedirTexto('Motivo do cancelamento')
     if (motivo) tentar(async () => setDet(await api(`/pedidos/${det.id}/cancelar`, { body: { motivo } })), setErro, recarregar)
   }
   return (
@@ -309,7 +324,7 @@ function Devolucoes() {
       <div className="tabela"><table><thead><tr><th>Nº</th><th>Nota</th><th>Itens</th><th>Condição</th><th>Reembolso</th><th>Situação</th><th>Parecer</th><th /></tr></thead>
         <tbody>{lista.map(d => <tr key={d.id}><td>{d.id}</td><td>{d.nota}</td><td>{d.itens.map((i: any) => `${i.sku} × ${num(i.qtd, 0)}${i.resultado_inspecao ? ` (${i.resultado_inspecao})` : ''}`).join('; ')}</td>
           <td>{d.condicao_produto}</td><td>{d.forma_reembolso}</td><td><Situacao s={d.status} /></td><td>{d.parecer ?? '—'}</td>
-          <td>{d.status === 'SOLICITADA' && <button className="pequeno perigo" onClick={() => window.confirm('Cancelar a solicitação?') && tentar(() => api(`/devolucoes/${d.id}/cancelar`, { method: 'POST' }), setErro, recarregar)}>Cancelar</button>}</td></tr>)}</tbody></table>
+          <td>{d.status === 'SOLICITADA' && <button className="pequeno perigo" onClick={async () => (await confirmar('Cancelar a solicitação?')) && tentar(() => api(`/devolucoes/${d.id}/cancelar`, { method: 'POST' }), setErro, recarregar)}>Cancelar</button>}</td></tr>)}</tbody></table>
         {lista.length === 0 && <div className="vazio">Nenhuma solicitação.</div>}</div>
       {nova && <Modal titulo="Solicitar devolução" largo onFechar={() => setNova(null)}>
         <div className="form">
@@ -437,20 +452,20 @@ function Cadastro() {
       <div className="tabela"><table><thead><tr><th>Tipo</th><th>CEP</th><th>Rua</th><th>Número</th><th>Cidade</th><th>UF</th><th /></tr></thead>
         <tbody>{c.enderecos.map((e: any) => <tr key={e.id}><td>{e.tipo}{e.principal ? ' (principal)' : ''}</td><td>{e.cep}</td><td>{e.rua}</td><td>{e.numero}</td><td>{e.cidade}</td><td>{e.uf}</td>
           <td className="botoes" style={{ marginTop: 0 }}><button className="pequeno" onClick={() => setEnd({ ...ENDERECO_VAZIO, ...e, logradouro: e.rua, cep: e.cep ?? '', numero: e.numero ?? '', complemento: e.complemento ?? '', bairro: e.bairro ?? '', descricao: e.descricao ?? '' })}>Alterar</button>
-            <button className="pequeno perigo" onClick={() => window.confirm('Remover endereço?') && tentar(() => api(`/cadastro/enderecos/${e.id}`, { method: 'DELETE' }), setErro, recarregar)}>Remover</button></td></tr>)}</tbody></table>
+            <button className="pequeno perigo" onClick={async () => (await confirmar('Remover endereço?')) && tentar(() => api(`/cadastro/enderecos/${e.id}`, { method: 'DELETE' }), setErro, recarregar)}>Remover</button></td></tr>)}</tbody></table>
         {c.enderecos.length === 0 && <div className="vazio">Sem endereços adicionais: usamos o endereço do cadastro.</div>}</div>
       {end && <Modal titulo="Endereço" onFechar={() => setEnd(null)}>
         <div className="form">
           <label>Tipo<select value={end.tipo} onChange={e => setEnd({ ...end, tipo: e.target.value })}><option value="ENTREGA">Entrega</option><option value="COBRANCA">Cobrança</option></select></label>
           <label>Descrição<input value={end.descricao} onChange={e => setEnd({ ...end, descricao: e.target.value })} /></label>
-          {(['cep', 'logradouro', 'numero', 'complemento', 'bairro', 'cidade', 'uf'] as const).map(k => <label key={k}>{k === 'logradouro' ? 'Rua' : k[0].toUpperCase() + k.slice(1)}<input value={end[k]} onChange={e => setEnd({ ...end, [k]: e.target.value })} /></label>)}
+          {(['cep', 'logradouro', 'numero', 'complemento', 'bairro', 'cidade', 'uf'] as const).map(k => <label key={k}>{k === 'logradouro' ? 'Rua' : k[0].toUpperCase() + k.slice(1)}<input value={end[k]} onChange={e => { const v = e.target.value; setEnd({ ...end, [k]: v }); if (k === 'cep') preencherPeloCep(v, setEnd) }} /></label>)}
           <label className="check"><input type="checkbox" checked={end.principal} onChange={e => setEnd({ ...end, principal: e.target.checked })} /> Principal</label>
         </div>
         <div className="botoes"><button className="primario" onClick={salvarEnd}>Salvar</button></div>
       </Modal>}
       {alt && <Modal titulo="Alteração de dados fiscais (passa por análise)" onFechar={() => setAlt(null)}>
         <div className="form">
-          {(['nome', 'inscricao_estadual', 'cep', 'logradouro', 'numero', 'complemento', 'bairro', 'cidade', 'uf'] as const).map(k => <label key={k} className={k === 'nome' ? 'span2' : ''}>{k.replace('_', ' ')}<input value={alt[k] ?? ''} onChange={e => setAlt({ ...alt, [k]: e.target.value })} /></label>)}
+          {(['nome', 'inscricao_estadual', 'cep', 'logradouro', 'numero', 'complemento', 'bairro', 'cidade', 'uf'] as const).map(k => <label key={k} className={k === 'nome' ? 'span2' : ''}>{k.replace('_', ' ')}<input value={alt[k] ?? ''} onChange={e => { const v = e.target.value; setAlt({ ...alt, [k]: v }); if (k === 'cep') preencherPeloCep(v, setAlt) }} /></label>)}
           <label className="span4">Justificativa<input value={alt.justificativa} onChange={e => setAlt({ ...alt, justificativa: e.target.value })} /></label>
         </div>
         <div className="botoes"><button className="primario" onClick={() => tentar(() => api('/cadastro/alteracoes', { body: Object.fromEntries(Object.entries(alt).filter(([k]) => k !== 'codigo_ibge').map(([k, v]) => [k, v || null])) }), setErro, () => { setAlt(null); recarregar() })}>Enviar para análise</button></div>
@@ -473,7 +488,7 @@ function Autocadastro() {
       {ok ? <><div className="aviso">{ok}</div><Link to={`${B}/login`}>Voltar ao login</Link></> : <>
         <div className="form">
           <label>Tipo<select value={f.tipo_pessoa} onChange={e => setF({ ...f, tipo_pessoa: e.target.value })}><option value="F">Pessoa física</option><option value="J">Pessoa jurídica</option></select></label>
-          {campos.map(([k, rot]) => <label key={k} className={k === 'nome' || k === 'logradouro' ? 'span2' : ''}>{rot}<input value={f[k]} onChange={e => setF({ ...f, [k]: e.target.value })} /></label>)}
+          {campos.map(([k, rot]) => <label key={k} className={k === 'nome' || k === 'logradouro' ? 'span2' : ''}>{rot}<input value={f[k]} onChange={e => { const v = e.target.value; setF({ ...f, [k]: v }); if (k === 'cep') preencherPeloCep(v, setF) }} /></label>)}
           <label className="check span4"><input type="checkbox" checked={f.termos_aceitos} onChange={e => setF({ ...f, termos_aceitos: e.target.checked })} /> Aceito os termos de uso e a política de privacidade</label>
           <label className="check span4"><input type="checkbox" checked={f.consentimento_marketing} onChange={e => setF({ ...f, consentimento_marketing: e.target.checked })} /> Aceito receber comunicações de ofertas</label>
         </div>

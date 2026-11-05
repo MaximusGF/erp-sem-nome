@@ -686,3 +686,27 @@ def test_disponivel_a_prometer_soma_livre_e_compras_previstas(client):
                              f"&data={HOJE + timedelta(days=5)}"))
     assert (adiante["compras_previstas"], adiante["atp"]) == (30, 34)
     assert client.get(f"/api/estoque/disponivel-a-prometer?produto_id={produto}&local_id=999").status_code == 404
+
+
+def test_parametros_padrao_criados_ao_mesmo_tempo_nao_derrubam_a_consulta(client):
+    """Duas requisições na primeira consulta criavam o padrão juntas e a segunda caía em 500 (chave repetida)."""
+    from app.modules.estoque import nucleo
+    from app.modules.estoque.models_wms import ParametroEstoque
+    coligada = _ok(client.get("/api/auth/me"))["coligada"]["id"]
+    with SessionLocal() as outra:  # a "outra requisição" grava o padrão primeiro
+        outra.execute(ParametroEstoque.__table__.delete())
+        outra.commit()
+        nucleo.parametros(outra, coligada)
+        outra.commit()
+    with SessionLocal() as db:  # esta ainda não via a linha quando consultou
+        original, chamadas = db.get, []
+
+        def get_atrasado(modelo, chave, **kw):
+            chamadas.append(chave)
+            return None if len(chamadas) == 1 else original(modelo, chave, **kw)
+
+        db.get = get_atrasado
+        p = nucleo.parametros(db, coligada)
+        assert (p.coligada_id, p.dias_reserva_padrao, p.dias_alerta_validade) == (coligada, 7, 30)
+        db.commit()
+    assert _ok(client.get("/api/estoque/parametros"))["dias_reserva_padrao"] == 7

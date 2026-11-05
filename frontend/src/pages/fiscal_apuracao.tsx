@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, brl, dataBR, hoje } from '../api'
 import Modal from '../components/Modal'
+import { confirmar, pedirTexto } from '../components/Dialogo'
+import { rotuloCodigo } from '../rotulos'
 
 async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: () => void) {
   try { setErro(''); await f(); depois?.() } catch (e: any) { setErro(e.message) }
@@ -15,7 +17,7 @@ function useDado<T = any>(caminho: string | null) {
   useEffect(recarregar, [recarregar])
   return { dado, recarregar, erro }
 }
-const Est = ({ e }: { e: string }) => <span className={`status ${['ACEITO', 'PROCESSADO', 'ESCRITURADA', 'INTEGRADO', 'OK'].includes(e) ? 'FATURADO' : ['REJEITADO', 'REJEITADA', 'DIVERGENTE', 'PENDENTE'].includes(e) ? 'CANCELADO' : 'ABERTO'}`}>{e}</span>
+const Est = ({ e }: { e: string }) => <span className={`status ${['ACEITO', 'PROCESSADO', 'ESCRITURADA', 'INTEGRADO', 'OK'].includes(e) ? 'FATURADO' : ['REJEITADO', 'REJEITADA', 'DIVERGENTE', 'PENDENTE'].includes(e) ? 'CANCELADO' : 'ABERTO'}`}>{rotuloCodigo(e)}</span>
 const inicioMes = () => hoje().slice(0, 8) + '01'
 const Periodo = ({ p, set }: { p: { inicio: string; fim: string }; set: (p: { inicio: string; fim: string }) => void }) => <>
   <label>De<input type="date" value={p.inicio} onChange={e => set({ ...p, inicio: e.target.value })} /></label>
@@ -57,7 +59,7 @@ export function ReinfEnvio() {
         <label>Telefone<input value={resp.telefone} onChange={e => setResp({ ...resp, telefone: e.target.value })} /></label>
         <label>E-mail<input value={resp.email} onChange={e => setResp({ ...resp, email: e.target.value })} /></label>
         <div className="botoes span4"><button className="primario" onClick={() => enviar(false)}>Enviar lote</button>
-          <button onClick={() => confirm('Reabrir a competência e enviar as retificações?') && enviar(true)}>Enviar retificação</button></div>
+          <button onClick={async () => (await confirmar('Reabrir a competência e enviar as retificações?')) && enviar(true)}>Enviar retificação</button></div>
       </div>
       {(lotes.dado ?? []).map(l => <div key={l.id} className="card">
         <div className="topo"><h3>Lote {l.id}{l.retificacao ? ' (retificação)' : ''} · protocolo {l.protocolo ?? '—'} · <Est e={l.estado} /></h3>
@@ -99,13 +101,13 @@ export function Reforma() {
       <div className="tabela"><table><thead><tr><th>NCM</th><th>CST</th><th>cClassTrib</th><th className="num">Redução</th><th>Descrição</th><th>Vigência</th><th></th></tr></thead>
         <tbody>{(classes.dado ?? []).map(x => <tr key={x.id}><td>{x.ncm_prefixo}</td><td>{x.cst}</td><td>{x.cclass_trib}</td><td className="num">{Number(x.reducao_percentual)}%</td><td>{x.descricao}</td>
           <td>{dataBR(x.vigencia_inicio)} a {x.vigencia_fim ? dataBR(x.vigencia_fim) : '—'}</td>
-          <td><button className="pequeno" onClick={() => confirm('Excluir?') && tentar(() => api(`/fiscal/reforma/classificacoes/${x.id}`, { method: 'DELETE' }), setErro, classes.recarregar)}>Excluir</button></td></tr>)}</tbody></table>
+          <td><button className="pequeno" onClick={async () => (await confirmar('Excluir?')) && tentar(() => api(`/fiscal/reforma/classificacoes/${x.id}`, { method: 'DELETE' }), setErro, classes.recarregar)}>Excluir</button></td></tr>)}</tbody></table>
         {classes.dado?.length === 0 && <div className="vazio">Sem classificação: todos os itens usam o CST e o cClassTrib padrão do ano.</div>}</div>
       <div className="topo"><h2>Imposto Seletivo por NCM</h2><button onClick={() => setS({ ncm_prefixo: '', descricao: '', aliquota: '', cclass_trib: '000001', vigencia_inicio: `${ano}-01-01`, vigencia_fim: '' })}>Novo</button></div>
       <div className="tabela"><table><thead><tr><th>NCM</th><th>Descrição</th><th className="num">Alíquota</th><th>Vigência</th><th></th></tr></thead>
         <tbody>{(seletivo.dado ?? []).map(x => <tr key={x.id}><td>{x.ncm_prefixo}</td><td>{x.descricao}</td><td className="num">{Number(x.aliquota)}%</td>
           <td>{dataBR(x.vigencia_inicio)} a {x.vigencia_fim ? dataBR(x.vigencia_fim) : '—'}</td>
-          <td><button className="pequeno" onClick={() => confirm('Excluir?') && tentar(() => api(`/fiscal/reforma/seletivo/${x.id}`, { method: 'DELETE' }), setErro, seletivo.recarregar)}>Excluir</button></td></tr>)}</tbody></table></div>
+          <td><button className="pequeno" onClick={async () => (await confirmar('Excluir?')) && tentar(() => api(`/fiscal/reforma/seletivo/${x.id}`, { method: 'DELETE' }), setErro, seletivo.recarregar)}>Excluir</button></td></tr>)}</tbody></table></div>
       <div className="topo"><h2>Apuração do mês</h2><div className="form" style={{ display: 'flex', gap: 8 }}><Mes m={m} set={setM} /></div></div>
       {ap.dado && <div className="card">{ap.dado.aviso && <div className="aviso">{ap.dado.aviso}</div>}
         <table><thead><tr><th></th><th className="num">Base</th><th className="num">CBS</th><th className="num">IBS UF</th><th className="num">IBS município</th><th className="num">Documentos</th></tr></thead>
@@ -288,7 +290,7 @@ export function EntradasXml() {
         <tbody>{(regras.dado ?? []).map(r => <tr key={r.id} className={r.ativo ? '' : 'muted'}><td>{r.descricao}</td><td>{parceiros.find(p => p.id === r.parceiro_id)?.nome ?? 'Todos'}</td><td>{r.cfop_origem ?? 'qualquer'}</td>
           <td>{tipos.find(t => t.id === r.tipo_movimento_id)?.descricao ?? r.tipo_movimento_id}</td><td>{r.natureza_base_credito ?? 'pelo CFOP'}</td><td>{r.escriturar_automatico ? 'sim' : 'não'}</td><td>{r.prioridade}</td>
           <td><button className="pequeno" onClick={() => setRegra({ ...r, parceiro_id: r.parceiro_id ?? '', cfop_origem: r.cfop_origem ?? '', natureza_id: r.natureza_id ?? '', condicao_id: r.condicao_id ?? '', natureza_base_credito: r.natureza_base_credito ?? '' })}>Editar</button>
-            <button className="pequeno" onClick={() => confirm('Excluir a regra? (usada, só desativa)') && tentar(() => api(`/fiscal/regras-entrada/${r.id}`, { method: 'DELETE' }), setErro, regras.recarregar)}>Excluir</button></td></tr>)}</tbody></table></div>
+            <button className="pequeno" onClick={async () => (await confirmar('Excluir a regra? (usada, só desativa)')) && tentar(() => api(`/fiscal/regras-entrada/${r.id}`, { method: 'DELETE' }), setErro, regras.recarregar)}>Excluir</button></td></tr>)}</tbody></table></div>
       {aberta && <Modal titulo={`NF-e ${aberta.numero} de ${aberta.emitente_nome}`} onFechar={() => setAberta(null)}>
         <p className="muted">Chave {aberta.chave} · {brl(aberta.valor)} · regra: {aberta.classificacao.regra ?? 'nenhuma'}</p>
         {aberta.classificacao.aviso && <div className="aviso">{aberta.classificacao.aviso}</div>}
@@ -306,7 +308,7 @@ export function EntradasXml() {
         <div className="botoes">
           {aberta.estado === 'CLASSIFICADA' && <button className="primario" onClick={() => acao(`/fiscal/entradas-xml/${aberta.id}/escriturar`)}>Escriturar</button>}
           {aberta.estado === 'REJEITADA' ? <button onClick={() => acao(`/fiscal/entradas-xml/${aberta.id}/reabrir`)}>Reabrir</button>
-            : <button onClick={() => { const m = prompt('Motivo da rejeição:'); if (m) acao(`/fiscal/entradas-xml/${aberta.id}/rejeitar`, { motivo: m }) }}>Rejeitar</button>}
+            : <button onClick={async () => { const m = await pedirTexto('Motivo da rejeição:'); if (m) acao(`/fiscal/entradas-xml/${aberta.id}/rejeitar`, { motivo: m }) }}>Rejeitar</button>}
           <button onClick={() => tentar(async () => { const r: any = await api(`/fiscal/entradas-xml/${aberta.id}/xml`); const w = window.open(''); w?.document.write(`<pre>${r.xml.replace(/</g, '&lt;')}</pre>`) }, setErro)}>Ver XML</button></div>
       </Modal>}
       {regra && <Modal titulo={regra.id ? 'Editar regra de entrada' : 'Nova regra de entrada'} onFechar={() => setRegra(null)}><div className="form">
@@ -352,7 +354,7 @@ export function ObrigacoesAcessorias() {
       <div className="tabela"><table><thead><tr><th>Prazo</th><th>Obrigação</th><th>Competência</th><th>Situação</th><th>Entrega</th><th /></tr></thead>
         <tbody>{(cal.dado ?? []).map(c => <tr key={`${c.obrigacao_id}-${c.competencia}`} className={c.situacao === 'VENCIDA' ? 'alerta' : ''}>
           <td>{dataBR(c.prazo)}{!c.entregue_em && c.dias_para_prazo >= 0 && <div className="muted">em {c.dias_para_prazo} dia(s)</div>}</td><td>{c.codigo} — {c.descricao}</td><td>{c.competencia}</td>
-          <td><span className={`status ${SITUACAO_CLASSE[c.situacao]}`}>{c.situacao.replace('_', ' ')}</span></td>
+          <td><span className={`status ${SITUACAO_CLASSE[c.situacao]}`}>{rotuloCodigo(c.situacao)}</span></td>
           <td>{c.entregue_em ? `${dataBR(c.entregue_em)}${c.recibo ? ` · recibo ${c.recibo}` : ''}` : '—'}</td>
           <td>{!c.entregue_em && <button className="pequeno" onClick={() => setEntrega({ id: c.obrigacao_id, codigo: c.codigo, competencia: c.competencia, entregue_em: hoje(), recibo: '', observacao: '' })}>Registrar entrega</button>}</td></tr>)}</tbody></table>
         {cal.dado?.length === 0 && <div className="vazio">Nenhum prazo no período.</div>}</div>

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, baixar, brl, dataBR } from '../api'
 import { useAuth } from '../auth'
 import Modal from '../components/Modal'
+import { pedirTexto } from '../components/Dialogo'
+import { rotuloCodigo } from '../rotulos'
 
 const SITUACOES = ['GERADA', 'AUTORIZADA', 'REJEITADA', 'DENEGADA', 'CANCELADA']
 
@@ -52,15 +54,15 @@ export function MonitorNFe() {
     return r
   })
 
-  const cancelar = (l: any) => {
-    const justificativa = prompt('Justificativa do cancelamento (mínimo 15 caracteres, exigência da SEFAZ):')
+  const cancelar = async (l: any) => {
+    const justificativa = await pedirTexto('Justificativa do cancelamento (mínimo 15 caracteres, exigência da SEFAZ):')
     if (!justificativa) return
     executar(() => api(`/fiscal/nfe/${l.id}/cancelar`, { body: { justificativa } }),
       `NF-e ${l.numero} cancelada na SEFAZ e revertida no ERP`)
   }
 
-  const corrigir = (l: any) => {
-    const texto = prompt('Texto da carta de correção (15 a 1000 caracteres):')
+  const corrigir = async (l: any) => {
+    const texto = await pedirTexto('Texto da carta de correção (15 a 1000 caracteres):')
     if (!texto) return
     executar(() => api(`/fiscal/nfe/${l.id}/carta-correcao`, { body: { texto } }),
       `Carta de correção registrada para a NF-e ${l.numero}`)
@@ -111,7 +113,7 @@ export function MonitorNFe() {
               <tr key={l.id}>
                 <td>{l.numero}</td><td>{l.serie}</td><td>{dataBR(l.emissao)}</td><td>{l.parceiro}</td>
                 <td className="num">{brl(l.valor_total)}</td>
-                <td><span className={`status ${l.status_nfe}`}>{l.status_nfe}</span></td>
+                <td><span className={`status ${l.status_nfe}`}>{rotuloCodigo(l.status_nfe)}</span></td>
                 <td title={l.motivo ?? ''}>{l.cstat ?? ''}</td>
                 <td>{l.protocolo ?? ''}</td>
                 <td className="acoes">
@@ -137,7 +139,7 @@ export function MonitorNFe() {
         <Modal titulo={`NF-e ${detalhe.numero} — série ${detalhe.serie}`} onFechar={() => setDetalhe(null)}>
           <p className="muted">
             {detalhe.parceiro} · {brl(detalhe.valor_total)} · emissão {dataBR(detalhe.emissao)}<br />
-            <span className={`status ${detalhe.status_nfe}`}>{detalhe.status_nfe}</span>
+            <span className={`status ${detalhe.status_nfe}`}>{rotuloCodigo(detalhe.status_nfe)}</span>
             {detalhe.cstat && <> · cStat {detalhe.cstat} — {detalhe.motivo}</>}
             {detalhe.protocolo && <><br />Protocolo {detalhe.protocolo} · autorizada em {dataBR(detalhe.autorizada_em)}</>}
           </p>

@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { api, brl, dataBR, hoje } from '../api'
 import FichaDominio, { Aba, Acao, Campo, Coluna, Kpi, Situacao, fmt, useRefs } from '../components/FichaDominio'
+import { confirmar, pedirTexto } from '../components/Dialogo'
 
 const B = '/contratos'
 const REFS = {
@@ -96,13 +97,13 @@ const novoContrato = () => ({ tipo_contrato: 'PRESTACAO_SERVICO', natureza: 'REC
   areas_aprovadoras: 'JURIDICO,FINANCEIRO', valor_contrato: 0, partes: [], clausulas: [] })
 
 function DetalheContrato({ c, recarregar, setErro }: { c: any; recarregar: () => void; setErro: (m: string) => void }) {
-  const faturar = (p: any) => window.confirm(`Faturar a parcela ${p.numero} (${brl(p.valor)})? O título vai para o Financeiro.`) &&
+  const faturar = async (p: any) => (await confirmar(`Faturar a parcela ${p.numero} (${brl(p.valor)})? O título vai para o Financeiro.`)) &&
     api(`${B}/contratos/${c.id}/parcelas/${p.id}/faturar`, { body: {} }).then(recarregar).catch(e => setErro(e.message))
   return <>
     <p><strong>{c.numero_interno}</strong> · versão {c.versao} · {c.objeto} · valor atual {brl(c.valor_atual)} · faturado {brl(c.faturado)} · saldo {brl(c.saldo)}</p>
     <h3>Cronograma de faturamento</h3>
     <Tabela cab={['Parcela', 'Competência', 'Vencimento', 'Valor', 'Situação', '']} linhas={c.parcelas.map((p: any) => [p.numero, p.competencia, dataBR(p.vencimento), brl(p.valor),
-      <Situacao s={p.estado} />, p.estado === 'PREVISTA' && c.estado === 'VIGENTE' ? <button className="pequeno" onClick={() => faturar(p)}>Faturar</button> : (p.titulo_id ? `título ${p.titulo_id}` : '')])} />
+      <Situacao s={p.estado} />, p.estado === 'PREVISTA' && c.estado === 'VIGENTE' ? <button className="pequeno" onClick={async () => await faturar(p)}>Faturar</button> : (p.titulo_id ? `título ${p.titulo_id}` : '')])} />
     <h3>Aprovações</h3>
     <Tabela cab={['Versão', 'Área', 'Decisão', 'Usuário', 'Data', 'Parecer']} linhas={c.aprovacoes.map((a: any) => [a.versao, a.area, <Situacao s={a.decisao} />, a.usuario ?? '—', dataBR(a.data), a.parecer ?? ''])} />
     <h3>Signatários</h3>
@@ -374,9 +375,9 @@ export function ProcessosJudiciais() {
         { k: 'descricao', r: 'Descrição', t: 'area' }], inicial: () => ({ data: hoje() }) },
   ]
   const detalhe = (p: any, recarregar: () => void, setErro: (m: string) => void) => {
-    const cumprir = (pr: any) => { const protocolo = window.prompt('Protocolo da petição'); if (protocolo) api(`${B}/processos/${p.id}/prazos/${pr.id}/cumprir`, { body: { protocolo, data: hoje() } }).then(recarregar).catch(e => setErro(e.message)) }
-    const audiencia = (a: any, estado: string) => {
-      const texto = window.prompt(estado === 'REDESIGNADA' ? 'Nova data e hora (AAAA-MM-DDTHH:MM)' : 'Resultado / motivo') ?? ''
+    const cumprir = async (pr: any) => { const protocolo = await pedirTexto('Protocolo da petição'); if (protocolo) api(`${B}/processos/${p.id}/prazos/${pr.id}/cumprir`, { body: { protocolo, data: hoje() } }).then(recarregar).catch(e => setErro(e.message)) }
+    const audiencia = async (a: any, estado: string) => {
+      const texto = (await pedirTexto(estado === 'REDESIGNADA' ? 'Nova data e hora (AAAA-MM-DDTHH:MM)' : 'Resultado / motivo')) ?? ''
       if (!texto) return
       api(`${B}/processos/${p.id}/audiencias/${a.id}`, { method: 'PUT', body: estado === 'REDESIGNADA' ? { estado, nova_data_hora: texto } : { estado, resultado: texto } }).then(recarregar).catch(e => setErro(e.message))
     }

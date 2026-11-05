@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, brl, dataBR, hoje } from '../api'
 import Modal from '../components/Modal'
+import { pedirTexto } from '../components/Dialogo'
+import { rotuloCodigo } from '../rotulos'
 
 const CLASSE: Record<string, string> = {
   PROGRAMADA: 'ABERTO', PAGA: 'BAIXADO', CANCELADA: 'CANCELADO', SUBSTITUIDA: '',
   ATIVO: 'ABERTO', LIQUIDADO: 'BAIXADO', CANCELADO: 'CANCELADO',
   ABERTA: 'ABERTO', ENVIADA: 'EM_APROVACAO', APROVADA: 'APROVADA', REPROVADA: 'REPROVADA', ENCERRADA: 'BAIXADO',
 }
-const Marca = ({ e }: { e: string }) => <span className={`status ${CLASSE[e] ?? e}`}>{e}</span>
+const Marca = ({ e }: { e: string }) => <span className={`status ${CLASSE[e] ?? e}`}>{rotuloCodigo(e)}</span>
 const FORMAS = ['TED', 'PIX', 'BOLETO', 'DINHEIRO', 'CHEQUE', 'DEBITO_AUTOMATICO', 'OUTROS']
 
 function useListas() {
@@ -90,8 +92,8 @@ export function ProgramacaoPagamentos() {
                         setErro, carregar)}>Pagar</button>
                       <button className="pequeno" onClick={() => setReprog({ id: i.programacao_id,
                         data_programada: d.data, motivo: '' })}>Reprogramar</button>
-                      <button className="pequeno" onClick={() => {
-                        const motivo = prompt('Motivo do cancelamento')
+                      <button className="pequeno" onClick={async () => {
+                        const motivo = await pedirTexto('Motivo do cancelamento')
                         if (motivo) tentar(() => api(`/financeiro/programacoes/${i.programacao_id}/cancelar`,
                           { body: { motivo } }), setErro, carregar)
                       }}>Cancelar</button>
@@ -457,8 +459,8 @@ export function Emprestimos() {
                 <td><Marca e={e.estado} /></td>
                 <td className="acoes">
                   <button className="pequeno" onClick={() => api(`/financeiro/emprestimos/${e.id}`).then(setDetalhe)}>Parcelas</button>
-                  {e.estado === 'ATIVO' && <button className="pequeno" onClick={() => {
-                    const motivo = prompt('Motivo do cancelamento')
+                  {e.estado === 'ATIVO' && <button className="pequeno" onClick={async () => {
+                    const motivo = await pedirTexto('Motivo do cancelamento')
                     if (motivo) tentar(() => api(`/financeiro/emprestimos/${e.id}/cancelar`, { body: { motivo } }), setErro, carregar)
                   }}>Cancelar</button>}
                 </td></tr>
@@ -519,7 +521,7 @@ export function Emprestimos() {
               <tbody>
                 {detalhe.parcelas.map((p: any) => (
                   <tr key={p.titulo_id}><td>{p.parcela}</td><td>{dataBR(p.vencimento)}</td><td className="num">{brl(p.valor)}</td>
-                    <td className="num">{brl(p.saldo)}</td><td><span className={`status ${p.status}`}>{p.status}</span></td>
+                    <td className="num">{brl(p.saldo)}</td><td><span className={`status ${p.status}`}>{rotuloCodigo(p.status)}</span></td>
                     <td className="muted">{p.historico}</td></tr>
                 ))}
               </tbody>
@@ -636,7 +638,7 @@ export function PrestacaoContas() {
           <div className="botoes">
             {['ABERTA', 'REPROVADA'].includes(aberta.estado) && <button className="primario" onClick={() => acao('enviar')}>Enviar para aprovação</button>}
             {aberta.estado === 'ENVIADA' && <>
-              <button onClick={() => { const motivo = prompt('Motivo da reprovação'); if (motivo) acao('reprovar', { motivo }) }}>Reprovar</button>
+              <button onClick={async () => { const motivo = await pedirTexto('Motivo da reprovação'); if (motivo) acao('reprovar', { motivo }) }}>Reprovar</button>
               <button className="primario" onClick={() => acao('aprovar', { data: hoje() })}>Aprovar</button>
             </>}
             {aberta.estado === 'APROVADA' && aberta.saldo_devolver > 0 && (
@@ -799,8 +801,8 @@ export function EncontroContas() {
             {historico.map(h => (
               <tr key={h.id}><td>{h.id}</td><td>{dataBR(h.data)}</td><td>receber {h.receber_id} × pagar {h.pagar_id}</td>
                 <td className="num">{brl(h.valor)}</td><td><Marca e={h.estado} /></td>
-                <td className="acoes">{h.estado === 'ATIVO' && <button className="pequeno" onClick={() => {
-                  const motivo = prompt('Motivo do estorno'); if (motivo) tentar(() => api(`/financeiro/encontros/${h.id}/estornar`, { body: { motivo } }), setErro, carregar)
+                <td className="acoes">{h.estado === 'ATIVO' && <button className="pequeno" onClick={async () => {
+                  const motivo = await pedirTexto('Motivo do estorno'); if (motivo) tentar(() => api(`/financeiro/encontros/${h.id}/estornar`, { body: { motivo } }), setErro, carregar)
                 }}>Estornar</button>}</td></tr>
             ))}
           </tbody>
@@ -965,8 +967,8 @@ export function Renegociacao() {
           const r = await api<any>('/financeiro/acordos', { body: sim.acordo_in })
           setOk(`Acordo ${r.id} gravado: ${brl(r.valor_total)}.`); setSim(null); setMarcados([])
         }, setErro)}>Gravar acordo</button>
-        <button disabled={!sim} onClick={() => {
-          const justificativa = prompt('Justificativa para o aprovador')
+        <button disabled={!sim} onClick={async () => {
+          const justificativa = await pedirTexto('Justificativa para o aprovador')
           if (justificativa) tentar(async () => {
             const r = await api<any>('/financeiro/aprovacoes', { body: { tipo: 'ACORDO', justificativa, dados: sim.acordo_in } })
             setOk(`Solicitação ${r.id} enviada para aprovação.`); setSim(null); setMarcados([])
@@ -1081,11 +1083,11 @@ export function AprovacoesFinanceiras() {
           <tbody>
             {lista.map(s => (
               <tr key={s.id}><td>{s.id}</td><td>{s.tipo}</td><td>{s.descricao}</td><td className="num">{brl(s.valor)}</td>
-                <td>{s.justificativa}</td><td><span className={`status ${s.estado === 'EXECUTADA' ? 'BAIXADO' : s.estado === 'PENDENTE' ? 'EM_APROVACAO' : 'CANCELADO'}`}>{s.estado}</span></td>
+                <td>{s.justificativa}</td><td><span className={`status ${s.estado === 'EXECUTADA' ? 'BAIXADO' : s.estado === 'PENDENTE' ? 'EM_APROVACAO' : 'CANCELADO'}`}>{rotuloCodigo(s.estado)}</span></td>
                 <td className="muted">{s.resultado ?? s.motivo_decisao ?? ''}</td>
                 <td className="acoes">{s.estado === 'PENDENTE' && <>
                   <button className="pequeno" onClick={() => acao(s.id, 'executar')}>Aprovar e executar</button>
-                  <button className="pequeno" onClick={() => { const motivo = prompt('Motivo da reprovação'); if (motivo) acao(s.id, 'reprovar', { motivo }) }}>Reprovar</button>
+                  <button className="pequeno" onClick={async () => { const motivo = await pedirTexto('Motivo da reprovação'); if (motivo) acao(s.id, 'reprovar', { motivo }) }}>Reprovar</button>
                   <button className="pequeno" onClick={() => acao(s.id, 'cancelar')}>Cancelar</button>
                 </>}</td></tr>
             ))}

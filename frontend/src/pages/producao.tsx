@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react'
 import { api, brl, dataBR, hoje, num } from '../api'
 import { useAuth } from '../auth'
 import Modal from '../components/Modal'
-import { Abas, Eventos, Grade, Sel, Situacao, n, pedirMotivo, tentar, useCad, useLista } from './estoque_wms'
+import { Eventos, Grade, Sel, Situacao, n, pedirMotivo, tentar, useCad, useLista } from './estoque_wms'
+import { confirmar, pedirTexto } from '../components/Dialogo'
 
 const qs = (f: Record<string, string>) => new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString()
 const agora = (h = 0) => { const d = new Date(Date.now() + h * 3600000); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16) }
@@ -142,7 +143,6 @@ export function FichasTecnicas() {
   const { lista, carregar, erro, setErro } = useLista(`/producao/fichas?${qs(filtro)}`)
   const [sel, setSel] = useState<any>(null)
   const [form, setForm] = useState<any>(null)
-  const [aba, setAba] = useState('id')
   const abrir = (id: number) => api(`/producao/fichas/${id}`).then(setSel).catch(e => setErro(e.message))
   const acao = (caminho: string, body?: any) => tentar(() => api(`/producao/fichas/${sel.id}/${caminho}`, { body: body ?? {} }), setErro, r => { setSel(r); carregar() })
   const salvar = () => tentar(() => api(form.id ? `/producao/fichas/${form.id}` : '/producao/fichas', { method: form.id ? 'PUT' : 'POST', body: {
@@ -151,7 +151,7 @@ export function FichasTecnicas() {
     itens: form.itens.map((i: any) => ({ componente_id: n(i.componente_id), quantidade: Number(i.quantidade), unidade: i.unidade || 'UN', perda_percentual: Number(i.perda_percentual || 0), substituto_id: n(i.substituto_id) })) } }), setErro, r => { setForm(null); setSel(r); carregar() })
   return (
     <>
-      <div className="topo"><h1>Ficha técnica (BOM)</h1>{pode('PRD_FICHAS', 'incluir') && <button className="primario" onClick={() => { setAba('id'); setForm({ produto_id: '', validade_inicio: hoje(), validade_fim: '', quantidade_base: 1, unidade: 'UN', rendimento_esperado: 100, metodo_producao: 'DISCRETA', planta: '', observacao: '', itens: [{ componente_id: '', quantidade: '', unidade: 'UN', perda_percentual: 0, substituto_id: '' }] }) }}>Nova ficha</button>}</div>
+      <div className="topo"><h1>Ficha técnica (BOM)</h1>{pode('PRD_FICHAS', 'incluir') && <button className="primario" onClick={() => { setForm({ produto_id: '', validade_inicio: hoje(), validade_fim: '', quantidade_base: 1, unidade: 'UN', rendimento_esperado: 100, metodo_producao: 'DISCRETA', planta: '', observacao: '', itens: [{ componente_id: '', quantidade: '', unidade: 'UN', perda_percentual: 0, substituto_id: '' }] }) }}>Nova ficha</button>}</div>
       <div className="filtros"><label>Produto<Sel itens={cad.produtos} value={filtro.produto_id} vazio="Todos" rotulo={cad.rotProduto} onChange={v => setFiltro({ ...filtro, produto_id: v })} /></label>
         <Lista rotulo="Situação" valor={filtro.status} onChange={v => setFiltro({ ...filtro, status: v })} opcoes={['RASCUNHO', 'ATIVA', 'OBSOLETA']} /></div>
       <p className="muted">Estrutura multinível por versão: só a rascunho se altera; ativar torna obsoleta a versão ativa anterior. Componente não pode usar o próprio acabado (estrutura circular). A explosão mostra a quantidade bruta de cada nível.</p>
@@ -162,11 +162,11 @@ export function FichasTecnicas() {
       {sel && <>
         <h2>{sel.produto} · v{sel.versao} · versões: {sel.versoes.map((v: any) => `v${v.versao} ${v.status.toLowerCase()}`).join(', ')}</h2>
         <div className="botoes">
-          {sel.status === 'RASCUNHO' && pode('PRD_FICHAS', 'alterar') && <button onClick={() => { setAba('id'); setForm({ ...sel, validade_fim: sel.validade_fim ?? '', planta: sel.planta ?? '', observacao: sel.observacao ?? '', itens: sel.itens.map((i: any) => ({ componente_id: i.componente_id, quantidade: i.quantidade, unidade: i.unidade, perda_percentual: i.perda_percentual, substituto_id: i.substituto_id ?? '' })) }) }}>Alterar</button>}
-          {sel.status === 'RASCUNHO' && pode('PRD_FICHAS', 'ativar') && <button className="primario" onClick={() => confirm('Ativar esta versão (a ativa anterior fica obsoleta)?') && acao('ativar')}>Ativar</button>}
+          {sel.status === 'RASCUNHO' && pode('PRD_FICHAS', 'alterar') && <button onClick={() => { setForm({ ...sel, validade_fim: sel.validade_fim ?? '', planta: sel.planta ?? '', observacao: sel.observacao ?? '', itens: sel.itens.map((i: any) => ({ componente_id: i.componente_id, quantidade: i.quantidade, unidade: i.unidade, perda_percentual: i.perda_percentual, substituto_id: i.substituto_id ?? '' })) }) }}>Alterar</button>}
+          {sel.status === 'RASCUNHO' && pode('PRD_FICHAS', 'ativar') && <button className="primario" onClick={async () => (await confirmar('Ativar esta versão (a ativa anterior fica obsoleta)?')) && acao('ativar')}>Ativar</button>}
           {sel.status === 'ATIVA' && pode('PRD_FICHAS', 'incluir') && <button onClick={() => acao('nova-versao')}>Nova versão</button>}
-          {sel.status === 'ATIVA' && pode('PRD_FICHAS', 'ativar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo da obsolescência:'); if (m) acao('obsoletar', { motivo: m }) }}>Tornar obsoleta</button>}
-          {sel.status === 'RASCUNHO' && pode('PRD_FICHAS', 'excluir') && <button className="perigo" onClick={() => confirm('Excluir a ficha?') && tentar(() => api(`/producao/fichas/${sel.id}`, { method: 'DELETE' }), setErro, () => { setSel(null); carregar() })}>Excluir</button>}
+          {sel.status === 'ATIVA' && pode('PRD_FICHAS', 'ativar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo da obsolescência:'); if (m) acao('obsoletar', { motivo: m }) }}>Tornar obsoleta</button>}
+          {sel.status === 'RASCUNHO' && pode('PRD_FICHAS', 'excluir') && <button className="perigo" onClick={async () => (await confirmar('Excluir a ficha?')) && tentar(() => api(`/producao/fichas/${sel.id}`, { method: 'DELETE' }), setErro, () => { setSel(null); carregar() })}>Excluir</button>}
         </div>
         <div className="tabela"><table><thead><tr><th>Componente</th><th className="num">Quantidade</th><th>Un</th><th className="num">Perda %</th><th>Substituto</th></tr></thead>
           <tbody>{sel.itens.map((i: any) => <tr key={i.id}><td>{i.componente}</td><td className="num">{num(i.quantidade, 6)}</td><td>{i.unidade}</td><td className="num">{num(i.perda_percentual, 2)}</td><td>{i.substituto}</td></tr>)}</tbody></table></div>
@@ -177,8 +177,7 @@ export function FichasTecnicas() {
       </>}
       {form && <Modal largo titulo={form.id ? `Ficha v${form.versao}` : 'Nova ficha técnica'} onFechar={() => setForm(null)}>
         {erro && <div className="erro">{erro}</div>}
-        <Abas abas={[['id', 'Identificação e operação'], ['comp', 'Componentes']]} ativa={aba} onTrocar={setAba} />
-        {aba === 'id' ? <div className="form">
+        <h3 className="secao-form">Identificação e operação</h3>{<div className="form">
           <label className="span2">Produto acabado *<Sel itens={cad.produtos} value={form.produto_id} rotulo={cad.rotProduto} onChange={v => setForm({ ...form, produto_id: v })} /></label>
           <label>Validade início<input type="date" value={form.validade_inicio} onChange={e => setForm({ ...form, validade_inicio: e.target.value })} /></label>
           <label>Validade fim<input type="date" value={form.validade_fim} onChange={e => setForm({ ...form, validade_fim: e.target.value })} /></label>
@@ -188,7 +187,7 @@ export function FichasTecnicas() {
           <label>Método<Opcoes valor={form.metodo_producao} onChange={v => setForm({ ...form, metodo_producao: v })} opcoes={['DISCRETA', 'LOTE', 'CONTINUA']} /></label>
           <label className="span2">Planta<input value={form.planta} onChange={e => setForm({ ...form, planta: e.target.value })} /></label>
           <label className="span4">Observação<textarea rows={2} value={form.observacao} onChange={e => setForm({ ...form, observacao: e.target.value })} /></label>
-        </div> : <Grade cad={cad} linhas={form.itens} setLinhas={l => setForm({ ...form, itens: l })} nova={{ componente_id: '', quantidade: '', unidade: 'UN', perda_percentual: 0, substituto_id: '' }}
+        </div>}<h3 className="secao-form">Componentes</h3>{<Grade cad={cad} linhas={form.itens} setLinhas={l => setForm({ ...form, itens: l })} nova={{ componente_id: '', quantidade: '', unidade: 'UN', perda_percentual: 0, substituto_id: '' }}
           colunas={[{ campo: 'componente_id', rotulo: 'Componente', tipo: 'produto' }, { campo: 'quantidade', rotulo: 'Qtd por base', tipo: 'numero' }, { campo: 'unidade', rotulo: 'Un' }, { campo: 'perda_percentual', rotulo: 'Perda %', tipo: 'numero' }, { campo: 'substituto_id', rotulo: 'Substituto', tipo: 'produto' }]} />}
         <div className="botoes"><button onClick={() => setForm(null)}>Cancelar</button><button className="primario" onClick={salvar}>Salvar</button></div>
       </Modal>}
@@ -204,7 +203,6 @@ export function RoteirosFabricacao() {
   const { lista, carregar, erro, setErro } = useLista(`/producao/roteiros?${qs(filtro)}`)
   const [sel, setSel] = useState<any>(null)
   const [form, setForm] = useState<any>(null)
-  const [aba, setAba] = useState('id')
   const abrir = (id: number) => api(`/producao/roteiros/${id}`).then(setSel).catch(e => setErro(e.message))
   const acao = (caminho: string, body?: any) => tentar(() => api(`/producao/roteiros/${sel.id}/${caminho}`, { body: body ?? {} }), setErro, r => { setSel(r); carregar() })
   const salvar = () => tentar(() => api(form.id ? `/producao/roteiros/${form.id}` : '/producao/roteiros', { method: form.id ? 'PUT' : 'POST', body: {
@@ -212,7 +210,7 @@ export function RoteirosFabricacao() {
     operacoes: form.operacoes.map((o: any) => ({ sequencia: Number(o.sequencia), descricao: o.descricao, centro_trabalho_id: n(o.centro_trabalho_id), tempo_setup: Number(o.tempo_setup || 0), tempo_ciclo: Number(o.tempo_ciclo || 0), inspecao: !!o.inspecao })) } }), setErro, r => { setForm(null); setSel(r); carregar() })
   return (
     <>
-      <div className="topo"><h1>Roteiro de fabricação</h1>{pode('PRD_ROTEIROS', 'incluir') && <button className="primario" onClick={() => { setAba('id'); setForm({ produto_id: '', validade_inicio: hoje(), quantidade_referencia: 1, observacao: '', operacoes: [{ sequencia: 10, descricao: '', centro_trabalho_id: '', tempo_setup: 0, tempo_ciclo: 0, inspecao: false }] }) }}>Novo roteiro</button>}</div>
+      <div className="topo"><h1>Roteiro de fabricação</h1>{pode('PRD_ROTEIROS', 'incluir') && <button className="primario" onClick={() => { setForm({ produto_id: '', validade_inicio: hoje(), quantidade_referencia: 1, observacao: '', operacoes: [{ sequencia: 10, descricao: '', centro_trabalho_id: '', tempo_setup: 0, tempo_ciclo: 0, inspecao: false }] }) }}>Novo roteiro</button>}</div>
       <div className="filtros"><label>Produto<Sel itens={cad.produtos} value={filtro.produto_id} vazio="Todos" rotulo={cad.rotProduto} onChange={v => setFiltro({ ...filtro, produto_id: v })} /></label>
         <Lista rotulo="Situação" valor={filtro.status} onChange={v => setFiltro({ ...filtro, status: v })} opcoes={['RASCUNHO', 'ATIVO', 'OBSOLETO']} /></div>
       <p className="muted">Operações em sequência por centro de trabalho; setup em horas por lote e ciclo em horas por quantidade de referência. Operação marcada como ponto de controle só conclui com inspeção em processo aprovada.</p>
@@ -223,11 +221,11 @@ export function RoteirosFabricacao() {
       {sel && <>
         <h2>{sel.produto} · v{sel.versao}</h2>
         <div className="botoes">
-          {sel.status === 'RASCUNHO' && pode('PRD_ROTEIROS', 'alterar') && <button onClick={() => { setAba('id'); setForm({ ...sel, observacao: sel.observacao ?? '', operacoes: sel.operacoes.map((o: any) => ({ sequencia: o.sequencia, descricao: o.descricao, centro_trabalho_id: o.centro_trabalho_id, tempo_setup: o.tempo_setup, tempo_ciclo: o.tempo_ciclo, inspecao: o.inspecao })) }) }}>Alterar</button>}
+          {sel.status === 'RASCUNHO' && pode('PRD_ROTEIROS', 'alterar') && <button onClick={() => { setForm({ ...sel, observacao: sel.observacao ?? '', operacoes: sel.operacoes.map((o: any) => ({ sequencia: o.sequencia, descricao: o.descricao, centro_trabalho_id: o.centro_trabalho_id, tempo_setup: o.tempo_setup, tempo_ciclo: o.tempo_ciclo, inspecao: o.inspecao })) }) }}>Alterar</button>}
           {sel.status === 'RASCUNHO' && pode('PRD_ROTEIROS', 'ativar') && <button className="primario" onClick={() => acao('ativar')}>Ativar</button>}
           {sel.status === 'ATIVO' && pode('PRD_ROTEIROS', 'incluir') && <button onClick={() => acao('nova-versao')}>Nova versão</button>}
-          {sel.status === 'ATIVO' && pode('PRD_ROTEIROS', 'ativar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo:'); if (m) acao('obsoletar', { motivo: m }) }}>Tornar obsoleto</button>}
-          {sel.status === 'RASCUNHO' && pode('PRD_ROTEIROS', 'excluir') && <button className="perigo" onClick={() => confirm('Excluir o roteiro?') && tentar(() => api(`/producao/roteiros/${sel.id}`, { method: 'DELETE' }), setErro, () => { setSel(null); carregar() })}>Excluir</button>}
+          {sel.status === 'ATIVO' && pode('PRD_ROTEIROS', 'ativar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo:'); if (m) acao('obsoletar', { motivo: m }) }}>Tornar obsoleto</button>}
+          {sel.status === 'RASCUNHO' && pode('PRD_ROTEIROS', 'excluir') && <button className="perigo" onClick={async () => (await confirmar('Excluir o roteiro?')) && tentar(() => api(`/producao/roteiros/${sel.id}`, { method: 'DELETE' }), setErro, () => { setSel(null); carregar() })}>Excluir</button>}
         </div>
         <div className="tabela"><table><thead><tr><th>Seq.</th><th>Operação</th><th>Centro</th><th className="num">Setup (h)</th><th className="num">Ciclo (h)</th><th className="num">Custo/h</th><th>Ponto de controle</th></tr></thead>
           <tbody>{sel.operacoes.map((o: any) => <tr key={o.id}><td>{o.sequencia}</td><td>{o.descricao}</td><td>{o.centro_trabalho}</td><td className="num">{num(o.tempo_setup, 4)}</td><td className="num">{num(o.tempo_ciclo, 4)}</td><td className="num">{brl(o.custo_hora)}</td><td>{o.inspecao ? 'sim' : ''}</td></tr>)}</tbody></table></div>
@@ -235,13 +233,12 @@ export function RoteirosFabricacao() {
       </>}
       {form && <Modal largo titulo={form.id ? `Roteiro v${form.versao}` : 'Novo roteiro'} onFechar={() => setForm(null)}>
         {erro && <div className="erro">{erro}</div>}
-        <Abas abas={[['id', 'Identificação e operação'], ['ops', 'Operações']]} ativa={aba} onTrocar={setAba} />
-        {aba === 'id' ? <div className="form">
+        <h3 className="secao-form">Identificação e operação</h3>{<div className="form">
           <label className="span2">Produto *<Sel itens={cad.produtos} value={form.produto_id} rotulo={cad.rotProduto} onChange={v => setForm({ ...form, produto_id: v })} /></label>
           <label>Validade início<input type="date" value={form.validade_inicio} onChange={e => setForm({ ...form, validade_inicio: e.target.value })} /></label>
           <label>Qtd de referência<input type="number" step="any" value={form.quantidade_referencia} onChange={e => setForm({ ...form, quantidade_referencia: e.target.value })} /></label>
           <label className="span4">Observação<textarea rows={2} value={form.observacao} onChange={e => setForm({ ...form, observacao: e.target.value })} /></label>
-        </div> : <Grade cad={cad} linhas={form.operacoes} setLinhas={l => setForm({ ...form, operacoes: l })} nova={{ sequencia: (form.operacoes.length + 1) * 10, descricao: '', centro_trabalho_id: '', tempo_setup: 0, tempo_ciclo: 0, inspecao: false }}
+        </div>}<h3 className="secao-form">Operações</h3>{<Grade cad={cad} linhas={form.operacoes} setLinhas={l => setForm({ ...form, operacoes: l })} nova={{ sequencia: (form.operacoes.length + 1) * 10, descricao: '', centro_trabalho_id: '', tempo_setup: 0, tempo_ciclo: 0, inspecao: false }}
           colunas={[{ campo: 'sequencia', rotulo: 'Seq.', tipo: 'numero' }, { campo: 'descricao', rotulo: 'Operação' }, { campo: 'centro_trabalho_id', rotulo: 'Centro', itens: apoio.centros, rotulo_item: apoio.rotCentro }, { campo: 'tempo_setup', rotulo: 'Setup (h)', tipo: 'numero' }, { campo: 'tempo_ciclo', rotulo: 'Ciclo (h)', tipo: 'numero' }, { campo: 'inspecao', rotulo: 'Ponto de controle', tipo: 'check' }]} />}
         <div className="botoes"><button onClick={() => setForm(null)}>Cancelar</button><button className="primario" onClick={salvar}>Salvar</button></div>
       </Modal>}
@@ -259,7 +256,6 @@ export function PlanoMestre() {
   const { lista, carregar, erro, setErro } = useLista(`/producao/mps${status ? `?status=${status}` : ''}`)
   const [sel, setSel] = useState<any>(null)
   const [form, setForm] = useState<any>(null)
-  const [aba, setAba] = useState('id')
   const abrir = (id: number) => api(`/producao/mps/${id}`).then(setSel).catch(e => setErro(e.message))
   const acao = (caminho: string, body?: any) => tentar(() => api(`/producao/mps/${sel.id}/${caminho}`, { body: body ?? {} }), setErro, r => { setSel(r); carregar() })
   const segunda = () => { const d = new Date(); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); return d.toISOString().slice(0, 10) }
@@ -268,7 +264,7 @@ export function PlanoMestre() {
     semanas: form.semanas.map((s: any) => ({ semana: s.semana, demanda_prevista: Number(s.demanda_prevista || 0), quantidade_fabricar: Number(s.quantidade_fabricar || 0) })) } }), setErro, r => { setForm(null); setSel(r); carregar() })
   return (
     <>
-      <div className="topo"><h1>Plano mestre de produção (MPS)</h1>{pode('PRD_MPS', 'incluir') && <button className="primario" onClick={() => { setAba('id'); setForm({ produto_id: '', local_id: cad.locais[0]?.id ?? '', familia: '', planta: '', centro_gargalo_id: '', observacao: '', semanas: [{ semana: segunda(), demanda_prevista: '', quantidade_fabricar: '' }] }) }}>Novo plano</button>}</div>
+      <div className="topo"><h1>Plano mestre de produção (MPS)</h1>{pode('PRD_MPS', 'incluir') && <button className="primario" onClick={() => { setForm({ produto_id: '', local_id: cad.locais[0]?.id ?? '', familia: '', planta: '', centro_gargalo_id: '', observacao: '', semanas: [{ semana: segunda(), demanda_prevista: '', quantidade_fabricar: '' }] }) }}>Novo plano</button>}</div>
       <div className="filtros"><Lista rotulo="Situação" valor={status} onChange={setStatus} opcoes={['RASCUNHO', 'FIRME', 'ENCERRADO', 'CANCELADO']} /></div>
       <p className="muted">Plano semanal do acabado: demanda prevista e confirmada (pedidos), quantidade a fabricar, estoque projetado e carga no centro gargalo × capacidade. Firmar recusa semana com carga acima da capacidade; o MPS firme entra no MRP.</p>
       {erro && !form && <div className="erro">{erro}</div>}
@@ -278,10 +274,10 @@ export function PlanoMestre() {
       {sel && <>
         <h2>MPS {sel.numero} · {sel.produto} · estoque inicial {num(sel.estoque_inicial, 2)}</h2>
         <div className="botoes">
-          {sel.status === 'RASCUNHO' && pode('PRD_MPS', 'alterar') && <button onClick={() => { setAba('id'); setForm({ ...sel, familia: sel.familia ?? '', planta: sel.planta ?? '', centro_gargalo_id: sel.centro_gargalo_id ?? '', observacao: sel.observacao ?? '', semanas: sel.semanas.map((s: any) => ({ semana: s.semana, demanda_prevista: s.demanda_prevista, quantidade_fabricar: s.quantidade_fabricar })) }) }}>Alterar</button>}
+          {sel.status === 'RASCUNHO' && pode('PRD_MPS', 'alterar') && <button onClick={() => { setForm({ ...sel, familia: sel.familia ?? '', planta: sel.planta ?? '', centro_gargalo_id: sel.centro_gargalo_id ?? '', observacao: sel.observacao ?? '', semanas: sel.semanas.map((s: any) => ({ semana: s.semana, demanda_prevista: s.demanda_prevista, quantidade_fabricar: s.quantidade_fabricar })) }) }}>Alterar</button>}
           {sel.status === 'RASCUNHO' && pode('PRD_MPS', 'firmar') && <button className="primario" onClick={() => acao('firmar')}>Firmar</button>}
-          {sel.status === 'FIRME' && pode('PRD_MPS', 'encerrar') && <button onClick={() => confirm('Encerrar o plano?') && acao('encerrar')}>Encerrar</button>}
-          {['RASCUNHO', 'FIRME'].includes(sel.status) && pode('PRD_MPS', 'cancelar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
+          {sel.status === 'FIRME' && pode('PRD_MPS', 'encerrar') && <button onClick={async () => (await confirmar('Encerrar o plano?')) && acao('encerrar')}>Encerrar</button>}
+          {['RASCUNHO', 'FIRME'].includes(sel.status) && pode('PRD_MPS', 'cancelar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
         </div>
         <div className="tabela"><table><thead><tr><th>Semana</th><th className="num">Demanda prevista</th><th className="num">Confirmada</th><th className="num">A fabricar</th><th className="num">Realizado</th><th className="num">Estoque projetado</th><th className="num">Carga (h)</th><th className="num">Capacidade (h)</th></tr></thead>
           <tbody>{sel.semanas.map((s: any) => <tr key={s.id} className={Number(s.carga_horas) > Number(s.capacidade_disponivel) && Number(s.capacidade_disponivel) > 0 || Number(s.estoque_projetado) < 0 ? 'alerta' : ''}><td>{dataBR(s.semana)}</td><td className="num">{num(s.demanda_prevista, 2)}</td><td className="num">{num(s.demanda_confirmada, 2)}</td><td className="num">{num(s.quantidade_fabricar, 2)}</td><td className="num">{num(sel.realizado[s.semana] ?? 0, 2)}</td><td className="num">{num(s.estoque_projetado, 2)}</td><td className="num">{num(s.carga_horas, 1)}</td><td className="num">{num(s.capacidade_disponivel, 1)}</td></tr>)}</tbody></table></div>
@@ -289,15 +285,14 @@ export function PlanoMestre() {
       </>}
       {form && <Modal largo titulo={form.id ? `MPS ${form.numero}` : 'Novo plano mestre'} onFechar={() => setForm(null)}>
         {erro && <div className="erro">{erro}</div>}
-        <Abas abas={[['id', 'Identificação e operação'], ['sem', 'Semanas']]} ativa={aba} onTrocar={setAba} />
-        {aba === 'id' ? <div className="form">
+        <h3 className="secao-form">Identificação e operação</h3>{<div className="form">
           <label className="span2">Produto acabado *<Sel itens={cad.produtos} value={form.produto_id} rotulo={cad.rotProduto} onChange={v => setForm({ ...form, produto_id: v })} /></label>
           <label className="span2">Local do acabado *<Sel itens={cad.locais} value={form.local_id} rotulo={cad.rotLocal} onChange={v => setForm({ ...form, local_id: v })} /></label>
           <label>Família<input value={form.familia} onChange={e => setForm({ ...form, familia: e.target.value })} /></label>
           <label>Planta<input value={form.planta} onChange={e => setForm({ ...form, planta: e.target.value })} /></label>
           <label className="span2">Centro gargalo<Sel itens={apoio.centros} value={form.centro_gargalo_id} rotulo={apoio.rotCentro} vazio="(pelo roteiro)" onChange={v => setForm({ ...form, centro_gargalo_id: v })} /></label>
           <label className="span4">Observação<textarea rows={2} value={form.observacao} onChange={e => setForm({ ...form, observacao: e.target.value })} /></label>
-        </div> : <Grade cad={cad} linhas={form.semanas} setLinhas={l => setForm({ ...form, semanas: l })} nova={{ semana: '', demanda_prevista: '', quantidade_fabricar: '' }}
+        </div>}<h3 className="secao-form">Semanas</h3>{<Grade cad={cad} linhas={form.semanas} setLinhas={l => setForm({ ...form, semanas: l })} nova={{ semana: '', demanda_prevista: '', quantidade_fabricar: '' }}
           colunas={[{ campo: 'semana', rotulo: 'Semana (segunda)', tipo: 'data' }, { campo: 'demanda_prevista', rotulo: 'Demanda prevista', tipo: 'numero' }, { campo: 'quantidade_fabricar', rotulo: 'A fabricar', tipo: 'numero' }]} />}
         <div className="botoes"><button onClick={() => setForm(null)}>Cancelar</button><button className="primario" onClick={salvar}>Salvar</button></div>
       </Modal>}
@@ -314,7 +309,6 @@ export function PlanejamentoMrp() {
   const [form, setForm] = useState<any>(null)
   const [param, setParam] = useState<any>(null)
   const [marcadas, setMarcadas] = useState<number[]>([])
-  const [aba, setAba] = useState('id')
   const abrir = (id: number) => api(`/producao/mrp/${id}`).then(r => { setSel(r); setMarcadas([]) }).catch(e => setErro(e.message))
   const acao = (caminho: string, body?: any) => tentar(() => api(`/producao/mrp/${sel.id}/${caminho}`, { body: body ?? {} }), setErro, r => { setSel(r); setMarcadas([]); carregar() })
   const salvar = () => tentar(() => api(form.id ? `/producao/mrp/${form.id}` : '/producao/mrp', { method: form.id ? 'PUT' : 'POST', body: {
@@ -325,7 +319,7 @@ export function PlanejamentoMrp() {
     <>
       <div className="topo"><h1>Planejamento de materiais (MRP)</h1>
         {pode('PRD_MRP', 'alterar') && <button onClick={() => setParam({ produto_id: '' })}>Parâmetros por produto</button>}
-        {pode('PRD_MRP', 'calcular') && <button className="primario" onClick={() => { setAba('id'); setForm({ local_id: cad.locais[0]?.id ?? '', data_base: hoje(), horizonte_dias: 30, considerar_pedidos: true, considerar_mps: true, considerar_ordens: true, considerar_compras: true, observacao: '', demandas: [] }) }}>Rodar MRP</button>}</div>
+        {pode('PRD_MRP', 'calcular') && <button className="primario" onClick={() => { setForm({ local_id: cad.locais[0]?.id ?? '', data_base: hoje(), horizonte_dias: 30, considerar_pedidos: true, considerar_mps: true, considerar_ordens: true, considerar_compras: true, observacao: '', demandas: [] }) }}>Rodar MRP</button>}</div>
       <div className="filtros"><Lista rotulo="Situação" valor={status} onChange={setStatus} opcoes={['CALCULADO', 'CONVERTIDO', 'CANCELADO']} /></div>
       <p className="muted">Pelo código de nível mais baixo: necessidade bruta (pedidos, previsão, MPS firme e componentes das OPs não liberadas) − disponível − recebimentos (OPs, compras e trânsito pelo ATP do estoque) + estoque de segurança = líquida, ajustada ao lote e deslocada pelo lead time. A conversão gera OP planejada (fabricar) e requisição de compra (comprar).</p>
       {erro && !form && !param && <div className="erro">{erro}</div>}
@@ -335,9 +329,9 @@ export function PlanejamentoMrp() {
       {sel && <>
         <h2>MRP {sel.numero}{sel.requisicao_id && ` · requisição de compra #${sel.requisicao_id}`}</h2>
         {sel.status === 'CALCULADO' && <div className="botoes">
-          {pode('PRD_MRP', 'calcular') && <button onClick={() => { setAba('id'); setForm({ ...sel, observacao: sel.observacao ?? '', demandas: sel.demandas.filter((d: any) => d.origem === 'PREVISAO').map((d: any) => ({ produto_id: d.produto_id, quantidade: d.quantidade, data: d.data, referencia: d.referencia ?? '' })) }) }}>Recalcular</button>}
-          {pode('PRD_MRP', 'converter') && <button className="primario" onClick={() => confirm(marcadas.length ? `Converter ${marcadas.length} recomendação(ões)?` : 'Converter todas as sugeridas?') && acao('converter', { recomendacoes: marcadas })}>Converter {marcadas.length ? 'marcadas' : 'todas'}</button>}
-          {pode('PRD_MRP', 'cancelar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
+          {pode('PRD_MRP', 'calcular') && <button onClick={() => { setForm({ ...sel, observacao: sel.observacao ?? '', demandas: sel.demandas.filter((d: any) => d.origem === 'PREVISAO').map((d: any) => ({ produto_id: d.produto_id, quantidade: d.quantidade, data: d.data, referencia: d.referencia ?? '' })) }) }}>Recalcular</button>}
+          {pode('PRD_MRP', 'converter') && <button className="primario" onClick={async () => (await confirmar(marcadas.length ? `Converter ${marcadas.length} recomendação(ões)?` : 'Converter todas as sugeridas?')) && acao('converter', { recomendacoes: marcadas })}>Converter {marcadas.length ? 'marcadas' : 'todas'}</button>}
+          {pode('PRD_MRP', 'cancelar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
         </div>}
         <div className="tabela"><table><thead><tr><th /><th>Nível</th><th>Produto</th><th>Ação</th><th>Fonte</th><th className="num">Bruta</th><th className="num">Disponível</th><th className="num">Recebimentos</th><th className="num">Segurança</th><th className="num">Líquida</th><th className="num">Sugerida</th><th>Necessária</th><th>Liberar em</th><th>Situação</th><th /></tr></thead>
           <tbody>{sel.recomendacoes.map((r: any) => <tr key={r.id} className={r.atrasada && r.status === 'SUGERIDA' ? 'alerta' : ''}>
@@ -365,15 +359,14 @@ export function PlanejamentoMrp() {
       </Modal>}
       {form && <Modal largo titulo={form.id ? `Recalcular MRP ${form.numero}` : 'Rodar MRP'} onFechar={() => setForm(null)}>
         {erro && <div className="erro">{erro}</div>}
-        <Abas abas={[['id', 'Identificação e operação'], ['dem', 'Previsão de demanda']]} ativa={aba} onTrocar={setAba} />
-        {aba === 'id' ? <div className="form">
+        <h3 className="secao-form">Identificação e operação</h3>{<div className="form">
           <label className="span2">Local considerado *<Sel itens={cad.locais} value={form.local_id} rotulo={cad.rotLocal} onChange={v => setForm({ ...form, local_id: v })} /></label>
           <label>Data base<input type="date" value={form.data_base ?? ''} onChange={e => setForm({ ...form, data_base: e.target.value })} /></label>
           <label>Horizonte (dias)<input type="number" value={form.horizonte_dias} onChange={e => setForm({ ...form, horizonte_dias: e.target.value })} /></label>
           {[['considerar_pedidos', 'Pedidos de venda'], ['considerar_mps', 'MPS firme'], ['considerar_ordens', 'OPs abertas'], ['considerar_compras', 'Compras e trânsito']].map(([c, r]) =>
             <label key={c} className="check"><input type="checkbox" checked={form[c]} onChange={e => setForm({ ...form, [c]: e.target.checked })} /> {r}</label>)}
           <label className="span4">Observação<input value={form.observacao} onChange={e => setForm({ ...form, observacao: e.target.value })} /></label>
-        </div> : <Grade cad={cad} linhas={form.demandas} setLinhas={l => setForm({ ...form, demandas: l })} nova={{ produto_id: '', quantidade: '', data: hoje(7), referencia: '' }}
+        </div>}<h3 className="secao-form">Previsão de demanda</h3>{<Grade cad={cad} linhas={form.demandas} setLinhas={l => setForm({ ...form, demandas: l })} nova={{ produto_id: '', quantidade: '', data: hoje(7), referencia: '' }}
           colunas={[{ campo: 'produto_id', rotulo: 'Produto', tipo: 'produto' }, { campo: 'quantidade', rotulo: 'Quantidade', tipo: 'numero' }, { campo: 'data', rotulo: 'Data', tipo: 'data' }, { campo: 'referencia', rotulo: 'Referência' }]} />}
         <div className="botoes"><button onClick={() => setForm(null)}>Cancelar</button><button className="primario" onClick={salvar}>Calcular</button></div>
       </Modal>}
@@ -391,7 +384,6 @@ export function OrdensProducao() {
   const [centros, setCentros] = useState<any[]>([])
   const [sel, setSel] = useState<any>(null)
   const [form, setForm] = useState<any>(null)
-  const [aba, setAba] = useState('id')
   useEffect(() => { api('/contabil/centros-custo').then(setCentros).catch(() => undefined) }, [])
   const abrir = (id: number) => api(`/producao/ordens/${id}`).then(setSel).catch(e => setErro(e.message))
   const acao = (caminho: string, body?: any) => tentar(() => api(`/producao/ordens/${sel.id}/${caminho}`, { body: body ?? {} }), setErro, r => { setSel(r); carregar() })
@@ -401,7 +393,7 @@ export function OrdensProducao() {
   const nova = () => ({ produto_id: '', quantidade: '', ficha_id: '', roteiro_id: '', planta: '', data_inicio_prevista: hoje(), data_fim_prevista: hoje(7), local_origem_id: cad.locais[0]?.id ?? '', local_destino_id: cad.locais[0]?.id ?? '', centro_custo_id: '', prioridade: 'NORMAL', observacao: '' })
   return (
     <>
-      <div className="topo"><h1>Ordem de produção</h1>{pode('PRD_ORDENS', 'incluir') && <button className="primario" onClick={() => { setAba('id'); setForm(nova()) }}>Nova OP</button>}</div>
+      <div className="topo"><h1>Ordem de produção</h1>{pode('PRD_ORDENS', 'incluir') && <button className="primario" onClick={() => { setForm(nova()) }}>Nova OP</button>}</div>
       <div className="filtros"><label>Situação<select value={filtro.status} onChange={e => setFiltro({ ...filtro, status: e.target.value })}><option value="PLANEJADA,FIRME,LIBERADA,EM_PROCESSO">Abertas</option><option value="">Todas</option>{STATUS_OP.map(s => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}</select></label>
         <label>Produto<Sel itens={cad.produtos} value={filtro.produto_id} vazio="Todos" rotulo={cad.rotProduto} onChange={v => setFiltro({ ...filtro, produto_id: v })} /></label></div>
       <p className="muted">Planejada → firme (congela o custo padrão) → liberada (reserva os componentes no estoque) → em processo (consumo/apontamento) → concluída (entrada do acabado) → encerrada (variação). Cancelar só sem consumo nem apontamento.</p>
@@ -412,11 +404,11 @@ export function OrdensProducao() {
       {sel && <>
         <h2>OP {sel.numero} · {sel.produto} · custo padrão {num(sel.custo_padrao_unitario, 4)}/un{sel.motivo_cancelamento && ` · ${sel.motivo_cancelamento}`}</h2>
         <div className="botoes">
-          {sel.status === 'PLANEJADA' && pode('PRD_ORDENS', 'alterar') && <button onClick={() => { setAba('id'); setForm({ ...nova(), ...sel, ficha_id: sel.ficha_id ?? '', roteiro_id: sel.roteiro_id ?? '', planta: sel.planta ?? '', centro_custo_id: sel.centro_custo_id ?? '', observacao: sel.observacao ?? '' }) }}>Alterar</button>}
+          {sel.status === 'PLANEJADA' && pode('PRD_ORDENS', 'alterar') && <button onClick={() => { setForm({ ...nova(), ...sel, ficha_id: sel.ficha_id ?? '', roteiro_id: sel.roteiro_id ?? '', planta: sel.planta ?? '', centro_custo_id: sel.centro_custo_id ?? '', observacao: sel.observacao ?? '' }) }}>Alterar</button>}
           {sel.status === 'PLANEJADA' && pode('PRD_ORDENS', 'firmar') && <button className="primario" onClick={() => acao('firmar')}>Firmar</button>}
-          {sel.status === 'FIRME' && pode('PRD_ORDENS', 'liberar') && <><button className="primario" onClick={() => acao('liberar', { parcial: false })}>Liberar</button><button onClick={() => confirm('Liberar reservando só o disponível?') && acao('liberar', { parcial: true })}>Liberar parcial</button></>}
-          {['LIBERADA', 'EM_PROCESSO'].includes(sel.status) && pode('PRD_ORDENS', 'concluir') && <button onClick={() => confirm('Concluir a OP com o produzido até agora?') && acao('concluir')}>Concluir</button>}
-          {['PLANEJADA', 'FIRME', 'LIBERADA'].includes(sel.status) && pode('PRD_ORDENS', 'cancelar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
+          {sel.status === 'FIRME' && pode('PRD_ORDENS', 'liberar') && <><button className="primario" onClick={() => acao('liberar', { parcial: false })}>Liberar</button><button onClick={async () => (await confirmar('Liberar reservando só o disponível?')) && acao('liberar', { parcial: true })}>Liberar parcial</button></>}
+          {['LIBERADA', 'EM_PROCESSO'].includes(sel.status) && pode('PRD_ORDENS', 'concluir') && <button onClick={async () => (await confirmar('Concluir a OP com o produzido até agora?')) && acao('concluir')}>Concluir</button>}
+          {['PLANEJADA', 'FIRME', 'LIBERADA'].includes(sel.status) && pode('PRD_ORDENS', 'cancelar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
         </div>
         <p className="muted">Origem {sel.local_origem} → destino {sel.local_destino}{sel.planta && ` · planta ${sel.planta}`} · padrão: material {brl(sel.custo_padrao_material)}, MO {brl(sel.custo_padrao_mao_obra)}, CIF {brl(sel.custo_padrao_indireto)}</p>
         <h2>Componentes</h2>
@@ -430,8 +422,7 @@ export function OrdensProducao() {
       </>}
       {form && <Modal largo titulo={form.id ? `OP ${form.numero}` : 'Nova ordem de produção'} onFechar={() => setForm(null)}>
         {erro && <div className="erro">{erro}</div>}
-        <Abas abas={[['id', 'Identificação e operação'], ['cont', 'Contábil e rateios']]} ativa={aba} onTrocar={setAba} />
-        {aba === 'id' ? <div className="form">
+        <h3 className="secao-form">Identificação e operação</h3>{<div className="form">
           <label className="span2">Produto acabado *<Sel itens={cad.produtos} value={form.produto_id} rotulo={cad.rotProduto} onChange={v => setForm({ ...form, produto_id: v })} /></label>
           <label>Quantidade *<input type="number" step="any" value={form.quantidade} onChange={e => setForm({ ...form, quantidade: e.target.value })} /></label>
           <label>Prioridade<Opcoes valor={form.prioridade} onChange={v => setForm({ ...form, prioridade: v })} opcoes={['BAIXA', 'NORMAL', 'ALTA', 'URGENTE']} /></label>
@@ -443,7 +434,7 @@ export function OrdensProducao() {
           <label className="span2">Depósito do acabado *<Sel itens={cad.locais} value={form.local_destino_id} rotulo={cad.rotLocal} onChange={v => setForm({ ...form, local_destino_id: v })} /></label>
           <label className="span2">Planta<input value={form.planta} onChange={e => setForm({ ...form, planta: e.target.value })} /></label>
           <label className="span4">Observação<textarea rows={2} value={form.observacao} onChange={e => setForm({ ...form, observacao: e.target.value })} /></label>
-        </div> : <div className="form"><label className="span2">Centro de custo<Sel itens={centros} value={form.centro_custo_id} rotulo={c => `${c.codigo} - ${c.descricao}`} onChange={v => setForm({ ...form, centro_custo_id: v })} /></label></div>}
+        </div>}<h3 className="secao-form">Contábil e rateios</h3>{<div className="form"><label className="span2">Centro de custo<Sel itens={centros} value={form.centro_custo_id} rotulo={c => `${c.codigo} - ${c.descricao}`} onChange={v => setForm({ ...form, centro_custo_id: v })} /></label></div>}
         <div className="botoes"><button onClick={() => setForm(null)}>Cancelar</button><button className="primario" onClick={salvar}>Salvar</button></div>
       </Modal>}
     </>
@@ -479,9 +470,9 @@ export function RequisicoesMateriais() {
       {sel && <>
         <h2>{sel.tipo === 'REQUISICAO' ? 'Requisição' : 'Devolução'} {sel.numero} · OP {sel.ordem_numero}{sel.justificativa_excesso && ` · excesso: ${sel.justificativa_excesso}`}{sel.motivo && ` · ${sel.motivo}`}</h2>
         <div className="botoes">
-          {sel.status === 'ABERTA' && pode('PRD_REQUISICOES', 'atender') && <button className="primario" onClick={() => confirm('Atender (movimenta o estoque)?') && acao('atender')}>Atender</button>}
-          {sel.status === 'ABERTA' && pode('PRD_REQUISICOES', 'cancelar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
-          {sel.status === 'ATENDIDA' && sel.tipo === 'REQUISICAO' && pode('PRD_REQUISICOES', 'estornar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do estorno:'); if (m) acao('estornar', { motivo: m }) }}>Estornar</button>}
+          {sel.status === 'ABERTA' && pode('PRD_REQUISICOES', 'atender') && <button className="primario" onClick={async () => (await confirmar('Atender (movimenta o estoque)?')) && acao('atender')}>Atender</button>}
+          {sel.status === 'ABERTA' && pode('PRD_REQUISICOES', 'cancelar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
+          {sel.status === 'ATENDIDA' && sel.tipo === 'REQUISICAO' && pode('PRD_REQUISICOES', 'estornar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do estorno:'); if (m) acao('estornar', { motivo: m }) }}>Estornar</button>}
         </div>
         <div className="tabela"><table><thead><tr><th>Produto</th><th className="num">Requerida</th><th className="num">Liberada</th><th className="num">Custo unitário</th><th className="num">Valor</th></tr></thead>
           <tbody>{sel.itens.map((i: any) => <tr key={i.id}><td>{i.produto}</td><td className="num">{num(i.quantidade_requerida, 4)}</td><td className="num">{num(i.quantidade_liberada, 4)}</td><td className="num">{num(i.custo_unitario, 4)}</td><td className="num">{brl(i.valor)}</td></tr>)}</tbody></table></div>
@@ -538,7 +529,7 @@ export function ApontamentosProducao() {
         <h2>Apontamento · OP {sel.ordem_numero} · {sel.centro_trabalho}{sel.justificativa_perda && ` · perda: ${sel.justificativa_perda}`}{sel.motivo_estorno && ` · ${sel.motivo_estorno}`}</h2>
         {sel.status === 'ATIVO' && <div className="botoes">
           {pode('PRD_APONTAMENTOS', 'alterar') && <button onClick={() => setForm({ id: sel.id, operador: sel.operador, justificativa_perda: sel.justificativa_perda ?? '', observacao: sel.observacao ?? '' })}>Alterar</button>}
-          {pode('PRD_APONTAMENTOS', 'estornar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do estorno:'); if (m) tentar(() => api(`/producao/apontamentos/${sel.id}/estornar`, { body: { motivo: m } }), setErro, r => { setSel(r); carregar() }) }}>Estornar</button>}
+          {pode('PRD_APONTAMENTOS', 'estornar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do estorno:'); if (m) tentar(() => api(`/producao/apontamentos/${sel.id}/estornar`, { body: { motivo: m } }), setErro, r => { setSel(r); carregar() }) }}>Estornar</button>}
         </div>}
         {sel.consumos.length > 0 && <div className="tabela"><table><thead><tr><th>Consumo</th><th className="num">Quantidade</th><th className="num">Custo unitário</th><th className="num">Valor</th></tr></thead>
           <tbody>{sel.consumos.map((c: any) => <tr key={c.id}><td>{c.produto}</td><td className="num">{num(c.quantidade, 4)}</td><td className="num">{num(c.custo_unitario, 4)}</td><td className="num">{brl(c.valor)}</td></tr>)}</tbody></table></div>}
@@ -585,7 +576,6 @@ export function ParadasProducao() {
   const { lista, carregar, erro, setErro } = useLista(`/producao/paradas?${qs(filtro)}`)
   const [sel, setSel] = useState<any>(null)
   const [form, setForm] = useState<any>(null)
-  const [aba, setAba] = useState('id')
   const abrir = (id: number) => api(`/producao/paradas/${id}`).then(setSel).catch(e => setErro(e.message))
   const acao = (caminho: string, body?: any) => tentar(() => api(`/producao/paradas/${sel.id}/${caminho}`, { body: body ?? {} }), setErro, r => { setSel(r); carregar() })
   const salvar = () => tentar(() => api(form.id ? `/producao/paradas/${form.id}` : '/producao/paradas', { method: form.id ? 'PUT' : 'POST', body: {
@@ -594,7 +584,7 @@ export function ParadasProducao() {
     setErro, r => { setForm(null); setSel(r); carregar() })
   return (
     <>
-      <div className="topo"><h1>Paradas e perdas</h1>{pode('PRD_PARADAS', 'incluir') && <button className="primario" onClick={() => { setAba('id'); setForm({ centro_trabalho_id: '', ordem_id: '', equipamento: '', inicio: agora(-1), fim: '', planejada: false, categoria_perda: 'DISPONIBILIDADE', motivo_parada: 'QUEBRA', responsavel_tratamento: '', ocorrencias: [] }) }}>Nova parada</button>}</div>
+      <div className="topo"><h1>Paradas e perdas</h1>{pode('PRD_PARADAS', 'incluir') && <button className="primario" onClick={() => { setForm({ centro_trabalho_id: '', ordem_id: '', equipamento: '', inicio: agora(-1), fim: '', planejada: false, categoria_perda: 'DISPONIBILIDADE', motivo_parada: 'QUEBRA', responsavel_tratamento: '', ocorrencias: [] }) }}>Nova parada</button>}</div>
       <div className="filtros"><Lista rotulo="Situação" valor={filtro.status} onChange={v => setFiltro({ ...filtro, status: v })} opcoes={['ABERTA', 'ENCERRADA', 'TRATADA', 'CANCELADA']} />
         <label>Centro<Sel itens={apoio.centros} value={filtro.centro_trabalho_id} vazio="Todos" rotulo={apoio.rotCentro} onChange={v => setFiltro({ ...filtro, centro_trabalho_id: v })} /></label></div>
       <p className="muted">Parada sem fim fica aberta; ao encerrar, o custo é a soma das ocorrências ou a duração × (MO + CIF por hora) do centro. A tratativa registra a ação para não repetir; parada não planejada reduz a disponibilidade no painel.</p>
@@ -605,10 +595,10 @@ export function ParadasProducao() {
       {sel && <>
         <h2>Parada {sel.numero} · {sel.centro_trabalho}{sel.ordem_numero && ` · OP ${sel.ordem_numero}`}{sel.tratativa && ` · tratativa: ${sel.tratativa}`}</h2>
         <div className="botoes">
-          {['ABERTA', 'ENCERRADA'].includes(sel.status) && pode('PRD_PARADAS', 'alterar') && <button onClick={() => { setAba('id'); setForm({ ...sel, ordem_id: sel.ordem_id ?? '', equipamento: sel.equipamento ?? '', inicio: String(sel.inicio).slice(0, 16), fim: sel.fim ? String(sel.fim).slice(0, 16) : '', responsavel_tratamento: sel.responsavel_tratamento ?? '', ocorrencias: sel.ocorrencias.map((o: any) => ({ motivo: o.motivo, duracao_minutos: o.duracao_minutos, custo: o.custo })) }) }}>Alterar</button>}
-          {sel.status === 'ABERTA' && pode('PRD_PARADAS', 'encerrar') && <button className="primario" onClick={() => { const f = prompt('Fim (AAAA-MM-DDTHH:MM):', agora()); if (f) acao('encerrar', { fim: f }) }}>Encerrar</button>}
-          {sel.status === 'ENCERRADA' && pode('PRD_PARADAS', 'tratar') && <button className="primario" onClick={() => { const r = prompt('Responsável pela tratativa:', sel.responsavel_tratamento ?? ''); const t = r && prompt('Tratativa (mín. 5 caracteres):'); if (r && t) acao('tratar', { responsavel_tratamento: r, tratativa: t }) }}>Registrar tratativa</button>}
-          {['ABERTA', 'ENCERRADA'].includes(sel.status) && pode('PRD_PARADAS', 'cancelar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
+          {['ABERTA', 'ENCERRADA'].includes(sel.status) && pode('PRD_PARADAS', 'alterar') && <button onClick={() => { setForm({ ...sel, ordem_id: sel.ordem_id ?? '', equipamento: sel.equipamento ?? '', inicio: String(sel.inicio).slice(0, 16), fim: sel.fim ? String(sel.fim).slice(0, 16) : '', responsavel_tratamento: sel.responsavel_tratamento ?? '', ocorrencias: sel.ocorrencias.map((o: any) => ({ motivo: o.motivo, duracao_minutos: o.duracao_minutos, custo: o.custo })) }) }}>Alterar</button>}
+          {sel.status === 'ABERTA' && pode('PRD_PARADAS', 'encerrar') && <button className="primario" onClick={async () => { const f = await pedirTexto('Fim (AAAA-MM-DDTHH:MM):', agora()); if (f) acao('encerrar', { fim: f }) }}>Encerrar</button>}
+          {sel.status === 'ENCERRADA' && pode('PRD_PARADAS', 'tratar') && <button className="primario" onClick={async () => { const r = await pedirTexto('Responsável pela tratativa:', sel.responsavel_tratamento ?? ''); const t = r && (await pedirTexto('Tratativa (mín. 5 caracteres):')); if (r && t) acao('tratar', { responsavel_tratamento: r, tratativa: t }) }}>Registrar tratativa</button>}
+          {['ABERTA', 'ENCERRADA'].includes(sel.status) && pode('PRD_PARADAS', 'cancelar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
         </div>
         <div className="tabela"><table><thead><tr><th>Ocorrência</th><th className="num">Minutos</th><th className="num">Custo</th></tr></thead>
           <tbody>{sel.ocorrencias.map((o: any) => <tr key={o.id}><td>{o.motivo}</td><td className="num">{o.duracao_minutos}</td><td className="num">{brl(o.custo)}</td></tr>)}</tbody></table>
@@ -617,8 +607,7 @@ export function ParadasProducao() {
       </>}
       {form && <Modal largo titulo={form.id ? `Parada ${form.numero}` : 'Nova parada'} onFechar={() => setForm(null)}>
         {erro && <div className="erro">{erro}</div>}
-        <Abas abas={[['id', 'Identificação e operação'], ['oc', 'Ocorrências']]} ativa={aba} onTrocar={setAba} />
-        {aba === 'id' ? <div className="form">
+        <h3 className="secao-form">Identificação e operação</h3>{<div className="form">
           <label className="span2">Centro de trabalho *<Sel itens={apoio.centros} value={form.centro_trabalho_id} rotulo={apoio.rotCentro} onChange={v => setForm({ ...form, centro_trabalho_id: v })} /></label>
           <label className="span2">OP<Sel itens={apoio.ordens} value={form.ordem_id} rotulo={apoio.rotOrdem} onChange={v => setForm({ ...form, ordem_id: v })} /></label>
           <label className="span2">Equipamento<input value={form.equipamento} onChange={e => setForm({ ...form, equipamento: e.target.value })} /></label>
@@ -628,7 +617,7 @@ export function ParadasProducao() {
           <label>Fim<input type="datetime-local" value={form.fim} onChange={e => setForm({ ...form, fim: e.target.value })} /></label>
           <label className="check"><input type="checkbox" checked={form.planejada} onChange={e => setForm({ ...form, planejada: e.target.checked })} /> Planejada</label>
           <label>Responsável<input value={form.responsavel_tratamento} onChange={e => setForm({ ...form, responsavel_tratamento: e.target.value })} /></label>
-        </div> : <Grade cad={cad} linhas={form.ocorrencias} setLinhas={l => setForm({ ...form, ocorrencias: l })} nova={{ motivo: '', duracao_minutos: '', custo: '' }}
+        </div>}<h3 className="secao-form">Ocorrências</h3>{<Grade cad={cad} linhas={form.ocorrencias} setLinhas={l => setForm({ ...form, ocorrencias: l })} nova={{ motivo: '', duracao_minutos: '', custo: '' }}
           colunas={[{ campo: 'motivo', rotulo: 'Motivo' }, { campo: 'duracao_minutos', rotulo: 'Minutos', tipo: 'numero' }, { campo: 'custo', rotulo: 'Custo', tipo: 'numero' }]} />}
         <div className="botoes"><button onClick={() => setForm(null)}>Cancelar</button><button className="primario" onClick={salvar}>Salvar</button></div>
       </Modal>}
@@ -668,7 +657,7 @@ export function InspecoesProcesso() {
         <h2>Inspeção {sel.numero} · OP {sel.ordem_numero} · {sel.operacao}{sel.evidencia && ` · evidência ${sel.evidencia}`}</h2>
         {sel.resultado === 'PENDENTE' && <div className="botoes">
           {pode('PRD_INSPECOES', 'registrar') && <button className="primario" onClick={() => setReg({ inspetor: sel.inspetor ?? '', evidencia: sel.evidencia ?? '', observacao: '', valores: Object.fromEntries(sel.medicoes.map((m: any) => [m.id, m.valor ?? ''])) })}>Registrar resultado</button>}
-          {pode('PRD_INSPECOES', 'cancelar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
+          {pode('PRD_INSPECOES', 'cancelar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
         </div>}
         <div className="tabela"><table><thead><tr><th>Característica</th><th className="num">Limite inferior</th><th className="num">Limite superior</th><th className="num">Valor</th><th>Conforme</th></tr></thead>
           <tbody>{sel.medicoes.map((m: any) => <tr key={m.id} className={m.conforme === false ? 'alerta' : ''}><td>{m.caracteristica}</td><td className="num">{m.limite_inferior ?? ''}</td><td className="num">{m.limite_superior ?? ''}</td><td className="num">{m.valor ?? ''}</td><td>{m.conforme === null ? '' : m.conforme ? 'sim' : 'não'}</td></tr>)}</tbody></table></div>
@@ -728,7 +717,7 @@ export function EntradasProducao() {
         {lista.length === 0 && <div className="vazio">Nenhuma entrada.</div>}</div>
       {sel && <>
         <h2>Entrada {sel.numero} · OP {sel.ordem_numero}{sel.motivo_estorno && ` · ${sel.motivo_estorno}`}</h2>
-        {sel.status === 'ATIVA' && pode('PRD_ENTRADAS', 'estornar') && <div className="botoes"><button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do estorno:'); if (m) tentar(() => api(`/producao/entradas/${sel.id}/estornar`, { body: { motivo: m } }), setErro, r => { setSel(r); carregar() }) }}>Estornar</button></div>}
+        {sel.status === 'ATIVA' && pode('PRD_ENTRADAS', 'estornar') && <div className="botoes"><button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do estorno:'); if (m) tentar(() => api(`/producao/entradas/${sel.id}/estornar`, { body: { motivo: m } }), setErro, r => { setSel(r); carregar() }) }}>Estornar</button></div>}
         <Eventos eventos={sel.eventos} />
       </>}
       {form && <Modal titulo="Entrada de produto acabado" onFechar={() => setForm(null)}>
@@ -794,12 +783,12 @@ export function CusteioIndustrial() {
       <h2>Custos adicionais</h2>
       <div className="tabela"><table><thead><tr><th>OP</th><th>Natureza</th><th>Base</th><th>Rateio</th><th>Data</th><th>Histórico</th><th className="num">Valor</th><th>Situação</th><th /></tr></thead>
         <tbody>{adicionais.lista.map(c => <tr key={c.id}><td>{c.ordem_numero}</td><td>{c.natureza}</td><td>{c.base_rateio}</td><td>{c.lote_rateio}</td><td>{dataBR(c.data)}</td><td>{c.historico}</td><td className="num">{brl(c.valor)}</td><td><Situacao s={c.status} /></td>
-          <td>{c.status === 'ATIVO' && pode('PRD_CUSTEIO', 'estornar') && <button className="pequeno perigo" onClick={() => { const m = pedirMotivo('Motivo do estorno:'); if (m) tentar(() => api(`/producao/custos/${c.id}/estornar`, { body: { motivo: m } }), setErro, recarregar) }}>Estornar</button>}</td></tr>)}</tbody></table>
+          <td>{c.status === 'ATIVO' && pode('PRD_CUSTEIO', 'estornar') && <button className="pequeno perigo" onClick={async () => { const m = await pedirMotivo('Motivo do estorno:'); if (m) tentar(() => api(`/producao/custos/${c.id}/estornar`, { body: { motivo: m } }), setErro, recarregar) }}>Estornar</button>}</td></tr>)}</tbody></table>
         {adicionais.lista.length === 0 && <div className="vazio">Nenhum custo adicional.</div>}</div>
       <h2>Custo padrão</h2>
       <div className="tabela"><table><thead><tr><th>Produto</th><th>Cálculo</th><th className="num">Material</th><th className="num">MO</th><th className="num">Indireto</th><th className="num">Unitário</th><th className="num">Horas/un</th><th>Aprovado por</th><th>Situação</th><th /></tr></thead>
         <tbody>{padroes.lista.map(c => <tr key={c.id}><td>{c.produto}</td><td>{dataBR(c.data_calculo)}</td><td className="num">{num(c.custo_material, 4)}</td><td className="num">{num(c.custo_mao_obra, 4)}</td><td className="num">{num(c.custo_indireto, 4)}</td><td className="num">{num(c.custo_unitario, 4)}</td><td className="num">{num(c.horas_unitarias, 6)}</td><td>{c.aprovado_por_nome}</td><td><Situacao s={c.status} /></td>
-          <td>{c.status === 'RASCUNHO' && pode('PRD_CUSTEIO', 'aprovar') && <button className="pequeno" onClick={() => confirm('Aprovar este custo padrão (substitui o vigente)?') && tentar(() => api(`/producao/custos-padrao/${c.id}/aprovar`, { body: {} }), setErro, recarregar)}>Aprovar</button>}</td></tr>)}</tbody></table>
+          <td>{c.status === 'RASCUNHO' && pode('PRD_CUSTEIO', 'aprovar') && <button className="pequeno" onClick={async () => (await confirmar('Aprovar este custo padrão (substitui o vigente)?')) && tentar(() => api(`/producao/custos-padrao/${c.id}/aprovar`, { body: {} }), setErro, recarregar)}>Aprovar</button>}</td></tr>)}</tbody></table>
         {padroes.lista.length === 0 && <div className="vazio">Nenhum custo padrão calculado.</div>}</div>
       {calc && <Modal estreito titulo="Calcular custo padrão (roll-up)" onFechar={() => setCalc(null)}>
         {erro && <div className="erro">{erro}</div>}
@@ -847,7 +836,6 @@ export function RetrabalhosProducao() {
   const [form, setForm] = useState<any>(null)
   const [etapas, setEtapas] = useState<any>(null)
   const [conclusao, setConclusao] = useState<any>(null)
-  const [aba, setAba] = useState('id')
   const abrir = (id: number) => api(`/producao/retrabalhos/${id}`).then(setSel).catch(e => setErro(e.message))
   const acao = (caminho: string, body?: any, depois?: () => void) => tentar(() => api(`/producao/retrabalhos/${sel.id}/${caminho}`, { body: body ?? {} }), setErro, r => { depois?.(); setSel(r); carregar() })
   const salvar = () => tentar(() => api(form.id ? `/producao/retrabalhos/${form.id}` : '/producao/retrabalhos', { method: form.id ? 'PUT' : 'POST', body: {
@@ -857,7 +845,7 @@ export function RetrabalhosProducao() {
     setErro, r => { setForm(null); setSel(r); carregar() })
   return (
     <>
-      <div className="topo"><h1>Reprocessamento e retrabalho</h1>{pode('PRD_RETRABALHO', 'incluir') && <button className="primario" onClick={() => { setAba('id'); setForm({ ordem_origem_id: '', lote_afetado: '', local_id: '', quantidade: '', motivo_retrabalho: '', plano_correcao: '', custo_extra_estimado: 0, exige_inspecao_final: true, aprovador_id: '', etapas: [{ sequencia: 1, etapa: '', data_prevista: '', equipe: '', centro_trabalho_id: '', horas_previstas: '' }] }) }}>Novo retrabalho</button>}</div>
+      <div className="topo"><h1>Reprocessamento e retrabalho</h1>{pode('PRD_RETRABALHO', 'incluir') && <button className="primario" onClick={() => { setForm({ ordem_origem_id: '', lote_afetado: '', local_id: '', quantidade: '', motivo_retrabalho: '', plano_correcao: '', custo_extra_estimado: 0, exige_inspecao_final: true, aprovador_id: '', etapas: [{ sequencia: 1, etapa: '', data_prevista: '', equipe: '', centro_trabalho_id: '', horas_previstas: '' }] }) }}>Novo retrabalho</button>}</div>
       <div className="filtros"><Lista rotulo="Situação" valor={status} onChange={setStatus} opcoes={['SOLICITADO', 'APROVADO', 'EM_EXECUCAO', 'CONCLUIDO', 'REPROVADO', 'CANCELADO']} /></div>
       <p className="muted">Retrabalho do produzido pela OP, aprovado pelo aprovador designado (outro usuário). As etapas apontam horas pelo custo do centro; na conclusão, recuperado + sucata = quantidade, a sucata sai do estoque e, com inspeção final reprovada, nada é recuperado. Com a OP aberta o custo entra no custeio dela.</p>
       {erro && !form && !etapas && !conclusao && <div className="erro">{erro}</div>}
@@ -867,12 +855,12 @@ export function RetrabalhosProducao() {
       {sel && <>
         <h2>Retrabalho {sel.numero} · OP {sel.ordem_numero}{sel.motivo_decisao && ` · ${sel.motivo_decisao}`}{sel.status === 'CONCLUIDO' && ` · recuperado ${num(sel.quantidade_recuperada, 2)}, sucata ${num(sel.quantidade_sucata, 2)} (${brl(sel.valor_sucata)})`}</h2>
         <div className="botoes">
-          {sel.status === 'SOLICITADO' && pode('PRD_RETRABALHO', 'alterar') && <button onClick={() => { setAba('id'); setForm({ ...sel, lote_afetado: sel.lote_afetado ?? '', etapas: sel.etapas.map((e: any) => ({ sequencia: e.sequencia, etapa: e.etapa, data_prevista: e.data_prevista ?? '', equipe: e.equipe, centro_trabalho_id: e.centro_trabalho_id ?? '', horas_previstas: e.horas_previstas })) }) }}>Alterar</button>}
+          {sel.status === 'SOLICITADO' && pode('PRD_RETRABALHO', 'alterar') && <button onClick={() => { setForm({ ...sel, lote_afetado: sel.lote_afetado ?? '', etapas: sel.etapas.map((e: any) => ({ sequencia: e.sequencia, etapa: e.etapa, data_prevista: e.data_prevista ?? '', equipe: e.equipe, centro_trabalho_id: e.centro_trabalho_id ?? '', horas_previstas: e.horas_previstas })) }) }}>Alterar</button>}
           {sel.status === 'SOLICITADO' && pode('PRD_RETRABALHO', 'aprovar') && <><button className="primario" onClick={() => acao('decidir', { aprovar: true })}>Aprovar</button>
-            <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo da reprovação:'); if (m) acao('decidir', { aprovar: false, motivo: m }) }}>Reprovar</button></>}
+            <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo da reprovação:'); if (m) acao('decidir', { aprovar: false, motivo: m }) }}>Reprovar</button></>}
           {['APROVADO', 'EM_EXECUCAO'].includes(sel.status) && pode('PRD_RETRABALHO', 'executar') && <button onClick={() => setEtapas(Object.fromEntries(sel.etapas.map((e: any) => [e.id, { horas_realizadas: e.horas_realizadas, resultado: e.resultado ?? '' }])))}>Registrar etapas</button>}
           {sel.status === 'EM_EXECUCAO' && pode('PRD_RETRABALHO', 'executar') && <button className="primario" onClick={() => setConclusao({ resultado_inspecao: sel.exige_inspecao_final ? 'APROVADO' : '', quantidade_recuperada: sel.quantidade, quantidade_sucata: 0 })}>Concluir</button>}
-          {['SOLICITADO', 'APROVADO'].includes(sel.status) && pode('PRD_RETRABALHO', 'cancelar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
+          {['SOLICITADO', 'APROVADO'].includes(sel.status) && pode('PRD_RETRABALHO', 'cancelar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
         </div>
         <p className="muted">Plano de correção: {sel.plano_correcao}{sel.exige_inspecao_final && ` · inspeção final ${sel.resultado_inspecao ?? 'pendente'}`}</p>
         <div className="tabela"><table><thead><tr><th>Seq.</th><th>Etapa</th><th>Equipe</th><th>Centro</th><th>Prevista</th><th className="num">Horas previstas</th><th className="num">Realizadas</th><th>Resultado</th></tr></thead>
@@ -897,8 +885,8 @@ export function RetrabalhosProducao() {
       </Modal>}
       {form && <Modal largo titulo={form.id ? `Retrabalho ${form.numero}` : 'Novo retrabalho'} onFechar={() => setForm(null)}>
         {erro && <div className="erro">{erro}</div>}
-        <Abas abas={[['id', 'Identificação e operação'], ['proc', 'Processo e aprovação'], ['et', 'Etapas retrabalho']]} ativa={aba} onTrocar={setAba} />
-        {aba === 'id' && <div className="form">
+        
+        <h3 className="secao-form">Identificação e operação</h3>{<div className="form">
           <label className="span2">OP de origem *<Sel itens={apoio.ordens.filter(o => Number(o.quantidade_produzida) > 0)} value={form.ordem_origem_id} rotulo={apoio.rotOrdem} onChange={v => setForm({ ...form, ordem_origem_id: v })} /></label>
           <label>Lote afetado<input value={form.lote_afetado} onChange={e => setForm({ ...form, lote_afetado: e.target.value })} /></label>
           <label>Quantidade *<input type="number" step="any" value={form.quantidade} onChange={e => setForm({ ...form, quantidade: e.target.value })} /></label>
@@ -907,11 +895,11 @@ export function RetrabalhosProducao() {
           <label className="check"><input type="checkbox" checked={form.exige_inspecao_final} onChange={e => setForm({ ...form, exige_inspecao_final: e.target.checked })} /> Exige inspeção final</label>
           <label className="span4">Plano de correção *<textarea rows={3} value={form.plano_correcao} onChange={e => setForm({ ...form, plano_correcao: e.target.value })} /></label>
         </div>}
-        {aba === 'proc' && <div className="form">
+        <h3 className="secao-form">Processo e aprovação</h3>{<div className="form">
           <label className="span4">Motivo do retrabalho *<input value={form.motivo_retrabalho} onChange={e => setForm({ ...form, motivo_retrabalho: e.target.value })} /></label>
           <label className="span2">Aprovador *<Sel itens={cad.usuarios} value={form.aprovador_id} rotulo={u => u.nome} onChange={v => setForm({ ...form, aprovador_id: v })} /></label>
         </div>}
-        {aba === 'et' && <Grade cad={cad} linhas={form.etapas} setLinhas={l => setForm({ ...form, etapas: l })} nova={{ sequencia: form.etapas.length + 1, etapa: '', data_prevista: '', equipe: '', centro_trabalho_id: '', horas_previstas: '' }}
+        <h3 className="secao-form">Etapas retrabalho</h3>{<Grade cad={cad} linhas={form.etapas} setLinhas={l => setForm({ ...form, etapas: l })} nova={{ sequencia: form.etapas.length + 1, etapa: '', data_prevista: '', equipe: '', centro_trabalho_id: '', horas_previstas: '' }}
           colunas={[{ campo: 'sequencia', rotulo: 'Seq.', tipo: 'numero' }, { campo: 'etapa', rotulo: 'Etapa' }, { campo: 'equipe', rotulo: 'Equipe' }, { campo: 'centro_trabalho_id', rotulo: 'Centro', itens: apoio.centros, rotulo_item: apoio.rotCentro }, { campo: 'data_prevista', rotulo: 'Data prevista', tipo: 'data' }, { campo: 'horas_previstas', rotulo: 'Horas previstas', tipo: 'numero' }]} />}
         <div className="botoes"><button onClick={() => setForm(null)}>Cancelar</button><button className="primario" onClick={salvar}>Salvar</button></div>
       </Modal>}
@@ -945,7 +933,7 @@ export function EncerramentoOrdens() {
         {lista.length === 0 && <div className="vazio">Nenhum encerramento.</div>}</div>
       {sel && <>
         <h2>Encerramento · OP {sel.ordem_numero}{sel.lotes_gerados && ` · lotes ${sel.lotes_gerados}`}{sel.diferencas && ` · ${sel.diferencas}`}{sel.motivo_reabertura && ` · reaberta: ${sel.motivo_reabertura}`}</h2>
-        {sel.status === 'ENCERRADO' && pode('PRD_ENCERRAMENTO', 'reabrir') && <div className="botoes"><button className="perigo" onClick={() => { const m = pedirMotivo('Motivo da reabertura (estorna a variação):'); if (m) tentar(() => api(`/producao/encerramentos/${sel.id}/reabrir`, { body: { motivo: m } }), setErro, r => { setSel(r); carregar() }) }}>Reabrir OP</button></div>}
+        {sel.status === 'ENCERRADO' && pode('PRD_ENCERRAMENTO', 'reabrir') && <div className="botoes"><button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo da reabertura (estorna a variação):'); if (m) tentar(() => api(`/producao/encerramentos/${sel.id}/reabrir`, { body: { motivo: m } }), setErro, r => { setSel(r); carregar() }) }}>Reabrir OP</button></div>}
         <p className="muted">Material {brl(sel.custo_material)} · MO {brl(sel.custo_mao_obra)} · indiretos {brl(sel.custo_indireto)} · aprovado por {sel.aprovado_por_nome}{sel.lancamento_id && ` · lançamento ${sel.lancamento_id}`}</p>
         <div className="tabela"><table><thead><tr><th>Tipo</th><th>Descrição</th><th>Responsável</th><th>Automática</th></tr></thead>
           <tbody>{sel.pendencias.map((p: any) => <tr key={p.id}><td>{p.tipo}</td><td>{p.descricao}</td><td>{p.responsavel}</td><td>{p.automatica ? 'sim' : ''}</td></tr>)}</tbody></table>
@@ -967,7 +955,7 @@ export function EncerramentoOrdens() {
         <h2>Pendências</h2>
         <Grade cad={cad} linhas={form.pendencias} setLinhas={l => setForm({ ...form, pendencias: l })} nova={{ tipo: previa && Number(previa.saldo_aberto) > 0 ? 'SALDO_ABERTO' : 'OUTRA', descricao: '', responsavel: '' }}
           colunas={[{ campo: 'tipo', rotulo: 'Tipo', opcoes: ['SALDO_ABERTO', 'RESERVA', 'APONTADO_SEM_ENTRADA', 'DOCUMENTO', 'OUTRA'] }, { campo: 'descricao', rotulo: 'Descrição' }, { campo: 'responsavel', rotulo: 'Responsável' }]} />
-        <div className="botoes"><button onClick={() => setForm(null)}>Cancelar</button><button className="primario" onClick={() => confirm('Encerrar a OP e lançar a variação?') && salvar()}>Encerrar</button></div>
+        <div className="botoes"><button onClick={() => setForm(null)}>Cancelar</button><button className="primario" onClick={async () => (await confirmar('Encerrar a OP e lançar a variação?')) && salvar()}>Encerrar</button></div>
       </Modal>}
     </>
   )

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, brl } from '../api'
 import Modal from '../components/Modal'
+import { confirmar } from '../components/Dialogo'
 
 async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: () => void) {
   try { setErro(''); await f(); depois?.() } catch (e: any) { setErro(e.message) }
@@ -67,7 +68,7 @@ export function Carrinho() {
         {carrinho.itens.length === 0 ? <div className="vazio">Carrinho vazio.</div> : <>
           <p>Total estimado: <b>{brl(carrinho.total)}</b></p>
           <div className="botoes"><button className="primario" onClick={() => setFechar({ titulo: '', justificativa: '', prioridade: 'NORMAL', data_necessidade: '', enviar: true })}>Gerar solicitação</button>
-            <button onClick={() => confirm('Esvaziar o carrinho?') && tentar(() => api('/portal/carrinho', { method: 'DELETE' }), setErro, carregar)}>Esvaziar</button></div></>}</div>}
+            <button onClick={async () => (await confirmar('Esvaziar o carrinho?')) && tentar(() => api('/portal/carrinho', { method: 'DELETE' }), setErro, carregar)}>Esvaziar</button></div></>}</div>}
       {detalhe && <DetalheProduto id={detalhe} onFechar={() => setDetalhe(null)} onAdicionar={pid => { adicionar(pid); setDetalhe(null) }} />}
       {livre && <Modal titulo="Item não cadastrado" onFechar={() => setLivre(null)} estreito><div className="form">
         <label className="span4">Descrição<input value={livre.descricao} onChange={e => setLivre({ ...livre, descricao: e.target.value })} /></label>

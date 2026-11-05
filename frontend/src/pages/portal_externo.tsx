@@ -2,6 +2,7 @@
 // A credencial externa fica em outra chave do navegador e nunca vai para as rotas internas.
 import { useEffect, useState } from 'react'
 import { NavLink, useNavigate, useSearchParams } from 'react-router-dom'
+import { rotuloCodigo } from '../rotulos'
 
 export type Portal = 'cliente' | 'fornecedor'
 const chave = (p: Portal) => `ptl_token_${p}`
@@ -157,5 +158,5 @@ export function MolduraPortal({ portal, itens, children }: { portal: Portal; ite
 const VERDE = ['APROVADO', 'APROVADA', 'ATIVO', 'ENTREGUE', 'PAGO', 'BAIXADO', 'ENCERRADO', 'RESOLVIDO', 'RESOLVIDA', 'CONFIRMADA', 'ATENDIDO', 'CONCLUIDO', 'VIGENTE', 'LIBERADA', 'CONFERIDA', 'RESPONDIDA']
 const VERMELHO = ['CANCELADO', 'CANCELADA', 'RECUSADA', 'RECUSADO', 'REJEITADO', 'BLOQUEADO', 'VENCIDO', 'DIVERGENTE', 'DECLINOU', 'REVISAO', 'VENCIDA']
 export const Situacao = ({ s }: { s?: string | null }) => s
-  ? <span className={`status ${VERDE.includes(s) ? 'FATURADO' : VERMELHO.includes(s) ? 'CANCELADO' : 'ABERTO'}`}>{s.replace(/_/g, ' ')}</span>
+  ? <span className={`status ${VERDE.includes(s) ? 'FATURADO' : VERMELHO.includes(s) ? 'CANCELADO' : 'ABERTO'}`}>{rotuloCodigo(s)}</span>
   : <span className="muted">—</span>

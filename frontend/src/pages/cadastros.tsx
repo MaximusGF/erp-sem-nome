@@ -1,6 +1,9 @@
 import Cadastro, { type Campo, type Opcao } from '../components/Cadastro'
 import { useEffect, useState } from 'react'
 import { api, brl, dataBR, documento, num } from '../api'
+import { useAuth } from '../auth'
+import { useUfDaEmpresa } from '../empresa'
+import { buscarCep, enderecoDoCep } from '../cep'
 
 const simNao = (v: boolean) => (v ? 'Sim' : 'Não')
 const op = (...pares: [string | number, string][]): Opcao[] => pares.map(([value, label]) => ({ value: String(value), label }))
@@ -26,9 +29,12 @@ export const CentrosCusto = simples('Centros de custo', '/contabil/centros-custo
 export const Departamentos = simples('Departamentos', '/folha/departamentos',
   [{ key: 'centro_custo_id', label: 'Centro de custo', fonte: fonte('/contabil/centros-custo') }])
 
-export const Parceiros = () => (
+export function Parceiros() {
+  const uf = useUfDaEmpresa()  // UF sugerida = a da empresa (antes era SP fixo, mesmo para empresa de outro estado)
+  return (
   <Cadastro titulo="Clientes e fornecedores" endpoint="/cadastros/parceiros"
-    padrao={{ tipo_pessoa: 'J', contribuinte_icms: '9', consumidor_final: true, eh_cliente: true, uf: 'SP', limite_credito: 0,
+    aoMudar={(campo, valor, f) => (campo === 'cep' ? buscarCep(valor).then(e => (e ? enderecoDoCep(e, f) : undefined)) : undefined)}
+    padrao={{ tipo_pessoa: 'J', contribuinte_icms: '9', consumidor_final: true, eh_cliente: true, uf, limite_credito: 0,
       dias_tolerancia_atraso: 0, ativo: true }}
     colunas={[
       { key: 'nome', label: 'Nome / Razão social' }, { key: 'cpf_cnpj', label: 'CPF/CNPJ', formato: documento },
@@ -38,29 +44,31 @@ export const Parceiros = () => (
       { key: 'limite_credito', label: 'Limite', num: true, formato: brl }, { key: 'ativo', label: 'Ativo', formato: simNao },
     ]}
     campos={[
-      { key: 'tipo_pessoa', label: 'Pessoa', tipo: 'select', obrigatorio: true, span: 1, opcoes: op(['J', 'Jurídica'], ['F', 'Física']) },
-      { key: 'cpf_cnpj', label: 'CPF / CNPJ', obrigatorio: true, span: 1 },
-      { key: 'nome', label: 'Nome / Razão social', obrigatorio: true },
-      { key: 'nome_fantasia', label: 'Nome fantasia' },
-      { key: 'contribuinte_icms', label: 'Indicador IE (NF-e)', tipo: 'select', numerico: true, obrigatorio: true,
+      { key: 'tipo_pessoa', label: 'Pessoa', tipo: 'select', obrigatorio: true, span: 1, opcoes: op(['J', 'Jurídica'], ['F', 'Física']), grupo: 'Identificação' },
+      { key: 'cpf_cnpj', label: 'CPF / CNPJ', obrigatorio: true, span: 1, grupo: 'Identificação' },
+      { key: 'nome', label: 'Nome / Razão social', obrigatorio: true, grupo: 'Identificação' },
+      { key: 'nome_fantasia', label: 'Nome fantasia', grupo: 'Identificação' },
+      { key: 'eh_cliente', label: 'Cliente', tipo: 'checkbox', span: 1, grupo: 'Identificação' },
+      { key: 'eh_fornecedor', label: 'Fornecedor', tipo: 'checkbox', span: 1, grupo: 'Identificação' },
+      { key: 'ativo', label: 'Ativo', tipo: 'checkbox', span: 1, grupo: 'Identificação' },
+      { key: 'contribuinte_icms', label: 'Indicador IE (NF-e)', tipo: 'select', numerico: true, obrigatorio: true, grupo: 'Fiscal',
         opcoes: op([1, '1 - Contribuinte ICMS'], [2, '2 - Contribuinte isento'], [9, '9 - Não contribuinte']) },
-      { key: 'inscricao_estadual', label: 'Inscrição estadual', span: 1 },
-      { key: 'consumidor_final', label: 'Consumidor final', tipo: 'checkbox', span: 1 },
-      { key: 'email', label: 'E-mail' }, { key: 'telefone', label: 'Telefone' },
-      { key: 'cep', label: 'CEP', span: 1 }, { key: 'logradouro', label: 'Logradouro', span: 3 },
-      { key: 'numero', label: 'Número', span: 1 }, { key: 'complemento', label: 'Complemento', span: 1 },
-      { key: 'bairro', label: 'Bairro' }, { key: 'cidade', label: 'Cidade' },
-      { key: 'uf', label: 'UF', tipo: 'select', obrigatorio: true, span: 1, opcoes: UFS },
-      { key: 'codigo_ibge', label: 'Cód. IBGE município', span: 1 },
-      { key: 'grupo_id', label: 'Grupo', fonte: fonte('/cadastros/grupos-parceiro') },
-      { key: 'regiao_id', label: 'Região', fonte: fonte('/cadastros/regioes') },
-      { key: 'limite_credito', label: 'Limite de crédito (0 = sem limite)', tipo: 'number' },
-      { key: 'dias_tolerancia_atraso', label: 'Bloquear se atraso > (dias, 0 = não)', tipo: 'number' },
-      { key: 'eh_cliente', label: 'Cliente', tipo: 'checkbox', span: 1 }, { key: 'eh_fornecedor', label: 'Fornecedor', tipo: 'checkbox', span: 1 },
-      { key: 'bloqueado', label: 'Bloqueado para venda a prazo', tipo: 'checkbox', span: 1 },
-      { key: 'ativo', label: 'Ativo', tipo: 'checkbox', span: 1 },
+      { key: 'inscricao_estadual', label: 'Inscrição estadual', span: 1, grupo: 'Fiscal' },
+      { key: 'consumidor_final', label: 'Consumidor final', tipo: 'checkbox', span: 1, grupo: 'Fiscal' },
+      { key: 'email', label: 'E-mail', grupo: 'Contato' }, { key: 'telefone', label: 'Telefone', grupo: 'Contato' },
+      { key: 'cep', label: 'CEP', span: 1, grupo: 'Endereço' }, { key: 'logradouro', label: 'Logradouro', span: 3, grupo: 'Endereço' },
+      { key: 'numero', label: 'Número', span: 1, grupo: 'Endereço' }, { key: 'complemento', label: 'Complemento', span: 1, grupo: 'Endereço' },
+      { key: 'bairro', label: 'Bairro', grupo: 'Endereço' }, { key: 'cidade', label: 'Cidade', grupo: 'Endereço' },
+      { key: 'uf', label: 'UF', tipo: 'select', obrigatorio: true, span: 1, opcoes: UFS, grupo: 'Endereço' },
+      { key: 'codigo_ibge', label: 'Cód. IBGE município', span: 1, grupo: 'Endereço' },
+      { key: 'grupo_id', label: 'Grupo', fonte: fonte('/cadastros/grupos-parceiro'), grupo: 'Comercial e crédito' },
+      { key: 'regiao_id', label: 'Região', fonte: fonte('/cadastros/regioes'), grupo: 'Comercial e crédito' },
+      { key: 'limite_credito', label: 'Limite de crédito (0 = sem limite)', tipo: 'number', grupo: 'Comercial e crédito' },
+      { key: 'dias_tolerancia_atraso', label: 'Bloquear se atraso > (dias, 0 = não)', tipo: 'number', grupo: 'Comercial e crédito' },
+      { key: 'bloqueado', label: 'Bloqueado para venda a prazo', tipo: 'checkbox', span: 2, grupo: 'Comercial e crédito' },
     ]} />
-)
+  )
+}
 
 export const Produtos = () => (
   <Cadastro titulo="Produtos" endpoint="/cadastros/produtos"
@@ -72,20 +80,24 @@ export const Produtos = () => (
       { key: 'preco_venda', label: 'Preço de venda', num: true, formato: brl }, { key: 'ativo', label: 'Ativo', formato: simNao },
     ]}
     campos={[
-      { key: 'codigo', label: 'Código', obrigatorio: true, span: 1 }, { key: 'descricao', label: 'Descrição', obrigatorio: true, span: 3 },
-      { key: 'tipo', label: 'Tipo', tipo: 'select', obrigatorio: true, span: 1, opcoes: op(['PRODUTO', 'Produto'], ['SERVICO', 'Serviço']) },
-      { key: 'unidade', label: 'Unidade', obrigatorio: true, span: 1 },
-      { key: 'grupo_id', label: 'Grupo de estoque', fonte: fonte('/cadastros/grupos-estoque') },
-      { key: 'ncm', label: 'NCM', span: 1 }, { key: 'cest', label: 'CEST', span: 1 },
-      { key: 'origem', label: 'Origem (CST A)', tipo: 'select', numerico: true, opcoes: op([0, '0 - Nacional'], [1, '1 - Estrangeira (importação direta)'],
+      { key: 'codigo', label: 'Código', obrigatorio: true, span: 1, grupo: 'Identificação' },
+      { key: 'descricao', label: 'Descrição', obrigatorio: true, span: 3, grupo: 'Identificação' },
+      { key: 'tipo', label: 'Tipo', tipo: 'select', obrigatorio: true, span: 1, opcoes: op(['PRODUTO', 'Produto'], ['SERVICO', 'Serviço']), grupo: 'Identificação' },
+      { key: 'unidade', label: 'Unidade', obrigatorio: true, span: 1, grupo: 'Identificação' },
+      { key: 'grupo_id', label: 'Grupo de estoque', fonte: fonte('/cadastros/grupos-estoque'), grupo: 'Identificação' },
+      { key: 'gtin', label: 'GTIN / EAN', grupo: 'Identificação' },
+      { key: 'ativo', label: 'Ativo', tipo: 'checkbox', span: 1, grupo: 'Identificação' },
+      { key: 'ncm', label: 'NCM', span: 1, grupo: 'Fiscal' }, { key: 'cest', label: 'CEST', span: 1, grupo: 'Fiscal' },
+      { key: 'origem', label: 'Origem (CST A)', tipo: 'select', numerico: true, grupo: 'Fiscal', opcoes: op([0, '0 - Nacional'], [1, '1 - Estrangeira (importação direta)'],
         [2, '2 - Estrangeira (mercado interno)'], [3, '3 - Nacional, importação > 40%'], [4, '4 - Nacional, PPB'],
         [5, '5 - Nacional, importação ≤ 40%'], [6, '6 - Estrangeira sem similar (CAMEX)'], [7, '7 - Estrangeira int. sem similar'],
         [8, '8 - Nacional, importação > 70%']) },
-      { key: 'gtin', label: 'GTIN / EAN' },
-      { key: 'peso_liquido', label: 'Peso líquido (kg)', tipo: 'number', span: 1 }, { key: 'peso_bruto', label: 'Peso bruto (kg)', tipo: 'number', span: 1 },
-      { key: 'custo', label: 'Último custo', tipo: 'number', span: 1 }, { key: 'preco_venda', label: 'Preço de venda', tipo: 'number', span: 1 },
-      { key: 'estoque_minimo', label: 'Estoque mínimo', tipo: 'number', span: 1 },
-      { key: 'controla_estoque', label: 'Controla estoque', tipo: 'checkbox', span: 1 }, { key: 'ativo', label: 'Ativo', tipo: 'checkbox', span: 1 },
+      { key: 'custo', label: 'Último custo', tipo: 'number', span: 1, grupo: 'Preço e estoque' },
+      { key: 'preco_venda', label: 'Preço de venda', tipo: 'number', span: 1, grupo: 'Preço e estoque' },
+      { key: 'estoque_minimo', label: 'Estoque mínimo', tipo: 'number', span: 1, grupo: 'Preço e estoque' },
+      { key: 'controla_estoque', label: 'Controla estoque', tipo: 'checkbox', span: 1, grupo: 'Preço e estoque' },
+      { key: 'peso_liquido', label: 'Peso líquido (kg)', tipo: 'number', span: 1, grupo: 'Peso (NF-e e frete)' },
+      { key: 'peso_bruto', label: 'Peso bruto (kg)', tipo: 'number', span: 1, grupo: 'Peso (NF-e e frete)' },
     ]} />
 )
 
@@ -156,13 +168,88 @@ export const ContasBancarias = () => (
       { key: 'ativa', label: 'Ativa', tipo: 'checkbox' }]} />
 )
 
-export const Filiais = () => (
-  <Cadastro titulo="Filiais" endpoint="/filiais" padrao={{ crt: '3', regime_pis_cofins: 'CUMULATIVO', uf: 'SP', ambiente_nfe: '2', ativa: true }}
+// A filial é um estabelecimento da coligada: mesma raiz do CNPJ (8 primeiros dígitos) e mesma razão social. Ao escolher a
+// coligada, a tela já preenche isso — o CNPJ inteiro quando o da coligada (a matriz, /0001) ainda não é de nenhuma filial,
+// senão só a raiz para completar com o número do estabelecimento. A validação continua no backend.
+export function Filiais() {
+  const { me } = useAuth()
+  const uf = useUfDaEmpresa()
+  const [coligadas, setColigadas] = useState<any[]>([])
+  const [filiais, setFiliais] = useState<any[]>([])
+  const [salvaEm, setSalvaEm] = useState('')  // filial nova gravada em outra coligada: avisa onde ela está
+  // /filiais grava sempre na empresa selecionada no topo (ignora a coligada do formulário); filial de outra coligada vai
+  // pela rota própria do backend, que grava na coligada escolhida (só administrador)
+  const outraColigada = (f: Record<string, any>) => f.coligada_id && String(f.coligada_id) !== String(me.coligada.id)
+  const enderecoCriacao = (f: Record<string, any>) => (outraColigada(f) && me.usuario.admin ? `/coligadas/${f.coligada_id}/filiais` : '/filiais')
+  const aoSalvar = (salvo: any, novo: boolean) => {
+    const c = coligadas.find(x => x.id === salvo?.coligada_id)
+    setSalvaEm(novo && salvo && salvo.coligada_id !== me.coligada.id ? `Filial ${salvo.codigo} — ${salvo.razao_social} salva na coligada “${c?.razao_social ?? salvo.coligada_id}”. `
+      + 'Ela aparece nesta lista quando você seleciona essa empresa no topo.' : '')
+  }
+  useEffect(() => {
+    api('/coligadas').then(setColigadas).catch(() => undefined)
+    api('/filiais').then(setFiliais).catch(() => undefined)
+  }, [])
+  const digitos = (v: any) => String(v ?? '').replace(/\D/g, '')
+  const aoMudar = (campo: string, valor: any, f: Record<string, any>) => {
+    if (campo === 'cep') return buscarCep(valor).then(e => (e ? enderecoDoCep(e, f) : undefined))
+    if (campo !== 'coligada_id' || !valor) return undefined
+    const c = coligadas.find(x => String(x.id) === String(valor))
+    if (!c?.cnpj) return undefined
+    const cnpjColigada = digitos(c.cnpj)
+    const raiz = cnpjColigada.slice(0, 8)
+    const patch: Record<string, any> = {}
+    if (digitos(f.cnpj).slice(0, 8) !== raiz) {
+      const matrizEmUso = filiais.some(x => x.id !== f.id && digitos(x.cnpj) === cnpjColigada)
+      patch.cnpj = matrizEmUso ? raiz : cnpjColigada
+    }
+    // regime tributário (CRT) e de PIS/COFINS são da empresa (mesma raiz de CNPJ): copia de uma filial que ela já tenha
+    const irma = filiais.find(x => x.id !== f.id && String(x.coligada_id) === String(c.id))
+    if (irma) Object.assign(patch, { crt: String(irma.crt), regime_pis_cofins: irma.regime_pis_cofins })
+    // razão social vazia ou ainda a de outra coligada acompanha a coligada escolhida
+    if (!f.razao_social || coligadas.some(x => x.razao_social === f.razao_social)) patch.razao_social = c.razao_social
+    if (!f.nome_fantasia || coligadas.some(x => x.nome_fantasia && x.nome_fantasia === f.nome_fantasia)) patch.nome_fantasia = c.nome_fantasia ?? f.nome_fantasia
+    return patch
+  }
+  // a lista é da empresa selecionada no topo: filial salva em outra coligada não aparece aqui até trocar a empresa
+  const aviso = salvaEm ? <span role="status">{salvaEm}</span>
+    : coligadas.length > 1
+      ? <>A lista mostra as filiais de <strong>{me.coligada.nome}</strong>, a empresa selecionada no topo. Uma filial cadastrada em outra
+        coligada fica salva e aparece aqui quando você troca a empresa no seletor do topo.</>
+      : undefined
+  // antes de enviar: a raiz do CNPJ digitado é a da coligada? (a mesma regra do backend, mas dizendo qual raiz é qual)
+  const fmt = (d: string) => d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5')
+  const fmtRaiz = (d: string) => d.slice(0, 8).replace(/^(\d{2})(\d{3})(\d{3})$/, '$1.$2.$3')
+  const validar = (f: Record<string, any>) => {
+    const c = coligadas.find(x => String(x.id) === String(f.coligada_id))
+    const original = f.id ? filiais.find(x => x.id === f.id) : null
+    if (original && String(original.coligada_id) !== String(f.coligada_id))
+      return 'Uma filial já cadastrada não muda de coligada (o CNPJ dela é dessa empresa). Volte a coligada original ou cadastre uma filial nova na outra coligada.'
+    if (!f.id && outraColigada(f) && !me.usuario.admin)
+      return `Para cadastrar filial da coligada “${c?.razao_social ?? f.coligada_id}”, selecione essa empresa no seletor do topo e abra o cadastro de novo.`
+    const cnpj = digitos(f.cnpj)
+    if (!c?.cnpj || cnpj.length < 8 || cnpj.slice(0, 8) === digitos(c.cnpj).slice(0, 8)) return null
+    return `O CNPJ ${cnpj.length === 14 ? fmt(cnpj) : cnpj} começa com ${fmtRaiz(cnpj)}, mas a coligada “${c.razao_social}” foi cadastrada com o CNPJ ` +
+      `${fmt(digitos(c.cnpj))} (raiz ${fmtRaiz(digitos(c.cnpj))}).\n\nFilial é um estabelecimento da mesma empresa, então os 8 primeiros dígitos ` +
+      `precisam ser iguais. Se o CNPJ da filial está certo, ela é de outra empresa: cadastre-a na coligada dessa empresa, ou corrija o CNPJ ` +
+      `da coligada em Administração do sistema → Coligadas.`
+  }
+  return <CadastroFiliais aoMudar={aoMudar} aviso={aviso} uf={uf} validar={validar} enderecoCriacao={enderecoCriacao} aoSalvar={aoSalvar} />
+}
+
+const CadastroFiliais = ({ aoMudar, aviso, uf, validar, enderecoCriacao, aoSalvar }: {
+  aoMudar: (campo: string, valor: any, f: Record<string, any>) => Record<string, any> | Promise<Record<string, any> | undefined> | undefined
+  aviso?: React.ReactNode; uf: string; validar: (f: Record<string, any>) => string | null
+  enderecoCriacao: (f: Record<string, any>) => string; aoSalvar: (salvo: any, novo: boolean) => void
+}) => (
+  <Cadastro titulo="Filiais" endpoint="/filiais" aoMudar={aoMudar} aviso={aviso} validar={validar} enderecoCriacao={enderecoCriacao} aoSalvar={aoSalvar}
+    padrao={{ crt: '3', regime_pis_cofins: 'CUMULATIVO', uf, ambiente_nfe: '2', ativa: true }}
     colunas={[{ key: 'codigo', label: 'Código' }, { key: 'razao_social', label: 'Razão social' }, { key: 'cnpj', label: 'CNPJ', formato: documento },
       { key: 'uf', label: 'UF' }, { key: 'crt', label: 'CRT' }, { key: 'ativa', label: 'Ativa', formato: simNao }]}
     campos={[{ key: 'coligada_id', label: 'Coligada', obrigatorio: true, span: 2, fonte: fonte('/coligadas', x => `${x.codigo} - ${x.razao_social}`) },
       { key: 'ambiente_nfe', label: 'Ambiente NF-e', tipo: 'select', numerico: true, span: 2, opcoes: op([2, 'Homologação (teste)'], [1, 'Produção']) },
-      { key: 'codigo', label: 'Código', obrigatorio: true, span: 1 }, { key: 'cnpj', label: 'CNPJ', obrigatorio: true, span: 1 },
+      { key: 'codigo', label: 'Código', obrigatorio: true, span: 1 },
+      { key: 'cnpj', label: 'CNPJ', obrigatorio: true, span: 1, ajuda: 'Vem da coligada: os 8 primeiros dígitos são da empresa; complete com o estabelecimento (/0001 é a matriz) e o dígito.' },
       { key: 'razao_social', label: 'Razão social', obrigatorio: true }, { key: 'nome_fantasia', label: 'Nome fantasia' },
       { key: 'inscricao_estadual', label: 'Inscrição estadual', span: 1 }, { key: 'inscricao_municipal', label: 'Inscrição municipal', span: 1 },
       { key: 'crt', label: 'Regime (CRT)', tipo: 'select', numerico: true, obrigatorio: true,
@@ -243,12 +330,29 @@ export const RegrasFiscais = () => (
     ]} />
 )
 
-export const PlanoContas = () => (
-  <Cadastro titulo="Plano de contas" endpoint="/contabil/contas" padrao={{ tipo: 'ANALITICA', natureza: 'DEVEDORA', grupo: 'ATIVO', ativo: true }}
+// Subconta herda da conta superior (o código sem o último nível: 1.1.03 → 1.1) o grupo — que o backend exige igual —, a
+// natureza e a linha da DRE; a tela preenche isso ao digitar o código. Continua editável e a validação segue no backend.
+export function PlanoContas() {
+  const [contas, setContas] = useState<any[]>([])
+  useEffect(() => { api('/contabil/contas').then(setContas).catch(() => undefined) }, [])
+  const aoMudar = (campo: string, valor: any, f: Record<string, any>) => {
+    if (campo !== 'codigo') return undefined
+    const partes = String(valor ?? '').trim().split('.').filter(Boolean)
+    if (partes.length < 2) return undefined
+    const pai = contas.find(c => c.codigo === partes.slice(0, -1).join('.') && c.id !== f.id)
+    if (!pai) return undefined
+    return { grupo: pai.grupo, natureza: pai.natureza, ...(pai.grupo_dre ? { grupo_dre: pai.grupo_dre } : {}) }
+  }
+  return <CadastroPlanoContas aoMudar={aoMudar} />
+}
+
+const CadastroPlanoContas = ({ aoMudar }: { aoMudar: (campo: string, valor: any, f: Record<string, any>) => Record<string, any> | undefined }) => (
+  <Cadastro titulo="Plano de contas" endpoint="/contabil/contas" aoMudar={aoMudar} padrao={{ tipo: 'ANALITICA', natureza: 'DEVEDORA', grupo: 'ATIVO', ativo: true }}
     colunas={[{ key: 'codigo', label: 'Código', formato: (v, r) => <span style={{ paddingLeft: (r.nivel - 1) * 14, fontWeight: r.tipo === 'SINTETICA' ? 600 : 400 }}>{v}</span> },
       { key: 'descricao', label: 'Descrição' }, { key: 'tipo', label: 'Tipo' }, { key: 'natureza', label: 'Natureza' },
       { key: 'grupo', label: 'Grupo' }, { key: 'grupo_dre', label: 'DRE' }]}
-    campos={[{ key: 'codigo', label: 'Código (níveis separados por ponto)', obrigatorio: true, span: 1 },
+    campos={[{ key: 'codigo', label: 'Código (níveis separados por ponto)', obrigatorio: true, span: 1,
+      ajuda: 'Grupo, natureza e linha da DRE vêm da conta superior (1.1 para 1.1.03), que precisa ser sintética.' },
       { key: 'descricao', label: 'Descrição', obrigatorio: true, span: 3 },
       { key: 'tipo', label: 'Tipo', tipo: 'select', obrigatorio: true, span: 1, opcoes: op(['SINTETICA', 'Sintética'], ['ANALITICA', 'Analítica']) },
       { key: 'natureza', label: 'Natureza', tipo: 'select', obrigatorio: true, span: 1, opcoes: op(['DEVEDORA', 'Devedora'], ['CREDORA', 'Credora']) },

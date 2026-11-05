@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, brl, dataBR, hoje, num } from '../api'
 import Modal from '../components/Modal'
+import { type Etapa, LinhaEtapas } from '../components/Fluxo'
+import { rotuloCodigo } from '../rotulos'
 
 type Marca = {
   id: number; codigo: string; nome: string; fluxo: string; coligada_id: number
@@ -53,7 +55,7 @@ const CLASSE: Record<string, string> = {
   EM_MONTAGEM: 'PARCIAL', CONCLUIDA: 'FATURADO', DEVOLVIDA: 'APROVADO', REPROVADA: 'CANCELADO',
   CANCELADA: 'CANCELADO', DISTRATADA: 'CANCELADO', CRITICA: 'CANCELADO', ALTA: 'APROVADO',
 }
-const Marca_ = ({ e }: { e: string }) => <span className={`status ${CLASSE[e] ?? ''}`}>{e}</span>
+const Marca_ = ({ e }: { e: string }) => <span className={`status ${CLASSE[e] ?? ''}`}>{rotuloCodigo(e)}</span>
 
 // ---- painel + pendências entre setores ---------------------------------------------
 
@@ -382,10 +384,58 @@ function CarteiraDossie({ id, fechar }: { id: number; fechar: () => void }) {
 
 // ---- formalizações -------------------------------------------------------------------
 
+// Estados da formalização com nome legível e a macroetapa de cada um (só apresentação: as transições continuam no backend).
+const ROTULO_ESTADO: Record<string, string> = {
+  RASCUNHO: 'Rascunho', EM_CONFERENCIA: 'Em conferência', AGUARDANDO_DOCUMENTACAO: 'Aguardando documentação',
+  APROVACAO_COMERCIAL: 'Aprovação comercial', APROVACAO_FINANCEIRA: 'Aprovação financeira',
+  AGUARDANDO_ASSINATURA: 'Aguardando assinatura', REVISAO_TECNICA: 'Revisão técnica', LIBERADA: 'Liberada',
+  EM_SUPRIMENTOS: 'Em suprimentos', EM_EXPEDICAO: 'Em expedição', EM_ENTREGA: 'Em entrega', EM_MONTAGEM: 'Em montagem',
+  CONCLUIDA: 'Concluída', DEVOLVIDA: 'Devolvida', CANCELADA: 'Cancelada', DISTRATADA: 'Distratada', REPROVADA: 'Reprovada',
+}
+const rotuloEstado = (e: string) => ROTULO_ESTADO[e] ?? e.charAt(0) + e.slice(1).toLowerCase().replace(/_/g, ' ')
+const Estado = ({ e }: { e: string }) => <span className={`status ${CLASSE[e] ?? ''}`}>{rotuloEstado(e)}</span>
+
+const ETAPAS: Etapa[] = [
+  { nome: 'Preparação', estados: ['RASCUNHO', 'DEVOLVIDA'] },
+  { nome: 'Conferência', estados: ['EM_CONFERENCIA', 'AGUARDANDO_DOCUMENTACAO'] },
+  { nome: 'Aprovações', estados: ['APROVACAO_COMERCIAL', 'APROVACAO_FINANCEIRA'] },
+  { nome: 'Contrato', estados: ['AGUARDANDO_ASSINATURA'] },
+  { nome: 'Liberação', estados: ['REVISAO_TECNICA', 'LIBERADA'] },
+  { nome: 'Suprimentos', estados: ['EM_SUPRIMENTOS'] },
+  { nome: 'Entrega e montagem', estados: ['EM_EXPEDICAO', 'EM_ENTREGA', 'EM_MONTAGEM'] },
+  { nome: 'Concluída', estados: ['CONCLUIDA'] },
+]
+const ENCERRADOS = ['CANCELADA', 'DISTRATADA', 'REPROVADA']
+
+const PROXIMO_PASSO: Record<string, string> = {
+  RASCUNHO: 'Revise os itens e as condições e envie para a conferência.',
+  DEVOLVIDA: 'A formalização voltou para ajuste: corrija o que foi apontado e envie de novo para a conferência.',
+  EM_CONFERENCIA: 'Confira a documentação do cliente. Completa: siga para a aprovação. Faltando algo: marque “Falta documentação”.',
+  AGUARDANDO_DOCUMENTACAO: 'Aguardando os documentos do cliente. Registre quando chegarem.',
+  APROVACAO_COMERCIAL: 'Aprovação comercial das condições e da margem.',
+  APROVACAO_FINANCEIRA: 'Liberação financeira: indique se a entrada já foi confirmada.',
+  AGUARDANDO_ASSINATURA: 'Contrato pronto para assinatura: registre quando o cliente assinar.',
+  REVISAO_TECNICA: 'Conclua a revisão técnica dos ambientes (abaixo) e libere a produção e os suprimentos.',
+  LIBERADA: 'Libere produção e suprimentos; reserve o estoque e gere o pedido de venda quando couber.',
+  EM_SUPRIMENTOS: 'Acompanhe as compras e os pedidos à fábrica; reserve o estoque e gere o pedido de venda quando couber.',
+  EM_EXPEDICAO: 'Agende a entrega na aba “Entrega e montagem”.',
+  EM_ENTREGA: 'Registre a execução da entrega e o aceite do cliente na aba “Entrega e montagem”.',
+  EM_MONTAGEM: 'Registre a montagem e o aceite do cliente na aba “Entrega e montagem”.',
+  CONCLUIDA: 'Formalização concluída. Comissões e títulos seguem disponíveis para consulta.',
+  CANCELADA: 'Formalização cancelada — sem próxima ação.', DISTRATADA: 'Distrato registrado — sem próxima ação.',
+  REPROVADA: 'Formalização reprovada — sem próxima ação.',
+}
+
+const EtapasFormalizacao = ({ estado }: { estado: string }) => (
+  <LinhaEtapas etapas={ETAPAS} estado={estado} encerrado={ENCERRADOS.includes(estado)} rotulo={rotuloEstado(estado)}
+    titulo="Etapas da formalização" />
+)
+
 export function Formalizacoes() {
-  const [lista, setLista] = useState<Resumo[]>([])
+  const [lista, setLista] = useState<Resumo[] | null>(null)
   const [marcas, setMarcas] = useState<Marca[]>([])
   const [filtro, setFiltro] = useState({ estado: '', marca_id: '', minhas: false })
+  const [comPendencia, setComPendencia] = useState(false)
   const [abrindo, setAbrindo] = useState<number | null>(null)
   const [erro, setErro] = useState('')
 
@@ -394,7 +444,7 @@ export function Formalizacoes() {
     if (filtro.estado) qs.set('estado', filtro.estado)
     if (filtro.marca_id) qs.set('marca_id', filtro.marca_id)
     if (filtro.minhas) qs.set('minhas', 'true')
-    api<Resumo[]>(`/comercial/formalizacoes?${qs}`).then(setLista).catch(e => setErro(e.message))
+    api<Resumo[]>(`/comercial/formalizacoes?${qs}`).then(setLista).catch(e => { setLista(l => l ?? []); setErro(e.message) })
   }, [filtro])
 
   useEffect(() => {
@@ -405,17 +455,21 @@ export function Formalizacoes() {
   const ESTADOS = ['RASCUNHO', 'EM_CONFERENCIA', 'AGUARDANDO_DOCUMENTACAO', 'APROVACAO_COMERCIAL',
     'APROVACAO_FINANCEIRA', 'AGUARDANDO_ASSINATURA', 'REVISAO_TECNICA', 'LIBERADA', 'EM_SUPRIMENTOS',
     'EM_EXPEDICAO', 'EM_ENTREGA', 'EM_MONTAGEM', 'CONCLUIDA', 'DEVOLVIDA', 'CANCELADA', 'DISTRATADA']
+  const visiveis = (lista ?? []).filter(f => !comPendencia || f.pendencias > 0)
 
   return (
     <>
-      <div className="topo"><h1>Formalização de vendas</h1></div>
+      <div className="topo">
+        <div><h1>Formalização de vendas</h1>
+          <p className="muted" style={{ margin: '4px 0 0' }}>Do rascunho à entrega: conferência, aprovações, contrato, suprimentos e montagem.</p></div>
+        {lista && <span className="contagem">{visiveis.length} de {lista.length}</span>}
+      </div>
       {erro && <div className="erro">{erro}</div>}
       <div className="filtros">
         <label>Fila / estado
-          <select value={filtro.estado} onChange={e => setFiltro({ ...filtro, estado: e.target.value })}
-            style={{ minWidth: 220 }}>
+          <select value={filtro.estado} onChange={e => setFiltro({ ...filtro, estado: e.target.value })} style={{ minWidth: 220 }}>
             <option value="">Todas</option>
-            {ESTADOS.map(e => <option key={e}>{e}</option>)}
+            {ESTADOS.map(e => <option key={e} value={e}>{rotuloEstado(e)}</option>)}
           </select>
         </label>
         <label>Marca
@@ -426,26 +480,30 @@ export function Formalizacoes() {
         </label>
         <label className="inline"><input type="checkbox" checked={filtro.minhas}
           onChange={e => setFiltro({ ...filtro, minhas: e.target.checked })} /> Somente as minhas</label>
+        <label className="inline"><input type="checkbox" checked={comPendencia}
+          onChange={e => setComPendencia(e.target.checked)} /> Só com pendências</label>
       </div>
       <div className="tabela">
         <table>
           <thead><tr><th>#</th><th>Tipo</th><th>Marca</th><th>Dossiê</th><th>Estado</th>
             <th className="num">Valor</th><th className="num">Margem</th><th>Origem</th>
-            <th className="num">Pendências</th><th></th></tr></thead>
+            <th className="num">Pendências</th><th><span className="sr-only">Ações</span></th></tr></thead>
           <tbody>
-            {lista.map(f => (
-              <tr key={f.id}>
+            {visiveis.map(f => (
+              <tr key={f.id} className="clicavel" onClick={() => setAbrindo(f.id)}>
                 <td>{f.numero}/{f.versao}</td><td>{f.tipo_documento}</td><td>{f.marca ?? '—'}</td>
-                <td>{f.dossie_id}</td><td><Marca_ e={f.estado} /></td>
+                <td>{f.dossie_id}</td><td><Estado e={f.estado} /></td>
                 <td className="num">{brl(f.valor_liquido)}</td>
                 <td className="num">{num(f.margem_percentual, 2)}%</td>
-                <td>{f.origem}</td><td className="num">{f.pendencias}</td>
-                <td className="acoes"><button className="pequeno" onClick={() => setAbrindo(f.id)}>Abrir</button></td>
+                <td>{f.origem}</td>
+                <td className="num">{f.pendencias > 0 ? <span className="status APROVADO">{f.pendencias}</span> : '—'}</td>
+                <td className="acoes" onClick={e => e.stopPropagation()}><button className="pequeno" onClick={() => setAbrindo(f.id)}>Abrir</button></td>
               </tr>
             ))}
           </tbody>
         </table>
-        {lista.length === 0 && <div className="vazio">Nenhuma formalização.</div>}
+        {lista === null && <div style={{ padding: 16 }}><div className="esqueleto" role="status" aria-label="Carregando"><i /><i /><i /></div></div>}
+        {lista !== null && visiveis.length === 0 && <div className="vazio">{lista.length ? 'Nenhuma formalização com pendências neste filtro.' : 'Nenhuma formalização neste filtro.'}</div>}
       </div>
       {abrindo && <DetalheFormalizacao id={abrindo} fechar={() => setAbrindo(null)} aoMudar={carregar} />}
     </>
@@ -489,82 +547,92 @@ function DetalheFormalizacao({ id, fechar, aoMudar }: { id: number; fechar: () =
   }
 
   if (!d) return <Modal titulo={`Formalização ${id}`} onFechar={fechar} largo>
-    {erro ? <div className="erro">{erro}</div> : <div className="carregando">Carregando…</div>}</Modal>
+    {erro ? <div className="erro">{erro}</div> : <div className="esqueleto" role="status" aria-label="Carregando"><i /><i /><i /></div>}</Modal>
 
   const f = d.formalizacao
   const base = `/comercial/formalizacoes/${id}`
-  const ABAS: [string, string][] = [['fluxo', 'Fluxo e ações'], ['itens', 'Itens'],
-    ['timeline', 'Acompanhamento'], ['documentos', 'Documentos'], ['pendencias', 'Pendências'],
+  const pendAbertas = d.pendencias.filter(p => !['RESOLVIDA', 'CANCELADA'].includes(p.estado)).length
+  const ABAS: [string, string][] = [['fluxo', 'Fluxo e ações'], ['itens', `Itens (${d.itens.length})`],
+    ['timeline', 'Acompanhamento'], ['documentos', `Documentos (${d.documentos.length})`],
+    ['pendencias', `Pendências${pendAbertas ? ` (${pendAbertas})` : ''}`],
     ['execucao', 'Entrega e montagem'], ['comissoes', 'Comissões']]
+  const abaixoMinima = d.fluxo?.margem_minima != null && f.margem_percentual < d.fluxo.margem_minima
+  const motivoCurto = motivo.trim().length < 5
 
   return (
     <Modal titulo={`Formalização ${f.numero}/${f.versao} — ${f.marca ?? ''} (${f.tipo_documento})`}
       onFechar={fechar} largo>
-      {erro && <div className="erro">{erro}</div>}
-      {ok && <div className="ok">{ok}</div>}
-      <p className="muted">
-        <Marca_ e={f.estado} /> · {brl(f.valor_liquido)} · margem {num(f.margem_percentual, 2)}%
-        {d.fluxo?.margem_minima != null && <> (mínima {d.fluxo.margem_minima}%)</>} ·
-        origem {f.origem} · dossiê {f.dossie_id}
-      </p>
-      <p className="muted">
-        Caminho da marca: {(d.fluxo?.caminho ?? []).join(' → ')}
-      </p>
+      {erro && <div className="erro" role="alert">{erro}</div>}
+      {ok && <div className="ok" role="status">{ok}</div>}
 
-      {validacao && (validacao.bloqueios.length > 0 || validacao.avisos.length > 0) && (
-        <>
-          {validacao.bloqueios.length > 0 && (
-            <div className="erro"><strong>Bloqueios</strong>
-              <ul>{validacao.bloqueios.map((b: string) => <li key={b}>{b}</li>)}</ul></div>
-          )}
-          {validacao.avisos.length > 0 && (
-            <div className="aviso"><strong>Avisos</strong>
-              <ul>{validacao.avisos.map((a: string) => <li key={a}>{a}</li>)}</ul></div>
-          )}
-        </>
-      )}
+      <div className="resumo-documento">
+        <div><span className="rotulo">Estado</span><Estado e={f.estado} /></div>
+        <div><span className="rotulo">Valor líquido</span><strong>{brl(f.valor_liquido)}</strong></div>
+        <div><span className="rotulo">Margem</span><strong className={abaixoMinima ? 'debito' : undefined}>{num(f.margem_percentual, 2)}%</strong>
+          {d.fluxo?.margem_minima != null && <small> mínima {d.fluxo.margem_minima}%</small>}</div>
+        <div><span className="rotulo">Origem</span>{f.origem}</div>
+        <div><span className="rotulo">Dossiê</span>{f.dossie_id}</div>
+      </div>
 
-      <div className="chips" style={{ marginBottom: 12 }}>
+      <EtapasFormalizacao estado={f.estado} />
+
+      <div className="proxima-acao">
+        <div className="bloco-titulo">Próxima ação</div>
+        <p>{PROXIMO_PASSO[f.estado] ?? 'Acompanhe o andamento nas abas abaixo.'}</p>
+        {validacao?.bloqueios?.length > 0 && (
+          <div className="erro" style={{ marginBottom: 8 }}><strong>O que impede de avançar</strong>
+            <ul>{validacao.bloqueios.map((b: string) => <li key={b}>{b}</li>)}</ul></div>
+        )}
+        {validacao?.avisos?.length > 0 && (
+          <div className="aviso" style={{ marginBottom: 8 }}><strong>Atenção</strong>
+            <ul>{validacao.avisos.map((a: string) => <li key={a}>{a}</li>)}</ul></div>
+        )}
+        <div className="botoes" style={{ justifyContent: 'flex-start', marginTop: 4 }}>
+          {['RASCUNHO', 'DEVOLVIDA'].includes(f.estado) &&
+            <button className="primario" onClick={() => chamar(`${base}/enviar`, undefined, 'Enviada para conferência')}>
+              Enviar para conferência</button>}
+          {f.estado === 'EM_CONFERENCIA' && <>
+            <button className="primario" onClick={() => chamar(`${base}/conferir`, { documentacao_ok: true }, 'Conferida')}>
+              Conferir (documentação ok)</button>
+            <button onClick={() => chamar(`${base}/conferir`, { documentacao_ok: false }, 'Aguardando documentação')}>
+              Falta documentação</button>
+          </>}
+          {f.estado === 'AGUARDANDO_DOCUMENTACAO' &&
+            <button className="primario" onClick={() => chamar(`${base}/documentacao`, {}, 'Documentação recebida')}>
+              Documentação recebida</button>}
+          {f.estado === 'APROVACAO_COMERCIAL' &&
+            <button className="primario" onClick={() => chamar(`${base}/aprovar-comercial`, {}, 'Aprovada no comercial')}>
+              Aprovar comercial</button>}
+          {f.estado === 'APROVACAO_FINANCEIRA' && <>
+            <button className="primario" onClick={() => chamar(`${base}/aprovar-financeira`, { entrada_confirmada: true }, 'Liberada no financeiro')}>
+              Liberar financeiro (entrada confirmada)</button>
+            <button onClick={() => chamar(`${base}/aprovar-financeira`, {}, 'Liberada no financeiro')}>
+              Liberar sem entrada</button>
+          </>}
+          {f.estado === 'AGUARDANDO_ASSINATURA' &&
+            <button className="primario" onClick={() => chamar(`${base}/assinar`, {}, 'Contrato assinado')}>
+              Registrar assinatura</button>}
+          {['REVISAO_TECNICA', 'LIBERADA', 'EM_SUPRIMENTOS'].includes(f.estado) &&
+            <button className="primario" onClick={() => chamar(`${base}/liberar-producao`, undefined, 'Produção liberada')}>
+              Liberar produção/suprimentos</button>}
+          {['LIBERADA', 'EM_SUPRIMENTOS'].includes(f.estado) && <>
+            <button onClick={() => chamar(`${base}/reservar`, undefined, 'Itens reservados')}>Reservar estoque</button>
+            <button onClick={() => chamar(`${base}/pedido-venda`, {}, 'Pedido de venda gerado')}>
+              Gerar pedido de venda</button>
+          </>}
+        </div>
+      </div>
+
+      <div className="abas" role="tablist" aria-label="Seções da formalização">
         {ABAS.map(([k, nome]) => (
-          <button key={k} className={`chip${aba === k ? ' on' : ''}`} onClick={() => setAba(k)}>{nome}</button>
+          <button key={k} role="tab" aria-selected={aba === k} className={aba === k ? 'ativa' : ''} onClick={() => setAba(k)}>{nome}</button>
         ))}
       </div>
 
       {aba === 'fluxo' && (
         <>
-          <div className="botoes" style={{ justifyContent: 'flex-start', flexWrap: 'wrap' }}>
-            {['RASCUNHO', 'DEVOLVIDA'].includes(f.estado) &&
-              <button className="primario" onClick={() => chamar(`${base}/enviar`, undefined, 'Enviada para conferência')}>
-                Enviar para conferência</button>}
-            {f.estado === 'EM_CONFERENCIA' && <>
-              <button className="primario" onClick={() => chamar(`${base}/conferir`, { documentacao_ok: true }, 'Conferida')}>
-                Conferir (documentação ok)</button>
-              <button onClick={() => chamar(`${base}/conferir`, { documentacao_ok: false }, 'Aguardando documentação')}>
-                Falta documentação</button>
-            </>}
-            {f.estado === 'AGUARDANDO_DOCUMENTACAO' &&
-              <button className="primario" onClick={() => chamar(`${base}/documentacao`, {}, 'Documentação recebida')}>
-                Documentação recebida</button>}
-            {f.estado === 'APROVACAO_COMERCIAL' &&
-              <button className="primario" onClick={() => chamar(`${base}/aprovar-comercial`, {}, 'Aprovada no comercial')}>
-                Aprovar comercial</button>}
-            {f.estado === 'APROVACAO_FINANCEIRA' && <>
-              <button className="primario" onClick={() => chamar(`${base}/aprovar-financeira`, { entrada_confirmada: true }, 'Liberada no financeiro')}>
-                Liberar financeiro (entrada confirmada)</button>
-              <button onClick={() => chamar(`${base}/aprovar-financeira`, {}, 'Liberada no financeiro')}>
-                Liberar sem entrada</button>
-            </>}
-            {f.estado === 'AGUARDANDO_ASSINATURA' &&
-              <button className="primario" onClick={() => chamar(`${base}/assinar`, {}, 'Contrato assinado')}>
-                Registrar assinatura</button>}
-            {['REVISAO_TECNICA', 'LIBERADA', 'EM_SUPRIMENTOS'].includes(f.estado) &&
-              <button className="primario" onClick={() => chamar(`${base}/liberar-producao`, undefined, 'Produção liberada')}>
-                Liberar produção/suprimentos</button>}
-            {['LIBERADA', 'EM_SUPRIMENTOS'].includes(f.estado) && <>
-              <button onClick={() => chamar(`${base}/reservar`, undefined, 'Itens reservados')}>Reservar estoque</button>
-              <button onClick={() => chamar(`${base}/pedido-venda`, {}, 'Pedido de venda gerado')}>
-                Gerar pedido de venda</button>
-            </>}
+          <p className="muted" style={{ marginTop: 0 }}>Caminho da marca: {(d.fluxo?.caminho ?? []).join(' → ') || '—'}</p>
+          <div className="botoes" style={{ justifyContent: 'flex-start', marginTop: 0 }}>
             {!['RASCUNHO', 'CANCELADA', 'DISTRATADA', 'REPROVADA'].includes(f.estado) &&
               <button onClick={() => chamar(`${base}/titulos`, undefined, 'Títulos vinculados')}>Vincular títulos</button>}
             {f.estado !== 'RASCUNHO' &&
@@ -578,11 +646,11 @@ function DetalheFormalizacao({ id, fechar, aoMudar }: { id: number; fechar: () =
               <div className="tabela">
                 <table>
                   <thead><tr><th>#</th><th>Ambiente</th><th>Situação</th><th>Divergências</th>
-                    <th>Exige aditivo</th><th></th></tr></thead>
+                    <th>Exige aditivo</th><th><span className="sr-only">Ações</span></th></tr></thead>
                   <tbody>
                     {d.revisoes.map(r => (
                       <tr key={r.id}>
-                        <td>{r.id}</td><td>{r.ambiente_id ?? '—'}</td><td><Marca_ e={r.situacao} /></td>
+                        <td>{r.id}</td><td>{r.ambiente_id ?? '—'}</td><td><Estado e={r.situacao} /></td>
                         <td style={{ whiteSpace: 'normal' }}>{r.divergencias ?? '—'}</td>
                         <td>{r.exige_aditivo ? (r.aditivo_id ? `aditivo ${r.aditivo_id}` : 'sim') : 'não'}</td>
                         <td className="acoes">
@@ -602,81 +670,90 @@ function DetalheFormalizacao({ id, fechar, aoMudar }: { id: number; fechar: () =
             </>
           )}
 
-          {['LIBERADA', 'EM_SUPRIMENTOS', 'EM_EXPEDICAO', 'EM_ENTREGA', 'EM_MONTAGEM'].includes(f.estado) && <>
-            <h2 style={{ marginTop: 16 }}>Pedido ao fornecedor / fábrica</h2>
-            <div className="form">
-              <label className="span1">Item<input type="number" min={1} value={pedidoForn.item}
-                onChange={e => setPedidoForn({ ...pedidoForn, item: Number(e.target.value) })} /></label>
-              <label className="span1">Quantidade<input type="number" value={pedidoForn.quantidade}
-                onChange={e => setPedidoForn({ ...pedidoForn, quantidade: Number(e.target.value) })} /></label>
-              <label className="span1">Onde o pedido é feito
-                <select value={pedidoForn.sistema_dono} onChange={e => setPedidoForn({ ...pedidoForn, sistema_dono: e.target.value })}>
-                  <option value="ERP">ERP (gera OC no Compras)</option>{['FOCCO', 'FORNECEDOR', 'OUTRO'].map(s => <option key={s}>{s}</option>)}
-                </select></label>
-              <label className="span1">Previsão<input type="date" value={pedidoForn.previsao}
-                onChange={e => setPedidoForn({ ...pedidoForn, previsao: e.target.value })} /></label>
-              <label className="span2">Fornecedor/fábrica
-                <select value={pedidoForn.fornecedor_id} onChange={e => setPedidoForn({ ...pedidoForn, fornecedor_id: e.target.value })}>
-                  <option value="">o do item</option>{fornecedores.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}
-                </select></label>
-              {pedidoForn.sistema_dono === 'ERP' ? <>
-                <label className="span1">Condição de pagamento
-                  <select value={pedidoForn.condicao_pagamento_id} onChange={e => setPedidoForn({ ...pedidoForn, condicao_pagamento_id: e.target.value })}>
-                    <option value="">Selecione…</option>{condicoesPag.map(c => <option key={c.id} value={c.id}>{c.descricao}</option>)}
+          {['LIBERADA', 'EM_SUPRIMENTOS', 'EM_EXPEDICAO', 'EM_ENTREGA', 'EM_MONTAGEM'].includes(f.estado) && (
+            <details className="secao" open={f.estado === 'EM_SUPRIMENTOS'}>
+              <summary>Pedido ao fornecedor / fábrica</summary>
+              <div className="form">
+                <label className="span1">Item<input type="number" min={1} value={pedidoForn.item}
+                  onChange={e => setPedidoForn({ ...pedidoForn, item: Number(e.target.value) })} /></label>
+                <label className="span1">Quantidade<input type="number" value={pedidoForn.quantidade}
+                  onChange={e => setPedidoForn({ ...pedidoForn, quantidade: Number(e.target.value) })} /></label>
+                <label className="span1">Onde o pedido é feito
+                  <select value={pedidoForn.sistema_dono} onChange={e => setPedidoForn({ ...pedidoForn, sistema_dono: e.target.value })}>
+                    <option value="ERP">ERP (gera OC no Compras)</option>{['FOCCO', 'FORNECEDOR', 'OUTRO'].map(s => <option key={s}>{s}</option>)}
                   </select></label>
-                <label className="span1">Preço unitário<input type="number" value={pedidoForn.preco_unitario} placeholder="custo do item"
-                  onChange={e => setPedidoForn({ ...pedidoForn, preco_unitario: e.target.value })} /></label>
-              </> : <label className="span2">Número do pedido no {pedidoForn.sistema_dono}<input value={pedidoForn.identificador}
-                onChange={e => setPedidoForn({ ...pedidoForn, identificador: e.target.value })} /></label>}
+                <label className="span1">Previsão<input type="date" value={pedidoForn.previsao}
+                  onChange={e => setPedidoForn({ ...pedidoForn, previsao: e.target.value })} /></label>
+                <label className="span2">Fornecedor/fábrica
+                  <select value={pedidoForn.fornecedor_id} onChange={e => setPedidoForn({ ...pedidoForn, fornecedor_id: e.target.value })}>
+                    <option value="">o do item</option>{fornecedores.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}
+                  </select></label>
+                {pedidoForn.sistema_dono === 'ERP' ? <>
+                  <label className="span1">Condição de pagamento
+                    <select value={pedidoForn.condicao_pagamento_id} onChange={e => setPedidoForn({ ...pedidoForn, condicao_pagamento_id: e.target.value })}>
+                      <option value="">Selecione…</option>{condicoesPag.map(c => <option key={c.id} value={c.id}>{c.descricao}</option>)}
+                    </select></label>
+                  <label className="span1">Preço unitário<input type="number" value={pedidoForn.preco_unitario} placeholder="custo do item"
+                    onChange={e => setPedidoForn({ ...pedidoForn, preco_unitario: e.target.value })} /></label>
+                </> : <label className="span2">Número do pedido no {pedidoForn.sistema_dono}<input value={pedidoForn.identificador}
+                  onChange={e => setPedidoForn({ ...pedidoForn, identificador: e.target.value })} /></label>}
+              </div>
+              <div className="botoes">
+                <button className="primario" onClick={() => chamar(`${base}/pedido-fornecedor`, {
+                  item: pedidoForn.item, quantidade: pedidoForn.quantidade, sistema_dono: pedidoForn.sistema_dono,
+                  identificador: pedidoForn.identificador || null, previsao: pedidoForn.previsao || null,
+                  fornecedor_id: pedidoForn.fornecedor_id ? Number(pedidoForn.fornecedor_id) : null,
+                  condicao_pagamento_id: pedidoForn.condicao_pagamento_id ? Number(pedidoForn.condicao_pagamento_id) : null,
+                  preco_unitario: pedidoForn.preco_unitario ? Number(pedidoForn.preco_unitario) : null,
+                }, pedidoForn.sistema_dono === 'ERP' ? 'Ordem de compra emitida no Compras' : 'Pedido registrado')}>
+                  {pedidoForn.sistema_dono === 'ERP' ? 'Emitir ordem de compra' : 'Registrar pedido'}</button>
+              </div>
+            </details>
+          )}
+
+          <details className="secao" open={f.estado === 'AGUARDANDO_ASSINATURA'}>
+            <summary>Contrato</summary>
+            <div className="form">
+              <label className="span1">Número<input value={contrato.numero}
+                onChange={e => setContrato({ ...contrato, numero: e.target.value })} /></label>
+              <label className="span1">Modelo<input value={contrato.modelo}
+                onChange={e => setContrato({ ...contrato, modelo: e.target.value })} /></label>
+              <label className="span1">Dono do contrato
+                <select value={contrato.sistema_dono}
+                  onChange={e => setContrato({ ...contrato, sistema_dono: e.target.value })}>
+                  {['ERP', 'FOCCO', 'SALESFORCE', 'OUTRO'].map(s => <option key={s}>{s}</option>)}
+                </select></label>
+              <label className="span1">Assinantes<input value={contrato.assinantes}
+                onChange={e => setContrato({ ...contrato, assinantes: e.target.value })} /></label>
             </div>
             <div className="botoes">
-              <button className="primario" onClick={() => chamar(`${base}/pedido-fornecedor`, {
-                item: pedidoForn.item, quantidade: pedidoForn.quantidade, sistema_dono: pedidoForn.sistema_dono,
-                identificador: pedidoForn.identificador || null, previsao: pedidoForn.previsao || null,
-                fornecedor_id: pedidoForn.fornecedor_id ? Number(pedidoForn.fornecedor_id) : null,
-                condicao_pagamento_id: pedidoForn.condicao_pagamento_id ? Number(pedidoForn.condicao_pagamento_id) : null,
-                preco_unitario: pedidoForn.preco_unitario ? Number(pedidoForn.preco_unitario) : null,
-              }, pedidoForn.sistema_dono === 'ERP' ? 'Ordem de compra emitida no Compras' : 'Pedido registrado')}>
-                {pedidoForn.sistema_dono === 'ERP' ? 'Emitir ordem de compra' : 'Registrar pedido'}</button>
+              {!contrato.numero.trim() && <span className="muted" style={{ marginRight: 'auto' }}>Informe o número para registrar.</span>}
+              <button disabled={!contrato.numero.trim()}
+                onClick={() => chamar(`${base}/contrato`, contrato, 'Contrato registrado')}>
+                Registrar contrato</button>
             </div>
-          </>}
+          </details>
 
-          <h2 style={{ marginTop: 16 }}>Contrato</h2>
-          <div className="form">
-            <label className="span1">Número<input value={contrato.numero}
-              onChange={e => setContrato({ ...contrato, numero: e.target.value })} /></label>
-            <label className="span1">Modelo<input value={contrato.modelo}
-              onChange={e => setContrato({ ...contrato, modelo: e.target.value })} /></label>
-            <label className="span1">Dono do contrato
-              <select value={contrato.sistema_dono}
-                onChange={e => setContrato({ ...contrato, sistema_dono: e.target.value })}>
-                {['ERP', 'FOCCO', 'SALESFORCE', 'OUTRO'].map(s => <option key={s}>{s}</option>)}
-              </select></label>
-            <label className="span1">Assinantes<input value={contrato.assinantes}
-              onChange={e => setContrato({ ...contrato, assinantes: e.target.value })} /></label>
-          </div>
-          <div className="botoes">
-            <button disabled={!contrato.numero.trim()}
-              onClick={() => chamar(`${base}/contrato`, contrato, 'Contrato registrado')}>
-              Registrar contrato</button>
-          </div>
-
-          <h2 style={{ marginTop: 16 }}>Encerramento</h2>
-          <div className="form">
-            <label className="span2">Motivo<input value={motivo}
-              onChange={e => setMotivo(e.target.value)} /></label>
-            <label className="span2">Autorização (quando há pedido na fábrica)
-              <input value={autorizacao} onChange={e => setAutorizacao(e.target.value)} /></label>
-          </div>
-          <div className="botoes">
-            <button className="perigo" disabled={motivo.trim().length < 5}
-              onClick={() => chamar(`${base}/cancelar`, { motivo, autorizacao: autorizacao || null },
-                'Formalização cancelada')}>Cancelar</button>
-            <button className="perigo" disabled={motivo.trim().length < 5}
-              onClick={() => chamar(`${base}/distratar`, { motivo }, 'Distrato registrado')}>Distratar</button>
-            <button disabled={motivo.trim().length < 5}
-              onClick={() => chamar(`${base}/aditivo`, { motivo }, 'Aditivo criado')}>Gerar aditivo</button>
-          </div>
+          <details className="secao">
+            <summary>Cancelar, distratar ou gerar aditivo</summary>
+            <div className="form">
+              <label className="span2">Motivo<input value={motivo}
+                onChange={e => setMotivo(e.target.value)} aria-describedby={`motivo-ajuda-${id}`} /></label>
+              <label className="span2">Autorização (quando há pedido na fábrica)
+                <input value={autorizacao} onChange={e => setAutorizacao(e.target.value)} /></label>
+            </div>
+            <div className="botoes">
+              <span id={`motivo-ajuda-${id}`} className="muted" style={{ marginRight: 'auto' }}>
+                {motivoCurto ? 'Escreva o motivo (mínimo de 5 caracteres) para habilitar as ações.' : 'Cancelamento e distrato encerram a formalização.'}</span>
+              <button className="perigo" disabled={motivoCurto}
+                onClick={() => chamar(`${base}/cancelar`, { motivo, autorizacao: autorizacao || null },
+                  'Formalização cancelada')}>Cancelar</button>
+              <button className="perigo" disabled={motivoCurto}
+                onClick={() => chamar(`${base}/distratar`, { motivo }, 'Distrato registrado')}>Distratar</button>
+              <button disabled={motivoCurto}
+                onClick={() => chamar(`${base}/aditivo`, { motivo }, 'Aditivo criado')}>Gerar aditivo</button>
+            </div>
+          </details>
         </>
       )}
 
@@ -703,24 +780,22 @@ function DetalheFormalizacao({ id, fechar, aoMudar }: { id: number; fechar: () =
               ))}
             </tbody>
           </table>
+          {d.itens.length === 0 && <div className="vazio">Nenhum item.</div>}
         </div>
       )}
 
       {aba === 'timeline' && (
-        <div className="tabela">
-          <table>
-            <thead><tr><th>Quando</th><th>Etapa</th><th>Setor</th><th>Estado</th><th>Informação</th></tr></thead>
-            <tbody>
-              {d.timeline.map((e, i) => (
-                <tr key={i}>
-                  <td>{e.data ? new Date(e.data).toLocaleString('pt-BR') : '—'}</td>
-                  <td>{e.etapa}</td><td>{e.setor}</td><td>{e.estado}</td>
-                  <td style={{ whiteSpace: 'normal' }}>{e.informacao ?? '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        d.timeline.length ? (
+          <ol className="linha-do-tempo">
+            {d.timeline.map((e, i) => (
+              <li key={i}>
+                <div><strong>{e.etapa}</strong> <span className="muted">· {e.setor} · {e.data ? new Date(e.data).toLocaleString('pt-BR') : '—'}</span>
+                  {' '}<Estado e={e.estado} /></div>
+                {e.informacao && <div className="muted" style={{ whiteSpace: 'pre-wrap' }}>{e.informacao}</div>}
+              </li>
+            ))}
+          </ol>
+        ) : <div className="vazio">Nada registrado ainda.</div>
       )}
 
       {aba === 'documentos' && (
@@ -756,7 +831,7 @@ function DetalheFormalizacao({ id, fechar, aoMudar }: { id: number; fechar: () =
                   <td>{p.setor}</td><td>{p.tipo}</td>
                   <td style={{ whiteSpace: 'normal' }}>{p.descricao}</td>
                   <td style={{ whiteSpace: 'normal' }}>{p.proxima_acao ?? '—'}</td>
-                  <td><Marca_ e={p.criticidade} /></td><td>{p.estado}</td>
+                  <td><Estado e={p.criticidade} /></td><td>{p.estado}</td>
                 </tr>
               ))}
             </tbody>
@@ -794,13 +869,13 @@ function DetalheFormalizacao({ id, fechar, aoMudar }: { id: number; fechar: () =
           <div className="tabela">
             <table>
               <thead><tr><th>#</th><th>Tipo</th><th>Etapa</th><th>Prevista</th><th>Executada</th>
-                <th>Situação</th><th>Aceite</th><th>Ocorrência</th><th></th></tr></thead>
+                <th>Situação</th><th>Aceite</th><th>Ocorrência</th><th><span className="sr-only">Ações</span></th></tr></thead>
               <tbody>
                 {d.execucoes.map(e => (
                   <tr key={e.id}>
                     <td>{e.id}</td><td>{e.tipo}</td><td>{e.etapa}</td>
                     <td>{dataBR(e.data_prevista)}</td><td>{dataBR(e.data_execucao)}</td>
-                    <td><Marca_ e={e.situacao} /></td><td>{e.aceite_cliente ?? '—'}</td>
+                    <td><Estado e={e.situacao} /></td><td>{e.aceite_cliente ?? '—'}</td>
                     <td style={{ whiteSpace: 'normal' }}>{e.ocorrencia ?? '—'}</td>
                     <td className="acoes">
                       {e.situacao === 'AGENDADA' && <button className="pequeno" onClick={() => chamar(

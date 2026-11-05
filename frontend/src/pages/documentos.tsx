@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api, baixar, dataBR, hoje } from '../api'
 import { useAuth } from '../auth'
 import Modal from '../components/Modal'
+import { confirmar } from '../components/Dialogo'
 
 const estados = ['RASCUNHO', 'EM_REVISAO', 'PUBLICADO', 'ARQUIVADO', 'EM_DESCARTE', 'DESCARTADO']
 const novo = () => ({ titulo: '', tipo: 'Documento', area: '', tags: '', classificacao: 'RESTRITO', validade: '', reter_ate: hoje(365), base_retencao: '' })
@@ -53,7 +54,7 @@ export function Documentos() {
   const diferenteEditor = doc?.versoes?.[0]?.editor_id !== me.usuario.id
   const acionar = (caminho: string) => executar(async () => {
     if (motivo.trim().length < 5) throw new Error('Informe a justificativa com pelo menos 5 caracteres.')
-    if (caminho === 'decisao/descartar' && !confirm('Descartar definitivamente os arquivos? Hashes e histórico serão mantidos.')) return
+    if (caminho === 'decisao/descartar' && !(await confirmar('Descartar definitivamente os arquivos? Hashes e histórico serão mantidos.'))) return
     selecionar(await api(`/documentos/${doc.id}/${caminho}`, { body: { motivo } }))
     setMotivo('')
   })

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { api, baixar, dataBR, num } from '../api'
 import Modal from '../components/Modal'
 import { Abas, Campo, Def, Status, TabelaSimples, TelaCrud, dataHora, rotulo, useLista } from './seguranca_identidades'
+import { confirmar, pedirTexto } from '../components/Dialogo'
 
 const AMB: Campo = { k: 'ambiente', r: 'Ambiente', t: 'select', op: ['PRODUCAO', 'HOMOLOGACAO', 'DESENVOLVIMENTO'] }
 const CTX = (extra: Campo[] = []) => ({ titulo: '00 · Contexto', campos: [AMB, ...extra] })
@@ -68,7 +69,7 @@ function Manutencao() {
   useEffect(() => { api('/administracao/manutencao').then(setM).catch(e => setErro(e.message)) }, [])
   const salvar = async (ativo: boolean) => {
     setErro(''); setMsg('')
-    if (ativo && !confirm('Ligar o modo de manutenção? Somente administradores continuarão operando.')) return
+    if (ativo && !(await confirmar('Ligar o modo de manutenção? Somente administradores continuarão operando.'))) return
     try { const r = await api('/administracao/manutencao', { method: 'PUT', body: { ...m, ativo, fim_previsto: m.fim_previsto || null } }); setM(r); setMsg(ativo ? 'Modo de manutenção ligado.' : 'Sistema liberado.') } catch (e: any) { setErro(e.message) }
   }
   if (!m) return erro ? <div className="erro">{erro}</div> : null
@@ -91,7 +92,7 @@ export function SaudeServicos() {
 
 function VersoesConfig({ c, recarregar, setErro }: { c: any; recarregar: () => void; setErro: (m: string) => void }) {
   const restaurar = async (v: any) => {
-    const motivo = prompt(`Restaurar a versão ${v.numero} (${v.valor_novo ?? 'vazio'})? Motivo:`)
+    const motivo = await pedirTexto(`Restaurar a versão ${v.numero} (${v.valor_novo ?? 'vazio'})? Motivo:`)
     if (!motivo) return
     try { await api(`/administracao/configuracoes/${c.id}/restaurar`, { body: { versao_id: v.id, motivo } }); recarregar() } catch (e: any) { setErro(e.message) }
   }
@@ -114,7 +115,7 @@ const DEF_CONFIG: Def = {
       { k: 'valor_padrao', r: 'Valor padrão', span: 2 }]}],
   preparar: f => { const { versoes, sobrescritas, responsavel, criado_em, atualizado_em, versao, ...resto } = f; return resto },
   extra: (c, recarregar, setErro) => <VersoesConfig c={c} recarregar={recarregar} setErro={setErro} />,
-  acoes: [{ rotulo: 'Alterar valor', caminho: r => `/administracao/configuracoes/${r.id}/valor`, body: r => ({ valor: prompt(`Novo valor de ${r.chave}`, r.valor_atual ?? '') }), motivo: 'Motivo da alteração' }],
+  acoes: [{ rotulo: 'Alterar valor', caminho: r => `/administracao/configuracoes/${r.id}/valor`, body: async r => ({ valor: await pedirTexto(`Novo valor de ${r.chave}`, r.valor_atual ?? '') }), motivo: 'Motivo da alteração' }],
 }
 export const ConfiguracoesGlobais = () => <TelaCrud def={DEF_CONFIG} />
 
@@ -137,7 +138,7 @@ export function ParametrosFilial() {
       await abrir(sel); carregar()
     } catch (e: any) { setErro(e.message) }
   }
-  const encerrar = async (v: any) => { const m = prompt('Motivo do encerramento'); if (!m) return; try { await api(`/administracao/configuracao-valores/${v.id}/encerrar`, { body: { motivo: m } }); await abrir(sel); carregar() } catch (e: any) { setErro(e.message) } }
+  const encerrar = async (v: any) => { const m = await pedirTexto('Motivo do encerramento'); if (!m) return; try { await api(`/administracao/configuracao-valores/${v.id}/encerrar`, { body: { motivo: m } }); await abrir(sel); carregar() } catch (e: any) { setErro(e.message) } }
   return <>
     <div className="topo"><h1>Empresas e parâmetros por filial</h1></div>
     <p className="muted">Valor efetivo de cada configuração: filial &gt; empresa &gt; grupo &gt; padrão. Parâmetros dos módulos (financeiro, contábil…) ficam na <a href="/config/parametros">Central de parâmetros</a>.</p>
@@ -258,7 +259,7 @@ export function HistoricoExecucao() {
   const [msg, setMsg] = useState('')
   const abrir = async (id: number) => { setMsg(''); setDet(await api(`/administracao/execucoes/${id}`)) }
   const tratar = async (status: string) => {
-    const obs = prompt('Observação da tratativa'); if (!obs) return
+    const obs = await pedirTexto('Observação da tratativa'); if (!obs) return
     try { setDet(await api(`/administracao/execucoes/${det.run_id}/tratativas`, { body: { status, observacao: obs } })) } catch (e: any) { setMsg(e.message) }
   }
   const reexecutar = async () => { try { const r = await api(`/administracao/execucoes/${det.run_id}/reexecutar`, { method: 'POST' }); setMsg(`Nova execução #${r.id}: ${r.resultado}`); carregar() } catch (e: any) { setMsg(e.message) } }
@@ -321,7 +322,7 @@ export function MonitorBanco() {
 // ---- Plano de backup e restauração (ERP-0376) ------------------------------------------------------------------
 
 function ExecucoesBackup({ p, recarregar, setErro }: { p: any; recarregar: () => void; setErro: (m: string) => void }) {
-  const restaurar = async (e: any) => { if (!confirm('Testar a restauração em ambiente isolado (cópia temporária)?')) return; try { await api(`/administracao/backups/${p.id}/restaurar`, { body: { execucao_id: e.id, ambiente_isolado: true } }); recarregar() } catch (er: any) { setErro(er.message) } }
+  const restaurar = async (e: any) => { if (!(await confirmar('Testar a restauração em ambiente isolado (cópia temporária)?'))) return; try { await api(`/administracao/backups/${p.id}/restaurar`, { body: { execucao_id: e.id, ambiente_isolado: true } }); recarregar() } catch (er: any) { setErro(er.message) } }
   return <><p>RPO atendido: <Status s={p.rpo_atendido ? 'OK' : 'FALHA'} /> · último teste de restauração {dataHora(p.teste_restore_ultimo) || 'nunca'}</p>
     <h3>Backups</h3><TabelaSimples linhas={p.execucoes ?? []} colunas={[['inicio', 'Início', r => dataHora(r.inicio)], ['status', 'Situação', r => <Status s={r.status} />], ['tamanho', 'Tamanho', r => mb(r.tamanho)],
       ['sha256', 'SHA-256', r => <code>{String(r.sha256 ?? '').slice(0, 12)}</code>], ['mensagem', 'Mensagem'], ['comando', 'Comando'], ['x', '', r => r.status === 'SUCESSO' && <button type="button" className="pequeno" onClick={() => restaurar(r)}>Testar restauração</button>]]} />
@@ -440,7 +441,7 @@ export const GerenciamentoLogs = () => <><div className="topo"><h1>Gerenciamento
 function CasosSuite({ s, recarregar, setErro }: { s: any; recarregar: () => void; setErro: (m: string) => void }) {
   const [sint, setSint] = useState<any>(null)
   const registrar = async (c: any, resultado: string) => {
-    const realizado = prompt('Resultado obtido', c.realizado ?? c.esperado); if (!realizado) return
+    const realizado = await pedirTexto('Resultado obtido', c.realizado ?? c.esperado); if (!realizado) return
     try { await api(`/administracao/homologacao/${s.id}/casos/${c.id}/resultado`, { body: { realizado, resultado } }); recarregar() } catch (e: any) { setErro(e.message) }
   }
   const gerar = async () => { try { setSint(await api(`/administracao/homologacao/${s.id}/dados-sinteticos`, { body: { semente: 42 } })) } catch (e: any) { setErro(e.message) } }
@@ -488,7 +489,7 @@ const DEF_INC_TI: Def = {
   preparar: f => ({ titulo: f.titulo, descricao: f.descricao, item_configuracao_id: f.item_configuracao_id || null, impacto: Number(f.impacto), urgencia: Number(f.urgencia), responsavel_id: f.responsavel_id || null }),
   acoes: [itsm('incidentes-ti', 'atender', { quando: (r: any) => r.status === 'ABERTO' }), itsm('incidentes-ti', 'resolver', { quando: (r: any) => ['ABERTO', 'EM_ATENDIMENTO'].includes(r.status), motivo: 'Solução aplicada' }),
     itsm('incidentes-ti', 'fechar', { quando: (r: any) => r.status === 'RESOLVIDO' }),
-    { rotulo: 'Vincular a problema', caminho: (r: any) => `/administracao/incidentes-ti/${r.id}/acao`, quando: (r: any) => !r.problema_id, body: () => ({ acao: 'vincular_problema', problema_id: Number(prompt('Id do problema')) }) },
+    { rotulo: 'Vincular a problema', caminho: (r: any) => `/administracao/incidentes-ti/${r.id}/acao`, quando: (r: any) => !r.problema_id, body: async () => ({ acao: 'vincular_problema', problema_id: Number(await pedirTexto('Id do problema')) }) },
     itsm('incidentes-ti', 'cancelar', { quando: (r: any) => ['ABERTO', 'EM_ATENDIMENTO'].includes(r.status), motivo: 'Motivo do cancelamento', perigo: true })],
 }
 

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, brl, dataBR, hoje } from '../api'
+import { pedirTexto } from '../components/Dialogo'
+import { rotuloCodigo } from '../rotulos'
 
 /** Conciliação lado a lado: extrato do banco (OFX) × movimentos do ERP (ERP-0110, ERP-0128). */
 export default function ConciliacaoBancaria() {
@@ -76,7 +78,7 @@ export default function ConciliacaoBancaria() {
             <button className="primario pequeno" disabled={!marcados.length || Math.abs(somaMarcada - Number(selecionada.valor)) > 0.004}
               onClick={() => tentar(() => api(`/bancario/conciliacao/linhas/${selecionada.id}/conciliar`, { body: { movimento_ids: marcados } }), 'Linha conciliada.')}>Conciliar</button>
             <button className="pequeno" onClick={() => tentar(() => api(`/bancario/conciliacao/linhas/${selecionada.id}/lancar`, { body: {} }), 'Lançado no ERP e conciliado.')}>Lançar no ERP</button>
-            <button className="pequeno" onClick={() => { const motivo = prompt('Motivo para ignorar'); if (motivo) tentar(() => api(`/bancario/conciliacao/linhas/${selecionada.id}/ignorar`, { body: { motivo } })) }}>Ignorar</button>
+            <button className="pequeno" onClick={async () => { const motivo = await pedirTexto('Motivo para ignorar'); if (motivo) tentar(() => api(`/bancario/conciliacao/linhas/${selecionada.id}/ignorar`, { body: { motivo } })) }}>Ignorar</button>
           </span>
         </div>
       )}
@@ -91,9 +93,9 @@ export default function ConciliacaoBancaria() {
                   onClick={() => { if (l.estado === 'PENDENTE') { setLinha(l.id); setMarcados(l.sugestao_movimento_id ? [l.sugestao_movimento_id] : []) } }}>
                   <td>{dataBR(l.data)}</td><td>{l.descricao}{l.documento && <div className="muted">doc {l.documento}</div>}</td>
                   <td className="num">{brl(l.valor)}</td>
-                  <td><span className={`status ${l.estado === 'CONCILIADA' ? 'BAIXADO' : l.estado === 'IGNORADA' ? '' : 'ABERTO'}`}>{l.estado}</span></td>
-                  <td className="acoes">{l.estado === 'CONCILIADA' && <button className="pequeno" onClick={ev => {
-                    ev.stopPropagation(); const motivo = prompt('Motivo'); if (motivo) tentar(() => api(`/bancario/conciliacao/linhas/${l.id}/desconciliar`, { body: { motivo } }), 'Desconciliada.')
+                  <td><span className={`status ${l.estado === 'CONCILIADA' ? 'BAIXADO' : l.estado === 'IGNORADA' ? '' : 'ABERTO'}`}>{rotuloCodigo(l.estado)}</span></td>
+                  <td className="acoes">{l.estado === 'CONCILIADA' && <button className="pequeno" onClick={async ev => {
+                    ev.stopPropagation(); const motivo = await pedirTexto('Motivo'); if (motivo) tentar(() => api(`/bancario/conciliacao/linhas/${l.id}/desconciliar`, { body: { motivo } }), 'Desconciliada.')
                   }}>Desconciliar</button>}</td>
                 </tr>
               ))}</tbody>

@@ -2,9 +2,32 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, baixar, brl, dataBR, hoje, num } from '../api'
 import { useAuth } from '../auth'
 import Modal from '../components/Modal'
+import { confirmar, pedirTexto } from '../components/Dialogo'
+import { rotuloCodigo } from '../rotulos'
+import { Carregando } from '../components/Casca'
+import { type Etapa, LinhaEtapas, ProximaAcao } from '../components/Fluxo'
 
 const STATUS = ['RASCUNHO', 'EM_APROVACAO', 'APROVADA', 'EM_COTACAO', 'COTACAO_APROVADA', 'ORDEM_EMITIDA',
   'CONCLUIDA', 'REPROVADA', 'CANCELADA']
+
+// Etapas e próximo passo da requisição (só apresentação: as transições continuam no backend).
+const ETAPAS_REQUISICAO: Etapa[] = [
+  { nome: 'Rascunho', estados: ['RASCUNHO'] },
+  { nome: 'Aprovação', estados: ['EM_APROVACAO', 'APROVADA'] },
+  { nome: 'Cotação', estados: ['EM_COTACAO', 'COTACAO_APROVADA'] },
+  { nome: 'Ordem de compra', estados: ['ORDEM_EMITIDA'] },
+  { nome: 'Concluída', estados: ['CONCLUIDA'] },
+]
+const PROXIMO_PASSO: Record<string, string> = {
+  RASCUNHO: 'Revise os itens e o valor estimado e envie para aprovação.',
+  APROVADA: 'Requisição aprovada: registre as cotações dos fornecedores.',
+  EM_COTACAO: 'Registre as cotações e escolha a vencedora na tabela de cotações.',
+  COTACAO_APROVADA: 'Cotação vencedora escolhida: emita a ordem de compra.',
+  ORDEM_EMITIDA: 'Ordem de compra emitida. Conclua a requisição quando o processo terminar.',
+  CONCLUIDA: 'Requisição concluída — sem próxima ação.',
+  REPROVADA: 'Requisição reprovada. Para ajustar e reenviar, reabra como rascunho.',
+  CANCELADA: 'Requisição cancelada — sem próxima ação.',
+}
 
 type Item = { produto_id?: string; descricao: string; unidade: string; quantidade: string; valor_estimado: string }
 const ITEM_VAZIO: Item = { descricao: '', unidade: 'UN', quantidade: '1', valor_estimado: '0' }
@@ -13,8 +36,9 @@ const ITEM_VAZIO: Item = { descricao: '', unidade: 'UN', quantidade: '1', valor_
 
 export function Requisicoes() {
   const { pode } = useAuth()
-  const [linhas, setLinhas] = useState<any[]>([])
+  const [linhas, setLinhas] = useState<any[] | null>(null)
   const [filtro, setFiltro] = useState({ status: '', q: '' })
+  const [termo, setTermo] = useState('')
   const [fornecedores, setFornecedores] = useState<any[]>([])
   const [condicoes, setCondicoes] = useState<any[]>([])
   const [naturezas, setNaturezas] = useState<any[]>([])
@@ -38,6 +62,11 @@ export function Requisicoes() {
   }, [filtro])
 
   useEffect(() => { carregar() }, [carregar])
+  // a busca espera a pessoa parar de digitar antes de consultar
+  useEffect(() => {
+    const t = setTimeout(() => setFiltro(f => (f.q === termo ? f : { ...f, q: termo })), 300)
+    return () => clearTimeout(t)
+  }, [termo])
   useEffect(() => {
     api('/cadastros/parceiros?ativo=true&eh_fornecedor=true').then(setFornecedores).catch(() => {})
     api('/cadastros/condicoes-pagamento?ativo=true').then(setCondicoes).catch(() => {})
@@ -91,24 +120,24 @@ export function Requisicoes() {
         )}
       </div>
       <div className="filtros">
-        <label>Busca<input placeholder="Título…" value={filtro.q} onChange={e => setFiltro({ ...filtro, q: e.target.value })} /></label>
+        <label>Busca<input type="search" placeholder="Título…" value={termo} onChange={e => setTermo(e.target.value)} /></label>
         <label>Status
           <select value={filtro.status} onChange={e => setFiltro({ ...filtro, status: e.target.value })}>
-            <option value="">Todos</option>{STATUS.map(s => <option key={s}>{s}</option>)}
+            <option value="">Todos</option>{STATUS.map(s => <option key={s} value={s}>{rotuloCodigo(s)}</option>)}
           </select>
         </label>
       </div>
       {erro && !form && !detalhe && !cotando && !emitindo && <div className="erro">{erro}</div>}
-      <div className="tabela">
+      {linhas === null ? <Carregando /> : <div className="tabela">
         <table>
-          <thead><tr><th>Nº</th><th>Título</th><th>Setor</th><th>Status</th><th>Nível</th><th className="num">Valor estimado</th><th /></tr></thead>
+          <thead><tr><th>Nº</th><th>Título</th><th>Setor</th><th>Status</th><th>Nível</th><th className="num">Valor estimado</th><th><span className="sr-only">Ações</span></th></tr></thead>
           <tbody>
             {linhas.map(r => (
               <tr key={r.id} className="clicavel" onClick={() => recarregarDetalhe(r.id)}>
                 <td>{r.numero}</td>
-                <td>{r.urgente && <span title="Urgente" style={{ color: 'var(--danger)' }}>⚑ </span>}{r.titulo}</td>
+                <td>{r.urgente && <span title="Urgente" aria-label="Urgente" style={{ color: 'var(--danger)' }}>⚑ </span>}{r.titulo}</td>
                 <td>{r.setor}</td>
-                <td><span className={`status ${r.status}`}>{r.status.replace(/_/g, ' ')}</span></td>
+                <td><span className={`status ${r.status}`}>{rotuloCodigo(r.status)}</span></td>
                 <td>{r.status === 'EM_APROVACAO' ? `Nível ${r.nivel_atual}` : ''}</td>
                 <td className="num">{brl(r.valor_estimado)}</td>
                 <td className="acoes"><button className="pequeno" onClick={e => { e.stopPropagation(); recarregarDetalhe(r.id) }}>Abrir</button></td>
@@ -116,25 +145,28 @@ export function Requisicoes() {
             ))}
           </tbody>
         </table>
-        {linhas.length === 0 && <div className="vazio">Nenhuma requisição.</div>}
-      </div>
+        {linhas.length === 0 && <div className="vazio">Nenhuma requisição{filtro.status || filtro.q ? ' com esses filtros' : ''}.
+          {!filtro.status && !filtro.q && pode('CMP_COTACOES', 'incluir') && ' Use “Nova requisição” para pedir uma compra.'}</div>}
+      </div>}
 
       {form && (
         <Modal titulo={form.id ? `Editar requisição ${form.titulo}` : 'Nova requisição'} onFechar={() => setForm(null)}>
           {erro && <div className="erro">{erro}</div>}
           <form onSubmit={e => { e.preventDefault(); salvarRequisicao(form) }}>
             <div className="form">
+              <div className="grupo-form">O que é preciso</div>
               <label className="span2">Título *<input required maxLength={150} value={form.titulo} onChange={e => setForm({ ...form, titulo: e.target.value })} /></label>
               <label className="span1">Setor<input maxLength={80} value={form.setor} onChange={e => setForm({ ...form, setor: e.target.value })} /></label>
               <label className="span1">Categoria<input maxLength={80} value={form.categoria} onChange={e => setForm({ ...form, categoria: e.target.value })} /></label>
               <label className="span2">Data necessidade<input type="date" value={form.data_necessidade} onChange={e => setForm({ ...form, data_necessidade: e.target.value })} /></label>
               <label className="check span2"><input type="checkbox" checked={form.urgente} onChange={e => setForm({ ...form, urgente: e.target.checked })} /> Urgente</label>
-              <label className="span1">Prioridade<select value={form.prioridade} onChange={e => setForm({ ...form, prioridade: e.target.value })}>{['BAIXA', 'MEDIA', 'ALTA', 'URGENTE'].map(p => <option key={p}>{p}</option>)}</select></label>
-              <label className="span1">Tipo de necessidade<select value={form.tipo_necessidade} onChange={e => setForm({ ...form, tipo_necessidade: e.target.value })}>{['MATERIAL', 'SERVICO', 'ATIVO'].map(p => <option key={p}>{p}</option>)}</select></label>
+              <label className="span1">Prioridade<select value={form.prioridade} onChange={e => setForm({ ...form, prioridade: e.target.value })}>{['BAIXA', 'MEDIA', 'ALTA', 'URGENTE'].map(p => <option key={p} value={p}>{rotuloCodigo(p)}</option>)}</select></label>
+              <label className="span1">Tipo de necessidade<select value={form.tipo_necessidade} onChange={e => setForm({ ...form, tipo_necessidade: e.target.value })}>{['MATERIAL', 'SERVICO', 'ATIVO'].map(p => <option key={p} value={p}>{rotuloCodigo(p)}</option>)}</select></label>
+              <label className="span4">Justificativa<textarea rows={2} value={form.justificativa} onChange={e => setForm({ ...form, justificativa: e.target.value })} /></label>
+              <div className="grupo-form">Classificação e orçamento</div>
               <label className="span2">Categoria de compra<select value={form.categoria_id} onChange={e => setForm({ ...form, categoria_id: e.target.value })}><option value="" />{categorias.map(c => <option key={c.id} value={c.id}>{c.codigo} - {c.nome}</option>)}</select></label>
               <label className="span2">Centro de custo<select value={form.centro_custo_id} onChange={e => setForm({ ...form, centro_custo_id: e.target.value })}><option value="" />{centros.map(c => <option key={c.id} value={c.id}>{c.codigo} - {c.descricao}</option>)}</select></label>
               <label className="span2">Natureza (orçamento)<select value={form.natureza_id} onChange={e => setForm({ ...form, natureza_id: e.target.value })}><option value="" />{naturezas.map(n => <option key={n.id} value={n.id}>{n.codigo} - {n.descricao}</option>)}</select></label>
-              <label className="span4">Justificativa<textarea rows={2} value={form.justificativa} onChange={e => setForm({ ...form, justificativa: e.target.value })} /></label>
             </div>
             <h2 style={{ marginTop: 16 }}>Itens</h2>
             <div className="tabela">
@@ -273,21 +305,38 @@ export function Requisicoes() {
 function DetalheRequisicao({ r, erro, pode, fornecedorNome, onFechar, acao, abrirEdicao, abrirCotacao, abrirEmissao }: any) {
   const podeAprovar = pode('CMP_COTACOES', 'aprovar')
   const podeAlterar = pode('CMP_COTACOES', 'alterar')
-  const decidir = (aprovado: boolean) => {
-    const observacao = aprovado ? null : prompt('Motivo da reprovação:')
+  const decidir = async (aprovado: boolean) => {
+    const observacao = aprovado ? null : await pedirTexto('Motivo da reprovação:')
     if (!aprovado && !observacao) return
     acao(() => api(`/compras/requisicoes/${r.id}/${aprovado ? 'aprovar' : 'reprovar'}`, { body: { observacao } }))
   }
   return (
     <Modal titulo={`Requisição ${r.numero} — ${r.titulo}`} onFechar={onFechar}>
-      <p className="muted">
-        {r.setor && <>Setor {r.setor} · </>}{r.categoria && <>{r.categoria} · </>}
-        <span className={`status ${r.status}`}>{r.status.replace(/_/g, ' ')}</span>
-        {r.status === 'EM_APROVACAO' && <> · aguardando nível {r.nivel_atual}</>}
-        {r.data_necessidade && <> · necessário em {dataBR(r.data_necessidade)}</>}
-      </p>
+      <div className="resumo-documento">
+        <div><span className="rotulo">Situação</span><span className={`status ${r.status}`}>{rotuloCodigo(r.status)}</span></div>
+        <div><span className="rotulo">Valor estimado</span><strong>{brl(r.valor_estimado)}</strong></div>
+        {r.setor && <div><span className="rotulo">Setor</span>{r.setor}</div>}
+        {r.categoria && <div><span className="rotulo">Categoria</span>{r.categoria}</div>}
+        {r.data_necessidade && <div><span className="rotulo">Necessário em</span>{dataBR(r.data_necessidade)}</div>}
+        {r.urgente && <div><span className="rotulo">Urgência</span><span className="vencido">⚑ Urgente</span></div>}
+      </div>
+      <LinhaEtapas etapas={ETAPAS_REQUISICAO} estado={r.status} encerrado={['REPROVADA', 'CANCELADA'].includes(r.status)}
+        rotulo={r.status === 'EM_APROVACAO' ? `Nível ${r.nivel_atual}` : rotuloCodigo(r.status)} titulo="Etapas da requisição" />
       {r.justificativa && <p>{r.justificativa}</p>}
       {r.motivo_reprovacao && <div className="aviso">Reprovada: {r.motivo_reprovacao}</div>}
+
+      <ProximaAcao texto={r.status === 'EM_APROVACAO'
+        ? `Aguardando a aprovação do nível ${r.nivel_atual}.${podeAprovar ? ' Você pode aprovar ou reprovar.' : ''}`
+        : PROXIMO_PASSO[r.status] ?? 'Acompanhe o andamento abaixo.'}>
+        {r.status === 'RASCUNHO' && pode('CMP_COTACOES', 'incluir') && <button className="primario" onClick={() => acao(() => api(`/compras/requisicoes/${r.id}/submeter`, { method: 'POST' }))}>Enviar para aprovação</button>}
+        {r.status === 'EM_APROVACAO' && podeAprovar && <button className="primario" onClick={() => decidir(true)}>Aprovar nível {r.nivel_atual}</button>}
+        {r.status === 'EM_APROVACAO' && podeAprovar && <button className="perigo" onClick={() => decidir(false)}>Reprovar</button>}
+        {(r.status === 'APROVADA' || r.status === 'EM_COTACAO') && podeAlterar && <button className="primario" onClick={abrirCotacao}>Adicionar cotação</button>}
+        {r.status === 'COTACAO_APROVADA' && pode('CMP_COTACOES', 'emitir') && <button className="primario" onClick={abrirEmissao}>Emitir ordem de compra</button>}
+        {r.status === 'ORDEM_EMITIDA' && pode('CMP_COTACOES', 'concluir') && <button className="primario" onClick={() => acao(() => api(`/compras/requisicoes/${r.id}/concluir`, { method: 'POST' }))}>Concluir</button>}
+        {(r.status === 'APROVADA' || r.status === 'REPROVADA') && !r.ordem_compra && pode('CMP_COTACOES', 'reabrir') && <button onClick={() => acao(() => api(`/compras/requisicoes/${r.id}/reabrir`, { method: 'POST' }))}>Reabrir (rascunho)</button>}
+      </ProximaAcao>
+      {erro && <div className="erro" style={{ marginTop: 12 }}>{erro}</div>}
 
       <div className="tabela">
         <table>
@@ -309,7 +358,7 @@ function DetalheRequisicao({ r, erro, pode, fornecedorNome, onFechar, acao, abri
             <thead><tr><th>Nível</th><th>Alçada</th><th>Decisão</th><th>Quando</th><th>Observação</th></tr></thead>
             <tbody>{r.aprovacoes.map((a: any) => (
               <tr key={a.ordem}><td>{a.ordem}</td><td>{a.descricao}</td>
-                <td><span className={`status ${a.decisao === 'APROVADO' ? 'APROVADA' : a.decisao === 'REPROVADO' ? 'REPROVADA' : ''}`}>{a.decisao}</span></td>
+                <td><span className={`status ${a.decisao === 'APROVADO' ? 'APROVADA' : a.decisao === 'REPROVADO' ? 'REPROVADA' : ''}`}>{rotuloCodigo(a.decisao)}</span></td>
                 <td>{a.data_hora ? dataBR(a.data_hora) : ''}</td><td>{a.observacao}</td></tr>
             ))}</tbody>
           </table></div>
@@ -328,7 +377,7 @@ function DetalheRequisicao({ r, erro, pode, fornecedorNome, onFechar, acao, abri
                 <td className="num">{brl(c.valor_total)}</td>
                 <td className="acoes">
                   {r.status === 'EM_COTACAO' && podeAlterar && <button className="pequeno primario" onClick={() => acao(() => api(`/compras/requisicoes/${r.id}/cotacoes/${c.id}/vencedora`, { method: 'POST' }))}>Escolher</button>}
-                  {r.status === 'EM_COTACAO' && podeAlterar && !c.vencedora && <button className="pequeno perigo" onClick={() => confirm('Remover esta cotação?') && acao(() => api(`/compras/requisicoes/${r.id}/cotacoes/${c.id}`, { method: 'DELETE' }))}>×</button>}
+                  {r.status === 'EM_COTACAO' && podeAlterar && !c.vencedora && <button className="pequeno perigo" onClick={async () => (await confirmar('Remover esta cotação?')) && acao(() => api(`/compras/requisicoes/${r.id}/cotacoes/${c.id}`, { method: 'DELETE' }))}>×</button>}
                 </td>
               </tr>
             ))}</tbody>
@@ -347,19 +396,10 @@ function DetalheRequisicao({ r, erro, pode, fornecedorNome, onFechar, acao, abri
         </div>
       )}
 
-      {erro && <div className="erro" style={{ marginTop: 12 }}>{erro}</div>}
-
       <div className="botoes">
         {r.status === 'RASCUNHO' && pode('CMP_COTACOES', 'alterar') && <button onClick={abrirEdicao}>Editar</button>}
-        {r.status === 'RASCUNHO' && pode('CMP_COTACOES', 'excluir') && <button className="perigo" onClick={() => confirm('Excluir a requisição?') && acao(() => api(`/compras/requisicoes/${r.id}`, { method: 'DELETE' }), onFechar)}>Excluir</button>}
-        {r.status === 'RASCUNHO' && pode('CMP_COTACOES', 'incluir') && <button className="primario" onClick={() => acao(() => api(`/compras/requisicoes/${r.id}/submeter`, { method: 'POST' }))}>Enviar para aprovação</button>}
-        {r.status === 'EM_APROVACAO' && podeAprovar && <button className="perigo" onClick={() => decidir(false)}>Reprovar</button>}
-        {r.status === 'EM_APROVACAO' && podeAprovar && <button className="primario" onClick={() => decidir(true)}>Aprovar nível {r.nivel_atual}</button>}
-        {(r.status === 'APROVADA' || r.status === 'REPROVADA') && !r.ordem_compra && pode('CMP_COTACOES', 'reabrir') && <button onClick={() => acao(() => api(`/compras/requisicoes/${r.id}/reabrir`, { method: 'POST' }))}>Reabrir (rascunho)</button>}
-        {(r.status === 'APROVADA' || r.status === 'EM_COTACAO') && podeAlterar && <button className="primario" onClick={abrirCotacao}>Adicionar cotação</button>}
-        {r.status === 'COTACAO_APROVADA' && pode('CMP_COTACOES', 'emitir') && <button className="primario" onClick={abrirEmissao}>Emitir ordem de compra</button>}
-        {r.status === 'ORDEM_EMITIDA' && pode('CMP_COTACOES', 'concluir') && <button className="primario" onClick={() => acao(() => api(`/compras/requisicoes/${r.id}/concluir`, { method: 'POST' }))}>Concluir</button>}
-        {!['CANCELADA', 'CONCLUIDA', 'REPROVADA'].includes(r.status) && pode('CMP_COTACOES', 'cancelar') && <button className="perigo" onClick={() => { const m = prompt('Motivo do cancelamento:'); if (m) acao(() => api(`/compras/requisicoes/${r.id}/cancelar`, { body: { motivo: m } })) }}>Cancelar</button>}
+        {r.status === 'RASCUNHO' && pode('CMP_COTACOES', 'excluir') && <button className="perigo" onClick={async () => (await confirmar('Excluir a requisição?')) && acao(() => api(`/compras/requisicoes/${r.id}`, { method: 'DELETE' }), onFechar)}>Excluir</button>}
+        {!['CANCELADA', 'CONCLUIDA', 'REPROVADA'].includes(r.status) && pode('CMP_COTACOES', 'cancelar') && <button className="perigo" onClick={async () => { const m = await pedirTexto('Motivo do cancelamento:'); if (m) acao(() => api(`/compras/requisicoes/${r.id}/cancelar`, { body: { motivo: m } })) }}>Cancelar requisição</button>}
         <button onClick={onFechar}>Fechar</button>
       </div>
     </Modal>
@@ -390,7 +430,7 @@ export function Alcadas() {
     const req = f.id ? api(`/compras/alcadas/${f.id}`, { method: 'PUT', body: corpo }) : api('/compras/alcadas', { body: corpo })
     req.then(() => { setErro(''); setForm(null); carregar() }).catch(e => setErro(e.message))
   }
-  const excluir = (id: number) => confirm('Excluir a alçada?') && api(`/compras/alcadas/${id}`, { method: 'DELETE' }).then(carregar).catch(e => setErro(e.message))
+  const excluir = async (id: number) => (await confirmar('Excluir a alçada?')) && api(`/compras/alcadas/${id}`, { method: 'DELETE' }).then(carregar).catch(e => setErro(e.message))
 
   return (
     <>
@@ -413,7 +453,7 @@ export function Alcadas() {
                 <td>{a.ativo ? 'Sim' : 'Não'}</td>
                 <td className="acoes">{podeEditar && <>
                   <button className="pequeno" onClick={() => { setErro(''); setForm({ id: a.id, ordem: a.ordem, descricao: a.descricao, valor_minimo: String(a.valor_minimo), perfil_id: a.perfil_id ? String(a.perfil_id) : '', aprovador_id: a.aprovador_id ? String(a.aprovador_id) : '', quorum: a.quorum ?? 1, substituto_id: a.substituto_id ? String(a.substituto_id) : '', substituto_ate: a.substituto_ate ?? '', ativo: a.ativo }) }}>Editar</button>
-                  <button className="pequeno perigo" onClick={() => excluir(a.id)}>Excluir</button>
+                  <button className="pequeno perigo" onClick={async () => await excluir(a.id)}>Excluir</button>
                 </>}</td>
               </tr>
             ))}

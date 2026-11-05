@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api, baixar, num } from '../api'
 import Modal from '../components/Modal'
+import { rotuloCodigo } from '../rotulos'
 
 // ---- tipos do catálogo ------------------------------------------------------------
 
@@ -45,7 +46,7 @@ const SITUACAO_CLASSE: Record<string, string> = {
 }
 
 const Situacao = ({ s }: { s: string }) =>
-  <span className={`status ${SITUACAO_CLASSE[s] ?? ''}`}>{SITUACAO_ROTULO[s] ?? s}</span>
+  <span className={`status ${SITUACAO_CLASSE[s] ?? ''}`}>{SITUACAO_ROTULO[s] ?? rotuloCodigo(s)}</span>
 
 /** Marcação de obrigatoriedade do contrato, no padrão de formulário (asterisco = exigido). */
 function marca(obrigatoriedade: string): string {

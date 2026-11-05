@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, brl, dataBR, hoje, num } from '../api'
 import { useAuth } from '../auth'
 import Modal from '../components/Modal'
+import { avisar, confirmar, pedirTexto } from '../components/Dialogo'
+import { rotuloCodigo } from '../rotulos'
 
 // ---- componentes comuns ------------------------------------------------------------------
 
@@ -21,7 +23,7 @@ const VERMELHOS = ['CANCELADA', 'CANCELADO', 'ESTORNADA', 'REJEITADO', 'REJEITAD
   'RECUSADA', 'ESTORNADO', 'VENCIDA', 'LOCAL_DIVERGENTE', 'NAO_LOCALIZADO', 'NAO_CADASTRADO', 'AVARIADO']
 
 export const Situacao = ({ s }: { s?: string | null }) => s
-  ? <span className={`status ${VERDES.includes(s) ? 'FATURADO' : VERMELHOS.includes(s) ? 'CANCELADO' : 'ABERTO'}`}>{s.replace(/_/g, ' ')}</span>
+  ? <span className={`status ${VERDES.includes(s) ? 'FATURADO' : VERMELHOS.includes(s) ? 'CANCELADO' : 'ABERTO'}`}>{rotuloCodigo(s)}</span>
   : null
 
 export const n = (v: any) => (v === '' || v === null || v === undefined ? null : Number(v))
@@ -92,8 +94,8 @@ export function useLista(url: string) {
   return { lista, carregar, erro, setErro }
 }
 
-export function pedirMotivo(texto: string): string | null {
-  const m = prompt(texto)
+export async function pedirMotivo(texto: string): Promise<string | null> {
+  const m = await pedirTexto(texto)
   return m && m.trim().length >= 3 ? m.trim() : null
 }
 
@@ -185,7 +187,6 @@ export function Enderecos() {
   const { lista, carregar, erro, setErro } = useLista(`/estoque/enderecos?${new URLSearchParams(Object.entries(filtro).filter(([, v]) => v))}`)
   const [sel, setSel] = useState<any>(null)
   const [form, setForm] = useState<any>(null)
-  const [aba, setAba] = useState('id')
   const [mover, setMover] = useState<any>(null)
   const abrir = (id: number) => api(`/estoque/enderecos/${id}`).then(setSel).catch(e => setErro(e.message))
   const salvar = () => {
@@ -194,7 +195,7 @@ export function Enderecos() {
   }
   return (
     <>
-      <div className="topo"><h1>Endereçamento</h1>{pode('EST_ENDERECOS', 'incluir') && <button className="primario" onClick={() => { setAba('id'); setForm({ local_id: cad.locais[0]?.id ?? '', zona: '', rua: '', modulo: '', nivel: '', posicao: '', tipo: 'PULMAO', capacidade_peso: 0, capacidade_volume: 0, estrategia_putaway: 'LIVRE', produto_fixo_id: '', ativo: true }) }}>Novo endereço</button>}</div>
+      <div className="topo"><h1>Endereçamento</h1>{pode('EST_ENDERECOS', 'incluir') && <button className="primario" onClick={() => { setForm({ local_id: cad.locais[0]?.id ?? '', zona: '', rua: '', modulo: '', nivel: '', posicao: '', tipo: 'PULMAO', capacidade_peso: 0, capacidade_volume: 0, estrategia_putaway: 'LIVRE', produto_fixo_id: '', ativo: true }) }}>Novo endereço</button>}</div>
       <div className="filtros">
         <label>Local<Sel itens={cad.locais} value={filtro.local_id} vazio="Todos" rotulo={cad.rotLocal} onChange={v => setFiltro({ ...filtro, local_id: v })} /></label>
         <label>Tipo<select value={filtro.tipo} onChange={e => setFiltro({ ...filtro, tipo: e.target.value })}><option value="">Todos</option>{TIPOS_END.map(t => <option key={t}>{t}</option>)}</select></label>
@@ -208,9 +209,9 @@ export function Enderecos() {
       {sel && <>
         <h2>{sel.codigo} · {sel.local}{sel.bloqueado && ` · bloqueado: ${sel.motivo_bloqueio}`}</h2>
         <div className="botoes">
-          {pode('EST_ENDERECOS', 'alterar') && <button onClick={() => { setAba('id'); setForm({ ...sel, produto_fixo_id: sel.produto_fixo_id ?? '' }) }}>Alterar</button>}
-          {pode('EST_ENDERECOS', 'bloquear') && <button className={sel.bloqueado ? '' : 'perigo'} onClick={() => { const m = sel.bloqueado ? '' : pedirMotivo('Motivo do bloqueio:'); if (sel.bloqueado || m) tentar(() => api(`/estoque/enderecos/${sel.id}/bloqueio`, { body: { bloquear: !sel.bloqueado, motivo: m } }), setErro, r => { setSel(r); carregar() }) }}>{sel.bloqueado ? 'Desbloquear' : 'Bloquear'}</button>}
-          {pode('EST_ENDERECOS', 'excluir') && <button className="perigo" onClick={() => confirm('Excluir o endereço?') && tentar(() => api(`/estoque/enderecos/${sel.id}`, { method: 'DELETE' }), setErro, () => { setSel(null); carregar() })}>Excluir</button>}
+          {pode('EST_ENDERECOS', 'alterar') && <button onClick={() => { setForm({ ...sel, produto_fixo_id: sel.produto_fixo_id ?? '' }) }}>Alterar</button>}
+          {pode('EST_ENDERECOS', 'bloquear') && <button className={sel.bloqueado ? '' : 'perigo'} onClick={async () => { const m = sel.bloqueado ? '' : await pedirMotivo('Motivo do bloqueio:'); if (sel.bloqueado || m) tentar(() => api(`/estoque/enderecos/${sel.id}/bloqueio`, { body: { bloquear: !sel.bloqueado, motivo: m } }), setErro, r => { setSel(r); carregar() }) }}>{sel.bloqueado ? 'Desbloquear' : 'Bloquear'}</button>}
+          {pode('EST_ENDERECOS', 'excluir') && <button className="perigo" onClick={async () => (await confirmar('Excluir o endereço?')) && tentar(() => api(`/estoque/enderecos/${sel.id}`, { method: 'DELETE' }), setErro, () => { setSel(null); carregar() })}>Excluir</button>}
         </div>
         <h2>Ocupação</h2>
         <div className="tabela"><table><thead><tr><th>SKU</th><th>Lote</th><th>Validade</th><th className="num">Quantidade</th><th className="num">Volume (m³)</th><th className="num">Peso (kg)</th><th /></tr></thead>
@@ -227,8 +228,7 @@ export function Enderecos() {
       </Modal>}
       {form && <Modal titulo={form.id ? `Endereço ${form.codigo}` : 'Novo endereço'} onFechar={() => setForm(null)}>
         {erro && <div className="erro">{erro}</div>}
-        <Abas abas={[['id', 'Identificação e operação'], ['ocup', 'Ocupação']]} ativa={aba} onTrocar={setAba} />
-        {aba === 'id' ? <div className="form">
+        <h3 className="secao-form">Identificação e operação</h3>{<div className="form">
           <label className="span2">Depósito (local)<Sel itens={cad.locais} value={form.local_id} rotulo={cad.rotLocal} onChange={v => setForm({ ...form, local_id: v })} /></label>
           <label className="span2">Zona<input value={form.zona} onChange={e => setForm({ ...form, zona: e.target.value })} /></label>
           {[['rua', 'Rua'], ['modulo', 'Módulo'], ['nivel', 'Nível'], ['posicao', 'Posição']].map(([c, r]) => <label key={c}>{r}<input maxLength={5} value={form[c]} onChange={e => setForm({ ...form, [c]: e.target.value })} /></label>)}
@@ -238,7 +238,7 @@ export function Enderecos() {
           <label className="span2">Capacidade peso (kg, 0 = livre)<input type="number" step="any" value={form.capacidade_peso} onChange={e => setForm({ ...form, capacidade_peso: e.target.value })} /></label>
           <label className="span2">Capacidade volume (m³, 0 = livre)<input type="number" step="any" value={form.capacidade_volume} onChange={e => setForm({ ...form, capacidade_volume: e.target.value })} /></label>
           <label className="check span4"><input type="checkbox" checked={form.ativo} onChange={e => setForm({ ...form, ativo: e.target.checked })} /> Ativo</label>
-        </div> : <p className="muted">A ocupação (SKU, lote, quantidade e volume) é calculada pelas posições armazenadas; veja o detalhe do endereço.</p>}
+        </div>}<h3 className="secao-form">Ocupação</h3>{<p className="muted">A ocupação (SKU, lote, quantidade e volume) é calculada pelas posições armazenadas; veja o detalhe do endereço.</p>}
         <div className="botoes"><button onClick={() => setForm(null)}>Cancelar</button><button className="primario" onClick={salvar}>Salvar</button></div>
       </Modal>}
     </>
@@ -254,7 +254,6 @@ export function Reservas() {
   const { lista, carregar, erro, setErro } = useLista(`/estoque/reservas${status ? `?status=${status}` : ''}`)
   const [sel, setSel] = useState<any>(null)
   const [form, setForm] = useState<any>(null)
-  const [aba, setAba] = useState('id')
   const abrir = (id: number) => api(`/estoque/reservas/${id}`).then(setSel)
   const salvar = () => {
     const corpo = { ...form, local_id: n(form.local_id), movimento_id: n(form.movimento_id), parceiro_id: n(form.parceiro_id), prioridade: Number(form.prioridade), data_expiracao: form.data_expiracao || null,
@@ -264,8 +263,8 @@ export function Reservas() {
   return (
     <>
       <div className="topo"><h1>Reservas de estoque</h1>
-        {pode('EST_RESERVAS', 'incluir') && <button className="primario" onClick={() => { setAba('id'); setForm({ origem_tipo: 'MANUAL', local_id: cad.locais[0]?.id ?? '', movimento_id: '', documento_ref: '', parceiro_id: '', prioridade: 3, data_expiracao: '', liberacao_automatica: true, parcial: false, itens: [{ produto_id: '', quantidade: '' }] }) }}>Nova reserva</button>}
-        {pode('EST_RESERVAS', 'liberar') && <button onClick={() => tentar(() => api('/estoque/reservas/expirar', { body: {} }), setErro, r => { alert(`${r.itens_expirados} item(ns) expirado(s)`); carregar() })}>Expirar vencidas</button>}</div>
+        {pode('EST_RESERVAS', 'incluir') && <button className="primario" onClick={() => { setForm({ origem_tipo: 'MANUAL', local_id: cad.locais[0]?.id ?? '', movimento_id: '', documento_ref: '', parceiro_id: '', prioridade: 3, data_expiracao: '', liberacao_automatica: true, parcial: false, itens: [{ produto_id: '', quantidade: '' }] }) }}>Nova reserva</button>}
+        {pode('EST_RESERVAS', 'liberar') && <button onClick={() => tentar(() => api('/estoque/reservas/expirar', { body: {} }), setErro, async r => { await avisar(`${r.itens_expirados} item(ns) expirado(s)`); carregar() })}>Expirar vencidas</button>}</div>
       <div className="filtros"><label>Situação<select value={status} onChange={e => setStatus(e.target.value)}><option value="">Todas</option>{['ATIVA', 'ATENDIDA', 'LIBERADA', 'EXPIRADA'].map(s => <option key={s}>{s}</option>)}</select></label></div>
       <p className="muted">A reserva tira o saldo do disponível: nenhum outro documento consome o reservado. O faturamento do pedido de origem consome a própria reserva; a vencida com liberação automática deixa de bloquear e é expirada pela rotina.</p>
       {erro && !form && <div className="erro">{erro}</div>}
@@ -275,8 +274,8 @@ export function Reservas() {
       {sel && <>
         <h2>Reserva {sel.numero}{sel.motivo && ` · ${sel.motivo}`}</h2>
         {sel.status === 'ATIVA' && <div className="botoes">
-          {pode('EST_RESERVAS', 'alterar') && <button onClick={() => { setAba('id'); setForm({ ...sel, movimento_id: sel.movimento_id ?? '', parceiro_id: sel.parceiro_id ?? '', itens: sel.itens.map((i: any) => ({ produto_id: i.produto_id, quantidade: i.quantidade_solicitada || i.quantidade, lote_id: i.lote_id ?? '', data_expiracao: i.data_expiracao ?? '' })) }) }}>Alterar</button>}
-          {pode('EST_RESERVAS', 'liberar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo da liberação do saldo:'); if (m) tentar(() => api(`/estoque/reservas/${sel.id}/liberar`, { body: { motivo: m } }), setErro, r => { setSel(r); carregar() }) }}>Liberar</button>}
+          {pode('EST_RESERVAS', 'alterar') && <button onClick={() => { setForm({ ...sel, movimento_id: sel.movimento_id ?? '', parceiro_id: sel.parceiro_id ?? '', itens: sel.itens.map((i: any) => ({ produto_id: i.produto_id, quantidade: i.quantidade_solicitada || i.quantidade, lote_id: i.lote_id ?? '', data_expiracao: i.data_expiracao ?? '' })) }) }}>Alterar</button>}
+          {pode('EST_RESERVAS', 'liberar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo da liberação do saldo:'); if (m) tentar(() => api(`/estoque/reservas/${sel.id}/liberar`, { body: { motivo: m } }), setErro, r => { setSel(r); carregar() }) }}>Liberar</button>}
         </div>}
         <div className="tabela"><table><thead><tr><th>SKU</th><th>Lote</th><th className="num">Solicitada</th><th className="num">Reservada</th><th className="num">Consumida</th><th>Expiração</th><th>Situação</th></tr></thead>
           <tbody>{sel.itens.map((i: any) => <tr key={i.id}><td>{i.produto}</td><td>{i.lote}</td><td className="num">{num(i.quantidade_solicitada, 2)}</td><td className="num">{num(i.quantidade, 2)}</td><td className="num">{num(i.quantidade_consumida, 2)}</td><td>{dataBR(i.data_expiracao)}</td><td><Situacao s={i.status} /></td></tr>)}</tbody></table></div>
@@ -284,8 +283,7 @@ export function Reservas() {
       </>}
       {form && <Modal largo titulo={form.id ? `Reserva ${form.numero}` : 'Nova reserva'} onFechar={() => setForm(null)}>
         {erro && <div className="erro">{erro}</div>}
-        <Abas abas={[['id', 'Identificação e operação'], ['itens', 'Itens reserva']]} ativa={aba} onTrocar={setAba} />
-        {aba === 'id' ? <div className="form">
+        <h3 className="secao-form">Identificação e operação</h3>{<div className="form">
           <label>Origem<select value={form.origem_tipo} onChange={e => setForm({ ...form, origem_tipo: e.target.value })}>{['MANUAL', 'PEDIDO_VENDA', 'FORMALIZACAO'].map(t => <option key={t}>{t}</option>)}</select></label>
           <label>Pedido de origem (id)<input type="number" value={form.movimento_id} onChange={e => setForm({ ...form, movimento_id: e.target.value })} /></label>
           <label className="span2">Documento<input value={form.documento_ref ?? ''} onChange={e => setForm({ ...form, documento_ref: e.target.value })} /></label>
@@ -295,7 +293,7 @@ export function Reservas() {
           <label>Data de expiração<input type="date" value={form.data_expiracao ?? ''} onChange={e => setForm({ ...form, data_expiracao: e.target.value })} /></label>
           <label className="check"><input type="checkbox" checked={form.liberacao_automatica} onChange={e => setForm({ ...form, liberacao_automatica: e.target.checked })} /> Liberação automática</label>
           <label className="check"><input type="checkbox" checked={form.parcial} onChange={e => setForm({ ...form, parcial: e.target.checked })} /> Aceita reserva parcial</label>
-        </div> : <Grade cad={cad} linhas={form.itens} setLinhas={l => setForm({ ...form, itens: l })} nova={{ produto_id: '', quantidade: '' }}
+        </div>}<h3 className="secao-form">Itens reserva</h3>{<Grade cad={cad} linhas={form.itens} setLinhas={l => setForm({ ...form, itens: l })} nova={{ produto_id: '', quantidade: '' }}
           colunas={[{ campo: 'produto_id', rotulo: 'SKU', tipo: 'produto' }, { campo: 'quantidade', rotulo: 'Qtd reservada', tipo: 'numero' }, { campo: 'data_expiracao', rotulo: 'Data expiração', tipo: 'data' }]} />}
         <div className="botoes"><button onClick={() => setForm(null)}>Cancelar</button><button className="primario" onClick={salvar}>Reservar</button></div>
       </Modal>}
@@ -314,7 +312,6 @@ export function EntradasMateriais() {
   const [enderecos, setEnderecos] = useState<any[]>([])
   const [sel, setSel] = useState<any>(null)
   const [form, setForm] = useState<any>(null)
-  const [aba, setAba] = useState('id')
   useEffect(() => { api('/estoque/entradas/pendentes').then(setPendentes).catch(() => undefined); api('/estoque/enderecos').then(setEnderecos).catch(() => undefined) }, [lista])
   const abrir = (id: number) => api(`/estoque/entradas/${id}`).then(setSel)
   const acao = (caminho: string, body?: any) => tentar(() => api(`/estoque/entradas/${sel.id}/${caminho}`, { body: body ?? {} }), setErro, r => { setSel(r); carregar() })
@@ -325,7 +322,7 @@ export function EntradasMateriais() {
         data_fabricacao: l.data_fabricacao || null, series: l.series ? String(l.series).split(/\n|,/).filter(Boolean) : null, endereco_id: n(l.endereco_id), recebimento_item_id: n(l.recebimento_item_id) })) }
     tentar(() => api(form.id ? `/estoque/entradas/${form.id}` : '/estoque/entradas', { method: form.id ? 'PUT' : 'POST', body: corpo }), setErro, r => { setForm(null); setSel(r); carregar() })
   }
-  const novo = (rec?: any) => { setAba('id'); setForm({ tipo_entrada: rec ? 'RECEBIMENTO_COMPRA' : 'AVULSA', recebimento_id: rec?.id ?? '', fornecedor_id: '', documento_origem: '', data: hoje(), local_id: rec?.local_id ?? cad.locais[0]?.id ?? '', anexos: '', observacao: '', linhas: rec ? [] : [{ produto_id: '', quantidade: '', custo_unitario: '' }] }) }
+  const novo = (rec?: any) => { setForm({ tipo_entrada: rec ? 'RECEBIMENTO_COMPRA' : 'AVULSA', recebimento_id: rec?.id ?? '', fornecedor_id: '', documento_origem: '', data: hoje(), local_id: rec?.local_id ?? cad.locais[0]?.id ?? '', anexos: '', observacao: '', linhas: rec ? [] : [{ produto_id: '', quantidade: '', custo_unitario: '' }] }) }
   return (
     <>
       <div className="topo"><h1>Entrada de materiais</h1>{pode('EST_ENTRADAS', 'incluir') && <button className="primario" onClick={() => novo()}>Nova entrada avulsa</button>}</div>
@@ -341,11 +338,11 @@ export function EntradasMateriais() {
       {sel && <>
         <h2>Entrada {sel.numero} · {sel.documento_origem}</h2>
         <div className="botoes">
-          {sel.status === 'RASCUNHO' && pode('EST_ENTRADAS', 'alterar') && <button onClick={() => { setAba('id'); setForm({ ...sel, recebimento_id: sel.recebimento_id ?? '', fornecedor_id: sel.fornecedor_id ?? '', linhas: sel.linhas.map((l: any) => ({ ...l, series: l.series ?? '', endereco_id: l.endereco_id ?? '' })) }) }}>Alterar</button>}
+          {sel.status === 'RASCUNHO' && pode('EST_ENTRADAS', 'alterar') && <button onClick={() => { setForm({ ...sel, recebimento_id: sel.recebimento_id ?? '', fornecedor_id: sel.fornecedor_id ?? '', linhas: sel.linhas.map((l: any) => ({ ...l, series: l.series ?? '', endereco_id: l.endereco_id ?? '' })) }) }}>Alterar</button>}
           {sel.status === 'RASCUNHO' && pode('EST_ENTRADAS', 'conferir') && <button className="primario" onClick={() => acao('conferir')}>Pré-recebimento (conferência)</button>}
-          {sel.status === 'CONFERIDA' && pode('EST_ENTRADAS', 'armazenar') && <button className="primario" onClick={() => confirm('Armazenar (lote, série, quarentena e endereço)?') && acao('armazenar')}>Armazenar</button>}
-          {['RASCUNHO', 'EM_CONFERENCIA', 'CONFERIDA'].includes(sel.status) && pode('EST_ENTRADAS', 'cancelar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
-          {sel.status === 'ARMAZENADA' && sel.tipo_entrada !== 'RECEBIMENTO_COMPRA' && pode('EST_ENTRADAS', 'estornar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do estorno:'); if (m) acao('estornar', { motivo: m }) }}>Estornar</button>}
+          {sel.status === 'CONFERIDA' && pode('EST_ENTRADAS', 'armazenar') && <button className="primario" onClick={async () => (await confirmar('Armazenar (lote, série, quarentena e endereço)?')) && acao('armazenar')}>Armazenar</button>}
+          {['RASCUNHO', 'EM_CONFERENCIA', 'CONFERIDA'].includes(sel.status) && pode('EST_ENTRADAS', 'cancelar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
+          {sel.status === 'ARMAZENADA' && sel.tipo_entrada !== 'RECEBIMENTO_COMPRA' && pode('EST_ENTRADAS', 'estornar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do estorno:'); if (m) acao('estornar', { motivo: m }) }}>Estornar</button>}
         </div>
         {sel.status === 'EM_CONFERENCIA' && <p className="aviso">Aguardando a conferência física cega {sel.conferencia_id ? `(nº interno ${sel.conferencia_id})` : ''} em Estoque → Conferência física.</p>}
         <div className="tabela"><table><thead><tr><th>SKU</th><th className="num">Qtd</th><th>Lote</th><th>Validade</th><th>Séries</th><th>Endereço</th><th className="num">Custo</th><th className="num">Valor</th></tr></thead>
@@ -355,8 +352,8 @@ export function EntradasMateriais() {
       </>}
       {form && <Modal largo titulo={form.id ? `Entrada ${form.numero}` : 'Nova entrada'} onFechar={() => setForm(null)}>
         {erro && <div className="erro">{erro}</div>}
-        <Abas abas={[['id', 'Identificação e operação'], ['val', 'Valores e cálculos'], ['arq', 'Arquivos e evidências'], ['linhas', 'Linhas de entrada']]} ativa={aba} onTrocar={setAba} />
-        {aba === 'id' && <div className="form">
+        
+        <h3 className="secao-form">Identificação e operação</h3>{<div className="form">
           <label className="span2">Tipo de entrada<select value={form.tipo_entrada} onChange={e => setForm({ ...form, tipo_entrada: e.target.value })}>{['AVULSA', 'BONIFICACAO', 'DEVOLUCAO_INTERNA', 'RECEBIMENTO_COMPRA'].map(t => <option key={t}>{t}</option>)}</select></label>
           {form.tipo_entrada === 'RECEBIMENTO_COMPRA' ? <label className="span2">Recebimento<Sel itens={pendentes} value={form.recebimento_id} rotulo={p => `${p.numero} · OC ${p.ordem} · ${p.fornecedor}`} onChange={v => setForm({ ...form, recebimento_id: v })} /></label>
             : <><label className="span2">Fornecedor<Sel itens={cad.parceiros} value={form.fornecedor_id} rotulo={p => p.nome} onChange={v => setForm({ ...form, fornecedor_id: v })} /></label>
@@ -364,10 +361,10 @@ export function EntradasMateriais() {
               <label>Data<input type="date" value={form.data ?? ''} onChange={e => setForm({ ...form, data: e.target.value })} /></label></>}
           <label className="span4">Observação<input value={form.observacao ?? ''} onChange={e => setForm({ ...form, observacao: e.target.value })} /></label>
         </div>}
-        {aba === 'val' && <p className="muted">O custo de aquisição é informado por linha; na entrada de compras vem do aceite do recebimento (com frete e custos rateados). Total atual: {brl(form.linhas.reduce((s: number, l: any) => s + Number(l.quantidade || 0) * Number(l.custo_unitario || 0), 0))}.</p>}
-        {aba === 'arq' && <div className="form"><label className="span4">Documento de origem *<input value={form.documento_origem ?? ''} onChange={e => setForm({ ...form, documento_origem: e.target.value })} /></label>
+        <h3 className="secao-form">Valores e cálculos</h3>{<p className="muted">O custo de aquisição é informado por linha; na entrada de compras vem do aceite do recebimento (com frete e custos rateados). Total atual: {brl(form.linhas.reduce((s: number, l: any) => s + Number(l.quantidade || 0) * Number(l.custo_unitario || 0), 0))}.</p>}
+        <h3 className="secao-form">Arquivos e evidências</h3>{<div className="form"><label className="span4">Documento de origem *<input value={form.documento_origem ?? ''} onChange={e => setForm({ ...form, documento_origem: e.target.value })} /></label>
           <label className="span4">Anexos (referências)<input value={form.anexos ?? ''} onChange={e => setForm({ ...form, anexos: e.target.value })} /></label></div>}
-        {aba === 'linhas' && (form.tipo_entrada === 'RECEBIMENTO_COMPRA' && form.linhas.length === 0
+        <h3 className="secao-form">Linhas de entrada</h3>{(form.tipo_entrada === 'RECEBIMENTO_COMPRA' && form.linhas.length === 0
           ? <p className="muted">As linhas vêm do recebimento aceito (produto, quantidade aceita, custo e lote).</p>
           : <Grade cad={cad} linhas={form.linhas} setLinhas={l => setForm({ ...form, linhas: l })} enderecos={enderecos.filter(e => !form.local_id || e.local_id === Number(form.local_id))} nova={{ produto_id: '', quantidade: '', custo_unitario: '' }}
             colunas={[{ campo: 'produto_id', rotulo: 'SKU', tipo: 'produto' }, { campo: 'quantidade', rotulo: 'Qtd', tipo: 'numero' }, { campo: 'custo_unitario', rotulo: 'Custo', tipo: 'numero' },
@@ -389,7 +386,6 @@ export function RequisicoesConsumo() {
   const [lotes, setLotes] = useState<any[]>([])
   const [sel, setSel] = useState<any>(null)
   const [form, setForm] = useState<any>(null)
-  const [aba, setAba] = useState('id')
   useEffect(() => { api('/contabil/centros-custo').then(setCentros).catch(() => undefined); api('/estoque/lotes?status=LIBERADO').then(setLotes).catch(() => undefined) }, [])
   const abrir = (id: number) => api(`/estoque/requisicoes/${id}`).then(setSel)
   const acao = (caminho: string, body?: any) => tentar(() => api(`/estoque/requisicoes/${sel.id}/${caminho}`, { body: body ?? {} }), setErro, r => { setSel(r); carregar() })
@@ -400,7 +396,7 @@ export function RequisicoesConsumo() {
   }
   return (
     <>
-      <div className="topo"><h1>Saída e consumo interno</h1>{pode('EST_REQUISICOES', 'incluir') && <button className="primario" onClick={() => { setAba('id'); setForm({ destino: '', local_id: cad.locais[0]?.id ?? '', data: hoje(), centro_custo_id: '', conta_despesa_id: '', responsavel_retirada: '', ordem_producao: '', linhas: [{ produto_id: '', quantidade: '' }] }) }}>Nova requisição</button>}</div>
+      <div className="topo"><h1>Saída e consumo interno</h1>{pode('EST_REQUISICOES', 'incluir') && <button className="primario" onClick={() => { setForm({ destino: '', local_id: cad.locais[0]?.id ?? '', data: hoje(), centro_custo_id: '', conta_despesa_id: '', responsavel_retirada: '', ordem_producao: '', linhas: [{ produto_id: '', quantidade: '' }] }) }}>Nova requisição</button>}</div>
       <div className="filtros"><label>Situação<select value={status} onChange={e => setStatus(e.target.value)}><option value="">Todas</option>{['RASCUNHO', 'APROVADA', 'ATENDIDA', 'CANCELADA', 'ESTORNADA'].map(s => <option key={s}>{s}</option>)}</select></label></div>
       <p className="muted">Aprovação por outro usuário reserva o saldo; o atendimento baixa pelo custo médio e lança o consumo (débito na natureza da saída, crédito no estoque).</p>
       {erro && !form && <div className="erro">{erro}</div>}
@@ -410,11 +406,11 @@ export function RequisicoesConsumo() {
       {sel && <>
         <h2>Requisição {sel.numero} · {sel.destino}{sel.reserva && ` · reserva ${sel.reserva.numero} (${sel.reserva.status})`}</h2>
         <div className="botoes">
-          {sel.status === 'RASCUNHO' && pode('EST_REQUISICOES', 'alterar') && <button onClick={() => { setAba('id'); setForm({ ...sel, centro_custo_id: sel.centro_custo_id ?? '', conta_despesa_id: sel.conta_despesa_id ?? '', linhas: sel.linhas.map((l: any) => ({ produto_id: l.produto_id, quantidade: l.quantidade, lote_id: l.lote_id ?? '' })) }) }}>Alterar</button>}
-          {sel.status === 'RASCUNHO' && pode('EST_REQUISICOES', 'aprovar') && <button className="primario" onClick={() => confirm('Aprovar e reservar o saldo?') && acao('aprovar')}>Aprovar</button>}
-          {sel.status === 'APROVADA' && pode('EST_REQUISICOES', 'atender') && <button className="primario" onClick={() => { const r = prompt('Responsável pela retirada:', sel.responsavel_retirada ?? ''); if (r) acao('atender', { responsavel_retirada: r }) }}>Atender (baixar)</button>}
-          {['RASCUNHO', 'APROVADA'].includes(sel.status) && pode('EST_REQUISICOES', 'cancelar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
-          {sel.status === 'ATENDIDA' && pode('EST_REQUISICOES', 'estornar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do estorno:'); if (m) acao('estornar', { motivo: m }) }}>Estornar</button>}
+          {sel.status === 'RASCUNHO' && pode('EST_REQUISICOES', 'alterar') && <button onClick={() => { setForm({ ...sel, centro_custo_id: sel.centro_custo_id ?? '', conta_despesa_id: sel.conta_despesa_id ?? '', linhas: sel.linhas.map((l: any) => ({ produto_id: l.produto_id, quantidade: l.quantidade, lote_id: l.lote_id ?? '' })) }) }}>Alterar</button>}
+          {sel.status === 'RASCUNHO' && pode('EST_REQUISICOES', 'aprovar') && <button className="primario" onClick={async () => (await confirmar('Aprovar e reservar o saldo?')) && acao('aprovar')}>Aprovar</button>}
+          {sel.status === 'APROVADA' && pode('EST_REQUISICOES', 'atender') && <button className="primario" onClick={async () => { const r = await pedirTexto('Responsável pela retirada:', sel.responsavel_retirada ?? ''); if (r) acao('atender', { responsavel_retirada: r }) }}>Atender (baixar)</button>}
+          {['RASCUNHO', 'APROVADA'].includes(sel.status) && pode('EST_REQUISICOES', 'cancelar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
+          {sel.status === 'ATENDIDA' && pode('EST_REQUISICOES', 'estornar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do estorno:'); if (m) acao('estornar', { motivo: m }) }}>Estornar</button>}
         </div>
         <div className="tabela"><table><thead><tr><th>SKU</th><th>Lote</th><th className="num">Qtd</th><th className="num">Custo</th><th className="num">Valor</th></tr></thead>
           <tbody>{sel.linhas.map((l: any) => <tr key={l.id}><td>{l.produto}</td><td>{l.lote}</td><td className="num">{num(l.quantidade, 2)}</td><td className="num">{num(l.custo_unitario, 4)}</td><td className="num">{brl(l.valor)}</td></tr>)}</tbody></table></div>
@@ -422,17 +418,17 @@ export function RequisicoesConsumo() {
       </>}
       {form && <Modal largo titulo={form.id ? `Requisição ${form.numero}` : 'Nova requisição de consumo'} onFechar={() => setForm(null)}>
         {erro && <div className="erro">{erro}</div>}
-        <Abas abas={[['id', 'Identificação e operação'], ['val', 'Valores e cálculos'], ['cont', 'Contábil e rateios'], ['linhas', 'Linhas saída']]} ativa={aba} onTrocar={setAba} />
-        {aba === 'id' && <div className="form">
+        
+        <h3 className="secao-form">Identificação e operação</h3>{<div className="form">
           <label className="span2">Destino *<input value={form.destino} onChange={e => setForm({ ...form, destino: e.target.value })} /></label>
           <label className="span2">Local de origem<Sel itens={cad.locais} value={form.local_id} rotulo={cad.rotLocal} onChange={v => setForm({ ...form, local_id: v })} /></label>
           <label>Data<input type="date" value={form.data ?? ''} onChange={e => setForm({ ...form, data: e.target.value })} /></label>
           <label>Ordem de produção<input value={form.ordem_producao ?? ''} onChange={e => setForm({ ...form, ordem_producao: e.target.value })} /></label>
           <label className="span2">Responsável pela retirada<input value={form.responsavel_retirada ?? ''} onChange={e => setForm({ ...form, responsavel_retirada: e.target.value })} /></label>
         </div>}
-        {aba === 'val' && <div className="form"><label className="span4">Centro de custo<Sel itens={centros} value={form.centro_custo_id} rotulo={c => `${c.codigo} - ${c.descricao}`} onChange={v => setForm({ ...form, centro_custo_id: v })} /></label></div>}
-        {aba === 'cont' && <div className="form"><label className="span4">Natureza da saída (conta de despesa)<Sel itens={cad.contas} value={form.conta_despesa_id} vazio="(padrão dos parâmetros)" rotulo={cad.rotConta} onChange={v => setForm({ ...form, conta_despesa_id: v })} /></label></div>}
-        {aba === 'linhas' && <Grade cad={cad} lotes={lotes} linhas={form.linhas} setLinhas={l => setForm({ ...form, linhas: l })} nova={{ produto_id: '', quantidade: '' }}
+        <h3 className="secao-form">Valores e cálculos</h3>{<div className="form"><label className="span4">Centro de custo<Sel itens={centros} value={form.centro_custo_id} rotulo={c => `${c.codigo} - ${c.descricao}`} onChange={v => setForm({ ...form, centro_custo_id: v })} /></label></div>}
+        <h3 className="secao-form">Contábil e rateios</h3>{<div className="form"><label className="span4">Natureza da saída (conta de despesa)<Sel itens={cad.contas} value={form.conta_despesa_id} vazio="(padrão dos parâmetros)" rotulo={cad.rotConta} onChange={v => setForm({ ...form, conta_despesa_id: v })} /></label></div>}
+        <h3 className="secao-form">Linhas saída</h3>{<Grade cad={cad} lotes={lotes} linhas={form.linhas} setLinhas={l => setForm({ ...form, linhas: l })} nova={{ produto_id: '', quantidade: '' }}
           colunas={[{ campo: 'produto_id', rotulo: 'SKU', tipo: 'produto' }, { campo: 'quantidade', rotulo: 'Qtd', tipo: 'numero' }, { campo: 'lote_id', rotulo: 'Lote', tipo: 'lote' }]} />}
         <div className="botoes"><button onClick={() => setForm(null)}>Cancelar</button><button className="primario" onClick={salvar}>Salvar</button></div>
       </Modal>}
@@ -485,8 +481,8 @@ export function ConferenciasFisicas() {
           {sel.justificativa && <p className="span4">Justificativa: {sel.justificativa}</p>}</div>}
         <div className="botoes">
           {sel.status === 'EM_CONFERENCIA' && pode('EST_CONFERENCIAS', 'contar') && <button onClick={enviar}>Registrar contagens</button>}
-          {sel.status === 'EM_CONFERENCIA' && pode('EST_CONFERENCIAS', 'finalizar') && <button className="primario" onClick={() => confirm('Finalizar a conferência?') && acao('finalizar')}>Finalizar</button>}
-          {sel.status === 'DIVERGENTE' && pode('EST_CONFERENCIAS', 'aceitar') && <button className="perigo" onClick={() => { const j = prompt('Justificativa (mín. 10 caracteres) para aceitar a divergência:'); if (j) acao('aceitar', { justificativa: j }) }}>Aceitar divergência</button>}
+          {sel.status === 'EM_CONFERENCIA' && pode('EST_CONFERENCIAS', 'finalizar') && <button className="primario" onClick={async () => (await confirmar('Finalizar a conferência?')) && acao('finalizar')}>Finalizar</button>}
+          {sel.status === 'DIVERGENTE' && pode('EST_CONFERENCIAS', 'aceitar') && <button className="perigo" onClick={async () => { const j = await pedirTexto('Justificativa (mín. 10 caracteres) para aceitar a divergência:'); if (j) acao('aceitar', { justificativa: j }) }}>Aceitar divergência</button>}
         </div>
         <Eventos eventos={sel.eventos} />
       </>}
@@ -506,7 +502,6 @@ export function Separacoes() {
   const [sel, setSel] = useState<any>(null)
   const [form, setForm] = useState<any>(null)
   const [coletas, setColetas] = useState<Record<number, any>>({})
-  const [aba, setAba] = useState('id')
   useEffect(() => { api('/estoque/reservas?status=ATIVA').then(setReservas).catch(() => undefined); api('/estoque/lotes?status=LIBERADO').then(setLotes).catch(() => undefined) }, [lista])
   const abrir = (id: number) => api(`/estoque/separacoes/${id}`).then(s => { setSel(s); setColetas({}) })
   const acao = (caminho: string, body?: any) => tentar(() => api(`/estoque/separacoes/${sel.id}/${caminho}`, { body: body ?? {} }), setErro, r => { setSel(r); setColetas({}); carregar() })
@@ -515,7 +510,7 @@ export function Separacoes() {
   const registrar = () => acao('coletas', { coletas: Object.entries(coletas).map(([id, c]) => ({ linha_id: Number(id), quantidade_separada: Number(c.quantidade_separada ?? 0), lote_coletado_id: n(c.lote_coletado_id), motivo_falta: c.motivo_falta || null })) })
   return (
     <>
-      <div className="topo"><h1>Picking (separação)</h1>{pode('EST_SEPARACAO', 'incluir') && <button className="primario" onClick={() => { setAba('id'); setForm({ origem_tipo: 'PEDIDO_VENDA', movimento_id: '', reserva_id: '', documento_ref: '', local_id: cad.locais[0]?.id ?? '', prioridade: 3, operador_id: '', linhas: [{ produto_id: '', quantidade: '' }] }) }}>Nova ordem de separação</button>}</div>
+      <div className="topo"><h1>Picking (separação)</h1>{pode('EST_SEPARACAO', 'incluir') && <button className="primario" onClick={() => { setForm({ origem_tipo: 'PEDIDO_VENDA', movimento_id: '', reserva_id: '', documento_ref: '', local_id: cad.locais[0]?.id ?? '', prioridade: 3, operador_id: '', linhas: [{ produto_id: '', quantidade: '' }] }) }}>Nova ordem de separação</button>}</div>
       <div className="filtros"><label>Situação<select value={status} onChange={e => setStatus(e.target.value)}><option value="">Todas</option>{['ABERTA', 'EM_SEPARACAO', 'SEPARADA', 'EXPEDIDA', 'CANCELADA'].map(s => <option key={s}>{s}</option>)}</select></label></div>
       <p className="muted">A ordem reserva o saldo e sugere posição e lote por FEFO (vence primeiro, sai primeiro). Coletar lote de validade posterior ao sugerido é recusado; lote bloqueado ou vencido não é separado.</p>
       {erro && !form && <div className="erro">{erro}</div>}
@@ -526,9 +521,9 @@ export function Separacoes() {
         <h2>Separação {sel.numero} · {sel.documento_ref} · {sel.local}</h2>
         <div className="botoes">
           {sel.status === 'ABERTA' && pode('EST_SEPARACAO', 'separar') && <button className="primario" onClick={() => acao('iniciar')}>Iniciar coleta</button>}
-          {sel.status === 'EM_SEPARACAO' && pode('EST_SEPARACAO', 'separar') && <><button onClick={registrar}>Registrar coleta</button><button className="primario" onClick={() => confirm('Concluir a separação (volumes vão para a doca)?') && acao('concluir')}>Concluir</button></>}
-          {['ABERTA', 'EM_SEPARACAO'].includes(sel.status) && pode('EST_SEPARACAO', 'alterar') && <button onClick={() => { const p = prompt('Nova prioridade (1 a 5):', String(sel.prioridade)); if (p) tentar(() => api(`/estoque/separacoes/${sel.id}`, { method: 'PUT', body: { prioridade: Number(p), operador_id: sel.operador_id } }), setErro, r => { setSel(r); carregar() }) }}>Prioridade</button>}
-          {['ABERTA', 'EM_SEPARACAO'].includes(sel.status) && pode('EST_SEPARACAO', 'cancelar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
+          {sel.status === 'EM_SEPARACAO' && pode('EST_SEPARACAO', 'separar') && <><button onClick={registrar}>Registrar coleta</button><button className="primario" onClick={async () => (await confirmar('Concluir a separação (volumes vão para a doca)?')) && acao('concluir')}>Concluir</button></>}
+          {['ABERTA', 'EM_SEPARACAO'].includes(sel.status) && pode('EST_SEPARACAO', 'alterar') && <button onClick={async () => { const p = await pedirTexto('Nova prioridade (1 a 5):', String(sel.prioridade)); if (p) tentar(() => api(`/estoque/separacoes/${sel.id}`, { method: 'PUT', body: { prioridade: Number(p), operador_id: sel.operador_id } }), setErro, r => { setSel(r); carregar() }) }}>Prioridade</button>}
+          {['ABERTA', 'EM_SEPARACAO'].includes(sel.status) && pode('EST_SEPARACAO', 'cancelar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
         </div>
         <div className="tabela"><table><thead><tr><th>Produto</th><th>Posição</th><th>Lote (FEFO)</th><th>Validade</th><th className="num">Qtd solicitada</th><th className="num">Qtd separada</th>{sel.status === 'EM_SEPARACAO' && <><th>Coletar</th><th>Lote coletado</th><th>Motivo da falta</th></>}</tr></thead>
           <tbody>{sel.linhas.map((l: any) => <tr key={l.id}><td>{l.produto}</td><td>{l.posicao_coletada ?? l.posicao}</td><td>{l.lote_coletado ?? l.lote}</td><td>{dataBR(l.validade)}</td><td className="num">{num(l.quantidade_solicitada, 2)}</td><td className="num">{num(l.quantidade_separada, 2)}</td>
@@ -539,8 +534,8 @@ export function Separacoes() {
       </>}
       {form && <Modal largo titulo="Nova ordem de separação" onFechar={() => setForm(null)}>
         {erro && <div className="erro">{erro}</div>}
-        <Abas abas={[['id', 'Identificação e operação'], ['linhas', 'Linhas picking']]} ativa={aba} onTrocar={setAba} />
-        {aba === 'id' ? <div className="form">
+        <h3 className="secao-form">Identificação e operação</h3>
+        <div className="form">
           <label>Origem<select value={form.origem_tipo} onChange={e => setForm({ ...form, origem_tipo: e.target.value })}>{['PEDIDO_VENDA', 'RESERVA', 'MANUAL'].map(t => <option key={t}>{t}</option>)}</select></label>
           {form.origem_tipo === 'PEDIDO_VENDA' && <label>Pedido origem (id)<input type="number" value={form.movimento_id} onChange={e => setForm({ ...form, movimento_id: e.target.value })} /></label>}
           {form.origem_tipo === 'RESERVA' && <label className="span2">Reserva<Sel itens={reservas} value={form.reserva_id} rotulo={r => `${r.numero} · ${r.documento_ref ?? r.origem_tipo}`} onChange={v => setForm({ ...form, reserva_id: v })} /></label>}
@@ -548,7 +543,9 @@ export function Separacoes() {
           <label className="span2">Documento<input value={form.documento_ref} onChange={e => setForm({ ...form, documento_ref: e.target.value })} /></label>
           <label>Prioridade<input type="number" min={1} max={5} value={form.prioridade} onChange={e => setForm({ ...form, prioridade: e.target.value })} /></label>
           <label className="span2">Operador<Sel itens={cad.usuarios} value={form.operador_id} rotulo={u => u.nome} onChange={v => setForm({ ...form, operador_id: v })} /></label>
-        </div> : form.origem_tipo === 'MANUAL' ? <Grade cad={cad} linhas={form.linhas} setLinhas={l => setForm({ ...form, linhas: l })} nova={{ produto_id: '', quantidade: '' }}
+        </div>
+        <h3 className="secao-form">Linhas picking</h3>
+        {form.origem_tipo === 'MANUAL' ? <Grade cad={cad} linhas={form.linhas} setLinhas={l => setForm({ ...form, linhas: l })} nova={{ produto_id: '', quantidade: '' }}
           colunas={[{ campo: 'produto_id', rotulo: 'Produto', tipo: 'produto' }, { campo: 'quantidade', rotulo: 'Qtd solicitada', tipo: 'numero' }]} /> : <p className="muted">As linhas vêm do pedido ou da reserva, com sugestão FEFO de posição e lote.</p>}
         <div className="botoes"><button onClick={() => setForm(null)}>Cancelar</button><button className="primario" onClick={salvar}>Gerar ordem</button></div>
       </Modal>}
@@ -566,7 +563,6 @@ export function Expedicoes() {
   const [separadas, setSeparadas] = useState<any[]>([])
   const [sel, setSel] = useState<any>(null)
   const [form, setForm] = useState<any>(null)
-  const [aba, setAba] = useState('id')
   useEffect(() => { api('/estoque/separacoes?status=SEPARADA').then(setSeparadas).catch(() => undefined) }, [lista])
   const [rotas, setRotas] = useState<any[]>([])  // claude-1 — fechamento: rotas da logística
   useEffect(() => { api<any[]>('/logistica/rotas').then(setRotas).catch(() => undefined) }, [])
@@ -582,7 +578,7 @@ export function Expedicoes() {
   const prodsSep = (sepForm?.linhas ?? []).map((l: any) => ({ id: l.produto_id, codigo: '', descricao: l.produto })).filter((p: any, i: number, a: any[]) => a.findIndex(x => x.id === p.id) === i)
   return (
     <>
-      <div className="topo"><h1>Packing e expedição</h1>{pode('EST_EXPEDICAO', 'incluir') && <button className="primario" onClick={() => { setAba('id'); setForm({ separacao_id: separadas[0]?.id ?? '', embalagem: '', transportadora_id: '', peso_liquido: '', volumes: [] }) }}>Novo packing</button>}</div>
+      <div className="topo"><h1>Packing e expedição</h1>{pode('EST_EXPEDICAO', 'incluir') && <button className="primario" onClick={() => { setForm({ separacao_id: separadas[0]?.id ?? '', embalagem: '', transportadora_id: '', peso_liquido: '', volumes: [] }) }}>Novo packing</button>}</div>
       <div className="filtros"><label>Situação<select value={status} onChange={e => setStatus(e.target.value)}><option value="">Todas</option>{['EM_PACKING', 'FECHADA', 'EXPEDIDA', 'ENTREGUE', 'CANCELADA'].map(s => <option key={s}>{s}</option>)}</select></label></div>
       {erro && !form && <div className="erro">{erro}</div>}
       <div className="tabela"><table><thead><tr><th>Nº</th><th>Pedido origem</th><th>Cliente</th><th>Romaneio</th><th className="num">Volumes</th><th className="num">Peso bruto</th><th className="num">Cubagem (m³)</th><th>Transportadora</th><th>Rastreio</th><th>Situação</th></tr></thead>
@@ -591,12 +587,12 @@ export function Expedicoes() {
       {sel && <>
         <h2>Expedição {sel.numero} · separação {sel.separacao_numero}{sel.etiqueta_transporte && ` · etiqueta ${sel.etiqueta_transporte}`}</h2>
         <div className="botoes">
-          {sel.status === 'EM_PACKING' && pode('EST_EXPEDICAO', 'alterar') && <button onClick={() => { setAba('vol'); setForm({ ...sel, transportadora_id: sel.transportadora_id ?? '', volumes: sel.volumes.map((v: any) => ({ ...v, produto_id: v.itens[0]?.produto_id, quantidade: v.itens[0]?.quantidade, series: v.itens[0]?.series ?? '' })) }) }}>Volumes</button>}
-          {sel.status === 'EM_PACKING' && pode('EST_EXPEDICAO', 'fechar') && <button className="primario" onClick={() => { const c = prompt('Comprovante da conferência do packing:'); if (c) acao('fechar', { comprovante_conferencia: c }) }}>Fechar packing</button>}
+          {sel.status === 'EM_PACKING' && pode('EST_EXPEDICAO', 'alterar') && <button onClick={() => { setForm({ ...sel, transportadora_id: sel.transportadora_id ?? '', volumes: sel.volumes.map((v: any) => ({ ...v, produto_id: v.itens[0]?.produto_id, quantidade: v.itens[0]?.quantidade, series: v.itens[0]?.series ?? '' })) }) }}>Volumes</button>}
+          {sel.status === 'EM_PACKING' && pode('EST_EXPEDICAO', 'fechar') && <button className="primario" onClick={async () => { const c = await pedirTexto('Comprovante da conferência do packing:'); if (c) acao('fechar', { comprovante_conferencia: c }) }}>Fechar packing</button>}
           {sel.status === 'FECHADA' && pode('EST_EXPEDICAO', 'expedir') && <button className="primario" onClick={() => setForm({ despachar: true, transportadora_id: sel.transportadora_id ?? '', codigo_rastreio: '' })}>Despachar</button>}
-          {sel.status === 'EXPEDIDA' && pode('EST_EXPEDICAO', 'expedir') && <><button onClick={() => { const d = prompt('Ocorrência de transporte (descrição):'); if (d) acao('ocorrencias', { tipo: 'EM_TRANSITO', descricao: d }) }}>Ocorrência</button>
-            <button className="primario" onClick={() => { const r = prompt('Recebedor:'); const c = r && prompt('Comprovante de entrega (POD):'); if (r && c) acao('entrega', { recebedor: r, comprovante_entrega: c }) }}>Confirmar entrega</button></>}
-          {['EM_PACKING', 'FECHADA'].includes(sel.status) && pode('EST_EXPEDICAO', 'cancelar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
+          {sel.status === 'EXPEDIDA' && pode('EST_EXPEDICAO', 'expedir') && <><button onClick={async () => { const d = await pedirTexto('Ocorrência de transporte (descrição):'); if (d) acao('ocorrencias', { tipo: 'EM_TRANSITO', descricao: d }) }}>Ocorrência</button>
+            <button className="primario" onClick={async () => { const r = await pedirTexto('Recebedor:'); const c = r && (await pedirTexto('Comprovante de entrega (POD):')); if (r && c) acao('entrega', { recebedor: r, comprovante_entrega: c }) }}>Confirmar entrega</button></>}
+          {['EM_PACKING', 'FECHADA'].includes(sel.status) && pode('EST_EXPEDICAO', 'cancelar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
         </div>
         <div className="tabela"><table><thead><tr><th>ID volume</th><th>Tipo caixa</th><th className="num">Peso</th><th>Dimensões</th><th>Conteúdo</th></tr></thead>
           <tbody>{sel.volumes.map((v: any) => <tr key={v.id}><td>{v.id_volume}</td><td>{v.tipo_caixa}</td><td className="num">{num(v.peso, 2)}</td><td>{v.dimensoes}</td><td>{v.itens.map((i: any) => `${i.produto} × ${num(i.quantidade, 2)}${i.series ? ` [${i.series.split('\n').join(', ')}]` : ''}`).join('; ')}</td></tr>)}</tbody></table>
@@ -613,16 +609,16 @@ export function Expedicoes() {
       </Modal>}
       {form && !form.despachar && <Modal largo titulo={form.id ? `Packing ${form.numero}` : 'Novo packing'} onFechar={() => setForm(null)}>
         {erro && <div className="erro">{erro}</div>}
-        <Abas abas={[['id', 'Identificação e operação'], ['fis', 'Fiscal e tributário'], ['vol', 'Volumes']]} ativa={aba} onTrocar={setAba} />
-        {aba === 'id' && <div className="form">
+        
+        <h3 className="secao-form">Identificação e operação</h3>{<div className="form">
           <label className="span2">Separação (pedido origem)<Sel itens={form.id ? [sel.separacao] : separadas} value={form.separacao_id} rotulo={s => `${s.numero} · ${s.documento_ref ?? ''}`} onChange={v => setForm({ ...form, separacao_id: v })} /></label>
           <label className="span2">Embalagem<input value={form.embalagem ?? ''} onChange={e => setForm({ ...form, embalagem: e.target.value })} /></label>
           <label className="span2">Transportadora<Sel itens={cad.parceiros} value={form.transportadora_id} rotulo={p => p.nome} onChange={v => setForm({ ...form, transportadora_id: v })} /></label>
           <label className="span2">Rota<Sel itens={rotas.filter(r => r.ativa && !r.filial_destino_id)} value={form.rota_id ?? ''} rotulo={r => `${r.codigo} · ${r.uf_destino ?? ''} · ${r.prazo_dias} dia(s) · ${r.transportadora}`} onChange={v => setForm({ ...form, rota_id: v })} /></label>
           <label>Peso líquido (kg)<input type="number" step="any" value={form.peso_liquido} onChange={e => setForm({ ...form, peso_liquido: e.target.value })} /></label>
         </div>}
-        {aba === 'fis' && <p className="muted">O comprovante de conferência é exigido ao fechar o packing; romaneio e etiqueta são gerados no fechamento. A NF-e de saída é emitida pelo faturamento do pedido.</p>}
-        {aba === 'vol' && <Grade cad={{ ...cad, produtos: prodsSep, rotProduto: (p: any) => p.descricao }} linhas={form.volumes} setLinhas={l => setForm({ ...form, volumes: l })} nova={{ tipo_caixa: 'Caixa', peso: '', altura: '', largura: '', comprimento: '', produto_id: '', quantidade: '' }}
+        <h3 className="secao-form">Fiscal e tributário</h3>{<p className="muted">O comprovante de conferência é exigido ao fechar o packing; romaneio e etiqueta são gerados no fechamento. A NF-e de saída é emitida pelo faturamento do pedido.</p>}
+        <h3 className="secao-form">Volumes</h3>{<Grade cad={{ ...cad, produtos: prodsSep, rotProduto: (p: any) => p.descricao }} linhas={form.volumes} setLinhas={l => setForm({ ...form, volumes: l })} nova={{ tipo_caixa: 'Caixa', peso: '', altura: '', largura: '', comprimento: '', produto_id: '', quantidade: '' }}
           colunas={[{ campo: 'id_volume', rotulo: 'ID volume' }, { campo: 'tipo_caixa', rotulo: 'Tipo caixa' }, { campo: 'peso', rotulo: 'Peso', tipo: 'numero' }, { campo: 'altura', rotulo: 'Alt. cm', tipo: 'numero' }, { campo: 'largura', rotulo: 'Larg. cm', tipo: 'numero' },
             { campo: 'comprimento', rotulo: 'Comp. cm', tipo: 'numero' }, { campo: 'produto_id', rotulo: 'Produto', tipo: 'produto' }, { campo: 'quantidade', rotulo: 'Qtd', tipo: 'numero' }, { campo: 'series', rotulo: 'Séries', tipo: 'series' }]} />}
         <div className="botoes"><button onClick={() => setForm(null)}>Cancelar</button><button className="primario" onClick={salvar}>Salvar</button></div>
@@ -641,14 +637,13 @@ export function Inventarios() {
   const [sel, setSel] = useState<any>(null)
   const [form, setForm] = useState<any>(null)
   const [contagens, setContagens] = useState<Record<number, string>>({})
-  const [aba, setAba] = useState('id')
   const abrir = (id: number) => api(`/estoque/inventarios/${id}`).then(i => { setSel(i); setContagens({}) })
   const acao = (caminho: string, body?: any) => tentar(() => api(`/estoque/inventarios/${sel.id}/${caminho}`, { body: body ?? {} }), setErro, r => { setSel(r.inventario ?? r); setContagens({}); carregar() })
   const salvar = () => tentar(() => api(form.id ? `/estoque/inventarios/${form.id}` : '/estoque/inventarios', { method: form.id ? 'PUT' : 'POST', body: { ...form, local_id: n(form.local_id), data: form.data || null,
     tolerancia_percentual: form.tolerancia_percentual === '' ? null : Number(form.tolerancia_percentual), areas_incluidas: form.areas ? form.areas.split(',').map((a: string) => a.trim()).filter(Boolean) : null, produtos: form.produtos.length ? form.produtos.map(Number) : null } }), setErro, r => { setForm(null); setSel(r); carregar() })
   return (
     <>
-      <div className="topo"><h1>Inventário rotativo</h1>{pode('EST_INVENTARIO', 'incluir') && <button className="primario" onClick={() => { setAba('id'); setForm({ tipo: 'ROTATIVO', plano_contagem: '', data: hoje(), local_id: cad.locais[0]?.id ?? '', areas: '', produtos: [], tolerancia_percentual: '' }) }}>Novo inventário</button>}</div>
+      <div className="topo"><h1>Inventário rotativo</h1>{pode('EST_INVENTARIO', 'incluir') && <button className="primario" onClick={() => { setForm({ tipo: 'ROTATIVO', plano_contagem: '', data: hoje(), local_id: cad.locais[0]?.id ?? '', areas: '', produtos: [], tolerancia_percentual: '' }) }}>Novo inventário</button>}</div>
       <div className="filtros"><label>Situação<select value={status} onChange={e => setStatus(e.target.value)}><option value="">Todas</option>{['ABERTO', 'EM_CONTAGEM', 'EM_RECONTAGEM', 'CONTADO', 'AJUSTADO', 'CANCELADO'].map(s => <option key={s}>{s}</option>)}</select></label></div>
       <p className="muted">Contagem cega sobre a quantidade congelada no início. Divergência acima da tolerância vai para recontagem por outro operador (a segunda contagem prevalece); o ajuste é aprovado por outro usuário.</p>
       {erro && !form && <div className="erro">{erro}</div>}
@@ -658,12 +653,12 @@ export function Inventarios() {
       {sel && <>
         <h2>Inventário {sel.numero} · {sel.plano_contagem} · tolerância {num(sel.tolerancia_percentual, 2)}%</h2>
         <div className="botoes">
-          {sel.status === 'ABERTO' && pode('EST_INVENTARIO', 'alterar') && <button onClick={() => { setAba('id'); setForm({ ...sel, areas: sel.areas_incluidas ?? '', produtos: (sel.produtos_incluidos ?? '').split(',').filter(Boolean) }) }}>Alterar</button>}
+          {sel.status === 'ABERTO' && pode('EST_INVENTARIO', 'alterar') && <button onClick={() => { setForm({ ...sel, areas: sel.areas_incluidas ?? '', produtos: (sel.produtos_incluidos ?? '').split(',').filter(Boolean) }) }}>Alterar</button>}
           {sel.status === 'ABERTO' && pode('EST_INVENTARIO', 'contar') && <button className="primario" onClick={() => acao('iniciar')}>Iniciar contagem (congelar)</button>}
           {['EM_CONTAGEM', 'EM_RECONTAGEM'].includes(sel.status) && pode('EST_INVENTARIO', 'contar') && <button onClick={() => acao('contagens', { contagens: Object.entries(contagens).filter(([, v]) => v !== '').map(([id, v]) => ({ item_id: Number(id), quantidade: Number(v) })) })}>Registrar contagens</button>}
-          {['EM_CONTAGEM', 'EM_RECONTAGEM'].includes(sel.status) && pode('EST_INVENTARIO', 'encerrar') && <button className="primario" onClick={() => confirm('Encerrar esta contagem?') && acao('encerrar-contagem')}>Encerrar contagem</button>}
+          {['EM_CONTAGEM', 'EM_RECONTAGEM'].includes(sel.status) && pode('EST_INVENTARIO', 'encerrar') && <button className="primario" onClick={async () => (await confirmar('Encerrar esta contagem?')) && acao('encerrar-contagem')}>Encerrar contagem</button>}
           {sel.status === 'CONTADO' && !sel.ajuste_id && pode('EST_INVENTARIO', 'encerrar') && <button className="primario" onClick={() => acao('ajuste', {})}>Gerar ajuste</button>}
-          {!['AJUSTADO', 'CANCELADO'].includes(sel.status) && pode('EST_INVENTARIO', 'cancelar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
+          {!['AJUSTADO', 'CANCELADO'].includes(sel.status) && pode('EST_INVENTARIO', 'cancelar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
         </div>
         {sel.ajuste_id && <p className="aviso">Ajuste gerado (nº interno {sel.ajuste_id}): aprove em Estoque → Ajuste de inventário.</p>}
         <div className="tabela"><table><thead><tr><th>Endereço</th><th>SKU</th><th>Lote</th><th className="num">Qtd sistema</th><th className="num">1ª contagem</th><th className="num">2ª contagem</th><th className="num">Qtd final</th><th className="num">Diferença</th><th className="num">Divergência %</th>{sel.cega && <th>Contar</th>}</tr></thead>
@@ -675,15 +670,14 @@ export function Inventarios() {
       </>}
       {form && <Modal largo titulo={form.id ? `Inventário ${form.numero}` : 'Novo inventário'} onFechar={() => setForm(null)}>
         {erro && <div className="erro">{erro}</div>}
-        <Abas abas={[['id', 'Identificação e operação'], ['itens', 'Itens contagem']]} ativa={aba} onTrocar={setAba} />
-        {aba === 'id' ? <div className="form">
+        <h3 className="secao-form">Identificação e operação</h3>{<div className="form">
           <label>Tipo<select value={form.tipo} onChange={e => setForm({ ...form, tipo: e.target.value })}><option>ROTATIVO</option><option>GERAL</option></select></label>
           <label className="span3">Plano de contagem *<input value={form.plano_contagem} onChange={e => setForm({ ...form, plano_contagem: e.target.value })} /></label>
           <label>Data<input type="date" value={form.data ?? ''} onChange={e => setForm({ ...form, data: e.target.value })} /></label>
           <label className="span2">Local<Sel itens={cad.locais} value={form.local_id} rotulo={cad.rotLocal} onChange={v => setForm({ ...form, local_id: v })} /></label>
           <label>Tolerância (%)<input type="number" step="0.01" placeholder="parâmetro" value={form.tolerancia_percentual ?? ''} onChange={e => setForm({ ...form, tolerancia_percentual: e.target.value })} /></label>
           <label className="span4">Áreas incluídas (zonas, separadas por vírgula)<input value={form.areas} onChange={e => setForm({ ...form, areas: e.target.value })} /></label>
-        </div> : <div className="form"><label className="span4">SKUs (rotativo)<select multiple size={10} value={form.produtos.map(String)} onChange={e => setForm({ ...form, produtos: Array.from(e.target.selectedOptions).map(o => o.value) })}>
+        </div>}<h3 className="secao-form">Itens contagem</h3>{<div className="form"><label className="span4">SKUs (rotativo)<select multiple size={10} value={form.produtos.map(String)} onChange={e => setForm({ ...form, produtos: Array.from(e.target.selectedOptions).map(o => o.value) })}>
           {cad.produtos.map(p => <option key={p.id} value={p.id}>{cad.rotProduto(p)}</option>)}</select></label>
           <p className="span4 muted">Os itens (endereço, SKU, lote e quantidade do sistema) são congelados ao iniciar a contagem.</p></div>}
         <div className="botoes"><button onClick={() => setForm(null)}>Cancelar</button><button className="primario" onClick={salvar}>Salvar</button></div>
@@ -702,7 +696,6 @@ export function AjustesInventario() {
   const [lotes, setLotes] = useState<any[]>([])
   const [sel, setSel] = useState<any>(null)
   const [form, setForm] = useState<any>(null)
-  const [aba, setAba] = useState('id')
   useEffect(() => { api('/estoque/lotes').then(setLotes).catch(() => undefined) }, [])
   const abrir = (id: number) => api(`/estoque/ajustes/${id}`).then(setSel)
   const acao = (caminho: string, body?: any) => tentar(() => api(`/estoque/ajustes/${sel.id}/${caminho}`, { body: body ?? {} }), setErro, r => { setSel(r); carregar() })
@@ -710,7 +703,7 @@ export function AjustesInventario() {
     itens: form.itens.map((i: any) => ({ produto_id: n(i.produto_id), lote_id: n(i.lote_id), qtd_aceita: Number(i.qtd_aceita), conta_contabil_id: n(i.conta_contabil_id) })) } }), setErro, r => { setForm(null); setSel(r); carregar() })
   return (
     <>
-      <div className="topo"><h1>Ajuste de inventário</h1>{pode('EST_AJUSTES', 'incluir') && <button className="primario" onClick={() => { setAba('id'); setForm({ local_id: cad.locais[0]?.id ?? '', competencia_contabil: hoje(), motivo: '', itens: [{ produto_id: '', qtd_aceita: '' }] }) }}>Novo ajuste</button>}</div>
+      <div className="topo"><h1>Ajuste de inventário</h1>{pode('EST_AJUSTES', 'incluir') && <button className="primario" onClick={() => { setForm({ local_id: cad.locais[0]?.id ?? '', competencia_contabil: hoje(), motivo: '', itens: [{ produto_id: '', qtd_aceita: '' }] }) }}>Novo ajuste</button>}</div>
       <div className="filtros"><label>Situação<select value={status} onChange={e => setStatus(e.target.value)}><option value="">Todas</option>{['RASCUNHO', 'EM_APROVACAO', 'APROVADO', 'REJEITADO'].map(s => <option key={s}>{s}</option>)}</select></label></div>
       {erro && !form && <div className="erro">{erro}</div>}
       <div className="tabela"><table><thead><tr><th>Nº</th><th>Contagem origem</th><th>Local</th><th>Competência</th><th>Motivo</th><th>Solicitante</th><th>Aprovador</th><th className="num">Custo impactado</th><th>Situação</th></tr></thead>
@@ -719,10 +712,10 @@ export function AjustesInventario() {
       {sel && <>
         <h2>Ajuste {sel.numero}{sel.parecer && ` · parecer: ${sel.parecer}`}</h2>
         <div className="botoes">
-          {sel.status === 'RASCUNHO' && !sel.inventario_id && pode('EST_AJUSTES', 'alterar') && <button onClick={() => { setAba('id'); setForm({ ...sel, itens: sel.itens.map((i: any) => ({ produto_id: i.produto_id, lote_id: i.lote_id ?? '', qtd_aceita: i.qtd_aceita, conta_contabil_id: i.conta_contabil_id ?? '' })) }) }}>Alterar</button>}
+          {sel.status === 'RASCUNHO' && !sel.inventario_id && pode('EST_AJUSTES', 'alterar') && <button onClick={() => { setForm({ ...sel, itens: sel.itens.map((i: any) => ({ produto_id: i.produto_id, lote_id: i.lote_id ?? '', qtd_aceita: i.qtd_aceita, conta_contabil_id: i.conta_contabil_id ?? '' })) }) }}>Alterar</button>}
           {sel.status === 'RASCUNHO' && pode('EST_AJUSTES', 'incluir') && <button className="primario" onClick={() => acao('submeter')}>Enviar para aprovação</button>}
-          {sel.status === 'EM_APROVACAO' && pode('EST_AJUSTES', 'aprovar') && <><button className="primario" onClick={() => confirm('Aprovar o ajuste (movimenta estoque e contabiliza)?') && acao('decidir', { aprovar: true })}>Aprovar</button>
-            <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo da rejeição:'); if (m) acao('decidir', { aprovar: false, parecer: m }) }}>Rejeitar</button></>}
+          {sel.status === 'EM_APROVACAO' && pode('EST_AJUSTES', 'aprovar') && <><button className="primario" onClick={async () => (await confirmar('Aprovar o ajuste (movimenta estoque e contabiliza)?')) && acao('decidir', { aprovar: true })}>Aprovar</button>
+            <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo da rejeição:'); if (m) acao('decidir', { aprovar: false, parecer: m }) }}>Rejeitar</button></>}
         </div>
         <div className="tabela"><table><thead><tr><th>Produto</th><th>Lote</th><th>Endereço</th><th className="num">Qtd sistema</th><th className="num">Qtd aceita</th><th className="num">Variação</th><th className="num">Custo</th><th className="num">Valor</th><th>Conta contábil</th></tr></thead>
           <tbody>{sel.itens.map((i: any) => <tr key={i.id}><td>{i.produto}</td><td>{i.lote}</td><td>{i.endereco}</td><td className="num">{num(i.qtd_sistema, 2)}</td><td className="num">{num(i.qtd_aceita, 2)}</td><td className="num">{num(i.diferenca, 2)}</td><td className="num">{num(i.custo_unitario, 4)}</td><td className="num">{brl(i.valor)}</td><td>{cad.contas.find(c => c.id === i.conta_contabil_id)?.codigo ?? 'parâmetro'}</td></tr>)}</tbody></table></div>
@@ -730,12 +723,12 @@ export function AjustesInventario() {
       </>}
       {form && <Modal largo titulo={form.id ? `Ajuste ${form.numero}` : 'Novo ajuste'} onFechar={() => setForm(null)}>
         {erro && <div className="erro">{erro}</div>}
-        <Abas abas={[['id', 'Identificação e operação'], ['val', 'Valores e cálculos'], ['cont', 'Contábil e rateios'], ['proc', 'Processo e aprovação'], ['itens', 'Ajustes']]} ativa={aba} onTrocar={setAba} />
-        {aba === 'id' && <div className="form"><label className="span2">Local<Sel itens={cad.locais} value={form.local_id} rotulo={cad.rotLocal} onChange={v => setForm({ ...form, local_id: v })} /></label></div>}
-        {aba === 'val' && <p className="muted">Quantidade do sistema, diferença e custo impactado (custo médio) são calculados no servidor ao salvar.</p>}
-        {aba === 'cont' && <div className="form"><label>Competência contábil<input type="date" value={form.competencia_contabil ?? ''} onChange={e => setForm({ ...form, competencia_contabil: e.target.value })} /></label></div>}
-        {aba === 'proc' && <div className="form"><label className="span4">Motivo do ajuste *<input value={form.motivo} onChange={e => setForm({ ...form, motivo: e.target.value })} /></label><p className="span4 muted">O aprovador deve ser outro usuário.</p></div>}
-        {aba === 'itens' && <Grade cad={cad} lotes={lotes} linhas={form.itens} setLinhas={l => setForm({ ...form, itens: l })} nova={{ produto_id: '', qtd_aceita: '' }}
+        
+        <h3 className="secao-form">Identificação e operação</h3>{<div className="form"><label className="span2">Local<Sel itens={cad.locais} value={form.local_id} rotulo={cad.rotLocal} onChange={v => setForm({ ...form, local_id: v })} /></label></div>}
+        <h3 className="secao-form">Valores e cálculos</h3>{<p className="muted">Quantidade do sistema, diferença e custo impactado (custo médio) são calculados no servidor ao salvar.</p>}
+        <h3 className="secao-form">Contábil e rateios</h3>{<div className="form"><label>Competência contábil<input type="date" value={form.competencia_contabil ?? ''} onChange={e => setForm({ ...form, competencia_contabil: e.target.value })} /></label></div>}
+        <h3 className="secao-form">Processo e aprovação</h3>{<div className="form"><label className="span4">Motivo do ajuste *<input value={form.motivo} onChange={e => setForm({ ...form, motivo: e.target.value })} /></label><p className="span4 muted">O aprovador deve ser outro usuário.</p></div>}
+        <h3 className="secao-form">Ajustes</h3>{<Grade cad={cad} lotes={lotes} linhas={form.itens} setLinhas={l => setForm({ ...form, itens: l })} nova={{ produto_id: '', qtd_aceita: '' }}
           colunas={[{ campo: 'produto_id', rotulo: 'Produto', tipo: 'produto' }, { campo: 'lote_id', rotulo: 'Lote', tipo: 'lote' }, { campo: 'qtd_aceita', rotulo: 'Qtd aceita', tipo: 'numero' }, { campo: 'conta_contabil_id', rotulo: 'Conta (id)', tipo: 'numero' }]} />}
         <div className="botoes"><button onClick={() => setForm(null)}>Cancelar</button><button className="primario" onClick={salvar}>Salvar</button></div>
       </Modal>}
@@ -752,14 +745,13 @@ export function Lotes() {
   const { lista, carregar, erro, setErro } = useLista(`/estoque/lotes?${new URLSearchParams(Object.entries(filtro).filter(([, v]) => v))}`)
   const [sel, setSel] = useState<any>(null)
   const [form, setForm] = useState<any>(null)
-  const [aba, setAba] = useState('id')
   const [reverso, setReverso] = useState<any[] | null>(null)
   const [cliente, setCliente] = useState('')
   const abrir = (id: number) => api(`/estoque/lotes/${id}`).then(setSel)
   const salvar = () => tentar(() => api(form.id ? `/estoque/lotes/${form.id}` : '/estoque/lotes', { method: form.id ? 'PUT' : 'POST', body: { ...form, produto_id: n(form.produto_id), fornecedor_id: n(form.fornecedor_id), data_fabricacao: form.data_fabricacao || null, data_validade: form.data_validade || null } }), setErro, r => { setForm(null); setSel(r); carregar() })
   return (
     <>
-      <div className="topo"><h1>Lotes e rastreabilidade</h1>{pode('EST_LOTES', 'incluir') && <button className="primario" onClick={() => { setAba('id'); setForm({ produto_id: '', numero: '', data_fabricacao: '', data_validade: '', fornecedor_id: '', nf_origem: '', documento_origem: '', controle_qualidade: false }) }}>Novo lote</button>}</div>
+      <div className="topo"><h1>Lotes e rastreabilidade</h1>{pode('EST_LOTES', 'incluir') && <button className="primario" onClick={() => { setForm({ produto_id: '', numero: '', data_fabricacao: '', data_validade: '', fornecedor_id: '', nf_origem: '', documento_origem: '', controle_qualidade: false }) }}>Novo lote</button>}</div>
       <div className="filtros">
         <input placeholder="Lote…" value={filtro.q} onChange={e => setFiltro({ ...filtro, q: e.target.value })} />
         <label>Situação<select value={filtro.status} onChange={e => setFiltro({ ...filtro, status: e.target.value })}><option value="">Todas</option>{['LIBERADO', 'QUARENTENA', 'BLOQUEADO', 'REJEITADO'].map(s => <option key={s}>{s}</option>)}</select></label>
@@ -776,8 +768,8 @@ export function Lotes() {
       {sel && <>
         <h2>Lote {sel.numero} · {sel.produto}{sel.motivo_bloqueio && ` · ${sel.motivo_bloqueio}`}</h2>
         <div className="botoes">
-          {pode('EST_LOTES', 'alterar') && <button onClick={() => { setAba('id'); setForm({ ...sel, fornecedor_id: sel.fornecedor_id ?? '', data_fabricacao: sel.data_fabricacao ?? '', data_validade: sel.data_validade ?? '' }) }}>Alterar</button>}
-          {pode('EST_LOTES', 'bloquear') && ['LIBERADO', 'BLOQUEADO'].includes(sel.status) && <button className={sel.status === 'LIBERADO' ? 'perigo' : ''} onClick={() => { const m = sel.status === 'LIBERADO' ? pedirMotivo('Motivo do bloqueio:') : 'Liberação'; if (m) tentar(() => api(`/estoque/lotes/${sel.id}/situacao`, { body: { status: sel.status === 'LIBERADO' ? 'BLOQUEADO' : 'LIBERADO', motivo: m } }), setErro, r => { setSel(r); carregar() }) }}>{sel.status === 'LIBERADO' ? 'Bloquear' : 'Liberar'}</button>}
+          {pode('EST_LOTES', 'alterar') && <button onClick={() => { setForm({ ...sel, fornecedor_id: sel.fornecedor_id ?? '', data_fabricacao: sel.data_fabricacao ?? '', data_validade: sel.data_validade ?? '' }) }}>Alterar</button>}
+          {pode('EST_LOTES', 'bloquear') && ['LIBERADO', 'BLOQUEADO'].includes(sel.status) && <button className={sel.status === 'LIBERADO' ? 'perigo' : ''} onClick={async () => { const m = sel.status === 'LIBERADO' ? await pedirMotivo('Motivo do bloqueio:') : 'Liberação'; if (m) tentar(() => api(`/estoque/lotes/${sel.id}/situacao`, { body: { status: sel.status === 'LIBERADO' ? 'BLOQUEADO' : 'LIBERADO', motivo: m } }), setErro, r => { setSel(r); carregar() }) }}>{sel.status === 'LIBERADO' ? 'Bloquear' : 'Liberar'}</button>}
         </div>
         <p className="muted">Origem: {sel.rastreio.origem.fornecedor ?? '—'} · NF {sel.rastreio.origem.nf_origem ?? '—'} · {sel.rastreio.origem.documento_origem ?? ''}{sel.rastreio.series.length > 0 && ` · séries: ${sel.rastreio.series.join(', ')}`}</p>
         <h2>Localização atual</h2>
@@ -792,8 +784,7 @@ export function Lotes() {
       </>}
       {form && <Modal titulo={form.id ? `Lote ${form.numero}` : 'Novo lote'} onFechar={() => setForm(null)}>
         {erro && <div className="erro">{erro}</div>}
-        <Abas abas={[['id', 'Identificação e operação'], ['proc', 'Processo e aprovação']]} ativa={aba} onTrocar={setAba} />
-        {aba === 'id' ? <div className="form">
+        <h3 className="secao-form">Identificação e operação</h3>{<div className="form">
           <label className="span2">SKU<Sel itens={cad.produtos} value={form.produto_id} rotulo={cad.rotProduto} onChange={v => setForm({ ...form, produto_id: v })} /></label>
           <label className="span2">Lote<input value={form.numero} onChange={e => setForm({ ...form, numero: e.target.value })} /></label>
           <label>Fabricação<input type="date" value={form.data_fabricacao} onChange={e => setForm({ ...form, data_fabricacao: e.target.value })} /></label>
@@ -802,7 +793,7 @@ export function Lotes() {
           <label>NF origem<input value={form.nf_origem ?? ''} onChange={e => setForm({ ...form, nf_origem: e.target.value })} /></label>
           <label className="span3">Documento origem<input value={form.documento_origem ?? ''} onChange={e => setForm({ ...form, documento_origem: e.target.value })} /></label>
           <label className="check span4"><input type="checkbox" checked={form.controle_qualidade} onChange={e => setForm({ ...form, controle_qualidade: e.target.checked })} /> Controle de qualidade</label>
-        </div> : <p className="muted">Bloqueio e liberação são ações do lote; quarentena e rejeição são decididas na inspeção de qualidade.</p>}
+        </div>}<h3 className="secao-form">Processo e aprovação</h3>{<p className="muted">Bloqueio e liberação são ações do lote; quarentena e rejeição são decididas na inspeção de qualidade.</p>}
         <div className="botoes"><button onClick={() => setForm(null)}>Cancelar</button><button className="primario" onClick={salvar}>Salvar</button></div>
       </Modal>}
     </>
@@ -818,12 +809,11 @@ export function NumerosSerie() {
   const { lista, carregar, erro, setErro } = useLista(`/estoque/series?${new URLSearchParams(Object.entries(filtro).filter(([, v]) => v))}`)
   const [sel, setSel] = useState<any>(null)
   const [form, setForm] = useState<any>(null)
-  const [aba, setAba] = useState('id')
   const abrir = (id: number) => api(`/estoque/series/${id}`).then(setSel)
   const salvar = () => tentar(() => api(form.id ? `/estoque/series/${form.id}` : '/estoque/series', { method: form.id ? 'PUT' : 'POST', body: { ...form, produto_id: n(form.produto_id), fornecedor_id: n(form.fornecedor_id), lote_id: n(form.lote_id), local_id: n(form.local_id), garantia_inicio: form.garantia_inicio || null, garantia_fim: form.garantia_fim || null } }), setErro, r => { setForm(null); setSel(r); carregar() })
   return (
     <>
-      <div className="topo"><h1>Números de série</h1>{pode('EST_SERIES', 'incluir') && <button className="primario" onClick={() => { setAba('id'); setForm({ produto_id: '', numero: '', fornecedor_id: '', nf_compra: '', garantia_inicio: '', garantia_fim: '', local_id: '' }) }}>Nova série</button>}</div>
+      <div className="topo"><h1>Números de série</h1>{pode('EST_SERIES', 'incluir') && <button className="primario" onClick={() => { setForm({ produto_id: '', numero: '', fornecedor_id: '', nf_compra: '', garantia_inicio: '', garantia_fim: '', local_id: '' }) }}>Nova série</button>}</div>
       <div className="filtros"><input placeholder="Número…" value={filtro.q} onChange={e => setFiltro({ ...filtro, q: e.target.value })} />
         <label>Situação<select value={filtro.situacao} onChange={e => setFiltro({ ...filtro, situacao: e.target.value })}><option value="">Todas</option>{['EM_ESTOQUE', 'EXPEDIDO', 'CONSUMIDO', 'DEVOLVIDO', 'BLOQUEADO', 'BAIXADO'].map(s => <option key={s}>{s}</option>)}</select></label></div>
       {erro && !form && <div className="erro">{erro}</div>}
@@ -833,8 +823,8 @@ export function NumerosSerie() {
       {sel && <>
         <h2>Série {sel.numero} · {sel.produto}</h2>
         <div className="botoes">
-          {pode('EST_SERIES', 'alterar') && <button onClick={() => { setAba('id'); setForm({ ...sel, fornecedor_id: sel.fornecedor_id ?? '', lote_id: sel.lote_id ?? '', local_id: sel.local_id ?? '', garantia_inicio: sel.garantia_inicio ?? '', garantia_fim: sel.garantia_fim ?? '' }) }}>Alterar</button>}
-          {pode('EST_SERIES', 'bloquear') && <select value="" onChange={e => { const s = e.target.value; const m = s && pedirMotivo(`Motivo (${s}):`); if (m) tentar(() => api(`/estoque/series/${sel.id}/situacao`, { body: { situacao: s, motivo: m } }), setErro, r => { setSel(r); carregar() }) }}>
+          {pode('EST_SERIES', 'alterar') && <button onClick={() => { setForm({ ...sel, fornecedor_id: sel.fornecedor_id ?? '', lote_id: sel.lote_id ?? '', local_id: sel.local_id ?? '', garantia_inicio: sel.garantia_inicio ?? '', garantia_fim: sel.garantia_fim ?? '' }) }}>Alterar</button>}
+          {pode('EST_SERIES', 'bloquear') && <select value="" onChange={async e => { const s = e.target.value; const m = s && (await pedirMotivo(`Motivo (${s}):`)); if (m) tentar(() => api(`/estoque/series/${sel.id}/situacao`, { body: { situacao: s, motivo: m } }), setErro, r => { setSel(r); carregar() }) }}>
             <option value="">Mudar situação…</option>{['EM_ESTOQUE', 'BLOQUEADO', 'BAIXADO', 'DEVOLVIDO'].map(s => <option key={s}>{s}</option>)}</select>}
         </div>
         <div className="tabela"><table><thead><tr><th>Evento</th><th>Documento</th><th>Data</th><th>Local</th></tr></thead>
@@ -842,8 +832,7 @@ export function NumerosSerie() {
       </>}
       {form && <Modal titulo={form.id ? `Série ${form.numero}` : 'Nova série'} onFechar={() => setForm(null)}>
         {erro && <div className="erro">{erro}</div>}
-        <Abas abas={[['id', 'Identificação e operação'], ['proc', 'Processo e aprovação']]} ativa={aba} onTrocar={setAba} />
-        {aba === 'id' ? <div className="form">
+        <h3 className="secao-form">Identificação e operação</h3>{<div className="form">
           <label className="span2">SKU<Sel itens={cad.produtos} value={form.produto_id} rotulo={cad.rotProduto} onChange={v => setForm({ ...form, produto_id: v })} /></label>
           <label className="span2">Número de série<input value={form.numero} onChange={e => setForm({ ...form, numero: e.target.value })} /></label>
           <label className="span2">Fornecedor<Sel itens={cad.parceiros} value={form.fornecedor_id} rotulo={p => p.nome} onChange={v => setForm({ ...form, fornecedor_id: v })} /></label>
@@ -852,7 +841,7 @@ export function NumerosSerie() {
           <label>Garantia início<input type="date" value={form.garantia_inicio} onChange={e => setForm({ ...form, garantia_inicio: e.target.value })} /></label>
           <label>Garantia fim<input type="date" value={form.garantia_fim} onChange={e => setForm({ ...form, garantia_fim: e.target.value })} /></label>
           <label className="span2">Local<Sel itens={cad.locais} value={form.local_id} rotulo={cad.rotLocal} onChange={v => setForm({ ...form, local_id: v })} /></label>
-        </div> : <p className="muted">A situação muda pelas ações (bloquear, baixar, devolver) e pelos documentos (entrada, expedição), sempre com evento na trilha da série.</p>}
+        </div>}<h3 className="secao-form">Processo e aprovação</h3>{<p className="muted">A situação muda pelas ações (bloquear, baixar, devolver) e pelos documentos (entrada, expedição), sempre com evento na trilha da série.</p>}
         <div className="botoes"><button onClick={() => setForm(null)}>Cancelar</button><button className="primario" onClick={salvar}>Salvar</button></div>
       </Modal>}
     </>
@@ -874,7 +863,7 @@ export function QualidadeRecebimento() {
   useEffect(() => { carregarPlanos(); api('/estoque/lotes?status=LIBERADO').then(setLotes).catch(() => undefined) }, [])
   const abrir = (id: number) => api(`/estoque/inspecoes/${id}`).then(i => { setSel(i); setMedidas(Object.fromEntries(i.ensaios.map((e: any) => [e.criterio, e.valor_medido ?? '']))) })
   const acao = (caminho: string, body: any) => tentar(() => api(`/estoque/inspecoes/${sel.id}/${caminho}`, { body }), setErro, r => { setSel(r); carregar() })
-  const decidir = (decisao: string) => { const j = decisao === 'LIBERAR' ? null : prompt('Justificativa (mín. 10 caracteres):'); if (decisao === 'LIBERAR' || j) acao('decidir', { decisao, justificativa: j }) }
+  const decidir = async (decisao: string) => { const j = decisao === 'LIBERAR' ? null : await pedirTexto('Justificativa (mín. 10 caracteres):'); if (decisao === 'LIBERAR' || j) acao('decidir', { decisao, justificativa: j }) }
   return (
     <>
       <div className="topo"><h1>Qualidade de recebimento</h1>
@@ -931,14 +920,13 @@ export function Reposicao() {
   const [sugestoes, setSugestoes] = useState<any[]>([])
   const [marcadas, setMarcadas] = useState<number[]>([])
   const [form, setForm] = useState<any>(null)
-  const [aba, setAba] = useState('id')
   const carregarSug = () => api('/estoque/reposicao/sugestoes').then(setSugestoes).catch(() => undefined)
   useEffect(() => { carregarSug() }, [])
   const salvar = () => tentar(() => api(form.id ? `/estoque/reposicao/parametros/${form.id}` : '/estoque/reposicao/parametros', { method: form.id ? 'PUT' : 'POST', body: { produto_id: n(form.produto_id), local_id: n(form.local_id), estoque_minimo: Number(form.estoque_minimo), estoque_maximo: Number(form.estoque_maximo), estoque_seguranca: Number(form.estoque_seguranca || 0), ponto_pedido: n(form.ponto_pedido), lead_time_dias: Number(form.lead_time_dias || 0), ativo: form.ativo ?? true } }), setErro, () => { setForm(null); carregar() })
   return (
     <>
       <div className="topo"><h1>Reposição e MRP</h1>
-        {pode('EST_REPOSICAO', 'incluir') && <button onClick={() => { setAba('id'); setForm({ produto_id: '', local_id: cad.locais[0]?.id ?? '', estoque_minimo: '', estoque_maximo: '', estoque_seguranca: '', ponto_pedido: '', lead_time_dias: 7, ativo: true }) }}>Nova política</button>}
+        {pode('EST_REPOSICAO', 'incluir') && <button onClick={() => { setForm({ produto_id: '', local_id: cad.locais[0]?.id ?? '', estoque_minimo: '', estoque_maximo: '', estoque_seguranca: '', ponto_pedido: '', lead_time_dias: 7, ativo: true }) }}>Nova política</button>}
         {pode('EST_REPOSICAO', 'calcular') && <button className="primario" onClick={() => tentar(() => api('/estoque/reposicao/calcular', { body: {} }), setErro, r => { setSugestoes(r); setMarcadas([]); carregar() })}>Calcular sugestões</button>}</div>
       <p className="muted">Ponto de pedido = informado ou segurança + consumo médio diário (90 dias) × lead time. Quando disponível + pedido pendente (OCs abertas e requisições de reposição) fica no ponto, sugere comprar até o máximo; as sugestões viram requisição de compra.</p>
       {erro && !form && <div className="erro">{erro}</div>}
@@ -947,22 +935,21 @@ export function Reposicao() {
           <td className="num">{num(p.ponto_efetivo, 2)}{p.ponto_pedido === null && '*'}</td><td className="num">{p.lead_time_dias} d</td><td className="num">{num(p.demanda_prevista, 2)}</td><td className="num">{num(p.disponivel, 2)}</td><td className="num">{num(p.pedido_pendente, 2)}</td><td className="num">{num(p.sugestao_compra, 2)}</td></tr>)}</tbody></table>
         {lista.length === 0 && <div className="vazio">Nenhuma política.</div>}</div>
       <h2>Sugestões</h2>
-      <div className="botoes">{pode('EST_REPOSICAO', 'requisitar') && <button className="primario" disabled={!marcadas.length} onClick={() => tentar(() => api('/estoque/reposicao/requisicao', { body: { sugestoes: marcadas } }), setErro, r => { alert(`Requisição de compra ${r.numero} gerada (rascunho)`); setMarcadas([]); carregarSug(); carregar() })}>Gerar requisição de compra</button>}</div>
+      <div className="botoes">{pode('EST_REPOSICAO', 'requisitar') && <button className="primario" disabled={!marcadas.length} onClick={() => tentar(() => api('/estoque/reposicao/requisicao', { body: { sugestoes: marcadas } }), setErro, async r => { await avisar(`Requisição de compra ${r.numero} gerada (rascunho)`); setMarcadas([]); carregarSug(); carregar() })}>Gerar requisição de compra</button>}</div>
       <div className="tabela"><table><thead><tr><th /><th>Produto</th><th>Local</th><th>Data</th><th className="num">Disponível</th><th className="num">Pendente</th><th className="num">Necessidade</th><th className="num">Qtd sugerida</th><th>Situação</th><th /></tr></thead>
         <tbody>{sugestoes.map(s => <tr key={s.id}><td>{s.status === 'PENDENTE' && <input type="checkbox" checked={marcadas.includes(s.id)} onChange={e => setMarcadas(e.target.checked ? [...marcadas, s.id] : marcadas.filter(x => x !== s.id))} />}</td>
           <td>{s.produto}</td><td>{s.local}</td><td>{dataBR(s.data)}</td><td className="num">{num(s.disponivel, 2)}</td><td className="num">{num(s.pendente, 2)}</td><td className="num">{num(s.necessidade, 2)}</td><td className="num">{num(s.qtd_sugerida, 2)}</td><td><Situacao s={s.status} />{s.requisicao_id && ` · req. #${s.requisicao_id}`}</td>
-          <td>{s.status === 'PENDENTE' && pode('EST_REPOSICAO', 'requisitar') && <button className="pequeno perigo" onClick={() => { const m = pedirMotivo('Motivo do descarte:'); if (m) tentar(() => api(`/estoque/reposicao/sugestoes/${s.id}/descartar`, { body: { motivo: m } }), setErro, carregarSug) }}>Descartar</button>}</td></tr>)}</tbody></table>
+          <td>{s.status === 'PENDENTE' && pode('EST_REPOSICAO', 'requisitar') && <button className="pequeno perigo" onClick={async () => { const m = await pedirMotivo('Motivo do descarte:'); if (m) tentar(() => api(`/estoque/reposicao/sugestoes/${s.id}/descartar`, { body: { motivo: m } }), setErro, carregarSug) }}>Descartar</button>}</td></tr>)}</tbody></table>
         {sugestoes.length === 0 && <div className="vazio">Sem sugestões.</div>}</div>
       {form && <Modal titulo={form.id ? 'Política de reposição' : 'Nova política de reposição'} onFechar={() => setForm(null)}>
         {erro && <div className="erro">{erro}</div>}
-        <Abas abas={[['id', 'Identificação e operação'], ['sug', 'Sugestões']]} ativa={aba} onTrocar={setAba} />
-        {aba === 'id' ? <div className="form">
+        <h3 className="secao-form">Identificação e operação</h3>{<div className="form">
           <label className="span2">SKU<Sel itens={cad.produtos} value={form.produto_id} rotulo={cad.rotProduto} onChange={v => setForm({ ...form, produto_id: v })} /></label>
           <label className="span2">Local<Sel itens={cad.locais} value={form.local_id} rotulo={cad.rotLocal} onChange={v => setForm({ ...form, local_id: v })} /></label>
           {[['estoque_minimo', 'Estoque mínimo'], ['estoque_maximo', 'Estoque máximo'], ['estoque_seguranca', 'Estoque segurança'], ['ponto_pedido', 'Ponto pedido (vazio = calculado)'], ['lead_time_dias', 'Lead time (dias)']].map(([c, r]) =>
             <label key={c}>{r}<input type="number" step="any" value={form[c] ?? ''} onChange={e => setForm({ ...form, [c]: e.target.value })} /></label>)}
           <label className="check"><input type="checkbox" checked={form.ativo ?? true} onChange={e => setForm({ ...form, ativo: e.target.checked })} /> Ativa</label>
-        </div> : <p className="muted">Demanda prevista, pedido pendente e sugestão de compra são calculados pelo servidor; use "Calcular sugestões".</p>}
+        </div>}<h3 className="secao-form">Sugestões</h3>{<p className="muted">Demanda prevista, pedido pendente e sugestão de compra são calculados pelo servidor; use "Calcular sugestões".</p>}
         <div className="botoes"><button onClick={() => setForm(null)}>Cancelar</button><button className="primario" onClick={salvar}>Salvar</button></div>
       </Modal>}
     </>
@@ -978,14 +965,13 @@ export function Valorizacao() {
   const [v, setV] = useState<any>(null)
   const { lista, carregar, erro, setErro } = useLista('/estoque/reavaliacoes')
   const [form, setForm] = useState<any>(null)
-  const [aba, setAba] = useState('id')
   useEffect(() => { if (!sel.local_id && cad.locais[0]) setSel(s => ({ ...s, local_id: String(cad.locais[0].id) })) }, [cad.locais, sel.local_id])
   const consultar = useCallback(() => { if (sel.produto_id && sel.local_id) api(`/estoque/valorizacao?produto_id=${sel.produto_id}&local_id=${sel.local_id}`).then(setV).catch(e => setErro(e.message)) }, [sel, setErro])
   useEffect(consultar, [consultar])
-  const decidir = (r: any, aprovar: boolean) => { const p = aprovar ? null : pedirMotivo('Motivo da rejeição:'); if (aprovar || p) tentar(() => api(`/estoque/reavaliacoes/${r.id}/decidir`, { body: { aprovar, parecer: p } }), setErro, () => { carregar(); consultar() }) }
+  const decidir = async (r: any, aprovar: boolean) => { const p = aprovar ? null : await pedirMotivo('Motivo da rejeição:'); if (aprovar || p) tentar(() => api(`/estoque/reavaliacoes/${r.id}/decidir`, { body: { aprovar, parecer: p } }), setErro, () => { carregar(); consultar() }) }
   return (
     <>
-      <div className="topo"><h1>Valorização de estoque</h1>{pode('EST_VALORIZACAO', 'incluir') && <button className="primario" onClick={() => { setAba('id'); setForm({ produto_id: sel.produto_id, local_id: sel.local_id, custo_recalculado: '', conta_contrapartida_id: '', competencia: hoje(), motivo: '' }) }}>Reavaliar custo</button>}</div>
+      <div className="topo"><h1>Valorização de estoque</h1>{pode('EST_VALORIZACAO', 'incluir') && <button className="primario" onClick={() => { setForm({ produto_id: sel.produto_id, local_id: sel.local_id, custo_recalculado: '', conta_contrapartida_id: '', competencia: hoje(), motivo: '' }) }}>Reavaliar custo</button>}</div>
       <div className="filtros">
         <label>Item<Sel itens={cad.produtos} value={sel.produto_id} rotulo={cad.rotProduto} onChange={x => setSel({ ...sel, produto_id: x })} /></label>
         <label>Local<Sel itens={cad.locais} value={sel.local_id} rotulo={cad.rotLocal} onChange={x => setSel({ ...sel, local_id: x })} /></label>
@@ -1001,20 +987,20 @@ export function Valorizacao() {
       <h2>Reavaliações</h2>
       <div className="tabela"><table><thead><tr><th>Nº</th><th>Item</th><th>Local</th><th>Método</th><th className="num">Custo anterior</th><th className="num">Custo recalculado</th><th className="num">Diferença</th><th>Competência</th><th>Motivo</th><th>Situação</th><th /></tr></thead>
         <tbody>{lista.map(r => <tr key={r.id}><td>{r.numero}</td><td>{r.produto}</td><td>{r.local}</td><td>{r.metodo_custeio}</td><td className="num">{num(r.custo_medio_anterior, 4)}</td><td className="num">{num(r.custo_recalculado, 4)}</td><td className="num">{brl(r.valor_diferenca)}</td><td>{dataBR(r.competencia)}</td><td>{r.motivo}</td><td><Situacao s={r.status} /></td>
-          <td>{r.status === 'EM_APROVACAO' && pode('EST_VALORIZACAO', 'aprovar') && <><button className="pequeno primario" onClick={() => confirm('Aplicar a reavaliação (custo e contábil)?') && decidir(r, true)}>Aprovar</button> <button className="pequeno perigo" onClick={() => decidir(r, false)}>Rejeitar</button></>}</td></tr>)}</tbody></table>
+          <td>{r.status === 'EM_APROVACAO' && pode('EST_VALORIZACAO', 'aprovar') && <><button className="pequeno primario" onClick={async () => (await confirmar('Aplicar a reavaliação (custo e contábil)?')) && decidir(r, true)}>Aprovar</button> <button className="pequeno perigo" onClick={() => decidir(r, false)}>Rejeitar</button></>}</td></tr>)}</tbody></table>
         {lista.length === 0 && <div className="vazio">Nenhuma reavaliação.</div>}</div>
       {form && <Modal titulo="Reavaliação de custo" onFechar={() => setForm(null)}>
         {erro && <div className="erro">{erro}</div>}
-        <Abas abas={[['id', 'Identificação e operação'], ['val', 'Valores e cálculos'], ['cont', 'Contábil e rateios']]} ativa={aba} onTrocar={setAba} />
-        {aba === 'id' && <div className="form">
+        
+        <h3 className="secao-form">Identificação e operação</h3>{<div className="form">
           <label className="span2">Item<Sel itens={cad.produtos} value={form.produto_id} rotulo={cad.rotProduto} onChange={x => setForm({ ...form, produto_id: x })} /></label>
           <label className="span2">Local<Sel itens={cad.locais} value={form.local_id} rotulo={cad.rotLocal} onChange={x => setForm({ ...form, local_id: x })} /></label>
           <label className="span2">Método de custeio<input value="MÉDIO PONDERADO MÓVEL" readOnly /></label>
           <label className="span4">Motivo (laudo, mercado, obsolescência) *<input value={form.motivo} onChange={e => setForm({ ...form, motivo: e.target.value })} /></label>
         </div>}
-        {aba === 'val' && <div className="form"><label className="span2">Custo recalculado *<input type="number" step="any" value={form.custo_recalculado} onChange={e => setForm({ ...form, custo_recalculado: e.target.value })} /></label>
+        <h3 className="secao-form">Valores e cálculos</h3>{<div className="form"><label className="span2">Custo recalculado *<input type="number" step="any" value={form.custo_recalculado} onChange={e => setForm({ ...form, custo_recalculado: e.target.value })} /></label>
           <p className="span2 muted">Custo médio anterior: {v ? num(v.custo_medio, 4) : '—'}; diferença = saldo × (novo − anterior).</p></div>}
-        {aba === 'cont' && <div className="form"><label className="span4">Conta contrapartida<Sel itens={cad.contas} value={form.conta_contrapartida_id} vazio="(parâmetro)" rotulo={cad.rotConta} onChange={x => setForm({ ...form, conta_contrapartida_id: x })} /></label>
+        <h3 className="secao-form">Contábil e rateios</h3>{<div className="form"><label className="span4">Conta contrapartida<Sel itens={cad.contas} value={form.conta_contrapartida_id} vazio="(parâmetro)" rotulo={cad.rotConta} onChange={x => setForm({ ...form, conta_contrapartida_id: x })} /></label>
           <label>Competência<input type="date" value={form.competencia} onChange={e => setForm({ ...form, competencia: e.target.value })} /></label></div>}
         <div className="botoes"><button onClick={() => setForm(null)}>Cancelar</button><button className="primario" onClick={() => tentar(() => api('/estoque/reavaliacoes', { body: { produto_id: n(form.produto_id), local_id: n(form.local_id), custo_recalculado: Number(form.custo_recalculado), conta_contrapartida_id: n(form.conta_contrapartida_id), competencia: form.competencia || null, motivo: form.motivo } }), setErro, () => { setForm(null); carregar() })}>Enviar para aprovação</button></div>
       </Modal>}
@@ -1055,9 +1041,9 @@ export function TransferenciasFiliais() {
         <div className="botoes">
           {sel.status === 'SOLICITADA' && pode('EST_TRANSFERENCIAS', 'alterar') && <button onClick={() => setForm({ ...sel, transportadora_id: sel.transportadora_id ?? '', itens: sel.itens.map((i: any) => ({ produto_id: i.produto_id, quantidade: i.quantidade, lote_id: i.lote_id ?? '' })) })}>Alterar</button>}
           {sel.status === 'SOLICITADA' && pode('EST_TRANSFERENCIAS', 'autorizar') && <button className="primario" onClick={() => acao('autorizar')}>Autorizar</button>}
-          {sel.status === 'AUTORIZADA' && pode('EST_TRANSFERENCIAS', 'expedir') && <button className="primario" onClick={() => confirm('Expedir (baixa na origem)?') && acao('expedir')}>Expedir</button>}
+          {sel.status === 'AUTORIZADA' && pode('EST_TRANSFERENCIAS', 'expedir') && <button className="primario" onClick={async () => (await confirmar('Expedir (baixa na origem)?')) && acao('expedir')}>Expedir</button>}
           {sel.status === 'EM_TRANSITO' && pode('EST_TRANSFERENCIAS', 'receber') && <button className="primario" onClick={() => acao('receber')}>Receber no destino</button>}
-          {['SOLICITADA', 'AUTORIZADA'].includes(sel.status) && pode('EST_TRANSFERENCIAS', 'cancelar') && <button className="perigo" onClick={() => { const m = pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
+          {['SOLICITADA', 'AUTORIZADA'].includes(sel.status) && pode('EST_TRANSFERENCIAS', 'cancelar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
         </div>
         <div className="tabela"><table><thead><tr><th>SKU</th><th>Lote</th><th className="num">Enviada</th><th className="num">Recebida</th><th className="num">Custo</th></tr></thead>
           <tbody>{sel.itens.map((i: any) => <tr key={i.id}><td>{i.produto}</td><td>{i.lote}</td><td className="num">{num(i.quantidade, 2)}</td><td className="num">{i.quantidade_recebida === null ? '' : num(i.quantidade_recebida, 2)}</td><td className="num">{num(i.custo_unitario, 4)}</td></tr>)}</tbody></table></div>

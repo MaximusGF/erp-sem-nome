@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, brl, dataBR, hoje, num } from '../api'
 import Modal from '../components/Modal'
+import { rotuloCodigo } from '../rotulos'
 
 type Item = {
   item: number; produto_id: number | null; descricao: string; unidade: string; quantidade: number
@@ -29,7 +30,7 @@ const CLASSE: Record<string, string> = {
   DEVOLVIDA: 'APROVADO', EM_COMPRAS: 'EM_COTACAO', EM_FINANCEIRO: 'EM_COTACAO', ATENDIDA: 'FATURADO',
   RECEBIDA: 'PARCIAL', ENCERRADA: 'FATURADO', CANCELADA: 'CANCELADO',
 }
-const Marca = ({ e }: { e: string }) => <span className={`status ${CLASSE[e] ?? ''}`}>{e}</span>
+const Marca = ({ e }: { e: string }) => <span className={`status ${CLASSE[e] ?? ''}`}>{rotuloCodigo(e)}</span>
 
 const VAZIA = {
   tipo: 'COMPRA', titulo: '', justificativa: '', prioridade: 'NORMAL', motivo_urgencia: '',

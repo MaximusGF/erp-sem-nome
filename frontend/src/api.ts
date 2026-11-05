@@ -51,7 +51,54 @@ function cabecalhos(extra?: Record<string, string>): Record<string, string> {
 
 type Opcoes = { method?: string; body?: unknown; form?: URLSearchParams | FormData }
 
+// Desempenho sem mudar contrato: GETs iguais ao mesmo tempo viram uma requisição só, e os cadastros de referência
+// que quase toda tela busca ao abrir ficam guardados por pouco tempo. Qualquer gravação (POST/PUT/PATCH/DELETE)
+// apaga o guardado, então a tela seguinte sempre vê o que acabou de ser salvo.
+const EM_ANDAMENTO = new Map<string, Promise<unknown>>()
+const GUARDADO = new Map<string, { ate: number; dados: unknown }>()
+const VALIDADE_MS = 30_000
+const REFERENCIAS = [
+  /^\/cadastros\/(produtos|parceiros|condicoes-pagamento|naturezas|unidades|grupos-estoque|marcas|regioes|vendedores)(\?|$)/,
+  /^\/contabil\/(contas|centros-custo)(\?|$)/, /^\/estoque\/locais(\?|$)/, /^\/usuarios(\?|$)/, /^\/filiais(\?|$)/,
+  /^\/movimentos\/tipos(\?|$)/, /^\/patrimonio\/grupos(\?|$)/,
+]
+const copia = <T,>(dados: T): T => (dados && typeof dados === 'object' ? structuredClone(dados) : dados)
+
+// Carregamento global: enquanto houver consulta da tela em andamento, o <html> recebe data-carregando (o CSS mostra uma
+// barra fina no topo e troca o "nenhum registro" por "carregando"). O aviso de notificações, que roda sozinho, não conta.
+let consultas = 0
+let marcaCarregando: number | undefined
+const SEGUNDO_PLANO = /^\/workflow\/notificacoes(\?|$)/
+function contarConsulta(delta: 1 | -1) {
+  consultas += delta
+  window.clearTimeout(marcaCarregando)
+  if (consultas > 0) marcaCarregando = window.setTimeout(() => { document.documentElement.dataset.carregando = '1' }, 120)
+  else delete document.documentElement.dataset.carregando
+}
+
 export async function api<T = any>(path: string, opts: Opcoes = {}): Promise<T> {
+  const metodo = (opts.method ?? (opts.form || opts.body !== undefined ? 'POST' : 'GET')).toUpperCase()
+  if (metodo !== 'GET') {
+    GUARDADO.clear()
+    try { return await requisitar<T>(path, opts) } finally { GUARDADO.clear() }
+  }
+  const chave = `${getColigada() ?? ''}|${getFilial() ?? ''}|${path}`
+  const referencia = REFERENCIAS.some(r => r.test(path))
+  const guardado = GUARDADO.get(chave)
+  if (referencia && guardado && guardado.ate > Date.now()) return copia(guardado.dados as T)
+  let pedido = EM_ANDAMENTO.get(chave) as Promise<T> | undefined
+  if (!pedido) {
+    const conta = !SEGUNDO_PLANO.test(path)
+    if (conta) contarConsulta(1)
+    pedido = requisitar<T>(path, opts)
+      .then(dados => { if (referencia) GUARDADO.set(chave, { ate: Date.now() + VALIDADE_MS, dados }); return dados })
+      .finally(() => { EM_ANDAMENTO.delete(chave); if (conta) contarConsulta(-1) })
+    EM_ANDAMENTO.set(chave, pedido)
+  }
+  return copia(await pedido)
+}
+
+async function requisitar<T>(path: string, opts: Opcoes): Promise<T> {
   const headers = cabecalhos()
   let body: BodyInit | undefined
   if (opts.form) body = opts.form

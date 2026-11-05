@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api'
 import Modal from '../components/Modal'
+import { confirmar } from '../components/Dialogo'
 
 const B = '/seguranca/escopos'
 
@@ -33,7 +34,7 @@ export function EscoposRegistro() {
     } catch (e: any) { setErro(e.message) }
   }
   const excluir = async (id: number) => {
-    if (!window.confirm('Excluir a regra de escopo?')) return
+    if (!(await confirmar('Excluir a regra de escopo?'))) return
     try { await api(`${B}/${id}`, { method: 'DELETE' }); carregar() } catch (e: any) { setErro(e.message) }
   }
   return (
