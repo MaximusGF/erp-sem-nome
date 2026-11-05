@@ -1,0 +1,23 @@
+# Proxy de borda da produção (docker-compose.prod.yml): HTTPS automático com Let's Encrypt.
+#   DOMINIO       nome público do sistema (ex.: erp.suaempresa.com.br); o DNS precisa apontar para este servidor
+#   ACME_EMAIL    e-mail para avisos do Let's Encrypt (expiração, revogação)
+# As portas 80 e 443 precisam estar abertas para a internet (validação do certificado e acesso).
+{
+	email {$ACME_EMAIL}
+}
+
+# HTTP → HTTPS (redirecionamento permanente)
+http://{$DOMINIO} {
+	redir https://{host}{uri} permanent
+}
+
+{$DOMINIO} {
+	encode zstd gzip
+	# o nginx do frontend serve a interface, repassa /api ao backend e envia os cabeçalhos de segurança
+	# (HSTS incluído, porque aqui a conexão é HTTPS e o Caddy informa X-Forwarded-Proto)
+	reverse_proxy frontend:80
+	log {
+		output stdout
+		format console
+	}
+}

@@ -18,3 +18,5 @@ pypdf>=4.2
 oracledb>=2.4
 pymssql>=2.3
 pymysql>=1.1
+# fuso horário (zoneinfo): no Windows não há base de fusos do sistema
+tzdata>=2024.1

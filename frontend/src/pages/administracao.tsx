@@ -330,15 +330,16 @@ function ExecucoesBackup({ p, recarregar, setErro }: { p: any; recarregar: () =>
 
 const DEF_BACKUP: Def = {
   titulo: 'Plano de backup e restauração', base: '/administracao/backups',
-  descricao: 'SQLite: cópia on-line pela API de backup; PostgreSQL: pg_dump -Fc (ou o comando registrado quando o pg_dump não está no contêiner). Arquivo cifrado com a ENCRYPTION_KEY e conferido por SHA-256.',
+  descricao: 'SQLite: cópia on-line pela API de backup; PostgreSQL: pg_dump -Fc (ou o comando registrado quando o pg_dump não está no contêiner). Arquivo cifrado com a ENCRYPTION_KEY e conferido por SHA-256. O agendador roda os planos vencidos (a partir da hora de início), expurga pela retenção e, periodicamente, restaura o backup num banco temporário, lista os objetos e exclui o banco.',
   colunas: [['nome', 'Plano'], ['ambiente', 'Ambiente'], ['frequencia', 'Frequência'], ['rpo_rto', 'RPO/RTO'], ['retencao', 'Retenção (dias)'], ['rpo_atendido', 'RPO atendido'], ['teste_restore_ultimo', 'Último teste', r => dataHora(r.teste_restore_ultimo)]],
   novo: () => ({ nome: '', ambiente: 'PRODUCAO', frequencia: 'DIARIO', criptografia: true, local_backup: '/backups/erp', retencao: 30, rpo_horas: 24, rto_horas: 4, ativo: true }),
   secoes: [CTX([{ k: 'responsavel_tecnico', r: 'Responsável técnico', span: 2 }]),
     { titulo: '01 · Identificação e operação', campos: [{ k: 'nome', r: 'Nome do plano', req: true, span: 2 }, { k: 'fonte_dados', r: 'Fonte de dados', ro: true, so: 'edicao', span: 2 },
       { k: 'frequencia', r: 'Frequência', t: 'select', op: ['HORARIO', 'DIARIO', 'SEMANAL'] }, { k: 'criptografia', r: 'Criptografia', t: 'check' }, { k: 'ativo', r: 'Ativo', t: 'check' },
-      { k: 'local_backup', r: 'Local do backup (caminho absoluto)', req: true, span: 4 }, { k: 'rpo_horas', r: 'RPO (horas)', t: 'number' }, { k: 'rto_horas', r: 'RTO (horas)', t: 'number' }]},
+      { k: 'local_backup', r: 'Local do backup (caminho absoluto)', req: true, span: 4 }, { k: 'rpo_horas', r: 'RPO (horas)', t: 'number' }, { k: 'rto_horas', r: 'RTO (horas)', t: 'number' },
+      { k: 'hora_inicio', r: 'Hora de início (0–23, hora local)', t: 'number' }]},
     { titulo: '04 · Retenção', campos: [{ k: 'retencao', r: 'Retenção (dias)', t: 'number' }]}],
-  preparar: f => { const { nome, ambiente, frequencia, criptografia, local_backup, retencao, rpo_horas, rto_horas, responsavel_tecnico, ativo } = f; return { nome, ambiente, frequencia, criptografia, local_backup, retencao, rpo_horas, rto_horas, responsavel_tecnico, ativo } },
+  preparar: f => { const { nome, ambiente, frequencia, criptografia, local_backup, retencao, rpo_horas, rto_horas, responsavel_tecnico, ativo } = f; return { nome, ambiente, frequencia, criptografia, local_backup, retencao, rpo_horas, rto_horas, responsavel_tecnico, ativo, hora_inicio: f.hora_inicio === '' || f.hora_inicio == null ? null : Number(f.hora_inicio) } },
   extra: (p, recarregar, setErro) => <ExecucoesBackup p={p} recarregar={recarregar} setErro={setErro} />,
   acoes: [{ rotulo: 'Executar backup agora', caminho: r => `/administracao/backups/${r.id}/executar`, quando: r => r.ativo, confirmar: 'Executar o backup agora?' }],
 }

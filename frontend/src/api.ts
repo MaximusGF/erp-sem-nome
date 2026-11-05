@@ -74,6 +74,27 @@ export async function api<T = any>(path: string, opts: Opcoes = {}): Promise<T> 
   return (tipo.includes('json') ? res.json() : res.text()) as Promise<T>
 }
 
+export type PaginaLista<T> = { itens: T[]; total: number; limite: number; offset: number }
+
+/** GET de lista paginada no servidor: lê o total do cabeçalho X-Total-Count (claude-1 — produção). */
+export async function apiLista<T = any>(path: string, pagina: { limite: number; offset: number; q?: string }): Promise<PaginaLista<T>> {
+  const sep = path.includes('?') ? '&' : '?'
+  const qs = `limite=${pagina.limite}&offset=${pagina.offset}` + (pagina.q ? `&q=${encodeURIComponent(pagina.q)}` : '')
+  const res = await fetch(`/api${path}${sep}${qs}`, { headers: cabecalhos() })
+  if (res.status === 401 && getToken()) {
+    sair()
+    window.location.href = '/login'
+  }
+  if (!res.ok) {
+    let dados: unknown
+    try { dados = await res.json() } catch { /* sem corpo */ }
+    throw new Error(mensagemErro(dados))
+  }
+  const itens = (await res.json()) as T[]
+  const total = Number(res.headers.get('X-Total-Count') ?? itens.length)
+  return { itens, total: Number.isFinite(total) ? total : itens.length, limite: pagina.limite, offset: pagina.offset }
+}
+
 /** Baixa um arquivo (GET ou POST) respeitando o Content-Disposition do servidor. */
 export async function baixar(path: string, opts: { method?: string; body?: unknown; nome?: string } = {}) {
   const headers = cabecalhos()

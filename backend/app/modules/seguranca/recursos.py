@@ -502,6 +502,9 @@ RECURSOS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     # claude-1 — dicionário
     "CONSULTAS_SEGURANCA": ("GLOBAIS", "Consultas SQL sobre as visões seguras de usuários, acessos e perfis",
                             ("consultar",)),
+    # claude-1 — produção
+    "SEG_RETENCAO": ("GLOBAIS", "Retenção da auditoria: arquivamento comprimido com hash e exclusão em lotes",
+                     ("consultar", "executar")),
 }
 
 SISTEMAS["QUALIDADE"] = "Qualidade e conformidade"  # claude-2 — qualidade

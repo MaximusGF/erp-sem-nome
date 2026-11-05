@@ -223,7 +223,7 @@ class MarcacaoAjuste(Timestamped, Base):
 
     filial_id: Mapped[int] = mapped_column(ForeignKey("filiais.id"), index=True)
     funcionario_id: Mapped[int] = mapped_column(ForeignKey("funcionarios.id"), index=True)
-    data_hora: Mapped[datetime]
+    data_hora: Mapped[datetime] = mapped_column(index=True)
     operacao: Mapped[str] = mapped_column(String(14))  # INCLUSAO | DESCONSIDERACAO
     tipo: Mapped[str] = mapped_column(String(8), default="ENTRADA")  # ENTRADA | SAIDA
     origem: Mapped[str] = mapped_column(String(8), default="MANUAL")

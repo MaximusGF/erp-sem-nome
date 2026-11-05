@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.common import RegraNegocio
 from app.database import get_db
+from app.paginacao import Pagina, pagina
 from app.modules.cadastros.models import Parceiro, Produto
 from app.modules.seguranca.recursos import RECURSO_MOVIMENTO
 from app.modules.seguranca import escopo
@@ -166,7 +167,7 @@ def preco(tipo_id: int, produto_id: int, tabela_id: int | None = None, ctx: Cont
 @router.get("", response_model=list[MovimentoResumo])
 def listar(classe: str | None = None, tipo_id: int | None = None, status: str | None = None,
            parceiro_id: int | None = None, de: date | None = None, ate: date | None = None, q: str | None = None,
-           limit: int = Query(1000, le=10000), ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
+           pag: Pagina = Depends(pagina), ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
     classes = [c for c in ([classe] if classe else RECURSO_MOVIMENTO) if ctx.pode(RECURSO_MOVIMENTO[c], "consultar")]
     if not classes:
         raise HTTPException(403, "Sem permissão para consultar movimentos")
@@ -192,7 +193,7 @@ def listar(classe: str | None = None, tipo_id: int | None = None, status: str | 
         if q.isdigit():
             filtros.append(Movimento.numero == int(q))
         stmt = stmt.where(or_(*filtros))
-    return db.scalars(stmt.order_by(Movimento.data_emissao.desc(), Movimento.id.desc()).limit(limit)).unique().all()
+    return pag.aplicar(db, stmt.order_by(Movimento.data_emissao.desc(), Movimento.id.desc()))
 
 
 @router.post("", response_model=MovimentoOut, status_code=201)

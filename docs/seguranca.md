@@ -93,6 +93,10 @@ provedor é a página pública `/sso/callback`. Testes em `backend/tests/test_se
 - A selagem (rotina `seguranca_selar_logs` ou botão) copia as alterações de `auditoria_alteracoes` agrupadas por
   registro e instante, mascara campos sensíveis e guarda o hash do conteúdo de origem. A verificação recalcula a cadeia
   e detecta evento alterado, lacuna e trilha de origem alterada ou excluída.
+- Retenção (claude-1 — produção): a rotina `auditoria_retencao` arquiva em gzip com SHA-256 e exclui as linhas de
+  `auditoria` e `auditoria_alteracoes` além do prazo (`seg_auditoria_arquivos`); de `auditoria_alteracoes` só sai o
+  que já foi selado. A verificação confere a origem arquivada pelo arquivo e a conta como "arquivada"
+  (`eventos_origem_arquivada`). Prazos e base legal em [implantacao-producao.md](implantacao-producao.md).
 - Evento operacional manual exige justificativa (10+ caracteres).
 
 ### Incidentes de segurança
@@ -138,6 +142,7 @@ permissão `SEG_ESCOPOS`; testes em `backend/tests/test_escopo_registro.py`.
 |---|---|
 | `seguranca_expirar_acessos` | Expira acessos temporários, exceções de SoD e credenciais; detecta força bruta |
 | `seguranca_selar_logs` | Sela as alterações de dados no log imutável |
+| `auditoria_retencao` | Arquiva e exclui em lotes a auditoria além da retenção (claude-1 — produção) |
 
 ## Tabelas novas
 `seg_sod_regras`, `seg_sod_conflitos`, `seg_sod_excecoes`, `seg_acessos_temporarios`, `seg_historico_concessoes`,
@@ -145,7 +150,8 @@ permissão `SEG_ESCOPOS`; testes em `backend/tests/test_escopo_registro.py`.
 `seg_politica_acesso`, `seg_politica_excecoes`, `seg_mfa`, `seg_dispositivos`, `seg_sessao_detalhes`,
 `seg_provedores_identidade`, `seg_sso_mapeamentos`, `seg_sso_estados`, `seg_identidades_externas`,
 `seg_credenciais_tecnicas`, `seg_credencial_rotacoes`, `seg_log_imutavel`, `seg_incidentes`, `seg_incidente_acoes`,
-`seg_desligamentos`, `seg_desligamento_sistemas`, `seg_escopos_registro`. Nenhuma coluna nova em tabela existente.
+`seg_desligamentos`, `seg_desligamento_sistemas`, `seg_escopos_registro`, `seg_auditoria_arquivos` (retenção da
+auditoria). Nenhuma coluna nova em tabela existente.
 
 ## Lacunas
 - **Escopo por registro:**

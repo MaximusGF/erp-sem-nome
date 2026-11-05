@@ -2,18 +2,27 @@
 
 Roda dentro do processo da API, a cada AGENDADOR_INTERVALO segundos, e registra cada rodada em
 `wkf_execucoes_rotina`. Cada rotina abre a própria sessão e confirma sozinha: uma falha não derruba as outras.
-Com mais de uma réplica do backend, ligue o agendador em apenas uma (AGENDADOR_ATIVO=false nas demais).
+
+Vários processos (WEB_CONCURRENCY > 1, ou mais de uma réplica no mesmo banco): todos sobem o laço, mas só o líder
+roda as rotinas. A liderança é um advisory lock de sessão do PostgreSQL (`pg_try_advisory_lock`), mantido numa
+conexão própria enquanto o processo vive; se o líder cair, o lock solta e outro processo assume na rodada seguinte.
+No SQLite (desenvolvimento e testes) o processo é sempre líder, como antes.
+
+Cada rotina respeita a configuração da tela Tarefas agendadas (`adm_tarefas`): desabilitada não roda, e o cron
+(no fuso da tarefa) decide se ela está devida na rodada. Sem configuração, roda a cada rodada.
 """
 import asyncio
 import logging
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
+from app import relogio
 from app.config import settings
-from app.database import SessionLocal
+from app.database import SessionLocal, engine
 
 log = logging.getLogger(__name__)
 
@@ -115,9 +124,18 @@ def _seguranca_selar_logs(db: Session) -> str:
 def _administracao_operacao(db: Session) -> str:
     from app.modules.administracao import service as adm
     metricas = len(adm.coletar_metricas(db))
+    adm.garantir_plano_padrao(db)  # claude-1 — produção: plano diário no volume de backups (BACKUP_AUTOMATICO)
     backups = adm.backups_vencidos(db)
     licencas = adm.expirar_licencas(db)
     return f"{metricas} métrica(s) do banco, {backups} backup(s) executado(s), {licencas} licença(s) expirada(s)"
+
+
+# claude-1 — produção
+def _auditoria_retencao(db: Session) -> str:
+    from app.modules.seguranca import retencao
+    r = retencao.arquivar(db)
+    return (f"retenção da auditoria: {r['auditoria']} requisição(ões) e {r['auditoria_alteracoes']} alteração(ões) "
+            f"arquivada(s) em {len(r['arquivos'])} arquivo(s)")
 
 
 # claude-1 — BI
@@ -161,6 +179,9 @@ ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     "bi_relatorios_agendados": ("Gerar os relatórios agendados do BI e avisar os destinatários",
                                 _bi_relatorios_agendados),
     "bi_alertas": ("Avaliar os alertas gerenciais do BI e escalonar os não reconhecidos", _bi_alertas),
+    # claude-1 — produção
+    "auditoria_retencao": ("Arquivar e excluir em lotes a auditoria além da retenção (só o que já foi selado)",
+                           _auditoria_retencao),
     # claude-1 — fechamento
     "portal_pagamentos": ("Confirmar pagamentos do checkout do portal e compensar as NFs faturadas",
                           _portal_pagamentos),
@@ -191,8 +212,126 @@ def executar(nome: str, origem: str = "AGENDA") -> dict:
         return {"id": execucao.id, "rotina": nome, "sucesso": execucao.sucesso, "resultado": execucao.resultado}
 
 
-async def laco() -> None:
-    while True:
-        await asyncio.sleep(settings.agendador_intervalo)
-        for nome in ROTINAS:
-            await asyncio.to_thread(executar, nome)
+# ---- liderança entre processos (claude-1 — produção) ---------------------------------------------------------
+
+CHAVE_LIDERANCA = 720_261_101  # identificador do advisory lock do agendador (qualquer inteiro fixo)
+
+
+def _conexao_lideranca():
+    """Conexão dedicada, fora do pool da aplicação: o advisory lock de sessão vale enquanto ela estiver aberta."""
+    from sqlalchemy import create_engine
+    from sqlalchemy.pool import NullPool
+    return create_engine(engine.url, poolclass=NullPool, connect_args={"options": f"-c timezone={settings.tz}"}
+                         ).connect()
+
+
+class Lideranca:
+    def __init__(self, dialeto: str | None = None, conectar: Callable | None = None) -> None:
+        self.dialeto = dialeto or engine.dialect.name
+        self._conectar = conectar or _conexao_lideranca
+        self._conexao = None
+
+    @property
+    def lider(self) -> bool:
+        return self.dialeto != "postgresql" or self._conexao is not None
+
+    def garantir(self) -> bool:
+        """Confirma ou tenta obter a liderança. Falso: outro processo é o líder (ou o banco está fora)."""
+        if self.dialeto != "postgresql":
+            return True
+        if self._conexao is not None:
+            try:
+                self._conexao.execute(text("SELECT 1"))
+                return True
+            except Exception:  # noqa: BLE001 — conexão perdida: o lock caiu junto, tenta de novo abaixo
+                log.warning("Agendador: conexão da liderança perdida; disputando de novo")
+                self.liberar()
+        try:
+            conexao = self._conectar()
+            obtido = bool(conexao.execute(text("SELECT pg_try_advisory_lock(:k)"), {"k": CHAVE_LIDERANCA}).scalar())
+            conexao.commit()
+        except Exception:  # noqa: BLE001 — banco indisponível: não roda nesta rodada
+            log.exception("Agendador: não foi possível disputar a liderança")
+            return False
+        if not obtido:
+            conexao.close()
+            return False
+        log.info("Agendador: este processo é o líder (advisory lock %s)", CHAVE_LIDERANCA)
+        self._conexao = conexao
+        return True
+
+    def liberar(self) -> None:
+        if self._conexao is not None:
+            try:
+                self._conexao.close()  # fechar a sessão solta o advisory lock
+            except Exception:  # noqa: BLE001
+                pass
+            self._conexao = None
+
+
+# ---- habilitação e cron por rotina (adm_tarefas) ------------------------------------------------------------
+
+def _no_fuso(local: datetime, fuso: str | None) -> datetime:
+    """Converte hora local (fuso de operação) para o fuso da tarefa, sem tzinfo."""
+    if not fuso or fuso == settings.tz:
+        return local
+    try:
+        return relogio.para_utc(local).astimezone(ZoneInfo(fuso)).replace(tzinfo=None)
+    except Exception:  # noqa: BLE001 — fuso inválido gravado: usa o local
+        return local
+
+
+def rotinas_devidas(db: Session, agora: datetime | None = None) -> list[str]:
+    """Rotinas que devem rodar nesta rodada, pela configuração de `adm_tarefas` (habilitação e cron)."""
+    from app.modules.administracao import service as adm
+    from app.modules.administracao.models import TarefaAgendada
+    from app.modules.workflow.models import ExecucaoRotina
+    agora = agora or datetime.now()
+    tarefas = {t.nome_job: t for t in db.scalars(select(TarefaAgendada))}
+    devidas = []
+    for nome in ROTINAS:
+        t = tarefas.get(nome)
+        if t is None:
+            devidas.append(nome)  # sem configuração: toda rodada, como sempre foi
+            continue
+        if not t.habilitado:
+            continue
+        if adm.execucao_em_andamento(db, nome, t.tempo_maximo or 300):
+            continue
+        if not t.cron:
+            devidas.append(nome)
+            continue
+        ultima = db.scalar(select(ExecucaoRotina.inicio).where(ExecucaoRotina.rotina == nome)
+                           .order_by(ExecucaoRotina.inicio.desc()).limit(1))
+        base = ultima or (agora - timedelta(seconds=settings.agendador_intervalo))
+        try:
+            proxima = adm.proxima_execucao(t.cron, _no_fuso(base, t.timezone))
+        except Exception:  # noqa: BLE001 — cron inválido gravado: não roda e fica no log
+            log.warning("Rotina %s com cron inválido: %s", nome, t.cron)
+            continue
+        if proxima is not None and proxima <= _no_fuso(agora, t.timezone):
+            devidas.append(nome)
+    return devidas
+
+
+def _rodada() -> list[str]:
+    with SessionLocal() as db:
+        return rotinas_devidas(db)
+
+
+async def laco(lideranca: Lideranca | None = None) -> None:
+    lideranca = lideranca or Lideranca()
+    try:
+        while True:
+            await asyncio.sleep(settings.agendador_intervalo)
+            if not await asyncio.to_thread(lideranca.garantir):
+                continue  # outro processo é o líder
+            try:
+                nomes = await asyncio.to_thread(_rodada)
+            except Exception:  # noqa: BLE001 — sem a configuração, a rodada é pulada (tenta na próxima)
+                log.exception("Agendador: não foi possível ler a configuração das tarefas")
+                continue
+            for nome in nomes:
+                await asyncio.to_thread(executar, nome)
+    finally:
+        lideranca.liberar()

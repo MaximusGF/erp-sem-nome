@@ -1,5 +1,4 @@
 """Transições verificáveis de privacidade; não executa expurgo nem comunicações externas."""
-from datetime import datetime, timezone
 from hashlib import sha256
 from uuid import uuid4
 
@@ -7,6 +6,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import relogio
 from app.common import RegraNegocio
 from .models import Consentimento, EventoPrivacidade, Incidente, SolicitacaoTitular, Tratamento
 
@@ -15,7 +15,7 @@ MODELOS = {"tratamentos": Tratamento, "consentimentos": Consentimento,
 
 
 def agora():
-    return datetime.now(timezone.utc).replace(tzinfo=None)
+    return relogio.agora()  # hora local do fuso de operação (TZ)
 
 
 def obter(db: Session, entidade: str, id: int, coligada_id: int):

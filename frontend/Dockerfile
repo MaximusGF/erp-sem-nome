@@ -12,6 +12,9 @@ COPY . .
 RUN npm run build
 
 FROM nginx:1.27-alpine
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# origens externas liberadas na Content-Security-Policy (widget do Pluggy Connect); sobrescreva no compose
+ENV CSP_ORIGENS_EXTERNAS="https://*.pluggy.ai"
+# modelo: o envsubst da imagem gera /etc/nginx/conf.d/default.conf na subida
+COPY nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 80

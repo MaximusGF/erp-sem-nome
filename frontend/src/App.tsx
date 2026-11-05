@@ -80,6 +80,7 @@ import * as Bi from './pages/bi' // claude-1 — BI
 import * as Ptl from './pages/portais'
 import PortalCliente from './pages/portal_cliente'
 import PortalFornecedor from './pages/portal_fornecedor'
+import { RetencaoAuditoria } from './pages/implantacao' // claude-1 — produção
 
 // [rota, nome, recurso]
 type Item = [string, string, string]
@@ -342,7 +343,8 @@ const MENU: [string, Item[]][] = [
     ['/administracao/backups', 'Backup e restauração', 'ADM_BACKUP'], ['/administracao/versoes', 'Versões', 'ADM_VERSOES'],
     ['/administracao/parametros-integracao', 'Parâmetros de integração', 'ADM_INTEGRACAO'], ['/administracao/storage', 'Storage de documentos', 'ADM_MONITOR'],
     ['/administracao/logs', 'Gerenciamento de logs', 'ADM_LOGS'], ['/administracao/homologacao', 'Homologação', 'ADM_HOMOLOGACAO'],
-    ['/administracao/incidentes', 'Incidentes, problemas e mudanças', 'ADM_ITSM'], ['/administracao/extensoes', 'Extensões e licenças', 'ADM_EXTENSOES']]],
+    ['/administracao/incidentes', 'Incidentes, problemas e mudanças', 'ADM_ITSM'], ['/administracao/extensoes', 'Extensões e licenças', 'ADM_EXTENSOES'],
+    ['/administracao/retencao-auditoria', 'Retenção da auditoria', 'SEG_RETENCAO']]],
   ['Corporativo', [['/corporativo/grupos', 'Grupo econômico', 'CORP_GRUPOS'], ['/corporativo/unidades', 'Unidades de negócio', 'CORP_UNIDADES'],
     ['/corporativo/centros-resultado', 'Centros de resultado', 'CORP_UNIDADES'], ['/corporativo/moedas', 'Moedas e câmbio', 'CORP_MOEDAS'],
     ['/corporativo/calendario', 'Calendário corporativo', 'CORP_CALENDARIO'], ['/corporativo/sequencias', 'Central de sequências', 'CORP_SEQUENCIAS'], ['/corporativo/organograma', 'Organograma', 'CORP_ORGANOGRAMA'],
@@ -609,6 +611,7 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/administracao/versoes', <Adm.Versoes />], ['/administracao/parametros-integracao', <Adm.ParametrosIntegracao />], ['/administracao/storage', <Adm.StorageDocumentos />],
   ['/administracao/logs', <Adm.GerenciamentoLogs />], ['/administracao/homologacao', <Adm.Homologacao />], ['/administracao/incidentes', <Adm.Itsm />],
   ['/administracao/extensoes', <Adm.Extensoes />],
+  ['/administracao/retencao-auditoria', <RetencaoAuditoria />],  // claude-1 — produção
   ['/config/coligadas', <Seg.Coligadas />], ['/config/filiais', <C.Filiais />], ['/config/tipos-movimento', <C.TiposMovimento />],
 ]
 

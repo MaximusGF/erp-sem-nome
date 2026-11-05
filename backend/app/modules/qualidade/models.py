@@ -24,7 +24,7 @@ class EventoQualidade(Base):
     acao: Mapped[str] = mapped_column(String(40))
     descricao: Mapped[str] = mapped_column(String(500), default="")
     usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
-    data_hora: Mapped[datetime]
+    data_hora: Mapped[datetime] = mapped_column(index=True)
 
 
 # ---- ERP-0258 plano de controle --------------------------------------------------------------------------

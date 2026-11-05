@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.database import SessionLocal
+from app.limite_login import ip_cliente
 from app.security import agora
 
 NAO_AUDITAR = {"auditoria", "auditoria_alteracoes", "sessoes", "senha_historico", "sequencias_documento",
@@ -84,7 +85,7 @@ class AuditoriaMiddleware(BaseHTTPMiddleware):
             with SessionLocal() as db:
                 db.add(Auditoria(
                     data_hora=agora(), usuario_id=usuario_id, usuario_email=getattr(request.state, "usuario_email", None),
-                    ip=request.client.host if request.client else None, metodo=request.method,
+                    ip=ip_cliente(request), metodo=request.method,
                     rota=(caminho + (f"?{request.url.query}" if request.url.query else ""))[:250],
                     status=resposta.status_code, duracao_ms=int((time.perf_counter() - inicio) * 1000),
                     detalhe=json.dumps({"filial": request.headers.get("x-filial-id"),

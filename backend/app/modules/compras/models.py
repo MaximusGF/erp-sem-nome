@@ -120,7 +120,7 @@ class RequisicaoAprovacao(Base):
     descricao: Mapped[str] = mapped_column(String(80))
     decisao: Mapped[str] = mapped_column(String(10), default="PENDENTE")  # PENDENTE | APROVADO | REPROVADO
     usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
-    data_hora: Mapped[datetime | None]
+    data_hora: Mapped[datetime | None] = mapped_column(index=True)
     observacao: Mapped[str | None] = mapped_column(String(255))
 
 

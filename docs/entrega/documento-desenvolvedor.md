@@ -226,7 +226,8 @@ A rota abre uma transação; o serviço do domínio chama os serviços dos outro
 
 `app/agendador.py` roda dentro do processo da API a cada `AGENDADOR_INTERVALO` segundos (padrão 300). Cada rotina
 abre a própria sessão, confirma sozinha e registra a execução em `wkf_execucoes_rotina`; uma falha não derruba as
-outras. Com mais de uma réplica, ligue o agendador em uma só (`AGENDADOR_ATIVO=false` nas demais).
+outras. Com vários workers ou réplicas, só o líder (advisory lock do PostgreSQL) roda as rotinas, e cada rotina
+respeita a habilitação e o cron da tela Tarefas agendadas ([implantacao-producao.md](../implantacao-producao.md)).
 
 | Rotina | O que faz |
 |---|---|
@@ -239,6 +240,7 @@ outras. Com mais de uma réplica, ligue o agendador em uma só (`AGENDADOR_ATIVO
 | `sincronizar_agregadores` | Busca extrato pelo agregador de Open Finance |
 | `importacoes_agendadas` | Roda conectores de importação agendados |
 | `sla_chamados` | Escala chamados de serviço pelo SLA |
+| `auditoria_retencao` | Arquiva (gzip + SHA-256) e exclui em lotes a auditoria além da retenção, só o que já foi selado |
 
 Qualquer rotina pode ser disparada manualmente por `POST /api/workflow/rotinas/{nome}/executar`, e o histórico
 fica em `GET /api/workflow/rotinas/execucoes`.
@@ -284,6 +286,9 @@ outra coligada pelo id devolve 404, nunca o dado. Há testes de isolamento por d
 - **Alterações de dados:** um evento `before_flush` do SQLAlchemy grava em `auditoria_alteracoes` o valor
   anterior e o novo de cada campo alterado. Campos sensíveis (`senha_hash`, certificados, segredos, XML) não são
   gravados, e tabelas de alto volume (kardex, saldos, sessões) ficam de fora.
+- **Retenção:** as duas tabelas têm prazo em meses (`AUDITORIA_RETENCAO_MESES` 24, `AUDITORIA_ALTERACOES_RETENCAO_MESES`
+  72); o excedente vai para arquivos comprimidos com hash e a cadeia do log imutável continua verificável
+  ([implantacao-producao.md](../implantacao-producao.md)).
 
 ### 5.5 Segredos e dados pessoais
 
@@ -419,6 +424,7 @@ docker compose up -d --build
 
 | Variável | Padrão | Uso |
 |---|---|---|
+| `TZ` | `America/Manaus` | fuso de operação da aplicação, do contêiner e do PostgreSQL ([implantacao-producao.md](../implantacao-producao.md)) |
 | `DATABASE_URL` | Postgres do compose | conexão do banco |
 | `SECRET_KEY` | (troque) | assinatura do JWT |
 | `ENCRYPTION_KEY` | (troque) | criptografia de certificados e segredos |
@@ -430,6 +436,8 @@ docker compose up -d --build
 | `FISCAL_SEFAZ_MODO` / `FISCAL_AMBIENTE` | `SIMULADO` / 2 | NF-e real ou simulada; produção (1) ou homologação (2) |
 | `SMTP_*` | vazio | envio de e-mail |
 | `AGENDADOR_ATIVO` / `AGENDADOR_INTERVALO` | `true` / 300 | rotinas periódicas |
+| `WEB_CONCURRENCY` | 2 | workers do uvicorn (o agendador roda só no líder) |
+| `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` / `DB_POOL_RECYCLE` / `DB_POOL_TIMEOUT` | 5 / 10 / 1800 / 30 | pool de conexões por worker |
 | `CONSULTA_DB_USER` / `CONSULTA_DB_PASSWORD` | — | usuário somente leitura das consultas SQL e cubos |
 
 Em produção, troque `SECRET_KEY`, `ENCRYPTION_KEY`, `ADMIN_PASSWORD` e `DB_PASSWORD`, desligue `SEED_DEMO` e

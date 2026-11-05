@@ -5,6 +5,7 @@ tabelas que já existem. Em um banco já em uso (com dados que não se quer perd
 
 - cria as tabelas que faltam (o mesmo que o `create_all` da subida faz);
 - gera `ALTER TABLE ... ADD COLUMN` para cada coluna do modelo que não existe no banco;
+- cria os índices do modelo que faltam no banco (`CREATE INDEX IF NOT EXISTS`);
 - nunca remove coluna, nunca troca tipo e nunca mexe em dado — o que não cabe nessas regras é só listado;
 - cria ou atualiza as visões das Consultas SQL (`vw_usuarios`, `vw_usuario_acessos`, `vw_perfis_permissoes`,
   `vw_dicionario_tabelas`, `vw_dicionario_colunas`) e regenera o dicionário de dados.
@@ -19,7 +20,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from sqlalchemy import inspect, text  # noqa: E402
-from sqlalchemy.schema import CreateTable  # noqa: E402
+from sqlalchemy.schema import CreateIndex, CreateTable  # noqa: E402
 
 from app.database import Base, engine  # noqa: E402
 import app.main  # noqa: E402,F401  importa todos os módulos para popular o metadata
@@ -36,12 +37,19 @@ def main() -> None:
 
     tabelas_novas = [t for t in Base.metadata.sorted_tables if t.name not in existentes]
     adicoes: list[tuple[str, str]] = []
+    indices = []
     avisos: list[str] = []
 
     for tabela in Base.metadata.sorted_tables:
         if tabela.name not in existentes:
             continue
         no_banco = {c["name"]: c for c in inspetor.get_columns(tabela.name)}
+        indices_banco = {i["name"] for i in inspetor.get_indexes(tabela.name)}
+        sem_decisao = {c.name for c in tabela.columns if c.name not in no_banco and not c.nullable
+                       and c.server_default is None and c.default is None}
+        # índice de coluna nova é criado depois dela; o de coluna que exige decisão manual fica para depois
+        indices.extend(i for i in tabela.indexes if i.name and i.name not in indices_banco
+                       and not any(c.name in sem_decisao for c in i.columns))
         for coluna in tabela.columns:
             if coluna.name in no_banco:
                 continue
@@ -65,11 +73,13 @@ def main() -> None:
         print(f"Colunas a acrescentar ({len(adicoes)}):")
         for _, sql in adicoes:
             print(f"  {sql}")
+    if indices:
+        print(f"Índices a criar ({len(indices)}): " + ", ".join(i.name for i in indices))
     if avisos:
         print(f"Precisam de decisão manual ({len(avisos)}):")
         for aviso in avisos:
             print(f"  {aviso}")
-    if not (tabelas_novas or adicoes or avisos):
+    if not (tabelas_novas or adicoes or indices or avisos):
         print("Banco já está igual ao modelo")
         return
     if not aplicar:
@@ -80,11 +90,18 @@ def main() -> None:
         with engine.begin() as conexao:
             conexao.execute(CreateTable(tabela))
         print(f"  criada {tabela.name}")
+        for indice in tabela.indexes:
+            with engine.begin() as conexao:
+                conexao.execute(CreateIndex(indice, if_not_exists=True))
     for nome, sql in adicoes:
         with engine.begin() as conexao:
             conexao.execute(text(sql))
         print(f"  ok {sql}")
-    print(f"\nAplicado: {len(tabelas_novas)} tabela(s) e {len(adicoes)} coluna(s). "
+    for indice in indices:
+        with engine.begin() as conexao:
+            conexao.execute(CreateIndex(indice, if_not_exists=True))
+        print(f"  índice {indice.name}")
+    print(f"\nAplicado: {len(tabelas_novas)} tabela(s), {len(adicoes)} coluna(s) e {len(indices)} índice(s). "
           "Nenhum dado foi removido.")
 
 

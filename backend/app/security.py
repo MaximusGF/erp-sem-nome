@@ -1,6 +1,6 @@
 """Autenticação: senhas, tokens e sessões (revogáveis, com expiração por inatividade)."""
 import secrets
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
 
 import bcrypt
 import jwt
@@ -9,6 +9,7 @@ from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import relogio
 from app.config import settings
 from app.database import get_db
 
@@ -17,7 +18,8 @@ ERRO_SESSAO = HTTPException(401, "Sessão inválida ou expirada", headers={"WWW-
 
 
 def agora() -> datetime:
-    return datetime.now(timezone.utc).replace(tzinfo=None)
+    """Data e hora local do fuso de operação (TZ), como o resto do sistema."""
+    return relogio.agora()
 
 
 def hash_password(senha: str) -> str:
@@ -49,7 +51,8 @@ ESCOPOS_EXTERNOS = ("PORTAL_CLIENTE", "PORTAL_FORNECEDOR")
 
 
 def emitir_token(sub: int, jti: str, escopo: str, expira: datetime) -> str:
-    return jwt.encode({"sub": str(sub), "jti": jti, "esc": escopo, "exp": expira.replace(tzinfo=timezone.utc)},
+    # `expira` é hora local sem fuso; o `exp` do JWT é um instante (UTC)
+    return jwt.encode({"sub": str(sub), "jti": jti, "esc": escopo, "exp": relogio.para_utc(expira)},
                       settings.secret_key, algorithm="HS256")
 
 

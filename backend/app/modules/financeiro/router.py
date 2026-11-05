@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.common import RegraNegocio
 from app.crud import crud_router
 from app.database import get_db
+from app.paginacao import Pagina, pagina
 from app.modules.financeiro import consultas, service
 from app.modules.financeiro.models import (
     Acordo, Baixa, ContaBancaria, MovimentoBancario, TipoDocumento, Titulo,
@@ -158,7 +159,7 @@ def listar_titulos(
     vencimento_de: date | None = None, vencimento_ate: date | None = None, previsao_de: date | None = None,
     previsao_ate: date | None = None, baixa_de: date | None = None, baixa_ate: date | None = None,
     valor_min: Decimal | None = None, valor_max: Decimal | None = None, vencidos: bool = False,
-    adiantamento: bool | None = None, q: str | None = None, limit: int = Query(2000, le=20000),
+    adiantamento: bool | None = None, q: str | None = None, pag: Pagina = Depends(pagina),
     ctx: Contexto = Depends(perm(TIT)), db: Session = Depends(get_db),
 ):
     f = _filtros(tipo, status, parceiro_id, natureza_id, tipo_documento_id, centro_custo_id, emissao_de, emissao_ate,
@@ -168,7 +169,29 @@ def listar_titulos(
     clausula = escopo.condicao(db, ctx, "TITULOS", ESCOPO_TITULOS)  # escopo por registro
     if clausula is not None:
         stmt = stmt.where(clausula)
-    return db.scalars(stmt.order_by(Titulo.vencimento, Titulo.id).limit(limit)).unique().all()
+    return pag.aplicar(db, stmt.order_by(Titulo.vencimento, Titulo.id))
+
+
+@router.get("/baixas", response_model=list[BaixaOut])
+def listar_baixas(tipo: str | None = Query(None, pattern="^(RECEBER|PAGAR)$"), de: date | None = None,
+                  ate: date | None = None, conta_id: int | None = None, estornadas: bool | None = None,
+                  pag: Pagina = Depends(pagina), ctx: Contexto = Depends(perm(TIT)), db: Session = Depends(get_db)):
+    """Baixas (pagamentos e recebimentos) das filiais do usuário, paginadas (claude-1 — produção)."""
+    stmt = select(Baixa).join(Titulo, Titulo.id == Baixa.titulo_id).where(Titulo.filial_id.in_(ctx.filiais_ids))
+    clausula = escopo.condicao(db, ctx, "TITULOS", ESCOPO_TITULOS)
+    if clausula is not None:
+        stmt = stmt.where(clausula)
+    if tipo:
+        stmt = stmt.where(Titulo.tipo == tipo)
+    if de:
+        stmt = stmt.where(Baixa.data >= de)
+    if ate:
+        stmt = stmt.where(Baixa.data <= ate)
+    if conta_id:
+        stmt = stmt.where(Baixa.conta_bancaria_id == conta_id)
+    if estornadas is not None:
+        stmt = stmt.where(Baixa.estornada.is_(estornadas))
+    return pag.aplicar(db, stmt.order_by(Baixa.data.desc(), Baixa.id.desc()))
 
 
 @router.get("/titulos/resumo")
@@ -342,7 +365,7 @@ def extrato(conta_id: int, de: date, ate: date, somente: str | None = Query(None
 
 @router.get("/movimentos", response_model=list[MovimentoOut])
 def listar_movimentos(conta_id: int | None = None, de: date | None = None, ate: date | None = None,
-                      limit: int = Query(2000, le=20000), ctx: Contexto = Depends(perm(EXT)),
+                      pag: Pagina = Depends(pagina), ctx: Contexto = Depends(perm(EXT)),
                       db: Session = Depends(get_db)):
     contas = select(ContaBancaria.id).where(ContaBancaria.coligada_id == ctx.coligada.id)
     stmt = select(MovimentoBancario).where(MovimentoBancario.conta_bancaria_id.in_(contas))
@@ -352,7 +375,7 @@ def listar_movimentos(conta_id: int | None = None, de: date | None = None, ate: 
         stmt = stmt.where(MovimentoBancario.data >= de)
     if ate:
         stmt = stmt.where(MovimentoBancario.data <= ate)
-    return db.scalars(stmt.order_by(MovimentoBancario.data, MovimentoBancario.id).limit(limit)).all()
+    return pag.aplicar(db, stmt.order_by(MovimentoBancario.data, MovimentoBancario.id))
 
 
 def _mov(db: Session, id: int, ctx: Contexto) -> MovimentoBancario:

@@ -700,4 +700,4 @@ class EventoEstoque(Base):
     acao: Mapped[str] = mapped_column(String(40))
     descricao: Mapped[str] = mapped_column(String(500))
     usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
-    data_hora: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    data_hora: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, index=True)

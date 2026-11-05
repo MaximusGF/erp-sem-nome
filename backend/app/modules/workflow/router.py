@@ -2,7 +2,7 @@ import json
 from datetime import date, datetime
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -444,11 +444,14 @@ def listar_respostas(id: int, ctx: Contexto = Depends(perm(PROC, "consultar")), 
 # ---- Notificações (ERP-0349) ---------------------------------------------------------------
 
 @router.get("/notificacoes")
-def minhas_notificacoes(nao_lidas: bool = False, usuario: Usuario = Depends(get_current_user),
-                        db: Session = Depends(get_db)):
-    lista = notificacoes.minhas(db, usuario.id, nao_lidas)
+def minhas_notificacoes(response: Response, nao_lidas: bool = False, limite: int = Query(50, ge=1, le=1000),
+                        usuario: Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
+    lista = notificacoes.minhas(db, usuario.id, nao_lidas, limite)
     pendentes = db.scalar(select(func.count()).select_from(Notificacao).where(
         Notificacao.usuario_id == usuario.id, Notificacao.lida_em.is_(None)))
+    total = db.scalar(select(func.count()).select_from(Notificacao).where(Notificacao.usuario_id == usuario.id, *(
+        [Notificacao.lida_em.is_(None)] if nao_lidas else [])))
+    response.headers["X-Total-Count"] = str(total)  # claude-1 — produção
     return {"nao_lidas": pendentes,
             "itens": [{"id": n.id, "tipo": n.tipo, "titulo": n.titulo, "mensagem": n.mensagem, "link": n.link,
                        "criada_em": n.criada_em, "lida_em": n.lida_em, "email_enviado": n.email_enviado}

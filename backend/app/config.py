@@ -1,8 +1,26 @@
 import os
+import time
 
 
 class Settings:
+    # fuso de operação: datas "de hoje", criado_em e eventos ficam no horário local (Manaus = UTC-4, sem horário
+    # de verão). O contêiner e o PostgreSQL usam o mesmo TZ (docker-compose.yml).
+    tz = os.getenv("TZ", "America/Manaus")
+    # producao: a subida recusa segredos padrão/fracos e força SEED_DEMO=false e ENABLE_DOCS=false (app/instalacao.py)
+    ambiente = os.getenv("AMBIENTE", "desenvolvimento").strip().lower()
+    # limite de tentativas de login com falha por IP, numa janela deslizante (0 desliga); contado em memória, por
+    # processo (com WEB_CONCURRENCY > 1, cada worker conta o seu)
+    login_limite_falhas = int(os.getenv("LOGIN_LIMITE_FALHAS", "10"))
+    login_limite_janela = int(os.getenv("LOGIN_LIMITE_JANELA", "900"))  # segundos
+    # proxies cujo cabeçalho X-Real-IP / X-Forwarded-For é aceito como IP do cliente (nginx e Caddy na rede do compose)
+    proxies_confiaveis = [p.strip() for p in os.getenv(
+        "PROXIES_CONFIAVEIS", "127.0.0.1/32,::1/128,172.16.0.0/12").split(",") if p.strip()]
     database_url = os.getenv("DATABASE_URL", "sqlite:///./erp.db")
+    # pool de conexões do SQLAlchemy (por processo/worker da API; PostgreSQL)
+    db_pool_size = int(os.getenv("DB_POOL_SIZE", "5"))
+    db_max_overflow = int(os.getenv("DB_MAX_OVERFLOW", "10"))
+    db_pool_recycle = int(os.getenv("DB_POOL_RECYCLE", "1800"))  # segundos
+    db_pool_timeout = int(os.getenv("DB_POOL_TIMEOUT", "30"))
     secret_key = os.getenv("SECRET_KEY", "dev-secret-troque-em-producao-0123456789")
     token_minutes = int(os.getenv("TOKEN_MINUTES", "480"))
     admin_email = os.getenv("ADMIN_EMAIL", "admin@erp.local")
@@ -32,6 +50,30 @@ class Settings:
     # agendador interno de rotinas (escalonamento, outbox, prazos); intervalo em segundos
     agendador_ativo = os.getenv("AGENDADOR_ATIVO", "true").lower() == "true"
     agendador_intervalo = int(os.getenv("AGENDADOR_INTERVALO", "300"))
+    # retenção da auditoria (rotina auditoria_retencao): meses na tabela antes de ir para o arquivo comprimido.
+    # Requisições: o Marco Civil (art. 15) exige ao menos 6 meses de registros de acesso; padrão 24.
+    # Alterações de dados: sustentam escrituração fiscal/contábil (prazo decadencial de 5 anos, CTN art. 173/174,
+    # com folga); padrão 72. O arquivo continua guardado e é a prova; só sai da tabela.
+    auditoria_retencao_meses = int(os.getenv("AUDITORIA_RETENCAO_MESES", "24"))
+    auditoria_alteracoes_retencao_meses = int(os.getenv("AUDITORIA_ALTERACOES_RETENCAO_MESES", "72"))
+    auditoria_arquivo_dir = os.getenv("AUDITORIA_ARQUIVO_DIR", "/backups/auditoria-arquivo")
+    auditoria_arquivo_limite = int(os.getenv("AUDITORIA_ARQUIVO_LIMITE", "50000"))  # linhas por tabela por rodada
+    # backup automático do banco (rotina administracao_operacao): plano diário criado uma vez, no volume montado
+    backup_automatico = os.getenv("BACKUP_AUTOMATICO", "false").lower() == "true"
+    backup_dir = os.getenv("BACKUP_DIR", "/backups")
+    backup_retencao_dias = int(os.getenv("BACKUP_RETENCAO_DIAS", "14"))
+    backup_hora = int(os.getenv("BACKUP_HORA", "2"))  # hora local a partir da qual o backup do dia roda
+    # a cada N dias, o backup do agendador é restaurado num banco temporário para provar que abre (0 desliga)
+    backup_teste_restauracao_dias = int(os.getenv("BACKUP_TESTE_RESTAURACAO_DIAS", "7"))
+
+    @property
+    def producao(self) -> bool:
+        return self.ambiente in ("producao", "produção", "production", "prod")
 
 
 settings = Settings()
+
+# alinha datetime.now()/date.today() do processo ao fuso de operação (Linux/macOS; no Windows vale o fuso do sistema)
+if hasattr(time, "tzset"):
+    os.environ["TZ"] = settings.tz
+    time.tzset()

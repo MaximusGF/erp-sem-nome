@@ -131,8 +131,11 @@ def ativar(db: Session, tipo: str, token: str, senha: str, aceito_termos: bool) 
 
 
 def login(db: Session, tipo: str, email: str, senha: str, ip: str | None) -> dict:
+    from app.limite_login import limitador  # claude-1 — produção: limite de falhas por IP
+    limitador.verificar(ip)
     conta = db.scalar(select(ContaPortal).where(ContaPortal.tipo == tipo, ContaPortal.email == email.strip().lower()))
     if conta is None or conta.status != "ATIVO" or (conta.bloqueado_ate and conta.bloqueado_ate > agora()):
+        limitador.registrar_falha(ip)
         raise HTTPException(401, MSG_LOGIN)
     if not verify_password(senha, conta.senha_hash or ""):
         p = seg.politica(db)
@@ -140,9 +143,11 @@ def login(db: Session, tipo: str, email: str, senha: str, ip: str | None) -> dic
         if p.tentativas and conta.tentativas_falhas >= p.tentativas:
             conta.bloqueado_ate, conta.tentativas_falhas = agora() + timedelta(minutes=p.bloqueio_minutos), 0
         db.commit()
+        limitador.registrar_falha(ip)
         raise HTTPException(401, MSG_LOGIN)
     parceiro = db.get(Parceiro, conta.parceiro_id)
     if parceiro is None or not parceiro.ativo:
+        limitador.registrar_falha(ip)
         raise HTTPException(401, MSG_LOGIN)
     conta.tentativas_falhas, conta.bloqueado_ate, conta.ultimo_acesso = 0, None, agora()
     escopo, inicio = ESCOPO[tipo], agora()

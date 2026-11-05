@@ -1,8 +1,9 @@
 // claude-1 — lane B: segurança e identidades (ERP-0358 a ERP-0368) e a tela genérica usada também na administração técnica.
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { api, baixar, dataBR, setToken } from '../api'
+import { api, apiLista, baixar, dataBR, setToken } from '../api'
 import Modal from '../components/Modal'
+import Paginador, { TAMANHO_PAGINA } from '../components/Paginador'
 
 export const rotulo = (s?: string | null) => (s ?? '').replaceAll('_', ' ').toLowerCase().replace(/^./, c => c.toUpperCase())
 export const dataHora = (s?: string | null) => (s ? `${dataBR(s)} ${String(s).slice(11, 16)}` : '')
@@ -97,10 +98,24 @@ function limpar(def: Def, f: any) {
   return def.preparar ? def.preparar({ ...f, ...corpo }) : corpo
 }
 
+/** Lista paginada no servidor (X-Total-Count); rotas sem paginação ignoram limite/offset e mostram tudo. */
+function useListaPaginada(caminho: string) {
+  const [lista, setLista] = useState<any[]>([])
+  const [total, setTotal] = useState(0)
+  const [offset, setOffset] = useState(0)
+  const [erro, setErro] = useState('')
+  const carregar = useCallback(async () => {
+    try { const p = await apiLista(caminho, { limite: TAMANHO_PAGINA, offset }); setLista(Array.isArray(p.itens) ? p.itens : []); setTotal(p.total); setErro('') } catch (e: any) { setErro(e.message) }
+  }, [caminho, offset])
+  useEffect(() => { carregar() }, [carregar])
+  useEffect(() => { setOffset(0) }, [caminho])
+  return { lista, carregar, erro, total, offset, setOffset }
+}
+
 export function TelaCrud({ def }: { def: Def }) {
   const [filtro, setFiltro] = useState<Record<string, string>>({})
   const qs = Object.entries(filtro).filter(([, v]) => v).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')
-  const { lista, carregar, erro: erroLista } = useLista(`${def.lista ?? def.base}${qs ? `?${qs}` : ''}`)
+  const { lista, carregar, erro: erroLista, total, offset, setOffset } = useListaPaginada(`${def.lista ?? def.base}${qs ? `?${qs}` : ''}`)
   const [form, setForm] = useState<any | null>(null)
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState('')
@@ -145,6 +160,7 @@ export function TelaCrud({ def }: { def: Def }) {
       <tbody>{lista.map((x, i) => <tr key={x.id ?? i} className="clicavel" onClick={() => { setErro(''); setAviso(''); setForm({ ...x }); if (x.id) recarregar(x.id) }}>
         {def.colunas.map(([k, , fmt]) => <td key={k}>{fmt ? fmt(x) : ['status', 'estado_conector', 'situacao_sessao', 'resultado'].includes(k) ? <Status s={x[k]} /> : typeof x[k] === 'boolean' ? (x[k] ? 'Sim' : 'Não') : String(x[k] ?? '')}</td>)}</tr>)}</tbody>
     </table>{lista.length === 0 && <div className="vazio">Nenhum registro.</div>}</div>
+    <Paginador total={total} limite={TAMANHO_PAGINA} offset={offset} onMudar={setOffset} />
     {form && <Modal largo titulo={form.id ? `${def.titulo} — ${form.codigo ?? form.numero ?? form.id_incidente ?? form.chave ?? form.nome ?? `#${form.id}`}` : `Novo: ${def.titulo}`} onFechar={() => setForm(null)}>
       {erro && <div className="erro">{erro}</div>}{aviso && <div className="aviso">{aviso}</div>}
       {form.status && <p><Status s={form.status} /></p>}

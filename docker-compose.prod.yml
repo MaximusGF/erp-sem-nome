@@ -1,0 +1,59 @@
+# Produção: use junto com o docker-compose.yml (Docker Compose 2.24 ou mais novo, por causa do !reset):
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# Passo a passo em docs/implantacao-producao.md. Os valores vêm do arquivo .env (modelo em .env.example).
+services:
+  db:
+    restart: unless-stopped
+
+  backend:
+    restart: unless-stopped
+    environment:
+      AMBIENTE: producao
+      # obrigatórios: sem eles o compose nem sobe; fracos ou de exemplo, a API recusa a subida
+      SECRET_KEY: ${SECRET_KEY:?defina SECRET_KEY no .env}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?defina ENCRYPTION_KEY no .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?defina ADMIN_PASSWORD no .env}
+      DB_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no .env}
+      DATABASE_URL: postgresql+psycopg://erp:${DB_PASSWORD}@db:5432/erp
+      SEED_DEMO: "false"
+      ENABLE_DOCS: "false"
+      CORS_ORIGINS: https://${DOMINIO:?defina DOMINIO no .env}
+      LOGIN_LIMITE_FALHAS: ${LOGIN_LIMITE_FALHAS:-10}
+      LOGIN_LIMITE_JANELA: ${LOGIN_LIMITE_JANELA:-900}
+      FISCAL_SEFAZ_MODO: ${FISCAL_SEFAZ_MODO:-SIMULADO}
+      FISCAL_AMBIENTE: ${FISCAL_AMBIENTE:-2}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_TLS: ${SMTP_TLS:-true}
+      SMTP_FROM: ${SMTP_FROM:-erp@localhost}
+
+  frontend:
+    restart: unless-stopped
+    environment:
+      CSP_ORIGENS_EXTERNAS: ${CSP_ORIGENS_EXTERNAS:-https://*.pluggy.ai}
+    # em produção a interface só é acessada pelo Caddy (HTTPS); a porta 8080 deixa de ser publicada
+    ports: !reset []
+
+  caddy:
+    image: caddy:2.8.4-alpine
+    restart: unless-stopped
+    environment:
+      DOMINIO: ${DOMINIO:?defina DOMINIO no .env}
+      ACME_EMAIL: ${ACME_EMAIL:?defina ACME_EMAIL no .env}
+      TZ: ${TZ:-America/Manaus}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - frontend
+
+volumes:
+  caddy_data:
+  caddy_config:

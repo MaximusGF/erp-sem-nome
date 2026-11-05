@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from app import agendador, seed
@@ -11,6 +12,7 @@ from app.auditoria import AuditoriaMiddleware, instalar_log_alteracoes
 from app.common import RegraNegocio
 from app.config import settings
 from app.database import Base, SessionLocal, engine
+from app.instalacao import ConfiguracaoInsegura, verificar_instalacao
 from app.modules import dashboard
 from app.modules.atlas.router import router as atlas_router
 from app.modules.bancario.integracao_router import router as bancario_canais_router
@@ -24,6 +26,7 @@ from app.modules.estoque.router_consignacao import router as estoque_consignacao
 from app.modules.logistica.router_rotas import router as logistica_rotas_router  # claude-1 — fechamento
 from app.modules.seguranca.escopo_router import router as seguranca_escopo_router  # claude-1 — fechamento
 from app.modules.bancario import openfinance_router  # claude-1 — fechamento
+from app.modules.seguranca.retencao_router import router as seguranca_retencao_router  # claude-1 — produção
 from app.modules.consultas.router import router as consultas_router
 from app.modules.contabil.avancado_router import router as contabil_avancado_router  # lane A
 from app.modules.contabil.router import router as contabil_router
@@ -77,15 +80,40 @@ from app.modules.producao.router import router as producao_router  # claude-2 �
 from app.modules.patrimonio.router_gestao import router as patrimonio_gestao_router  # claude-2 — patrimônio
 from app.modules.manutencao.router import router as manutencao_router  # claude-2 — manutenção e facilities
 
+# claude-1 — produção: em AMBIENTE=producao, segredos padrão/fracos impedem a subida (mensagem clara no log)
+try:
+    verificar_instalacao(settings)
+except ConfiguracaoInsegura as exc:
+    raise SystemExit(f"ERRO DE CONFIGURAÇÃO\n{exc}") from None
+
 instalar_log_alteracoes()
+
+
+CHAVE_SUBIDA = 720_261_102  # advisory lock da preparação do banco (vários workers sobem juntos)
+
+
+def _preparar_banco() -> None:
+    """create_all e carga inicial. Com vários workers no PostgreSQL, um de cada vez (advisory lock): o primeiro cria,
+    os outros encontram tudo pronto."""
+    def preparar():
+        Base.metadata.create_all(engine)
+        with SessionLocal() as db:
+            seed.executar(db)
+    if engine.dialect.name != "postgresql":
+        preparar()
+        return
+    with engine.connect() as trava:
+        trava.execute(text("SELECT pg_advisory_lock(:k)"), {"k": CHAVE_SUBIDA})
+        try:
+            preparar()
+        finally:
+            trava.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": CHAVE_SUBIDA})
 
 
 @asynccontextmanager
 async def lifespan(aplicacao: FastAPI):
     if not getattr(aplicacao.state, "banco_pronto", False):  # os testes restauram um banco já montado
-        Base.metadata.create_all(engine)
-        with SessionLocal() as db:
-            seed.executar(db)
+        _preparar_banco()
     tarefa = asyncio.create_task(agendador.laco()) if settings.agendador_ativo else None
     yield
     if tarefa:
@@ -126,7 +154,7 @@ async def trace_api_publica(request, call_next):  # lane A — trace distribuíd
                                  atributos={"http_status": status, "origem_externa": bool(recebido)})
             db.commit()
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=True,
-                   allow_methods=["*"], allow_headers=["*"])
+                   allow_methods=["*"], allow_headers=["*"], expose_headers=["X-Total-Count", "X-Limite", "X-Offset"])
 
 
 @app.exception_handler(RegraNegocio)
@@ -171,6 +199,7 @@ api.include_router(logistica_rotas_router)  # claude-1 — fechamento
 api.include_router(seguranca_escopo_router)  # claude-1 — fechamento
 api.include_router(openfinance_router.router)  # claude-1 — fechamento
 api.include_router(openfinance_router.publico)  # claude-1 — fechamento
+api.include_router(seguranca_retencao_router)  # claude-1 — produção
 
 
 @api.get("/health", tags=["Core"])

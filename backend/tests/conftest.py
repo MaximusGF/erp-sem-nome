@@ -49,9 +49,11 @@ def _guardar_modelo() -> None:
 
 @pytest.fixture()
 def client():
+    from app.limite_login import limitador
     from app.modules.integracoes.plataforma import zerar_cotas
     _restaurar_modelo()
     zerar_cotas()  # a cota por credencial é contada em memória; ids de credencial se repetem entre testes
+    limitador.zerar()  # falhas de login por IP também (todos os testes chegam do mesmo "IP")
     with TestClient(app) as c:  # a subida cria o esquema e a carga só no primeiro teste (depois já existem)
         _guardar_modelo()
         r = c.post("/api/auth/login", data={"username": "admin@erp.local", "password": "Teste@1234"})

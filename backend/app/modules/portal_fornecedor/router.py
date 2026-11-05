@@ -48,7 +48,8 @@ def _base64(texto: str, nome: str) -> bytes:
 
 @publico.post("/auth/login")
 def login(request: Request, form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
-    r = contas.login(db, "FORNECEDOR", form.username, form.password, request.client.host if request.client else None)
+    from app.limite_login import ip_cliente
+    r = contas.login(db, "FORNECEDOR", form.username, form.password, ip_cliente(request))
     db.commit()
     return r
 

@@ -1,10 +1,14 @@
 services:
   db:
     image: postgres:16-alpine
+    # fuso de operação também no banco: now() e CURRENT_DATE no horário local
+    command: ["postgres", "-c", "timezone=${TZ:-America/Manaus}", "-c", "log_timezone=${TZ:-America/Manaus}"]
     environment:
       POSTGRES_DB: erp
       POSTGRES_USER: erp
       POSTGRES_PASSWORD: ${DB_PASSWORD:-erp}
+      TZ: ${TZ:-America/Manaus}
+      PGTZ: ${TZ:-America/Manaus}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -18,6 +22,7 @@ services:
       additional_contexts:
         certs: ./certs
     environment:
+      TZ: ${TZ:-America/Manaus}
       DATABASE_URL: postgresql+psycopg://erp:${DB_PASSWORD:-erp}@db:5432/erp
       SECRET_KEY: ${SECRET_KEY:-troque-esta-chave-em-producao-0123456789}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@erp.local}
@@ -25,6 +30,18 @@ services:
       SEED_DEMO: ${SEED_DEMO:-true}
       ENABLE_DOCS: ${ENABLE_DOCS:-true}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:-dev-chave-de-certificados-troque-em-producao}
+      # backup automático diário (pg_dump cifrado + SHA-256) no volume "backups"; veja docs/implantacao-producao.md
+      BACKUP_AUTOMATICO: ${BACKUP_AUTOMATICO:-true}
+      BACKUP_DIR: /backups
+      BACKUP_RETENCAO_DIAS: ${BACKUP_RETENCAO_DIAS:-14}
+      BACKUP_HORA: ${BACKUP_HORA:-2}
+      BACKUP_TESTE_RESTAURACAO_DIAS: ${BACKUP_TESTE_RESTAURACAO_DIAS:-7}
+      # processos da API (o agendador roda só em um, por advisory lock) e pool de conexões por processo
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-5}
+      DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-10}
+    volumes:
+      - backups:/backups
     depends_on:
       db:
         condition: service_healthy
@@ -41,3 +58,4 @@ services:
 
 volumes:
   pgdata:
+  backups:
