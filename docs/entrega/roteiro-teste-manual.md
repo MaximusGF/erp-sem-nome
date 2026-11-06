@@ -244,6 +244,40 @@ Fluxo: pedido de compra → aprovação → nota do fornecedor → estoque, tít
 
 ## Fase 12 — Módulos novos
 
+### 12.A — Engenharia Bontempo (contratos, vistorias, medições e passagem de pasta)
+
+Usuários da carga de testes (senha `Teste@2026`): eng.consultor@, eng.lider@, eng.conferente@, eng.conferente2@ e
+eng.gerente@teste.local. Os contratos `TST-ENG-01` a `TST-ENG-12` já estão em cada etapa. Regras completas em
+[engenharia-bontempo.md](../engenharia-bontempo.md).
+
+| # | Caminho | Passo | Resultado esperado |
+|---|---|---|---|
+| 12.A.1 | Engenharia Bontempo → Contratos → Novo contrato (consultor) | Salve sem cliente; depois sem "Em obra?" | Recusas com a regra |
+| 12.A.2 | | Salve com o número de contrato de outro | "Já existe contrato com o número…" |
+| 12.A.3 | Contrato → Ambientes | Marque um requisito "Não" | Ambiente não apto, com o impedimento listado; em branco não impede |
+| 12.A.4 | | Contrato em obra × sem obra | 8 requisitos (em obra) × 6 (sem obra, com Iluminação Bontempo) |
+| 12.A.5 | Contrato → Visitas → Solicitar | Sem os 3 documentos obrigatórios | "Documentos exigidos para a visita" |
+| 12.A.6 | | Selecione só parte dos ambientes, sem justificativa | Pede justificativa de 10+ caracteres (parcial) |
+| 12.A.7 | | Data numa quinta-feira, com justificativa | Vai para "Aprovações da gerência" (fora do calendário) |
+| 12.A.8 | (eng.gerente) Aprovações | Recuse sem parecer; depois recuse com parecer | Primeiro recusa a ação; depois a visita fica Recusada e os ambientes liberados |
+| 12.A.9 | (eng.lider) Conferência → Confirmar | Converta vistoria em medição | Etapa Medição, "pedida como vistoria" |
+| 12.A.10 | | Terceira medição do mesmo conferente no dia; ou mesmo horário | Recusa por capacidade / horário ocupado |
+| 12.A.11 | | Confirme numa quinta-feira | Não confirma: vai para a gerência como data proposta |
+| 12.A.12 | (eng.conferente) Minhas visitas → visita → Iniciar | Finalize a medição sem arquivo de medidas | "Anexe o arquivo de medidas" |
+| 12.A.13 | | Requisito técnico "Não" sem motivo/foto | "Requisito marcado Não exige motivo e foto" |
+| 12.A.14 | | Resultados: conforme, não conforme, pendente, não realizado | Visita Concluída; ambientes Aprovado / Revisão comercial / Nova medição / pendente |
+| 12.A.15 | Contrato → Visitas | Reagendar pendentes | Nova solicitação tipo Pendentes só com os que sobraram |
+| 12.A.16 | Contrato → Pasta | Liberação antecipada com parte aprovada | LIB + DSV; após aprovar, etapas Antecipada e nova medição gerada; pendentes continuam pendentes |
+| 12.A.17 | | Lote parcial com ambiente não aprovado; depois com aprovado | Recusa; depois lote aguardando a gerência; um lote ativo por vez |
+| 12.A.18 | | Passagem integral com documentação incompleta | Recusa listando o que falta |
+| 12.A.19 | Contrato → Ambientes → Reabrir | Ambiente passado; depois aprovado | Recusa; depois reabre guardando a aprovação anterior |
+| 12.A.20 | Contrato → Alterações | Registre uma alteração | R0 → R1 com responsabilidade pela categoria |
+| 12.A.21 | Contrato → Desvios | Antecipação com prazo especial depois do normal | Recusa |
+| 12.A.22 | Duas abas no mesmo contrato | Salve numa, depois na outra | A segunda recebe "alterado por outra pessoa" |
+| 12.A.23 | Contrato → Relatório A4 → Imprimir | | Página A4 com ambientes, visitas, medidas e evidências |
+| 12.A.24 | Indicadores | Troque período e filtros | Sete painéis atualizam |
+| 12.A.25 | Contrato → Conversa | Mencione @eng.lider@teste.local; saia sem motivo | Só o mencionado vê; sair exige motivo |
+
 <!-- ROTEIRO-NOVOS: fases dos módulos integrados no fechamento (segurança/identidades, administração técnica,
 comercial/CRM, contratos, portais, BI, estoque/WMS, patrimônio, manutenção, qualidade, produção, projetos) -->
 

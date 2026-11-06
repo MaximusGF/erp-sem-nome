@@ -795,6 +795,196 @@ def qualidade():
     return "(1 não conformidade)"
 
 
+# ---- 13. engenharia Bontempo -------------------------------------------------------------------------------------
+
+EQUIPE_ENG = {  # e-mail: (nome, papel)
+    "eng.gerente@teste.local": ("Gisele Gerente Engenharia", "GERENTE"),
+    "eng.lider@teste.local": ("Leandro Líder da Conferência", "LIDER"),
+    "eng.consultor@teste.local": ("Camila Consultora Bontempo", "CONSULTOR"),
+    "eng.conferente@teste.local": ("Caio Conferente", "CONFERENTE"),
+    "eng.conferente2@teste.local": ("Bianca Conferente", "CONFERENTE"),
+}
+
+
+def _dia_regular(minimo: int = 7, regular: bool = True) -> str:
+    alvo = HOJE + timedelta(days=minimo)
+    while (alvo.weekday() in (0, 1, 2)) != regular or alvo.weekday() > 4:
+        alvo += timedelta(days=1)
+    return str(alvo)
+
+
+@etapa("Engenharia Bontempo: equipe dos cinco perfis")
+def engenharia_equipe():
+    coligada = CTX.get("coligada") or api.get("/coligadas")[0]["id"]
+    perfis = {p["codigo"]: p["id"] for p in lista("/perfis") if p["sistema"] == "ENGENHARIA"}
+    existentes = {u["email"]: u for u in lista("/usuarios")}
+    novos = 0
+    for email, (nome, papel) in EQUIPE_ENG.items():
+        u = existentes.get(email)
+        if u is None:
+            u = api.post("/usuarios", {"nome": nome, "email": email, "senha": SENHA, "admin": False, "trocar_senha": False})
+            novos += 1
+        api.put(f"/usuarios/{u['id']}/acessos", {"acessos": [{"coligada_id": coligada, "sistema": "ENGENHARIA",
+                                                              "perfil_id": perfis[f"ENG_{papel}"], "supervisor": False}],
+                                                 "filiais": []})
+        CTX.setdefault("eng", {})[papel if papel != "CONFERENTE" or "conferente2" not in email else "CONFERENTE2"] = u["id"]
+    return f"({novos} novos)"
+
+
+@etapa("Engenharia Bontempo: contratos em cada etapa (documentos, visitas, execução, liberação e pasta)")
+def engenharia_contratos():
+    G, L, C, CF = ("eng.gerente@teste.local", "eng.lider@teste.local", "eng.consultor@teste.local",
+                   "eng.conferente@teste.local")
+    conferente = CTX["eng"]["CONFERENTE"]
+    if any((c.get("numero_contrato") or "").startswith("TST-ENG") for c in api.get("/engenharia/contratos", usuario=G)):
+        return "(já existiam)"
+    E = "/engenharia"
+    pdf = ("doc.pdf", b"%PDF-1.4 teste", "application/pdf")
+    png = ("foto.png", b"\x89PNG\r\n\x1a\nteste", "image/png")
+    projetista = api.post(f"{E}/projetistas", {"nome": "Teste — Paulo Projetista", "email": "paulo.projetista@teste.local"},
+                          usuario=C)
+
+    def contrato(n, em_obra, ambientes, docs=("CONTRATO_ASSINADO", "CADERNO_VENDAS", "FOLHAS_MEDICAO"), cliente=0, **extra):
+        c = api.post(f"{E}/contratos", {"cliente_id": CTX["clientes"][cliente % len(CTX["clientes"])],
+                                        "numero_contrato": f"TST-ENG-{n:02d}", "em_obra": em_obra,
+                                        "quantidade_ambientes": len(ambientes), "projetista_id": projetista["id"],
+                                        "endereco_montagem": "Av. do Teste, 1000 — Manaus/AM",
+                                        "responsavel_obra": "Mestre de obras Teste", "contato_obra": "(92) 99999-0000",
+                                        **extra}, usuario=C)
+        c = api.put(f"{E}/contratos/{c['id']}/ambientes", {"versao": c["versao"], "ambientes": [
+            {"nome": nome, "valor": valor} for nome, valor in ambientes]}, usuario=C)
+        for cat in docs:
+            api._req("POST", f"{E}/contratos/{c['id']}/documentos", usuario=C, data={"categoria": cat}, files={"arquivo": pdf})
+        return api.get(f"{E}/contratos/{c['id']}", usuario=C)
+
+    def ids(c):
+        return [a["id"] for a in c["ambientes_detalhe"]]
+
+    def solicitar(c, etapa="MEDICAO", amb=None, **extra):
+        return api.post(f"{E}/contratos/{c['id']}/solicitacoes", {"etapa": etapa, "ambiente_ids": amb or ids(c),
+                                                                  "data_desejada": _dia_regular(), "hora_desejada": "09:00",
+                                                                  **extra}, usuario=C)
+
+    def confirmar(s, hora="09:00", dia=None, etapa=None, quem=conferente):
+        return api.post(f"{E}/solicitacoes/{s['id']}/confirmar", {"data": dia or _dia_regular(), "hora": hora,
+                                                                  "conferente_id": quem, "versao": s["versao"],
+                                                                  **({"etapa": etapa} if etapa else {})}, usuario=L)
+
+    def executar(s, aid, resultado="CONFORME", arquivos=True, **extra):
+        e = api.put(f"{E}/solicitacoes/{s['id']}/ambientes/{aid}", {
+            "resultado": resultado, "acesso_tipo": "APARTAMENTO", "acesso_pavimento": "8", "acesso_elevador": True,
+            "acesso_porta_largura_mm": 800, "medidas": [{"titulo": "Parede principal", "valor_mm": 3420},
+                                                       {"titulo": "Pé-direito", "valor_mm": 2650}], **extra}, usuario=CF)
+        if arquivos:
+            api._req("POST", f"{E}/solicitacoes/{s['id']}/ambientes/{aid}/arquivos", usuario=CF,
+                     data={"tipo": "MEDIDAS"}, files={"arquivo": pdf})
+            e = api._req("POST", f"{E}/solicitacoes/{s['id']}/ambientes/{aid}/arquivos", usuario=CF,
+                         data={"tipo": "FOTO"}, files={"arquivo": png})
+        return api.post(f"{E}/solicitacoes/{s['id']}/ambientes/{aid}/finalizar", {"versao": e["versao"]}, usuario=CF)
+
+    feitos = []
+    # 1. só cadastro, sem documentos
+    contrato(1, True, [("Cozinha", 42000), ("Suíte master", 31000)], docs=())
+    feitos.append("sem documentos")
+    # 2. pronto para pedir visita
+    contrato(2, False, [("Sala de estar", 28000), ("Home office", 14500), ("Lavanderia", 9800)], cliente=1)
+    feitos.append("pronto para visita")
+    # 3. exceção aguardando a gerência (visita parcial)
+    c3 = contrato(3, True, [("Cozinha gourmet", 52000), ("Área gourmet", 34000), ("Closet", 16000)], cliente=2)
+    solicitar(c3, "VISTORIA", ids(c3)[:2], justificativa="Closet depende da demolição da parede, fica para depois")
+    feitos.append("exceção na gerência")
+    # 4. aguardando a conferência (completa)
+    c4 = contrato(4, False, [("Cozinha", 38000), ("Banheiro social", 8700)], cliente=3)
+    solicitar(c4, "VISTORIA")
+    feitos.append("aguardando conferência")
+    # 5. vistoria convertida em medição e confirmada
+    c5 = contrato(5, False, [("Suíte 1", 23000), ("Suíte 2", 21000)], cliente=4)
+    confirmar(solicitar(c5, "VISTORIA"), "14:00", etapa="MEDICAO")
+    feitos.append("confirmada (vistoria → medição)")
+    # 6. visita em execução com rascunho
+    c6 = contrato(6, False, [("Cozinha integrada", 26000), ("Escritório", 11800)], cliente=5)
+    s6 = confirmar(solicitar(c6), "09:00", dia=_dia_regular(14))
+    api.post(f"{E}/solicitacoes/{s6['id']}/iniciar", usuario=CF)
+    api.put(f"{E}/solicitacoes/{s6['id']}/ambientes/{ids(c6)[0]}", {"resultado": None, "acesso_tipo": "CASA",
+                                                                    "acesso_pavimento": "Térreo",
+                                                                    "medidas": [{"titulo": "Parede da pia", "valor_mm": 2980}]},
+            usuario=CF)
+    feitos.append("em execução")
+    # 7. visita concluída com resultados mistos
+    c7 = contrato(7, False, [("Cozinha", 44000), ("Suíte", 23000), ("Closet", 18900), ("Lavabo", 7400)], cliente=0)
+    s7 = confirmar(solicitar(c7), "14:00", dia=_dia_regular(14))
+    api.post(f"{E}/solicitacoes/{s7['id']}/iniciar", usuario=CF)
+    a7 = ids(c7)
+    executar(s7, a7[0])
+    executar(s7, a7[1], "NAO_REALIZADO", arquivos=False, motivo_nao_realizado="Cliente não estava no local")
+    executar(s7, a7[2], "NAO_CONFORME", pendencias="Parede fora de esquadro: revisar o projeto")
+    executar(s7, a7[3], "PENDENTE", pendencias="Revestimento ainda não assentado")
+    feitos.append("concluída com pendências")
+    # 8. parte aprovada: liberação antecipada aguardando a gerência
+    c8 = contrato(8, False, [("Cozinha", 47000), ("Suíte casal", 32000), ("Closet casal", 18900)], cliente=1)
+    s8 = confirmar(solicitar(c8), "09:00", dia=_dia_regular(21))
+    api.post(f"{E}/solicitacoes/{s8['id']}/iniciar", usuario=CF)
+    a8 = ids(c8)
+    executar(s8, a8[0])
+    executar(s8, a8[1])
+    executar(s8, a8[2], "NAO_REALIZADO", arquivos=False, motivo_nao_realizado="Sem acesso ao closet")
+    api.post(f"{E}/contratos/{c8['id']}/liberacao", {"justificativa": "Cliente quer adiantar a fábrica da cozinha e da suíte"},
+             usuario=C)
+    feitos.append("liberação na gerência")
+    # 9. liberação aprovada e lote parcial aguardando a gerência
+    c9 = contrato(9, False, [("Cozinha", 39000), ("Sala de jantar", 22000)], cliente=2)
+    s9 = confirmar(solicitar(c9), "14:00", dia=_dia_regular(21))
+    api.post(f"{E}/solicitacoes/{s9['id']}/iniciar", usuario=CF)
+    a9 = ids(c9)
+    executar(s9, a9[0])
+    executar(s9, a9[1], "PENDENTE", pendencias="Aguardando definição do lustre")
+    c9 = api.post(f"{E}/contratos/{c9['id']}/liberacao", {"justificativa": "Adiantar a cozinha para a fábrica"}, usuario=C)
+    api.post(f"{E}/liberacoes/{c9['liberacoes'][0]['id']}/decidir", {"aprovar": True, "parecer": "Aprovado para adiantar",
+                                                                     "gerar_medicao": False}, usuario=G)
+    api.post(f"{E}/contratos/{c9['id']}/passagem-parcial", {"ambiente_ids": [a9[0]],
+                                                            "justificativa": "Lote 1: cozinha aprovada"}, usuario=C)
+    feitos.append("lote parcial na gerência")
+    # 10. tudo aprovado e documentação completa: passagem integral agendada
+    todos = ("CONTRATO_ASSINADO", "CADERNO_VENDAS", "FOLHAS_MEDICAO", "LISTA_ELETROS", "PROJETO_ELETRICO",
+             "PROJETO_HIDRAULICO", "BANCADAS")
+    c10 = contrato(10, False, [("Cozinha", 36000), ("Sala", 27000)], docs=todos, cliente=3)
+    s10 = confirmar(solicitar(c10), "09:00", dia=_dia_regular(28))
+    api.post(f"{E}/solicitacoes/{s10['id']}/iniciar", usuario=CF)
+    for aid in ids(c10):
+        executar(s10, aid)
+    api.post(f"{E}/contratos/{c10['id']}/passagem-integral", {"data": _dia_regular(3), "observacao": "Passagem com o cliente"},
+             usuario=C)
+    feitos.append("passagem integral agendada")
+    # 11. pasta realizada e alteração de projeto em análise
+    c11 = contrato(11, True, [("Cozinha", 41000), ("Suíte", 29000)], docs=todos, cliente=4)
+    s11 = confirmar(solicitar(c11), "14:00", dia=_dia_regular(28))
+    api.post(f"{E}/solicitacoes/{s11['id']}/iniciar", usuario=CF)
+    for aid in ids(c11):
+        executar(s11, aid)
+    c11 = api.post(f"{E}/contratos/{c11['id']}/passagem-integral", {"data": _dia_regular(3)}, usuario=C)
+    p11 = c11["passagens"][0]
+    api.post(f"{E}/passagens/{p11['id']}/realizar", {"versao": p11["versao"]}, usuario=C)
+    alt = api.post(f"{E}/contratos/{c11['id']}/alteracoes", {
+        "ambiente_id": ids(c11)[0], "categoria": "SOLICITACAO_CLIENTE",
+        "descricao": "Cliente trocou o cooktop por indução de 5 bocas", "impacto": "Ajustar o recorte do tampo"}, usuario=C)
+    api.post(f"{E}/alteracoes/{alt['alteracoes'][0]['id']}/estado", {"estado": "EM_ANALISE",
+                                                                    "versao": alt["alteracoes"][0]["versao"]}, usuario=L)
+    feitos.append("pasta realizada + alteração R1")
+    # 12. desvio aberto autorizando medição fora do calendário
+    c12 = contrato(12, False, [("Cozinha", 33000)], cliente=5)
+    hoje = HOJE
+    api.post(f"{E}/contratos/{c12['id']}/desvios", {
+        "tipo": "ANTECIPACAO_MEDICAO", "motivo": "Obra adiantada", "justificativa": "Cliente antecipou a mudança",
+        "prioridade": "ALTA", "prazo_normal": str(hoje + timedelta(days=25)), "prazo_especial": _dia_regular(9, False),
+        "etapa_afetada": "MEDICAO", "impacto_avaliado": True, "responsavel_id": CTX["eng"]["LIDER"]}, usuario=G)
+    feitos.append("desvio aberto")
+    # conversa no contrato 7
+    api.post("/chat/conversas", {"titulo": f"{c7['numero_cadastro']} — closet não conforme", "eng_contrato_id": c7["id"],
+                                 "mensagem": "@eng.lider@teste.local o closet voltou não conforme (esquadro). "
+                                             "@eng.gerente@teste.local precisamos priorizar a nova medição?"}, usuario=C)
+    return f"({', '.join(feitos)})"
+
+
 def main():
     garantir_admin_da_carga()
     try:

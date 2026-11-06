@@ -197,6 +197,9 @@ def executar(db: Session) -> None:
     db.commit()
     if settings.seed_demo and not db.scalar(select(func.count()).select_from(Coligada)):
         demo(db)
+    from app.modules.engenharia.regras import garantir_padroes  # perfis e catálogos da engenharia (idempotente)
+    garantir_padroes(db)
+    db.commit()
 
 
 def tabelas_legais(db: Session) -> None:

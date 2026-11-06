@@ -509,6 +509,13 @@ RECURSOS: dict[str, tuple[str, str, tuple[str, ...]]] = {
 
 SISTEMAS["QUALIDADE"] = "Qualidade e conformidade"  # claude-2 — qualidade
 
+# Engenharia Bontempo: contrato → ambientes → vistoria/medição → passagem de pasta
+SISTEMAS["ENGENHARIA"] = "Engenharia de projetos (Bontempo)"
+from app.modules.engenharia.regras import RECURSOS as _RECURSOS_ENGENHARIA  # noqa: E402
+RECURSOS.update({r: ("ENGENHARIA", d, a) for r, (d, a) in _RECURSOS_ENGENHARIA.items()})
+RECURSOS["ENG_CONVERSAS"] = ("ENGENHARIA", "Engenharia: conversas por contrato (chat com menções)", ("consultar", "incluir"))
+RECURSOS["CHAT_INTERNO"] = ("GLOBAIS", "Chat interno com menções por @email", ("consultar", "incluir"))
+
 RECURSO_MOVIMENTO = {"VENDA": "MOV_VENDA", "COMPRA": "MOV_COMPRA", "ESTOQUE": "MOV_ESTOQUE"}
 
 

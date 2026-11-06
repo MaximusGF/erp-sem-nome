@@ -635,3 +635,60 @@ td.diff-removido { background: var(--danger-bg) !important; } td.diff-incluido {
 }
 /* claude-1 — produção: paginação das listas do servidor */
 .paginador { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 8px 4px; font-size: 13px; }
+
+/* ---- engenharia Bontempo: calendário, chat, painéis e relatório A4 ---- */
+.calendario { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cal-cabecalho { font-weight: 600; color: var(--muted); padding: 4px; text-align: center; }
+.cal-dia { min-height: 92px; border: 1px solid var(--border); border-radius: 6px; padding: 4px; background: var(--surface, #fff); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cal-dia.fora { opacity: .45; }
+.cal-dia.hoje { border-color: var(--primary); }
+.cal-numero { font-size: 12px; color: var(--muted); }
+.cal-evento { font-size: 11px; padding: 2px 4px; border-radius: 4px; background: var(--info-bg); color: var(--text); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-decoration: none; }
+.cal-evento.pedido { border: 1px dashed var(--border); background: none; }
+.cal-evento.CONFIRMADA, .cal-evento.REAGENDADA { background: var(--success-bg); }
+.cal-evento.EM_EXECUCAO { background: var(--warning-bg); }
+.cal-evento.CONCLUIDA { background: var(--surface-2, #eee); }
+.grade-dados { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px 16px; }
+.grade-dados .rotulo { font-size: var(--tam-pequeno, 12px); color: var(--muted); }
+.linha-doc { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 2px 0; }
+button.link { background: none; border: none; padding: 0; color: var(--primary); text-decoration: underline; cursor: pointer; min-height: 0; }
+.barras { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.barra-linha { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto; gap: 8px; align-items: center; font-size: 13px; }
+.barra-rotulo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.barra { height: 10px; background: var(--surface-2, #eee); border-radius: 999px; overflow: hidden; }
+.barra i { display: block; height: 100%; background: var(--primary); }
+.barra-valor { font-variant-numeric: tabular-nums; }
+.chat { display: grid; grid-template-columns: 280px 1fr; gap: 12px; min-height: 420px; }
+@media (max-width: 800px) { .chat { grid-template-columns: 1fr; } .calendario { font-size: 10px; } }
+.chat-lista { display: flex; flex-direction: column; gap: 4px; border-right: 1px solid var(--border); padding-right: 8px; }
+.chat-item { display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 2px; border: 1px solid var(--border); position: relative; }
+.chat-item.on { border-color: var(--primary); }
+.chat-item .muted { font-size: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 100%; }
+.chat-badge { position: absolute; right: 8px; top: 6px; background: var(--primary); color: #fff; border-radius: 999px; font-size: 11px; padding: 0 6px; }
+.chat-conversa { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.chat-topo { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.chat-topo .pequeno { margin-left: auto; }
+.chat-mensagens { flex: 1; max-height: 420px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--border); border-radius: 6px; padding: 8px; }
+.chat-msg { border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-msg.ENTRADA, .chat-msg.SAIDA { border: none; color: var(--muted); font-size: 12px; text-align: center; }
+.chat-autor { font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+.mencao { color: var(--primary); }
+.mencao-campo { position: relative; }
+.mencao-campo textarea { width: 100%; }
+.mencao-lista { position: absolute; bottom: 100%; left: 0; right: 0; list-style: none; margin: 0; padding: 4px; background: var(--surface, #fff); border: 1px solid var(--border); border-radius: 6px; max-height: 200px; overflow-y: auto; z-index: 5; }
+.mencao-lista button { width: 100%; text-align: left; border: none; background: none; padding: 4px 6px; }
+.relatorio-a4 { max-width: 210mm; margin: 0 auto; background: #fff; color: #111; padding: 12mm; }
+.relatorio-a4 table { width: 100%; border-collapse: collapse; margin: 6px 0 12px; font-size: 12px; }
+.relatorio-a4 th, .relatorio-a4 td { border: 1px solid #bbb; padding: 3px 6px; text-align: left; }
+.relatorio-a4 h1 { font-size: 20px; }
+.relatorio-a4 h2 { font-size: 15px; margin-top: 14px; }
+.relatorio-a4 h3 { font-size: 13px; }
+.bloco-relatorio { break-inside: avoid; border-top: 1px solid #ddd; padding-top: 6px; }
+@media print {
+  @page { size: A4; margin: 12mm; }
+  body * { visibility: hidden; }
+  .relatorio-a4, .relatorio-a4 * { visibility: visible; }
+  .relatorio-a4 { position: absolute; inset: 0; padding: 0; max-width: none; }
+  .nao-imprimir { display: none !important; }
+  .quebra { break-before: page; }
+}

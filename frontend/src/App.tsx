@@ -36,6 +36,9 @@ const Wms = modulo(() => import('./pages/estoque_wms')) // claude-2
 const { Consignacoes } = modulo(() => import('./pages/estoque_consignacao')) // claude-1 — fechamento
 const { TransportadorasRotas } = modulo(() => import('./pages/logistica_rotas')) // claude-1 — fechamento
 const { RetencaoAuditoria } = modulo(() => import('./pages/implantacao')) // claude-1 — produção
+const Eng = modulo(() => import('./pages/engenharia')) // engenharia Bontempo
+const EngOp = modulo(() => import('./pages/engenharia_operacao'))
+const Chat = lazy(() => import('./pages/chat'))
 const { EscoposRegistro } = modulo(() => import('./pages/seguranca_escopo')) // claude-1 — fechamento
 const Qua = modulo(() => import('./pages/qualidade')) // claude-2
 const Man = modulo(() => import('./pages/manutencao')) // claude-2
@@ -132,6 +135,15 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/compras/p2p', <CmpE.VisaoP2P />],
   ['/comercial/painel', <Cml.PainelComercial />],
   ['/comercial/formalizacoes', <Cml.Formalizacoes />], ['/comercial/dossies', <Cml.Dossies />],
+  ['/engenharia', <EngOp.InicioEngenharia />], ['/engenharia/contratos', <Eng.ContratosEngenharia />],
+  ['/engenharia/contratos/:id', <Eng.ContratoEngenharia />], ['/engenharia/contratos/:id/relatorio', <Eng.RelatorioContrato />],
+  ['/engenharia/agenda', <EngOp.AgendaEngenharia />], ['/engenharia/conferencia', <EngOp.ConferenciaEngenharia />],
+  ['/engenharia/minhas-visitas', <EngOp.MinhasVisitas />], ['/engenharia/execucao', <EngOp.MinhasVisitas />],
+  ['/engenharia/visitas/:id', <EngOp.VisitaEngenharia />], ['/engenharia/aprovacoes', <EngOp.AprovacoesEngenharia />],
+  ['/engenharia/alteracoes', <EngOp.AlteracoesEngenharia />], ['/engenharia/desvios', <EngOp.DesviosEngenharia />],
+  ['/engenharia/indicadores', <EngOp.IndicadoresEngenharia />], ['/engenharia/cadastros', <EngOp.CadastrosEngenharia />],
+  ['/engenharia/configuracoes', <EngOp.ConfiguracaoEngenharia />], ['/engenharia/auditoria', <EngOp.AuditoriaEngenharia />],
+  ['/chat', <Chat />],
   ['/comercial/orcamentos', <Cml.OrcamentosExternos />], ['/comercial/marcas', <Cml.Marcas />],
   ['/vendas', <Movimentos key="VENDA" classe="VENDA" titulo="Vendas" />],
   ['/vendas/tabelas', <TabelasPreco />],
