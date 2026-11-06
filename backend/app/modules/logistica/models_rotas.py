@@ -14,6 +14,15 @@ from app.database import Base, Timestamped
 
 MODAIS = ("RODOVIARIO", "AEREO", "FERROVIARIO", "AQUAVIARIO", "MULTIMODAL")
 
+# claude-2 — o cadastro usa os modais da ANTT; frete, contratação e ordem usam o modal da operação (MARITIMO e
+# CABOTAGEM são aquaviários). A transportadora aquaviária atende os dois; a multimodal atende qualquer modal.
+MODAL_DO_CADASTRO = {"MARITIMO": "AQUAVIARIO", "CABOTAGEM": "AQUAVIARIO"}
+
+
+def opera_modal(modais_do_cadastro: str, modal: str) -> bool:
+    lista = [m.strip() for m in (modais_do_cadastro or "").split(",")]
+    return "MULTIMODAL" in lista or modal in lista or MODAL_DO_CADASTRO.get(modal) in lista
+
 
 class TransportadoraLogistica(Timestamped, Base):
     __tablename__ = "log_transportadoras"

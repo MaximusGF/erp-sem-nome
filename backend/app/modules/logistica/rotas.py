@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from app.common import RegraNegocio
 from app.modules.core.models import Filial
 from app.modules.logistica import service as logistica
-from app.modules.logistica.models_rotas import MODAIS, Rota, TransportadoraLogistica
+from app.modules.logistica.models_rotas import MODAIS, Rota, TransportadoraLogistica, opera_modal
 
 
 def salvar_transportadora(db: Session, coligada_id: int, dados, t: TransportadoraLogistica | None = None):
@@ -61,7 +61,7 @@ def validar_transportadora(db: Session, coligada_id: int, parceiro_id: int | Non
         raise RegraNegocio("Transportadora inativa no cadastro logístico")
     if t.validade_seguro and t.validade_seguro < data:
         raise RegraNegocio(f"Seguro da transportadora vencido em {t.validade_seguro:%d/%m/%Y}")
-    if modal and modal not in t.modais.split(","):
+    if modal and not opera_modal(t.modais, modal):  # claude-2 — aquaviário atende marítimo/cabotagem
         raise RegraNegocio(f"A transportadora não opera o modal {modal.lower()}")
 
 

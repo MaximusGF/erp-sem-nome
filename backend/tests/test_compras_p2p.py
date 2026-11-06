@@ -573,7 +573,8 @@ def test_acompanhamento_internacional_e_painel(client):
     _erro(client.post("/api/compras/recebimentos", json={"ordem_id": recusada["id"], "local_id": local, "itens": [{
         "oc_item_id": recusada["itens"][0]["id"], "quantidade_entregue": 1, "quantidade_aceita": 1}]}), "recusada")
 
-    periodo = f"{HOJE:%Y-%m}"
+    # claude-2 — o painel é do mês da ordem (emitida há 10 dias): nos 10 primeiros dias do mês ela cai no mês anterior
+    periodo = f"{HOJE - timedelta(days=10):%Y-%m}"
     _ok(client.put("/api/compras/metas", json=[{"indicador": "ENTREGAS_ATRASADAS", "periodo": periodo, "meta": 0}]))
     _erro(client.put("/api/compras/metas", json=[{"indicador": "INEXISTENTE", "periodo": periodo, "meta": 1}]),
           "desconhecido")

@@ -816,6 +816,13 @@ def registrar_ocorrencia(db: Session, o: OrdemTransporte, dados: dict) -> Ocorre
         raise RegraNegocio("Avaria exige foto como evidência")
     if dados.get("cobrar_transportadora") and not o.transportadora_id:
         raise RegraNegocio("Frota própria: não há transportadora a cobrar")
+    # claude-2 — o ressarcimento vira título a receber, que exige parceiro cliente: avisa já no registro, e não só
+    # ao resolver a ocorrência
+    if dados.get("cobrar_transportadora"):
+        transportadora = db.get(Parceiro, o.transportadora_id)
+        if transportadora is not None and not transportadora.eh_cliente:
+            raise RegraNegocio(f"Para cobrar a transportadora, marque {transportadora.nome} também como cliente no "
+                               "cadastro de parceiros (o ressarcimento vira um título a receber)")
     oc = OcorrenciaTransporte(filial_id=o.filial_id, numero=proximo_numero(db, o.filial_id, "LOG-OCO"), ordem_id=o.id,
                               transportadora_id=o.transportadora_id, data=dados.pop("data", None) or datetime.now(), **dados)
     db.add(oc)

@@ -375,3 +375,25 @@ def test_custo_de_frete_divergencia_segregacao_rateio_e_indicadores(client):
     assert r.status_code == 422 and "Período inválido" in r.json()["detail"]
     painel = client.get(f"{L}/painel").json()
     assert painel["entregas_atrasadas"] == 0 and {k["metrica"] for k in painel["kpis"]} >= {"OTIF (%)", "Custo de frete"}
+
+
+# ---- claude-2 — correções achadas na carga de dados de teste ------------------------------------------
+
+def test_transportadora_aquaviaria_atende_maritimo_e_cabotagem_e_multimodal_atende_todos():
+    from app.modules.logistica.models_rotas import opera_modal
+    assert opera_modal("AQUAVIARIO", "MARITIMO") and opera_modal("AQUAVIARIO", "CABOTAGEM")
+    assert opera_modal("RODOVIARIO,MULTIMODAL", "AEREO") and opera_modal("RODOVIARIO", "RODOVIARIO")
+    assert not opera_modal("RODOVIARIO", "MARITIMO") and not opera_modal("AQUAVIARIO", "AEREO")
+
+
+def test_ocorrencia_cobrando_transportadora_que_nao_e_cliente_avisa_no_registro(client):
+    o, _, transp = _ordem_despachada(client)
+    client.post(f"{L}/ordens/{o['id']}/despachar")
+    p = client.get(f"/api/cadastros/parceiros/{transp}").json()
+    r = client.put(f"/api/cadastros/parceiros/{transp}", json={**p, "eh_cliente": False})
+    assert r.status_code == 200, r.text
+    base = {"ordem_id": o["id"], "tipo": "ATRASO", "local": "Posto fiscal de Registro", "descricao": "Caminhão retido na balança",
+            "valor_prejuizo": 120}
+    r = client.post(f"{L}/ocorrencias", json={**base, "cobrar_transportadora": True})
+    assert r.status_code == 422 and "também como cliente" in r.json()["detail"]
+    assert client.post(f"{L}/ocorrencias", json=base).status_code == 201
