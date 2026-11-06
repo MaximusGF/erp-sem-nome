@@ -10,7 +10,8 @@ Uso (no container):
     docker compose exec -T backend python - < tools/popular_testes.py
 Usuários criados (senha de todos: Teste@2026):
     carga.testes@erp.local (administrador da carga), consultor@teste.local, vendedor@teste.local,
-    comprador@teste.local, aprovador@teste.local, financeiro@teste.local, rh@teste.local
+    comprador@teste.local, aprovador@teste.local, financeiro@teste.local, rh@teste.local,
+    rh.desenvolvimento@teste.local, avaliador@teste.local, gestor.obra@teste.local, carina@teste.local (PDI)
 """
 import json
 import secrets
@@ -983,6 +984,163 @@ def engenharia_contratos():
                                  "mensagem": "@eng.lider@teste.local o closet voltou não conforme (esquadro). "
                                              "@eng.gerente@teste.local precisamos priorizar a nova medição?"}, usuario=C)
     return f"({', '.join(feitos)})"
+
+
+# ---- 14. RH: competências e PDI (v5/v6 14-04, 14-05; fluxo F01 com projetos) ------------------------------------
+
+EQUIPE_DSV = {
+    # e-mail: (nome, sistema, perfil)
+    "rh.desenvolvimento@teste.local": ("Renata RH Desenvolvimento", "RH", "RH_DESENVOLVIMENTO"),
+    "avaliador@teste.local": ("Álvaro Avaliador", "RH", "RH_AVALIADOR_COMPETENCIA"),
+    "gestor.obra@teste.local": ("Gustavo Gestor de Obra", "PROJETOS", "PRJ_COMPETENCIAS"),
+    "carina@teste.local": ("Carina Projetista", "RH", "TST_PORTAL_RH"),
+}
+
+
+@etapa("RH — Competências e PDI: equipe, catálogo, proficiências, PDIs em cada estado e pedido de projeto")
+def desenvolvimento_pessoas():
+    from app.modules.folha.models import IdentidadeFuncionario
+    DS = "/desenvolvimento"
+    coligada = CTX.get("coligada") or api.get("/coligadas")[0]["id"]
+    perfis = {(p["sistema"], p["codigo"]): p["id"] for p in lista("/perfis")}
+    if ("RH", "TST_PORTAL_RH") not in perfis:
+        perfis[("RH", "TST_PORTAL_RH")] = api.post("/perfis", {
+            "sistema": "RH", "codigo": "TST_PORTAL_RH", "nome": "Teste — portal do colaborador",
+            "permissoes": [{"recurso": "RH_PORTAL", "acoes": ["consultar", "incluir"]}]})["id"]
+    existentes = {u["email"]: u for u in lista("/usuarios")}
+    ids = {}
+    for email, (nome, sistema, perfil) in EQUIPE_DSV.items():
+        u = existentes.get(email) or api.post("/usuarios", {"nome": nome, "email": email, "senha": SENHA, "admin": False,
+                                                           "trocar_senha": False})
+        acessos = [{"coligada_id": coligada, "sistema": sistema, "perfil_id": perfis[(sistema, perfil)], "supervisor": False}]
+        if email == "gestor.obra@teste.local":  # o gestor também vê o portal (Meu desenvolvimento)
+            acessos.append({"coligada_id": coligada, "sistema": "RH", "perfil_id": perfis[("RH", "TST_PORTAL_RH")],
+                            "supervisor": False})
+        api.put(f"/usuarios/{u['id']}/acessos", {"acessos": acessos, "filiais": []})
+        ids[email] = u["id"]
+    funcs = {f["matricula"]: f for f in lista("/folha/funcionarios")}
+    if not all(m in funcs for m in ("T101", "T102", "T103", "T104")):
+        raise Falha("rode antes a etapa de RH (funcionários T101 a T104)")
+    with SessionLocal() as db:  # Carina (T102) acessa o próprio PDI pelo portal
+        livre_f = db.scalar(select(IdentidadeFuncionario).where(
+            IdentidadeFuncionario.funcionario_id == funcs["T102"]["id"])) is None
+        livre_u = db.scalar(select(IdentidadeFuncionario).where(
+            IdentidadeFuncionario.usuario_id == ids["carina@teste.local"])) is None
+        if livre_f and livre_u:
+            db.add(IdentidadeFuncionario(funcionario_id=funcs["T102"]["id"], usuario_id=ids["carina@teste.local"],
+                                         vinculado_por_id=ids["rh.desenvolvimento@teste.local"], status="VINCULADA",
+                                         motivo="Carga de testes: acesso ao portal do colaborador", acessos_revogados=[]))
+            db.commit()
+
+    comps = {c["codigo"]: c for c in api.get(f"{DS}/competencias")}
+    if "TST-ORC" in comps:
+        return "(já existia)"
+    for codigo, nome, cat, publicavel, validade, desc in (
+            ("TST-ORC", "Orçamento de móveis planejados", "TECNICA", True, None, "Orça ambientes planejados com composição de custos"),
+            ("TST-MED", "Medição técnica em obra", "TECNICA", True, None, "Mede ambientes em obra com tolerância em milímetros"),
+            ("TST-NR35", "Trabalho em altura (NR-35)", "NORMATIVA", True, 24, "Executa montagem em altura conforme a NR-35"),
+            ("TST-LID", "Liderança de equipe de montagem", "GESTAO", False, None, "Coordena montadores, prazos e qualidade")):
+        comps[codigo] = api.post(f"{DS}/competencias", {
+            "codigo": codigo, "nome": nome, "categoria": cat, "descricao": desc, "escala_codigo": "PADRAO",
+            "publicavel": publicavel, "validade_meses": validade, "indicadores": [
+                {"nivel": 2, "comportamento": "Executa com supervisão pontual"},
+                {"nivel": 3, "comportamento": "Executa com autonomia as situações usuais"},
+                {"nivel": 4, "comportamento": "Resolve casos complexos e orienta colegas"}]})
+    ciclo = next((c for c in api.get(f"{DS}/ciclos") if c["codigo"] == "TST-2026"), None) or api.post(f"{DS}/ciclos", {
+        "codigo": "TST-2026", "nome": "Teste — ciclo de desenvolvimento", "inicio": d(-30), "fim": d(240)})
+    api.put(f"{DS}/cargos/{funcs['T101']['cargo_id']}/competencias", {"itens": [
+        {"competencia_id": comps["TST-MED"]["id"], "nivel_esperado": 3},
+        {"competencia_id": comps["TST-NR35"]["id"], "nivel_esperado": 2}]})
+    for mat, comp, nivel, evid in (("T104", "TST-MED", 4, "Certificado do curso técnico de medição e 3 anos de conferência"),
+                                   ("T101", "TST-NR35", 2, "Certificado NR-35 da escola técnica, carga de 8 horas")):
+        api.post(f"{DS}/proficiencias", {"funcionario_id": funcs[mat]["id"], "competencia_id": comps[comp]["id"],
+                                         "nivel": nivel, "origem": "CERTIFICACAO", "metodo": "CERTIFICACAO_EXTERNA",
+                                         "evidencias": evid, "data": str(HOJE)})
+    # treinamento concluído (Carina aprovada): vira evidência do PDI, não nível
+    t = api.post("/folha/treinamentos", {"curso": "Teste — Orçamentação de planejados", "data_inicio": d(-2),
+                                         "data_fim": str(HOJE), "carga_horaria": 16})
+    api.put(f"/folha/treinamentos/{t['id']}/presencas", {"presencas": [
+        {"funcionario_id": funcs[m]["id"], "data": d(-dd), "status": "PRESENTE", "nota": 8.5}
+        for m in ("T102", "T104") for dd in (2, 1)]})
+    api.post(f"/folha/treinamentos/{t['id']}/concluir", {"resultado_avaliacao": "Turma de teste"})
+    prj = next((x for x in lista("/projetos/projetos") if x["codigo"] == "TST-OB1"), None)
+    requisito = None
+    if prj:
+        requisito = api.post(f"{DS}/requisitos", {
+            "projeto_id": prj["id"], "competencia_id": comps["TST-MED"]["id"], "nivel_minimo": 3, "quantidade": 2,
+            "periodo_inicio": str(HOJE), "periodo_fim": d(60),
+            "justificativa": "Duas pessoas para medir os ambientes do residencial"}, usuario="gestor.obra@teste.local")
+
+    G, A = "gestor.obra@teste.local", "avaliador@teste.local"
+    gestor, rh_dsv = ids[G], ids["rh.desenvolvimento@teste.local"]
+
+    def pdi(mat, comp, alvo, acoes, **extra):
+        return api.post(f"{DS}/pdis", {
+            "funcionario_id": funcs[mat]["id"], "gestor_id": gestor, "ciclo_id": ciclo["id"], "competencia_id": comps[comp]["id"],
+            "nivel_alvo": alvo, "objetivo": f"Chegar ao nível {alvo} em {comps[comp]['nome'].lower()}",
+            "indicador": "Três entregas aprovadas sem retrabalho", "inicio": d(-5), "fim": d(120), "acoes": acoes, **extra})
+
+    def mentoria():
+        return {"tipo": "MENTORIA", "descricao": "Mentoria quinzenal com o coordenador", "responsavel_id": gestor,
+                "prazo": d(60)}
+
+    def passo(p, rota, corpo=None, usuario=None):
+        return api.post(f"{DS}/pdis/{p['id']}{rota}", {"versao": p["versao"], **(corpo or {})}, usuario=usuario)
+
+    presencial = {"justificativa": "Ciência colhida em reunião presencial, ata assinada"}
+
+    def pactuado(p):
+        p = passo(p, "/propor", usuario=G)
+        p = passo(p, "/pactuar", usuario=G)
+        if p["status"] != "PACTUADO":
+            p = passo(p, "/pactuar", usuario="carina@teste.local") if p["colaborador_tem_acesso"] else passo(p, "/pactuar", presencial)
+        return p
+
+    def concluir_todas(p):
+        for a in p["acoes_lista"]:
+            if a["status"] == "PENDENTE":
+                p = passo(p, f"/acoes/{a['id']}/concluir", {"conclusao": str(HOJE),
+                                                           "evidencia": "Atas das mentorias e entregas revisadas"}, usuario=G)
+        return p
+
+    feitos = []
+    pdi("T103", "TST-LID", 3, [mentoria()])
+    feitos.append("rascunho")
+    p = pdi("T101", "TST-ORC", 3, [mentoria()])
+    p = passo(p, "/propor", usuario=G)
+    passo(p, "/pactuar", usuario=G)
+    feitos.append("proposto (falta a ciência presencial)")
+    pactuado(pdi("T103", "TST-MED", 3, [mentoria()]))
+    feitos.append("pactuado")
+    p = pactuado(pdi("T102", "TST-ORC", 3, [
+        {"tipo": "CURSO", "descricao": "Curso de orçamentação de planejados", "responsavel_id": rh_dsv, "prazo": d(30),
+         "treinamento_id": t["id"]},
+        {"tipo": "PROJETO", "descricao": "Orçar o residencial Ponta Negra com o coordenador",
+         "responsavel_id": ids["carina@teste.local"], "prazo": d(60)}]))
+    p = passo(p, "/iniciar", usuario=G)
+    passo(p, f"/acoes/{p['acoes_lista'][0]['id']}/concluir", {"conclusao": str(HOJE)}, usuario="carina@teste.local")
+    feitos.append("em andamento (curso concluído, nível inalterado)")
+    p = pactuado(pdi("T101", "TST-MED", 3, [mentoria()], requisito_id=requisito["id"] if requisito else None))
+    p = concluir_todas(passo(p, "/iniciar", usuario=G))
+    p = api.post(f"{DS}/pdis/{p['id']}/checkins", {"data": str(HOJE), "participantes": "Bruno e Gustavo",
+                                                   "feedback": "Medições consistentes nas últimas obras",
+                                                   "proximos_passos": "Pedir a avaliação"}, usuario=G)
+    passo(p, "/solicitar-avaliacao", usuario=G)
+    feitos.append("em revisão (aguarda o avaliador)")
+    p = pactuado(pdi("T104", "TST-ORC", 3, [mentoria()]))
+    p = concluir_todas(passo(p, "/iniciar", usuario=G))
+    p = passo(p, "/solicitar-avaliacao", usuario=G)
+    passo(p, "/avaliar", {"metodo": "PORTFOLIO", "nivel_observado": 3, "data": str(HOJE),
+                          "evidencias": "Portfólio com três orçamentos aprovados pela diretoria"}, usuario=A)
+    feitos.append("concluído (nível comprovado)")
+    p = pactuado(pdi("T104", "TST-LID", 4, [mentoria()]))
+    p = concluir_todas(passo(p, "/iniciar", usuario=G))
+    p = passo(p, "/solicitar-avaliacao", usuario=G)
+    p = passo(p, "/avaliar", {"metodo": "OBSERVACAO_PRATICA", "nivel_observado": 2, "data": str(HOJE),
+                              "evidencias": "Ainda centraliza decisões; precisa delegar a conferência"}, usuario=A)
+    passo(p, "/replanejar", {"motivo": "Lacuna em delegação: nova mentoria e projeto-piloto", "novo_fim": d(200)}, usuario=G)
+    feitos.append("replanejado (com novo rascunho)")
+    return f"({'; '.join(feitos)}; pedido do projeto {'TST-OB1' if requisito else 'não criado'})"
 
 
 def main():

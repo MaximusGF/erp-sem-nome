@@ -38,6 +38,7 @@ const { TransportadorasRotas } = modulo(() => import('./pages/logistica_rotas'))
 const { RetencaoAuditoria } = modulo(() => import('./pages/implantacao')) // claude-1 — produção
 const Eng = modulo(() => import('./pages/engenharia')) // engenharia Bontempo
 const EngOp = modulo(() => import('./pages/engenharia_operacao'))
+const Dsv = modulo(() => import('./pages/desenvolvimento')) // RH — competências e PDI (v5/v6)
 const Chat = lazy(() => import('./pages/chat'))
 const { EscoposRegistro } = modulo(() => import('./pages/seguranca_escopo')) // claude-1 — fechamento
 const Qua = modulo(() => import('./pages/qualidade')) // claude-2
@@ -243,6 +244,10 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/folha/beneficios', <RH.Beneficios />], ['/folha/decimo-terceiro', <RH.DecimoTerceiro />], ['/folha/esocial', <RH.ESocial />],
   ['/folha/sst', <RH.SST />], ['/folha/treinamentos', <RH.Treinamentos />], ['/folha/desempenho', <RH.Desempenho />],
   ['/folha/portal', <RH.PortalColaborador />], ['/folha/atendimento', <RH.AtendimentoRH />],
+  ['/rh/desenvolvimento', <Dsv.PainelDesenvolvimento />], ['/rh/competencias', <Dsv.Competencias />],
+  ['/rh/pdi', <Dsv.ListaPDI />], ['/rh/pdi/:id', <Dsv.FichaPDI />], ['/rh/avaliacoes-competencia', <Dsv.AvaliacoesCompetencia />],
+  ['/rh/meu-desenvolvimento', <Dsv.MeuDesenvolvimento />], ['/rh/requisitos-projetos', <Dsv.RequisitosProjetos />],
+  ['/projetos/requisitos-competencia', <Dsv.RequisitosProjetos />],
   ['/documentos', <Documentos />],
   ['/lgpd', <LGPD />], ['/lgpd/consentimentos', <LGPD />],
   ['/lgpd/solicitacoes', <LGPD />], ['/lgpd/incidentes', <LGPD />],

@@ -199,6 +199,8 @@ def executar(db: Session) -> None:
         demo(db)
     from app.modules.engenharia.regras import garantir_padroes  # perfis e catálogos da engenharia (idempotente)
     garantir_padroes(db)
+    from app.modules.desenvolvimento.padroes import garantir_padroes as padroes_desenvolvimento
+    padroes_desenvolvimento(db)  # perfis de competências/PDI e escala inicial (idempotente)
     db.commit()
 
 

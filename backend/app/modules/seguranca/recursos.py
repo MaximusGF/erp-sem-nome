@@ -516,6 +516,10 @@ RECURSOS.update({r: ("ENGENHARIA", d, a) for r, (d, a) in _RECURSOS_ENGENHARIA.i
 RECURSOS["ENG_CONVERSAS"] = ("ENGENHARIA", "Engenharia: conversas por contrato (chat com menções)", ("consultar", "incluir"))
 RECURSOS["CHAT_INTERNO"] = ("GLOBAIS", "Chat interno com menções por @email", ("consultar", "incluir"))
 
+# Desenvolvimento de pessoas (IJP One v5/v6 — 14-04 Competências, 14-05 PDI, fluxo F01)
+from app.modules.desenvolvimento.padroes import RECURSOS as _RECURSOS_DESENVOLVIMENTO  # noqa: E402
+RECURSOS.update(_RECURSOS_DESENVOLVIMENTO)
+
 RECURSO_MOVIMENTO = {"VENDA": "MOV_VENDA", "COMPRA": "MOV_COMPRA", "ESTOQUE": "MOV_ESTOQUE"}
 
 

@@ -136,6 +136,17 @@ worktree próprio, com `row_version` nas entidades novas.
 6. **Showroom (WF-07)**, depois Marketing (WF-08), PLM (WF-09), PMO e Inovação (WF-16).
 7. Demais domínios ESTENDER, na ordem de valor para a operação.
 
+**Andamento dos cortes**
+
+| Corte | Situação | Onde |
+|---|---|---|
+| 1. RH — Competências e PDI + F01 | feito | `modules/desenvolvimento`, [desenvolvimento-pessoas.md](../desenvolvimento-pessoas.md) |
+| 2. Engenharia Bontempo (contrato → medição → passagem de pasta) | feito; falta a revisão técnica versionada com hash e a liberação ao fornecedor (IJPX-006) | `modules/engenharia`, [engenharia-bontempo.md](../engenharia-bontempo.md) |
+| 3 a 7 | a fazer | — |
+
+Peça transversal entregue no corte 1: `integracoes/dominio.py` publica eventos de domínio no outbox existente com o
+envelope da v6 (`event_id`, versão do agregado, `correlation_id`, `causation_id`), idempotente pela versão.
+
 ## 7. Riscos
 
 - A v5 é proposta (tipos e rotas sugeridos); cada corte precisa de validação do setor dono antes de virar regra.

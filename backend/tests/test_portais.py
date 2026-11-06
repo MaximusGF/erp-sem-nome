@@ -136,8 +136,11 @@ def test_senha_errada_bloqueia_temporariamente_e_retaguarda_exige_permissao(clie
     _conta(client, "CLIENTE", _parceiro(client, "Maria da Silva"), "maria@email.com", "Maria")
     for _ in range(10):
         client.post("/api/portal-cliente/auth/login", data={"username": "maria@email.com", "password": "errada"})
+    # bloqueada: pela conta (401) ou, antes, pelo limite de tentativas por IP (429)
     assert client.post("/api/portal-cliente/auth/login",
-                       data={"username": "maria@email.com", "password": SENHA}).status_code == 401
+                       data={"username": "maria@email.com", "password": SENHA}).status_code in (401, 429)
+    from app.limite_login import limitador
+    limitador.zerar()  # a parte abaixo testa permissão, não o limite de tentativas do IP
     # usuário interno sem o recurso PTL_CONTAS não administra contas
     _ok(client.post("/api/usuarios", json={"nome": "Sem Acesso", "email": "sem.acesso@erp.local",
                                            "senha": "Teste@1234", "admin": False, "trocar_senha": False}), 201)

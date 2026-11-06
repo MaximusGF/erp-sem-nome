@@ -278,6 +278,36 @@ eng.gerente@teste.local. Os contratos `TST-ENG-01` a `TST-ENG-12` já estão em 
 | 12.A.24 | Indicadores | Troque período e filtros | Sete painéis atualizam |
 | 12.A.25 | Contrato → Conversa | Mencione @eng.lider@teste.local; saia sem motivo | Só o mencionado vê; sair exige motivo |
 
+### 12.B — RH: competências e PDI (com o pedido de competência dos projetos)
+
+Usuários da carga de testes (senha `Teste@2026`): rh.desenvolvimento@ (RH), avaliador@ (avalia competência),
+gestor.obra@ (gestor dos PDIs e do projeto `TST-OB1`) e carina@teste.local (colaboradora Carina Projetista, vinculada
+ao funcionário T102). Os PDIs da carga estão em cada estado: rascunho, proposto, pactuado, em andamento, em revisão,
+concluído e replanejado. Regras completas em [desenvolvimento-pessoas.md](../desenvolvimento-pessoas.md).
+
+| # | Caminho | Passo | Resultado esperado |
+|---|---|---|---|
+| 12.B.1 | RH → Competências e PDI → Competências → Escalas | Crie uma versão nova da escala PADRAO com níveis 1, 2 e 4 | Recusa: níveis sequenciais |
+| 12.B.2 | | Crie a versão com 3 níveis e publique | Recusa: há proficiência válida no nível 4 (Elisa); descarte o rascunho |
+| 12.B.3 | Competências → Proficiências | Registre uma certificação com evidência curta | Recusa: evidências de 20+ caracteres |
+| 12.B.4 | PDI → Novo PDI (rh.desenvolvimento) | Alvo menor ou igual ao nível comprovado (Elisa em Medição técnica) | "O nível comprovado já é 4: o alvo deve ser maior" |
+| 12.B.5 | | Fim do PDI depois do fim do ciclo | "O PDI deve caber no ciclo" |
+| 12.B.6 | PDI em rascunho → Propor | Sem nenhuma ação | "Proponha o PDI com ao menos uma ação" |
+| 12.B.7 | PDI proposto do Bruno (sem acesso ao sistema) | Pactue como rh.desenvolvimento informando a ata | Ciência presencial registrada; PDI pactuado |
+| 12.B.8 | PDI pactuado → Editar | Tente alterar o objetivo | "PDI pactuado não é editado: reabra o pacto"; Reabrir pacto → proposto, revisão 1 |
+| 12.B.9 | (carina) Meu desenvolvimento → PDI em andamento | Veja a ação de curso concluída | Evidência "aprovado, frequência 100%", e a competência **não** aparece como comprovada |
+| 12.B.10 | | Conclua a ação de projeto com evidência "ok" | Recusa: texto de 15+ caracteres ou arquivo |
+| 12.B.11 | | Anexe um PDF à ação e conclua | Documento com SHA-256; ação concluída |
+| 12.B.12 | | Solicitar avaliação | PDI em revisão; avaliador e gestor avisados no sino |
+| 12.B.13 | (carina ou gestor.obra) Avaliar | Tente avaliar | Recusa: colaborador não avalia o próprio PDI; gestor sem habilitação |
+| 12.B.14 | (avaliador) Avaliações de competência → PDI do Bruno | Avalie nível 3 com portfólio | PDI concluído; proficiência nível 3 em Competências → Proficiências |
+| 12.B.15 | (gestor.obra) Projetos → Competências da equipe → Elegibilidade | Pedido do TST-OB1 (Medição técnica, 2 pessoas) | Lista só nome, cargo e "Sim": sem nível, nota ou avaliação; ao chegar a 2, Atendido |
+| 12.B.16 | (gestor.obra) | Abra Competências → Proficiências pela URL | Sem permissão (o projeto não lê dados do RH) |
+| 12.B.17 | PDI replanejado da Elisa | Abra o PDI anterior e o novo | Anterior "Replanejado" com motivo; novo em rascunho com as ações e o nível atual 2 |
+| 12.B.18 | Duas abas no mesmo PDI | Pactue numa, depois na outra | A segunda recebe "alterado por outra pessoa" |
+| 12.B.19 | (usuário sem relação com o PDI) | Abra /rh/pdi/{id} | "PDI não encontrado" (não revela que existe) |
+| 12.B.20 | Painel de desenvolvimento | Confira lacunas do cargo | Funcionários abaixo do esperado no perfil do cargo, com ou sem PDI aberto |
+
 <!-- ROTEIRO-NOVOS: fases dos módulos integrados no fechamento (segurança/identidades, administração técnica,
 comercial/CRM, contratos, portais, BI, estoque/WMS, patrimônio, manutenção, qualidade, produção, projetos) -->
 
