@@ -990,9 +990,9 @@ def engenharia_contratos():
 
 EQUIPE_DSV = {
     # e-mail: (nome, sistema, perfil)
-    "rh.desenvolvimento@teste.local": ("Renata RH Desenvolvimento", "RH", "RH_DESENVOLVIMENTO"),
-    "avaliador@teste.local": ("Álvaro Avaliador", "RH", "RH_AVALIADOR_COMPETENCIA"),
-    "gestor.obra@teste.local": ("Gustavo Gestor de Obra", "PROJETOS", "PRJ_COMPETENCIAS"),
+    "rh.desenvolvimento@teste.local": ("Renata RH Desenvolvimento", "RH", "RH_DESENV"),
+    "avaliador@teste.local": ("Álvaro Avaliador", "RH", "RH_AVALIADOR"),
+    "gestor.obra@teste.local": ("Gustavo Gestor de Obra", "PROJETOS", "PRJ_COMPET"),
     "carina@teste.local": ("Carina Projetista", "RH", "TST_PORTAL_RH"),
 }
 

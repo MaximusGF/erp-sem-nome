@@ -15,12 +15,12 @@ RECURSOS = {
 }
 
 PERFIS = {
-    ("RH", "RH_DESENVOLVIMENTO"): ("RH — Desenvolvimento de pessoas (competências e PDI)", {
+    ("RH", "RH_DESENV"): ("RH — Desenvolvimento de pessoas (competências e PDI)", {
         "RH_COMPETENCIAS": RECURSOS["RH_COMPETENCIAS"][2], "RH_PROFICIENCIAS": RECURSOS["RH_PROFICIENCIAS"][2],
         "RH_PDI": RECURSOS["RH_PDI"][2], "RH_TREINAMENTOS": ("consultar",), "RH_DESEMPENHO": ("consultar",)}),
-    ("RH", "RH_AVALIADOR_COMPETENCIA"): ("RH — Avaliador de competência", {
+    ("RH", "RH_AVALIADOR"): ("RH — Avaliador de competência", {
         "RH_COMPETENCIAS": ("consultar",), "RH_PDI": ("consultar", "avaliar")}),
-    ("PROJETOS", "PRJ_COMPETENCIAS"): ("Projetos — requisitos de competência (elegibilidade)", {
+    ("PROJETOS", "PRJ_COMPET"): ("Projetos — requisitos de competência (elegibilidade)", {
         "PRJ_REQUISITOS_COMPETENCIA": RECURSOS["PRJ_REQUISITOS_COMPETENCIA"][2], "PRJ_PROJETOS": ("consultar",)}),
 }
 

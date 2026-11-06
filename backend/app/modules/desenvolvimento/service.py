@@ -834,7 +834,7 @@ def criar_requisito(db: Session, ctx, dados) -> RequisitoCompetencia:
     from app.modules.engenharia.regras import usuarios_com
     from app.modules.workflow.notificacoes import notificar
     for u in usuarios_com(db, ctx.coligada.id, "RH_PDI", "incluir"):
-        notificar(db, u.id, "RH", f"Projeto {prj.codigo} pede {c.nome}",
+        notificar(db, u.id, "RH", f"Projeto {prj.codigo} pede {c.nome}"[:150],
                   f"{r.quantidade} pessoa(s) com nível {r.nivel_minimo}+ de {r.periodo_inicio:%d/%m} a {r.periodo_fim:%d/%m}.",
                   link="/rh/requisitos-projetos")
     return r

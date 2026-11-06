@@ -30,7 +30,7 @@ def _usuario(client, email, sistema=None, perfil=None):
         pid = next(p["id"] for p in client.get("/api/perfis").json() if p["codigo"] == perfil)
         acessos.append({"coligada_id": coligada, "sistema": sistema, "perfil_id": pid})
     else:  # acesso à empresa sem permissão de RH (gestor de área, colaborador)
-        pid = next(p["id"] for p in client.get("/api/perfis").json() if p["codigo"] == "RH_AVALIADOR_COMPETENCIA")
+        pid = next(p["id"] for p in client.get("/api/perfis").json() if p["codigo"] == "RH_AVALIADOR")
         acessos.append({"coligada_id": coligada, "sistema": "RH", "perfil_id": pid, "supervisor": False})
     _ok(client.put(f"/api/usuarios/{u['id']}/acessos", json={"acessos": acessos, "filiais": []}))
     token = client.post("/api/auth/login", data={"username": email, "password": SENHA}).json()["access_token"]
@@ -79,7 +79,7 @@ def cenario(client):
     gestor_id, h_gestor = _sem_permissao(client, "gestor.pdi@teste.local")
     colab_id, h_colab = _usuario(client, "carlos.pdi@teste.local")
     _vincular(carlos["id"], colab_id)
-    avaliador_id, h_aval = _usuario(client, "avaliador.pdi@teste.local", "RH", "RH_AVALIADOR_COMPETENCIA")
+    avaliador_id, h_aval = _usuario(client, "avaliador.pdi@teste.local", "RH", "RH_AVALIADOR")
     c = _competencia(client)
     ciclo = _ciclo(client)
     return {"carlos": carlos, "gestor": (gestor_id, h_gestor), "colab": (colab_id, h_colab),
@@ -284,7 +284,7 @@ def test_requisito_de_projeto_recebe_so_elegibilidade(client, cenario):
     cn = cenario
     from tests.test_projetos import _corpo_projeto
     prj = _ok(client.post("/api/projetos/projetos", json=_corpo_projeto(client)), 201)
-    _, h_prj = _usuario(client, "pm.obra@teste.local", "PROJETOS", "PRJ_COMPETENCIAS")
+    _, h_prj = _usuario(client, "pm.obra@teste.local", "PROJETOS", "PRJ_COMPET")
     r = _ok(client.post(f"{D}/requisitos", json={
         "projeto_id": prj["id"], "competencia_id": cn["comp"]["id"], "nivel_minimo": 3, "quantidade": 1,
         "periodo_inicio": str(HOJE), "periodo_fim": str(HOJE + timedelta(days=60)),
