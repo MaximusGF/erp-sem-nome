@@ -1367,9 +1367,7 @@ def engenharia_tecnica_e_projetos():
 @etapa("Qualidade WF-06: não conformidades em contenção e em investigação, com CAPA aguardando o plano")
 def qualidade_wf06():
     Q = "/qualidade"
-    ncs = lista(f"{Q}/nao-conformidades")
-    if any((n.get("descricao") or "").startswith("TESTE WF06") for n in ncs):
-        return "(já existia)"
+    ncs = {n.get("descricao"): n for n in lista(f"{Q}/nao-conformidades")}
     eu = api.get("/auth/me")["usuario"]["id"]
     usuarios = {u["email"]: u["id"] for u in lista("/usuarios")}
     resp = usuarios.get("aprovador@teste.local", eu)
@@ -1377,10 +1375,13 @@ def qualidade_wf06():
     for titulo, sev, ate in (("TESTE WF06 Painel empenado na linha de corte", "ALTA", "investigacao"),
                              ("TESTE WF06 Riscos no acabamento de portas", "MEDIA", "contida"),
                              ("TESTE WF06 Etiqueta trocada na expedição", "BAIXA", "registrada")):
-        nc = api.post(f"{Q}/nao-conformidades", {"origem": "INTERNA", "descricao": titulo, "severidade": sev, "responsavel_id": eu,
-                                                 "servico_afetado": "Fábrica",
-                                                 "evidencias": [{"arquivo": "foto-teste.jpg", "tipo": "FOTO", "coletado_em": str(HOJE)}]})
-        t = api.post(f"{Q}/nao-conformidades/{nc['id']}/tratamento", {"detectado_em": f"{HOJE}T08:30:00",
+        nc = ncs.get(titulo) or api.post(f"{Q}/nao-conformidades", {
+            "origem": "INTERNA", "descricao": titulo, "severidade": sev, "responsavel_id": eu, "servico_afetado": "Fábrica",
+            "evidencias": [{"arquivo": "foto-teste.jpg", "tipo": "FOTO", "coletado_em": d(-1)}]})
+        if api.get(f"{Q}/nao-conformidades/{nc['id']}/tratamento").get("registrado"):
+            feitos.append(f"{sev.lower()}: já existia")
+            continue
+        t = api.post(f"{Q}/nao-conformidades/{nc['id']}/tratamento", {"detectado_em": f"{d(-1)}T08:30:00",  # servidor em UTC
                                                                       "itens": [{"atividade": "Linha de corte — turno A", "quantidade": 12}]})
         if ate != "registrada":
             t = api.post(f"{Q}/nao-conformidades/{nc['id']}/tratamento/conter", {"versao": t["versao"], "contencoes": [
