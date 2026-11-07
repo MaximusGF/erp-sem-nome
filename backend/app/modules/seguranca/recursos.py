@@ -538,3 +538,5 @@ def recursos_do_sistema(sistema: str) -> dict[str, tuple[str, ...]]:
     return {r: v[2] for r, v in RECURSOS.items() if v[0] == sistema}
 RECURSOS["CORP_MUDANCA_ORG"] = ("GLOBAIS", "Mudança organizacional e societária (versões do organograma)",
                                 ("consultar", "incluir", "aprovar", "revalidar"))
+RECURSOS["CAD_GOVERNANCA"] = ("CADASTROS", "Governança de dados mestres: caixa de entrada, duplicidades, conflitos e regras de qualidade",
+                              ("consultar", "incluir", "validar", "homologar", "publicar", "regras"))

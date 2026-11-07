@@ -312,6 +312,9 @@ def executar(db: Session, job: ImportacaoJob, usuario_id: int, atualizar: bool =
                 criadas += 1
             elif estado == "ATUALIZADA":
                 atualizadas += 1
+                if normalizado.get("_conflitos"):
+                    linha.observacao = (f"{normalizado['_conflitos']} campo(s) de cadastro homologado não sobrescrito(s): "
+                                        "veja Cadastros → Conflitos de dados")
             else:
                 ignoradas += 1
                 linha.observacao = "registro já existia; nada alterado"

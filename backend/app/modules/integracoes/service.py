@@ -78,11 +78,17 @@ def exigir_escopo(chave: ChaveApi, escopo: str) -> None:
 
 # ---- identificadores externos ------------------------------------------------------
 
-def vincular(db: Session, sistema_id: int, entidade: str, id_externo: str, registro_id: int) -> ReferenciaExterna:
+def vincular(db: Session, sistema_id: int, entidade: str, id_externo: str, registro_id: int,
+             repontar: bool = False) -> ReferenciaExterna:
+    """Par sistema + chave externa aponta para um único registro (v5 IJPN-02-04): re-apontar para outro registro só
+    com `repontar=True`, usado pelo saneamento aprovado por outra pessoa (F17)."""
     ref = db.scalar(select(ReferenciaExterna).where(
         ReferenciaExterna.sistema_id == sistema_id, ReferenciaExterna.entidade == entidade,
         ReferenciaExterna.id_externo == str(id_externo)))
     if ref:
+        if ref.registro_id != registro_id and not repontar:
+            raise RegraNegocio(f"A chave externa {id_externo} já aponta para o registro {ref.registro_id}: "
+                               "para mudar, abra um saneamento cadastral (aprovado por outra pessoa)")
         ref.registro_id = registro_id
         return ref
     ref = ReferenciaExterna(sistema_id=sistema_id, entidade=entidade, id_externo=str(id_externo),

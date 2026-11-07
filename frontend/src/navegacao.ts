@@ -334,7 +334,7 @@ export const AREAS: Area[] = [
     subs: [
       { nome: 'Clientes e fornecedores', telas: [['/cadastros/parceiros', 'Clientes e fornecedores', 'CAD_PARCEIROS'],
         ['/cadastros/fornecedores', 'Fornecedores — homologação', 'CAD_HOMOLOGACAO'], ['/cadastros/credito', 'Crédito de clientes', 'CAD_CREDITO'],
-        ['/cadastros/contatos', 'Contatos e endereços', 'CAD_PARCEIROS'], ['/cadastros/saneamento', 'Saneamento cadastral (multissistema)', 'CAD_PARCEIROS'], ['/cadastros/grupos-parceiro', 'Grupos de clientes/fornec.', 'CAD_AUXILIARES'],
+        ['/cadastros/contatos', 'Contatos e endereços', 'CAD_PARCEIROS'], ['/cadastros/saneamento', 'Saneamento cadastral (multissistema)', 'CAD_PARCEIROS'], ['/cadastros/governanca', 'Governança de dados mestres', 'CAD_GOVERNANCA'], ['/cadastros/grupos-parceiro', 'Grupos de clientes/fornec.', 'CAD_AUXILIARES'],
         ['/cadastros/regioes', 'Regiões', 'CAD_AUXILIARES'], ['/cadastros/vendedores', 'Vendedores', 'CAD_AUXILIARES']] },
       { nome: 'Produtos', telas: [['/cadastros/produtos', 'Produtos', 'CAD_PRODUTOS'], ['/cadastros/ficha-tecnica', 'Ficha técnica e variantes', 'CAD_PRODUTOS'],
         ['/cadastros/marcas', 'Marcas e famílias', 'CAD_PRODUTOS'], ['/cadastros/unidades', 'Unidades de medida', 'CAD_PRODUTOS'],

@@ -111,12 +111,17 @@ def decidir(db: Session, ctx, prop: PropostaSaneamento, aprovar: bool, parecer: 
         p = db.get(Parceiro, prop.parceiro_id)
         if prop.tipo == "VINCULO_EXTERNO":
             from app.modules.integracoes.service import vincular
-            vincular(db, prop.sistema_id, "PARCEIRO", prop.id_externo, p.id)
+            vincular(db, prop.sistema_id, "PARCEIRO", prop.id_externo, p.id, repontar=True)
         elif prop.tipo == "INATIVAR_DUPLICADO":
+            from app.modules.cadastros.governanca import AliasParceiro
             p.ativo = False
+            db.add(AliasParceiro(principal_id=prop.principal_id, alias_id=p.id, nome=p.nome, documento=p.cpf_cnpj, proposta_id=prop.id,
+                                 criado_em=datetime.now()))  # alias histórico: o nome/documento antigo continua achável
         else:
+            from app.modules.cadastros.governanca import marcar_homologado
             for campo, v in prop.alteracoes.items():
                 setattr(p, campo, v["novo"])
+            marcar_homologado(db, "PARCEIRO", p.id, ctx.usuario.id, "SANEAMENTO")
         db.flush()
         from app.modules.integracoes.dominio import publicar_evento
         publicar_evento(db, "master_data_change_approved", "master_data_proposal", prop.id, 1, coligada_id=prop.coligada_id,

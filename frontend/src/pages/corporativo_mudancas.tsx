@@ -70,7 +70,7 @@ export default function MudancasOrganizacionais() {
           <td>{p.titulo}</td><td>{rotuloCodigo(p.tipo)}</td><td>{dataBR(p.vigencia)}</td><td>{p.solicitante}</td><td><Situacao s={p.estado} /></td></tr>)}</tbody></table>
       {lista.length === 0 && <div className="vazio">Nenhuma proposta.</div>}
 
-      {sel && <div className="painel" style={{ marginTop: 16 }}>
+      {sel && <div className="card" style={{ marginTop: 16 }}>
         <div className="topo"><h2>{sel.titulo} <Situacao s={sel.estado} /></h2>
           <div className="botoes" style={{ marginTop: 0 }}>
             {sel.estado === 'RASCUNHO' && pode('CORP_MUDANCA_ORG', 'incluir') && <>

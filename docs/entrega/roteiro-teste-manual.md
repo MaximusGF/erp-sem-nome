@@ -461,6 +461,29 @@ A carga deixa o sistema externo "TOTVS RM (legado)" e duas propostas de saneamen
 | 12.I.12 | Serviços → OS em campo de cliente com NC crítica aberta | Concluir | Recusa até a NC ser tratada |
 | 12.I.13 | Estoque → inventário, compras → follow-up com nova previsão, contrato assinado, alerta de KPI | Executar | F12, F13, F16 e F18 passam a contar eventos; o prazo do cliente não muda sozinho |
 
+### 12.J — Administração corporativa e cadastros mestres (domínios 01 e 02)
+
+A carga deixa uma mudança organizacional em análise, uma delegação proposta (marketing → showroom), um pedido de
+cadastro verificado e a regra de qualidade PAR-EMAIL em rascunho.
+
+| # | Caminho | Passo | Resultado esperado |
+|---|---|---|---|
+| 12.J.1 | Corporativo → Mudanças organizacionais | Nova proposta movendo a área do topo para baixo de uma subordinada; Enviar | "ciclo na hierarquia" |
+| 12.J.2 | Proposta da carga | Aprovar com quem propôs | Recusa; outra pessoa aprova |
+| 12.J.3 | | Efetivar com a vigência futura | "vigência ainda não chegou"; Agendar passa |
+| 12.J.4 | Proposta com troca de chefia | Efetivar sem revalidar acessos | "Revalide os acessos"; depois de revalidar (outra pessoa), vigora e cria versão |
+| 12.J.5 | Versões do organograma | Comparar com a anterior | Lista área criada e chefe trocado |
+| 12.J.6 | Proposta societária (razão social) | Aprovar sem parecer | Exige Jurídico e Fiscal favoráveis |
+| 12.J.7 | Políticas corporativas | Publicar política do mesmo tipo e unidade com vigência sobreposta | Decisão mostra o conflito e a aprovação é recusada |
+| 12.J.8 | Tarefas → Delegações | Cadastrar delegação acima da alçada do titular | "não ultrapassa a alçada do titular" |
+| 12.J.9 | | Delegação proposta da carga: aprovar como showroom@ (substituto) | Recusa; o titular ou quem aprova delegações ativa |
+| 12.J.10 | | Excluir delegação ativa | "revogue"; Revogar mantém no histórico |
+| 12.J.11 | Cadastros → Governança → Caixa de entrada | Homologar o pedido da carga com quem pediu | Recusa; outra pessoa homologa e publica; abre o Cadastro 360 |
+| 12.J.12 | | Pedido com CPF/CNPJ já cadastrado; Validar | Vai para conciliação; não deixa criar outro (só vincular ao existente) |
+| 12.J.13 | Duplicidades | Par só com nome igual | Sem "Propor fusão" (só nome não prova); marcar falso positivo tira da lista |
+| 12.J.14 | Cadastro 360 → Homologar; importar o mesmo CNPJ com e-mail diferente e "atualizar" | | E-mail não muda; aparece em Conflitos de dados para manter/aceitar |
+| 12.J.15 | Regras de qualidade | Publicar PAR-EMAIL com quem redigiu | Recusa; outra pessoa publica; nova versão substitui sem mudar a avaliação antiga |
+
 <!-- ROTEIRO-NOVOS: fases dos módulos integrados no fechamento (segurança/identidades, administração técnica,
 comercial/CRM, contratos, portais, BI, estoque/WMS, patrimônio, manutenção, qualidade, produção, projetos) -->
 

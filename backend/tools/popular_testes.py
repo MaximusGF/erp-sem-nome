@@ -1602,6 +1602,44 @@ def fluxos_saneamento():
     return f"(2 propostas aguardando aprovação de outra pessoa; {com_evento} de 18 fluxos já com eventos)"
 
 
+@etapa("Domínios 01 e 02: mudança organizacional, delegação proposta, caixa de entrada de cadastros e regra de qualidade")
+def dominios_01_02():
+    if api.get("/corporativo/mudancas-org"):
+        return "(já existia)"
+    feitos = []
+    arvore = api.get("/corporativo/organograma")
+    nos = []
+
+    def achatar(lista):
+        for n in lista:
+            nos.append(n)
+            achatar(n.get("filhos") or [])
+    achatar(arvore)
+    topo = next((n for n in nos if not n.get("pai_id")), None)
+    if topo is None:
+        topo = api.post("/corporativo/organograma", {"codigo": "PRES", "nome": "Presidência", "tipo": "PRESIDENCIA"})
+    p = api.post("/corporativo/mudancas-org", {
+        "titulo": "Teste — Gerência de Experiência do Cliente", "justificativa": "Unificar showroom e pós-venda sob uma gerência",
+        "vigencia": d(7), "mudancas": [{"acao": "CRIAR", "codigo": "GEXP", "nome": "Gerência de Experiência", "tipo": "GERENCIA", "pai_id": topo["id"]}]})
+    api.post(f"/corporativo/mudancas-org/{p['id']}/enviar", {"versao": p["versao"]})
+    feitos.append("mudança organizacional em análise")
+    usuarios = {u["email"]: u for u in lista("/usuarios")}
+    a, b = usuarios.get("marketing@teste.local"), usuarios.get("showroom@teste.local")
+    if a and b:
+        api.post("/workflow/delegacoes", {"usuario_origem_id": a["id"], "substituto_id": b["id"], "inicio": d(1), "fim": d(15),
+                                          "limite_valor": 5000, "justificativa": "Teste — férias da gestora de marketing", "ativa": False})
+        feitos.append("delegação proposta")
+    c = api.post("/cadastros/casos", {"entidade": "PARCEIRO", "origem": "PORTAL", "dados": {
+        "tipo_pessoa": "J", "cpf_cnpj": "45997418000153", "nome": "Teste — Marcenaria Nova Era Ltda", "uf": "AM", "cidade": "Manaus",
+        "eh_cliente": False, "eh_fornecedor": True, "email": "contato@novaera.teste"}})
+    api.post(f"/cadastros/casos/{c['id']}/validar", {"versao": c["versao"]})
+    feitos.append("pedido de cadastro verificado (aguarda homologação de outra pessoa)")
+    api.post("/cadastros/regras-qualidade", {"codigo": "PAR-EMAIL", "entidade": "PARCEIRO", "campo": "email", "tipo": "OBRIGATORIO",
+                                             "descricao": "Parceiro com e-mail para contato", "severidade": "MEDIA"})
+    feitos.append("regra de qualidade em rascunho")
+    return f"({'; '.join(feitos)})"
+
+
 def main():
     garantir_admin_da_carga()
     try:

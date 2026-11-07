@@ -239,8 +239,9 @@ def _executar_parceiro(ctx: Ctx, dados: dict) -> tuple[int | None, str, str, Dec
     if existente:
         if not ctx.atualizar:
             return existente.id, "PARCEIRO", "IGNORADA", None
-        for campo, valor in entrada.model_dump().items():
-            setattr(existente, campo, valor)
+        from app.modules.cadastros.governanca import aplicar_recebido
+        conflitos = aplicar_recebido(ctx.db, "PARCEIRO", existente, entrada.model_dump(exclude={"coligada_id"}), "IMPORTACAO")
+        dados["_conflitos"] = conflitos  # campos de cadastro homologado não sobrescritos: viram conflito para decisão
         return existente.id, "PARCEIRO", "ATUALIZADA", None
     parceiro = Parceiro(**entrada.model_dump())  # coligada_id vem do schema (vazio = compartilhado)
     ctx.db.add(parceiro)
@@ -280,8 +281,9 @@ def _executar_produto(ctx: Ctx, dados: dict) -> tuple[int | None, str, str, Deci
     if existente:
         if not ctx.atualizar:
             return existente.id, "PRODUTO", "IGNORADA", None
-        for campo, valor in entrada.model_dump().items():
-            setattr(existente, campo, valor)
+        from app.modules.cadastros.governanca import aplicar_recebido
+        conflitos = aplicar_recebido(ctx.db, "PRODUTO", existente, entrada.model_dump(exclude={"coligada_id"}), "IMPORTACAO")
+        dados["_conflitos"] = conflitos  # campos de cadastro homologado não sobrescritos: viram conflito para decisão
         return existente.id, "PRODUTO", "ATUALIZADA", None
     produto = Produto(**entrada.model_dump())
     ctx.db.add(produto)
