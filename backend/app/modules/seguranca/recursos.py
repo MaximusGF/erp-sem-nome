@@ -73,7 +73,7 @@ RECURSOS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "CAD_AUXILIARES": ("CADASTROS", "Cadastros auxiliares (grupos, regiões, condições, naturezas, vendedores)", CRUD),
     # lane A — cadastros mestres
     "CAD_HOMOLOGACAO": ("CADASTROS", "Homologação, documentos e avaliação de fornecedores", CRUD + ("aprovar",)),
-    "CAD_CREDITO": ("CADASTROS", "Crédito de clientes: perfil, limites e bloqueios", CRUD),
+    "CAD_CREDITO": ("CADASTROS", "Crédito de clientes: perfil, limites e bloqueios", CRUD + ("aprovar",)),
 
     "MOV_VENDA": ("COMERCIAL", "Pedidos e notas de venda", MOV),
     "COM_TABELAS": ("COMERCIAL", "Tabelas de preço", CRUD),

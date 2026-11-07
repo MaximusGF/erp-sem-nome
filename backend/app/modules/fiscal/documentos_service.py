@@ -223,6 +223,10 @@ def devolver(db: Session, filial, origem, itens: list[dict], motivo: str, data: 
         raise RegraNegocio(f"O tipo de devolução {tipo.codigo} não emite NF-e própria: ajuste-o antes de devolver")
     mov = movimentos.devolver(db, filial, origem, AtenderIn(data=data, itens=[ItemAtender(**i) for i in itens]))
     mov.observacao = f"{mov.observacao or ''} | Motivo: {motivo.strip()}"[:2000]
+    if origem.tipo.efeito_fiscal == "SAIDA":  # devolução de venda: volta retida até a inspeção de retorno (v5 07-08)
+        from app.modules.estoque.retorno import reter_devolucao
+        db.flush()
+        reter_devolucao(db, mov, motivo.strip())
     if mov.xml_nfe:  # o motivo vai nas informações complementares da NF-e de devolução
         from app.config import settings
         from app.modules.fiscal import nfe

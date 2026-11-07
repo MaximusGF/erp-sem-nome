@@ -132,7 +132,7 @@ export const AREAS: Area[] = [
         ['/producao/entradas', 'Produto acabado e entrada', 'PRD_ENTRADAS'], ['/producao/retrabalhos', 'Reprocessamento e retrabalho', 'PRD_RETRABALHO'],
         ['/producao/custeio', 'Custeio industrial', 'PRD_CUSTEIO'], ['/producao/encerramento', 'Encerramento da OP', 'PRD_ENCERRAMENTO']] },
       { nome: 'Qualidade', telas: [['/qualidade/painel', 'Painel da qualidade', 'QUA_PAINEL'], ['/qualidade/planos', 'Plano de controle', 'QUA_PLANOS'],
-        ['/qualidade/recebimento', 'Inspeção de recebimento', 'EST_QUALIDADE'], ['/qualidade/inspecoes', 'Inspeção em estoque', 'QUA_INSPECOES'],
+        ['/qualidade/recebimento', 'Inspeção de recebimento', 'EST_QUALIDADE'], ['/qualidade/inspecoes', 'Inspeção em estoque', 'QUA_INSPECOES'], ['/estoque/inspecao-retorno', 'Inspeção de retorno (devoluções)', 'QUA_INSPECOES'],
         ['/qualidade/nao-conformidades', 'Não conformidades', 'QUA_NC'], ['/qualidade/quarentenas', 'Quarentena e liberação', 'QUA_QUARENTENA'],
         ['/qualidade/tratamento-nc', 'Tratamento da NC (contenção, causa, eficácia)', 'QUA_NC'], ['/qualidade/capas', 'Ação corretiva (CAPA)', 'QUA_CAPA'], ['/qualidade/eficacia-capa', 'Eficácia da CAPA', 'QUA_CAPA'], ['/qualidade/auditorias', 'Auditorias internas', 'QUA_AUDITORIAS'],
         ['/qualidade/homologacoes', 'Homologação de fornecedores', 'QUA_HOMOLOGACAO'], ['/qualidade/calibracoes', 'Certificações e calibrações', 'QUA_CALIBRACAO'],
@@ -333,7 +333,7 @@ export const AREAS: Area[] = [
     resumo: 'Clientes e fornecedores, produtos e os cadastros financeiros usados em todo o sistema.',
     subs: [
       { nome: 'Clientes e fornecedores', telas: [['/cadastros/parceiros', 'Clientes e fornecedores', 'CAD_PARCEIROS'],
-        ['/cadastros/fornecedores', 'Fornecedores — homologação', 'CAD_HOMOLOGACAO'], ['/cadastros/credito', 'Crédito de clientes', 'CAD_CREDITO'],
+        ['/cadastros/fornecedores', 'Fornecedores — homologação', 'CAD_HOMOLOGACAO'], ['/cadastros/credito', 'Crédito de clientes', 'CAD_CREDITO'], ['/cadastros/credito-aprovacoes', 'Crédito — limites e exceções', 'CAD_CREDITO'],
         ['/cadastros/contatos', 'Contatos e endereços', 'CAD_PARCEIROS'], ['/cadastros/saneamento', 'Saneamento cadastral (multissistema)', 'CAD_PARCEIROS'], ['/cadastros/governanca', 'Governança de dados mestres', 'CAD_GOVERNANCA'], ['/cadastros/grupos-parceiro', 'Grupos de clientes/fornec.', 'CAD_AUXILIARES'],
         ['/cadastros/regioes', 'Regiões', 'CAD_AUXILIARES'], ['/cadastros/vendedores', 'Vendedores', 'CAD_AUXILIARES']] },
       { nome: 'Produtos', telas: [['/cadastros/produtos', 'Produtos', 'CAD_PRODUTOS'], ['/cadastros/ficha-tecnica', 'Ficha técnica e variantes', 'CAD_PRODUTOS'],

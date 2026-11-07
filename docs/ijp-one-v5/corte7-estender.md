@@ -64,3 +64,56 @@ Roteiro manual: fase 12.K.
 | 05-07 Indicadores | Sem dados de concorrentes, sem nota sem base | — | Scorecards publicados só do próprio fornecedor, com fórmula e "sem base" | idem |
 
 Roteiro manual: fase 12.L.
+
+
+## 06 — Estoque e WMS
+
+| Tela | Regra de bloqueio (v5) | Já existia | Acrescentado | Teste |
+|---|---|---|---|---|
+| 06-01 Mapa de depósitos | Sem posição negativa; capacidade compatível | Capacidade de peso e volume por endereço | — | `test_estoque_wms` |
+| 06-02 Recebimento cego | Divergência sem revelar o esperado antes da contagem | Conferência física cega | — | idem |
+| 06-03 Localizar SKU | Disponível não soma depósitos não elegíveis | Bloqueio por endereço e por lote | Endereço de QUARENTENA fora do disponível (`estoque/nucleo._bloqueada`) | `test_dominios_06_09_v5::test_quarentena_*` |
+| 06-04 Movimentação | Debitado/creditado uma vez; bloqueio respeitado | Saldo por posição | Transferência interna recusa origem/destino bloqueado, lote bloqueado fora da quarentena e saída da quarentena sem inspeção | idem |
+| 06-05 Inventário | Ajuste sem aprovação não permitido | Ajuste aprovado por outro usuário | — | `test_estoque_wms` |
+| 06-06 Reservas | Reservas não excedem o disponível | Reserva valida o disponível | — | idem |
+| 06-07 Separação | Separado não é expedido | Separação e expedição distintas | — | idem |
+| 06-08 Divergências | Avariado não liberado sem decisão de qualidade | Quantidade rejeitada no recebimento não entra; lote em inspeção | Devolução retida até inspeção (ver 07-08) | `test_devolucao_*` |
+
+## 07 — Logística e transportes
+
+| Tela | Regra de bloqueio (v5) | Já existia | Acrescentado | Teste |
+|---|---|---|---|---|
+| 07-01 Torre logística | Prazo pelo compromisso e fuso corretos | Sistema no fuso de operação (TZ America/Manaus) | — | `test_logistica` |
+| 07-02 Planejamento de cargas | Capacidade e compatibilidade física | Peso e volume do veículo/container | — | idem |
+| 07-03 Containers/CT-e | Vários pedidos por container; evento sem duplicar | Cargas por container; máquina de estados | — | idem |
+| 07-04 Agenda | Depende de disponibilidade e prontidão | Roteiro com janelas e capacidade | — | idem |
+| 07-05 Roteiros | Reordenação respeita janelas | Paradas fora da janela exigem justificativa | — | idem |
+| 07-06 Entrega digital | Parcial não conclui linhas restantes | Estado ENTREGUE_PARCIAL por parada | — | idem |
+| 07-07 Ocorrências | Não alterar promessa sem replanejamento | Ocorrência ajusta previsão operacional, não a promessa do pedido | — | idem |
+| 07-08 Devoluções | Não aumentar estoque vendável sem inspeção | — | Devolução de venda entra retida; inspeção libera ou descarta com laudo (`estoque/retorno.py`) | `test_devolucao_de_venda_fica_retida_*` |
+
+## 08 — Financeiro
+
+| Tela | Regra de bloqueio (v5) | Já existia | Acrescentado | Teste |
+|---|---|---|---|---|
+| 08-01/08-02 Carteira e título 360 | Saldo sem baixa duplicada; conciliável por competência | Baixas com invariantes e estorno | — | `test_financeiro*` |
+| 08-03 Crédito | Limite não se eleva sozinho; ninguém aprova a própria exceção | Limites, bloqueios e análise de crédito | Solicitação de limite e exceção decididas por outra pessoa; cadastro recusa subir limite por edição; exceção consumida uma vez (`financeiro/credito_v5.py`) | `test_limite_e_excecao_*` |
+| 08-04 Cobranças | Dados só para perfis autorizados | Permissões por recurso | — | `test_cobranca` |
+| 08-05 Previsão de caixa | Previsão não substitui posição conciliada | Projeção por títulos | Posição do extrato por conta, com pendências, ao lado da projeção | `test_previsao_*` |
+| 08-06 Conciliação | Mesma linha não liquida dois títulos | Movimento já conciliado é recusado | — | `test_bancario` |
+| 08-07 Adiantamentos | Compensação ≤ saldo, sem baixa duplicada | Compensação de adiantamentos | — | `test_financeiro_gestao` |
+
+## 09 — Bancário e pagamentos
+
+| Tela | Regra de bloqueio (v5) | Já existia | Acrescentado | Teste |
+|---|---|---|---|---|
+| 09-01 Contas | Credenciais fora de campos comuns | Segredos cifrados (Fernet) | — | `test_bancario_canais` |
+| 09-02 Convênios | Layout por data e convênio | Convênio com layout | — | `test_bancario` |
+| 09-03 Lotes | Aprovação presa ao hash do lote | Segregação e workflow na autorização | Hash do conteúdo gravado na autorização e conferido ao gerar a remessa | `test_lote_bancario_*` |
+| 09-04 Instruções | Transmitido ≠ liquidado | Estados separados | — | `test_bancario` |
+| 09-05 Retornos | Arquivo repetido não liquida duas vezes | Hash do retorno | — | idem |
+| 09-06 Extratos | Chave estável por conta e origem | Importação OFX/CNAB idempotente | — | idem |
+| 09-07 Ocorrências | Resultado desconhecido exige consulta | Estado RESULTADO_DESCONHECIDO e consulta | — | idem |
+| 09-08 Reconciliação | Diferença sem evidência não conclui | Soma precisa bater | — | idem |
+
+Roteiro manual: fase 12.M.

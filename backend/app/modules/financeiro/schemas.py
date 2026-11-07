@@ -303,3 +303,5 @@ class FluxoCaixa(BaseModel):
     atrasado_receber: Money
     atrasado_pagar: Money
     dias: list[FluxoDia]
+    # v5 08-05: posição informada pelo banco (extrato) por conta, separada da previsão
+    posicao_bancaria_conciliada: list[dict] | None = None

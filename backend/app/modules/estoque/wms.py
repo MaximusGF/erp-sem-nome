@@ -175,9 +175,20 @@ def mover_no_endereco(db: Session, origem: Endereco, dados, usuario_id: int) -> 
     if p is None or p.quantidade < dados.quantidade:
         raise RegraNegocio("Saldo insuficiente do produto/lote no endereço de origem")
     destino = endereco_do_local(db, dados.endereco_destino_id, origem.local_id)
+    # v5 06-04: estoque sob bloqueio só sai pela decisão de quem bloqueou (qualidade/inspeção)
+    if origem.bloqueado:
+        raise RegraNegocio(f"Endereço {origem.codigo} bloqueado: {origem.motivo_bloqueio or 'sem motivo'} — desbloqueie antes de mover")
+    quarentena_destino = destino is not None and destino.tipo == "QUARENTENA"
+    motivo_lote = nucleo.lote_bloqueado(db.get(Lote, p.lote_id)) if p.lote_id else None
+    if motivo_lote and not quarentena_destino:
+        raise RegraNegocio(f"{motivo_lote.capitalize()}: só vai para endereço de quarentena; a liberação é pela inspeção/qualidade")
+    if origem.tipo == "QUARENTENA" and not quarentena_destino:
+        raise RegraNegocio("Saída da quarentena só pela decisão da inspeção/qualidade (não por transferência interna)")
     if destino is not None:
         if destino.id == origem.id:
             raise RegraNegocio("Endereço de destino igual ao de origem")
+        if destino.bloqueado:
+            raise RegraNegocio(f"Endereço de destino {destino.codigo} bloqueado")
         nucleo.validar_capacidade(db, destino, dados.produto_id, dados.quantidade)
     novo = nucleo.mover(db, p, dados.quantidade, destino.id if destino else None,
                         ("TRANSF_INTERNA", origem.id, None, f"{origem.codigo} → {destino.codigo if destino else '-'}"))

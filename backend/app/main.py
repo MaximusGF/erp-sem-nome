@@ -66,6 +66,8 @@ from app.modules.corporativo.estrutura import router as estrutura_org_router
 from app.modules.cadastros.governanca import router as governanca_cad_router
 from app.modules.portal.servicos import router as portal_servicos_router
 from app.modules.compras.dominio04 import router as compras_d04_router
+from app.modules.estoque.retorno import router as retorno_router
+from app.modules.financeiro.credito_v5 import router as credito_v5_router
 from app.modules.portal_fornecedor.dominio05 import router_interno as envelope_router, router_portal as portal_forn_d05_router
 from app.modules.comunicacao.router import router as chat_router
 from app.modules.importacao.extra_router import router as importacao_extra_router  # lane A
@@ -192,7 +194,7 @@ for r in (seguranca_router, core_router, mestres_router, cadastros_router, movim
           patrimonio_router,
           folha_router, consultas_router, atlas_router, workflow_router, integracoes_resolucao_router, integracoes_router,
           plataforma_router, integracoes_publica,
-          importacao_extra_router, importacao_router, bancario_canais_router, bancario_router, cobranca_router, cobranca_publica, portal_router, formalizacao_router, engenharia_router, engenharia_tecnico_router, chat_router, desenvolvimento_router, desenvolvimento_extra_router, sst_registros_router, projetos_extensoes_router, qualidade_tratamento_router, fornecedor_ciclo_router, servicos_campo_router, expansao_router, fluxos_router, saneamento_router, estrutura_org_router, governanca_cad_router, portal_servicos_router, compras_d04_router, envelope_router, portal_forn_d05_router,
+          importacao_extra_router, importacao_router, bancario_canais_router, bancario_router, cobranca_router, cobranca_publica, portal_router, formalizacao_router, engenharia_router, engenharia_tecnico_router, chat_router, desenvolvimento_router, desenvolvimento_extra_router, sst_registros_router, projetos_extensoes_router, qualidade_tratamento_router, fornecedor_ciclo_router, servicos_campo_router, expansao_router, fluxos_router, saneamento_router, estrutura_org_router, governanca_cad_router, portal_servicos_router, compras_d04_router, retorno_router, credito_v5_router, envelope_router, portal_forn_d05_router,
           dashboard.router,
           documentos_gestao_router, documentos_router, documentos_publico_router, lgpd_router,  # lane B
           folha_rh_router, folha_ponto_router, folha_dp_router,  # lane B — RH

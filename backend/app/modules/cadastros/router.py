@@ -45,9 +45,14 @@ def _validar_amarracao(db: Session, ctx: Contexto, obj: m.ProdutoFornecedor) -> 
         raise RegraNegocio("Produto inválido para a coligada")
 
 
+def _validar_parceiro(db: Session, ctx: Contexto, obj: m.Parceiro) -> None:
+    from app.modules.financeiro.credito_v5 import validar_parceiro_limite
+    validar_parceiro_limite(db, ctx, obj)  # v5 08-03: limite só sobe por solicitação aprovada
+
+
 _registrar(m.Parceiro, s.ParceiroIn, s.ParceiroOut, "/parceiros", "CAD_PARCEIROS",
            ("nome", "nome_fantasia", "cpf_cnpj"), ("eh_cliente", "eh_fornecedor", "ativo"), m.Parceiro.nome, True,
-           escopo_registro=("CLIENTES", _escopo_clientes))
+           escopo_registro=("CLIENTES", _escopo_clientes), validar=_validar_parceiro)
 _registrar(m.GrupoParceiro, s.CodigoDescricaoIn, s.CodigoDescricaoOut, "/grupos-parceiro", "CAD_AUXILIARES",
            ("codigo", "descricao"))
 _registrar(m.Regiao, s.CodigoDescricaoIn, s.CodigoDescricaoOut, "/regioes", "CAD_AUXILIARES", ("codigo", "descricao"))

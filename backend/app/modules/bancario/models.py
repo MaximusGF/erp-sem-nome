@@ -107,6 +107,7 @@ class LotePagamento(Timestamped, Base):
     aprovado_em: Mapped[datetime | None] = mapped_column(DateTime)
     observacao: Mapped[str | None] = mapped_column(String(255))
     motivo_cancelamento: Mapped[str | None] = mapped_column(String(255))
+    hash_aprovado: Mapped[str | None] = mapped_column(String(64))  # v5 09-03: conteúdo aprovado
 
     ordens: Mapped[list["OrdemBancaria"]] = relationship(
         back_populates="lote", order_by="OrdemBancaria.id", lazy="selectin")

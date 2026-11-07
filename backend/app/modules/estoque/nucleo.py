@@ -70,7 +70,8 @@ def _bloqueada(db: Session, p: Posicao, hoje: date | None = None) -> bool:
         return True
     if p.endereco_id:
         e = db.get(Endereco, p.endereco_id)
-        return bool(e and e.bloqueado)
+        # v5 06-03: endereço bloqueado ou de quarentena não entra no disponível
+        return bool(e and (e.bloqueado or e.tipo == "QUARENTENA"))
     return False
 
 
@@ -80,7 +81,8 @@ def posicoes(db: Session, produto_id: int, local_id: int) -> list[Posicao]:
 
 
 def quantidade_bloqueada(db: Session, produto_id: int, local_id: int, hoje: date | None = None) -> Decimal:
-    return sum((p.quantidade for p in posicoes(db, produto_id, local_id) if _bloqueada(db, p, hoje)), ZERO)
+    from app.modules.estoque.retorno import quantidade_retida  # v5 07-08: devolução aguardando inspeção
+    return sum((p.quantidade for p in posicoes(db, produto_id, local_id) if _bloqueada(db, p, hoje)), ZERO) +         quantidade_retida(db, produto_id, local_id)
 
 
 def quantidade_enderecada(db: Session, produto_id: int, local_id: int) -> Decimal:

@@ -51,6 +51,16 @@ def analisar_credito(db: Session, parceiro: Parceiro, valor: Decimal, hoje: date
     from app.modules.cadastros.mestres import motivos_credito
     motivos = motivos_credito(db, parceiro, valor, condicao_id, hoje)
     if motivos:
+        # v5 08-03: exceção aprovada por outra pessoa cobre limite/vencidos/risco (nunca bloqueio manual), uma vez
+        manual = any("bloquead" in m for m in motivos)
+        if not manual:
+            from app.modules.financeiro.credito_v5 import excecao_disponivel
+            ex = excecao_disponivel(db, parceiro.id, valor)
+            if ex is not None:
+                from datetime import datetime as _dt
+                ex.estado, ex.usada_em = "USADA", _dt.now()
+                db.flush()
+                return
         raise RegraNegocio(motivos[0])
 
 
@@ -970,5 +980,9 @@ def fluxo_caixa(db: Session, coligada_id: int, filiais: list[int], inicio: date,
         corrente += receber - pagar
         dias.append({"data": dia, "receber": q(receber), "pagar": q(pagar), "saldo": q(corrente)})
         dia += timedelta(days=1)
-    return {"saldo_atual": q(saldo_atual), "nao_compensado": q(nao_compensado),
-            "atrasado_receber": q(atrasado[RECEBER]), "atrasado_pagar": q(atrasado[PAGAR]), "dias": dias}
+    resultado = {"saldo_atual": q(saldo_atual), "nao_compensado": q(nao_compensado),
+                 "atrasado_receber": q(atrasado[RECEBER]), "atrasado_pagar": q(atrasado[PAGAR]), "dias": dias}
+    # v5 08-05: a previsão nunca substitui a posição bancária conciliada — mostrada à parte, com a data do extrato
+    from app.modules.bancario.conciliacao import posicao_conciliada
+    resultado["posicao_bancaria_conciliada"] = posicao_conciliada(db, coligada_id, contas)
+    return resultado

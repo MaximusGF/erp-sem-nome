@@ -512,6 +512,21 @@ showroom@teste.local).
 | 12.L.7 | Categoria com documento exigido (ex.: CND_FEDERAL) → RFQ → proposta pelo portal sem o documento aprovado | | Recusa citando o documento; aprovado na retaguarda, a proposta passa |
 | 12.L.8 | Portal do fornecedor → Indicadores | | Só os scorecards do próprio fornecedor; métrica sem dados aparece "sem base" |
 
+### 12.M — Estoque, logística, financeiro e bancário (domínios 06 a 09)
+
+| # | Caminho | Passo | Resultado esperado |
+|---|---|---|---|
+| 12.M.1 | Estoque → Endereços → criar endereço QUARENTENA; entrada avulsa nele | Saldos | Físico sobe, disponível não |
+| 12.M.2 | Mover do endereço de quarentena para picking | | "Saída da quarentena só pela decisão da inspeção" |
+| 12.M.3 | Bloquear um endereço com saldo e tentar mover | | "bloqueado" |
+| 12.M.4 | Fiscal → Devolução de venda de 2 peças | Qualidade → Inspeção de retorno | Pendente; saldo bloqueado +2 até o laudo |
+| 12.M.5 | Inspecionar: rejeitar com laudo | | Sai do estoque como descarte (kardex com o laudo); liberar devolve ao disponível |
+| 12.M.6 | Cadastros → Clientes → editar e subir o limite de crédito | | Recusa: só por solicitação |
+| 12.M.7 | Crédito — limites e exceções → solicitar limite e aprovar com o mesmo usuário | | Recusa; outra pessoa aprova e o limite muda |
+| 12.M.8 | Pedir exceção para um pedido acima do limite; aprovar (outra pessoa); faturar | | Passa uma vez; o segundo pedido acima do limite volta a ser barrado |
+| 12.M.9 | Financeiro → Fluxo de caixa | | Quadro "Posição informada pelo banco" separado da projeção |
+| 12.M.10 | Bancário → lote autorizado; alterar uma ordem (via banco de dados de homologação) e gerar remessa | | "O conteúdo do lote mudou depois da aprovação" |
+
 <!-- ROTEIRO-NOVOS: fases dos módulos integrados no fechamento (segurança/identidades, administração técnica,
 comercial/CRM, contratos, portais, BI, estoque/WMS, patrimônio, manutenção, qualidade, produção, projetos) -->
 

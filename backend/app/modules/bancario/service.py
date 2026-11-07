@@ -217,6 +217,13 @@ def enviar_para_aprovacao(db: Session, lote: LotePagamento, usuario_id: int) -> 
     return lote
 
 
+def hash_lote(lote: LotePagamento) -> str:
+    """Impressão digital do conteúdo do lote: ordens, favorecidos, valores, datas e meios (ordem estável)."""
+    partes = ["|".join(str(getattr(o, c, "")) for c in ("id", "favorecido_id", "valor", "data_agendada", "meio", "titulo_id"))
+              for o in sorted(lote.ordens, key=lambda x: x.id) if o.estado != "CANCELADA"]
+    return hashlib.sha256("\n".join(partes).encode()).hexdigest()
+
+
 def autorizar(db: Session, lote: LotePagamento, usuario_id: int, usuario_admin: bool = False
               ) -> LotePagamento:
     """Autoriza o lote. Com workflow configurado, exige a instância aprovada; sem ele, exige segregação."""
@@ -234,6 +241,7 @@ def autorizar(db: Session, lote: LotePagamento, usuario_id: int, usuario_admin: 
     lote.estado = L_AUTORIZADO
     lote.aprovado_por = usuario_id
     lote.aprovado_em = datetime.now()
+    lote.hash_aprovado = hash_lote(lote)  # v5 09-03: a aprovação vale para este conteúdo exato
     for ordem in lote.ordens:
         if ordem.estado in (PREPARADA, "AGUARDANDO_AUTORIZACAO"):
             ordem.estado = AUTORIZADA
@@ -273,6 +281,8 @@ def gerar_remessa(db: Session, lote: LotePagamento, usuario_id: int) -> RemessaB
     """Gera o arquivo CNAB 240 do lote autorizado (ERP-0119/0120)."""
     if lote.estado != L_AUTORIZADO:
         raise RegraNegocio(f"Lote em {lote.estado}: só lote autorizado gera remessa")
+    if lote.hash_aprovado and hash_lote(lote) != lote.hash_aprovado:
+        raise RegraNegocio("O conteúdo do lote mudou depois da aprovação: reenvie para aprovação")
     c = convenio(db, lote.convenio_id, lote.coligada_id)
     if c.layout != "CNAB240":
         raise RegraNegocio(f"Layout {c.layout} ainda não implementado; use CNAB240")

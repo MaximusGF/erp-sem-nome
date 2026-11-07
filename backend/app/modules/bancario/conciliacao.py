@@ -8,7 +8,7 @@ import hashlib
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.common import ZERO, RegraNegocio, q
@@ -182,3 +182,18 @@ def ignorar(linha: LinhaExtrato, motivo: str) -> LinhaExtrato:
         raise RegraNegocio(f"Linha do extrato {linha.estado.lower()}")
     linha.estado, linha.observacao = L_IGNORADA, motivo[:255]
     return linha
+
+
+def posicao_conciliada(db: Session, coligada_id: int, contas) -> list[dict]:
+    """Último saldo informado pelo banco por conta (extrato importado) e se ainda há linhas pendentes de conciliação."""
+    saida = []
+    for conta_id in contas:
+        ultimo = db.scalars(select(ExtratoImportado).where(ExtratoImportado.conta_bancaria_id == conta_id,
+                                                           ExtratoImportado.data_saldo.is_not(None))
+                            .order_by(ExtratoImportado.data_saldo.desc())).first()
+        pendentes = db.scalar(select(func.count()).select_from(LinhaExtrato).where(LinhaExtrato.conta_bancaria_id == conta_id,
+                                                                                 LinhaExtrato.estado == L_PENDENTE)) or 0
+        saida.append({"conta_id": conta_id, "saldo_banco": ultimo.saldo_banco if ultimo else None,
+                      "data_extrato": ultimo.data_saldo if ultimo else None, "linhas_pendentes": pendentes,
+                      "conciliada": bool(ultimo) and pendentes == 0})
+    return saida

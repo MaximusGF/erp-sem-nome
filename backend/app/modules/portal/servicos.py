@@ -31,7 +31,7 @@ AREAS = ("TI", "RH", "FACILITIES", "COMPRAS", "FINANCEIRO", "JURIDICO", "QUALIDA
 TIPOS_CAMPO = ("texto", "texto_longo", "numero", "data", "opcao", "booleano")
 
 
-class ServicoCatalogo(Base):
+class ServicoInterno(Base):
     __tablename__ = "por_servicos"
     __table_args__ = (UniqueConstraint("coligada_id", "codigo", name="uq_por_servico"),)
 
@@ -155,7 +155,7 @@ def _perfis_do_usuario(db: Session, usuario_id: int, coligada_id: int) -> set[in
                                                                         UsuarioAcesso.coligada_id == coligada_id)) if p}
 
 
-def servico_permitido(db: Session, ctx, s: ServicoCatalogo) -> bool:
+def servico_permitido(db: Session, ctx, s: ServicoInterno) -> bool:
     if not s.ativo or s.coligada_id != ctx.coligada.id:
         return False
     if s.filiais_permitidas and (ctx.filial is None or ctx.filial.id not in s.filiais_permitidas):
@@ -165,13 +165,13 @@ def servico_permitido(db: Session, ctx, s: ServicoCatalogo) -> bool:
     return True
 
 
-def _campos_versao(s: ServicoCatalogo, versao: int) -> list[dict]:
+def _campos_versao(s: ServicoInterno, versao: int) -> list[dict]:
     if versao == s.versao_formulario:
         return s.campos
     return next((h["campos"] for h in s.historico_formulario if h["versao"] == versao), s.campos)
 
 
-def _eh_executor(ctx, s: ServicoCatalogo) -> bool:
+def _eh_executor(ctx, s: ServicoInterno) -> bool:
     return ctx.usuario.id in (s.executores or []) or ctx.pode(RECURSO, "administrar")
 
 
@@ -180,7 +180,7 @@ def _hist(c, ctx, acao, detalhe="", interno=False):
                                   "em": datetime.now().isoformat(timespec="seconds"), "detalhe": detalhe}]
 
 
-def visao(db: Session, ctx, c: ChamadoInterno, s: ServicoCatalogo) -> dict:
+def visao(db: Session, ctx, c: ChamadoInterno, s: ServicoInterno) -> dict:
     executor = _eh_executor(ctx, s)
     if not executor and c.solicitante_id != ctx.usuario.id:
         raise HTTPException(404, "Solicitação não encontrada")
@@ -203,7 +203,7 @@ def visao(db: Session, ctx, c: ChamadoInterno, s: ServicoCatalogo) -> dict:
     return saida
 
 
-def agir(db: Session, ctx, c: ChamadoInterno, s: ServicoCatalogo, acao: str, d) -> None:
+def agir(db: Session, ctx, c: ChamadoInterno, s: ServicoInterno, acao: str, d) -> None:
     executor = _eh_executor(ctx, s)
     solicitante = c.solicitante_id == ctx.usuario.id
 
@@ -335,7 +335,7 @@ class AcaoIn(BaseModel):
     nota: int | None = None
 
 
-def _servico_out(s: ServicoCatalogo, completo: bool = False) -> dict:
+def _servico_out(s: ServicoInterno, completo: bool = False) -> dict:
     base = {"id": s.id, "codigo": s.codigo, "nome": s.nome, "area": s.area, "descricao": s.descricao, "sla_horas": s.sla_horas,
             "versao_formulario": s.versao_formulario, "campos": [c for c in s.campos if completo or not c.get("confidencial")]}
     if completo:
@@ -345,17 +345,17 @@ def _servico_out(s: ServicoCatalogo, completo: bool = False) -> dict:
 
 @router.get("/servicos/catalogo")
 def catalogo_pessoal(ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
-    return [_servico_out(s) for s in db.scalars(select(ServicoCatalogo).where(ServicoCatalogo.coligada_id == ctx.coligada.id)
-                                                  .order_by(ServicoCatalogo.area, ServicoCatalogo.nome)) if servico_permitido(db, ctx, s)]
+    return [_servico_out(s) for s in db.scalars(select(ServicoInterno).where(ServicoInterno.coligada_id == ctx.coligada.id)
+                                                  .order_by(ServicoInterno.area, ServicoInterno.nome)) if servico_permitido(db, ctx, s)]
 
 
 @router.get("/servicos")
 def listar_servicos(ctx: Contexto = Depends(perm(RECURSO, "administrar")), db: Session = Depends(get_db)):
-    return [_servico_out(s, True) for s in db.scalars(select(ServicoCatalogo).where(ServicoCatalogo.coligada_id == ctx.coligada.id)
-                                                        .order_by(ServicoCatalogo.area, ServicoCatalogo.nome))]
+    return [_servico_out(s, True) for s in db.scalars(select(ServicoInterno).where(ServicoInterno.coligada_id == ctx.coligada.id)
+                                                        .order_by(ServicoInterno.area, ServicoInterno.nome))]
 
 
-def _salvar_servico(db, s: ServicoCatalogo, dados: ServicoIn):
+def _salvar_servico(db, s: ServicoInterno, dados: ServicoIn):
     if dados.area not in AREAS:
         raise RegraNegocio(f"Área deve ser {', '.join(AREAS)}")
     campos = validar_campos_definicao(dados.campos)
@@ -369,9 +369,9 @@ def _salvar_servico(db, s: ServicoCatalogo, dados: ServicoIn):
 
 @router.post("/servicos", status_code=201)
 def criar_servico(dados: ServicoIn, ctx: Contexto = Depends(perm(RECURSO, "administrar")), db: Session = Depends(get_db)):
-    if db.scalar(select(ServicoCatalogo.id).where(ServicoCatalogo.coligada_id == ctx.coligada.id, ServicoCatalogo.codigo == dados.codigo.strip().upper())):
+    if db.scalar(select(ServicoInterno.id).where(ServicoInterno.coligada_id == ctx.coligada.id, ServicoInterno.codigo == dados.codigo.strip().upper())):
         raise RegraNegocio("Já existe serviço com esse código")
-    s = ServicoCatalogo(coligada_id=ctx.coligada.id, historico_formulario=[], versao_formulario=1)
+    s = ServicoInterno(coligada_id=ctx.coligada.id, historico_formulario=[], versao_formulario=1)
     _salvar_servico(db, s, dados)
     db.add(s)
     db.commit()
@@ -380,7 +380,7 @@ def criar_servico(dados: ServicoIn, ctx: Contexto = Depends(perm(RECURSO, "admin
 
 @router.put("/servicos/{id}")
 def alterar_servico(id: int, dados: ServicoIn, ctx: Contexto = Depends(perm(RECURSO, "administrar")), db: Session = Depends(get_db)):
-    s = db.get(ServicoCatalogo, id)
+    s = db.get(ServicoInterno, id)
     if s is None or s.coligada_id != ctx.coligada.id:
         raise HTTPException(404, "Serviço não encontrado")
     _salvar_servico(db, s, dados)
@@ -391,7 +391,7 @@ def alterar_servico(id: int, dados: ServicoIn, ctx: Contexto = Depends(perm(RECU
 @router.post("/chamados", status_code=201)
 def abrir_chamado(dados: ChamadoIn, ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
     from sqlalchemy import func
-    s = db.get(ServicoCatalogo, dados.servico_id)
+    s = db.get(ServicoInterno, dados.servico_id)
     if s is None or not servico_permitido(db, ctx, s):
         raise HTTPException(403, "Serviço não disponível para o seu perfil ou local")
     respostas = validar_respostas(s.campos, dados.respostas) if dados.enviar else dados.respostas
@@ -411,7 +411,7 @@ def abrir_chamado(dados: ChamadoIn, ctx: Contexto = Depends(get_ctx), db: Sessio
 @router.get("/chamados/meus")
 def minhas_solicitacoes(ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
     saida = []
-    for c, s in db.execute(select(ChamadoInterno, ServicoCatalogo).join(ServicoCatalogo, ServicoCatalogo.id == ChamadoInterno.servico_id)
+    for c, s in db.execute(select(ChamadoInterno, ServicoInterno).join(ServicoInterno, ServicoInterno.id == ChamadoInterno.servico_id)
                            .where(ChamadoInterno.coligada_id == ctx.coligada.id, ChamadoInterno.solicitante_id == ctx.usuario.id)
                            .order_by(ChamadoInterno.id.desc()).limit(300)):
         v = visao(db, ctx, c, s)
@@ -423,7 +423,7 @@ def minhas_solicitacoes(ctx: Contexto = Depends(get_ctx), db: Session = Depends(
 @router.get("/chamados/fila")
 def fila(ctx: Contexto = Depends(perm(RECURSO, "atender")), db: Session = Depends(get_db)):
     saida = []
-    for c, s in db.execute(select(ChamadoInterno, ServicoCatalogo).join(ServicoCatalogo, ServicoCatalogo.id == ChamadoInterno.servico_id)
+    for c, s in db.execute(select(ChamadoInterno, ServicoInterno).join(ServicoInterno, ServicoInterno.id == ChamadoInterno.servico_id)
                            .where(ChamadoInterno.coligada_id == ctx.coligada.id, ChamadoInterno.estado.notin_(("RASCUNHO",)))
                            .order_by(ChamadoInterno.prazo.is_(None), ChamadoInterno.prazo).limit(500)):
         if _eh_executor(ctx, s):
@@ -435,7 +435,7 @@ def _chamado(db, ctx, id):
     c = db.get(ChamadoInterno, id)
     if c is None or c.coligada_id != ctx.coligada.id:
         raise HTTPException(404, "Solicitação não encontrada")
-    return c, db.get(ServicoCatalogo, c.servico_id)
+    return c, db.get(ServicoInterno, c.servico_id)
 
 
 @router.get("/chamados/{id}")
