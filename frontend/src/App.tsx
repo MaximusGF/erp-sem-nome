@@ -40,6 +40,7 @@ const Eng = modulo(() => import('./pages/engenharia')) // engenharia Bontempo
 const EngOp = modulo(() => import('./pages/engenharia_operacao'))
 const EngTec = modulo(() => import('./pages/engenharia_tecnico'))
 const PrjC = modulo(() => import('./pages/projetos_complementos')) // domínio 16: linha de base, versões, vínculos
+const QuaT = modulo(() => import('./pages/qualidade_tratamento')) // WF-06: tratamento da NC e eficácia da CAPA
 const Dsv = modulo(() => import('./pages/desenvolvimento')) // RH — competências e PDI (v5/v6)
 const DsvRH = modulo(() => import('./pages/desenvolvimento_rh')) // RH — domínio 14 completo
 const Chat = lazy(() => import('./pages/chat'))
@@ -167,7 +168,7 @@ const ROTAS: [string, React.ReactNode][] = [
   // claude-2 — qualidade
   ['/qualidade/painel', <Qua.PainelQualidade />], ['/qualidade/planos', <Qua.PlanosControle />], ['/qualidade/recebimento', <Qua.InspecaoRecebimento />],
   ['/qualidade/inspecoes', <Qua.InspecoesEstoque />], ['/qualidade/nao-conformidades', <Qua.NaoConformidades />], ['/qualidade/quarentenas', <Qua.Quarentenas />],
-  ['/qualidade/capas', <Qua.Capas />], ['/qualidade/auditorias', <Qua.AuditoriasInternas />], ['/qualidade/homologacoes', <Qua.HomologacaoQualidade />],
+  ['/qualidade/capas', <Qua.Capas />], ['/qualidade/tratamento-nc', <QuaT.TratamentoNC />], ['/qualidade/eficacia-capa', <QuaT.EficaciaCapa />], ['/qualidade/auditorias', <Qua.AuditoriasInternas />], ['/qualidade/homologacoes', <Qua.HomologacaoQualidade />],
   ['/qualidade/calibracoes', <Qua.Calibracoes />], ['/qualidade/reclamacoes', <Qua.Reclamacoes />], ['/qualidade/indicadores', <Qua.IndicadoresQualidade />],
   // claude-2 — manutenção e facilities
   ['/manutencao/equipamentos', <Man.Equipamentos />], ['/manutencao/planos', <Man.PlanosPreventivos />], ['/manutencao/calendario', <Man.PlanosPreventivos />],

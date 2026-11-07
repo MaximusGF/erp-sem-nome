@@ -141,8 +141,10 @@ worktree próprio, com `row_version` nas entidades novas.
 | Corte | Situação | Onde |
 |---|---|---|
 | 1. RH — Competências e PDI + F01 | feito | `modules/desenvolvimento`, [desenvolvimento-pessoas.md](../desenvolvimento-pessoas.md) |
-| 2. Engenharia Bontempo (contrato → medição → passagem de pasta) | feito; falta a revisão técnica versionada com hash e a liberação ao fornecedor (IJPX-006) | `modules/engenharia`, [engenharia-bontempo.md](../engenharia-bontempo.md) |
-| 3 a 7 | a fazer | — |
+| 1b. Domínio 14 completo (universidade, capacidade, carreira, onboarding, desempenho, Pessoas 360, vagas, SST) | feito | `modules/desenvolvimento`, `folha/sst_*` |
+| 2. Engenharia Bontempo + briefing, desenvolvimento técnico, revisões presas ao hash, liberação e aceite (IJPX-006) | feito | `modules/engenharia` (`tecnico*`), [engenharia-bontempo.md](../engenharia-bontempo.md) |
+| 2b. Projetos: linha de base, entregável versionado, aceite técnico, revisão por mudança, contratos/empresas | feito | `projetos/extensoes.py` |
+| 3 a 7 | em andamento | — |
 
 Peça transversal entregue no corte 1: `integracoes/dominio.py` publica eventos de domínio no outbox existente com o
 envelope da v6 (`event_id`, versão do agregado, `correlation_id`, `causation_id`), idempotente pela versão.

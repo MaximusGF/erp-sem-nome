@@ -1364,6 +1364,35 @@ def engenharia_tecnica_e_projetos():
     return f"({'; '.join(feitos)})"
 
 
+@etapa("Qualidade WF-06: não conformidades em contenção e em investigação, com CAPA aguardando o plano")
+def qualidade_wf06():
+    Q = "/qualidade"
+    ncs = lista(f"{Q}/nao-conformidades")
+    if any((n.get("descricao") or "").startswith("TESTE WF06") for n in ncs):
+        return "(já existia)"
+    eu = api.get("/auth/me")["usuario"]["id"]
+    usuarios = {u["email"]: u["id"] for u in lista("/usuarios")}
+    resp = usuarios.get("aprovador@teste.local", eu)
+    feitos = []
+    for titulo, sev, ate in (("TESTE WF06 Painel empenado na linha de corte", "ALTA", "investigacao"),
+                             ("TESTE WF06 Riscos no acabamento de portas", "MEDIA", "contida"),
+                             ("TESTE WF06 Etiqueta trocada na expedição", "BAIXA", "registrada")):
+        nc = api.post(f"{Q}/nao-conformidades", {"origem": "INTERNA", "descricao": titulo, "severidade": sev, "responsavel_id": eu,
+                                                 "servico_afetado": "Fábrica",
+                                                 "evidencias": [{"arquivo": "foto-teste.jpg", "tipo": "FOTO", "coletado_em": str(HOJE)}]})
+        t = api.post(f"{Q}/nao-conformidades/{nc['id']}/tratamento", {"detectado_em": f"{HOJE}T08:30:00",
+                                                                      "itens": [{"atividade": "Linha de corte — turno A", "quantidade": 12}]})
+        if ate != "registrada":
+            t = api.post(f"{Q}/nao-conformidades/{nc['id']}/tratamento/conter", {"versao": t["versao"], "contencoes": [
+                {"acao": "Segregar e identificar as peças afetadas", "responsavel_id": resp, "prazo": str(HOJE)}]})
+        if ate == "investigacao":
+            t = api.post(f"{Q}/nao-conformidades/{nc['id']}/tratamento/causas", {
+                "metodo": "ISHIKAWA", "hipotese": "Umidade do depósito acima de 70%", "prova": "Higrômetro marcou 75% por três dias"})
+            api.post(f"{Q}/nao-conformidades/{nc['id']}/tratamento/investigar", {"versao": t["versao"]})
+        feitos.append(f"{sev.lower()}: {ate}")
+    return f"({'; '.join(feitos)})"
+
+
 def main():
     garantir_admin_da_carga()
     try:

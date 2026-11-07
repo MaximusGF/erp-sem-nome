@@ -150,7 +150,8 @@ def _retencoes_ativas(db: Session, lote_id: int, *, exceto_item: int | None = No
         InspecaoQualidade.bloqueou_lote.is_(True))
     if exceto_inspecao:
         insp = insp.where(InspecaoQualidade.id != exceto_inspecao)
-    return (db.scalar(itens) or 0) + (db.scalar(insp) or 0)
+    from app.modules.qualidade.tratamento import retencoes_contencao  # contenção do fluxo WF-06 também retém
+    return (db.scalar(itens) or 0) + (db.scalar(insp) or 0) + retencoes_contencao(db, lote_id)
 
 
 def soltar_lote(db: Session, lote: Lote, usuario_id: int, **exceto) -> bool:
@@ -500,6 +501,8 @@ def encerrar_nc(db: Session, nc: NaoConformidade, disposicao: str, custo: Decima
         quar = db.get(Quarentena, nc.quarentena_id)
         if quar.status == "RETIDA":
             raise RegraNegocio(f"Quarentena {quar.numero} ainda retida: decida a liberação antes de encerrar")
+    from app.modules.qualidade.tratamento import marcar_encerrada
+    marcar_encerrada(db, nc)  # com tratamento WF-06: só depois da eficácia e sem lote contido
     nc.disposicao, nc.status, nc.encerrada_em = disposicao, "ENCERRADA", date.today()
     if custo is not None:
         nc.custo = q(custo)

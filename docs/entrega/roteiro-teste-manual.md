@@ -362,6 +362,23 @@ conferência com apontamento crítico; no projeto `TST-OB1`, linha de base e ent
 | 12.D.14 | | Aceite técnico pelo próprio responsável; com hash antigo | 403; 409 |
 | 12.D.15 | Mudança aprovada → Revisar entrega aceita | Duas vezes | Nova versão em rascunho; a segunda é recusada |
 
+### 12.E — Qualidade: tratamento da NC e eficácia da CAPA (WF-06)
+
+A carga deixa três NCs "TESTE WF06": alta em investigação, média contida e baixa só registrada.
+
+| # | Caminho | Passo | Resultado esperado |
+|---|---|---|---|
+| 12.E.1 | Qualidade → Tratamento da NC → NC baixa | Conter | Contida sem bloquear lote |
+| 12.E.2 | NC média | Reclassificar para alta sem justificativa; com justificativa | Recusa; depois os lotes afetados são bloqueados |
+| 12.E.3 | NC alta (em investigação) | Aprovar plano sem confirmar a causa | "Confirme a causa raiz" |
+| 12.E.4 | | Crie a CAPA, confirme a causa e aprove o plano | Em correção; CAPA em execução |
+| 12.E.5 | | Retirar bloqueio antes da eficácia | "só com a CAPA comprovada eficaz" |
+| 12.E.6 | Qualidade → Eficácia da CAPA | Verifique como dono da CAPA | Recusa: verificador independente |
+| 12.E.7 | | Amostra 2 em 3 dias na NC alta | "Amostra e período insuficientes" |
+| 12.E.8 | | Eficaz com ocorrência na amostra | Recusa |
+| 12.E.9 | Tratamento → Retirar bloqueio; encerrar a NC | | Lote liberado; NC encerrada |
+| 12.E.10 | Reabrir (recorrência) | | CAPA volta à execução, lote volta a ser contido |
+
 <!-- ROTEIRO-NOVOS: fases dos módulos integrados no fechamento (segurança/identidades, administração técnica,
 comercial/CRM, contratos, portais, BI, estoque/WMS, patrimônio, manutenção, qualidade, produção, projetos) -->
 
