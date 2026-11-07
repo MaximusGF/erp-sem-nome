@@ -139,6 +139,13 @@ class DelegacaoAprovacao(Timestamped, Base):
     limite_valor: Mapped[Decimal | None] = mapped_column(Numeric(15, 2))
     justificativa: Mapped[str] = mapped_column(String(255))
     ativa: Mapped[bool] = mapped_column(default=True)
+    # v5 IJPN-01-04: proposta -> ativa -> revogada (histórico preservado; nada é excluído depois de ativa)
+    estado: Mapped[str] = mapped_column(String(9), default="ATIVA")  # PROPOSTA | ATIVA | REVOGADA
+    criada_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    aprovada_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    revogada_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    revogada_em: Mapped[datetime | None] = mapped_column(DateTime)
+    motivo_revogacao: Mapped[str | None] = mapped_column(String(255))
 
 
 class ExcecaoWorkflow(Timestamped, Base):

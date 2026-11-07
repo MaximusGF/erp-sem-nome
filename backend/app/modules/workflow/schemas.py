@@ -138,6 +138,12 @@ class DelegacaoIn(BaseModel):
 
 class DelegacaoOut(DelegacaoIn, OrmModel):
     id: int
+    estado: str | None = None
+    criada_por_id: int | None = None
+    aprovada_por_id: int | None = None
+    revogada_por_id: int | None = None
+    revogada_em: datetime | None = None
+    motivo_revogacao: str | None = None
     coligada_id: int
 
 

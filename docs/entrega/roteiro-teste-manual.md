@@ -441,6 +441,26 @@ testada e redesenho registrado.
 | 12.H.16 | TI → Mudança da carga | Publicar sem backup validado | Recusa; autorizar pelo solicitante também |
 | 12.H.17 | Qualquer ficha em duas abas | Agir numa e depois na outra | 409: alterado por outra pessoa |
 
+### 12.I — Fluxos de integração F01–F18 e saneamento cadastral (F17)
+
+A carga deixa o sistema externo "TOTVS RM (legado)" e duas propostas de saneamento aguardando aprovação.
+
+| # | Caminho | Passo | Resultado esperado |
+|---|---|---|---|
+| 12.I.1 | Integrações → Fluxos de integração F01–F18 | Abrir | 18 linhas com emissor → receptor, invariante e contagem de eventos; clicar mostra os últimos eventos com correlation_id |
+| 12.I.2 | Cadastros → Saneamento cadastral | Aprovar a proposta da carga com o mesmo usuário que propôs | Recusa: quem propôs não aprova |
+| 12.I.3 | | Nova proposta de vínculo externo sem CPF/CNPJ do registro externo | "nunca é feito só pelo nome" |
+| 12.I.4 | | Vínculo com documento diferente do parceiro | "não se vincula por nome parecido" |
+| 12.I.5 | | Inativar duplicado de parceiro com outra raiz de CNPJ | "nunca só o nome parecido" |
+| 12.I.6 | | Alteração do campo CPF/CNPJ | "processo próprio" |
+| 12.I.7 | Outro usuário aprova a alteração de telefone | | Telefone muda; a proposta guarda o valor anterior; F17 conta o evento |
+| 12.I.8 | Compras → Desenvolvimento de fornecedores → ciclo BLOQUEADO | Emitir OC para o fornecedor | Recusa: fornecedor bloqueado |
+| 12.I.9 | | Pedir exceção (20+ caracteres, validade, usos) e aprovar com outra pessoa | OC passa enquanto houver uso; esgotado, volta a recusar |
+| 12.I.10 | Manutenção → solicitação com impacto PARADO no local "Sala X" | Confirmar agenda do showroom no espaço "Sala X" | "interditado" |
+| 12.I.11 | Showroom → Empréstimo de amostra | Prorrogar pela terceira vez | Recusa: no máximo duas prorrogações |
+| 12.I.12 | Serviços → OS em campo de cliente com NC crítica aberta | Concluir | Recusa até a NC ser tratada |
+| 12.I.13 | Estoque → inventário, compras → follow-up com nova previsão, contrato assinado, alerta de KPI | Executar | F12, F13, F16 e F18 passam a contar eventos; o prazo do cliente não muda sozinho |
+
 <!-- ROTEIRO-NOVOS: fases dos módulos integrados no fechamento (segurança/identidades, administração técnica,
 comercial/CRM, contratos, portais, BI, estoque/WMS, patrimônio, manutenção, qualidade, produção, projetos) -->
 

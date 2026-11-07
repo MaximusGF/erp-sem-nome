@@ -371,6 +371,8 @@ def abrir_chamado(db: Session, c: Chamado, aberto_em: datetime | None = None) ->
     calcular_prazos(db, c)
     evento(db, c, "ABERTURA", f"Chamado aberto via {c.canal}: {c.assunto}", canal=c.canal)
     db.flush()
+    from app.modules.integracoes import fluxos
+    fluxos.f11_chamado(db, c)
     return c
 
 

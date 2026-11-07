@@ -51,7 +51,7 @@ RECURSOS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "WKF_PROCESSOS": ("GLOBAIS", "Processos e alçadas de aprovação (workflow)", CRUD),
     "WKF_TAREFAS": ("GLOBAIS", "Central de tarefas e aprovação de documentos",
                     ("consultar", "aprovar", "escalonar")),
-    "WKF_DELEGACOES": ("GLOBAIS", "Delegação de aprovação", CRUD),
+    "WKF_DELEGACOES": ("GLOBAIS", "Delegação de aprovação", CRUD + ("aprovar",)),
     "INT_SISTEMAS": ("GLOBAIS", "Sistemas externos, credenciais de API e webhooks", CRUD),
     "INT_MONITOR": ("GLOBAIS", "Monitor de integrações, fila de eventos e reprocessamento",
                     ("consultar", "reprocessar")),
@@ -536,3 +536,5 @@ RECURSO_MOVIMENTO = {"VENDA": "MOV_VENDA", "COMPRA": "MOV_COMPRA", "ESTOQUE": "M
 
 def recursos_do_sistema(sistema: str) -> dict[str, tuple[str, ...]]:
     return {r: v[2] for r, v in RECURSOS.items() if v[0] == sistema}
+RECURSOS["CORP_MUDANCA_ORG"] = ("GLOBAIS", "Mudança organizacional e societária (versões do organograma)",
+                                ("consultar", "incluir", "aprovar", "revalidar"))

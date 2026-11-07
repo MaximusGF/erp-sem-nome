@@ -151,6 +151,16 @@ def _bi_alertas(db: Session) -> str:
     return f"alertas gerenciais: {r['avaliados']} avaliado(s), {r['disparados']} disparado(s), {r['erros']} erro(s)"
 
 
+def _amostras_atrasadas(db: Session) -> str:
+    from app.modules.expansao.definicoes_comercial import amostras_atrasadas
+    return f"amostras atrasadas: {amostras_atrasadas(db)} aviso(s)"
+
+
+def _mudancas_org(db: Session) -> str:
+    from app.modules.corporativo.estrutura import rotina_efetivar
+    return rotina_efetivar(db)
+
+
 # claude-1 — fechamento
 def _portal_pagamentos(db: Session) -> str:
     from app.modules.portal_cliente import pagamentos
@@ -179,6 +189,8 @@ ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     "bi_relatorios_agendados": ("Gerar os relatórios agendados do BI e avisar os destinatários",
                                 _bi_relatorios_agendados),
     "bi_alertas": ("Avaliar os alertas gerenciais do BI e escalonar os não reconhecidos", _bi_alertas),
+    "mudancas_org": ("Efetivar mudanças organizacionais agendadas cuja vigência chegou (com acessos revalidados)", _mudancas_org),
+    "amostras_atrasadas": ("Avisar responsáveis por amostras do showroom com devolução vencida", _amostras_atrasadas),
     # claude-1 — produção
     "auditoria_retencao": ("Arquivar e excluir em lotes a auditoria além da retenção (só o que já foi selado)",
                            _auditoria_retencao),

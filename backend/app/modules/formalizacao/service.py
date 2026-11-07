@@ -760,6 +760,8 @@ def liberar_producao(db: Session, f: Formalizacao, usuario_id: int) -> Formaliza
     db.flush()
     integracoes.publicar(db, "formalizacao.liberada", f"FORMALIZACAO:{f.id}", {
         "id": f.id, "numero": f.numero, "marca_id": f.marca_id, "valor": f.valor_liquido})
+    from app.modules.integracoes import fluxos
+    fluxos.f02_formalizacao_liberada(db, f)
     return f
 
 

@@ -295,6 +295,8 @@ def avaliar_alerta(db: Session, alerta: AlertaBI, ctx: Contexto | None = None) -
                f"{ini:%d/%m/%Y} a {fim:%d/%m/%Y}.")
         aberta.destinatarios = sum(_notificar(db, uid, "ALERTA", titulo, msg, "/bi/alertas", f"bi-alerta:{aberta.id}")
                                    for uid in json.loads(alerta.destinatarios))
+        from app.modules.integracoes import fluxos
+        fluxos.f18_kpi(db, alerta, aberta)
     else:
         aberta.valor_observado = q(valor)
     if (aberta.status == "DISPARADO" and not aberta.escalonado and alerta.escalonar_para_id and

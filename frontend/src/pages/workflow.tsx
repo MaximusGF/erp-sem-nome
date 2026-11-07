@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api, brl } from '../api'
+import { api, brl, dataBR } from '../api'
 import Modal from '../components/Modal'
 import { rotuloCodigo } from '../rotulos'
+import { Situacao } from '../components/FichaDominio'
 
 type Tarefa = {
   tarefa_id: number; instancia_id: number; sequencia: number; etapa: string
@@ -373,25 +374,22 @@ export function Processos() {
 
 export function Delegacoes() {
   const [lista, setLista] = useState<any[]>([])
+  const [usuarios, setUsuarios] = useState<any[]>([])
   const [editando, setEditando] = useState<any | null>(null)
+  const [revogar, setRevogar] = useState<any | null>(null)
   const [erro, setErro] = useState('')
 
   const carregar = useCallback(() => {
     api<any[]>('/workflow/delegacoes').then(setLista).catch(e => setErro(e.message))
   }, [])
-  useEffect(() => { carregar() }, [carregar])
+  useEffect(() => { carregar(); api<any[]>('/usuarios').then(setUsuarios).catch(() => setUsuarios([])) }, [carregar])
+  const nome = (id: number | null) => usuarios.find(u => u.id === id)?.nome ?? (id ? `#${id}` : '—')
 
-  const salvar = async () => {
-    try {
-      setErro('')
-      if (editando.id) await api(`/workflow/delegacoes/${editando.id}`, { method: 'PUT', body: editando })
-      else await api('/workflow/delegacoes', { body: editando })
-      setEditando(null); carregar()
-    } catch (e: any) { setErro(e.message) }
+  const tentarAcao = async (fn: () => Promise<unknown>) => {
+    try { setErro(''); await fn(); carregar(); return true } catch (e: any) { setErro(e.message); return false }
   }
-
-  const excluir = async (id: number) => {
-    try { await api(`/workflow/delegacoes/${id}`, { method: 'DELETE' }); carregar() } catch (e: any) { setErro(e.message) }
+  const salvar = async () => {
+    if (await tentarAcao(() => editando.id ? api(`/workflow/delegacoes/${editando.id}`, { method: 'PUT', body: editando }) : api('/workflow/delegacoes', { body: editando }))) setEditando(null)
   }
 
   return (
@@ -404,23 +402,26 @@ export function Delegacoes() {
       </div>
       {erro && <div className="erro">{erro}</div>}
       <p className="muted">
-        O substituto decide no lugar do titular dentro do período e do limite de valor. A decisão fica
-        registrada como feita por delegação, com o nome dos dois.
+        O substituto decide no lugar do titular dentro do período e do limite de valor, e a decisão fica registrada como feita por
+        delegação. O limite não passa da alçada do titular; ninguém cria a própria delegação; quando outra pessoa cadastra, o titular (ou
+        quem aprova delegações) ativa. Delegação que vigorou não é excluída: é revogada e fica no histórico.
       </p>
       <div className="tabela">
         <table>
           <thead><tr><th>Titular</th><th>Substituto</th><th>De</th><th>Até</th><th className="num">Limite</th>
-            <th>Justificativa</th><th>Ativa</th><th></th></tr></thead>
+            <th>Justificativa</th><th>Situação</th><th></th></tr></thead>
           <tbody>
             {lista.map(d => (
               <tr key={d.id}>
-                <td>{d.usuario_origem_id}</td><td>{d.substituto_id}</td><td>{d.inicio}</td><td>{d.fim}</td>
+                <td>{nome(d.usuario_origem_id)}</td><td>{nome(d.substituto_id)}</td><td>{dataBR(d.inicio)}</td><td>{dataBR(d.fim)}</td>
                 <td className="num">{d.limite_valor ? brl(d.limite_valor) : 'sem limite'}</td>
-                <td style={{ whiteSpace: 'normal' }}>{d.justificativa}</td>
-                <td>{d.ativa ? 'sim' : 'não'}</td>
+                <td style={{ whiteSpace: 'normal' }}>{d.justificativa}{d.motivo_revogacao && <div className="muted">Revogada por {nome(d.revogada_por_id)}: {d.motivo_revogacao}</div>}</td>
+                <td><Situacao s={d.estado ?? (d.ativa ? 'ATIVA' : 'INATIVA')} />{d.aprovada_por_id && <div className="muted">aprovada por {nome(d.aprovada_por_id)}</div>}</td>
                 <td className="acoes">
-                  <button className="pequeno" onClick={() => setEditando(d)}>Editar</button>
-                  <button className="pequeno perigo" onClick={() => excluir(d.id)}>Excluir</button>
+                  {d.estado !== 'REVOGADA' && <button className="pequeno" onClick={() => setEditando(d)}>Editar</button>}
+                  {d.estado === 'PROPOSTA' && <button className="pequeno primario" onClick={() => tentarAcao(() => api(`/workflow/delegacoes/${d.id}/aprovar`, { method: 'POST' }))}>Aprovar</button>}
+                  {d.estado !== 'REVOGADA' && <button className="pequeno perigo" onClick={() => setRevogar({ id: d.id, motivo: '' })}>Revogar</button>}
+                  {d.estado === 'PROPOSTA' && !d.aprovada_por_id && <button className="pequeno perigo" onClick={() => tentarAcao(() => api(`/workflow/delegacoes/${d.id}`, { method: 'DELETE' }))}>Excluir</button>}
                 </td>
               </tr>
             ))}
@@ -429,20 +430,25 @@ export function Delegacoes() {
         {lista.length === 0 && <div className="vazio">Nenhuma delegação.</div>}
       </div>
 
+      {revogar && <Modal titulo="Revogar delegação" onFechar={() => setRevogar(null)}>
+        <div className="form"><label className="span4">Motivo<textarea rows={2} value={revogar.motivo} onChange={e => setRevogar({ ...revogar, motivo: e.target.value })} /></label></div>
+        <div className="botoes"><button className="primario" onClick={async () => { if (await tentarAcao(() => api(`/workflow/delegacoes/${revogar.id}/revogar`, { body: { motivo: revogar.motivo } }))) setRevogar(null) }}>Revogar</button></div>
+      </Modal>}
+
       {editando && (
         <Modal titulo="Delegação" onFechar={() => setEditando(null)}>
           <div className="form">
-            <label className="span2">Titular (id do usuário)
-              <input type="number" value={editando.usuario_origem_id}
-                onChange={e => setEditando({ ...editando, usuario_origem_id: Number(e.target.value) })} /></label>
-            <label className="span2">Substituto (id do usuário)
-              <input type="number" value={editando.substituto_id}
-                onChange={e => setEditando({ ...editando, substituto_id: Number(e.target.value) })} /></label>
+            <label className="span2">Titular
+              <select value={editando.usuario_origem_id} onChange={e => setEditando({ ...editando, usuario_origem_id: Number(e.target.value) })}>
+                <option value="">—</option>{usuarios.filter(u => u.ativo !== false).map(u => <option key={u.id} value={u.id}>{u.nome}</option>)}</select></label>
+            <label className="span2">Substituto
+              <select value={editando.substituto_id} onChange={e => setEditando({ ...editando, substituto_id: Number(e.target.value) })}>
+                <option value="">—</option>{usuarios.filter(u => u.ativo !== false && u.id !== editando.usuario_origem_id).map(u => <option key={u.id} value={u.id}>{u.nome}</option>)}</select></label>
             <label className="span1">Início
               <input type="date" value={editando.inicio} onChange={e => setEditando({ ...editando, inicio: e.target.value })} /></label>
             <label className="span1">Fim
               <input type="date" value={editando.fim} onChange={e => setEditando({ ...editando, fim: e.target.value })} /></label>
-            <label className="span2">Limite de valor (vazio = sem limite)
+            <label className="span2">Limite de valor (vazio = sem limite, só para quem não tem teto de alçada)
               <input type="number" value={editando.limite_valor ?? ''}
                 onChange={e => setEditando({ ...editando, limite_valor: e.target.value ? Number(e.target.value) : null })} /></label>
             <label className="span4">Justificativa

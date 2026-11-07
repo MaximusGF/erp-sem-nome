@@ -647,6 +647,12 @@ def decidir_versao(id: int, revisao: int, dados: DecisaoIn, ctx: Contexto = Depe
     return _versao_out(v)
 
 
+@router.get("/politicas/{id}/simular")
+def simular_politica(id: int, ctx: Contexto = Depends(perm(POL, "consultar")), db: Session = Depends(get_db)):
+    """Antes de publicar: políticas vigentes que conflitariam (mesmo tipo, unidade e vigência)."""
+    return {"conflitos": service.conflitos_vigencia(db, _politica(db, id))}
+
+
 @router.get("/politicas/{id}/ciencias")
 def ciencias(id: int, ctx: Contexto = Depends(perm(POL, "consultar")), db: Session = Depends(get_db)):
     return service.ciencias(db, _politica(db, id))

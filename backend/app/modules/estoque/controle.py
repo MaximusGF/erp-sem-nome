@@ -85,6 +85,8 @@ def iniciar_inventario(db: Session, inv: Inventario, usuario_id: int) -> Inventa
     evento(db, "INVENTARIO", inv.id, "Contagem iniciada", f"{len(inv.itens)} item(ns) congelados",
            filial_id=inv.filial_id, usuario_id=usuario_id)
     db.flush()
+    from app.modules.integracoes import fluxos
+    fluxos.f12_inventario_iniciado(db, inv)
     return inv
 
 
@@ -180,6 +182,8 @@ def gerar_ajuste(db: Session, inv: Inventario, motivo: str | None, usuario_id: i
     inv.ajuste_id = aj.id
     evento(db, "AJUSTE", aj.id, "Em aprovação", f"Gerado pelo inventário {inv.numero}", filial_id=aj.filial_id,
            usuario_id=usuario_id)
+    from app.modules.integracoes import fluxos
+    fluxos.f12_ajuste(db, inv, aj)
     return aj
 
 

@@ -126,6 +126,7 @@ export function DesenvolvimentoFornecedores() {
                 {p.estado === 'CONCLUIDO' && pode('CMP_DESENV_FORNECEDOR', 'aprovar') && <>
                   <button onClick={() => pedir({ titulo: 'Validar como eficaz', rotulo: 'Parecer', minimo: 10, fn: t => exec(() => api(base(`/planos/${p.id}/validar`), { body: { eficaz: true, parecer: t } }), 'Plano validado.') })}>Eficaz</button>
                   <button onClick={() => pedir({ titulo: 'Plano ineficaz', rotulo: 'Parecer', minimo: 10, fn: t => exec(() => api(base(`/planos/${p.id}/validar`), { body: { eficaz: false, parecer: t } }), 'Plano ineficaz.') })}>Ineficaz</button></>}</td></tr>)}</tbody></table></>}
+        {d.estado === 'BLOQUEADO' && <Excecoes cicloId={d.id} pedir={pedir} exec={exec} />}
         <h3>Histórico</h3>
         <ul>{[...d.historico].reverse().slice(0, 30).map((h: any, k: number) => <li key={k}>{new Date(h.em).toLocaleString('pt-BR')} — {rotuloCodigo(h.acao)} ({rotuloCodigo(h.estado)}) {h.detalhe}</li>)}</ul>
       </>}
@@ -189,4 +190,28 @@ export function DesenvolvimentoFornecedores() {
       </Modal>}
     </>
   )
+}
+
+function Excecoes({ cicloId, pedir, exec }: { cicloId: number; pedir: (x: any) => void; exec: (fn: () => Promise<unknown>, msg?: string) => Promise<unknown> }) {
+  const { pode } = useAuth()
+  const [lista, setLista] = useState<any[]>([])
+  const [nova, setNova] = useState<any | null>(null)
+  const carregar = useCallback(() => { api<any[]>(`${C}/fornecedores-ciclo/${cicloId}/excecoes`).then(setLista).catch(() => setLista([])) }, [cicloId])
+  useEffect(() => { carregar() }, [carregar])
+  return <>
+    <h3>Exceções para comprar de fornecedor bloqueado {pode('CMP_DESENV_FORNECEDOR', 'avaliar') && <button onClick={() => setNova({ motivo: '', validade: hoje(), usos: 1 })}>Pedir exceção</button>}</h3>
+    <p className="muted">Sem exceção aprovada (por outra pessoa, com validade e limite de usos), o fornecedor bloqueado não passa em RFQ, OC, contrato ou nota.</p>
+    <table><thead><tr><th>Motivo</th><th>Solicitante</th><th>Aprovador</th><th>Validade</th><th>Usos</th><th>Situação</th><th></th></tr></thead>
+      <tbody>{lista.map(x => <tr key={x.id}><td>{x.motivo}</td><td>{x.solicitante}</td><td>{x.aprovado_por ?? '—'}</td><td>{dataBR(x.validade)}</td><td>{x.usos}/{x.usos_maximos}</td>
+        <td><Situacao s={x.status} /></td>
+        <td>{x.status === 'SOLICITADA' && pode('CMP_DESENV_FORNECEDOR', 'bloquear') && <>
+          <button onClick={async () => { await exec(() => api(`${C}/fornecedores-ciclo/${cicloId}/excecoes/${x.id}/decidir`, { body: { aprovar: true } }), 'Exceção aprovada.'); carregar() }}>Aprovar</button>
+          <button className="perigo" onClick={async () => { await exec(() => api(`${C}/fornecedores-ciclo/${cicloId}/excecoes/${x.id}/decidir`, { body: { aprovar: false } }), 'Exceção recusada.'); carregar() }}>Recusar</button></>}</td></tr>)}</tbody></table>
+    {nova && <Modal titulo="Pedir exceção" onFechar={() => setNova(null)} estreito>
+      <label>Motivo (20+ caracteres)<textarea rows={3} value={nova.motivo} onChange={e => setNova({ ...nova, motivo: e.target.value })} /></label>
+      <label>Validade (até 90 dias)<input type="date" value={nova.validade} onChange={e => setNova({ ...nova, validade: e.target.value })} /></label>
+      <label>Usos (1 a 10)<input type="number" min={1} max={10} value={nova.usos} onChange={e => setNova({ ...nova, usos: Number(e.target.value) })} /></label>
+      <div className="botoes"><button className="primario" onClick={async () => { if (await exec(() => api(`${C}/fornecedores-ciclo/${cicloId}/excecoes`, { body: nova }), 'Exceção pedida.')) { setNova(null); carregar() } }}>Pedir</button></div>
+    </Modal>}
+  </>
 }

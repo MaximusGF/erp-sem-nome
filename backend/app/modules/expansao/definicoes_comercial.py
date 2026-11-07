@@ -178,7 +178,8 @@ registrar(Entidade(
     transicoes=[
         Transicao("revisar", "Enviar para revisão", ("PLANEJAMENTO",), "EM_REVISAO", guarda=_g_revisar_campanha),
         Transicao("devolver", "Devolver ao planejamento", ("EM_REVISAO",), "PLANEJAMENTO", "aprovar", exige_motivo=True),
-        Transicao("publicar", "Publicar", ("EM_REVISAO",), "PUBLICADA", "aprovar", guarda=_g_publicar_campanha),
+        Transicao("publicar", "Publicar", ("EM_REVISAO",), "PUBLICADA", "aprovar", guarda=_g_publicar_campanha,
+                  evento="campaign_published"),
         Transicao("executar", "Executar (disparo)", ("PUBLICADA",), "EM_EXECUCAO", "executar", efeito=_ef_executar_campanha),
         Transicao("encaminhar_leads", "Encaminhar leads qualificados ao CRM", ("EM_EXECUCAO", "MEDICAO"), "MEDICAO", "executar",
                   guarda=_g_encaminhar, evento="qualified_lead_created"),
@@ -301,6 +302,9 @@ def _val_agenda(db, ctx, r, d, novo):
 
 
 def _g_confirmar_agenda(db, ctx, r, e):
+    from app.modules.integracoes.fluxos import local_interditado
+    interdito = local_interditado(db, r.coligada_id, r.dados["espaco"])
+    exigir(not interdito, f"Espaço {r.dados['espaco']} interditado pela manutenção ({interdito}): não fica disponível para atendimento")
     ini, fim = _dt(r.dados["inicio"]), _dt(r.dados["fim"])
     for o in registros(db, r.coligada_id, "agenda_showroom"):
         if o.id == r.id or o.estado not in ("AGENDADA", "EM_ATENDIMENTO") or o.dados.get("espaco", "").lower() != r.dados["espaco"].lower():
@@ -388,6 +392,33 @@ def _ef_estado_amostras(estado):
     return ef
 
 
+def _g_prorrogar(db, ctx, r, e):
+    exigir(int(r.dados.get("prorrogacoes") or 0) < 2, "Limite de 2 prorrogações: devolva ou abra novo empréstimo")
+    exigir(e["data_prevista_retorno"] > r.dados["data_prevista_retorno"], "O novo retorno deve ser depois do atual")
+
+
+def _ef_prorrogar(db, ctx, r, e):
+    r.dados = {**r.dados, "prorrogacoes": int(r.dados.get("prorrogacoes") or 0) + 1}
+
+
+def amostras_atrasadas(db) -> int:
+    """F07: amostra não fica indefinidamente sem responsável — avisa o responsável e marca o atraso (rotina diária)."""
+    from datetime import date as _date
+    from app.modules.workflow.notificacoes import notificar
+    from app.modules.integracoes.dominio import publicar_evento
+    n = 0
+    for emp in db.scalars(select(RegistroExpansao).where(RegistroExpansao.tipo == "emprestimo_amostra",
+                                                         RegistroExpansao.estado == "EMPRESTADO")):
+        if (emp.dados.get("data_prevista_retorno") or "9999") < _date.today().isoformat():
+            uid = emp.dados.get("responsavel_id") or emp.responsavel_id
+            notificar(db, uid, "SHOWROOM", f"Amostra atrasada: {emp.numero}", "Devolva ou prorrogue o empréstimo.",
+                      link=f"/expansao/emprestimo_amostra/{emp.id}", chave=f"amostra-atraso:{emp.id}:{_date.today()}")
+            publicar_evento(db, "sample_overdue", "exp_emprestimo_amostra_atraso", emp.id, int(_date.today().strftime("%Y%m%d")),
+                            coligada_id=emp.coligada_id, filial_id=emp.filial_id, dados={"numero": emp.numero})
+            n += 1
+    return n
+
+
 def _g_liberar_amostras(db, ctx, r, e):
     insp = itens(r, "inspecoes")
     exigir(insp, "Registre a inspeção de retorno (data, estado e fotos)")
@@ -422,7 +453,7 @@ registrar(Entidade(
     transicoes=[
         Transicao("emprestar", "Emprestar", ("RASCUNHO",), "EMPRESTADO", "executar", guarda=_g_emprestar, efeito=_ef_estado_amostras("EMPRESTADA")),
         Transicao("prorrogar", "Prorrogar", ("EMPRESTADO",), "EMPRESTADO", campos=[Campo("data_prevista_retorno", "Novo retorno", "data", True)],
-                  exige_motivo=True),
+                  exige_motivo=True, guarda=_g_prorrogar, efeito=_ef_prorrogar),
         Transicao("transferir", "Transferir custódia", ("EMPRESTADO",), "EMPRESTADO", campos=[Campo("responsavel_id", "Novo responsável", "usuario", True)],
                   exige_motivo=True),
         Transicao("receber", "Receber de volta", ("EMPRESTADO",), "EM_INSPECAO", "executar",

@@ -493,6 +493,9 @@ def salvar_solicitacao(db: Session, filial: Filial, dados, usuario: Usuario, s: 
     evento(db, "SOLICITACAO", s.id, "Aberta" if novo else "Alterada",
            f"{e.codigo}: {s.descricao_defeito[:200]} ({s.prioridade.lower()}, {s.impacto_operacao.lower()})",
            s.filial_id, usuario.id)
+    if novo:
+        from app.modules.integracoes import fluxos
+        fluxos.f14_manutencao(db, s)
     return s
 
 

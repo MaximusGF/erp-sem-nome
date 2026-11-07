@@ -102,6 +102,41 @@ def abrir(db: Session, *, codigo_processo: str, coligada_id: int, filial_id: int
     return inst
 
 
+def teto_alcada(db: Session, coligada_id: int, usuario_id: int) -> tuple[bool, Decimal | None]:
+    """(tem alçada de compras, teto). Teto None = sem limite (nível mais alto). O teto de um nível é o mínimo do seguinte."""
+    from app.modules.compras.models import AlcadaAprovacao
+    niveis = list(db.scalars(select(AlcadaAprovacao).where(AlcadaAprovacao.coligada_id == coligada_id, AlcadaAprovacao.ativo)
+                             .order_by(AlcadaAprovacao.ordem)))
+    perfis = set(db.scalars(select(UsuarioAcesso.perfil_id).where(UsuarioAcesso.usuario_id == usuario_id,
+                                                                 UsuarioAcesso.coligada_id == coligada_id)))
+    tem, teto = False, Decimal(0)
+    for i, n in enumerate(niveis):
+        if n.aprovador_id == usuario_id or (n.perfil_id and n.perfil_id in perfis):
+            tem = True
+            limite = niveis[i + 1].valor_minimo if i + 1 < len(niveis) else None
+            if limite is None:
+                return True, None
+            teto = max(teto, limite)
+    return tem, (teto if tem else None)
+
+
+def validar_delegacao(db: Session, ctx, dados) -> None:
+    """v5 IJPN-01-04: delegação não ultrapassa a alçada original nem é autodelegação."""
+    from fastapi import HTTPException
+    if ctx.usuario.id == dados.substituto_id and ctx.usuario.id != dados.usuario_origem_id:
+        raise HTTPException(403, "Autodelegação proibida: o substituto não cria a própria delegação")
+    origem = db.get(Usuario, dados.usuario_origem_id)
+    substituto = db.get(Usuario, dados.substituto_id)
+    if origem is None or substituto is None:
+        raise RegraNegocio("Titular ou substituto não encontrado")
+    if not substituto.ativo:
+        raise RegraNegocio("Substituto inativo")
+    tem, teto = teto_alcada(db, ctx.coligada.id, dados.usuario_origem_id)
+    if tem and teto is not None:
+        if dados.limite_valor is None or Decimal(str(dados.limite_valor)) > teto:
+            raise RegraNegocio(f"A delegação não ultrapassa a alçada do titular: informe limite até {teto:.2f}")
+
+
 def delegacao_vigente(db: Session, aprovador_id: int, substituto_id: int, processo_id: int, valor: Decimal,
                       hoje: date | None = None) -> DelegacaoAprovacao | None:
     hoje = hoje or date.today()

@@ -167,21 +167,77 @@ def listar_delegacoes(ctx: Contexto = Depends(perm(DEL, "consultar")), db: Sessi
 @router.post("/delegacoes", response_model=DelegacaoOut, status_code=201)
 def criar_delegacao(dados: DelegacaoIn, ctx: Contexto = Depends(perm(DEL, "incluir")),
                     db: Session = Depends(get_db)):
-    d = DelegacaoAprovacao(coligada_id=ctx.coligada.id, **dados.model_dump())
+    service.validar_delegacao(db, ctx, dados)
+    d = DelegacaoAprovacao(coligada_id=ctx.coligada.id, criada_por_id=ctx.usuario.id, **dados.model_dump())
+    # o próprio titular (ou quem aprova delegações) ativa na hora; outra pessoa só propõe
+    if ctx.usuario.id == dados.usuario_origem_id or ctx.pode(DEL, "aprovar"):
+        d.estado = "ATIVA" if dados.ativa else "PROPOSTA"
+        d.aprovada_por_id = ctx.usuario.id if dados.ativa else None
+    else:
+        d.estado, d.ativa = "PROPOSTA", False
     db.add(d)
     db.commit()
     db.refresh(d)
     return d
 
 
-@router.put("/delegacoes/{id}", response_model=DelegacaoOut)
-def atualizar_delegacao(id: int, dados: DelegacaoIn, ctx: Contexto = Depends(perm(DEL, "alterar")),
-                        db: Session = Depends(get_db)):
+def _delegacao(db: Session, id: int, ctx: Contexto) -> DelegacaoAprovacao:
     d = db.get(DelegacaoAprovacao, id)
     if d is None or d.coligada_id != ctx.coligada.id:
         raise HTTPException(404, "Delegação não encontrada")
+    return d
+
+
+@router.put("/delegacoes/{id}", response_model=DelegacaoOut)
+def atualizar_delegacao(id: int, dados: DelegacaoIn, ctx: Contexto = Depends(perm(DEL, "alterar")),
+                        db: Session = Depends(get_db)):
+    d = _delegacao(db, id, ctx)
+    if d.estado == "REVOGADA":
+        raise RegraNegocio("Delegação revogada não volta: crie outra")
+    service.validar_delegacao(db, ctx, dados)
     for campo, valor in dados.model_dump().items():
         setattr(d, campo, valor)
+    if not (ctx.usuario.id == d.usuario_origem_id or ctx.pode(DEL, "aprovar")):
+        d.estado, d.ativa, d.aprovada_por_id = "PROPOSTA", False, None  # alteração por terceiro volta para aprovação
+    elif dados.ativa:
+        d.estado, d.aprovada_por_id = "ATIVA", ctx.usuario.id
+    else:
+        d.estado = "PROPOSTA"
+    db.commit()
+    db.refresh(d)
+    return d
+
+
+@router.post("/delegacoes/{id}/aprovar", response_model=DelegacaoOut)
+def aprovar_delegacao(id: int, ctx: Contexto = Depends(perm(DEL, "consultar")), db: Session = Depends(get_db)):
+    d = _delegacao(db, id, ctx)
+    if d.estado != "PROPOSTA":
+        raise RegraNegocio("Só delegação proposta é aprovada")
+    if not (ctx.usuario.id == d.usuario_origem_id or ctx.pode(DEL, "aprovar")):
+        raise HTTPException(403, "Só o titular ou quem aprova delegações ativa esta delegação")
+    if ctx.usuario.id == d.substituto_id or (ctx.usuario.id == d.criada_por_id and ctx.usuario.id != d.usuario_origem_id):
+        raise HTTPException(403, "O substituto ou quem propôs não aprova a delegação")
+    if d.fim < date.today():
+        raise RegraNegocio("Período da delegação já terminou")
+    d.estado, d.ativa, d.aprovada_por_id = "ATIVA", True, ctx.usuario.id
+    db.commit()
+    db.refresh(d)
+    return d
+
+
+class RevogacaoIn(BaseModel):
+    motivo: str = Field(min_length=5, max_length=255)
+
+
+@router.post("/delegacoes/{id}/revogar", response_model=DelegacaoOut)
+def revogar_delegacao(id: int, dados: RevogacaoIn, ctx: Contexto = Depends(perm(DEL, "consultar")), db: Session = Depends(get_db)):
+    d = _delegacao(db, id, ctx)
+    if d.estado == "REVOGADA":
+        raise RegraNegocio("Delegação já revogada")
+    if not (ctx.usuario.id == d.usuario_origem_id or ctx.pode(DEL, "alterar")):
+        raise HTTPException(403, "Só o titular ou quem administra delegações revoga")
+    d.estado, d.ativa, d.revogada_por_id = "REVOGADA", False, ctx.usuario.id
+    d.revogada_em, d.motivo_revogacao = datetime.now(), dados.motivo.strip()
     db.commit()
     db.refresh(d)
     return d
@@ -189,9 +245,9 @@ def atualizar_delegacao(id: int, dados: DelegacaoIn, ctx: Contexto = Depends(per
 
 @router.delete("/delegacoes/{id}", status_code=204)
 def excluir_delegacao(id: int, ctx: Contexto = Depends(perm(DEL, "excluir")), db: Session = Depends(get_db)):
-    d = db.get(DelegacaoAprovacao, id)
-    if d is None or d.coligada_id != ctx.coligada.id:
-        raise HTTPException(404, "Delegação não encontrada")
+    d = _delegacao(db, id, ctx)
+    if d.estado != "PROPOSTA" or d.aprovada_por_id:
+        raise RegraNegocio("Delegação que já vigorou não é excluída: revogue (o histórico fica)")
     db.delete(d)
     db.commit()
 

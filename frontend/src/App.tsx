@@ -44,6 +44,8 @@ const QuaT = modulo(() => import('./pages/qualidade_tratamento')) // WF-06: trat
 const CmpF = modulo(() => import('./pages/compras_fornecedor_ciclo')) // WF-05: desenvolvimento de fornecedor
 const SrvC = modulo(() => import('./pages/servicos_campo')) // WF-10: OS em campo e aceite
 const Exp = modulo(() => import('./pages/expansao')) // domínios 31 a 35, BPM e TI
+const FlS = modulo(() => import('./pages/fluxos_saneamento')) // fluxos F01–F18 e saneamento (F17)
+const CorpMud = modulo(() => import('./pages/corporativo_mudancas')) // v5 01-01/01-05
 const Dsv = modulo(() => import('./pages/desenvolvimento')) // RH — competências e PDI (v5/v6)
 const DsvRH = modulo(() => import('./pages/desenvolvimento_rh')) // RH — domínio 14 completo
 const Chat = lazy(() => import('./pages/chat'))
@@ -277,7 +279,7 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/logistica/custos', <Log.CustosFrete />], ['/logistica/indicadores', <Log.IndicadoresEntrega />],
   ['/servicos/catalogo', <Srv.CatalogoServicos />], ['/servicos/chamados', <Srv.Chamados />],
   ['/servicos/triagem', <Srv.Triagem />], ['/servicos/orcamentos', <Srv.OrcamentosServico />],
-  ['/servicos/ordens', <Srv.OrdensServico />], ['/servicos/campo', <SrvC.CampoServicos />], ['/expansao', <Exp.IndiceExpansao />], ['/expansao/:tipo', <Exp.ListaExpansao />], ['/expansao/:tipo/:id', <Exp.FichaExpansao />], ['/servicos/agenda', <Srv.AgendaTecnicos />],
+  ['/servicos/ordens', <Srv.OrdensServico />], ['/servicos/campo', <SrvC.CampoServicos />], ['/expansao', <Exp.IndiceExpansao />], ['/integracoes/fluxos', <FlS.MonitorFluxos />], ['/cadastros/saneamento', <FlS.SaneamentoCadastral />], ['/expansao/:tipo', <Exp.ListaExpansao />], ['/expansao/:tipo/:id', <Exp.FichaExpansao />], ['/servicos/agenda', <Srv.AgendaTecnicos />],
   ['/servicos/execucao', <Srv.ExecucaoChecklist />], ['/servicos/faturamento', <Srv.FaturamentoServicos />],
   ['/servicos/garantias', <Srv.Garantias />], ['/servicos/sla', <Srv.SlaEscalonamento />],
   ['/servicos/portal', <Srv.PortalAtendimento />],
@@ -302,7 +304,7 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/corporativo/grupos', <Corp.Grupos />], ['/corporativo/unidades', <Corp.Unidades />],
   ['/corporativo/centros-resultado', <Corp.CentrosResultado />], ['/corporativo/moedas', <Corp.Moedas />],
   ['/corporativo/calendario', <Corp.Calendario />], ['/corporativo/sequencias', <Corp.Sequencias />], ['/corporativo/organograma', <Corp.Organograma />],
-  ['/corporativo/politicas', <Corp.Politicas />],
+  ['/corporativo/politicas', <Corp.Politicas />], ['/corporativo/mudancas-organizacionais', <CorpMud.default />],
   ['/workflow/tarefas', <Wkf.Tarefas />], ['/workflow/processos', <Wkf.Processos />],
   ['/workflow/delegacoes', <Wkf.Delegacoes />],
   ['/workflow/fluxos', <WkfEd.EditorFluxos />], ['/workflow/formularios', <WkfEd.DesignerFormularios />],

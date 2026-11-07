@@ -486,7 +486,7 @@ export function Politicas() {
                 {['RASCUNHO', 'REPROVADA'].includes(v.estado) && <>
                   <label className="botao pequeno">Anexar<input type="file" hidden onChange={e => e.target.files?.[0] && anexar(v.revisao, e.target.files[0])} /></label>
                   <button className="pequeno" onClick={() => tentar(() => api(`/corporativo/politicas/${sel.id}/versoes/${v.revisao}/enviar`, { method: 'POST' }), setErro, carregar)}>Enviar</button></>}
-                {v.estado === 'EM_APROVACAO' && <button className="pequeno primario" onClick={() => setDecisao({ revisao: v.revisao, aprovar: true, parecer: '' })}>Decidir</button>}
+                {v.estado === 'EM_APROVACAO' && <button className="pequeno primario" onClick={async () => { const r = await api<any>(`/corporativo/politicas/${sel.id}/simular`).catch(() => ({ conflitos: [] })); setDecisao({ revisao: v.revisao, aprovar: true, parecer: '', conflitos: r.conflitos }) }}>Decidir</button>}
               </td></tr>
           ))}</tbody>
         </table>{sel.versoes.length === 0 && <div className="vazio">Nenhuma revisão.</div>}</div>
@@ -521,6 +521,7 @@ export function Politicas() {
       </Modal>}
 
       {decisao && <Modal titulo={`Decidir revisão ${decisao.revisao}`} onFechar={() => setDecisao(null)}>
+        {decisao.conflitos?.length > 0 && <div className="erro">Conflito de vigência (mesmo tipo e unidade): {decisao.conflitos.map((c: any) => `${c.codigo} (${c.vigencia_inicial ? dataBR(c.vigencia_inicial) : 'sem início'} a ${c.vigencia_final ? dataBR(c.vigencia_final) : 'sem fim'})`).join(', ')}. A aprovação será recusada até ajustar.</div>}
         <div className="form">
           <label>Decisão<select value={decisao.aprovar ? 's' : 'n'} onChange={e => setDecisao({ ...decisao, aprovar: e.target.value === 's' })}><option value="s">Aprovar</option><option value="n">Reprovar</option></select></label>
           <label className="span4">Parecer<textarea value={decisao.parecer} onChange={e => setDecisao({ ...decisao, parecer: e.target.value })} /></label>

@@ -1583,6 +1583,25 @@ def expansao_dominios():
     return f"({'; '.join(feitos)}; usuários marketing@ e showroom@teste.local)"
 
 
+@etapa("Fluxos F01–F18: saneamento cadastral pendente (F17) e conferência do monitor")
+def fluxos_saneamento():
+    if api.get("/cadastros/saneamento"):
+        return "(já existia)"
+    sistemas = {x["codigo"]: x for x in api.get("/integracoes/sistemas")}
+    rm = sistemas.get("TOTVS-RM") or api.post("/integracoes/sistemas", {"codigo": "TOTVS-RM", "nome": "TOTVS RM (legado)", "tipo": "ERP",
+                                                                       "observacao": "Cadastro para conferência de vínculos; nada é enviado"})
+    cli = next(p for p in api.get("/cadastros/parceiros?eh_cliente=true") if p.get("cpf_cnpj"))
+    api.post("/cadastros/saneamento", {"tipo": "VINCULO_EXTERNO", "parceiro_id": cli["id"], "sistema_id": rm["id"], "id_externo": "C-TESTE-01",
+                                       "documento_externo": cli["cpf_cnpj"], "justificativa": "Teste — mesmo cliente no RM, documento confere"})
+    api.post("/cadastros/saneamento", {"tipo": "ALTERACAO", "parceiro_id": cli["id"], "alteracoes": {"telefone": "92988887777"},
+                                       "justificativa": "Teste — telefone atualizado pelo cliente"})
+    fl = api.get("/integracoes/fluxos")
+    if len(fl) != 18:
+        raise Falha(f"monitor devolveu {len(fl)} fluxos")
+    com_evento = sum(1 for f in fl if f["total"])
+    return f"(2 propostas aguardando aprovação de outra pessoa; {com_evento} de 18 fluxos já com eventos)"
+
+
 def main():
     garantir_admin_da_carga()
     try:

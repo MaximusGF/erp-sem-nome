@@ -334,7 +334,7 @@ export const AREAS: Area[] = [
     subs: [
       { nome: 'Clientes e fornecedores', telas: [['/cadastros/parceiros', 'Clientes e fornecedores', 'CAD_PARCEIROS'],
         ['/cadastros/fornecedores', 'Fornecedores — homologação', 'CAD_HOMOLOGACAO'], ['/cadastros/credito', 'Crédito de clientes', 'CAD_CREDITO'],
-        ['/cadastros/contatos', 'Contatos e endereços', 'CAD_PARCEIROS'], ['/cadastros/grupos-parceiro', 'Grupos de clientes/fornec.', 'CAD_AUXILIARES'],
+        ['/cadastros/contatos', 'Contatos e endereços', 'CAD_PARCEIROS'], ['/cadastros/saneamento', 'Saneamento cadastral (multissistema)', 'CAD_PARCEIROS'], ['/cadastros/grupos-parceiro', 'Grupos de clientes/fornec.', 'CAD_AUXILIARES'],
         ['/cadastros/regioes', 'Regiões', 'CAD_AUXILIARES'], ['/cadastros/vendedores', 'Vendedores', 'CAD_AUXILIARES']] },
       { nome: 'Produtos', telas: [['/cadastros/produtos', 'Produtos', 'CAD_PRODUTOS'], ['/cadastros/ficha-tecnica', 'Ficha técnica e variantes', 'CAD_PRODUTOS'],
         ['/cadastros/marcas', 'Marcas e famílias', 'CAD_PRODUTOS'], ['/cadastros/unidades', 'Unidades de medida', 'CAD_PRODUTOS'],
@@ -350,7 +350,7 @@ export const AREAS: Area[] = [
     subs: [
       { nome: 'Empresa e estrutura', telas: [['/config/coligadas', 'Coligadas', 'CFG_COLIGADAS'], ['/config/filiais', 'Filiais', 'CFG_FILIAIS'],
         ['/corporativo/grupos', 'Grupo econômico', 'CORP_GRUPOS'], ['/corporativo/unidades', 'Unidades de negócio', 'CORP_UNIDADES'],
-        ['/corporativo/centros-resultado', 'Centros de resultado', 'CORP_UNIDADES'], ['/corporativo/organograma', 'Organograma', 'CORP_ORGANOGRAMA'],
+        ['/corporativo/centros-resultado', 'Centros de resultado', 'CORP_UNIDADES'], ['/corporativo/organograma', 'Organograma', 'CORP_ORGANOGRAMA'], ['/corporativo/mudancas-organizacionais', 'Mudanças organizacionais e societárias', 'CORP_MUDANCA_ORG'],
         ['/corporativo/calendario', 'Calendário corporativo', 'CORP_CALENDARIO'], ['/corporativo/moedas', 'Moedas e câmbio', 'CORP_MOEDAS'],
         ['/corporativo/sequencias', 'Central de sequências', 'CORP_SEQUENCIAS'], ['/corporativo/politicas', 'Políticas corporativas', 'CORP_POLITICAS']] },
       { nome: 'Parâmetros e regras', telas: [['/config/parametros', 'Central de parâmetros', 'PLT_PARAMETROS'],
@@ -365,7 +365,7 @@ export const AREAS: Area[] = [
         ['/seguranca/auditoria', 'Auditoria', 'SEG_AUDITORIA'], ['/seguranca/logs-imutaveis', 'Logs imutáveis', 'SEG_LOGS'],
         ['/seguranca/incidentes', 'Incidentes de segurança', 'SEG_INCIDENTES']] },
       { nome: 'Integrações e importação', telas: [['/integracoes/sistemas', 'Sistemas e credenciais', 'INT_SISTEMAS'],
-        ['/integracoes/monitor', 'Monitor de integrações', 'INT_MONITOR'], ['/integracoes/resolucao', 'Resolução cadastral', 'INT_MONITOR'],
+        ['/integracoes/monitor', 'Monitor de integrações', 'INT_MONITOR'], ['/integracoes/fluxos', 'Fluxos de integração F01–F18', 'INT_MONITOR'], ['/integracoes/resolucao', 'Resolução cadastral', 'INT_MONITOR'],
         ['/integracoes/traces', 'Trace das integrações', 'INT_MONITOR'], ['/integracoes/catalogo', 'Catálogo de APIs', 'INT_SISTEMAS'],
         ['/integracoes/mapeamentos', 'Mapeamentos', 'INT_SISTEMAS'], ['/integracoes/webhooks', 'Webhooks', 'INT_SISTEMAS'],
         ['/importacao', 'Central de importações', 'IMP_CARGAS'], ['/importacao/conectores', 'Conectores e agendamentos', 'IMP_CONECTORES'],

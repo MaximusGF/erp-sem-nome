@@ -71,6 +71,8 @@ def criar_contrato(db: Session, ctx, dados: dict) -> ContratoEngenharia:
     db.add(c)
     db.flush()
     regras.evento(db, c.id, ctx, "CONTRATO", c.id, "CRIADO", f"Cadastro {c.numero_cadastro}")
+    from app.modules.integracoes import fluxos
+    fluxos.f02_caso_engenharia(db, c)
     return c
 
 

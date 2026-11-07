@@ -286,6 +286,10 @@ def concluir(db: Session, ctx, o: OrdemServico) -> CampoOS:
     e = db.scalar(select(ExecucaoOS).where(ExecucaoOS.os_id == o.id, ExecucaoOS.estado == "EM_ANDAMENTO"))
     if e is None:
         raise RegraNegocio("Execução não encontrada")
+    from app.modules.integracoes.fluxos import nc_critica_aberta
+    nc = nc_critica_aberta(db, o.cliente_id)
+    if nc:
+        raise RegraNegocio(f"Não se encerra a instalação com não conformidade crítica aberta do cliente ({nc})")
     svc.concluir_execucao(db, o, e)
     for x in _tarefas(db, o):
         x.estado = "CONCLUIDA"

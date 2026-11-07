@@ -144,7 +144,12 @@ worktree próprio, com `row_version` nas entidades novas.
 | 1b. Domínio 14 completo (universidade, capacidade, carreira, onboarding, desempenho, Pessoas 360, vagas, SST) | feito | `modules/desenvolvimento`, `folha/sst_*` |
 | 2. Engenharia Bontempo + briefing, desenvolvimento técnico, revisões presas ao hash, liberação e aceite (IJPX-006) | feito | `modules/engenharia` (`tecnico*`), [engenharia-bontempo.md](../engenharia-bontempo.md) |
 | 2b. Projetos: linha de base, entregável versionado, aceite técnico, revisão por mudança, contratos/empresas | feito | `projetos/extensoes.py` |
-| 3 a 7 | em andamento | — |
+| 3. Qualidade — tratamento da NC e eficácia da CAPA (WF-06) | feito | `qualidade/tratamento.py`, [qualidade-wf06.md](../qualidade-wf06.md) |
+| 4. Compras — desenvolvimento e homologação de fornecedor (WF-05), exceção para bloqueado | feito | `compras/fornecedor_ciclo.py`, [compras-desenvolvimento-fornecedor.md](../compras-desenvolvimento-fornecedor.md) |
+| 5. Serviços — OS em campo e aceite do cliente (WF-10) | feito | `servicos/campo.py`, [servicos-campo.md](../servicos-campo.md) |
+| 6. Showroom, Marketing, PLM, PMO, Inovação, BPM e TI (31 a 35) | feito | `modules/expansao`, [expansao-dominios.md](../expansao-dominios.md) |
+| 6b. Fluxos F01–F18 (eventos nos pontos de origem, invariantes de borda, monitor) e saneamento F17 | feito | `integracoes/fluxos.py`, `cadastros/saneamento.py`, [fluxos-integracao.md](../fluxos-integracao.md) |
+| 7. Demais domínios ESTENDER | em andamento | — |
 
 Peça transversal entregue no corte 1: `integracoes/dominio.py` publica eventos de domínio no outbox existente com o
 envelope da v6 (`event_id`, versão do agregado, `correlation_id`, `causation_id`), idempotente pela versão.

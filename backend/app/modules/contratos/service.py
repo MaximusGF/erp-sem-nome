@@ -347,6 +347,8 @@ def _concluir_assinatura(db: Session, c: Contrato, data: date) -> None:
     c.data_assinatura = data
     snapshot(db, c, "ASSINATURA")
     _mudar(db, c, "VIGENTE", "ASSINAR", f"Assinaturas concluídas em {data:%d/%m/%Y}; contrato vigente")
+    from app.modules.integracoes import fluxos
+    fluxos.f16_contrato_vigente(db, c)
 
 
 def registrar_assinatura(db: Session, c: Contrato, signatario_id: int, hash_conferido: str, evidencia: str,

@@ -133,7 +133,8 @@ registrar(Entidade(
                                        Campo("resultado", "Resultado", "opcao", True, ("PENDENTE", "APROVADO", "REPROVADO")),
                                        Campo("evidencia", "Evidência", obrigatorio=True)], editavel_em=("EM_HOMOLOGACAO",))],
     transicoes=[
-        Transicao("analisar", "Analisar impacto", ("PROPOSTA",), "IMPACTO_ANALISADO", guarda=_g_eco_analise),
+        Transicao("analisar", "Analisar impacto", ("PROPOSTA",), "IMPACTO_ANALISADO", guarda=_g_eco_analise,
+                  evento="engineering_change_requested"),
         Transicao("desenvolver", "Desenvolver", ("IMPACTO_ANALISADO",), "EM_DESENVOLVIMENTO", "aprovar"),
         Transicao("testar", "Enviar para homologação", ("EM_DESENVOLVIMENTO",), "EM_HOMOLOGACAO"),
         Transicao("aprovar", "Aprovar", ("EM_HOMOLOGACAO",), "APROVADA", "aprovar", guarda=_g_eco_aprovar),
@@ -380,7 +381,7 @@ registrar(Entidade(
             Grade("hipoteses", "Critérios da hipótese", [Campo("criterio", "Critério", obrigatorio=True), Campo("evidencia", "Evidência"),
                                                          Campo("decisao", "Decisão", "opcao", opcoes=("CONFIRMADA", "REFUTADA", "INCONCLUSIVA"))])],
     transicoes=[
-        Transicao("executar", "Executar", ("PLANEJADO",), "EM_EXECUCAO", "executar"),
+        Transicao("executar", "Executar", ("PLANEJADO",), "EM_EXECUCAO", "executar", evento="innovation_experiment_requested"),
         Transicao("analisar", "Analisar", ("EM_EXECUCAO",), "EM_ANALISE", "executar"),
         Transicao("decidir", "Decidir", ("EM_ANALISE",), "DECIDIDO", "aprovar", guarda=_g_decidir_exp,
                   campos=[Campo("resultado", "Resultado", "opcao", True, ("POSITIVO", "NEGATIVO", "INCONCLUSIVO")),
@@ -571,7 +572,7 @@ registrar(Entidade(
             Grade("incidentes", "Incidentes", [Campo("referencia", "Referência", obrigatorio=True), Campo("causa", "Causa", obrigatorio=True),
                                                Campo("tratamento", "Tratamento", obrigatorio=True)])],
     transicoes=[
-        Transicao("analisar", "Analisar", ("REGISTRADA",), "EM_ANALISE"),
+        Transicao("analisar", "Analisar", ("REGISTRADA",), "EM_ANALISE", evento="it_change_requested"),
         Transicao("testar", "Concluir testes", ("EM_ANALISE",), "TESTADA",
                   guarda=lambda db, ctx, r, e: exigir(itens(r, "testes"), "Registre os testes")),
         Transicao("autorizar", "Autorizar", ("TESTADA",), "AUTORIZADA", "aprovar", guarda=_g_autorizar_ti),

@@ -146,6 +146,22 @@ class PlanoMelhoria(Timestamped, Base):
     parecer: Mapped[str | None] = mapped_column(Text)
 
 
+class ExcecaoFornecedor(Base):
+    """Exceção registrada para comprar de fornecedor bloqueado (F05): motivo, aprovador, validade e limite de usos."""
+    __tablename__ = "cmp_excecoes_fornecedor"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ciclo_id: Mapped[int] = mapped_column(ForeignKey("cmp_ciclos_fornecedor.id"), index=True)
+    motivo: Mapped[str] = mapped_column(Text)
+    solicitante_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
+    aprovado_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    validade: Mapped[date]
+    usos_maximos: Mapped[int] = mapped_column(default=1)
+    usos: Mapped[int] = mapped_column(default=0)
+    status: Mapped[str] = mapped_column(String(10), default="SOLICITADA")  # SOLICITADA | APROVADA | RECUSADA | ESGOTADA
+    criada_em: Mapped[datetime] = mapped_column(DateTime)
+
+
 # ---- regras ------------------------------------------------------------------------------------
 
 def agora() -> datetime:
@@ -180,10 +196,54 @@ def _categorias(db: Session, coligada_id: int, ids: list[int]):
     return cats
 
 
-def bloqueado(db: Session, fornecedor_id: int, coligada_id: int) -> bool:
-    return bool(db.scalar(select(CicloFornecedor.id).where(CicloFornecedor.fornecedor_id == fornecedor_id,
-                                                           CicloFornecedor.coligada_id == coligada_id,
-                                                           CicloFornecedor.estado == "BLOQUEADO")))
+def bloqueado(db: Session, fornecedor_id: int, coligada_id: int, consumir: bool = True) -> bool:
+    c = db.scalar(select(CicloFornecedor).where(CicloFornecedor.fornecedor_id == fornecedor_id,
+                                                CicloFornecedor.coligada_id == coligada_id, CicloFornecedor.estado == "BLOQUEADO"))
+    if c is None:
+        return False
+    ex = db.scalar(select(ExcecaoFornecedor).where(ExcecaoFornecedor.ciclo_id == c.id, ExcecaoFornecedor.status == "APROVADA",
+                                                   ExcecaoFornecedor.validade >= date.today()).order_by(ExcecaoFornecedor.id))
+    if ex is None or ex.usos >= ex.usos_maximos:
+        return True
+    if consumir:
+        ex.usos += 1
+        if ex.usos >= ex.usos_maximos:
+            ex.status = "ESGOTADA"
+        _hist(c, None, "EXCECAO_USADA", f"exceção {ex.id}: uso {ex.usos}/{ex.usos_maximos}")
+    return False
+
+
+def solicitar_excecao(db: Session, ctx, c: CicloFornecedor, motivo: str, validade: date, usos: int) -> ExcecaoFornecedor:
+    if c.estado != "BLOQUEADO":
+        raise RegraNegocio("Exceção só para fornecedor bloqueado")
+    if validade < date.today() or validade > date.today() + timedelta(days=90):
+        raise RegraNegocio("Validade da exceção entre hoje e 90 dias")
+    if not 1 <= usos <= 10:
+        raise RegraNegocio("Usos da exceção de 1 a 10")
+    ex = ExcecaoFornecedor(ciclo_id=c.id, motivo=texto(motivo, "Motivo da exceção", 20), solicitante_id=ctx.usuario.id,
+                           validade=validade, usos_maximos=usos, status="SOLICITADA", criada_em=agora())
+    db.add(ex)
+    _hist(c, ctx.usuario.id, "EXCECAO_SOLICITADA", ex.motivo[:200])
+    db.flush()
+    return ex
+
+
+def decidir_excecao(db: Session, ctx, c: CicloFornecedor, ex_id: int, aprovar: bool) -> ExcecaoFornecedor:
+    ex = db.get(ExcecaoFornecedor, ex_id)
+    if ex is None or ex.ciclo_id != c.id:
+        raise HTTPException(404, "Exceção não pertence ao fornecedor")
+    if ex.status != "SOLICITADA":
+        raise RegraNegocio("Exceção já decidida")
+    if ctx.usuario.id == ex.solicitante_id:
+        raise HTTPException(403, "Quem pediu a exceção não a aprova")
+    ex.status, ex.aprovado_por_id = ("APROVADA" if aprovar else "RECUSADA"), ctx.usuario.id
+    _hist(c, ctx.usuario.id, "EXCECAO_" + ex.status, f"exceção {ex.id}")
+    db.flush()
+    if aprovar:
+        publicar_evento(db, "supplier_exception_granted", "supplier_exception", ex.id, 1, coligada_id=c.coligada_id,
+                        ator=f"usuario:{ctx.usuario.id}", dados={"fornecedor_id": c.fornecedor_id, "usos": ex.usos_maximos,
+                                                                  "validade": ex.validade.isoformat()})
+    return ex
 
 
 def convidar(db: Session, ctx, dados) -> tuple[CicloFornecedor, str]:
@@ -208,6 +268,8 @@ def convidar(db: Session, ctx, dados) -> tuple[CicloFornecedor, str]:
     c.estado = "CADASTRO_SOLICITADO"
     _hist(c, ctx.usuario.id, "CONVIDAR", f"{len(c.categorias)} categoria(s); expira em {c.convite_expira:%d/%m/%Y}")
     db.flush()
+    publicar_evento(db, "supplier_qualification_requested", "supplier_lifecycle", c.id, c.versao, coligada_id=c.coligada_id,
+                    ator=f"usuario:{ctx.usuario.id}", dados={"fornecedor_id": c.fornecedor_id, "categorias": c.categorias, "risco": c.risco})
     return c, token
 
 
@@ -959,3 +1021,38 @@ def bloquear_rota(id: int, dados: MotivoIn, ctx: Contexto = Depends(perm(RECURSO
     bloquear(db, ctx, c, dados.motivo, dados.versao)
     db.commit()
     return _saida(db, c)
+
+
+class ExcecaoIn(BaseModel):
+    motivo: str
+    validade: date
+    usos: int = 1
+
+
+class DecidirExcecaoIn(BaseModel):
+    aprovar: bool
+
+
+@router.get("/fornecedores-ciclo/{id}/excecoes")
+def listar_excecoes(id: int, ctx: Contexto = Depends(perm(RECURSO, "consultar")), db: Session = Depends(get_db)):
+    c = _c(db, ctx, id)
+    return [{"id": x.id, "motivo": x.motivo, "solicitante": _nome(db, x.solicitante_id), "aprovado_por": _nome(db, x.aprovado_por_id),
+             "validade": x.validade, "usos": x.usos, "usos_maximos": x.usos_maximos, "status": x.status}
+            for x in db.scalars(select(ExcecaoFornecedor).where(ExcecaoFornecedor.ciclo_id == c.id).order_by(ExcecaoFornecedor.id.desc()))]
+
+
+@router.post("/fornecedores-ciclo/{id}/excecoes", status_code=201)
+def solicitar_excecao_rota(id: int, dados: ExcecaoIn, ctx: Contexto = Depends(perm(RECURSO, "avaliar")), db: Session = Depends(get_db)):
+    c = _c(db, ctx, id)
+    solicitar_excecao(db, ctx, c, dados.motivo, dados.validade, dados.usos)
+    db.commit()
+    return listar_excecoes(id, ctx, db)
+
+
+@router.post("/fornecedores-ciclo/{id}/excecoes/{ex_id}/decidir")
+def decidir_excecao_rota(id: int, ex_id: int, dados: DecidirExcecaoIn, ctx: Contexto = Depends(perm(RECURSO, "bloquear")),
+                         db: Session = Depends(get_db)):
+    c = _c(db, ctx, id)
+    decidir_excecao(db, ctx, c, ex_id, dados.aprovar)
+    db.commit()
+    return listar_excecoes(id, ctx, db)

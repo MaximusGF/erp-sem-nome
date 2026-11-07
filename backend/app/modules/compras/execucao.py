@@ -90,6 +90,8 @@ def registrar_followup(db: Session, oc: OrdemCompra, dados, usuario_id: int) -> 
     if dados.tipo == "REPROGRAMACAO":
         if dados.nova_previsao is None or dados.nova_previsao < oc.data_emissao:
             raise RegraNegocio("Reprogramação exige a nova previsão de entrega")
+        from app.modules.integracoes import fluxos
+        fluxos.f13_previsao(db, oc, oc.data_prometida, dados.nova_previsao)
         oc.data_prometida = dados.nova_previsao
         for i in oc.itens:
             if i.saldo_pendente > 0:

@@ -432,6 +432,10 @@ def decidir_versao(db: Session, p: Politica, v: VersaoPolitica, aprovar: bool, u
             raise RegraNegocio("Reprovação exige parecer")
         v.estado = "REPROVADA"
         return v
+    conflitos = conflitos_vigencia(db, p)
+    if conflitos:
+        raise RegraNegocio("Conflito de vigência com política do mesmo tipo e unidade: " + ", ".join(c["codigo"] for c in conflitos)
+                           + " — revogue, ajuste a vigência ou restrinja as unidades antes de publicar")
     for anterior in p.versoes:
         if anterior.estado == "APROVADA":
             anterior.estado = "SUBSTITUIDA"
@@ -439,6 +443,22 @@ def decidir_versao(db: Session, p: Politica, v: VersaoPolitica, aprovar: bool, u
     p.estado = "VIGENTE"
     db.flush()
     return v
+
+
+def conflitos_vigencia(db: Session, p: Politica) -> list[dict]:
+    """Outra política VIGENTE do mesmo tipo, com vigência e unidades sobrepostas (vazio = todas as unidades)."""
+    import json as _json
+    minhas = set(_json.loads(p.unidades or "[]"))
+    saida = []
+    for o in db.scalars(select(Politica).where(Politica.tipo == p.tipo, Politica.estado == "VIGENTE", Politica.id != p.id)):
+        outras = set(_json.loads(o.unidades or "[]"))
+        if minhas and outras and not (minhas & outras):
+            continue
+        if not _sobrepoe(p.vigencia_inicial or date.min, p.vigencia_final, o.vigencia_inicial or date.min, o.vigencia_final):
+            continue
+        saida.append({"id": o.id, "codigo": o.codigo, "titulo": o.titulo, "vigencia_inicial": o.vigencia_inicial,
+                      "vigencia_final": o.vigencia_final, "unidades": sorted(outras)})
+    return saida
 
 
 def versao_vigente(p: Politica) -> VersaoPolitica | None:
