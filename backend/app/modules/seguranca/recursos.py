@@ -519,6 +519,8 @@ RECURSOS["CHAT_INTERNO"] = ("GLOBAIS", "Chat interno com menções por @email", 
 # Desenvolvimento de pessoas (IJP One v5/v6 — 14-04 Competências, 14-05 PDI, fluxo F01)
 from app.modules.desenvolvimento.padroes import RECURSOS as _RECURSOS_DESENVOLVIMENTO  # noqa: E402
 RECURSOS.update(_RECURSOS_DESENVOLVIMENTO)
+RECURSOS["CMP_DESENV_FORNECEDOR"] = ("COMPRAS", "Desenvolvimento de fornecedor: convite, documentos, qualificação, scorecard e bloqueio",
+                                     ("consultar", "convidar", "revisar", "avaliar", "aprovar", "scorecard", "bloquear"))
 RECURSOS["PRJ_ACEITE_TECNICO"] = ("PROJETOS", "Aceite técnico do entregável (por versão do arquivo, antes do cliente)",
                                   ("consultar", "aprovar"))
 

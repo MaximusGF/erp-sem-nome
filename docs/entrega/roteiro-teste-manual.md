@@ -379,6 +379,24 @@ A carga deixa três NCs "TESTE WF06": alta em investigação, média contida e b
 | 12.E.9 | Tratamento → Retirar bloqueio; encerrar a NC | | Lote liberado; NC encerrada |
 | 12.E.10 | Reabrir (recorrência) | | CAPA volta à execução, lote volta a ser contido |
 
+### 12.F — Compras: desenvolvimento e homologação de fornecedor (WF-05)
+
+A carga deixa a Madeireira Amazonas aguardando a Qualidade (risco alto), a Ferragens Norte habilitada com scorecard
+calculado e a Iluminação LED só convidada, na categoria "Teste — Chapas e painéis".
+
+| # | Caminho | Passo | Resultado esperado |
+|---|---|---|---|
+| 12.F.1 | Compras → Desenvolvimento de fornecedores → Convidar | | Código exibido uma vez; situação "cadastro solicitado" |
+| 12.F.2 | Iluminação LED → Concluir envio sem a certidão | | "Documentos exigidos ainda não enviados" |
+| 12.F.3 | Anexar documento com validade vencida | | "Documento já vencido" |
+| 12.F.4 | Madeireira → Aprovar (Qualidade) com o mesmo usuário que aprovou por Compras | | Recusa: outra pessoa |
+| 12.F.5 | Aprovar (Qualidade) com outro usuário | | Habilitado; homologação da categoria criada com validade da certidão |
+| 12.F.6 | Ferragens → Calcular scorecard num período sem recebimentos | | "Sem base"; publicar é recusado (não presume nota) |
+| 12.F.7 | Contestar e responder (manter/recalcular) | | Contestação e resposta ficam registradas |
+| 12.F.8 | Publicar nota abaixo do limite | | Sob acompanhamento; abrir plano de melhoria |
+| 12.F.9 | Bloquear sem falha recorrente | | Botão desabilitado / recusa |
+| 12.F.10 | Fornecedor bloqueado em nova RFQ ou OC | | "bloqueado pela política de fornecedores" |
+
 <!-- ROTEIRO-NOVOS: fases dos módulos integrados no fechamento (segurança/identidades, administração técnica,
 comercial/CRM, contratos, portais, BI, estoque/WMS, patrimônio, manutenção, qualidade, produção, projetos) -->
 

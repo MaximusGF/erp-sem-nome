@@ -57,6 +57,7 @@ from app.modules.desenvolvimento.router_extra import router as desenvolvimento_e
 from app.modules.folha.sst_router import router as sst_registros_router
 from app.modules.projetos.extensoes import router as projetos_extensoes_router
 from app.modules.qualidade.tratamento import router as qualidade_tratamento_router
+from app.modules.compras.fornecedor_ciclo import router as fornecedor_ciclo_router
 from app.modules.comunicacao.router import router as chat_router
 from app.modules.importacao.extra_router import router as importacao_extra_router  # lane A
 from app.modules.importacao.router import router as importacao_router
@@ -182,7 +183,7 @@ for r in (seguranca_router, core_router, mestres_router, cadastros_router, movim
           patrimonio_router,
           folha_router, consultas_router, atlas_router, workflow_router, integracoes_resolucao_router, integracoes_router,
           plataforma_router, integracoes_publica,
-          importacao_extra_router, importacao_router, bancario_canais_router, bancario_router, cobranca_router, cobranca_publica, portal_router, formalizacao_router, engenharia_router, engenharia_tecnico_router, chat_router, desenvolvimento_router, desenvolvimento_extra_router, sst_registros_router, projetos_extensoes_router, qualidade_tratamento_router,
+          importacao_extra_router, importacao_router, bancario_canais_router, bancario_router, cobranca_router, cobranca_publica, portal_router, formalizacao_router, engenharia_router, engenharia_tecnico_router, chat_router, desenvolvimento_router, desenvolvimento_extra_router, sst_registros_router, projetos_extensoes_router, qualidade_tratamento_router, fornecedor_ciclo_router,
           dashboard.router,
           documentos_gestao_router, documentos_router, documentos_publico_router, lgpd_router,  # lane B
           folha_rh_router, folha_ponto_router, folha_dp_router,  # lane B — RH

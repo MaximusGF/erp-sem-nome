@@ -1394,6 +1394,52 @@ def qualidade_wf06():
     return f"({'; '.join(feitos)})"
 
 
+@etapa("Compras WF-05: fornecedores convidado, aguardando a Qualidade e habilitado com scorecard calculado")
+def compras_desenvolvimento_fornecedor():
+    C = "/compras"
+    if api.get(f"{C}/fornecedores-ciclo"):
+        return "(já existia)"
+    forns = {p["nome"]: p["id"] for p in lista("/cadastros/parceiros?eh_fornecedor=true")}
+    cats = {c["codigo"]: c for c in lista(f"{C}/categorias")}
+    cat = cats.get("TSTMDF") or api.post(f"{C}/categorias", {"codigo": "TSTMDF", "nome": "Teste — Chapas e painéis",
+                                                              "exige_homologacao": False, "documentos_exigidos": "CNPJ,CERTIDAO_FGTS"})
+
+    def doc(token, tipo, dias=None):
+        corpo = {"tipo": tipo, "emissao": d(-10)}
+        if dias:
+            corpo["validade"] = d(dias)
+        api._req("POST", f"{C}/convites-fornecedor/{token}/documentos", data=corpo,
+                 files={"arquivo": (f"{tipo}.pdf", b"%PDF-1.4 documento de teste", "application/pdf")})
+
+    feitos = []
+    nomes = [n for n in ("Madeireira Amazonas Ltda", "Ferragens Norte Distribuidora Ltda", "Iluminação LED Brasil Ltda") if n in forns]
+    for nome, risco, ate in zip(nomes, ("ALTO", "BAIXO", "MEDIO"), ("qualidade", "habilitado", "convidado")):
+        c = api.post(f"{C}/fornecedores-ciclo/convites", {"fornecedor_id": forns[nome], "categorias": [cat["id"]], "risco": risco})
+        if ate == "convidado":
+            feitos.append(f"{nome}: convidado (código gerado)")
+            continue
+        token = c["token_convite"]
+        doc(token, "CNPJ")
+        doc(token, "CERTIDAO_FGTS", 120)
+        api.post(f"{C}/convites-fornecedor/{token}/concluir")
+        c = api.get(f"{C}/fornecedores-ciclo/{c['id']}")
+        for dd in c["documentos"]:
+            c = api.post(f"{C}/fornecedores-ciclo/{c['id']}/documentos/{dd['id']}/revisar", {"valido": True})
+        q = c["qualificacoes"][0]
+        c = api.post(f"{C}/fornecedores-ciclo/{c['id']}/qualificacoes/{q['id']}/avaliar", {
+            "criterios": [{"criterio": "Capacidade produtiva", "peso": 60, "nota": 85, "evidencia": "Visita à fábrica"},
+                          {"criterio": "Sistema da qualidade", "peso": 40, "nota": 80, "evidencia": "Procedimentos auditados"}],
+            "visitas": [{"data": d(-3), "resultado": "Fábrica organizada; estoque coberto"}], "versao": c["versao"]})
+        c = api.post(f"{C}/fornecedores-ciclo/{c['id']}/qualificacoes/{q['id']}/aprovar", {
+            "papel": "COMPRAS", "parecer": "Atende aos critérios de compra", "versao": c["versao"]})
+        if ate == "habilitado":
+            api.post(f"{C}/fornecedores-ciclo/{c['id']}/scorecards", {"inicio": d(-90), "fim": str(HOJE)})
+            feitos.append(f"{nome}: habilitado com scorecard calculado")
+        else:
+            feitos.append(f"{nome}: aguardando a aprovação da Qualidade (risco alto)")
+    return f"({'; '.join(feitos)})"
+
+
 def main():
     garantir_admin_da_carga()
     try:

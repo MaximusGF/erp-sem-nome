@@ -235,6 +235,9 @@ def _validar_fornecedor(db: Session, fornecedor_id: int, coligada_id: int) -> Pa
     if f is None or not f.ativo or not f.eh_fornecedor or f.coligada_id not in (None, coligada_id):
         raise RegraNegocio("Fornecedor não encontrado, inativo ou não é fornecedor desta coligada")
     mestres.fornecedor_apto(db, f, "COMPRA")
+    from app.modules.compras.fornecedor_ciclo import bloqueado
+    if bloqueado(db, f.id, coligada_id):  # desenvolvimento de fornecedor (WF-05): bloqueado não recebe pedido
+        raise RegraNegocio(f"Fornecedor {f.nome} bloqueado pela política de fornecedores (falha grave recorrente)")
     return f
 
 

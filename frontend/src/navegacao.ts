@@ -88,7 +88,7 @@ export const AREAS: Area[] = [
         ['/compras/divergencias', 'Gestão de divergências', 'CMP_NOTAS'], ['/compras/devolucoes', 'Devolução ao fornecedor', 'CMP_DEVOLUCOES'],
         ['/compras/importar-xml', 'Importar XML de NF-e', 'CMP_IMPORTAR_XML']] },
       { nome: 'Fornecedores e resultados', telas: [['/compras/painel', 'Painel de compras', 'CMP_PAINEL'],
-        ['/compras/homologacao', 'Homologação de fornecedores', 'CMP_HOMOLOGACAO'], ['/compras/avaliacao', 'Avaliação de fornecedores', 'CMP_AVALIACAO'],
+        ['/compras/desenvolvimento-fornecedores', 'Desenvolvimento de fornecedores (convite, scorecard, bloqueio)', 'CMP_DESENV_FORNECEDOR'], ['/compras/homologacao', 'Homologação de fornecedores', 'CMP_HOMOLOGACAO'], ['/compras/avaliacao', 'Avaliação de fornecedores', 'CMP_AVALIACAO'],
         ['/compras/p2p', 'Visão P2P', 'CMP_COTACOES'], ['/compras/savings', 'Savings e resultados', 'CMP_SAVINGS'],
         ['/compras/categorias', 'Categorias de compra', 'CMP_CATEGORIAS'], ['/compras/alcadas', 'Alçadas de aprovação', 'CMP_ALCADAS']] },
     ],
