@@ -19,6 +19,7 @@ NOMES = {
     "S-1299": ("evtFechaEvPer", "Fechamento dos eventos periódicos"),
     "S-2200": ("evtAdmissao", "Admissão do trabalhador"),
     "S-2206": ("evtAltContratual", "Alteração contratual"),
+    "S-2210": ("evtCAT", "Comunicação de acidente de trabalho"),
     "S-2220": ("evtMonit", "Monitoramento da saúde do trabalhador (ASO)"),
     "S-2230": ("evtAfastTemp", "Afastamento temporário"),
     "S-2240": ("evtExpRisco", "Condições ambientais do trabalho"),
@@ -204,7 +205,7 @@ def transmitir(db: Session, eventos: list[EventoESocial], certificado: str | Non
     for e in eventos:
         if e.status not in PENDENTES:
             raise RegraNegocio(f"Evento {e.tipo} {e.identificador} não está pendente ({e.status})")
-        if e.tipo in ("S-2206", "S-2230", "S-2299", "S-2220", "S-2240") and e.trabalhador_cpf:
+        if e.tipo in ("S-2206", "S-2210", "S-2230", "S-2299", "S-2220", "S-2240") and e.trabalhador_cpf:
             admissao_no_lote = any(x.tipo == "S-2200" and x.trabalhador_cpf == e.trabalhador_cpf and x.id < e.id
                                    for x in eventos)
             if not admissao_no_lote and not _processado(db, "S-2200", e.trabalhador_cpf, e.coligada_id):

@@ -14,6 +14,26 @@ from fastapi.testclient import TestClient  # noqa: E402
 from app.database import Base, engine  # noqa: E402
 from app.main import app  # noqa: E402
 
+# O SQLite não aplica VARCHAR(n); o PostgreSQL recusa. Nos testes, gravar texto maior que a coluna é erro, para o
+# problema aparecer aqui e não na subida em produção.
+from sqlalchemy import String, event  # noqa: E402
+from sqlalchemy.orm import Session as _Sessao  # noqa: E402
+
+
+@event.listens_for(_Sessao, "before_flush")
+def _conferir_tamanho_texto(sessao, _contexto, _instancias):
+    for obj in list(sessao.new) + list(sessao.dirty):
+        tabela = getattr(obj, "__table__", None)
+        if tabela is None:
+            continue
+        for coluna in tabela.columns:
+            if isinstance(coluna.type, String) and coluna.type.length:
+                valor = getattr(obj, coluna.key, None)
+                if isinstance(valor, str) and len(valor) > coluna.type.length:
+                    raise ValueError(f"{tabela.name}.{coluna.name}: {len(valor)} caracteres em VARCHAR({coluna.type.length})"
+                                     f" — o PostgreSQL recusaria: {valor[:60]!r}")
+
+
 # Banco modelo: o esquema e a carga de demonstração são montados uma vez; cada teste recebe uma cópia restaurada
 # pelo backup nativo do SQLite (milissegundos, em vez de recriar ~300 tabelas e a carga a cada teste).
 _EM_MEMORIA = engine.url.get_backend_name() == "sqlite" and engine.url.database in (None, "", ":memory:")

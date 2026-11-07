@@ -39,6 +39,7 @@ const { RetencaoAuditoria } = modulo(() => import('./pages/implantacao')) // cla
 const Eng = modulo(() => import('./pages/engenharia')) // engenharia Bontempo
 const EngOp = modulo(() => import('./pages/engenharia_operacao'))
 const Dsv = modulo(() => import('./pages/desenvolvimento')) // RH — competências e PDI (v5/v6)
+const DsvRH = modulo(() => import('./pages/desenvolvimento_rh')) // RH — domínio 14 completo
 const Chat = lazy(() => import('./pages/chat'))
 const { EscoposRegistro } = modulo(() => import('./pages/seguranca_escopo')) // claude-1 — fechamento
 const Qua = modulo(() => import('./pages/qualidade')) // claude-2
@@ -248,6 +249,10 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/rh/pdi', <Dsv.ListaPDI />], ['/rh/pdi/:id', <Dsv.FichaPDI />], ['/rh/avaliacoes-competencia', <Dsv.AvaliacoesCompetencia />],
   ['/rh/meu-desenvolvimento', <Dsv.MeuDesenvolvimento />], ['/rh/requisitos-projetos', <Dsv.RequisitosProjetos />],
   ['/projetos/requisitos-competencia', <Dsv.RequisitosProjetos />],
+  ['/rh/universidade', <DsvRH.Universidade />], ['/rh/capacidade', <DsvRH.Capacidade />], ['/rh/carreira', <DsvRH.Carreira />],
+  ['/rh/minha-carreira', <DsvRH.MinhaCarreira />], ['/rh/onboarding', <DsvRH.OnboardingRH />], ['/rh/meu-onboarding', <DsvRH.OnboardingRH />],
+  ['/rh/ciclos-desempenho', <DsvRH.CiclosDesempenho />], ['/rh/minhas-avaliacoes', <DsvRH.MinhasAvaliacoes />],
+  ['/rh/pessoas-360', <DsvRH.Pessoas360 />], ['/rh/vagas-competencias', <DsvRH.VagasCompetencias />], ['/folha/sst-registros', <DsvRH.SSTRegistros />],
   ['/documentos', <Documentos />],
   ['/lgpd', <LGPD />], ['/lgpd/consentimentos', <LGPD />],
   ['/lgpd/solicitacoes', <LGPD />], ['/lgpd/incidentes', <LGPD />],

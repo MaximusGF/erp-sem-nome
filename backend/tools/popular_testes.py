@@ -1143,6 +1143,142 @@ def desenvolvimento_pessoas():
     return f"({'; '.join(feitos)}; pedido do projeto {'TST-OB1' if requisito else 'não criado'})"
 
 
+@etapa("RH — domínio 14: universidade e trilhas, capacidade, carreira, onboarding, desempenho, Pessoas 360 e SST")
+def rh_dominio14():
+    DS = "/desenvolvimento"
+    if any(c["codigo"] == "TST-C-NR35" for c in api.get(f"{DS}/cursos")):
+        return "(já existia)"
+    funcs = {f["matricula"]: f for f in lista("/folha/funcionarios")}
+    if not all(m in funcs for m in ("T101", "T102", "T103", "T104")):
+        raise Falha("rode antes a etapa de RH (funcionários T101 a T104)")
+    comps = {c["codigo"]: c for c in api.get(f"{DS}/competencias")}
+    if "TST-NR35" not in comps:
+        raise Falha("rode antes a etapa de Competências e PDI")
+    usuarios = {u["email"]: u["id"] for u in lista("/usuarios")}
+    G = "gestor.obra@teste.local"
+    gestor = usuarios[G]
+    feitos = []
+
+    # universidade: cursos, trilha publicada e matrículas em estados diferentes
+    cursos = {}
+    for codigo, nome, comp in (("TST-C-NR35", "Teste — NR-35 trabalho em altura", "TST-NR35"),
+                               ("TST-C-ORC", "Teste — Orçamento de planejados", "TST-ORC")):
+        c = api.post(f"{DS}/cursos", {"codigo": codigo, "nome": nome, "descricao": "Curso da carga de testes com prova final",
+                                      "modalidade": "HIBRIDO", "carga_horaria": 8, "competencia_id": comps[comp]["id"],
+                                      "nota_minima": 7, "frequencia_minima": 75, "validade_meses": 24,
+                                      "aulas": [{"ordem": 1, "titulo": "Teoria", "duracao_min": 240},
+                                                {"ordem": 2, "titulo": "Prática supervisionada", "duracao_min": 240}]})
+        cursos[codigo] = api.post(f"{DS}/cursos/{c['id']}/publicar", {"versao": c["versao"]})
+    t = api.post(f"{DS}/trilhas", {"codigo": "TST-TR-MONT", "nome": "Teste — Formação de montador", "competencia_id": comps["TST-NR35"]["id"],
+                                   "vigencia_inicio": str(HOJE), "etapas": [
+                                       {"ordem": 1, "curso_id": cursos["TST-C-NR35"]["id"], "prazo_dias": 30},
+                                       {"ordem": 2, "curso_id": cursos["TST-C-ORC"]["id"], "dependencia_ordem": 1, "prazo_dias": 60}]})
+    t = api.post(f"{DS}/trilhas/{t['id']}/publicar", {"versao": t["versao"]})
+    ms = {m["funcionario_id"]: m for m in api.post(f"{DS}/trilhas/{t['id']}/matricular", {
+        "funcionarios": [funcs[x]["id"] for x in ("T101", "T103", "T104")]})}
+    m = ms[funcs["T101"]["id"]]  # etapa 1 aprovada (certificado), etapa 2 pendente
+    api.post(f"{DS}/matriculas/{m['id']}/etapas/{m['etapas'][0]['id']}/resultado", {"frequencia": 100, "nota": 9, "versao": m["versao"]})
+    m = ms[funcs["T103"]["id"]]  # reprovado por nota
+    api.post(f"{DS}/matriculas/{m['id']}/etapas/{m['etapas'][0]['id']}/resultado", {"frequencia": 90, "nota": 5, "versao": m["versao"]})
+    m = ms[funcs["T104"]["id"]]  # trilha concluída
+    m = api.post(f"{DS}/matriculas/{m['id']}/etapas/{m['etapas'][0]['id']}/resultado", {"frequencia": 100, "nota": 10, "versao": m["versao"]})
+    api.post(f"{DS}/matriculas/{m['id']}/etapas/{m['etapas'][1]['id']}/resultado", {"frequencia": 95, "nota": 8.5, "versao": m["versao"]})
+    feitos.append("trilha com matrícula aprovada, reprovada e concluída")
+
+    # capacidade
+    filial = funcs["T101"]["filial_id"]
+    eu = api.get("/auth/me")["usuario"]["id"]
+    dem = [{"competencia_id": comps["TST-MED"]["id"], "nivel_minimo": 3, "quantidade": 3},
+           {"competencia_id": comps["TST-NR35"]["id"], "nivel_minimo": 2, "quantidade": 4}]
+    api.post(f"{DS}/capacidade", {"filial_id": filial, "periodo": f"{HOJE.year + 1}-T1", "responsavel_id": eu, "cenario": "OTIMISTA", "demandas": dem})
+    p = api.post(f"{DS}/capacidade", {"filial_id": filial, "periodo": f"{HOJE.year}-T4", "responsavel_id": eu, "cenario": "BASE", "demandas": dem})
+    p = api.post(f"{DS}/capacidade/{p['id']}/validar", {"versao": p["versao"]})
+    api.post(f"{DS}/capacidade/{p['id']}/publicar", {"versao": p["versao"]})
+    feitos.append("planos simulado e publicado")
+
+    # carreira
+    cargos = lista("/folha/cargos")
+    if len(cargos) > 1:
+        tc = api.post(f"{DS}/carreira/trilhas", {"nome": "Teste — Projetista a coordenador", "cargo_origem_id": funcs["T102"]["cargo_id"],
+                                                 "cargo_destino_id": next(c["id"] for c in cargos if c["id"] != funcs["T102"]["cargo_id"]),
+                                                 "tempo_minimo_meses": 6, "requisitos": [
+                                                     {"competencia_id": comps["TST-ORC"]["id"], "nivel": 3},
+                                                     {"competencia_id": comps["TST-LID"]["id"], "nivel": 3}]})
+        api.post(f"{DS}/carreira/interesses", {"trilha_id": tc["id"], "motivacao": "Quero coordenar a equipe de projetos"},
+                 usuario="carina@teste.local")
+        i = api.post(f"{DS}/carreira/interesses", {"trilha_id": tc["id"], "funcionario_id": funcs["T104"]["id"],
+                                                   "motivacao": "Indicação do gestor para a coordenação"})
+        api.post(f"{DS}/carreira/interesses/{i['id']}/avaliar", {"resultado": "NAO_APTO", "versao": i["versao"],
+                                                                 "parecer": "Falta comprovar liderança de equipe (PDI replanejado)"})
+        feitos.append("trilha de carreira com interesse aberto e avaliado")
+
+    # onboarding
+    mod = api.post(f"{DS}/onboarding/modelos", {"nome": "Teste — Integração de montadores", "itens": [
+        {"descricao": "ASO admissional arquivado", "area": "SST", "critico": True, "exige_evidencia": True},
+        {"descricao": "Entrega de EPI com ficha assinada", "area": "SST", "prazo_dias": 1, "critico": True, "exige_evidencia": True},
+        {"descricao": "Acesso ao sistema e e-mail", "area": "TI", "prazo_dias": 1, "critico": True},
+        {"descricao": "Apresentação da equipe e da fábrica", "area": "GESTOR", "prazo_dias": 3}]})
+    o = api.post(f"{DS}/onboarding", {"funcionario_id": funcs["T103"]["id"], "modelo_id": mod["id"], "padrinho_id": gestor, "inicio": str(HOJE)})
+    o = api.post(f"{DS}/onboarding/{o['id']}/itens/{o['itens'][0]['id']}/concluir", {"evidencia": "ASO arquivado na pasta funcional", "versao": o["versao"]})
+    api.post(f"{DS}/onboarding/{o['id']}/itens/{o['itens'][2]['id']}/designar", {"responsavel_id": gestor, "versao": o["versao"]})
+    o = api.post(f"{DS}/onboarding", {"funcionario_id": funcs["T102"]["id"], "modelo_id": mod["id"], "inicio": str(HOJE)})
+    for item in o["itens"]:
+        o = api.post(f"{DS}/onboarding/{o['id']}/itens/{item['id']}/concluir", {"evidencia": "Entregue e conferido pelo RH", "versao": o["versao"]})
+    api.post(f"{DS}/onboarding/{o['id']}/concluir", {"versao": o["versao"]})
+    feitos.append("onboarding em andamento e concluído (Carina pode avaliar)")
+
+    # ciclo de desempenho
+    c = api.post(f"{DS}/desempenho/ciclos", {"codigo": "TST-D26", "nome": "Teste — ciclo de desempenho", "inicio": d(-30), "fim": d(60),
+                                             "criterios": [{"codigo": "RES", "nome": "Resultados", "peso": 50},
+                                                           {"codigo": "QUA", "nome": "Qualidade do trabalho", "peso": 30},
+                                                           {"codigo": "COL", "nome": "Colaboração", "peso": 20}]})
+    api.post(f"{DS}/desempenho/ciclos/{c['id']}/participantes", {"participantes": [
+        {"funcionario_id": funcs[x]["id"], "gestor_id": gestor} for x in ("T102", "T101", "T104")]})
+    c = api.get(f"{DS}/desempenho/ciclos")
+    c = next(x for x in c if x["codigo"] == "TST-D26")
+    api.post(f"{DS}/desempenho/ciclos/{c['id']}/abrir", {"versao": c["versao"]})
+    parts = {p["funcionario_id"]: p for p in api.get(f"{DS}/desempenho/participacoes?ciclo_id={c['id']}")}
+    p = parts[funcs["T101"]["id"]]  # sem acesso: RH dispensa a autoavaliação → aguarda o gestor
+    api.post(f"{DS}/desempenho/participacoes/{p['id']}/dispensar-autoavaliacao", {"motivo": "Colaborador sem acesso ao sistema", "versao": p["versao"]})
+    p = parts[funcs["T104"]["id"]]
+    p = api.post(f"{DS}/desempenho/participacoes/{p['id']}/dispensar-autoavaliacao", {"motivo": "Autoavaliação feita em papel e arquivada", "versao": p["versao"]})
+    notas = [{"codigo": "RES", "nota": 4}, {"codigo": "QUA", "nota": 5}, {"codigo": "COL", "nota": 3}]
+    p = api.post(f"{DS}/desempenho/participacoes/{p['id']}/avaliar", {"notas": notas, "versao": p["versao"]}, usuario=G)
+    api.post(f"{DS}/desempenho/participacoes/{p['id']}/devolutiva", {"texto": "Entregas com ótima qualidade; desenvolver a delegação na equipe.",
+                                                                    "versao": p["versao"]}, usuario=G)
+    feitos.append("ciclo aberto (Carina autoavalia; Bruno aguarda o gestor; Elisa com devolutiva)")
+
+    # Pessoas 360
+    api.post(f"{DS}/pessoas/{funcs['T101']['id']}/vinculos", {"filial_id": filial, "tipo": "PRINCIPAL", "inicio": str(HOJE.replace(day=1) - timedelta(days=200))})
+    api.post(f"{DS}/pessoas/{funcs['T101']['id']}/papeis", {"papel": "Brigadista", "inicio": d(-60)})
+    api.post(f"{DS}/pessoas/{funcs['T104']['id']}/papeis", {"papel": "Membro da CIPA", "inicio": d(-90), "fim": d(275)})
+
+    # SST: CAT emitida, CAT em rascunho e exposição vigente
+    cat = {"funcionario_id": funcs["T101"]["id"], "tipo_acidente": "TIPICO", "data_acidente": str(HOJE), "hora_acidente": "10:30:00",
+           "horas_trabalhadas": "02:30", "houve_afastamento": True, "local_tipo": "ESTABELECIMENTO", "local_descricao": "Fábrica — seccionadora",
+           "parte_corpo": "Mão", "lateralidade": "ESQUERDA", "agente_causador": "Lâmina da seccionadora", "situacao_geradora": "Ajuste da guia",
+           "descricao": "Ao ajustar a guia com a máquina desligada, cortou a mão na lâmina exposta.", "atendimento_data": str(HOJE),
+           "medico_nome": "Dra. Paula Reis", "medico_crm": "12345/AM", "cid": "S61.0", "natureza_lesao": "Corte superficial",
+           "diagnostico": "Ferimento corto-contuso sem lesão de tendão", "dias_afastamento": 5}
+    ccat = api.post("/folha/cats", cat)
+    api.post(f"/folha/cats/{ccat['id']}/emitir", {"versao": ccat["versao"]})
+    api.post("/folha/cats", {**cat, "funcionario_id": funcs["T103"]["id"], "houve_afastamento": False, "atendimento_data": None,
+                             "medico_nome": None, "medico_crm": None, "cid": None, "diagnostico": None, "natureza_lesao": None,
+                             "dias_afastamento": None, "data_acidente": d(-1), "parte_corpo": "Pé", "lateralidade": "DIREITA",
+                             "descricao": "Uma chapa escorregou do carrinho e atingiu o pé (CAT ainda em rascunho)."})
+    e = api.post("/folha/exposicoes", {"funcionario_id": funcs["T103"]["id"], "inicio": d(-20), "setor": "Marcenaria",
+                                       "atividade": "Corte e usinagem de chapas de MDF", "responsavel_nome": "Eng. Marcos Lima",
+                                       "responsavel_conselho": "CREA", "responsavel_registro": "AM-12345", "agentes": [
+                                           {"codigo": "02.01.001", "descricao": "Ruído contínuo", "avaliacao": "QUANTITATIVA",
+                                            "intensidade": 88, "limite": 85, "unidade": "dB(A)", "epi": "Protetor auricular tipo concha",
+                                            "ca_epi": "5745", "eficaz": True},
+                                           {"codigo": "01.18.001", "descricao": "Poeira de madeira", "avaliacao": "QUALITATIVA",
+                                            "epi": "Respirador PFF2", "ca_epi": "38504", "eficaz": True}]})
+    api.post(f"/folha/exposicoes/{e['id']}/ativar", {"versao": e["versao"]})
+    feitos.append("CAT emitida (S-2210), CAT em rascunho e exposição vigente (S-2240)")
+    return f"({'; '.join(feitos)})"
+
+
 def main():
     garantir_admin_da_carga()
     try:

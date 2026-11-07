@@ -308,6 +308,37 @@ concluído e replanejado. Regras completas em [desenvolvimento-pessoas.md](../de
 | 12.B.19 | (usuário sem relação com o PDI) | Abra /rh/pdi/{id} | "PDI não encontrado" (não revela que existe) |
 | 12.B.20 | Painel de desenvolvimento | Confira lacunas do cargo | Funcionários abaixo do esperado no perfil do cargo, com ou sem PDI aberto |
 
+### 12.C — RH: universidade, capacidade, carreira, onboarding, desempenho, Pessoas 360 e SST
+
+Mesmos usuários da 12.B. Dados da carga: trilha `TST-TR-MONT` (Bruno com etapa 1 aprovada, Diego reprovado, Elisa
+concluída), planos de capacidade simulado e publicado, onboarding do Diego em andamento e da Carina concluído, ciclo
+`TST-D26` aberto, CAT do Bruno emitida, CAT do Diego em rascunho e exposição do Diego ao ruído vigente.
+
+| # | Caminho | Passo | Resultado esperado |
+|---|---|---|---|
+| 12.C.1 | RH → Universidade → Matrículas | Registre nota 6 com 100% de frequência | Reprovado, sem certificado |
+| 12.C.2 | | Registre a etapa 2 do Bruno antes da 1 (Diego) | "Etapa bloqueada" |
+| 12.C.3 | Universidade → Certificados | Verifique o código do certificado do Bruno | Dados do curso, nota, frequência e SHA-256 |
+| 12.C.4 | Universidade → Trilhas | Nova versão da TST-TR-MONT e publique | v1 encerrada; matrículas antigas seguem na v1 |
+| 12.C.5 | Competências → Proficiências | Confira a Elisa após concluir a trilha | Nenhum nível novo por causa da trilha |
+| 12.C.6 | Planejamento de capacidade | Abra o plano simulado | Demanda, oferta (só números), em desenvolvimento, lacuna e ação |
+| 12.C.7 | | Publique sem validar | "Publique depois de validar" |
+| 12.C.8 | (carina) Meu espaço → Minha carreira | Simule e registre interesse | Prontidão em %, aviso de que não promove |
+| 12.C.9 | (rh.desenvolvimento) Carreira → Interesses | Avalie como Apto | Parecer registrado; cargo da Carina não muda |
+| 12.C.10 | Onboarding → Diego | Conclua o onboarding com crítico pendente | Lista dos itens críticos pendentes |
+| 12.C.11 | | Dispense o item crítico | "Item crítico não pode ser dispensado" |
+| 12.C.12 | (carina) Meu onboarding | Avalie com estrelas | Avaliação gravada |
+| 12.C.13 | (carina) Minhas avaliações | Autoavalie o ciclo TST-D26 | Vai para a avaliação do gestor |
+| 12.C.14 | (gestor.obra) Minhas avaliações | Avalie o Bruno e registre a devolutiva | Nota final ponderada; concluída |
+| 12.C.15 | Ciclos de desempenho | Encerre o ciclo com avaliação pendente | Recusa; um usuário sem relação não abre a avaliação |
+| 12.C.16 | Pessoas 360 | Abra o Bruno com perfil só de Pessoas 360 | Blocos ocultos listados (PDI, desempenho, SST…) |
+| 12.C.17 | | Segundo vínculo principal no mesmo período | "Já há vínculo principal no período" |
+| 12.C.18 | Vagas: competências e LGPD | Banco de talentos com base "pré-contratual" | "Banco de talentos exige consentimento" |
+| 12.C.19 | CAT e exposições → CAT do Diego | Emita com o acidente de ontem após o prazo | Pede justificativa do atraso; depois S-2210 pendente no eSocial |
+| 12.C.20 | | Abra a CAT com usuário sem SST médico | CID e diagnóstico ocultos |
+| 12.C.21 | Exposições | Ruído quantitativo sem limite; EPI sem CA | Recusas com a regra |
+| 12.C.22 | | Encerre a exposição do Diego | Segundo S-2240 (fim da condição) |
+
 <!-- ROTEIRO-NOVOS: fases dos módulos integrados no fechamento (segurança/identidades, administração técnica,
 comercial/CRM, contratos, portais, BI, estoque/WMS, patrimônio, manutenção, qualidade, produção, projetos) -->
 

@@ -78,7 +78,20 @@ PDI (o colaborador, pelo vínculo de identidade do funcionário).
 
 A ficha do PDI tem as abas Visão geral, Ações, Check-ins, Avaliações, Documentos (com SHA-256) e Histórico.
 
-## Fora deste corte
+## Demais telas do domínio 14
 
-Trilhas de aprendizagem (IJPX-002), planejamento de capacidade (IJPX-003), carreira (14-08), onboarding com trilha
-(14-03) e os registros próprios de CAT/S-2240 (14-10) ficam para os próximos blocos do domínio 14.
+| Tela | Regra principal | Onde |
+|---|---|---|
+| 14-06 Universidade corporativa + trilhas (IJPX-002) | Certificado só com frequência **e** nota mínimas do curso, com código de verificação e SHA-256. Trilha publicada não muda: alteração é nova versão; matrículas seguem na versão em que entraram. Etapa com dependência fica bloqueada até a anterior ser aprovada ou dispensada. Concluir trilha publica `learning_completed` e não muda nível. | RH → Universidade corporativa e trilhas |
+| Planejamento de capacidade (IJPX-003) | Simular → validar → publicar → replanejar. Oferta é só contagem de pessoas com a competência comprovada (sem avaliações). Publicar gera `staffing_requirement_published` com as lacunas. | RH → Planejamento de capacidade |
+| 14-08 Carreira | Trilha de carreira (cargo de origem → destino, requisitos e tempo mínimo). Prontidão é calculada pelo nível comprovado. Interesse e parecer **não** promovem: a mudança de cargo é movimentação do DP. O colaborador não avalia a própria mobilidade. | RH → Carreira; Meu espaço → Minha carreira |
+| 14-03 Onboarding | Modelo com itens por área, prazo, item crítico e evidência. Só conclui com todos os críticos entregues; item crítico não é dispensado. O colaborador avalia a integração (1 a 5) depois de concluída. | RH → Onboarding; Meu espaço → Meu onboarding |
+| 14-07 Ciclo de desempenho | Critérios com peso (soma 100) que congelam ao abrir o ciclo. Autoavaliação → avaliação do gestor → devolutiva (30+ caracteres) → ciência. Nota final ponderada. Privada: RH (ver todos), gestor e colaborador. Ciclo só encerra sem avaliações pendentes. | RH → Ciclos de desempenho; Meu espaço → Minhas avaliações |
+| 14-01 Pessoas 360 | Visão consolidada; cada bloco (PDI, universidade, desempenho, SST) só aparece com a permissão da sua finalidade, e a tela diz quais ficaram ocultos. Vínculos (principal sem sobreposição) e papéis com vigência. | RH → Pessoas 360 |
+| 14-02 Vagas | Perfil de competências da vaga (nível mínimo, eliminatória) e base legal LGPD de cada candidato: banco de talentos exige consentimento; retenção máxima de 24 meses. | RH → Vagas: competências e LGPD |
+| 14-10 SST | CAT (S-2210) com prazo legal (primeiro dia útil seguinte; óbito, de imediato) e justificativa obrigatória se emitida fora do prazo; reabertura e óbito ligados à CAT inicial. Dados médicos (CID, diagnóstico, atendimento) só com `RH_SST_MEDICO`. Exposição a agentes (S-2240) com código da tabela 24, avaliação quantitativa exigindo intensidade, limite e unidade, EPI exigindo CA; evento no início e no fim; retificação substitui a vigente. | RH → CAT e exposições |
+| 14-09 DP | Já existia (cálculo, fechamento e integração da folha); sem mudança. | RH → Folha |
+
+Permissões novas: `RH_UNIVERSIDADE`, `RH_CAPACIDADE`, `RH_CARREIRA`, `RH_ONBOARDING`, `RH_CICLO_DESEMPENHO`,
+`RH_PESSOAS360` e `RH_SST_MEDICO`. O perfil **RH — Desenvolvimento de pessoas** recebe todas (exceto SST médico) e a
+rotina de padrões completa perfis já existentes sem remover nada.
