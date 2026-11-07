@@ -48,6 +48,7 @@ const FlS = modulo(() => import('./pages/fluxos_saneamento')) // fluxos F01–F1
 const CorpMud = modulo(() => import('./pages/corporativo_mudancas')) // v5 01-01/01-05
 const Gov = modulo(() => import('./pages/cadastros_governanca')) // v5 domínio 02
 const PorS = modulo(() => import('./pages/portal_servicos')) // v5 domínio 03
+const CmpV5 = modulo(() => import('./pages/compras_v5')) // v5 domínio 04
 const Dsv = modulo(() => import('./pages/desenvolvimento')) // RH — competências e PDI (v5/v6)
 const DsvRH = modulo(() => import('./pages/desenvolvimento_rh')) // RH — domínio 14 completo
 const Chat = lazy(() => import('./pages/chat'))
@@ -302,7 +303,7 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/bi/construtor', <Bi.ConstrutorRelatorios />], ['/bi/aging', <Bi.AgingBI />], ['/bi/margem', <Bi.MargemBI />],
   ['/bi/fluxo', <Bi.FluxoBI />], ['/bi/previsoes', <Bi.Previsoes />], ['/bi/anomalias', <Bi.Anomalias />],
   ['/bi/alertas', <Bi.AlertasGerenciais />], ['/bi/agendados', <Bi.RelatoriosAgendados />], ['/bi/auditoria', <Bi.AuditoriaDados />],
-  ['/portal', <Portal />], ['/portal/carrinho', <PorC.Carrinho />], ['/portal/servicos', <PorS.default />], ['/cadastros/ficha-tecnica', <FichaTecnicaProdutos />], ['/portal/politicas', <Corp.MinhasPoliticas />],
+  ['/portal', <Portal />], ['/portal/carrinho', <PorC.Carrinho />], ['/portal/servicos', <PorS.default />], ['/compras/nc-fornecimento', <CmpV5.NcFornecimento />], ['/compras/ordens-versoes', <CmpV5.VersoesOrdem />], ['/cadastros/ficha-tecnica', <FichaTecnicaProdutos />], ['/portal/politicas', <Corp.MinhasPoliticas />],
   ['/corporativo/grupos', <Corp.Grupos />], ['/corporativo/unidades', <Corp.Unidades />],
   ['/corporativo/centros-resultado', <Corp.CentrosResultado />], ['/corporativo/moedas', <Corp.Moedas />],
   ['/corporativo/calendario', <Corp.Calendario />], ['/corporativo/sequencias', <Corp.Sequencias />], ['/corporativo/organograma', <Corp.Organograma />],

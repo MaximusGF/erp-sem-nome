@@ -221,7 +221,15 @@ def criar_consolidada(db: Session, filial: Filial, reqs: list[Requisicao], titul
             g = agrupado.setdefault(chave, {"produto_id": i.produto_id, "descricao": i.descricao,
                                             "unidade": i.unidade, "quantidade": ZERO, "valor": ZERO,
                                             "origem": r.id})
-            g["quantidade"] += i.quantidade_comprar
+            fator = Decimal(1)
+            if (i.unidade or "").upper() != (g["unidade"] or "").upper():  # v5 04-01: só soma unidades compatíveis
+                from app.modules.cadastros.mestres import fator_conversao
+                try:
+                    fator = fator_conversao(db, i.unidade or "UN", g["unidade"] or "UN", i.produto_id)
+                except RegraNegocio:
+                    raise RegraNegocio(f"Unidades incompatíveis para '{i.descricao}': {i.unidade} × {g['unidade']} "
+                                       "(cadastre a conversão ou não consolide)")
+            g["quantidade"] += i.quantidade_comprar * fator
             g["valor"] += i.quantidade_comprar * i.valor_estimado
     nova = Requisicao(filial_id=filial.id, numero=proximo_numero(db, filial.id, "REQ"), titulo=titulo[:150],
                       solicitante_id=usuario_id, status=APROVADA, nivel_atual=0, triagem="PENDENTE",
@@ -472,7 +480,11 @@ def mapa(db: Session, rfq: Rfq) -> dict:
             bloqueio = None
         except RegraNegocio as exc:
             bloqueio = str(exc)
-        linhas.append({"cotacao_id": c.id, "fornecedor_id": c.fornecedor_id, "fornecedor": f.nome if f else "",
+        from app.modules.compras.dominio04 import avaliacao_tecnica
+        tec = avaliacao_tecnica(db, c.id)
+        if tec is not None and tec.resultado == "NAO_CONFORME" and not bloqueio:
+            bloqueio = f"Tecnicamente não conforme: {tec.parecer}"
+        linhas.append({"avaliacao_tecnica": tec.resultado if tec else None, "cotacao_id": c.id, "fornecedor_id": c.fornecedor_id, "fornecedor": f.nome if f else "",
                        "rodada": c.rodada, "preco_base": q(base_itens), "ipi": c.valor_ipi, "frete": c.valor_frete,
                        "credito_icms": q(credito), "preco_liquido": liquido, "prazo_pagamento_dias": dias_pag,
                        "preco_liquido_comparado": vp, "prazo_entrega_dias": c.prazo_entrega_dias,
@@ -524,6 +536,9 @@ def adjudicar(db: Session, rfq: Rfq, dados, usuario_id: int) -> Rfq:
         raise RegraNegocio("Só RFQ enviada ou em negociação pode ser adjudicada")
     if len((dados.justificativa or "").strip()) < 10:
         raise RegraNegocio("Justifique a escolha (mínimo de 10 caracteres)")
+    from app.modules.portal_fornecedor.dominio05 import envelope_fechado
+    if envelope_fechado(db, rfq.id):
+        raise RegraNegocio("Envelope fechado: abra as propostas (abertura autorizada) antes de adjudicar")
     req = db.get(Requisicao, rfq.requisicao_id)
     m = mapa(db, rfq)
     validas = {c.id: c for c in propostas(db, rfq)}
@@ -531,12 +546,18 @@ def adjudicar(db: Session, rfq: Rfq, dados, usuario_id: int) -> Rfq:
         escolhas = {e.requisicao_item_id: e.cotacao_id for e in dados.itens}
         if any(cid not in validas for cid in escolhas.values()):
             raise RegraNegocio("Escolha apenas propostas válidas desta RFQ")
+        from app.modules.compras.dominio04 import nao_conformes
+        if nao_conformes(db, set(escolhas.values())):
+            raise RegraNegocio("Proposta tecnicamente não conforme não é adjudicada, mesmo com menor preço")
         base.escolher_por_item(db, req, escolhas)
         escolhidas = set(escolhas.values())
     else:
         cot = validas.get(dados.cotacao_id or 0)
         if cot is None:
             raise RegraNegocio("Proposta não encontrada entre as válidas desta RFQ")
+        from app.modules.compras.dominio04 import nao_conformes
+        if nao_conformes(db, [cot.id]):
+            raise RegraNegocio("Proposta tecnicamente não conforme não é adjudicada, mesmo com menor preço")
         base.escolher_vencedora(db, req, cot)
         escolhidas = {cot.id}
     if m["melhor_cotacao_id"] not in escolhidas and len(dados.justificativa.strip()) < 30:

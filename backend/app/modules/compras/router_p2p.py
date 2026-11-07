@@ -765,7 +765,10 @@ def desclassificar(id: int, cotacao_id: int, dados: MotivoIn, ctx: Contexto = De
 
 @router.get("/rfqs/{id}/mapa")
 def mapa(id: int, ctx: Contexto = Depends(perm(RFQ, "consultar")), db: Session = Depends(get_db)):
-    return sourcing.mapa(db, _rfq(db, id, ctx))
+    from app.modules.portal_fornecedor.dominio05 import envelope_fechado, mascarar_mapa
+    r = _rfq(db, id, ctx)
+    m = sourcing.mapa(db, r)
+    return mascarar_mapa(m) if envelope_fechado(db, r.id) else {**m, "envelope_fechado": False}
 
 
 @router.post("/rfqs/{id}/adjudicar")

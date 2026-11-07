@@ -4,6 +4,7 @@ import { useAuth } from '../auth'
 import Modal from '../components/Modal'
 import { Abas, Kpi, Selecao, Situacao, n, tentar, useCadastrosCompras } from './compras_comum'
 import { confirmar, pedirTexto } from '../components/Dialogo'
+import { rotuloCodigo } from '../rotulos'
 
 const INDICADORES: Record<string, string> = {
   REQUISICOES_EM_FILA: 'Requisições em fila', COTACOES_ABERTAS: 'Cotações abertas', OCS_NAO_ATENDIDAS: 'OCs não atendidas',
@@ -403,6 +404,7 @@ export function MapaComparativo() {
   const [mapa, setMapa] = useState<any | null>(null)
   const [escolha, setEscolha] = useState<any>({ modo: 'unica', cotacao_id: '', itens: {}, justificativa: '' })
   const [erro, setErro] = useState('')
+  const [tec, setTec] = useState<any | null>(null)
   const carregar = useCallback(() => { if (rfqId) api(`/compras/rfqs/${rfqId}/mapa`).then(m => { setMapa(m); setEscolha((e: any) => ({ ...e, cotacao_id: e.cotacao_id || m.melhor_cotacao_id || '' })) }).catch(e => setErro(e.message)) }, [rfqId])
   useEffect(carregar, [carregar])
   const adjudicar = () => tentar(() => api(`/compras/rfqs/${rfqId}/adjudicar`, { body: escolha.modo === 'unica'
@@ -414,7 +416,12 @@ export function MapaComparativo() {
       <div className="topo"><h1>Mapa comparativo</h1></div>
       <div className="filtros"><label>RFQ<Selecao itens={rfqs} value={rfqId} vazio="Selecione" rotulo={r => `${r.numero} · ${r.requisicao_titulo} (${r.status})`} onChange={v => { setRfqId(v); setMapa(null) }} /></label></div>
       {erro && <div className="erro">{erro}</div>}
+      {mapa && mapa.envelope_fechado && <div className="aviso">Envelope fechado: preços ocultos até a abertura autorizada (depois do prazo de resposta, ou antes com justificativa de quem aprova).
+        {pode('CMP_RFQ', 'alterar') && <button className="pequeno" style={{ marginLeft: 8 }} onClick={async () => { const j = window.prompt('Justificativa (obrigatória antes do prazo)') ?? ''; tentar(() => api(`/compras/rfqs/${rfqId}/abrir-envelope`, { body: { justificativa: j } }), setErro, carregar) }}>Abrir envelope</button>}</div>}
+      {mapa && !mapa.envelope_fechado && mapa.propostas.length === 0 && mapa.status === 'ENVIADA' && pode('CMP_RFQ', 'alterar') &&
+        <div className="botoes"><button className="pequeno" onClick={() => tentar(() => api(`/compras/rfqs/${rfqId}/envelope-fechado`, { method: 'POST' }), setErro, carregar)}>Fechar envelope (antes da primeira proposta)</button></div>}
       {mapa && <>
+        <p className="muted">Proposta tecnicamente não conforme não pontua nem é adjudicada, mesmo com o menor preço.</p>
         <p className="muted">Preço líquido = itens + IPI + frete − crédito de ICMS{mapa.criterios.recupera_icms ? '' : ' (sem crédito)'}, trazido a valor presente a {num(mapa.criterios.taxa_financeira_mensal)}% a.m. pelo prazo médio de pagamento.
           Pontuação: preço {mapa.criterios.preco} · prazo {mapa.criterios.prazo} · qualidade {mapa.criterios.qualidade}. Proposta expirada ou de fornecedor bloqueado não pontua.</p>
         <div className="cards">
@@ -429,7 +436,9 @@ export function MapaComparativo() {
             <td>{l.vencedora && '★ '}{l.fornecedor}</td><td>{l.rodada}</td><td className="num">{brl(l.preco_base)}</td><td className="num">{brl(l.ipi)}</td><td className="num">{brl(l.frete)}</td>
             <td className="num">{brl(l.credito_icms)}</td><td className="num">{brl(l.preco_liquido)}</td><td className="num">{l.prazo_pagamento_dias}</td><td className="num"><strong>{brl(l.preco_liquido_comparado)}</strong></td>
             <td className="num">{l.prazo_entrega_dias}d</td><td className="num">{num(l.qualidade, 0)}</td><td className="num">{l.pontuacao ?? '—'}</td>
-            <td>{l.expirada && <span className="erro">expirada</span>} {l.bloqueio}</td></tr>)}</tbody>
+            <td>{l.expirada && <span className="erro">expirada</span>} {l.bloqueio}
+              {l.avaliacao_tecnica && <span className={`status ${l.avaliacao_tecnica === 'CONFORME' ? 'ATIVO' : 'CANCELADO'}`}> {rotuloCodigo(l.avaliacao_tecnica)}</span>}
+              {mapa.status !== 'ADJUDICADA' && pode('CMP_RFQ', 'alterar') && <button className="pequeno" onClick={() => setTec({ cotacao_id: l.cotacao_id, fornecedor: l.fornecedor, resultado: 'CONFORME', parecer: '' })}>Avaliação técnica</button>}</td></tr>)}</tbody>
         </table></div>
         <h2>Comparativo por item</h2>
         <div className="tabela"><table>
@@ -450,6 +459,13 @@ export function MapaComparativo() {
           <div className="botoes"><button className="primario" onClick={async () => (await confirmar('Adjudicar a RFQ?')) && adjudicar()}>Adjudicar</button></div>
         </>}
       </>}
+      {tec && <Modal titulo={`Avaliação técnica — ${tec.fornecedor}`} onFechar={() => setTec(null)}>
+        <div className="form">
+          <label>Resultado<select value={tec.resultado} onChange={e => setTec({ ...tec, resultado: e.target.value })}><option value="CONFORME">Conforme</option><option value="NAO_CONFORME">Não conforme</option></select></label>
+          <label className="span4">Parecer (15+ caracteres)<textarea rows={3} value={tec.parecer} onChange={e => setTec({ ...tec, parecer: e.target.value })} /></label>
+        </div>
+        <div className="botoes"><button className="primario" onClick={() => tentar(() => api(`/compras/rfqs/${rfqId}/propostas/${tec.cotacao_id}/avaliacao-tecnica`, { body: { resultado: tec.resultado, parecer: tec.parecer } }), setErro, () => { setTec(null); carregar() })}>Registrar</button></div>
+      </Modal>}
     </>
   )
 }

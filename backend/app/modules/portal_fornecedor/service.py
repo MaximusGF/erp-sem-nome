@@ -223,6 +223,8 @@ def enviar_proposta(db: Session, ctx: ContextoPortal, rfq: Rfq, dados) -> Cotaca
         observacao=(f"Portal do fornecedor ({ctx.conta.email})" + (f" · {dados.observacao}" if dados.observacao else "")
                     + (f" · desconto {dados.desconto_percentual}%" if dados.desconto_percentual else ""))[:255],
         itens=itens)
+    from app.modules.portal_fornecedor.dominio05 import exigir_documentos
+    exigir_documentos(db, ctx.parceiro.id, db.get(Requisicao, rfq.requisicao_id).categoria_id)  # v5 05-02
     cot = sourcing.registrar_proposta(db, rfq, proposta, None)
     db.flush()
     return cot
@@ -299,6 +301,9 @@ def visao_oc(db: Session, o: OrdemCompra, detalhe: bool = True) -> dict:
 
 
 def confirmar_oc(db: Session, ctx: ContextoPortal, o: OrdemCompra, dados) -> OrdemCompra:
+    if dados.confirmada and o.requisicao_id:
+        from app.modules.portal_fornecedor.dominio05 import exigir_documentos
+        exigir_documentos(db, ctx.parceiro.id, db.get(Requisicao, o.requisicao_id).categoria_id)  # v5 05-02
     obs = " · ".join(x for x in (f"Responsável: {dados.responsavel}" if dados.responsavel else None,
                                  dados.observacao, f"Portal ({ctx.conta.email})") if x)
     r = execucao.confirmar(db, o, SimpleNamespace(confirmada=dados.confirmada, data_prometida=dados.data_prometida,

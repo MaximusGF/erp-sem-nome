@@ -66,6 +66,9 @@ def confirmar(db: Session, oc: OrdemCompra, dados, usuario_id: int) -> OrdemComp
         for i in oc.itens:
             i.data_prevista = dados.data_prometida
         texto = f"Fornecedor confirmou entrega para {dados.data_prometida:%d/%m/%Y}"
+        db.flush()
+        from app.modules.compras.dominio04 import registrar_versao
+        registrar_versao(db, oc, "CONFIRMACAO", usuario_id, "Versão confirmada pelo fornecedor")
     else:
         if len((dados.observacao or "").strip()) < 5:
             raise RegraNegocio("Informe o motivo da recusa do fornecedor")

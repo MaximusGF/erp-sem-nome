@@ -9,7 +9,7 @@ import { pedirTexto } from '../components/Dialogo'
 const { api, baixar } = criarApi('fornecedor')
 const B = '/portal-fornecedor'
 const ITENS: [string, string][] = [[B, 'Início'], [`${B}/rfqs`, 'RFQs recebidas'], [`${B}/pedidos`, 'Pedidos recebidos'],
-  [`${B}/notas`, 'Documentos e NF-e'], [`${B}/ocorrencias`, 'Ocorrências'], [`${B}/pagamentos`, 'Pagamentos'], [`${B}/cadastro`, 'Cadastro']]
+  [`${B}/notas`, 'Documentos e NF-e'], [`${B}/ocorrencias`, 'Ocorrências'], [`${B}/nao-conformidades`, 'Não conformidades'], [`${B}/indicadores`, 'Indicadores'], [`${B}/pagamentos`, 'Pagamentos'], [`${B}/cadastro`, 'Cadastro']]
 
 function useCarregar<T>(caminho: string, inicial: T): [T, () => void, string, (m: string) => void] {
   const [dados, setDados] = useState<T>(inicial)
@@ -320,6 +320,46 @@ function Protegido({ children }: { children: React.ReactNode }) {
 }
 
 /** Rotas do portal de fornecedores: montado em `/portal-fornecedor/*`, fora do layout interno. */
+function NaoConformidades() {
+  const [lista, recarregar, erro, setErro] = useCarregar<any[]>('/nao-conformidades', [])
+  const [acao, setAcao] = useState<any | null>(null)
+  return (
+    <>
+      <div className="topo"><h1>Não conformidades de fornecimento</h1></div>
+      <p className="muted">Conteste com evidência ou informe a correção pedida. Mudança de preço ou quantidade não é feita aqui: exige novo pedido ou aditivo.</p>
+      {erro && <div className="erro">{erro}</div>}
+      <div className="tabela"><table><thead><tr><th>Nº</th><th>Pedido</th><th>Tipo</th><th>Descrição</th><th>Decisão / correção exigida</th><th>Situação</th><th></th></tr></thead>
+        <tbody>{lista.map(n => <tr key={n.id}><td>{n.id}</td><td>{n.ordem_id}</td><td>{n.tipo}</td><td>{n.descricao}{n.resposta_contestacao && <div className="muted">Resposta: {n.resposta_contestacao}</div>}</td>
+          <td>{n.decisao_mercadoria ?? '—'}{n.correcao_exigida && <div className="muted">{n.correcao_exigida} até {dataBR(n.prazo_correcao)}</div>}</td><td><Situacao s={n.estado} /></td>
+          <td>{['ABERTA', 'AGUARDANDO_CORRECAO'].includes(n.estado) && <button className="pequeno" onClick={() => setAcao({ n, tipo: 'contestar', texto: '' })}>Contestar</button>}
+            {n.estado === 'AGUARDANDO_CORRECAO' && <button className="pequeno primario" onClick={() => setAcao({ n, tipo: 'informar-correcao', texto: '' })}>Informar correção</button>}</td></tr>)}</tbody></table>
+        {lista.length === 0 && <div className="vazio">Nenhuma não conformidade.</div>}</div>
+      {acao && <Modal titulo={acao.tipo === 'contestar' ? 'Contestar' : 'Informar correção'} onFechar={() => setAcao(null)}>
+        <div className="form"><label className="span4">Texto (15+ caracteres)<textarea rows={3} value={acao.texto} onChange={e => setAcao({ ...acao, texto: e.target.value })} /></label></div>
+        <div className="botoes"><button className="primario" onClick={() => tentar(() => api(`/nao-conformidades/${acao.n.id}/${acao.tipo}`, { body: { versao: acao.n.versao, texto: acao.texto } }), setErro, () => { setAcao(null); recarregar() })}>Enviar</button></div>
+      </Modal>}
+    </>
+  )
+}
+
+function Indicadores() {
+  const [d, , erro] = useCarregar<any>('/indicadores', null)
+  if (erro) return <div className="erro">{erro}</div>
+  if (!d) return <div className="carregando">Carregando…</div>
+  return (
+    <>
+      <div className="topo"><h1>Meus indicadores</h1></div>
+      <p className="muted">{d.observacao} Não conformidades em aberto: {d.nao_conformidades_abertas}.</p>
+      {d.scorecards.length === 0 && <div className="vazio">Nenhum scorecard publicado ainda.</div>}
+      {d.scorecards.map((s: any, i: number) => <div key={i} className="card" style={{ marginBottom: 12 }}>
+        <strong>{dataBR(s.periodo_inicio)} a {dataBR(s.periodo_fim)}</strong> — {s.nota != null ? `nota ${num(s.nota, 2)}` : 'sem base para nota'}
+        <table><thead><tr><th>Indicador</th><th>Como é calculado</th><th className="num">Peso</th><th className="num">Resultado</th></tr></thead>
+          <tbody>{s.metricas.map((m: any) => <tr key={m.indicador}><td>{m.indicador}</td><td className="muted">{m.formula}</td><td className="num">{m.peso}</td><td className="num">{m.sem_base ? 'sem base' : num(m.resultado, 2)}</td></tr>)}</tbody></table>
+      </div>)}
+    </>
+  )
+}
+
 export default function PortalFornecedor() {
   return (
     <Routes>
@@ -330,6 +370,8 @@ export default function PortalFornecedor() {
       <Route path="pedidos" element={<Protegido><Pedidos /></Protegido>} />
       <Route path="notas" element={<Protegido><Notas /></Protegido>} />
       <Route path="ocorrencias" element={<Protegido><Ocorrencias /></Protegido>} />
+      <Route path="nao-conformidades" element={<Protegido><NaoConformidades /></Protegido>} />
+      <Route path="indicadores" element={<Protegido><Indicadores /></Protegido>} />
       <Route path="pagamentos" element={<Protegido><Pagamentos /></Protegido>} />
       <Route path="cadastro" element={<Protegido><Cadastro /></Protegido>} />
       <Route path="*" element={<Navigate to={B} replace />} />

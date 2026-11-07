@@ -37,3 +37,30 @@ Roteiro manual: fase 12.J de [roteiro-teste-manual.md](../entrega/roteiro-teste-
 | 03-05 Confirmação | Resolução técnica e aceite são estados distintos | Recebimento de compra pelo solicitante | Resolver (executor) ≠ aceitar com nota (só solicitante); reabertura com motivo; eventos `service_request_submitted/accepted` | idem |
 
 Roteiro manual: fase 12.K.
+
+
+## 04 — Compras e suprimentos
+
+| Tela | Regra de bloqueio (v5) | Já existia | Acrescentado | Teste |
+|---|---|---|---|---|
+| 04-01 Plano de aquisição | Somar demandas com unidades compatíveis, sem duplicar necessidade | Consolidação por categoria; requisição consolidada não entra de novo | Conversão pela tabela de unidades; sem conversão, recusa (`sourcing.criar_consolidada`) | regressão `test_compras_p2p` |
+| 04-02 Requisição | Requisição não gera pedido definitivo sem etapa aplicável | OC só sai de cotação vencedora, RFQ adjudicada, contrato ou emergencial aprovado | — | `test_compras*` |
+| 04-03 Concorrência/RFQ | Fornecedor não vê ofertas dos concorrentes | Portal mostra só a própria proposta | Envelope fechado opcional (ver 05-03) | `test_portal_fornecedor_v5` |
+| 04-04 Mapa técnico e comercial | Oferta não conforme não vence por menor preço | Mapa normalizado e pontuado | Avaliação técnica por proposta; não conforme não pontua nem é adjudicada (`compras/dominio04.py`) | `test_compras_v5::test_proposta_nao_conforme_*` |
+| 04-05 Pedido | Versão confirmada preservada; recebimentos ligados ao item | Recebimento por item da OC | Versão registrada na confirmação; revisão só para menos ou data, com motivo; aumento exige novo pedido/aditivo | `test_oc_confirmada_*` |
+| 04-06 Painel de fornecedores | Pesos somam 100%; fontes rastreáveis | Scorecard WF-05 (pesos = 100, fórmula e base por métrica) e pesos do RFQ = 100 | — | `test_compras_fornecedor_ciclo` |
+| 04-07 NC de fornecimento | Não encerrar disputa sem decisão sobre mercadoria e correção | Divergência de recebimento/nota com decisão | NC de fornecimento: decisão da mercadoria + correção exigida com prazo, contestação respondida, correção verificada; evento `supply_nonconformity_closed` | `test_nc_de_fornecimento_*` |
+
+## 05 — Portal de fornecedores
+
+| Tela | Regra de bloqueio (v5) | Já existia | Acrescentado | Teste |
+|---|---|---|---|---|
+| 05-01 Meu cadastro | Fornecedor não altera status homologado | Edita só contato; nome, IE e banco por pedido de alteração aprovado | — | `test_portais` |
+| 05-02 Documentos exigidos | Documento vencido impede ações conforme a categoria | Documentos enviados e aprovados; certidão vencida barra a homologação | Documento exigido pela categoria vencido/não aprovado bloqueia proposta e confirmação pelo portal (`portal_fornecedor/dominio05.py`) | `test_documento_exigido_*` |
+| 05-03 Minhas cotações | Proposta segregada até abertura autorizada | Só a própria proposta | Envelope fechado: comprador sem preços até abrir (após o prazo ou com justificativa de quem aprova); adjudicação só depois | `test_envelope_fechado_*` |
+| 05-04 Pedidos recebidos | Confirmar não aumenta preço | Confirmação só com data | Revisão de OC (04-05) também não aumenta | idem 04-05 |
+| 05-05 Confirmar entrega | Aviso de embarque ≠ recebimento físico | Aviso vira follow-up; entrada só na conferência | — | `test_portais` |
+| 05-06 Contestação | Alteração contratual exige novo pedido/aditivo | Ocorrências com mensagens | Contestação e correção da NC de fornecimento pelo portal | `test_fornecedor_contesta_nc_*` |
+| 05-07 Indicadores | Sem dados de concorrentes, sem nota sem base | — | Scorecards publicados só do próprio fornecedor, com fórmula e "sem base" | idem |
+
+Roteiro manual: fase 12.L.

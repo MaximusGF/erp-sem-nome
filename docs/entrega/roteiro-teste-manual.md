@@ -499,6 +499,19 @@ showroom@teste.local).
 | 12.K.6 | Minhas solicitações | Reabrir com motivo; depois confirmar com nota | Volta para atendimento; aceita com avaliação |
 | 12.K.7 | Administrar | Mudar campos de RH-DECL | Versão do formulário sobe; pedidos antigos mostram os campos antigos |
 
+### 12.L — Compras e portal de fornecedores (domínios 04 e 05)
+
+| # | Caminho | Passo | Resultado esperado |
+|---|---|---|---|
+| 12.L.1 | Compras → Triagem → consolidar requisições do mesmo produto em unidades diferentes sem conversão | | "Unidades incompatíveis" |
+| 12.L.2 | Compras → Mapa comparativo → Avaliação técnica "não conforme" na proposta mais barata | | Ela sai da pontuação; adjudicar recusa |
+| 12.L.3 | RFQ nova → "Fechar envelope" antes da primeira proposta; proposta chega | Abrir o mapa | Preços ocultos; adjudicar recusa; abrir antes do prazo exige justificativa |
+| 12.L.4 | Compras → Versões e revisão de OC → OC confirmada → Revisar com preço maior | | "aditivo"; redução com motivo cria a versão 2 e a 1 continua visível |
+| 12.L.5 | Compras → Não conformidade de fornecimento (NC da carga) | Encerrar sem decidir | Não há encerrar; decidir exige destino da mercadoria, correção e prazo |
+| 12.L.6 | Portal do fornecedor → Não conformidades | Contestar | Retaguarda responde antes de seguir; fornecedor informa a correção; retaguarda verifica e encerra |
+| 12.L.7 | Categoria com documento exigido (ex.: CND_FEDERAL) → RFQ → proposta pelo portal sem o documento aprovado | | Recusa citando o documento; aprovado na retaguarda, a proposta passa |
+| 12.L.8 | Portal do fornecedor → Indicadores | | Só os scorecards do próprio fornecedor; métrica sem dados aparece "sem base" |
+
 <!-- ROTEIRO-NOVOS: fases dos módulos integrados no fechamento (segurança/identidades, administração técnica,
 comercial/CRM, contratos, portais, BI, estoque/WMS, patrimônio, manutenção, qualidade, produção, projetos) -->
 

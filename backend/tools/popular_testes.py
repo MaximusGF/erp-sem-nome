@@ -1665,6 +1665,19 @@ def portal_servicos():
     return f"(3 serviços; chamado {c['numero']} em triagem — executor: showroom@teste.local)"
 
 
+@etapa("Domínios 04 e 05: NC de fornecimento aberta numa OC (para o fornecedor contestar no portal)")
+def compras_dominio04():
+    if api.get("/compras/nc-fornecimento"):
+        return "(já existia)"
+    ocs = api.get("/compras/ordens?abertas=true")
+    if not ocs:
+        return "(sem OC em aberto na carga: nada a fazer)"
+    oc = ocs[0]
+    n = api.post("/compras/nc-fornecimento", {"ordem_id": oc["id"], "tipo": "AVARIA", "quantidade": 1,
+                                              "descricao": "Teste — uma unidade chegou com a embalagem rasgada e avaria no canto"})
+    return f"(NC {n['id']} na OC {oc.get('numero', oc['id'])}; decida mercadoria e correção e o fornecedor responde no portal)"
+
+
 def main():
     garantir_admin_da_carga()
     try:
