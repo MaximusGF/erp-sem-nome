@@ -117,3 +117,18 @@ Roteiro manual: fase 12.L.
 | 09-08 Reconciliação | Diferença sem evidência não conclui | Soma precisa bater | — | idem |
 
 Roteiro manual: fase 12.M.
+
+
+## 10 — Fiscal brasileiro
+
+| Tela | Regra de bloqueio (v5) | Já existia | Acrescentado | Teste |
+|---|---|---|---|---|
+| 10-01 Caixa fiscal | Só empresa/filial autorizadas | Escopo por filiais permitidas em todas as consultas | — | `test_seguranca*` |
+| 10-02 Documentos | Documento autorizado não é editado diretamente | Só documento em aberto é alterado; autorizada só por evento (CC-e, cancelamento) | — | `test_nfe` |
+| 10-03 Regras de tributação | Seleção determinística por contexto e versão | Prioridade → especificidade → id; cálculo gravado no item | Cada alteração guarda a versão anterior (quem/quando/valores) (`fiscal/dominio10.py`) | `test_fiscal_v5::test_alterar_regra_*` |
+| 10-04 Apurações | Não misturar competência e emissão sem regra | Apuração por competência | — | `test_apuracao_fiscal` |
+| 10-05 Obrigações | Entrega confirmada só com recibo | Calendário e entrega | Recibo/protocolo obrigatório para dar como entregue | `test_obrigacao_so_entregue_com_recibo` |
+| 10-06 Divergências | Correção mantém histórico | CC-e com sequência; complementares referenciadas | — | `test_documentos_fiscais` |
+| 10-07 Painel de rejeições | Sem retransmitir em laço sem mudar a causa | Rejeição registrada no documento | Registro de cada rejeição com hash do XML; retransmissão recusada com o mesmo XML (exceto transitórias); painel | `test_nfe_rejeitada_*` |
+
+Roteiro manual: fase 12.N.

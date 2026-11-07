@@ -527,6 +527,15 @@ showroom@teste.local).
 | 12.M.9 | Financeiro → Fluxo de caixa | | Quadro "Posição informada pelo banco" separado da projeção |
 | 12.M.10 | Bancário → lote autorizado; alterar uma ordem (via banco de dados de homologação) e gerar remessa | | "O conteúdo do lote mudou depois da aprovação" |
 
+### 12.N — Fiscal (domínio 10)
+
+| # | Caminho | Passo | Resultado esperado |
+|---|---|---|---|
+| 12.N.1 | Fiscal → Regras de tributação → alterar alíquota | Versões das regras | A versão anterior aparece com quem alterou |
+| 12.N.2 | Fiscal → Obrigações acessórias → registrar entrega sem recibo | | Recusa: sem recibo não é entregue |
+| 12.N.3 | NF-e rejeitada (homologação) → Transmitir de novo sem corrigir | | "corrija a causa"; Painel de rejeições mostra "não: corrija a causa" |
+| 12.N.4 | Corrigir o cadastro, regerar a NF-e e transmitir | | Permitido; o painel mostra "XML corrigido" |
+
 <!-- ROTEIRO-NOVOS: fases dos módulos integrados no fechamento (segurança/identidades, administração técnica,
 comercial/CRM, contratos, portais, BI, estoque/WMS, patrimônio, manutenção, qualidade, produção, projetos) -->
 

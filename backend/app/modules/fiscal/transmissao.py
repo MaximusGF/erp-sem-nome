@@ -50,6 +50,8 @@ def transmitir(db: Session, filial: Filial, mov) -> "Retorno":  # noqa: F821 (mo
         raise RegraNegocio("NF-e ainda não foi gerada para este documento")
     if mov.status_nfe not in (GERADA, REJEITADA, "CONTINGENCIA"):
         raise RegraNegocio(f"NF-e não pode ser transmitida: situação atual {mov.status_nfe}")
+    from app.modules.fiscal.dominio10 import exigir_causa_corrigida, registrar_rejeicao
+    exigir_causa_corrigida(db, mov)  # v5 10-07: sem retransmitir em laço a mesma NF-e rejeitada
     assinado = _assinar_nfe(db, filial.id, mov.xml_nfe, mov.chave_acesso)
     if mov.tipo.modelo == "65":  # NFC-e: QR Code e URL de consulta depois da assinatura
         from app.modules.fiscal import nfce
@@ -66,6 +68,7 @@ def transmitir(db: Session, filial: Filial, mov) -> "Retorno":  # noqa: F821 (mo
         mov.status_nfe = DENEGADA
     else:
         mov.status_nfe = REJEITADA
+        registrar_rejeicao(db, mov, ret.cstat, ret.motivo)
     db.flush()
     return ret
 

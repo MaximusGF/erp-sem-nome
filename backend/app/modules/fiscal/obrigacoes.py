@@ -97,6 +97,8 @@ def registrar_entrega(db: Session, o: ObrigacaoAcessoria, competencia: str, entr
                       observacao: str | None, usuario_id: int | None) -> EntregaObrigacao:
     if entregue_em > date.today():
         raise RegraNegocio("Data de entrega no futuro")
+    if len((recibo or "").strip()) < 6:  # v5 10-05: entrega confirmada só com recibo válido
+        raise RegraNegocio("Informe o recibo/protocolo da entrega (6+ caracteres): sem recibo a obrigação não é dada como entregue")
     ano, mes = map(int, competencia.split("-"))
     prazos = dict(competencias(o, date(ano, mes, 1), date(ano + 2, 12, 31)))
     if competencia not in prazos:

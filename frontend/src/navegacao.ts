@@ -245,7 +245,7 @@ export const AREAS: Area[] = [
     id: 'fiscal', nome: 'Fiscal', secao: 'gestao', icone: 'fiscal',
     resumo: 'Documentos fiscais emitidos e recebidos, apuração, obrigações, conferência e regras.',
     subs: [
-      { nome: 'Documentos emitidos', telas: [['/fiscal/painel', 'Painel fiscal', 'FIS_LIVROS'], ['/fiscal/nfe', 'Monitor de NF-e', 'FIS_NFE'],
+      { nome: 'Documentos emitidos', telas: [['/fiscal/painel', 'Painel fiscal', 'FIS_LIVROS'], ['/fiscal/nfe', 'Monitor de NF-e', 'FIS_NFE'], ['/fiscal/rejeicoes', 'Painel de rejeições da NF-e', 'FIS_NFE'],
         ['/fiscal/nfce', 'NFC-e (PDV)', 'FIS_NFCE'], ['/fiscal/nfse', 'NFS-e', 'FIS_NFSE'], ['/fiscal/cte', 'CT-e', 'FIS_CTE'],
         ['/fiscal/mdfe', 'MDF-e', 'FIS_MDFE'], ['/fiscal/complementares', 'NF-e complementar', 'FIS_COMPLEMENTAR'],
         ['/fiscal/devolucoes', 'Devoluções fiscais', 'FIS_DEVOLUCOES'], ['/fiscal/remessas', 'Remessas e retornos', 'FIS_REMESSAS'],
@@ -258,7 +258,7 @@ export const AREAS: Area[] = [
         ['/fiscal/obrigacoes-acessorias', 'Obrigações acessórias', 'FIS_OBRIGACOES']] },
       { nome: 'Conferência e auditoria', telas: [['/fiscal/auditoria', 'Auditoria fiscal', 'FIS_LIVROS'], ['/fiscal/conciliacao', 'Conciliação fiscal', 'FIS_CONCILIACAO'],
         ['/fiscal/malha', 'Malha fiscal', 'FIS_CONCILIACAO'], ['/fiscal/creditos', 'Créditos e benefícios', 'FIS_CONCILIACAO']] },
-      { nome: 'Regras e reforma tributária', telas: [['/fiscal/regras', 'Regras de tributação', 'FIS_REGRAS'],
+      { nome: 'Regras e reforma tributária', telas: [['/fiscal/regras', 'Regras de tributação', 'FIS_REGRAS'], ['/fiscal/regras-versoes', 'Versões das regras de tributação', 'FIS_REGRAS'],
         ['/fiscal/aliquotas', 'Alíquotas por UF', 'FIS_REGRAS'], ['/fiscal/simulador', 'Simulador tributário', 'FIS_REGRAS'],
         ['/fiscal/reforma', 'Reforma tributária (CBS/IBS)', 'FIS_REFORMA']] },
     ],

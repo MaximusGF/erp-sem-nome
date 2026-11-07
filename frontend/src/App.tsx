@@ -304,7 +304,7 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/bi/construtor', <Bi.ConstrutorRelatorios />], ['/bi/aging', <Bi.AgingBI />], ['/bi/margem', <Bi.MargemBI />],
   ['/bi/fluxo', <Bi.FluxoBI />], ['/bi/previsoes', <Bi.Previsoes />], ['/bi/anomalias', <Bi.Anomalias />],
   ['/bi/alertas', <Bi.AlertasGerenciais />], ['/bi/agendados', <Bi.RelatoriosAgendados />], ['/bi/auditoria', <Bi.AuditoriaDados />],
-  ['/portal', <Portal />], ['/portal/carrinho', <PorC.Carrinho />], ['/portal/servicos', <PorS.default />], ['/compras/nc-fornecimento', <CmpV5.NcFornecimento />], ['/estoque/inspecao-retorno', <OpV5.InspecoesRetorno />], ['/cadastros/credito-aprovacoes', <OpV5.CreditoAprovacoes />], ['/compras/ordens-versoes', <CmpV5.VersoesOrdem />], ['/cadastros/ficha-tecnica', <FichaTecnicaProdutos />], ['/portal/politicas', <Corp.MinhasPoliticas />],
+  ['/portal', <Portal />], ['/portal/carrinho', <PorC.Carrinho />], ['/portal/servicos', <PorS.default />], ['/compras/nc-fornecimento', <CmpV5.NcFornecimento />], ['/estoque/inspecao-retorno', <OpV5.InspecoesRetorno />], ['/cadastros/credito-aprovacoes', <OpV5.CreditoAprovacoes />], ['/fiscal/rejeicoes', <OpV5.RejeicoesNFe />], ['/fiscal/regras-versoes', <OpV5.VersoesRegrasFiscais />], ['/compras/ordens-versoes', <CmpV5.VersoesOrdem />], ['/cadastros/ficha-tecnica', <FichaTecnicaProdutos />], ['/portal/politicas', <Corp.MinhasPoliticas />],
   ['/corporativo/grupos', <Corp.Grupos />], ['/corporativo/unidades', <Corp.Unidades />],
   ['/corporativo/centros-resultado', <Corp.CentrosResultado />], ['/corporativo/moedas', <Corp.Moedas />],
   ['/corporativo/calendario', <Corp.Calendario />], ['/corporativo/sequencias', <Corp.Sequencias />], ['/corporativo/organograma', <Corp.Organograma />],

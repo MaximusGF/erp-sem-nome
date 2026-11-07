@@ -146,9 +146,14 @@ def excluir_aliquota(uf: str, db: Session = Depends(get_db)):
     db.commit()
 
 
+def _versionar_regra(db: Session, ctx: Contexto, obj: RegraFiscal) -> None:
+    from app.modules.fiscal.dominio10 import guardar_versao_regra
+    guardar_versao_regra(db, ctx, obj)  # v5 10-03: a versão anterior fica guardada
+
+
 router.include_router(crud_router(model=RegraFiscal, schema_in=RegraIn, schema_out=RegraOut, prefix="/regras",
                                   tag="Fiscal", recurso="FIS_REGRAS", busca=("descricao", "ncm_prefixo", "cfop_interno"),
-                                  filtros_bool=("ativo",), ordem=RegraFiscal.descricao))
+                                  filtros_bool=("ativo",), ordem=RegraFiscal.descricao, validar=_versionar_regra))
 
 
 @router.get("/livro/{operacao}")

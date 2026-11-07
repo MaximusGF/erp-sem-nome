@@ -98,3 +98,36 @@ export function CreditoAprovacoes() {
     </Modal>}
   </>
 }
+
+export function RejeicoesNFe() {
+  const [lista, setLista] = useState<any[]>([])
+  const [erro, setErro] = useState('')
+  useEffect(() => { api<any[]>('/fiscal/rejeicoes').then(setLista).catch(e => setErro(e.message)) }, [])
+  return <>
+    <div className="topo"><h1>Painel de rejeições da NF-e</h1></div>
+    <p className="muted">Cada rejeição fica registrada com o XML enviado. A NF-e rejeitada só é retransmitida depois de corrigida a causa (XML regerado), exceto rejeições transitórias do serviço da SEFAZ.</p>
+    {erro && <div className="erro">{erro}</div>}
+    <table><thead><tr><th>NF-e</th><th>cStat</th><th>Motivo</th><th>Em</th><th>Situação atual</th><th>Pode retransmitir?</th></tr></thead>
+      <tbody>{lista.map(r => <tr key={r.id}><td>{r.numero ?? r.movimento_id}</td><td>{r.cstat}</td><td>{r.motivo}</td><td>{new Date(r.em).toLocaleString('pt-BR')}</td>
+        <td><Situacao s={r.situacao_atual ?? '—'} /></td><td>{r.transitoria ? 'sim (transitória)' : r.xml_mudou ? 'sim (XML corrigido)' : <span className="status ABERTO">não: corrija a causa</span>}</td></tr>)}</tbody></table>
+    {lista.length === 0 && <div className="vazio">Nenhuma rejeição registrada.</div>}
+  </>
+}
+
+export function VersoesRegrasFiscais() {
+  const [regras, setRegras] = useState<any[]>([])
+  const [sel, setSel] = useState('')
+  const [versoes, setVersoes] = useState<any[]>([])
+  useEffect(() => { api<any>('/fiscal/regras').then(r => setRegras(Array.isArray(r) ? r : r.itens ?? [])).catch(() => setRegras([])) }, [])
+  useEffect(() => { if (sel) api<any[]>(`/fiscal/regras/${sel}/versoes`).then(setVersoes).catch(() => setVersoes([])) }, [sel])
+  return <>
+    <div className="topo"><h1>Versões das regras de tributação</h1></div>
+    <p className="muted">A seleção da regra é determinística (prioridade, especificidade e, no empate, a mais antiga). Cada alteração guarda a versão anterior; o documento emitido mantém o cálculo da época.</p>
+    <div className="filtros"><label>Regra<select value={sel} onChange={e => setSel(e.target.value)}><option value="">Selecione</option>{regras.map(r => <option key={r.id} value={r.id}>{r.descricao} ({r.operacao})</option>)}</select></label></div>
+    {versoes.map(v => <div key={v.numero} className="card" style={{ marginBottom: 12 }}>
+      <strong>Versão {v.numero}</strong> <span className="muted">substituída em {new Date(v.alterada_em).toLocaleString('pt-BR')} por {v.alterada_por ?? '—'}</span>
+      <table><tbody>{Object.entries(v.valores).filter(([, x]) => x != null).map(([k, x]) => <tr key={k}><th>{k}</th><td>{String(x)}</td></tr>)}</tbody></table>
+    </div>)}
+    {sel && versoes.length === 0 && <div className="vazio">Regra nunca alterada.</div>}
+  </>
+}
