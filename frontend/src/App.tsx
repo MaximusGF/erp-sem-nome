@@ -43,6 +43,7 @@ const PrjC = modulo(() => import('./pages/projetos_complementos')) // domínio 1
 const QuaT = modulo(() => import('./pages/qualidade_tratamento')) // WF-06: tratamento da NC e eficácia da CAPA
 const CmpF = modulo(() => import('./pages/compras_fornecedor_ciclo')) // WF-05: desenvolvimento de fornecedor
 const SrvC = modulo(() => import('./pages/servicos_campo')) // WF-10: OS em campo e aceite
+const Exp = modulo(() => import('./pages/expansao')) // domínios 31 a 35, BPM e TI
 const Dsv = modulo(() => import('./pages/desenvolvimento')) // RH — competências e PDI (v5/v6)
 const DsvRH = modulo(() => import('./pages/desenvolvimento_rh')) // RH — domínio 14 completo
 const Chat = lazy(() => import('./pages/chat'))
@@ -276,7 +277,7 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/logistica/custos', <Log.CustosFrete />], ['/logistica/indicadores', <Log.IndicadoresEntrega />],
   ['/servicos/catalogo', <Srv.CatalogoServicos />], ['/servicos/chamados', <Srv.Chamados />],
   ['/servicos/triagem', <Srv.Triagem />], ['/servicos/orcamentos', <Srv.OrcamentosServico />],
-  ['/servicos/ordens', <Srv.OrdensServico />], ['/servicos/campo', <SrvC.CampoServicos />], ['/servicos/agenda', <Srv.AgendaTecnicos />],
+  ['/servicos/ordens', <Srv.OrdensServico />], ['/servicos/campo', <SrvC.CampoServicos />], ['/expansao', <Exp.IndiceExpansao />], ['/expansao/:tipo', <Exp.ListaExpansao />], ['/expansao/:tipo/:id', <Exp.FichaExpansao />], ['/servicos/agenda', <Srv.AgendaTecnicos />],
   ['/servicos/execucao', <Srv.ExecucaoChecklist />], ['/servicos/faturamento', <Srv.FaturamentoServicos />],
   ['/servicos/garantias', <Srv.Garantias />], ['/servicos/sla', <Srv.SlaEscalonamento />],
   ['/servicos/portal', <Srv.PortalAtendimento />],

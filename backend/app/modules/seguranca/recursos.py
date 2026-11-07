@@ -521,6 +521,13 @@ from app.modules.desenvolvimento.padroes import RECURSOS as _RECURSOS_DESENVOLVI
 RECURSOS.update(_RECURSOS_DESENVOLVIMENTO)
 RECURSOS["CMP_DESENV_FORNECEDOR"] = ("COMPRAS", "Desenvolvimento de fornecedor: convite, documentos, qualificação, scorecard e bloqueio",
                                      ("consultar", "convidar", "revisar", "avaliar", "aprovar", "scorecard", "bloquear"))
+# domínios de expansão (31 a 35, BPM e TI): motor comum em app/modules/expansao
+SISTEMAS["EXPANSAO"] = "Marketing, showroom, PLM, PMO, inovação, BPM e TI"
+for _rec, _nome in (("EXP_MARKETING", "Marketing e eventos"), ("EXP_SHOWROOM", "Operação de showroom"),
+                    ("EXP_PLM", "Desenvolvimento de produtos e PLM"), ("EXP_PMO", "PMO e estratégia"),
+                    ("EXP_INOVACAO", "Inovação e melhoria contínua"), ("EXP_BPM", "Redesenho de processos (BPM)"),
+                    ("EXP_TI", "Mudança e liberação de TI")):
+    RECURSOS[_rec] = ("EXPANSAO", _nome, ("consultar", "incluir", "alterar", "aprovar", "executar"))
 RECURSOS["PRJ_ACEITE_TECNICO"] = ("PROJETOS", "Aceite técnico do entregável (por versão do arquivo, antes do cliente)",
                                   ("consultar", "aprovar"))
 

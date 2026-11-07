@@ -35,6 +35,12 @@ PERFIS = {
         "PRJ_REQUISITOS_COMPETENCIA": RECURSOS["PRJ_REQUISITOS_COMPETENCIA"][2], "PRJ_PROJETOS": ("consultar",)}),
 }
 
+_EXP = ("EXP_MARKETING", "EXP_SHOWROOM", "EXP_PLM", "EXP_PMO", "EXP_INOVACAO", "EXP_BPM", "EXP_TI")
+PERFIS[("EXPANSAO", "EXP_GESTOR")] = ("Expansão — gestor (aprova e executa)",
+                                      {r: ("consultar", "incluir", "alterar", "aprovar", "executar") for r in _EXP})
+PERFIS[("EXPANSAO", "EXP_OPERADOR")] = ("Expansão — operador (registra e executa, sem aprovar)",
+                                        {r: ("consultar", "incluir", "alterar", "executar") for r in _EXP})
+
 ESCALA_PADRAO = ("PADRAO", "Escala de proficiência padrão", (
     (1, "Iniciante", "Conhece os conceitos; executa com orientação constante."),
     (2, "Básico", "Executa tarefas simples com supervisão pontual."),

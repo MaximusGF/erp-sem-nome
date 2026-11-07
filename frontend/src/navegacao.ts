@@ -168,6 +168,19 @@ export const AREAS: Area[] = [
         ['/projetos/encerramento', 'Encerramento do projeto', 'PRJ_ENCERRAMENTO'], ['/projetos/parametros', 'Parâmetros e importação', 'PRJ_PARAMETROS']] },
     ],
   },
+  {
+    id: 'expansao', nome: 'Marketing, showroom e inovação', secao: 'operacao', icone: 'estrela',
+    resumo: 'Marketing e eventos, showroom e amostras, desenvolvimento de produtos, PMO, inovação, processos e mudanças de TI.',
+    subs: [
+      { nome: 'Visão geral', telas: [['/expansao', 'Todas as telas da expansão', 'EXP_MARKETING']] },
+      { nome: 'Marketing e eventos', telas: [['/expansao/campanha', 'Campanhas multimarcas', 'EXP_MARKETING'], ['/expansao/pauta_editorial', 'Calendário editorial', 'EXP_MARKETING'], ['/expansao/evento_marketing', 'Eventos para arquitetos', 'EXP_MARKETING'], ['/expansao/segmento', 'Segmentos e jornadas', 'EXP_MARKETING'], ['/expansao/material_marca', 'Materiais e identidade', 'EXP_MARKETING'], ['/expansao/analise_campanha', 'Análise de campanha', 'EXP_MARKETING']] },
+      { nome: 'Operação de showroom', telas: [['/expansao/agenda_showroom', 'Agenda do showroom', 'EXP_SHOWROOM'], ['/expansao/peca_showroom', 'Mapa do showroom', 'EXP_SHOWROOM'], ['/expansao/amostra', 'Amostras', 'EXP_SHOWROOM'], ['/expansao/emprestimo_amostra', 'Empréstimo de amostras', 'EXP_SHOWROOM'], ['/expansao/atendimento_consultivo', 'Atendimento consultivo', 'EXP_SHOWROOM'], ['/expansao/inspecao_loja', 'Inspeção de loja', 'EXP_SHOWROOM'], ['/expansao/experiencia_presencial', 'Experiência presencial', 'EXP_SHOWROOM']] },
+      { nome: 'Produtos e PLM', telas: [['/expansao/portfolio_produto', 'Portfólio de desenvolvimento', 'EXP_PLM'], ['/expansao/briefing_produto', 'Briefing de produto', 'EXP_PLM'], ['/expansao/prototipo', 'Protótipos e ensaios', 'EXP_PLM'], ['/expansao/eco', 'Mudança de engenharia (ECO)', 'EXP_PLM'], ['/expansao/homologacao_solucao', 'Homologação de solução', 'EXP_PLM'], ['/expansao/lancamento', 'Lançamento e portfólio', 'EXP_PLM']] },
+      { nome: 'PMO e estratégia', telas: [['/expansao/iniciativa', 'Portfólio estratégico', 'EXP_PMO'], ['/expansao/metodologia_pmo', 'Escritório de projetos', 'EXP_PMO'], ['/expansao/capacidade_equipe', 'Capacidade de equipes', 'EXP_PMO'], ['/expansao/risco_portfolio', 'Riscos de portfólio', 'EXP_PMO'], ['/expansao/beneficio', 'Benefícios e resultados', 'EXP_PMO']] },
+      { nome: 'Inovação e melhoria', telas: [['/expansao/ideia', 'Banco de ideias', 'EXP_INOVACAO'], ['/expansao/experimento', 'Experimentos', 'EXP_INOVACAO'], ['/expansao/piloto', 'Pilotos e validação', 'EXP_INOVACAO'], ['/expansao/mudanca_interna', 'Gestão de mudanças internas', 'EXP_INOVACAO'], ['/expansao/melhoria', 'Melhoria contínua', 'EXP_INOVACAO'], ['/expansao/licao_aprendida', 'Lições aprendidas', 'EXP_INOVACAO']] },
+      { nome: 'Processos e TI', telas: [['/expansao/redesenho_processo', 'Redesenho de processos (BPM)', 'EXP_BPM'], ['/expansao/mudanca_ti', 'Mudança e liberação de TI', 'EXP_TI']] },
+    ],
+  },
   // ---- Gestão --------------------------------------------------------------------------------------------------
   {
     id: 'financeiro', nome: 'Financeiro', secao: 'gestao', icone: 'financeiro',

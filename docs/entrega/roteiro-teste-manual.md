@@ -414,6 +414,33 @@ A carga deixa uma OS "TESTE CAMPO" despachada e outra concluída aguardando a va
 | 12.G.9 | | Aceite com item NOK sem foto | Recusa |
 | 12.G.10 | | Aceito | OS aceita; tentativa 2; assinatura com hash |
 
+### 12.H — Marketing, showroom, PLM, PMO, inovação, BPM e TI (domínios de expansão)
+
+Usuários: marketing@teste.local (gestor) e showroom@teste.local (operador), senha Teste@2026. A carga deixa campanha
+em execução, material aprovado, segmento ativo, evento em planejamento, agenda confirmada, amostra emprestada,
+atendimento concluído, ECO em homologação, iniciativa priorizada, risco, ideia, melhoria implantada, mudança de TI
+testada e redesenho registrado.
+
+| # | Caminho | Passo | Resultado esperado |
+|---|---|---|---|
+| 12.H.1 | Marketing → Campanhas → nova | Canal com arte de outra marca | "uma marca não usa arte de outra" |
+| 12.H.2 | Campanha da carga | Encaminhar ao CRM com lead qualificado sem consentimento | Recusa |
+| 12.H.3 | | Medir com denominador 0 | "denominador zero" |
+| 12.H.4 | Materiais → aprovar o próprio material | | Recusa: quem criou não aprova |
+| 12.H.5 | Showroom → Agenda | Confirmar outra visita no mesmo espaço e horário | "já reservado"; com autorização (gestor) passa |
+| 12.H.6 | Empréstimo de amostras | Emprestar a amostra já emprestada | "não está disponível" |
+| 12.H.7 | | Receber com inspeção "avariada" sem ocorrência | Recusa; com ocorrência a amostra fica avariada |
+| 12.H.8 | Inspeção de loja | Concluir com item de segurança sem evidência | Recusa |
+| 12.H.9 | PLM → ECO da carga | Aprovar com quem criou | Recusa; publicar exige nova versão e vigência |
+| 12.H.10 | Lançamento sem homologação liberada | | Recusa |
+| 12.H.11 | PMO → Iniciativa | Medir benefício sem realizado | Recusa: entrega não comprova benefício |
+| 12.H.12 | Riscos de portfólio | Cadastrar o mesmo risco com outra área | Recusa: incluir a área no existente |
+| 12.H.13 | Inovação → Piloto | Autorizar sem consentimento ou pelo responsável | Recusa |
+| 12.H.14 | Melhoria implantada hoje | Verificar eficácia hoje | "7 dias" |
+| 12.H.15 | Lições aprendidas | Publicar para a empresa com e-mail no texto | Recusa |
+| 12.H.16 | TI → Mudança da carga | Publicar sem backup validado | Recusa; autorizar pelo solicitante também |
+| 12.H.17 | Qualquer ficha em duas abas | Agir numa e depois na outra | 409: alterado por outra pessoa |
+
 <!-- ROTEIRO-NOVOS: fases dos módulos integrados no fechamento (segurança/identidades, administração técnica,
 comercial/CRM, contratos, portais, BI, estoque/WMS, patrimônio, manutenção, qualidade, produção, projetos) -->
 

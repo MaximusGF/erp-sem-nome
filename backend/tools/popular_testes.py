@@ -1486,6 +1486,103 @@ def servicos_campo():
     return f"({'; '.join(feitos)})"
 
 
+@etapa("Expansão (marketing, showroom, PLM, PMO, inovação, BPM e TI): registros em vários estados")
+def expansao_dominios():
+    X = "/expansao"
+    if api.get(f"{X}/campanha"):
+        return "(já existia)"
+    coligada = CTX.get("coligada") or api.get("/coligadas")[0]["id"]
+    perfis = {(p["sistema"], p["codigo"]): p["id"] for p in lista("/perfis")}
+    usuarios = {u["email"]: u for u in lista("/usuarios")}
+    feitos = []
+    for email, nome, perfil in (("marketing@teste.local", "Marina Marketing", "EXP_GESTOR"), ("showroom@teste.local", "Sofia Showroom", "EXP_OPERADOR")):
+        u = usuarios.get(email) or api.post("/usuarios", {"nome": nome, "email": email, "senha": SENHA, "admin": False, "trocar_senha": False})
+        api.put(f"/usuarios/{u['id']}/acessos", {"acessos": [{"coligada_id": coligada, "sistema": "EXPANSAO", "perfil_id": perfis[("EXPANSAO", perfil)],
+                                                              "supervisor": False}], "filiais": []})
+        usuarios[email] = u
+    M = "marketing@teste.local"
+    eu = api.get("/auth/me")["usuario"]["id"]
+    filial = lista("/filiais")[0]["id"]
+
+    def novo(tipo, dados, **extra):
+        return api.post(f"{X}/{tipo}", {"dados": dados, **extra})
+
+    def acao(tipo, r, nome, usuario=None, motivo=None, **dados):
+        return api.post(f"{X}/{tipo}/{r['id']}/acoes/{nome}", {"versao": r["versao"], "motivo": motivo, "dados": dados}, usuario=usuario)
+
+    def item(tipo, r, grade, **dados):
+        return api.post(f"{X}/{tipo}/{r['id']}/itens/{grade}", {"versao": r["versao"], "dados": dados})
+
+    # marketing
+    mat = novo("material_marca", {"titulo": "Teste — Arte cozinhas Bontempo", "marca": "Bontempo", "tipo_peca": "ARTE"})
+    mat = api._req("POST", f"{X}/material_marca/{mat['id']}/anexos", files={"arquivo": ("arte.png", b"\x89PNG\r\n\x1a\narte-teste", "image/png")})
+    mat = acao("material_marca", mat, "revisar")
+    mat = acao("material_marca", mat, "aprovar", usuario=M)
+    seg = novo("segmento", {"titulo": "Teste — Arquitetos de Manaus", "criterios": "Arquitetos ativos com projeto nos últimos 12 meses",
+                            "base_legal": "CONSENTIMENTO", "canais_permitidos": ["EMAIL", "WHATSAPP"]})
+    seg = acao("segmento", seg, "simular", tamanho_estimado=120, com_consentimento=80)
+    seg = acao("segmento", seg, "ativar", usuario=M)
+    camp = novo("campanha", {"codigo": "TST-CMP1", "titulo": "Teste — Semana das cozinhas", "objetivo": "Levar arquitetos ao showroom",
+                             "marca": "Bontempo", "segmento_id": seg["id"], "inicio": str(HOJE), "fim": d(30), "orcamento_referencia": 15000})
+    camp = item("campanha", camp, "canais", canal="EMAIL", material_id=mat["id"], versao=1)
+    camp = acao("campanha", camp, "revisar")
+    camp = acao("campanha", camp, "publicar", usuario=M)
+    camp = item("campanha", camp, "leads", nome="Ana Arquiteta", origem="FORMULARIO", consentimento=True, base_legal="CONSENTIMENTO", status="QUALIFICADO")
+    camp = item("campanha", camp, "leads", nome="Bruno sem consentimento", origem="EVENTO", consentimento=False, status="NOVO")
+    acao("campanha", camp, "executar")
+    novo("evento_marketing", {"titulo": "Teste — Café com arquitetos", "marca": "Bontempo", "publico": "ARQUITETOS", "local": "Showroom Manaus",
+                              "data": f"{d(15)}T18:00", "capacidade": 40, "orcamento_referencia": 5000,
+                              "objetivo": "Apresentar a linha nova para arquitetos parceiros", "material_id": mat["id"]})
+    feitos.append("marketing")
+    # showroom
+    ag = novo("agenda_showroom", {"titulo": "Teste — Visita Helena", "espaco": "Sala Cozinhas", "inicio": f"{d(2)}T10:00", "fim": f"{d(2)}T11:00",
+                                  "consultor_id": eu, "visitante": "Helena Costa", "finalidade": "PROJETO"}, filial_id=filial)
+    acao("agenda_showroom", ag, "confirmar")
+    am = novo("amostra", {"titulo": "Teste — Porta laca branca", "codigo": "TST-AM1", "marca": "Bontempo", "condicao": "NOVA"}, filial_id=filial)
+    novo("amostra", {"titulo": "Teste — Tampo quartzo", "codigo": "TST-AM2", "marca": "Bontempo", "condicao": "BOA"}, filial_id=filial)
+    emp = novo("emprestimo_amostra", {"titulo": "Teste — Amostra para arquiteta", "responsavel_id": eu, "data_retirada": str(HOJE),
+                                      "data_prevista_retorno": d(7), "condicao_saida": "NOVA"}, filial_id=filial)
+    emp = item("emprestimo_amostra", emp, "itens", amostra_id=am["id"], qtd=1)
+    acao("emprestimo_amostra", emp, "emprestar")
+    at = novo("atendimento_consultivo", {"titulo": "Teste — Atendimento casal Souza", "data_hora": f"{HOJE}T09:00", "consultor_id": eu,
+                                         "visitante": "Casal Souza", "origem": "ESPONTANEA", "finalidade": "PROJETO",
+                                         "briefing": "Cozinha em L com ilha e despensa", "base_legal": "CONSENTIMENTO", "retencao_ate": d(365)},
+               filial_id=filial)
+    at = item("atendimento_consultivo", at, "interesses", marca="Bontempo", categoria="Cozinha", ambiente="Cozinha")
+    at = item("atendimento_consultivo", at, "seguimentos", acao="Enviar proposta", responsavel_id=eu, prazo=d(3))
+    acao("atendimento_consultivo", at, "registrar_briefing")
+    feitos.append("showroom")
+    # PLM, PMO, inovação, BPM e TI
+    prod = lista("/cadastros/produtos")[0]["id"]
+    eco = novo("eco", {"titulo": "Teste — Dobradiça com amortecedor", "produto_id": prod, "versao_base": "R1", "motivo": "QUALIDADE",
+                       "descricao": "Troca da dobradiça comum pela amortecida", "impacto": "MEDIO"})
+    eco = item("eco", eco, "alteracoes", componente="Dobradiça", antes="Comum", depois="Amortecida", justificativa="Ruído e desgaste")
+    eco = item("eco", eco, "impactos", pedido="Pedidos em aberto mantêm R1", custo=3.5, prazo=0)
+    for a in ("analisar", "desenvolver", "testar"):
+        eco = acao("eco", eco, a, usuario=M if a == "desenvolver" else None)
+    ini = novo("iniciativa", {"titulo": "Teste — Novo showroom Ponta Negra", "objetivo": "Ampliar visitas qualificadas", "patrocinador_id": eu,
+                              "dono_negocio_id": eu, "beneficio_esperado": "Mais 30% de visitas por mês", "prioridade": "ALTA", "investimento": 250000})
+    ini = item("iniciativa", ini, "alternativas", cenario="Reforma do espaço atual", beneficio="Menor custo", risco="Obra com loja aberta")
+    ini = acao("iniciativa", ini, "avaliar")
+    ini = acao("iniciativa", ini, "priorizar", usuario=M, pontuacao=82)
+    novo("risco_portfolio", {"titulo": "Teste — Fornecedor único de vidro temperado", "descricao": "Atraso do vidro atrasa várias obras",
+                             "probabilidade": 4, "impacto": 4, "areas": ["Obras", "Compras"]})
+    novo("ideia", {"titulo": "Teste — Agenda online do showroom", "problema": "Clientes desistem de agendar por telefone",
+                   "proposta": "Agenda online com confirmação por mensagem"})
+    mel = novo("melhoria", {"titulo": "Teste — Segundo caixa no sábado", "problema": "Fila longa no sábado", "acao": "Abrir o segundo caixa aos sábados",
+                            "indicador": "Espera (min)", "baseline": 15, "meta": 5})
+    acao("melhoria", mel, "implantar")
+    mti = novo("mudanca_ti", {"titulo": "Teste — Índice na tabela de títulos", "servico": "ERP", "solicitante_id": eu, "impacto": "MEDIO", "risco": "MEDIO",
+                              "plano_rollback": "Remover o índice criado", "envolve_banco": True})
+    mti = acao("mudanca_ti", mti, "analisar")
+    mti = item("mudanca_ti", mti, "testes", caso="Consulta de títulos vencidos", resultado="OK", evidencia="Plano de execução anexado")
+    acao("mudanca_ti", mti, "testar")
+    novo("redesenho_processo", {"titulo": "Teste — Aprovação de compras", "dono_processo_id": eu, "problema": "Aprovação leva 5 dias em média",
+                                "baseline": "5 dias", "objetivo": "Aprovar em até 1 dia útil"})
+    feitos.append("PLM, PMO, inovação, BPM e TI")
+    return f"({'; '.join(feitos)}; usuários marketing@ e showroom@teste.local)"
+
+
 def main():
     garantir_admin_da_carga()
     try:

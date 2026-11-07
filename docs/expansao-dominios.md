@@ -1,0 +1,30 @@
+# Domínios de expansão — marketing, showroom, PLM, PMO, inovação, BPM e TI (v5/v6 31 a 35, IJPX-013 a 020)
+
+Motor comum em `backend/app/modules/expansao` (rotas `/api/expansao/*`): cada entidade declara campos, grades
+filhas, estados, ações com guardas e efeitos, e eventos para outros setores. O motor garante campos obrigatórios e
+tipos, versão (409), histórico de/para, edição só nos estados permitidos, anexos com SHA-256 e nada excluído
+(cancelar/encerrar com motivo). Telas na área **Marketing, showroom e inovação** do menu, montadas a partir das
+definições.
+
+Permissões por domínio (EXP_MARKETING, EXP_SHOWROOM, EXP_PLM, EXP_PMO, EXP_INOVACAO, EXP_BPM, EXP_TI), cada uma com
+consultar, incluir, alterar, aprovar e executar; perfis padrão "Expansão — gestor" e "Expansão — operador".
+
+| Domínio | Entidade | Regra garantida |
+|---|---|---|
+| 31 Marketing | Material e identidade | Anexo obrigatório para revisão; quem criou não aprova; uma marca não usa arte de outra. |
+| | Segmento e jornada | Base legal e canais; só ativa com contatos com consentimento (simulação). |
+| | Campanha | Peças aprovadas e da mesma marca; segmento ativo e canal permitido; disparo exclui quem não consentiu; só lead qualificado com consentimento vai ao CRM (qualified_lead_created); medir exige denominador maior que zero e janela. |
+| | Calendário editorial | Programar só com material aprovado da mesma marca e data futura. |
+| | Evento para arquitetos | Comunicação validada com material aprovado; convidados com consentimento ou base legal; participação não vira lead sozinha; avaliação com fonte, janela e denominador. |
+| | Análise de campanha | Denominador maior que zero, janela e modelo de atribuição; campanha já medida. |
+| 32 Showroom | Agenda | Espaço não reservado duas vezes sem autorização (aprovar). |
+| | Mapa (peças expostas) | Peça de mostruário não é estoque vendável; venda de mostruário é ação aprovada; avaria com foto. |
+| | Amostras e empréstimos | Amostra emprestada não fica disponível; devolução com inspeção; avaria exige ocorrência e deixa a amostra avariada (sample_returned). |
+| | Atendimento consultivo | Cliente ou visitante; base legal e retenção de até 24 meses; preferência para marketing exige consentimento; briefing com interesse e próxima ação; oportunidade só com cliente cadastrado (showroom_visit_registered). |
+| | Inspeção de loja | Item reprovado abre tarefa; pendência de segurança só encerra com evidência da correção. |
+| | Experiência presencial | Análise só com 5 ou mais respostas (privacidade). |
+| 33 PLM | Portfólio, briefing, protótipo, ECO, homologação, lançamento | Briefing nasce de item priorizado e versiona requisitos ao revisar; quem escreve não aprova; protótipo só aprova com todos os ensaios aprovados; ECO com alterações e impactos, testes aprovados, aprovação por outra pessoa e publicação com nova versão e vigência (pedidos contratados mantêm a versão base; engineering_change_published); homologação com requisitos verificados e protótipo aprovado; lançamento só com homologação liberada; descontinuação avalia compromissos. |
+| 34 PMO | Portfólio estratégico, escritório de projetos, capacidade, riscos, benefícios | Iniciativa aprovada por quem não propôs (initiative_approved) não cria projeto sozinha; entrega exige marcos aceitos; benefício medido exige realizado; metodologia contextual; capacidade sem avaliações individuais; risco compartilhado não duplicado; benefício encerrado depois da entrega e com medição. |
+| 35 Inovação | Ideias, experimentos, pilotos, mudanças internas, melhoria contínua, lições | Ideia rejeitada guardada até o fim da retenção; resultado negativo registrado; piloto com rollback, consentimento e autorização de outra pessoa (pilot_validated); mudança vigente só com comunicação, treinamento com evidência e homologação; melhoria encerrada só com avaliação 7 ou mais dias depois; lição publicada fora da área só anonimizada e sem CPF, e-mail ou telefone. |
+| BPM | Redesenho de processo | Causas com evidência; o dono valida o desenho; implantação com versão e treinamento; estabilização pelo dono, com métricas depois e 14 ou mais dias de operação (process_improved). |
+| TI | Mudança e liberação | Testes OK; quem solicita não autoriza; risco alto exige janela; mudança de banco exige backup validado e restauração testada; deploy em produção com sucesso (change_deployed); reversão exige incidente. |
