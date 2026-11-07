@@ -484,6 +484,21 @@ cadastro verificado e a regra de qualidade PAR-EMAIL em rascunho.
 | 12.J.14 | Cadastro 360 → Homologar; importar o mesmo CNPJ com e-mail diferente e "atualizar" | | E-mail não muda; aparece em Conflitos de dados para manter/aceitar |
 | 12.J.15 | Regras de qualidade | Publicar PAR-EMAIL com quem redigiu | Recusa; outra pessoa publica; nova versão substitui sem mudar a avaliação antiga |
 
+### 12.K — Portal do solicitante: serviços internos (domínio 03)
+
+A carga deixa os serviços TI-ACESSO, RH-DECL e FAC-REPARO e um chamado de acesso ao BI em triagem (fila:
+showroom@teste.local).
+
+| # | Caminho | Passo | Resultado esperado |
+|---|---|---|---|
+| 12.K.1 | Autoatendimento → Serviços internos → Administrar | Restringir TI-ACESSO a um perfil; entrar com usuário sem esse perfil | O serviço some do catálogo e não pode ser aberto |
+| 12.K.2 | Catálogo → Acesso a sistema | Enviar sem justificativa ou com sistema fora da lista | Recusa campo a campo |
+| 12.K.3 | Fila (showroom@) | Assumir, anotação interna, perguntar | Solicitante vê a pergunta, não vê a anotação nem o campo "risco" |
+| 12.K.4 | Minhas solicitações | Responder em duas abas, a segunda depois da primeira | 409: a solicitação mudou |
+| 12.K.5 | Fila | Resolver; tentar confirmar como executor | Só o solicitante confirma |
+| 12.K.6 | Minhas solicitações | Reabrir com motivo; depois confirmar com nota | Volta para atendimento; aceita com avaliação |
+| 12.K.7 | Administrar | Mudar campos de RH-DECL | Versão do formulário sobe; pedidos antigos mostram os campos antigos |
+
 <!-- ROTEIRO-NOVOS: fases dos módulos integrados no fechamento (segurança/identidades, administração técnica,
 comercial/CRM, contratos, portais, BI, estoque/WMS, patrimônio, manutenção, qualidade, produção, projetos) -->
 

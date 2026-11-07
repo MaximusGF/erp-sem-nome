@@ -21,7 +21,7 @@ export const AREAS: Area[] = [
     resumo: 'Suas tarefas, aprovações, solicitações internas e segurança da conta.',
     subs: [
       { nome: 'Tarefas e aprovações', telas: [['/workflow/tarefas', 'Central de tarefas', 'WKF_TAREFAS'], ['/workflow/delegacoes', 'Delegações', 'WKF_DELEGACOES']] },
-      { nome: 'Autoatendimento', telas: [['/portal', 'Minhas solicitações', 'POR_SOLICITACOES'], ['/portal/carrinho', 'Catálogo e carrinho', 'POR_SOLICITACOES'],
+      { nome: 'Autoatendimento', telas: [['/portal', 'Minhas solicitações', 'POR_SOLICITACOES'], ['/portal/carrinho', 'Catálogo e carrinho', 'POR_SOLICITACOES'], ['/portal/servicos', 'Serviços internos (TI, RH, Facilities…)', 'POR_SOLICITACOES'],
         ['/folha/portal', 'Portal do colaborador', 'RH_PORTAL'], ['/rh/meu-desenvolvimento', 'Meu desenvolvimento (PDI)', 'PAINEL'],
         ['/rh/minha-carreira', 'Minha carreira', 'PAINEL'], ['/rh/minhas-avaliacoes', 'Minhas avaliações de desempenho', 'PAINEL'],
         ['/rh/meu-onboarding', 'Meu onboarding e tarefas de integração', 'PAINEL']] },

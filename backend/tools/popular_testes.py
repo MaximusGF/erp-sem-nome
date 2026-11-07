@@ -1640,6 +1640,31 @@ def dominios_01_02():
     return f"({'; '.join(feitos)})"
 
 
+@etapa("Domínio 03: catálogo de serviços internos (TI, RH, Facilities) e um chamado aguardando o solicitante")
+def portal_servicos():
+    if api.get("/portal/servicos"):
+        return "(já existia)"
+    usuarios = {u["email"]: u for u in lista("/usuarios")}
+    executor = usuarios.get("showroom@teste.local")
+    execs = [executor["id"]] if executor else []
+    ti = api.post("/portal/servicos", {"codigo": "TI-ACESSO", "nome": "Acesso a sistema", "area": "TI", "sla_horas": 8, "executores": execs,
+                                       "descricao": "Liberação de acesso ao ERP, BI ou e-mail corporativo", "campos": [
+                                           {"nome": "sistema", "rotulo": "Sistema", "tipo": "opcao", "opcoes": ["ERP", "BI", "E-mail"], "obrigatorio": True},
+                                           {"nome": "justificativa", "rotulo": "Justificativa", "tipo": "texto_longo", "obrigatorio": True},
+                                           {"nome": "risco", "rotulo": "Avaliação de risco (TI)", "tipo": "texto", "confidencial": True}]})
+    api.post("/portal/servicos", {"codigo": "RH-DECL", "nome": "Declaração de vínculo", "area": "RH", "sla_horas": 72,
+                                  "descricao": "Declaração de vínculo ou de renda para banco, escola ou aluguel", "campos": [
+                                      {"nome": "tipo", "rotulo": "Tipo", "tipo": "opcao", "opcoes": ["Vínculo", "Renda"], "obrigatorio": True},
+                                      {"nome": "destinatario", "rotulo": "Para quem", "tipo": "texto", "obrigatorio": True}]})
+    api.post("/portal/servicos", {"codigo": "FAC-REPARO", "nome": "Pequeno reparo", "area": "FACILITIES", "sla_horas": 24,
+                                  "descricao": "Lâmpada, tomada, porta ou mobiliário", "campos": [
+                                      {"nome": "local", "rotulo": "Local", "tipo": "texto", "obrigatorio": True},
+                                      {"nome": "urgente", "rotulo": "Impede o trabalho?", "tipo": "booleano"}]})
+    c = api.post("/portal/chamados", {"servico_id": ti["id"], "titulo": "Teste — acesso ao BI de vendas",
+                                      "respostas": {"sistema": "BI", "justificativa": "Acompanhar vendas por loja"}})
+    return f"(3 serviços; chamado {c['numero']} em triagem — executor: showroom@teste.local)"
+
+
 def main():
     garantir_admin_da_carga()
     try:

@@ -25,3 +25,15 @@ o que foi acrescentado e onde está o teste. Atualizado a cada domínio entregue
 | 02-06 Regras de qualidade | Mudança de regra não invalida fatos históricos | — | Regras versionadas (testar, simular, publicar por outra pessoa, desativar); nova versão substitui a anterior; avaliações presas à versão | `test_regra_de_qualidade_versionada_*` |
 
 Roteiro manual: fase 12.J de [roteiro-teste-manual.md](../entrega/roteiro-teste-manual.md).
+
+## 03 — Portal do solicitante
+
+| Tela | Regra de bloqueio (v5) | Já existia | Acrescentado | Teste |
+|---|---|---|---|---|
+| 03-01 Catálogo pessoal | Só serviços permitidos ao perfil e localidade | Portal de compras, despesas e reembolsos (catálogo de produtos) | Catálogo de serviços internos por área, filtrado por perfis do usuário e filial (`portal/servicos.py`) | `test_portal_servicos_v5::test_catalogo_*` |
+| 03-02 Nova solicitação | Serviço define campos e regras, não formulário universal | Formulário fixo por tipo de solicitação de compra | Campos por serviço (tipo, obrigatório, opções, confidencial) validados contra a versão do formulário; mudança gera nova versão | `test_mudanca_de_formulario_*` |
+| 03-03 Minhas solicitações | Expor só status e campos não confidenciais | Linha do tempo da solicitação de compra | Visão do solicitante sem anotações internas, histórico interno e campos confidenciais; prazo e atraso | idem |
+| 03-04 Pendências | Resposta presa à versão e à solicitação | — | Pergunta do executor com a versão do chamado; resposta a versão antiga recusada (409) | idem |
+| 03-05 Confirmação | Resolução técnica e aceite são estados distintos | Recebimento de compra pelo solicitante | Resolver (executor) ≠ aceitar com nota (só solicitante); reabertura com motivo; eventos `service_request_submitted/accepted` | idem |
+
+Roteiro manual: fase 12.K.

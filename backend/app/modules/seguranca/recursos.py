@@ -540,3 +540,5 @@ RECURSOS["CORP_MUDANCA_ORG"] = ("GLOBAIS", "Mudança organizacional e societári
                                 ("consultar", "incluir", "aprovar", "revalidar"))
 RECURSOS["CAD_GOVERNANCA"] = ("CADASTROS", "Governança de dados mestres: caixa de entrada, duplicidades, conflitos e regras de qualidade",
                               ("consultar", "incluir", "validar", "homologar", "publicar", "regras"))
+RECURSOS["POR_SERVICOS"] = ("GLOBAIS", "Portal do solicitante: catálogo de serviços internos (fila de atendimento e administração)",
+                            ("consultar", "atender", "administrar"))
