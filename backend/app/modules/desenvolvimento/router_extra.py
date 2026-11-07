@@ -11,7 +11,7 @@ from app.modules.desenvolvimento import universidade as uni
 from app.modules.desenvolvimento.models import Competencia, PlanoDesenvolvimento, Proficiencia
 from app.modules.desenvolvimento.models_extra import (
     BaseLegalCandidato, Certificado, CicloDesempenho, CompetenciaVaga, Curso, InteresseCarreira, ItemOnboarding,
-    Matricula, ModeloOnboarding, Onboarding, PapelFuncionario, ParticipacaoDesempenho, PlanoCapacidade, Trilha,
+    Matricula, ModeloOnboarding, Onboarding, PapelFuncionario, ParticipacaoDesempenho, PlanoCapacidade, TrilhaAprendizagem,
     TrilhaCarreira, VinculoFuncionario,
 )
 from app.modules.desenvolvimento.schemas_extra import (
@@ -93,7 +93,7 @@ def descontinuar_curso(id: int, dados: MotivoVersaoIn, ctx: Contexto = Depends(p
     return _curso(c)
 
 
-def _trilha(db: Session, t: Trilha) -> dict:
+def _trilha(db: Session, t: TrilhaAprendizagem) -> dict:
     return {"id": t.id, "codigo": t.codigo, "nome": t.nome, "publico_cargo_id": t.publico_cargo_id,
             "competencia_id": t.competencia_id, "competencia": db.get(Competencia, t.competencia_id).nome,
             "versao_trilha": t.versao_trilha, "vigencia_inicio": t.vigencia_inicio, "status": t.status, "versao": t.versao,
@@ -105,8 +105,8 @@ def _trilha(db: Session, t: Trilha) -> dict:
 
 @router.get("/trilhas")
 def listar_trilhas(ctx: Contexto = Depends(perm(UNI, "consultar")), db: Session = Depends(get_db)):
-    return [_trilha(db, t) for t in db.scalars(select(Trilha).where(Trilha.coligada_id == ctx.coligada.id)
-                                               .order_by(Trilha.codigo, Trilha.versao_trilha.desc()))]
+    return [_trilha(db, t) for t in db.scalars(select(TrilhaAprendizagem).where(TrilhaAprendizagem.coligada_id == ctx.coligada.id)
+                                               .order_by(TrilhaAprendizagem.codigo, TrilhaAprendizagem.versao_trilha.desc()))]
 
 
 @router.post("/trilhas", status_code=201)
@@ -118,34 +118,34 @@ def criar_trilha(dados: TrilhaIn, ctx: Contexto = Depends(perm(UNI, "incluir")),
 
 @router.put("/trilhas/{id}")
 def alterar_trilha(id: int, dados: TrilhaIn, ctx: Contexto = Depends(perm(UNI, "alterar")), db: Session = Depends(get_db)):
-    t = uni.alterar_trilha(db, _get(db, Trilha, id, "Trilha", ctx.coligada.id), dados)
+    t = uni.alterar_trilha(db, _get(db, TrilhaAprendizagem, id, "TrilhaAprendizagem", ctx.coligada.id), dados)
     db.commit()
     return _trilha(db, t)
 
 
 @router.post("/trilhas/{id}/nova-versao", status_code=201)
 def nova_versao_trilha(id: int, ctx: Contexto = Depends(perm(UNI, "alterar")), db: Session = Depends(get_db)):
-    t = uni.nova_versao(db, _get(db, Trilha, id, "Trilha", ctx.coligada.id))
+    t = uni.nova_versao(db, _get(db, TrilhaAprendizagem, id, "TrilhaAprendizagem", ctx.coligada.id))
     db.commit()
     return _trilha(db, t)
 
 
 @router.post("/trilhas/{id}/publicar")
 def publicar_trilha(id: int, dados: VersaoIn, ctx: Contexto = Depends(perm(UNI, "publicar")), db: Session = Depends(get_db)):
-    t = uni.publicar_trilha(db, _get(db, Trilha, id, "Trilha", ctx.coligada.id), dados.versao)
+    t = uni.publicar_trilha(db, _get(db, TrilhaAprendizagem, id, "TrilhaAprendizagem", ctx.coligada.id), dados.versao)
     db.commit()
     return _trilha(db, t)
 
 
 @router.post("/trilhas/{id}/matricular", status_code=201)
 def matricular(id: int, dados: MatricularIn, ctx: Contexto = Depends(perm(UNI, "matricular")), db: Session = Depends(get_db)):
-    ms = uni.matricular(db, _get(db, Trilha, id, "Trilha", ctx.coligada.id), dados.funcionarios, ctx.filiais_ids, dados.data)
+    ms = uni.matricular(db, _get(db, TrilhaAprendizagem, id, "TrilhaAprendizagem", ctx.coligada.id), dados.funcionarios, ctx.filiais_ids, dados.data)
     db.commit()
     return [_matricula(db, m) for m in ms]
 
 
 def _matricula(db: Session, m: Matricula) -> dict:
-    t = db.get(Trilha, m.trilha_id)
+    t = db.get(TrilhaAprendizagem, m.trilha_id)
     certs = {c.progresso_id: c for c in db.scalars(select(Certificado).where(Certificado.progresso_id.in_([p.id for p in m.etapas])))}
     return {"id": m.id, **_func(db, m.funcionario_id), "trilha_id": t.id, "trilha": f"{t.codigo} v{t.versao_trilha} — {t.nome}",
             "data": m.data, "estado": m.estado, "conclusao": m.conclusao, "motivo": m.motivo, "versao": m.versao,
@@ -323,7 +323,7 @@ def criar_trilha_carreira(dados: TrilhaCarreiraIn, ctx: Contexto = Depends(perm(
 @router.put("/carreira/trilhas/{id}")
 def alterar_trilha_carreira(id: int, dados: TrilhaCarreiraIn, ctx: Contexto = Depends(perm(CAR, "alterar")),
                             db: Session = Depends(get_db)):
-    t = ps.salvar_trilha_carreira(db, ctx.coligada.id, dados, _get(db, TrilhaCarreira, id, "Trilha", ctx.coligada.id))
+    t = ps.salvar_trilha_carreira(db, ctx.coligada.id, dados, _get(db, TrilhaCarreira, id, "TrilhaAprendizagem", ctx.coligada.id))
     db.commit()
     return _trilha_carreira(db, t)
 
@@ -343,7 +343,7 @@ def _funcionario_alvo(db, ctx, funcionario_id: int | None, recurso: str) -> Func
 def simular_carreira(trilha_id: int, funcionario_id: int | None = None, ctx: Contexto = Depends(get_ctx),
                      db: Session = Depends(get_db)):
     f = _funcionario_alvo(db, ctx, funcionario_id, CAR)
-    return {**ps.simular_carreira(db, f, _get(db, TrilhaCarreira, trilha_id, "Trilha", ctx.coligada.id)), **_func(db, f.id)}
+    return {**ps.simular_carreira(db, f, _get(db, TrilhaCarreira, trilha_id, "TrilhaAprendizagem", ctx.coligada.id)), **_func(db, f.id)}
 
 
 def _interesse(db, i: InteresseCarreira) -> dict:
@@ -370,7 +370,7 @@ def registrar_interesse(dados: InteresseIn, ctx: Contexto = Depends(get_ctx), db
     if dados.funcionario_id and dados.funcionario_id != meu:
         ctx.exigir(CAR, "incluir")
     f = _funcionario_alvo(db, ctx, dados.funcionario_id, CAR)
-    i = ps.registrar_interesse(db, ctx, f, _get(db, TrilhaCarreira, dados.trilha_id, "Trilha", ctx.coligada.id), dados.motivacao)
+    i = ps.registrar_interesse(db, ctx, f, _get(db, TrilhaCarreira, dados.trilha_id, "TrilhaAprendizagem", ctx.coligada.id), dados.motivacao)
     db.commit()
     return _interesse(db, i)
 
@@ -676,7 +676,7 @@ def pessoa_360(funcionario_id: int, ctx: Contexto = Depends(perm(P360, "consulta
     else:
         d["blocos_ocultos"].append("PDI")
     if ctx.pode(UNI, "consultar"):
-        d["trilhas"] = [{"id": m.id, "trilha": db.get(Trilha, m.trilha_id).nome, "estado": m.estado}
+        d["trilhas"] = [{"id": m.id, "trilha": db.get(TrilhaAprendizagem, m.trilha_id).nome, "estado": m.estado}
                         for m in db.scalars(select(Matricula).where(Matricula.funcionario_id == f.id))]
         d["certificados"] = [_certificado(db, c) for c in db.scalars(select(Certificado).where(Certificado.funcionario_id == f.id))]
     else:

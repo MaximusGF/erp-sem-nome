@@ -118,7 +118,7 @@ class ReconhecimentoReceita(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     contrato_id: Mapped[int] = mapped_column(ForeignKey("ctb_contratos_receita.id", ondelete="CASCADE"), index=True)
     obrigacao_id: Mapped[int | None] = mapped_column(ForeignKey("ctb_obrigacoes_desempenho.id"))
-    tipo: Mapped[str] = mapped_column(String(12))  # FATURAMENTO | RECONHECIMENTO | ESTORNO
+    tipo: Mapped[str] = mapped_column(String(16))  # FATURAMENTO | RECONHECIMENTO | ESTORNO
     data: Mapped[date] = mapped_column(Date)
     valor: Mapped[Decimal] = mapped_column(Numeric(15, 2))
     titulo_id: Mapped[int | None] = mapped_column(ForeignKey("titulos.id"))

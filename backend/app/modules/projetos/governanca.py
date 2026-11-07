@@ -229,6 +229,8 @@ def aceitar_entrega(db: Session, projeto: Projeto, e: Entrega, dados) -> Entrega
         e.pendencias = dados.pendencias
     if not (e.termo_assinado or "").strip():
         raise RegraNegocio("Termo de entrega assinado é obrigatório para o aceite")
+    from app.modules.projetos.extensoes import exigir_aceite_tecnico
+    exigir_aceite_tecnico(db, e)  # com arquivo versionado, o aceite técnico da última versão vem antes do cliente
     falhas = [c.criterio for c in e.checkpoints if c.resultado != "CONFORME"]
     if falhas and not dados.com_ressalva:
         raise RegraNegocio(f"Checkpoint não conforme ou pendente ({', '.join(falhas)}): aceite só com ressalva")

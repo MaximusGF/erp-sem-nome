@@ -339,6 +339,29 @@ concluída), planos de capacidade simulado e publicado, onboarding do Diego em a
 | 12.C.21 | Exposições | Ruído quantitativo sem limite; EPI sem CA | Recusas com a regra |
 | 12.C.22 | | Encerre a exposição do Diego | Segundo S-2240 (fim da condição) |
 
+### 12.D — Engenharia técnica (briefing, revisões, liberação e aceite) e Projetos (linha de base e aceite técnico)
+
+Usuários eng.* da 12.A. A carga deixa um ambiente com R1 liberada aguardando o aceite do cliente e outro com R0 em
+conferência com apontamento crítico; no projeto `TST-OB1`, linha de base e entrega com arquivo aguardando aceite técnico.
+
+| # | Caminho | Passo | Resultado esperado |
+|---|---|---|---|
+| 12.D.1 | Contrato → Briefing | Crie sem decisor; depois aprove | Recusa; aprovado com evidência e imutável |
+| 12.D.2 | Contrato → Desenvolvimento técnico | Inicie em ambiente sem medição aprovada | "O desenvolvimento começa depois da medição aprovada" |
+| 12.D.3 | | Submeta sem documento; item sem mm | Recusas com a regra |
+| 12.D.4 | (eng.consultor) Revisão submetida | Tente trocar o documento | "Revisão submetida está congelada" |
+| 12.D.5 | (eng.lider) R0 em conferência | Aprove com o apontamento crítico aberto | "apontamento(s) crítico(s) … bloqueiam" |
+| 12.D.6 | | Devolva; abra a R1; veja Diferenças | Itens e campos alterados, documento mudou |
+| 12.D.7 | | Aprove digitando o hash da R0 | 409: hash não é o da revisão em conferência |
+| 12.D.8 | | Pendência crítica aberta e aprovar | Recusa até resolver a pendência |
+| 12.D.9 | (eng.gerente) Liberar | | Liberado; evento `technical_revision_released` uma vez |
+| 12.D.10 | (eng.consultor) Aceite do cliente | Registre com ressalva | Aceito na revisão exata; outra revisão recebe 409 |
+| 12.D.11 | Mudança técnica | Depois do aceite | Nova revisão; a aceita fica no histórico |
+| 12.D.12 | Projetos → TST-OB1 → linha de base | Altere uma data e compare | Desvio em dias e atividades atrasadas |
+| 12.D.13 | Entrega com arquivo | Aceite do cliente sem aceite técnico | "Falta o aceite técnico aprovado da versão…" |
+| 12.D.14 | | Aceite técnico pelo próprio responsável; com hash antigo | 403; 409 |
+| 12.D.15 | Mudança aprovada → Revisar entrega aceita | Duas vezes | Nova versão em rascunho; a segunda é recusada |
+
 <!-- ROTEIRO-NOVOS: fases dos módulos integrados no fechamento (segurança/identidades, administração técnica,
 comercial/CRM, contratos, portais, BI, estoque/WMS, patrimônio, manutenção, qualidade, produção, projetos) -->
 

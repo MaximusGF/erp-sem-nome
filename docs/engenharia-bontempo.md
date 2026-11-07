@@ -153,3 +153,32 @@ acesso e a lista de evidências. O botão imprime ou salva em PDF.
 - Integração com o Focco/TOTVS.
 
 Para isso, ficam os próximos cortes da v5/v6: revisão técnica com hash e liberação ao fornecedor.
+
+
+## Briefing, desenvolvimento técnico, revisões e aceite (v6 IJPX-006; telas 16-02, 16-05, 16-06, 16-11)
+
+| Etapa | Regra |
+|---|---|
+| Briefing | Versionado por contrato (estilo, moradores e rotina, necessidades, restrições, orçamento de referência, prazo, envolvidos com ao menos um decisor). Aprovado com evidência do cliente, não muda: nova versão substitui a anterior, que fica no histórico. |
+| Início do desenho | Só com a medição do ambiente aprovada e o briefing aprovado. Um desenvolvimento por ambiente; nasce a revisão R0. |
+| Revisão | Documento técnico (até 30 MB, com SHA-256) e itens com material, acabamento e medidas em mm. Submetida, congela: documento e itens não mudam mais. |
+| Conferência | Quem desenhou não confere. Apontamentos com item, gravidade (crítica, maior, menor) e localização. Devolver exige apontamento aberto. |
+| Correção | Revisão N+1 vinculada à anterior, com os itens copiados e a tela de diferenças (itens incluídos, removidos e campos alterados; documento mudou ou não). Só se submete depois de tratar cada apontamento da revisão anterior; apontamento crítico não é aceito com ressalva. |
+| Aprovação | Presa ao hash: o revisor confirma o SHA-256 do documento que conferiu; hash diferente recebe 409. Apontamento crítico aberto ou pendência crítica bloqueiam. Publica `technical_deliverable_approved`. |
+| Liberação | Gerência. Confere de novo o hash aprovado e as pendências críticas. Publica `technical_revision_released` (destinos Focco, Compras e Logística) uma única vez. |
+| Aceite do cliente | Separado do aceite técnico: registrado na revisão exata entregue (outra revisão recebe 409), com nome, evidência e ressalvas. Recusa volta para revisão requerida. Publica `technical_deliverable_accepted`. |
+| Mudança depois do aceite | Abre a revisão seguinte; a aprovada/aceita fica no histórico e vira "superada" quando a nova for aprovada. |
+
+Permissões: `ENG_BRIEFING` (consultar, alterar, aprovar) e `ENG_TECNICO` (consultar, desenvolver, conferir, liberar,
+aceite). Padrão: consultor registra briefing, desenha e registra o aceite do cliente; líder e conferente conferem;
+gerente faz tudo e libera. Perfis já existentes recebem os recursos novos sem perder nada.
+
+## Projetos — complementos do domínio 16
+
+| Tela | Regra |
+|---|---|
+| 16-07 Linha de base | Fotografia imutável do cronograma (datas, custo e esforço de cada atividade), numerada, com motivo. A comparação mostra desvio de início e fim em dias, atividades novas, removidas e canceladas. |
+| 16-08 Entregável | Arquivos com versão e SHA-256; congelam quando a entrega é aceita. |
+| 16-11 Aceite | Com arquivo, o aceite técnico aprovado da **última versão** (por quem não é o responsável pela entrega, confirmando o hash) é exigido antes do aceite do cliente. Permissão `PRJ_ACEITE_TECNICO`. |
+| 16-10 Mudança após aceite | Mudança aprovada gera nova revisão da entrega aceita (versão seguinte, em rascunho); a aceita fica no histórico; a mesma mudança não gera duas revisões. |
+| 16-01 Projeto 360 | Vários contratos (um principal; aditivos, fornecimento, subcontrato) e várias empresas com papel e vigência. |

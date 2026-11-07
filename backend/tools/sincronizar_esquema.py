@@ -5,6 +5,7 @@ tabelas que já existem. Em um banco já em uso (com dados que não se quer perd
 
 - cria as tabelas que faltam (o mesmo que o `create_all` da subida faz);
 - gera `ALTER TABLE ... ADD COLUMN` para cada coluna do modelo que não existe no banco;
+- alarga VARCHAR que ficou menor que o modelo (PostgreSQL; só aumenta, nunca reduz);
 - cria os índices do modelo que faltam no banco (`CREATE INDEX IF NOT EXISTS`);
 - nunca remove coluna, nunca troca tipo e nunca mexe em dado — o que não cabe nessas regras é só listado;
 - cria ou atualiza as visões das Consultas SQL (`vw_usuarios`, `vw_usuario_acessos`, `vw_perfis_permissoes`,
@@ -52,6 +53,12 @@ def main() -> None:
                        and not any(c.name in sem_decisao for c in i.columns))
         for coluna in tabela.columns:
             if coluna.name in no_banco:
+                atual = getattr(no_banco[coluna.name]["type"], "length", None)
+                novo = getattr(coluna.type, "length", None)
+                if (engine.dialect.name == "postgresql" and atual and novo and novo > atual
+                        and type(coluna.type).__name__ in ("String", "VARCHAR")):
+                    # alargar VARCHAR não perde dado e não troca o tipo
+                    adicoes.append((tabela.name, f"ALTER TABLE {tabela.name} ALTER COLUMN {coluna.name} TYPE VARCHAR({novo})"))
                 continue
             if not coluna.nullable and coluna.server_default is None and coluna.default is None:
                 # coluna obrigatória sem padrão: exige decisão (qual valor para as linhas antigas?)
@@ -70,7 +77,7 @@ def main() -> None:
         print(f"Tabelas a criar ({len(tabelas_novas)}): "
               + ", ".join(t.name for t in tabelas_novas))
     if adicoes:
-        print(f"Colunas a acrescentar ({len(adicoes)}):")
+        print(f"Colunas a acrescentar ou alargar ({len(adicoes)}):")
         for _, sql in adicoes:
             print(f"  {sql}")
     if indices:

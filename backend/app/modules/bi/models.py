@@ -253,7 +253,7 @@ class AuditoriaDadosBI(Base):
     registros_analisados: Mapped[int] = mapped_column(default=0)
     registros_invalidos: Mapped[int] = mapped_column(default=0)
     divergencia_monetaria: Mapped[Decimal] = mapped_column(Numeric(15, 2), default=0)
-    estado: Mapped[str] = mapped_column(String(9), default="ABERTA")  # ABERTA | TRATADA | SEM_ACHADO
+    estado: Mapped[str] = mapped_column(String(12), default="ABERTA")  # ABERTA | TRATADA | SEM_ACHADO
     executado_por: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
 
     inconsistencias: Mapped[list["InconsistenciaBI"]] = relationship(cascade="all, delete-orphan", lazy="selectin",

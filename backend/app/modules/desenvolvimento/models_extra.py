@@ -33,7 +33,7 @@ class Curso(Timestamped, Base):
     __mapper_args__ = {"version_id_col": versao}
 
 
-class Trilha(Timestamped, Base):
+class TrilhaAprendizagem(Timestamped, Base):
     """Trilha de aprendizagem (hr_learning_paths). Versão publicada é imutável; mudança = nova versão."""
     __tablename__ = "rh_trilhas"
     __table_args__ = (UniqueConstraint("coligada_id", "codigo", "versao_trilha", name="uq_rh_trilha_versao"),)

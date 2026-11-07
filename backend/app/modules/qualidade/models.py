@@ -167,7 +167,7 @@ class Quarentena(Timestamped, Base):
 
     filial_id: Mapped[int] = mapped_column(ForeignKey("filiais.id"), index=True)
     numero: Mapped[int] = mapped_column(index=True)
-    origem: Mapped[str] = mapped_column(String(14))  # NAO_CONFORMIDADE | INSPECAO | MANUAL
+    origem: Mapped[str] = mapped_column(String(22))  # NAO_CONFORMIDADE | INSPECAO | MANUAL
     nao_conformidade_id: Mapped[int | None] = mapped_column(ForeignKey("qua_nao_conformidades.id"))
     local_quarentena: Mapped[str] = mapped_column(String(60))
     motivo: Mapped[str] = mapped_column(String(300))

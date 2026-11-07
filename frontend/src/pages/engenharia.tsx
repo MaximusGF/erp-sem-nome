@@ -6,6 +6,7 @@ import { LinhaEtapas, ProximaAcao } from '../components/Fluxo'
 import { Situacao } from '../components/FichaDominio'
 import { rotuloCodigo } from '../rotulos'
 import ChatContrato from './chat_contrato'
+import { BriefingContrato, DesenvolvimentoContrato } from './engenharia_tecnico'
 
 const E = '/engenharia'
 export type Ref = {
@@ -162,7 +163,7 @@ function FormContrato({ ref_, contrato, fechar, salvo }: { ref_: Ref; contrato?:
 
 // ---- detalhe -------------------------------------------------------------------------------------------------------
 
-const ABAS = ['Resumo', 'Documentos', 'Ambientes', 'Visitas', 'Pasta', 'Alterações', 'Desvios', 'Conversa', 'Histórico'] as const
+const ABAS = ['Resumo', 'Documentos', 'Ambientes', 'Visitas', 'Pasta', 'Briefing', 'Desenvolvimento técnico', 'Alterações', 'Desvios', 'Conversa', 'Histórico'] as const
 
 export function ContratoEngenharia() {
   const { id } = useParams()
@@ -219,6 +220,8 @@ export function ContratoEngenharia() {
       {aba === 'Ambientes' && ref && <Ambientes c={c} ref_={ref} acao={acao} />}
       {aba === 'Visitas' && ref && <Visitas c={c} ref_={ref} acao={acao} />}
       {aba === 'Pasta' && <Pasta c={c} acao={acao} />}
+      {aba === 'Briefing' && <BriefingContrato contratoId={c.id} />}
+      {aba === 'Desenvolvimento técnico' && <DesenvolvimentoContrato contratoId={c.id} ambientes={c.ambientes_detalhe} />}
       {aba === 'Alterações' && ref && <Alteracoes c={c} ref_={ref} acao={acao} />}
       {aba === 'Desvios' && ref && <DesviosContrato c={c} ref_={ref} acao={acao} carregar={carregar} />}
       {aba === 'Conversa' && <ChatContrato contratoId={c.id} titulo={`${c.numero_cadastro} — ${c.cliente}`} />}

@@ -1,7 +1,7 @@
 """Universidade corporativa (14-06) e trilhas de aprendizagem (IJPX-002).
 
 - Certificado exige frequência E avaliação (nota) conforme o curso.
-- Trilha publicada não muda: alteração é nova versão; matrículas seguem na versão em que entraram (o progresso
+- TrilhaAprendizagem publicada não muda: alteração é nova versão; matrículas seguem na versão em que entraram (o progresso
   histórico não se perde).
 - Concluir trilha publica `learning_completed` como evidência para o RH; nunca muda proficiência.
 """
@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from app.common import RegraNegocio
 from app.modules.desenvolvimento.models import Competencia
 from app.modules.desenvolvimento.models_extra import (
-    Certificado, Curso, EtapaTrilha, Matricula, ProgressoEtapa, Trilha,
+    Certificado, Curso, EtapaTrilha, Matricula, ProgressoEtapa, TrilhaAprendizagem,
 )
 from app.modules.desenvolvimento.service import conferir_versao, texto, tocar
 from app.modules.folha.models import Funcionario
@@ -105,15 +105,15 @@ def _validar_etapas(db: Session, coligada_id: int, etapas: list) -> None:
             raise RegraNegocio("Prazo da etapa em dias, a partir de 1")
 
 
-def criar_trilha(db: Session, coligada_id: int, dados) -> Trilha:
+def criar_trilha(db: Session, coligada_id: int, dados) -> TrilhaAprendizagem:
     codigo = dados.codigo.strip().upper()
-    if db.scalar(select(Trilha.id).where(Trilha.coligada_id == coligada_id, Trilha.codigo == codigo)):
+    if db.scalar(select(TrilhaAprendizagem.id).where(TrilhaAprendizagem.coligada_id == coligada_id, TrilhaAprendizagem.codigo == codigo)):
         raise RegraNegocio(f"Já existe a trilha {codigo}: crie uma nova versão")
     comp = db.get(Competencia, dados.competencia_id)
     if comp is None or comp.coligada_id != coligada_id:
         raise RegraNegocio("Competência-alvo inválida")
     _validar_etapas(db, coligada_id, dados.etapas)
-    t = Trilha(coligada_id=coligada_id, codigo=codigo, nome=dados.nome.strip(), publico_cargo_id=dados.publico_cargo_id,
+    t = TrilhaAprendizagem(coligada_id=coligada_id, codigo=codigo, nome=dados.nome.strip(), publico_cargo_id=dados.publico_cargo_id,
                competencia_id=dados.competencia_id, versao_trilha=1, vigencia_inicio=dados.vigencia_inicio,
                status="RASCUNHO", etapas=[EtapaTrilha(**e.model_dump()) for e in dados.etapas])
     db.add(t)
@@ -121,10 +121,10 @@ def criar_trilha(db: Session, coligada_id: int, dados) -> Trilha:
     return t
 
 
-def alterar_trilha(db: Session, t: Trilha, dados) -> Trilha:
+def alterar_trilha(db: Session, t: TrilhaAprendizagem, dados) -> TrilhaAprendizagem:
     conferir_versao(t, dados.versao)
     if t.status != "RASCUNHO":
-        raise RegraNegocio("Trilha publicada não é alterada: crie uma nova versão")
+        raise RegraNegocio("TrilhaAprendizagem publicada não é alterada: crie uma nova versão")
     _validar_etapas(db, t.coligada_id, dados.etapas)
     t.nome, t.publico_cargo_id, t.competencia_id = dados.nome.strip(), dados.publico_cargo_id, dados.competencia_id
     t.vigencia_inicio = dados.vigencia_inicio
@@ -135,15 +135,15 @@ def alterar_trilha(db: Session, t: Trilha, dados) -> Trilha:
     return t
 
 
-def nova_versao(db: Session, t: Trilha) -> Trilha:
+def nova_versao(db: Session, t: TrilhaAprendizagem) -> TrilhaAprendizagem:
     if t.status == "RASCUNHO":
         raise RegraNegocio("Esta versão ainda é rascunho: altere-a")
-    if db.scalar(select(Trilha.id).where(Trilha.coligada_id == t.coligada_id, Trilha.codigo == t.codigo,
-                                         Trilha.status == "RASCUNHO")):
+    if db.scalar(select(TrilhaAprendizagem.id).where(TrilhaAprendizagem.coligada_id == t.coligada_id, TrilhaAprendizagem.codigo == t.codigo,
+                                         TrilhaAprendizagem.status == "RASCUNHO")):
         raise RegraNegocio("Já existe um rascunho de nova versão desta trilha")
-    ultima = db.scalar(select(func.max(Trilha.versao_trilha)).where(Trilha.coligada_id == t.coligada_id,
-                                                                     Trilha.codigo == t.codigo))
-    n = Trilha(coligada_id=t.coligada_id, codigo=t.codigo, nome=t.nome, publico_cargo_id=t.publico_cargo_id,
+    ultima = db.scalar(select(func.max(TrilhaAprendizagem.versao_trilha)).where(TrilhaAprendizagem.coligada_id == t.coligada_id,
+                                                                     TrilhaAprendizagem.codigo == t.codigo))
+    n = TrilhaAprendizagem(coligada_id=t.coligada_id, codigo=t.codigo, nome=t.nome, publico_cargo_id=t.publico_cargo_id,
                competencia_id=t.competencia_id, versao_trilha=ultima + 1, vigencia_inicio=date.today(),
                status="RASCUNHO", etapas=[EtapaTrilha(ordem=e.ordem, curso_id=e.curso_id, dependencia_ordem=e.dependencia_ordem,
                                                       obrigatoria=e.obrigatoria, prazo_dias=e.prazo_dias) for e in t.etapas])
@@ -152,15 +152,15 @@ def nova_versao(db: Session, t: Trilha) -> Trilha:
     return n
 
 
-def publicar_trilha(db: Session, t: Trilha, versao: int | None) -> Trilha:
+def publicar_trilha(db: Session, t: TrilhaAprendizagem, versao: int | None) -> TrilhaAprendizagem:
     conferir_versao(t, versao)
     if t.status != "RASCUNHO":
         raise RegraNegocio("Só se publica trilha em rascunho")
     for e in t.etapas:
         if db.get(Curso, e.curso_id).status != "PUBLICADO":
             raise RegraNegocio("Há curso não publicado (ou descontinuado) na trilha")
-    for anterior in db.scalars(select(Trilha).where(Trilha.coligada_id == t.coligada_id, Trilha.codigo == t.codigo,
-                                                    Trilha.status == "PUBLICADA")):
+    for anterior in db.scalars(select(TrilhaAprendizagem).where(TrilhaAprendizagem.coligada_id == t.coligada_id, TrilhaAprendizagem.codigo == t.codigo,
+                                                    TrilhaAprendizagem.status == "PUBLICADA")):
         anterior.status = "ENCERRADA"  # não aceita matrícula nova; as em curso seguem nela
     t.status = "PUBLICADA"
     db.flush()
@@ -169,7 +169,7 @@ def publicar_trilha(db: Session, t: Trilha, versao: int | None) -> Trilha:
 
 # ---- matrículas e progresso --------------------------------------------------------------------
 
-def matricular(db: Session, t: Trilha, funcionarios: list[int], filiais: list[int], data: date | None = None) -> list[Matricula]:
+def matricular(db: Session, t: TrilhaAprendizagem, funcionarios: list[int], filiais: list[int], data: date | None = None) -> list[Matricula]:
     if t.status != "PUBLICADA":
         raise RegraNegocio("Matrícula só em trilha publicada (versão vigente)")
     data = data or date.today()
@@ -178,7 +178,7 @@ def matricular(db: Session, t: Trilha, funcionarios: list[int], filiais: list[in
         f = db.get(Funcionario, fid)
         if f is None or f.filial_id not in filiais or f.situacao != "ATIVO":
             raise RegraNegocio("Só funcionários ativos da filial são matriculados")
-        versoes = select(Trilha.id).where(Trilha.coligada_id == t.coligada_id, Trilha.codigo == t.codigo)
+        versoes = select(TrilhaAprendizagem.id).where(TrilhaAprendizagem.coligada_id == t.coligada_id, TrilhaAprendizagem.codigo == t.codigo)
         if db.scalar(select(Matricula.id).where(Matricula.funcionario_id == fid, Matricula.trilha_id.in_(versoes),
                                                 Matricula.estado.in_(("MATRICULADO", "EM_ANDAMENTO")))):
             raise RegraNegocio(f"{f.nome} já está matriculado nesta trilha")
@@ -259,7 +259,7 @@ def _talvez_concluir(db: Session, m: Matricula) -> None:
     if all(p.status in ("APROVADO", "DISPENSADO") for p, e in obrigatorias if e.obrigatoria):
         m.estado, m.conclusao = "CONCLUIDA", date.today()
         db.flush()
-        t = db.get(Trilha, m.trilha_id)
+        t = db.get(TrilhaAprendizagem, m.trilha_id)
         f = db.get(Funcionario, m.funcionario_id)
         publicar_evento(db, "learning_completed", "hr_learning_enrollment", m.id, 1, coligada_id=t.coligada_id,
                         filial_id=f.filial_id, dados={"funcionario_id": f.id, "trilha": t.codigo,

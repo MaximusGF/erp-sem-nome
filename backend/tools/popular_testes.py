@@ -1279,6 +1279,91 @@ def rh_dominio14():
     return f"({'; '.join(feitos)})"
 
 
+@etapa("Engenharia técnica e Projetos: briefing, desenvolvimento com revisões presas ao hash, linha de base e aceite técnico")
+def engenharia_tecnica_e_projetos():
+    import hashlib
+    E = "/engenharia"
+    C, L, G = "eng.consultor@teste.local", "eng.lider@teste.local", "eng.gerente@teste.local"
+    feitos = []
+    contratos = [c for c in api.get(f"{E}/contratos", usuario=G) if (c.get("numero_contrato") or "").startswith("TST-ENG")]
+    alvos = []
+    for c in contratos:
+        det = api.get(f"{E}/contratos/{c['id']}", usuario=G)
+        aprovados = [a for a in det["ambientes_detalhe"] if a["situacao"] in ("APROVADO", "PASSADO")]
+        if aprovados:
+            alvos.append((det, aprovados))
+    if not alvos:
+        feitos.append("engenharia: nenhum ambiente com medição aprovada")
+    elif api.get(f"{E}/contratos/{alvos[0][0]['id']}/desenvolvimentos", usuario=G):
+        feitos.append("engenharia: já existia")
+    else:
+        consultor = next(u["id"] for u in lista("/usuarios") if u["email"] == C)
+        item = {"codigo": "M1", "descricao": "Armário superior", "material": "MDF 18mm", "acabamento": "Branco TX",
+                "largura_mm": 1200, "altura_mm": 700, "profundidade_mm": 350, "eletrica": "1 ponto LED"}
+        for det, _ in alvos[:2]:
+            if not any(b["status"] == "APROVADO" for b in api.get(f"{E}/contratos/{det['id']}/briefings", usuario=G)):
+                b = api.post(f"{E}/contratos/{det['id']}/briefings", {
+                    "estilo": "Contemporâneo", "moradores": "Casal com dois filhos; cozinha usada todos os dias",
+                    "necessidades": "Muito armazenamento e ilha para refeições rápidas",
+                    "stakeholders": [{"nome": "Cliente titular", "papel": "Cliente", "decisor": True}]}, usuario=G)
+                api.post(f"{E}/briefings/{b['id']}/aprovar", {"evidencia": "Aprovado em reunião com o cliente", "versao": b["versao"]},
+                         usuario=G)
+
+        def subir_doc(d, conteudo, nome):
+            r = api._req("POST", f"{E}/desenvolvimentos/{d['id']}/documento", usuario=G,
+                         files={"arquivo": (nome, conteudo, "application/pdf")})
+            return r
+
+        det, amb = alvos[0]
+        # A: R0 devolvida → R1 aprovada → liberada → aguardando aceite do cliente
+        d = api.post(f"{E}/contratos/{det['id']}/desenvolvimentos", {"ambiente_id": amb[0]["id"], "projetista_id": consultor}, usuario=G)
+        d = subir_doc(d, b"%PDF-1.4 TESTE R0", "projeto-r0.pdf")
+        d = api.put(f"{E}/desenvolvimentos/{d['id']}/revisao", {"versao_descritivo": "Layout inicial", "itens": [item], "versao": d["versao"]}, usuario=G)
+        d = api.post(f"{E}/desenvolvimentos/{d['id']}/submeter", {"versao": d["versao"]}, usuario=G)
+        d = api.post(f"{E}/desenvolvimentos/{d['id']}/apontamentos", {"item": "M1", "gravidade": "CRITICA", "localizacao": "Parede da coifa",
+                                                                     "descricao": "Armário sem distância mínima da coifa"}, usuario=L)
+        d = api.post(f"{E}/desenvolvimentos/{d['id']}/devolver", {"parecer": "Corrigir a altura sobre a coifa", "versao": d["versao"]}, usuario=L)
+        d = api.post(f"{E}/desenvolvimentos/{d['id']}/nova-revisao", {"motivo": "Correção do apontamento crítico", "versao": d["versao"]}, usuario=G)
+        d = subir_doc(d, b"%PDF-1.4 TESTE R1 corrigido", "projeto-r1.pdf")
+        d = api.put(f"{E}/desenvolvimentos/{d['id']}/revisao", {"itens": [{**item, "altura_mm": 600}], "versao": d["versao"]}, usuario=G)
+        ap = d["revisoes"][0]["apontamentos"][0]
+        d = api.post(f"{E}/desenvolvimentos/{d['id']}/apontamentos/{ap['id']}/tratar", {"estado": "CORRIGIDO",
+                                                                                      "tratativa": "Altura reduzida para 600 mm"}, usuario=G)
+        d = api.post(f"{E}/desenvolvimentos/{d['id']}/submeter", {"versao": d["versao"]}, usuario=G)
+        d = api.post(f"{E}/desenvolvimentos/{d['id']}/aprovar", {"hash_documento": hashlib.sha256(b"%PDF-1.4 TESTE R1 corrigido").hexdigest(),
+                                                                "parecer": "Aprovado tecnicamente", "versao": d["versao"]}, usuario=L)
+        d = api.post(f"{E}/desenvolvimentos/{d['id']}/liberar", {"versao": d["versao"]}, usuario=G)
+        api.post(f"{E}/desenvolvimentos/{d['id']}/entregar", {"versao": d["versao"]}, usuario=G)
+        feitos.append("desenvolvimento R1 liberado aguardando aceite do cliente")
+        # B: R0 em conferência com apontamento crítico aberto
+        segundo = amb[1] if len(amb) > 1 else (alvos[1][1][0] if len(alvos) > 1 else None)
+        det_b = det if len(amb) > 1 else (alvos[1][0] if len(alvos) > 1 else None)
+        if segundo:
+            d = api.post(f"{E}/contratos/{det_b['id']}/desenvolvimentos", {"ambiente_id": segundo["id"], "projetista_id": consultor}, usuario=G)
+            d = subir_doc(d, b"%PDF-1.4 TESTE B R0", "projeto-b-r0.pdf")
+            d = api.put(f"{E}/desenvolvimentos/{d['id']}/revisao", {"itens": [{**item, "codigo": "B1", "descricao": "Painel ripado"}],
+                                                                  "versao": d["versao"]}, usuario=G)
+            d = api.post(f"{E}/desenvolvimentos/{d['id']}/submeter", {"versao": d["versao"]}, usuario=G)
+            api.post(f"{E}/desenvolvimentos/{d['id']}/apontamentos", {"item": "B1", "gravidade": "CRITICA", "localizacao": "Tomada atrás do painel",
+                                                                     "descricao": "Painel cobre a tomada da TV"}, usuario=L)
+            feitos.append("desenvolvimento R0 em conferência com apontamento crítico")
+
+    # Projetos: linha de base e entrega com arquivo aguardando aceite técnico
+    prj = next((x for x in lista("/projetos/projetos") if x["codigo"] == "TST-OB1"), None)
+    if prj and not api.get(f"/projetos/projetos/{prj['id']}/linhas-base"):
+        api.post(f"/projetos/projetos/{prj['id']}/linhas-base", {"nome": "Cronograma aprovado", "motivo": "Aprovação do cronograma com o cliente"})
+        ativ = next((a for a in lista(f"/projetos/atividades?projeto_id={prj['id']}")), None)
+        eu = api.get("/auth/me")["usuario"]["id"]
+        e = api.post("/projetos/entregas", {"projeto_id": prj["id"], "atividade_id": ativ["id"] if ativ else None, "entregavel": "Cozinha montada",
+                                            "versao": "1", "data_entrega": str(HOJE), "responsavel_entrega_id": eu, "aceitador": "Cliente",
+                                            "criterio_aceite": "Vistoria sem pendências",
+                                            "checkpoints": [{"criterio": "Nivelamento", "evidencia": "fotos.zip"}]})
+        api.post(f"/projetos/entregas/{e['id']}/registrar")
+        api._req("POST", f"/projetos/entregas/{e['id']}/arquivos", files={"arquivo": ("as-built.pdf", b"%PDF as-built TESTE", "application/pdf")})
+        feitos.append("projeto TST-OB1 com linha de base e entrega aguardando aceite técnico")
+    return f"({'; '.join(feitos)})"
+
+
 def main():
     garantir_admin_da_carga()
     try:

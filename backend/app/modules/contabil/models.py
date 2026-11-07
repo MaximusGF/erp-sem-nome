@@ -231,7 +231,7 @@ class ConciliacaoContabil(Timestamped, Base):
     saldo_contabil: Mapped[Decimal] = mapped_column(Numeric(15, 2))
     saldo_auxiliar: Mapped[Decimal] = mapped_column(Numeric(15, 2))
     diferenca: Mapped[Decimal] = mapped_column(Numeric(15, 2))
-    situacao: Mapped[str] = mapped_column(String(10), default="PENDENTE")  # CONCILIADA | JUSTIFICADA | PENDENTE
+    situacao: Mapped[str] = mapped_column(String(12), default="PENDENTE")  # CONCILIADA | JUSTIFICADA | PENDENTE
     justificativa: Mapped[str | None] = mapped_column(String(500))
     usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
 

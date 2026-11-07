@@ -93,7 +93,7 @@ class EventoPrivacidade(Base):
     entidade_id: Mapped[int] = mapped_column(index=True)
     acao: Mapped[str] = mapped_column(String(30))
     estado_anterior: Mapped[str | None] = mapped_column(String(20))
-    estado_posterior: Mapped[str] = mapped_column(String(20))
+    estado_posterior: Mapped[str] = mapped_column(String(30))
     versao: Mapped[int]
     usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
     ocorrido_em: Mapped[datetime]

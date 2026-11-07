@@ -30,6 +30,9 @@ RECURSOS = {
     "ENG_CADASTROS": ("Engenharia: projetistas, eletrodomésticos e checklist", ("consultar", "incluir", "alterar")),
     "ENG_CONFIG": ("Engenharia: configurações da agenda", ("consultar", "alterar")),
     "ENG_AUDITORIA": ("Engenharia: auditoria completa", ("consultar",)),
+    "ENG_BRIEFING": ("Engenharia: briefing versionado do contrato", ("consultar", "alterar", "aprovar")),
+    "ENG_TECNICO": ("Engenharia: desenvolvimento técnico, revisões, liberação e aceite",
+                    ("consultar", "desenvolver", "conferir", "liberar", "aceite")),
 }
 
 _TUDO = {r: a for r, (_, a) in RECURSOS.items()}
@@ -56,6 +59,14 @@ PERMISSOES_PADRAO: dict[str, dict[str, tuple[str, ...]]] = {
 }
 for _perms in PERMISSOES_PADRAO.values():  # todos os papéis conversam nos contratos
     _perms["ENG_CONVERSAS"] = ("consultar", "incluir")
+# desenvolvimento técnico: consultor registra briefing e aceite do cliente; projetista (consultor/gerente) desenha;
+# líder e conferente conferem; gerente libera
+PERMISSOES_PADRAO[LIDER].update({"ENG_BRIEFING": ("consultar",), "ENG_TECNICO": ("consultar", "conferir")})
+PERMISSOES_PADRAO[CONFERENTE].update({"ENG_BRIEFING": ("consultar",), "ENG_TECNICO": ("consultar", "conferir")})
+PERMISSOES_PADRAO[CONSULTOR].update({"ENG_BRIEFING": ("consultar", "alterar", "aprovar"),
+                                     "ENG_TECNICO": ("consultar", "desenvolver", "aceite")})
+PERMISSOES_PADRAO[GERENTE].update({"ENG_BRIEFING": ("consultar", "alterar", "aprovar"),
+                                   "ENG_TECNICO": ("consultar", "desenvolver", "conferir", "liberar", "aceite")})
 NOMES_PERFIS = {MASTER: "Engenharia — Master (administração integral)",
                 GERENTE: "Engenharia — Gerente (exceções, desvios e liberações)",
                 LIDER: "Engenharia — Líder da conferência (agenda e equipe)",
@@ -150,9 +161,15 @@ def garantir_padroes(db: Session) -> None:
     from app.modules.seguranca.models import Perfil, PerfilPermissao
     for p in PAPEIS:
         codigo = f"ENG_{p}"
-        if db.scalar(select(Perfil.id).where(Perfil.sistema == SISTEMA, Perfil.codigo == codigo)) is None:
+        perfil = db.scalar(select(Perfil).where(Perfil.sistema == SISTEMA, Perfil.codigo == codigo))
+        if perfil is None:
             db.add(Perfil(sistema=SISTEMA, codigo=codigo, nome=NOMES_PERFIS[p], permissoes=[
                 PerfilPermissao(recurso=r, acoes=",".join(a)) for r, a in PERMISSOES_PADRAO[p].items()]))
+            continue
+        atuais = {pp.recurso: pp for pp in perfil.permissoes}  # recursos novos entram; nada é removido
+        for r, a in PERMISSOES_PADRAO[p].items():
+            if r not in atuais:
+                perfil.permissoes.append(PerfilPermissao(recurso=r, acoes=",".join(a)))
     for col in db.scalars(select(Coligada)):
         if not db.scalar(select(func.count(ItemChecklist.id)).where(ItemChecklist.coligada_id == col.id)):
             for contexto, itens in (("EM_OBRA", CHECKLIST_EM_OBRA), ("SEM_OBRA", CHECKLIST_SEM_OBRA)):

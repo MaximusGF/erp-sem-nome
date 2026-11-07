@@ -99,7 +99,7 @@ class Candidatura(Timestamped, Base):
     telefone: Mapped[str | None] = mapped_column(String(30))
     fonte: Mapped[str] = mapped_column(String(12))
     curriculo: Mapped[str | None] = mapped_column(Text)
-    etapa: Mapped[str] = mapped_column(String(16), default="TRIAGEM")
+    etapa: Mapped[str] = mapped_column(String(24), default="TRIAGEM")
     data_etapa: Mapped[date]
     entrevistador: Mapped[str | None] = mapped_column(String(120))
     avaliacao_tecnica: Mapped[str | None] = mapped_column(Text)

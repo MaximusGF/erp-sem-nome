@@ -38,6 +38,8 @@ const { TransportadorasRotas } = modulo(() => import('./pages/logistica_rotas'))
 const { RetencaoAuditoria } = modulo(() => import('./pages/implantacao')) // claude-1 — produção
 const Eng = modulo(() => import('./pages/engenharia')) // engenharia Bontempo
 const EngOp = modulo(() => import('./pages/engenharia_operacao'))
+const EngTec = modulo(() => import('./pages/engenharia_tecnico'))
+const PrjC = modulo(() => import('./pages/projetos_complementos')) // domínio 16: linha de base, versões, vínculos
 const Dsv = modulo(() => import('./pages/desenvolvimento')) // RH — competências e PDI (v5/v6)
 const DsvRH = modulo(() => import('./pages/desenvolvimento_rh')) // RH — domínio 14 completo
 const Chat = lazy(() => import('./pages/chat'))
@@ -141,7 +143,7 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/engenharia/contratos/:id', <Eng.ContratoEngenharia />], ['/engenharia/contratos/:id/relatorio', <Eng.RelatorioContrato />],
   ['/engenharia/agenda', <EngOp.AgendaEngenharia />], ['/engenharia/conferencia', <EngOp.ConferenciaEngenharia />],
   ['/engenharia/minhas-visitas', <EngOp.MinhasVisitas />], ['/engenharia/execucao', <EngOp.MinhasVisitas />],
-  ['/engenharia/visitas/:id', <EngOp.VisitaEngenharia />], ['/engenharia/aprovacoes', <EngOp.AprovacoesEngenharia />],
+  ['/engenharia/visitas/:id', <EngOp.VisitaEngenharia />], ['/engenharia/desenvolvimento', <EngTec.FilaDesenvolvimento />], ['/engenharia/aprovacoes', <EngOp.AprovacoesEngenharia />],
   ['/engenharia/alteracoes', <EngOp.AlteracoesEngenharia />], ['/engenharia/desvios', <EngOp.DesviosEngenharia />],
   ['/engenharia/indicadores', <EngOp.IndicadoresEngenharia />], ['/engenharia/cadastros', <EngOp.CadastrosEngenharia />],
   ['/engenharia/configuracoes', <EngOp.ConfiguracaoEngenharia />], ['/engenharia/auditoria', <EngOp.AuditoriaEngenharia />],
@@ -176,7 +178,7 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/projetos/portfolio', <Prj.PortfolioProjetos />], ['/projetos/cadastro', <Prj.CadastroProjetos />], ['/projetos/eap', <Prj.EapProjeto />],
   ['/projetos/cronograma', <Prj.CronogramaProjeto />], ['/projetos/alocacoes', <Prj.AlocacoesProjeto />], ['/projetos/apontamentos', <Prj.ApontamentosProjeto />],
   ['/projetos/despesas', <Prj.DespesasProjeto />], ['/projetos/consumos', <Prj.ConsumosProjeto />], ['/projetos/medicoes', <Prj.MedicoesProjeto />],
-  ['/projetos/mudancas', <Prj.MudancasEscopo />], ['/projetos/riscos', <Prj.RiscosProjeto />], ['/projetos/entregas', <Prj.EntregasProjeto />],
+  ['/projetos/mudancas', <Prj.MudancasEscopo />], ['/projetos/riscos', <Prj.RiscosProjeto />], ['/projetos/entregas', <Prj.EntregasProjeto />], ['/projetos/linha-base', <PrjC.LinhaBaseProjeto />], ['/projetos/entregas-versoes', <PrjC.EntregasVersoes />], ['/projetos/vinculos', <PrjC.VinculosProjeto />],
   ['/projetos/encerramento', <Prj.EncerramentoProjeto />], ['/projetos/parametros', <Prj.ParametrosProjetos />],
   // claude-2 — produção e MRP
   ['/producao/painel', <Prd.PainelProducao />], ['/producao/centros', <Prd.CentrosTrabalho />], ['/producao/fichas', <Prd.FichasTecnicas />],
