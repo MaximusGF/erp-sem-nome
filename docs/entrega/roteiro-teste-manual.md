@@ -397,6 +397,23 @@ calculado e a Iluminação LED só convidada, na categoria "Teste — Chapas e p
 | 12.F.9 | Bloquear sem falha recorrente | | Botão desabilitado / recusa |
 | 12.F.10 | Fornecedor bloqueado em nova RFQ ou OC | | "bloqueado pela política de fornecedores" |
 
+### 12.G — Serviços: OS em campo e aceite do cliente (WF-10)
+
+A carga deixa uma OS "TESTE CAMPO" despachada e outra concluída aguardando a validação do pós-venda.
+
+| # | Caminho | Passo | Resultado esperado |
+|---|---|---|---|
+| 12.G.1 | Serviços → Serviço em campo → OS despachada | Registrar entrada (com ou sem localização) | OS em execução; visita aberta |
+| 12.G.2 | | Pausar e tentar concluir | "Retome a OS antes de concluir" |
+| 12.G.3 | | Concluir com visita aberta | "Registre a saída da visita" |
+| 12.G.4 | OS concluída | Solicitar aceite antes de validar | "O pós-venda valida o serviço antes" |
+| 12.G.5 | | Reprovar a validação | OS volta a agendada (nova ida a campo), reabertura contada |
+| 12.G.6 | | Validar e solicitar aceite; rejeitar sem ressalvas | Recusa: registre as ressalvas |
+| 12.G.7 | | Rejeitar com ressalva | Pendências; OS continua concluída |
+| 12.G.8 | | Novo aceite com pendência aberta | Recusa; resolva e encerre as pendências |
+| 12.G.9 | | Aceite com item NOK sem foto | Recusa |
+| 12.G.10 | | Aceito | OS aceita; tentativa 2; assinatura com hash |
+
 <!-- ROTEIRO-NOVOS: fases dos módulos integrados no fechamento (segurança/identidades, administração técnica,
 comercial/CRM, contratos, portais, BI, estoque/WMS, patrimônio, manutenção, qualidade, produção, projetos) -->
 

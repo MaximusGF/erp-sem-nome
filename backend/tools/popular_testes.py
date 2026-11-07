@@ -1440,6 +1440,52 @@ def compras_desenvolvimento_fornecedor():
     return f"({'; '.join(feitos)})"
 
 
+@etapa("Serviços WF-10: OS despachada para campo e OS concluída aguardando a validação do pós-venda")
+def servicos_campo():
+    S = "/servicos"
+    ordens = lista(f"{S}/ordens")
+    if any((o.get("descricao_escopo") or "").startswith("TESTE CAMPO") for o in ordens):
+        return "(já existia)"
+    tecs = lista(f"{S}/tecnicos")
+    servs = lista(f"{S}/catalogo")
+    if not tecs or not servs:
+        raise Falha("rode antes a etapa de Serviços (técnico e catálogo)")
+    tec, serv = tecs[0], servs[0]
+    dia = None
+    for n in range(1, 20):
+        dd = HOJE + timedelta(days=n)
+        if api.get(f"{S}/tecnicos/{tec['id']}/disponibilidade", params={"data": str(dd)}).get("util"):
+            dia = dd
+            break
+    feitos = []
+    for k, (titulo, ate) in enumerate((("TESTE CAMPO Instalação de painel ripado", "despachada"),
+                                       ("TESTE CAMPO Regulagem de portas da cozinha", "concluida"))):
+        o = api.post(f"{S}/ordens", {"cliente_id": CTX["clientes"][0], "servico_id": serv["id"], "descricao_escopo": titulo,
+                                     "atividades": [{"tarefa": titulo.replace("TESTE CAMPO ", ""), "servico_id": serv["id"], "horas_previstas": 2}]})
+        campo = api.get(f"{S}/ordens/{o['id']}/campo")
+        hab = (tec.get("habilidades") or "").split(",")[0].strip() or None
+        api.put(f"{S}/ordens/{o['id']}/campo/tarefas", {"tarefas": [{"atividade_id": campo["tarefas"][0]["atividade_id"],
+                                                                      "habilidade": hab, "tempo_previsto_min": 120}]})
+        ini = 9 + 3 * k
+        api.post(f"{S}/ordens/{o['id']}/agendar", {"tecnico_id": tec["id"], "inicio": f"{dia}T{ini:02d}:00:00", "fim": f"{dia}T{ini + 2:02d}:00:00"})
+        api.post(f"{S}/ordens/{o['id']}/campo/despachar")
+        if ate == "concluida":
+            api.post(f"{S}/ordens/{o['id']}/campo/entrada", {"latitude": -3.0925, "longitude": -60.0187, "ocorrencia": "Cliente presente"})
+            from app.modules.servicos.models import ExecucaoOS
+            with SessionLocal() as db:
+                eid = db.scalar(select(ExecucaoOS.id).where(ExecucaoOS.os_id == o["id"], ExecucaoOS.estado == "EM_ANDAMENTO"))
+            agora_ = datetime.now()
+            itens = api.get(f"{S}/execucoes/{eid}").get("itens", []) if eid else []
+            api.put(f"{S}/execucoes/{eid}", {"chegada": (agora_ - timedelta(hours=1)).isoformat(timespec="seconds"),
+                                             "saida": agora_.isoformat(timespec="seconds"), "procedimentos": "Regulagem das dobradiças e alinhamento",
+                                             "itens": [{"id": i["id"], "resultado": "OK", "evidencia": "foto.jpg"} if i.get("tipo") == "OK_NOK"
+                                                       else {"id": i["id"], "valor_medido": 220} for i in itens]})
+            api.post(f"{S}/ordens/{o['id']}/campo/saida", {"ocorrencia": "Serviço finalizado"})
+            api.post(f"{S}/ordens/{o['id']}/campo/concluir")
+        feitos.append(f"OS {o['numero']}: {ate}")
+    return f"({'; '.join(feitos)})"
+
+
 def main():
     garantir_admin_da_carga()
     try:

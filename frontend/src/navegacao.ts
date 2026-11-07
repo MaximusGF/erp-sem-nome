@@ -59,7 +59,7 @@ export const AREAS: Area[] = [
     subs: [
       { nome: 'Atendimento', telas: [['/servicos/chamados', 'Chamados (kanban)', 'SRV_CHAMADOS'], ['/servicos/triagem', 'Triagem técnica', 'SRV_CHAMADOS'],
         ['/servicos/sla', 'SLA e escalonamento', 'SRV_SLA'], ['/servicos/portal', 'Portal de atendimento', 'SRV_PORTAL']] },
-      { nome: 'Ordens de serviço', telas: [['/servicos/orcamentos', 'Orçamentos de serviço', 'SRV_ORCAMENTOS'], ['/servicos/ordens', 'Ordens de serviço', 'SRV_ORDENS'],
+      { nome: 'Ordens de serviço', telas: [['/servicos/orcamentos', 'Orçamentos de serviço', 'SRV_ORCAMENTOS'], ['/servicos/ordens', 'Ordens de serviço', 'SRV_ORDENS'], ['/servicos/campo', 'Serviço em campo e aceite do cliente', 'SRV_ORDENS'],
         ['/servicos/agenda', 'Agenda de técnicos', 'SRV_AGENDA'], ['/servicos/execucao', 'Execução e checklist', 'SRV_ORDENS'],
         ['/servicos/faturamento', 'Faturamento de serviços', 'SRV_FATURAMENTO'], ['/servicos/garantias', 'Garantias', 'SRV_GARANTIAS'],
         ['/servicos/catalogo', 'Catálogo de serviços', 'SRV_CATALOGO']] },
