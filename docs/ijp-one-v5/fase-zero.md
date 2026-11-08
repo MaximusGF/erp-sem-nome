@@ -149,7 +149,7 @@ worktree próprio, com `row_version` nas entidades novas.
 | 5. Serviços — OS em campo e aceite do cliente (WF-10) | feito | `servicos/campo.py`, [servicos-campo.md](../servicos-campo.md) |
 | 6. Showroom, Marketing, PLM, PMO, Inovação, BPM e TI (31 a 35) | feito | `modules/expansao`, [expansao-dominios.md](../expansao-dominios.md) |
 | 6b. Fluxos F01–F18 (eventos nos pontos de origem, invariantes de borda, monitor) e saneamento F17 | feito | `integracoes/fluxos.py`, `cadastros/saneamento.py`, [fluxos-integracao.md](../fluxos-integracao.md) |
-| 7. Demais domínios ESTENDER | em andamento: 01 a 19 feitos | [corte7-estender.md](corte7-estender.md) |
+| 7. Demais domínios ESTENDER (01 a 30) | feito | [corte7-estender.md](corte7-estender.md) |
 
 Peça transversal entregue no corte 1: `integracoes/dominio.py` publica eventos de domínio no outbox existente com o
 envelope da v6 (`event_id`, versão do agregado, `correlation_id`, `causation_id`), idempotente pela versão.

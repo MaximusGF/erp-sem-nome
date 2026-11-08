@@ -204,3 +204,24 @@ indicadores com denominador nulo tratado (18-07).
 | 19-03 Chamados | Risco de segurança aciona bloqueio | Inspeção com risco alto/crítico gera solicitação emergencial; local PARADO interditado (F14) | — |
 | 19-05 OS | Liberar equipamento só após teste e inspeção final | Operações e apontamento obrigatórios | Conclusão exige teste funcional aprovado e inspeção final registrada |
 | 19-06/19-07 Histórico e laudos | Histórico imutável; laudo com evidência | Eventos; inspeção exige foto/assinatura | — |
+
+
+## 20 a 30 — Serviços, portal do cliente, contratos, importação, integrações, workflow, segurança, administração técnica, BI, documentos e LGPD
+
+Conferência tela a tela (regra de bloqueio da v5 → onde está no código):
+
+| Domínio | Já atendido no código | Acrescentado neste corte |
+|---|---|---|
+| 20 Serviços | Chamado/OS/aceite separados (WF-10, `servicos/campo.py`); garantia por termo; peças por lote sem estoque fictício | — |
+| 21 Portal do cliente | Consultas sempre pelo cliente da sessão; documento assinado imutável; consentimento de marketing separado do transacional | — |
+| 22 Contratos | Cláusula obrigatória reimposta; só minuta altera; aditivo é nova versão; assinatura com hash; prazos processuais com calendário | Obrigação só é cumprida com evidência registrada (22-07) |
+| 23 Importação | Permissão por entidade; modelo versionado; prévia (simular); linha inválida não trava as outras; idempotência por chave | Cadastro homologado não é sobrescrito (02-05) |
+| 24 Integrações | Segredos cifrados e nunca devolvidos; ID externo canônico; outbox idempotente; tentativas limitadas | Chave externa não re-aponta sem saneamento (02-04) |
+| 25 Workflow/BPM | Instância presa à versão do processo; devolução preserva trâmite; exceções com prazo e autoridade | Relógio do SLA corre só em dia útil do calendário corporativo (25-07) |
+| 26 Segurança | Sessão no servidor, revogável; usuário inativo derrubado a cada requisição; negar por padrão; escopo por filial; revisão de acessos segregada | — |
+| 27 Administração técnica | Restauração pela aplicação só em ambiente isolado; backup com histórico; jobs com registro de execução | — |
+| 28 BI | KPI versionado; alerta deduplicado (F18 no primeiro disparo); estimativa separada do realizado | — |
+| 29 Documentos | Versão publicada imutável; aprovação por hash; legal hold impede descarte | — |
+| 30 LGPD | Inventário de tratamento com base legal; anonimização respeita guarda fiscal (5 anos); incidentes com prazo | — |
+
+Teste novo: `test_dominios_20_30_v5.py` (SLA) e `test_contratos` (evidência obrigatória).

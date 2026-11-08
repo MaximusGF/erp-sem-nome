@@ -517,6 +517,8 @@ def cumprir(db: Session, c: Contrato, o: Obrigacao, evidencia: str | None, data:
         raise RegraNegocio(f"Obrigação já {o.estado.lower()}")
     if o.evidencia_prevista and not evidencia:
         raise RegraNegocio(f"Anexe a evidência prevista: {o.evidencia_prevista}")
+    if len((evidencia or "").strip()) < 5:  # v5 22-07: cumprida com evidência, não só por status manual
+        raise RegraNegocio("Registre a evidência do cumprimento (documento, protocolo ou relato com 5+ caracteres)")
     abertas = [e.entregavel for e in o.entregas if not e.aceita]
     if abertas:
         raise RegraNegocio(f"Entregas sem aceite: {', '.join(abertas)}")

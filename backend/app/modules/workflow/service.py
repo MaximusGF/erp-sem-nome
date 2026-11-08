@@ -55,9 +55,33 @@ def _evento(db: Session, inst: InstanciaWorkflow, acao: str, anterior: str | Non
                           acao=acao, estado_posterior=posterior, usuario_id=usuario_id, motivo=motivo))
 
 
-def _prazo(p: ProcessoWorkflow, nivel: NivelAlcada | None) -> datetime:
+def _prazo(p: ProcessoWorkflow, nivel: NivelAlcada | None, db: Session | None = None, inicio: datetime | None = None) -> datetime:
+    """v5 25-07: o relógio do SLA corre só em dias úteis do calendário corporativo (fim de semana e feriado pausam)."""
     horas = (nivel.sla_horas if nivel and nivel.sla_horas else p.sla_horas_padrao) or 48
-    return datetime.now() + timedelta(hours=horas)
+    momento, restante = inicio or datetime.now(), timedelta(hours=horas)
+    if db is None:
+        return momento + restante
+    try:
+        from app.modules.corporativo.service import eh_dia_util
+        with db.no_autoflush:
+            cache: dict = {}
+
+            def util(d):
+                if d not in cache:
+                    cache[d] = eh_dia_util(db, None, d)
+                return cache[d]
+            guarda = 0
+            while restante > timedelta(0) and guarda < 3700:
+                guarda += 1
+                fim_dia = datetime.combine(momento.date() + timedelta(days=1), datetime.min.time())
+                if not util(momento.date()):
+                    momento = fim_dia
+                    continue
+                passo = min(restante, fim_dia - momento)
+                momento, restante = momento + passo, restante - passo
+            return momento
+    except Exception:  # noqa: BLE001 — sem calendário disponível: horas corridas
+        return (inicio or datetime.now()) + timedelta(hours=horas)
 
 
 def abrir(db: Session, *, codigo_processo: str, coligada_id: int, filial_id: int | None, documento_tipo: str,
@@ -92,7 +116,7 @@ def abrir(db: Session, *, codigo_processo: str, coligada_id: int, filial_id: int
         db.add(TarefaWorkflow(
             instancia_id=inst.id, nivel_id=n.id, sequencia=n.sequencia, descricao=n.descricao, perfil_id=n.perfil_id,
             aprovador_id=n.aprovador_id, estado=PENDENTE if i == 0 else AGUARDANDO,
-            prazo=_prazo(p, n) if i == 0 else None))
+            prazo=_prazo(p, n, db) if i == 0 else None))
     inst.sequencia_atual = niveis[0].sequencia
     _evento(db, inst, "ABRIR", None, EM_APROVACAO, solicitante_id,
             f"{len(niveis)} nível(is) de alçada; valor {valor}")
@@ -226,7 +250,7 @@ def decidir(db: Session, tarefa: TarefaWorkflow, decisao: str, usuario: Usuario,
                         if t.estado == AGUARDANDO and t.sequencia > tarefa.sequencia), None)
         if proxima:
             proxima.estado = PENDENTE
-            proxima.prazo = _prazo(p, db.get(NivelAlcada, proxima.nivel_id) if proxima.nivel_id else None)
+            proxima.prazo = _prazo(p, db.get(NivelAlcada, proxima.nivel_id) if proxima.nivel_id else None, db)
             inst.sequencia_atual = proxima.sequencia
         else:
             inst.estado = APROVADA
@@ -301,7 +325,7 @@ def escalonar_vencidas(db: Session, coligada_id: int, usuario_id: int | None = N
         tarefa.decidido_em = agora
         tarefa.comentario = "Prazo vencido: escalonada automaticamente"
         proxima.estado = PENDENTE
-        proxima.prazo = _prazo(p, db.get(NivelAlcada, proxima.nivel_id) if proxima.nivel_id else None)
+        proxima.prazo = _prazo(p, db.get(NivelAlcada, proxima.nivel_id) if proxima.nivel_id else None, db)
         proxima.escalonada_de_id = tarefa.id
         inst.sequencia_atual = proxima.sequencia
         _evento(db, inst, "ESCALONAR", EM_APROVACAO, EM_APROVACAO, usuario_id,
