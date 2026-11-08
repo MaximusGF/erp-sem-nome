@@ -104,7 +104,11 @@ def recalcular_mps(db: Session, mps: PlanoMestre) -> None:
         s.estoque_projetado = q(saldo, 4)
         s.carga_horas = q(sum((engenharia.horas_operacao(o, s.quantidade_fabricar, roteiro.quantidade_referencia)
                                for o in ops), ZERO), 4) if s.quantidade_fabricar > 0 else ZERO
-        s.capacidade_disponivel = engenharia.capacidade_periodo(centro, s.semana, 7) if centro else ZERO
+        if centro:  # v5 17-03: calendário da filial e manutenção planejada dos equipamentos do centro
+            from app.modules.producao.capacidade_v5 import capacidade_planejada
+            s.capacidade_disponivel = capacidade_planejada(db, centro, s.semana, 7)["capacidade_liquida"]
+        else:
+            s.capacidade_disponivel = ZERO
 
 
 def realizado_semana(db: Session, mps: PlanoMestre, semana: date) -> Decimal:

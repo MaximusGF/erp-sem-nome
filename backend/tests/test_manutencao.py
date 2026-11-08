@@ -235,8 +235,11 @@ def test_solicitacao_ordem_e_execucao_com_pecas_e_bem_em_manutencao(client):
     _erro(client.post(f"/api/manutencao/ordens/{os_id}/concluir", json={"resultado": "Compressor operando"}),
           "pendentes")
     ops = [{"id": x["id"], "status": "CONCLUIDA"} for x in o["operacoes"]]
+    _erro(client.post(f"/api/manutencao/ordens/{os_id}/concluir", json={"resultado": "Compressor operando", "operacoes": ops}),
+          "teste funcional")
     o = _ok(client.post(f"/api/manutencao/ordens/{os_id}/concluir", json={"resultado": "Compressor operando",
-                                                                          "operacoes": ops}))
+                                                                          "operacoes": ops, "teste_funcional_ok": True,
+                                                                          "inspecao_final": "Pressão e vazamentos conferidos"}))
     assert o["status"] == "CONCLUIDA" and o["custo_pecas"] == 90
     assert o["custo_mao_obra"] == round(ap["horas_trabalhadas"] * 50, 2)
     assert o["custo_total"] == o["custo_pecas"] + o["custo_mao_obra"]

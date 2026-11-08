@@ -808,6 +808,9 @@ def concluir_inventario(db: Session, inv: InventarioPatrimonial, dados, usuario_
         if i.situacao == "PENDENTE":
             i.situacao = "NAO_LOCALIZADO"
     if dados.aplicar_localizacao:
+        sem_prova = [str(i.bem_id) for i in inv.itens if i.situacao == "LOCAL_DIVERGENTE" and i.bem_id and not (i.evidencia or "").strip()]
+        if sem_prova:  # v5 15-03: divergência com evidência antes de mudar a custódia
+            raise RegraNegocio("Para atualizar a localização, registre a evidência (foto ou termo) dos bens: " + ", ".join(sem_prova[:20]))
         for i in inv.itens:
             if i.situacao == "LOCAL_DIVERGENTE" and i.bem_id:
                 bem = db.get(Bem, i.bem_id)

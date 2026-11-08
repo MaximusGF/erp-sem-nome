@@ -166,3 +166,41 @@ Roteiro manual: fase 12.N.
 | 13-06 Formalizações | Mudança material invalida decisão anterior | Alteração após aprovação só por aditivo (nova versão) | — | idem |
 | 13-07 Carteira | Distingue venda, entrega, faturamento, recebimento | Carteira com estados separados | — | idem |
 | 13-08 Marcas e fluxos | Fluxo Bontempo não imposto a outras marcas | Fluxo por marca (planejados × mobiliário) | — | idem |
+
+
+## 15 — Patrimônio
+
+| Tela | Regra (v5) | Já existia | Acrescentado |
+|---|---|---|---|
+| 15-01/15-02 Mapa e ficha do bem | Identidade estável; não excluir bem com histórico | Plaqueta única; sem exclusão; eventos | — |
+| 15-03 Inventário | Divergência com evidência antes de mudar custódia | Avaria exige evidência | Atualizar localização exige evidência de cada bem com local divergente |
+| 15-04 Transferência | Localização muda após aceite | Aceite da origem e do destino | — |
+| 15-05 Histórico de manutenção | Ocorrência no ativo certo | OS ligada ao equipamento/bem | — |
+| 15-06 Alienação/descarte | Baixa e destinação conciliadas | Baixa com aprovação segregada, NF/título na venda | — |
+
+## 17 — Produção e MRP
+
+| Tela | Regra (v5) | Já existia | Acrescentado |
+|---|---|---|---|
+| 17-01 Engenharia/BOM | Produto de fabricante externo não vira produção própria | OP e MPS exigem ficha técnica ativa | — |
+| 17-02 Roteiros | Tempos e capacidade na unidade certa | Roteiro com quantidade de referência | — |
+| 17-03 Capacidade | Não prometer prazo sem manutenção e folgas | Capacidade por dias da semana | Calendário da filial e horas de manutenção planejada dos equipamentos vinculados ao centro (`producao/capacidade_v5.py`), usados no MPS |
+| 17-04/17-05 Ordens e apontamentos | Consumo só por movimento; sem apontar acima sem política | Tolerâncias de consumo e produção | — |
+| 17-06/17-07 Desvios e inspeções | Refugo não é item bom; lote reprovado fora do vendável | Refugo separado; lote bloqueado | — |
+| 17-08 Alteração técnica | Nova revisão não muda OP em andamento | OP copia a ficha vigente na criação | — |
+
+## 18 — Qualidade
+
+Planos de controle versionados com unidade obrigatória (18-01); falha bloqueia lotes conforme gravidade (18-02, WF-06);
+NC não encerra por tarefa concluída e CAPA com eficácia (18-03 a 18-05, WF-06); auditor diferente do auditado (18-06);
+indicadores com denominador nulo tratado (18-07).
+
+## 19 — Manutenção e facilities
+
+| Tela | Regra (v5) | Já existia | Acrescentado |
+|---|---|---|---|
+| 19-01 Mapa de instalações | Local estável | Equipamento/instalação com localização | — |
+| 19-02 Plano preventivo | Sem saltar períodos em silêncio | Uma OS por vez por plano; reprogramação com motivo | — |
+| 19-03 Chamados | Risco de segurança aciona bloqueio | Inspeção com risco alto/crítico gera solicitação emergencial; local PARADO interditado (F14) | — |
+| 19-05 OS | Liberar equipamento só após teste e inspeção final | Operações e apontamento obrigatórios | Conclusão exige teste funcional aprovado e inspeção final registrada |
+| 19-06/19-07 Histórico e laudos | Histórico imutável; laudo com evidência | Eventos; inspeção exige foto/assinatura | — |

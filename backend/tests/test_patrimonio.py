@@ -223,7 +223,7 @@ def test_inventario_patrimonial_coleta_e_divergencias(client):
     _erro(client.post(f"/api/patrimonio/inventarios/{inv['id']}/coletas", json={
         "coletas": [{"tombo": "INV-2", "local_fisico": "Sala 1", "avariado": True}]}), "evidência")
     inv = _ok(client.post(f"/api/patrimonio/inventarios/{inv['id']}/coletas", json={"coletas": [
-        {"tombo": "inv-1", "local_fisico": "Sala 1"}, {"tombo": "INV-2", "local_fisico": "Depósito"},
+        {"tombo": "inv-1", "local_fisico": "Sala 1"}, {"tombo": "INV-2", "local_fisico": "Depósito", "evidencia": "foto-deposito-inv2.jpg"},
         {"tombo": "XYZ-999", "local_fisico": "Sala 1"}]}))
     _erro(client.post(f"/api/patrimonio/inventarios/{inv['id']}/coletas", json={
         "coletas": [{"tombo": "INV-1", "local_fisico": "Sala 1"}]}), "já coletado")

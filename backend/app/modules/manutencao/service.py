@@ -830,12 +830,15 @@ def concluir_ordem(db: Session, o: OrdemManutencao, dados, usuario_id: int) -> O
                     if a.status == "REGISTRADO"]
     if not apontamentos:
         raise RegraNegocio("Registre ao menos um apontamento de execução antes de concluir")
+    if not getattr(dados, "teste_funcional_ok", False) or len((getattr(dados, "inspecao_final", None) or "").strip()) < 10:
+        raise RegraNegocio("Liberação do equipamento: confirme o teste funcional e registre a inspeção final (10+ caracteres)")
     p = parametros(db, _coligada(db, o.filial_id))
     horas = sum((a.horas_trabalhadas for a in apontamentos), ZERO)
     o.custo_pecas = q(sum((a.valor_pecas for a in apontamentos), ZERO))
     o.custo_mao_obra = q(horas * (p.custo_hora_padrao or ZERO))
     o.custo_total = q(o.custo_pecas + o.custo_mao_obra + (o.valor_terceiros or ZERO))
-    o.resultado, o.concluida_em, o.status = dados.resultado, agora(), "CONCLUIDA"
+    o.resultado, o.concluida_em, o.status = (f"{dados.resultado} | Teste funcional aprovado. Inspeção final: {dados.inspecao_final.strip()}",
+                                             agora(), "CONCLUIDA")
     e = db.get(Equipamento, o.equipamento_id)
     if o.fornecedor_id and o.valor_terceiros > 0:
         titulos = financeiro.gerar_titulos(

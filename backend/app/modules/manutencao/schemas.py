@@ -144,6 +144,9 @@ class OperacaoStatusIn(BaseModel):
 class ConcluirOrdemIn(BaseModel):
     resultado: str = Field(min_length=5)
     operacoes: list[OperacaoStatusIn] = []
+    # v5 19-05: o equipamento só é liberado depois do teste funcional e da inspeção final
+    teste_funcional_ok: bool = False
+    inspecao_final: str | None = Field(default=None, max_length=500)
 
 
 # ---- ERP-0273 execução -------------------------------------------------------------------------------------------

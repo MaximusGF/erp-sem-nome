@@ -457,7 +457,9 @@ export function ExecucaoOS() {
             <td><Opcoes valor={x.status} onChange={v => setConc({ ...conc, operacoes: conc.operacoes.map((y: any, j: number) => (j === i ? { ...y, status: v } : y)) })} opcoes={['CONCLUIDA', 'CANCELADA', 'PENDENTE']} /></td>
             <td><input value={x.observacao} onChange={e => setConc({ ...conc, operacoes: conc.operacoes.map((y: any, j: number) => (j === i ? { ...y, observacao: e.target.value } : y)) })} /></td></tr>)}</tbody></table></div>
         <div className="form"><label className="span4">Resultado *<textarea rows={3} value={conc.resultado} onChange={e => setConc({ ...conc, resultado: e.target.value })} /></label></div>
-        <div className="botoes"><button onClick={() => setConc(null)}>Cancelar</button><button className="primario" onClick={() => tentar(() => api(`/manutencao/ordens/${sel.id}/concluir`, { body: { resultado: conc.resultado, operacoes: conc.operacoes.map((x: any) => ({ id: x.id, status: x.status, observacao: x.observacao || null })) } }), setErro, r => { setConc(null); depois(r) })}>Concluir</button></div>
+        <div className="form"><label className="check span4"><input type="checkbox" checked={!!conc.teste_funcional_ok} onChange={e => setConc({ ...conc, teste_funcional_ok: e.target.checked })} />Teste funcional aprovado (obrigatório para liberar o equipamento)</label>
+          <label className="span4">Inspeção final *<textarea rows={2} value={conc.inspecao_final ?? ''} onChange={e => setConc({ ...conc, inspecao_final: e.target.value })} /></label></div>
+        <div className="botoes"><button onClick={() => setConc(null)}>Cancelar</button><button className="primario" onClick={() => tentar(() => api(`/manutencao/ordens/${sel.id}/concluir`, { body: { resultado: conc.resultado, teste_funcional_ok: !!conc.teste_funcional_ok, inspecao_final: conc.inspecao_final || null, operacoes: conc.operacoes.map((x: any) => ({ id: x.id, status: x.status, observacao: x.observacao || null })) } }), setErro, r => { setConc(null); depois(r) })}>Concluir</button></div>
       </Modal>}
     </>
   )
