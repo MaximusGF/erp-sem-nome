@@ -153,9 +153,12 @@ export function Leads() {
         <label className="span2">Assunto<input value={ativ.assunto} onChange={e => setAtiv({ ...ativ, assunto: e.target.value })} /></label>
         <label>Prevista<input type="date" value={ativ.data_prevista} onChange={e => setAtiv({ ...ativ, data_prevista: e.target.value })} /></label>
         <label>Realizada em<input type="date" value={ativ.data_realizada} onChange={e => setAtiv({ ...ativ, data_realizada: e.target.value })} /></label>
+        <label>Das<input type="time" value={ativ.hora_inicio ?? ''} onChange={e => setAtiv({ ...ativ, hora_inicio: e.target.value })} /></label>
+        <label>Até<input type="time" value={ativ.hora_fim ?? ''} onChange={e => setAtiv({ ...ativ, hora_fim: e.target.value })} /></label>
         <label className="span2">Resultado<input value={ativ.resultado} onChange={e => setAtiv({ ...ativ, resultado: e.target.value })} /></label>
+        <label className="span2">Exceção de horário sobreposto (justificativa)<input value={ativ.justificativa_sobreposicao ?? ''} onChange={e => setAtiv({ ...ativ, justificativa_sobreposicao: e.target.value })} /></label>
       </div>
-      <div className="botoes"><button className="primario" onClick={() => tentar(() => api(`${B}/leads/${det.id}/atividades`, { body: { ...ativ, data_realizada: nulo(ativ.data_realizada), resultado: nulo(ativ.resultado) } }), setErro, () => { setAtiv(null); abrir(det.id) })}>Registrar</button></div>
+      <div className="botoes"><button className="primario" onClick={() => tentar(() => api(`${B}/leads/${det.id}/atividades`, { body: { ...ativ, data_realizada: nulo(ativ.data_realizada), resultado: nulo(ativ.resultado), hora_inicio: nulo(ativ.hora_inicio ?? ''), hora_fim: nulo(ativ.hora_fim ?? ''), justificativa_sobreposicao: nulo(ativ.justificativa_sobreposicao ?? '') } }), setErro, () => { setAtiv(null); abrir(det.id) })}>Registrar</button></div>
     </Modal>}
 
     {conv && <Modal titulo="Converter em oportunidade" onFechar={() => setConv(null)} estreito>

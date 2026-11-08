@@ -448,6 +448,9 @@ def fechar_assistido(db: Session, coligada_id: int, ano: int, mes: int, forcar: 
     if not chk["pronto"] and not (forcar and motivo and len(motivo.strip()) >= 10):
         pendentes = ", ".join(p["descricao"] for p in chk["passos"] if not p["ok"])
         raise RegraNegocio(f"Pendências no fechamento: {pendentes}. Para fechar assim, informe o motivo")
+    conc = next((p for p in chk["passos"] if p["codigo"] == "CONCILIACAO"), None)
+    if conc is not None and not conc["ok"]:  # v5 11-03/11-05: conciliação é dependência obrigatória, não se força
+        raise RegraNegocio(f"Conciliação pendente ({conc['detalhe']}): concilie ou justifique formalmente antes de fechar")
     reaberto = db.scalar(select(ReaberturaPeriodo.id).where(
         ReaberturaPeriodo.coligada_id == coligada_id, ReaberturaPeriodo.ano == ano, ReaberturaPeriodo.mes == mes,
         ReaberturaPeriodo.refechado_em.is_(None)))

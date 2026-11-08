@@ -201,6 +201,7 @@ def _salvar_cr(db: Session, c: CentroResultado, dados: CentroResultadoIn) -> dic
         CentroResultadoCusto.centro_resultado_id != c.id)).first()
     if outros:
         raise RegraNegocio(f"Centro de custo já pertence ao centro de resultado {outros[1]}")
+    service.registrar_vigencia_cr(db, c.id, set(dados.centros_custo))  # v5 12-03: atribuição com vigência histórica
     for antigo in db.scalars(select(CentroResultadoCusto).where(CentroResultadoCusto.centro_resultado_id == c.id)):
         db.delete(antigo)
     for antigo in db.scalars(select(CentroResultadoIndicador).where(CentroResultadoIndicador.centro_resultado_id == c.id)):
@@ -224,6 +225,12 @@ def criar_centro_resultado(dados: CentroResultadoIn, ctx: Contexto = Depends(per
 def alterar_centro_resultado(id: int, dados: CentroResultadoIn, ctx: Contexto = Depends(perm(UNI, "alterar")),
                              db: Session = Depends(get_db)):
     return _salvar_cr(db, _obter(db, CentroResultado, id, "Centro de resultado"), dados)
+
+
+@router.get("/centros-resultado/atribuicao")
+def atribuicao_em(data: date, ctx: Contexto = Depends(perm(UNI, "consultar")), db: Session = Depends(get_db)):
+    """A qual centro de resultado cada centro de custo pertencia na data (relatórios históricos)."""
+    return service.atribuicao_cr(db, data)
 
 
 @router.get("/centros-resultado/{id}/desempenho")

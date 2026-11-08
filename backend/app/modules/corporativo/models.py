@@ -243,3 +243,14 @@ class NoOrganograma(Timestamped, Base):
     filial_id: Mapped[int | None] = mapped_column(ForeignKey("filiais.id"))
     ordem: Mapped[int] = mapped_column(default=0)
     ativo: Mapped[bool] = mapped_column(default=True)
+
+
+class HistoricoCrCusto(Base):
+    """Vigência da atribuição de um centro de custo a um centro de resultado (v5 IJPN-12-03)."""
+    __tablename__ = "corp_cr_historico"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    centro_custo_id: Mapped[int] = mapped_column(ForeignKey("centros_custo.id"), index=True)
+    centro_resultado_id: Mapped[int] = mapped_column(ForeignKey("corp_centros_resultado.id"), index=True)
+    vigente_desde: Mapped[date]
+    vigente_ate: Mapped[date | None]

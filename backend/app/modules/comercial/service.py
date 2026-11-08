@@ -297,10 +297,22 @@ def registrar_atividade(db: Session, coligada_id: int, entidade: str, entidade_i
         raise RegraNegocio("Atividade realizada exige o resultado do contato")
     if dados.data_realizada and dados.data_realizada > date.today():
         raise RegraNegocio("Data de realização não pode ser futura")
+    ini, fim = getattr(dados, "hora_inicio", None), getattr(dados, "hora_fim", None)
+    justif = (getattr(dados, "justificativa_sobreposicao", None) or "").strip()
+    if (ini is None) != (fim is None) or (ini and fim <= ini):
+        raise RegraNegocio("Informe início e fim do horário (fim depois do início)")
+    dono = usuario_id(db)
+    if ini and not dados.data_realizada and dono:
+        choque = db.scalars(select(Atividade).where(
+            Atividade.usuario_id == dono, Atividade.data_prevista == dados.data_prevista, Atividade.estado == "PENDENTE",
+            Atividade.hora_inicio.is_not(None), Atividade.hora_inicio < fim, Atividade.hora_fim > ini)).first()
+        if choque and len(justif) < 10:  # v5 13-01: sobreposição só como exceção registrada
+            raise RegraNegocio(f"Horário sobreposto a '{choque.assunto}' ({choque.hora_inicio}–{choque.hora_fim}): "
+                               "justifique a exceção (10+ caracteres) ou escolha outro horário")
     a = Atividade(coligada_id=coligada_id, entidade=entidade, entidade_id=entidade_id, tipo=dados.tipo,
                   assunto=dados.assunto, data_prevista=dados.data_prevista, data_realizada=dados.data_realizada,
                   resultado=dados.resultado, estado="REALIZADA" if dados.data_realizada else "PENDENTE",
-                  usuario_id=usuario_id(db))
+                  usuario_id=dono, hora_inicio=ini, hora_fim=fim, justificativa_sobreposicao=justif or None)
     db.add(a)
     db.flush()
     if entidade == "LEAD":

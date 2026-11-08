@@ -124,6 +124,10 @@ class Atividade(Timestamped, Base):
     resultado: Mapped[str | None] = mapped_column(String(255))
     estado: Mapped[str] = mapped_column(String(10), default="PENDENTE")  # PENDENTE | REALIZADA | CANCELADA
     usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    # v5 13-01: horário na agenda; sobreposição só com exceção justificada
+    hora_inicio: Mapped[str | None] = mapped_column(String(5))
+    hora_fim: Mapped[str | None] = mapped_column(String(5))
+    justificativa_sobreposicao: Mapped[str | None] = mapped_column(String(255))
 
 
 class Estagio(Timestamped, Base):

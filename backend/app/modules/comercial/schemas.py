@@ -70,6 +70,9 @@ class AtividadeIn(BaseModel):
     data_prevista: date = Field(default_factory=date.today)
     data_realizada: date | None = None
     resultado: str | None = Field(default=None, max_length=255)
+    hora_inicio: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}$")
+    hora_fim: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}$")
+    justificativa_sobreposicao: str | None = Field(default=None, max_length=255)
 
 
 class ConcluirAtividadeIn(BaseModel):

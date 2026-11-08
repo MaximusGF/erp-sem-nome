@@ -362,6 +362,12 @@ def executar_rateio(db: Session, regra: RegraRateio, competencia: str) -> Execuc
     if db.scalar(select(ExecucaoRateio.id).where(ExecucaoRateio.regra_id == regra.id,
                                                  ExecucaoRateio.competencia == competencia)):
         raise RegraNegocio("Rateio já executado nesta competência; estorne para refazer")
+    outra = db.execute(select(ExecucaoRateio, RegraRateio).join(RegraRateio, RegraRateio.id == ExecucaoRateio.regra_id).where(
+        RegraRateio.centro_origem_id == regra.centro_origem_id, RegraRateio.id != regra.id,
+        ExecucaoRateio.competencia == competencia)).first()
+    if outra:  # v5 12-05: o mesmo custo de origem não é rateado duas vezes
+        raise RegraNegocio(f"O custo deste centro de origem já foi rateado em {competencia} pela regra "
+                           f"'{outra[1].descricao}': estorne aquele rateio antes")
     destinos = json.loads(regra.destinos)
     if abs(sum(Decimal(str(d["percentual"])) for d in destinos) - 100) > Decimal("0.01"):
         raise RegraNegocio("Percentuais dos destinos devem somar 100%")

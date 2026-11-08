@@ -185,6 +185,10 @@ def listar_periodos(ctx: Contexto = Depends(PER), db: Session = Depends(get_db))
 
 @router.put("/periodos", response_model=PeriodoOut)
 def definir_periodo(dados: PeriodoIn, ctx: Contexto = Depends(PER), db: Session = Depends(get_db)):
+    from datetime import date as _date
+    if not dados.fechado and service.periodo_fechado(db, ctx.coligada.id, _date(dados.ano, dados.mes, 1)):
+        # v5 11-04: período encerrado não volta a ser editável sem a reabertura formal (motivo e trilha)
+        raise RegraNegocio("Período fechado: use a reabertura (Contábil → Períodos → Reabrir), que registra o motivo")
     return service.definir_periodo(db, ctx.coligada.id, dados.ano, dados.mes, dados.fechado)
 
 

@@ -586,3 +586,30 @@ def superior_imediato(db: Session, coligada_id: int, usuario_id: int) -> dict | 
         if nivel["responsavel_id"] and nivel["responsavel_id"] != usuario_id:
             return nivel
     return None
+
+
+# ---- vigência da atribuição centro de custo → centro de resultado (v5 IJPN-12-03) ---------------------------
+
+def registrar_vigencia_cr(db: Session, cr_id: int, novos: set[int], hoje: date | None = None) -> None:
+    from app.modules.corporativo.models import CentroResultadoCusto, HistoricoCrCusto
+    hoje = hoje or date.today()
+    atuais = set(db.scalars(select(CentroResultadoCusto.centro_custo_id).where(CentroResultadoCusto.centro_resultado_id == cr_id)))
+    for cc in atuais - novos:  # saiu deste CR: encerra a vigência ontem
+        for h in db.scalars(select(HistoricoCrCusto).where(HistoricoCrCusto.centro_custo_id == cc, HistoricoCrCusto.centro_resultado_id == cr_id,
+                                                           HistoricoCrCusto.vigente_ate.is_(None))):
+            h.vigente_ate = max(h.vigente_desde, hoje - timedelta(days=1))
+    for cc in novos - atuais:
+        db.add(HistoricoCrCusto(centro_custo_id=cc, centro_resultado_id=cr_id, vigente_desde=hoje))
+    for cc in novos & atuais:  # já existia antes do histórico: abre a vigência desde sempre
+        if not db.scalar(select(HistoricoCrCusto.id).where(HistoricoCrCusto.centro_custo_id == cc, HistoricoCrCusto.centro_resultado_id == cr_id)):
+            db.add(HistoricoCrCusto(centro_custo_id=cc, centro_resultado_id=cr_id, vigente_desde=date(2000, 1, 1)))
+    db.flush()
+
+
+def atribuicao_cr(db: Session, data: date) -> list[dict]:
+    from app.modules.corporativo.models import CentroResultado, HistoricoCrCusto
+    linhas = db.execute(select(HistoricoCrCusto, CentroResultado).join(CentroResultado, CentroResultado.id == HistoricoCrCusto.centro_resultado_id)
+                        .where(HistoricoCrCusto.vigente_desde <= data,
+                               (HistoricoCrCusto.vigente_ate.is_(None)) | (HistoricoCrCusto.vigente_ate >= data)))
+    return [{"centro_custo_id": h.centro_custo_id, "centro_resultado_id": cr.id, "centro_resultado": cr.codigo,
+             "vigente_desde": h.vigente_desde, "vigente_ate": h.vigente_ate} for h, cr in linhas]

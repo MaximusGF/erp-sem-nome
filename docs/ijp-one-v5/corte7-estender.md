@@ -132,3 +132,37 @@ Roteiro manual: fase 12.M.
 | 10-07 Painel de rejeições | Sem retransmitir em laço sem mudar a causa | Rejeição registrada no documento | Registro de cada rejeição com hash do XML; retransmissão recusada com o mesmo XML (exceto transitórias); painel | `test_nfe_rejeitada_*` |
 
 Roteiro manual: fase 12.N.
+
+
+## 11 — Contabilidade
+
+| Tela | Regra (v5) | Já existia | Acrescentado | Teste |
+|---|---|---|---|---|
+| 11-01/11-02 Razão e contabilização | Sem multiplicar partidas; débito = crédito | Validação de partidas dobradas por lançamento | — | `test_contabil*` |
+| 11-03 Conciliações | Não concluir com diferença sem tratamento formal | Justificativa por conta | Fechamento forçado recusado com conciliação pendente | `test_contabil_gestao` |
+| 11-04 Competências | Período encerrado sem edição direta | Lançamento em período fechado recusado | Reabrir só pela reabertura com motivo (a tela de períodos não reabre) | `test_dominios_11_13_v5::test_periodo_*` |
+| 11-05 Fechamento | Conciliação obrigatória antes de fechar | Checklist do fechamento | Conciliação não pode ser forçada | `test_contabil_gestao` |
+| 11-06/11-07 Demonstrações e eliminações | Rastreáveis; eliminação não apaga | Drill-down e eliminação em lançamentos próprios | — | `test_contabil_gestao` |
+
+## 12 — Controladoria e orçamento
+
+| Tela | Regra (v5) | Já existia | Acrescentado | Teste |
+|---|---|---|---|---|
+| 12-01/12-02 Planejamento e ciclos | Premissas versionadas; baseline imutável | Só rascunho é editado; cópia de versão com premissas; aprovação | — | `test_controladoria` |
+| 12-03 Centro de resultado | Atribuição por vigência histórica | Centro de custo pertence a um CR | Histórico com `vigente_desde/ate` e consulta da atribuição em uma data | `test_centro_de_resultado_*` |
+| 12-04/12-06 Forecast e cenários | Projeção não substitui fato; cenário não oficial | Forecast separado do realizado; disponível só do orçamento aprovado | — | `test_controladoria` |
+| 12-05 Rentabilidade | Mesmo custo não rateado duas vezes | Uma execução por regra e competência | Outra regra do mesmo centro de origem na competência é recusada | `test_mesmo_custo_*` |
+| 12-07 Desvios | Denominador zero tratado | Desvio percentual nulo sem orçado | — | idem |
+
+## 13 — Comercial, CRM e vendas
+
+| Tela | Regra (v5) | Já existia | Acrescentado | Teste |
+|---|---|---|---|---|
+| 13-01 Agenda comercial | Sem sobreposição sem exceção | Atividades por data | Horário (das/até) e recusa de sobreposição sem justificativa | `test_agenda_comercial_*` |
+| 13-02 Cliente 360 | Sem dados de outra empresa | Escopo por coligada e carteira | Cadastro 360 (domínio 02) | `test_cadastros_mestres_v5` |
+| 13-03 Oportunidades | Probabilidade não cria pedido/receita | Pedido só por conversão explícita | — | `test_comercial_crm` |
+| 13-04 Briefing | Mudança após aceite gera versão | Briefing de engenharia versionado | — | `test_engenharia_tecnico` |
+| 13-05 Propostas | Preço/margem do serviço oficial | Tabela de preço e política de desconto/alçada | — | `test_formalizacao` |
+| 13-06 Formalizações | Mudança material invalida decisão anterior | Alteração após aprovação só por aditivo (nova versão) | — | idem |
+| 13-07 Carteira | Distingue venda, entrega, faturamento, recebimento | Carteira com estados separados | — | idem |
+| 13-08 Marcas e fluxos | Fluxo Bontempo não imposto a outras marcas | Fluxo por marca (planejados × mobiliário) | — | idem |

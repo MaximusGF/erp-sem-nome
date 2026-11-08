@@ -87,6 +87,17 @@ def test_reabertura_registra_motivo_e_o_que_foi_lancado(client):
                                                           "partidas": _partidas(caixa, capital, 10)}).json()
     chk = client.get(f"/api/contabil/fechamento?ano={mes.year}&mes={mes.month}").json()
     assert any(p["codigo"] == "BALANCO" for p in chk["passos"])
+    # v5 11-05: conciliação é obrigatória — sem justificativa formal o fechamento forçado é recusado
+    r = client.post("/api/contabil/fechamento", json={"ano": mes.year, "mes": mes.month, "forcar": True,
+                                                      "motivo": "Pendências de outras áreas aceitas pela controladoria"})
+    if r.status_code == 422 and "Conciliação" in r.text:
+        from calendar import monthrange
+        base = mes.replace(day=monthrange(mes.year, mes.month)[1])
+        for c in client.get(f"/api/contabil/conciliacao?data_base={base}").json():
+            if c["situacao"] == "PENDENTE":
+                assert client.post("/api/contabil/conciliacao/justificar", json={
+                    "conta_id": c["conta_id"], "data_base": str(base),
+                    "justificativa": "Diferença de saldo de abertura conferida pela controladoria"}).status_code == 200
     r = client.post("/api/contabil/fechamento", json={"ano": mes.year, "mes": mes.month, "forcar": True,
                                                       "motivo": "Pendências de outras áreas aceitas pela controladoria"})
     assert r.status_code == 200, r.text
