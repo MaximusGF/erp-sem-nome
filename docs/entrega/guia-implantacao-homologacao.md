@@ -80,6 +80,46 @@ administrador técnico usado pela carga é desativado no fim.
 
 Esses usuários não são administradores: cada um vê só o que o seu perfil permite, o que é parte do teste.
 
+### Usuários por nível em cada módulo (senha `Teste@2026`)
+
+Cada módulo tem quatro usuários, um por nível. O e-mail segue o padrão **`<nível>.<módulo>@teste.local`**, por
+exemplo `diretor.financeiro@teste.local`, `gerente.compras@teste.local`, `analista.rh@teste.local`.
+
+| Nível | O que pode no módulo |
+|---|---|
+| `analista` | Consultar, incluir, alterar, enviar e executar. Não aprova, não confere, não cancela e não exclui |
+| `gestor` | O do analista, mais conferir, verificar, avaliar e inspecionar, cancelar e excluir |
+| `gerente` | O do gestor, mais aprovar, autorizar, homologar, validar, publicar, liberar e decidir |
+| `diretor` | Tudo do módulo, inclusive fechar, reabrir, estornar, encerrar, ver todos e dados sensíveis (como os dados médicos da SST) |
+
+| Módulo (trecho do e-mail) | Sistema |
+|---|---|
+| `administracao` | Serviços globais: segurança, workflow, corporativo, documentos, LGPD, integrações, BI |
+| `cadastros` | Cadastros e dados mestres |
+| `comercial` | Comercial, CRM, formalização e serviços |
+| `compras` | Compras e portal do fornecedor |
+| `estoque` | Estoque, WMS e logística |
+| `fiscal` | Fiscal |
+| `financeiro` | Financeiro, tesouraria e bancário |
+| `contabil` | Contabilidade e controladoria |
+| `patrimonio` | Patrimônio |
+| `rh` | RH, folha e desenvolvimento de pessoas |
+| `qualidade` | Qualidade |
+| `projetos` | Projetos e obras |
+| `producao` | Produção e MRP |
+| `manutencao` | Manutenção e facilities |
+| `engenharia` | Engenharia de projetos (usa os perfis nativos: analista = consultor, gestor = líder, gerente = gerente, diretor = master) |
+| `expansao` | Marketing, showroom, PLM, PMO, inovação, BPM e TI |
+| `inteligencia` | IJP Intelligence |
+| `juridico` | Jurídico e contratos |
+
+Além do perfil do módulo, todos recebem a base comum (painel, central de tarefas, solicitações, relatórios e
+linha do tempo). Gerente e diretor também aprovam tarefas do workflow e criam delegações. Na administração,
+só o diretor altera usuários, perfis, coligadas e filiais; abaixo dele é só consulta.
+
+Para testar a segregação, use dois níveis do mesmo módulo: o analista lança e o gerente aprova. Se o gerente
+tentar aprovar o que ele mesmo lançou, o sistema recusa.
+
 ## 5. Roteiro de homologação
 
 1. Siga o [roteiro de teste manual](roteiro-teste-manual.md) fase por fase; as fases 12.B a 12.O cobrem a v5/v6.

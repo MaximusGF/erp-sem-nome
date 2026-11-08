@@ -207,3 +207,10 @@ def test_importacao_de_titulos_csv(client):
     final = client.post("/api/financeiro/titulos/importar", data={"gravar": "true"}, files=arq)
     assert final.json()["importados"] == 2
     assert any(t["numero"] == "IMP100" for t in client.get("/api/financeiro/titulos?q=IMP100").json())
+
+
+def test_todo_recurso_pertence_a_um_sistema_valido():
+    """Recurso de sistema fora da lista não pode ser concedido a ninguém além do administrador (ex.: JURIDICO)."""
+    from app.modules.seguranca.recursos import RECURSOS, SISTEMAS
+    orfaos = sorted({v[0] for v in RECURSOS.values()} - set(SISTEMAS))
+    assert not orfaos, f"Sistemas sem cadastro: {orfaos}"

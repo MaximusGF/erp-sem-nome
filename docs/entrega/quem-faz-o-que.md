@@ -25,8 +25,8 @@ beneficia não aprova. Ninguém revisa o próprio acesso.
 ## 2. O administrador
 
 O usuário administrador tem **todas as ações de todos os recursos, em todos os módulos**: RH, financeiro, fiscal,
-compras, engenharia, inteligência, segurança, tudo. Por isso não existe um perfil "Diretor de RH" ou "Diretor
-financeiro" pronto: o administrador já cobre tudo isso, e os perfis de diretoria são criados pela própria empresa em
+compras, engenharia, inteligência, segurança, tudo. Na homologação também existem perfis de diretor, gerente, gestor e
+analista em cada módulo (seção 5); os perfis definitivos de diretoria a empresa ajusta em
 Segurança → Perfis (veja a seção 5).
 
 O que o administrador **não** faz, de propósito:
@@ -198,7 +198,7 @@ sistema aplica. Entre parênteses, o recurso e a ação exigidos.
 
 ## 5. Perfis sugeridos para a diretoria
 
-Não há perfis de diretoria prontos. A sugestão é criar, em Segurança → Perfis, um perfil por diretoria com
+Para produção, a sugestão é criar, em Segurança → Perfis, um perfil por diretoria com
 **consultar e aprovar** e sem **incluir** nas operações do dia a dia: assim o diretor decide sem ser também quem
 lança.
 
@@ -208,6 +208,10 @@ lança.
 | Diretoria financeira | Financeiro | `FIN_TITULOS` (consultar, aprovar), `FIN_APROVACOES` (consultar, aprovar), `BAN_PAGAMENTOS` (consultar, aprovar), `TES_FECHAMENTO` (consultar, reabrir), `CAD_CREDITO` (consultar, aprovar), `CTL_ORCAMENTO` e `CTL_CAPEX` (consultar, aprovar) |
 | Diretoria de operações | Compras e Estoque | `CMP_COTACOES` e `MOV_COMPRA` (consultar, aprovar), `EST_AJUSTES` e `EST_VALORIZACAO` (consultar, aprovar), `PAT_*` (consultar, aprovar) |
 | Diretoria geral | Corporativo | `CORP_MUDANCA_ORG` (consultar, aprovar), `CORP_POLITICAS` (consultar, aprovar), `WKF_TAREFAS` (consultar, aprovar) e consulta aos demais |
+
+Na homologação já existem usuários prontos nos quatro níveis de cada módulo (analista, gestor, gerente e
+diretor), descritos no [guia de implantação](guia-implantacao-homologacao.md). Os perfis deles (`NIV_ANALISTA`,
+`NIV_GESTOR`, `NIV_GERENTE`, `NIV_DIRETOR` em cada sistema) servem de ponto de partida para os perfis reais.
 
 Recomendação para quem é administrador e também diretor: usar **dois usuários**. A conta de administrador fica
 para configurar o sistema; a conta pessoal (com os perfis de diretoria e vinculada ao funcionário) é a do dia a

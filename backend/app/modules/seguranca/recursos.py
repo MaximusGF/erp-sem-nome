@@ -508,6 +508,7 @@ RECURSOS: dict[str, tuple[str, str, tuple[str, ...]]] = {
 }
 
 SISTEMAS["QUALIDADE"] = "Qualidade e conformidade"  # claude-2 — qualidade
+SISTEMAS["JURIDICO"] = "Jurídico e contratos"  # CTR_* (contratos, aditivos, medições, rescisões)
 
 # Engenharia Bontempo: contrato → ambientes → vistoria/medição → passagem de pasta
 SISTEMAS["ENGENHARIA"] = "Engenharia de projetos (Bontempo)"

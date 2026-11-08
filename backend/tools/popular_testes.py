@@ -12,6 +12,9 @@ Usuários criados (senha de todos: Teste@2026):
     carga.testes@erp.local (administrador da carga), consultor@teste.local, vendedor@teste.local,
     comprador@teste.local, aprovador@teste.local, financeiro@teste.local, rh@teste.local,
     rh.desenvolvimento@teste.local, avaliador@teste.local, gestor.obra@teste.local, carina@teste.local (PDI)
+    e, em cada módulo, quatro níveis: analista.<modulo>, gestor.<modulo>, gerente.<modulo> e diretor.<modulo>
+    @teste.local (módulos: administracao, cadastros, comercial, compras, estoque, fiscal, financeiro, contabil,
+    patrimonio, rh, qualidade, projetos, producao, manutencao, engenharia, expansao, inteligencia, juridico)
 """
 import json
 import secrets
@@ -215,6 +218,124 @@ def usuarios():
         api.put(f"/usuarios/{u['id']}/acessos", {"acessos": acessos, "filiais": []})
         CTX.setdefault("usuarios", {})[email] = u["id"]
     return f"({criados} novos, {len(USUARIOS)} no total)"
+
+
+# ---- usuários por nível em cada módulo -----------------------------------------------------------
+# Quatro níveis por sistema, do menor para o maior: analista (registra e executa), gestor (também confere,
+# cancela e exclui), gerente (também aprova, autoriza, homologa e publica) e diretor (tudo do sistema, inclusive
+# fechar, reabrir, estornar e ver todos). Nenhum é administrador: a segregação vale para todos.
+
+MODULOS_NIVEIS = {
+    # sistema: (trecho do e-mail, nome do módulo)
+    "GLOBAIS": ("administracao", "Administração e governança"), "CADASTROS": ("cadastros", "Cadastros"),
+    "COMERCIAL": ("comercial", "Comercial e serviços"), "COMPRAS": ("compras", "Compras"),
+    "ESTOQUE": ("estoque", "Estoque e logística"), "FISCAL": ("fiscal", "Fiscal"),
+    "FINANCEIRO": ("financeiro", "Financeiro e tesouraria"), "CONTABIL": ("contabil", "Contabilidade e controladoria"),
+    "PATRIMONIO": ("patrimonio", "Patrimônio"), "RH": ("rh", "RH e folha"), "QUALIDADE": ("qualidade", "Qualidade"),
+    "PROJETOS": ("projetos", "Projetos e obras"), "PRODUCAO": ("producao", "Produção"),
+    "MANUTENCAO": ("manutencao", "Manutenção"), "ENGENHARIA": ("engenharia", "Engenharia de projetos"),
+    "EXPANSAO": ("expansao", "Expansão (marketing, showroom, PLM, PMO, TI)"),
+    "INTELIGENCIA": ("inteligencia", "IJP Intelligence"), "JURIDICO": ("juridico", "Jurídico e contratos"),
+}
+NIVEIS = ("analista", "gestor", "gerente", "diretor")
+NOME_NIVEL = {"analista": "Analista", "gestor": "Gestor", "gerente": "Gerente", "diretor": "Diretor"}
+ACOES_DECIDE = {"aprovar", "autorizar", "homologar", "validar", "publicar", "decidir", "liberar", "reprovar",
+                "rejeitar", "recusar", "aceitar", "aceite", "revalidar", "parecer", "adjudicar", "conceder",
+                "efetivar", "firmar", "ativar", "escalonar", "assinar", "pactuar"}
+ACOES_CONFERE = {"conferir", "verificar", "avaliar", "inspecionar", "revisar", "analisar", "triar"}
+ACOES_EXCLUI = {"excluir", "cancelar"}
+ACOES_DIRETORIA = {"fechar", "reabrir", "estornar", "encerrar", "reverter", "revogar", "bloquear", "inativar",
+                   "suspender", "ver_todos", "regras", "administrar", "gerenciar", "redefinir", "rotacionar",
+                   "restaurar", "implantar", "transmitir", "pagar", "selar", "consolidar", "provisionar",
+                   "retificar", "inutilizar", "conectar", "integrar", "custo"}
+# Dados sensíveis e administração de acessos ficam com o diretor (e, no caso dos acessos, só consulta abaixo dele)
+SO_DIRETOR = {"RH_SST_MEDICO"}
+SO_CONSULTA_ABAIXO = ("SEG_", "CFG_COLIGADAS", "CFG_FILIAIS")
+# Engenharia já tem papéis próprios (agenda, conferência, gerência): os níveis usam os perfis nativos
+ENGENHARIA_NATIVO = {"analista": "CONSULTOR", "gestor": "LIDER", "gerente": "GERENTE", "diretor": "MASTER"}
+# Base comum (sistema GLOBAIS) para quem é de outro módulo: painel, tarefas, solicitações e relatórios
+BASE_GLOBAL = {
+    "operacao": {"PAINEL": ("consultar",), "WKF_TAREFAS": ("consultar",), "POR_SOLICITACOES": ("consultar", "incluir", "alterar", "enviar"),
+                 "RELATORIOS": ("consultar", "exportar"), "PLT_LINHA_TEMPO": ("consultar",), "CORP_POLITICAS": ("consultar",)},
+    "decisao": {"PAINEL": ("consultar",), "WKF_TAREFAS": ("consultar", "aprovar", "escalonar"),
+                "WKF_DELEGACOES": ("consultar", "incluir", "alterar"),
+                "POR_SOLICITACOES": ("consultar", "incluir", "alterar", "enviar"), "RELATORIOS": ("consultar", "exportar"),
+                "PLT_LINHA_TEMPO": ("consultar",), "CORP_POLITICAS": ("consultar",), "CUBOS": ("consultar", "executar")},
+}
+
+
+def acoes_do_nivel(recurso: str, acoes: tuple, nivel: str) -> list[str]:
+    if recurso in SO_DIRETOR and nivel != "diretor":
+        return []
+    if recurso.startswith(SO_CONSULTA_ABAIXO) and nivel != "diretor":
+        return ["consultar"] if "consultar" in acoes else []
+    if nivel == "diretor":
+        return list(acoes)
+    especiais = ACOES_DECIDE | ACOES_CONFERE | ACOES_EXCLUI | ACOES_DIRETORIA
+    permitidas = {a for a in acoes if a not in especiais}
+    if nivel in ("gestor", "gerente"):
+        permitidas |= {a for a in acoes if a in ACOES_EXCLUI | ACOES_CONFERE}
+    if nivel == "gerente":
+        permitidas |= {a for a in acoes if a in ACOES_DECIDE}
+    return [a for a in acoes if a in permitidas]
+
+
+def garantir_perfil(perfis: dict, sistema: str, codigo: str, nome: str, permissoes: list[tuple[str, list[str]]]) -> dict:
+    corpo = {"sistema": sistema, "codigo": codigo, "nome": nome[:80],
+             "permissoes": [{"recurso": r, "acoes": a} for r, a in permissoes if a]}
+    existente = perfis.get((sistema, codigo))
+    if existente is None:
+        perfis[(sistema, codigo)] = api.post("/perfis", corpo)
+    else:  # mantém o perfil em dia com recursos novos a cada carga
+        api.put(f"/perfis/{existente['id']}", corpo)
+    return perfis[(sistema, codigo)]
+
+
+@etapa("Usuários por nível em cada módulo (analista, gestor, gerente, diretor)")
+def usuarios_por_nivel():
+    from app.modules.seguranca.recursos import RECURSOS, SISTEMAS
+    coligada = CTX.get("coligada") or api.get("/coligadas")[0]["id"]
+    existentes = {u["email"]: u for u in lista("/usuarios")}
+    perfis = {(p["sistema"], p["codigo"]): p for p in lista("/perfis")}
+    base = {chave: garantir_perfil(perfis, "GLOBAIS", f"NIV_BASE_{chave[:4].upper()}",
+                                   f"Teste — base comum ({'aprova tarefas' if chave == 'decisao' else 'operação'})",
+                                   [(r, [x for x in a if x in RECURSOS[r][2]]) for r, a in acoes.items() if r in RECURSOS])
+            for chave, acoes in BASE_GLOBAL.items()}
+    criados, falhas = 0, []
+    for sistema, (trecho, modulo) in MODULOS_NIVEIS.items():
+        if sistema not in SISTEMAS:
+            falhas.append(f"{sistema}: sistema não cadastrado")
+            continue
+        recursos = [(r, v[2]) for r, v in RECURSOS.items() if v[0] == sistema]
+        for nivel in NIVEIS:
+            if sistema == "ENGENHARIA":
+                perfil = perfis.get(("ENGENHARIA", f"ENG_{ENGENHARIA_NATIVO[nivel]}"))
+            else:
+                perfil = garantir_perfil(perfis, sistema, f"NIV_{nivel.upper()}"[:15],
+                                         f"{NOME_NIVEL[nivel]} — {modulo}",
+                                         [(r, acoes_do_nivel(r, a, nivel)) for r, a in recursos])
+            if perfil is None:
+                falhas.append(f"{sistema}/{nivel}: perfil não encontrado")
+                continue
+            acessos = [{"coligada_id": coligada, "sistema": sistema, "perfil_id": perfil["id"], "supervisor": False}]
+            if sistema != "GLOBAIS":
+                b = base["decisao" if nivel in ("gerente", "diretor") else "operacao"]
+                acessos.append({"coligada_id": coligada, "sistema": "GLOBAIS", "perfil_id": b["id"], "supervisor": False})
+            email = f"{nivel}.{trecho}@teste.local"
+            try:
+                u = existentes.get(email)
+                if u is None:
+                    u = api.post("/usuarios", {"nome": f"{NOME_NIVEL[nivel]} de {modulo} (teste)"[:80], "email": email,
+                                               "senha": SENHA, "admin": False, "trocar_senha": False})
+                    criados += 1
+                api.put(f"/usuarios/{u['id']}/acessos", {"acessos": acessos, "filiais": []})
+                CTX.setdefault("usuarios", {})[email] = u["id"]
+            except Exception as exc:  # noqa: BLE001 — um conflito de segregação não impede os demais
+                falhas.append(f"{email}: {str(exc)[:160]}")
+    total = len(MODULOS_NIVEIS) * len(NIVEIS)
+    if falhas:
+        raise Falha(f"{criados} novos de {total}; falhas: " + " | ".join(falhas[:8]))
+    return f"({criados} novos, {total} no total: <nivel>.<modulo>@teste.local)"
 
 
 # ---- 1. cadastros -----------------------------------------------------------------------------
