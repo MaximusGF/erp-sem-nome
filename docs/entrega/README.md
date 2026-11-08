@@ -3,6 +3,7 @@
 | Documento | Para quem | Conteúdo |
 |---|---|---|
 | [Manual do usuário](manual-usuario.md) | Todos os usuários | Como entrar, navegar e usar cada área do menu; por que o sistema recusa uma ação; dúvidas frequentes |
+| [Quem faz o quê](quem-faz-o-que.md) | Todos, diretoria e administradores | Como o acesso funciona, o que o administrador pode e não pode, quem participa do PDI e, módulo a módulo, quem registra, quem aprova e quem não pode |
 | [Guias rápidos por perfil](guias-rapidos.md) | Comprador, aprovador, financeiro, fiscal, contador, estoque, vendas, engenharia, qualidade, RH, administrador | O que olhar todo dia, tarefas mais comuns e regras que mais aparecem |
 | [Guia de implantação e homologação](guia-implantacao-homologacao.md) | Implantação e TI | Ambientes, primeira instalação, atualização sem perder dados, carga de homologação, usuários de teste, operação |
 | [Roteiro de teste manual](roteiro-teste-manual.md) | Homologação | Passo a passo por fase com o resultado esperado (fases 12.B a 12.O cobrem a v5/v6) |

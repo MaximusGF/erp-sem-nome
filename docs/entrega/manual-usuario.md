@@ -61,6 +61,7 @@ sem uso; é só entrar de novo.
 | Serviços internos | Pedir um serviço de TI, RH, Facilities etc. Cada serviço tem o próprio formulário. Você acompanha a situação; quando a área resolver, você **confirma o atendimento** (com nota) ou **reabre** dizendo o que faltou. |
 | Minhas políticas | Ler e dar ciência das políticas da empresa. |
 
+| Meu desenvolvimento (PDI) | Ver o seu plano de desenvolvimento, dar ciência no pacto e concluir as suas ações. Só aparece quando o seu usuário está vinculado ao seu cadastro de funcionário; conta de administrador não tem PDI. Quem faz cada etapa está em [Quem faz o quê](quem-faz-o-que.md). |
 ---
 
 ## Parte 3 — Operação
