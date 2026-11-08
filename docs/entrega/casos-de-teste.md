@@ -193,6 +193,81 @@ recusada.
 
 ---
 
+## 11. Regras da v5/v6 (IJP One)
+
+Casos para tentar furar as regras acrescentadas na v5/v6. O passo a passo de cada área está nas fases 12.B a 12.O
+do [roteiro manual](roteiro-teste-manual.md).
+
+### 11.1 Segregação ("quem pede não aprova")
+
+| # | Caso | Esperado | Severidade se falhar |
+|---|---|---|---|
+| V01 | Pedir aumento de limite de crédito e aprovar com o mesmo usuário | 403 | S1 |
+| V02 | Subir o limite de crédito editando o cadastro do cliente | Recusa: só por solicitação | S1 |
+| V03 | Pedir exceção de crédito e aprovar com o mesmo usuário | 403 | S1 |
+| V04 | Usar a mesma exceção de crédito em dois pedidos | Segundo pedido barrado | S2 |
+| V05 | Bloquear pagamento de um título e liberar com o mesmo usuário | 403 | S1 |
+| V06 | Homologar/publicar o próprio pedido de cadastro (caixa de entrada) | 403 | S2 |
+| V07 | Aprovar a própria proposta de saneamento ou de mudança organizacional | 403 | S2 |
+| V08 | Publicar a própria regra de qualidade de cadastro ou regra do configurador | 403 | S2 |
+| V09 | Criar delegação em que você é o substituto de outra pessoa | 403 (autodelegação) | S1 |
+| V10 | Delegação com limite acima da alçada do titular | Recusa | S1 |
+
+### 11.2 Nada se perde, nada se sobrescreve
+
+| # | Caso | Esperado | Severidade |
+|---|---|---|---|
+| V11 | Importar com "atualizar" um cliente homologado com e-mail diferente | E-mail não muda; aparece em Conflitos de dados | S1 |
+| V12 | Vincular uma chave de outro sistema já ligada a outro cliente | Recusa: só por saneamento aprovado | S1 |
+| V13 | Excluir delegação que já vigorou | Recusa; revogar mantém histórico | S2 |
+| V14 | Editar regra fiscal publicada | Recusa: criar nova versão | S2 |
+| V15 | Revisar OC confirmada aumentando preço | Recusa: novo pedido ou aditivo | S2 |
+| V16 | Alterar ordem de um lote bancário aprovado e gerar remessa | Recusa: conteúdo mudou | S1 |
+| V17 | Reabrir período contábil pela tela de períodos | Recusa: usar Reabrir com motivo | S2 |
+| V18 | Simular atraso no IJP Intelligence e conferir o compromisso | Prazo do compromisso inalterado | S1 |
+
+### 11.3 Evidência e pré-condições
+
+| # | Caso | Esperado | Severidade |
+|---|---|---|---|
+| V19 | Concluir compromisso de entrega/instalação sem evidência | Recusa | S2 |
+| V20 | Cumprir obrigação contratual sem evidência | Recusa | S2 |
+| V21 | Concluir OS de manutenção sem teste funcional e inspeção final | Recusa | S2 |
+| V22 | Encerrar NC de fornecimento sem decidir a mercadoria | Não há como encerrar | S2 |
+| V23 | Entregar obrigação acessória sem recibo | Recusa | S2 |
+| V24 | Retransmitir NF-e rejeitada com o mesmo XML | Recusa: corrigir a causa | S2 |
+| V25 | Fechar contabilidade forçando com conciliação pendente | Recusa | S1 |
+| V26 | Atualizar localização no inventário de patrimônio sem evidência | Recusa | S3 |
+| V27 | Adjudicar proposta marcada "não conforme" | Recusa | S2 |
+| V28 | Proposta pelo portal do fornecedor sem o documento exigido pela categoria | Recusa citando o documento | S2 |
+
+### 11.4 Estoque, prazo e cálculo
+
+| # | Caso | Esperado | Severidade |
+|---|---|---|---|
+| V29 | Saldo de produto só em endereço de quarentena | Disponível = 0 | S1 |
+| V30 | Transferir de quarentena para picking | Recusa | S1 |
+| V31 | Devolver venda e consultar o saldo | Volta ao físico, bloqueado até a inspeção | S1 |
+| V32 | Consolidar requisições do mesmo produto em CX e UN sem conversão | Recusa | S2 |
+| V33 | Rateio de outra regra sobre o mesmo centro de origem na mesma competência | Recusa | S2 |
+| V34 | Promessa CTP sem estoque nem OC confirmada | Sem data firme; aprovar recusa | S2 |
+| V35 | Aprovar promessa calculada há mais de 24 h | Recusa: recalcular | S3 |
+| V36 | Configurar persiana com acabamento de outra coleção ou motor sem controle | Erros por opção com sugestão | S3 |
+| V37 | Enviar "preco" na configuração do produto | Recusa: sem override | S2 |
+
+### 11.5 Exposição de dados
+
+| # | Caso | Esperado | Severidade |
+|---|---|---|---|
+| V38 | Abrir o link público do passaporte digital | Sem fornecedor, pedido, NF ou dado pessoal | S1 |
+| V39 | Fornecedor A consultar NC ou proposta do fornecedor B pelo portal (trocando o ID na URL) | 404 | S1 |
+| V40 | Solicitante abrir o próprio chamado de serviço interno | Não vê anotações internas nem campos confidenciais | S1 |
+| V41 | Comprador abrir o mapa de RFQ com envelope fechado antes da abertura | Preços ocultos | S1 |
+| V42 | Usuário sem a ação "custo" abrir o configurador | Custo não aparece | S2 |
+| V43 | Confirmar vínculo entre sistemas com critério "nome similar" | Recusa | S2 |
+
+---
+
 ## Como registrar um defeito
 
 ```

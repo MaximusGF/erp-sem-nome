@@ -137,7 +137,8 @@ backend/app/
 backend/tools/       sincronizar_esquema, gerar_referencia, gerar_catalogo_atlas, especificacao_dominio
 backend/tests/       pytest (SQLite em memória)
 frontend/src/
-  App.tsx            MENU (grupos e itens) e ROTAS
+  App.tsx            ROTAS (carregamento preguiçoso)
+  navegacao.ts       menu: áreas, grupos e telas com o recurso de permissão
   api.ts             cliente HTTP (token, coligada, filial, tratamento de 401)
   auth.tsx           contexto de login, troca de senha, seleção de empresa e filial
   components/        componentes compartilhados
@@ -468,7 +469,7 @@ Antivírus ou proxy que inspecionam HTTPS quebram o `pip` e o `npm` no build. Co
 2. Crie `app/modules/<dominio>/` com `models.py`, `service.py`, `router.py`.
 3. Acrescente os recursos em `seguranca/recursos.py` e o router em `main.py`.
 4. Escreva os testes (fluxo feliz, recusas, isolamento) antes de marcar a tela como implementada.
-5. Faça a página em `frontend/src/pages/` e registre `MENU` e `ROTAS` em `App.tsx`; rode `npm run build`.
+5. Faça a página em `frontend/src/pages/`, registre a rota em `App.tsx` e o item de menu em `navegacao.ts`; rode `npx tsc --noEmit -p .`.
 6. Atualize `atlas/cobertura.py`, `atlas/cobertura_cadernos.py` e `docs/<dominio>.md`, com as lacunas.
 7. Rode a suíte inteira, regenere a referência (`python tools/gerar_referencia.py`) e, na instalação, rode o
    `sincronizar_esquema`.
@@ -479,7 +480,24 @@ Padrões completos de código e de escrita: [padroes-desenvolvimento.md](../padr
 
 ## 12. Catálogo de módulos
 
-<!-- CATALOGO-MODULOS: preenchido ao fim da integração de todas as frentes -->
+44 módulos em `backend/app/modules/`, cerca de 890 tabelas e 390 recursos de permissão em 17 sistemas de acesso.
+
+| Área | Módulos | Destaques |
+|---|---|---|
+| Plataforma | `core`, `seguranca`, `administracao`, `plataforma`, `atlas`, `consultas`, `comunicacao`, `workflow` | Empresas/filiais, usuários, perfis, MFA, SoD, sessões; administração técnica e backups; Atlas (cobertura das 415 telas); motor de aprovação com delegação e SLA em dias úteis; chat |
+| Corporativo e cadastros | `corporativo`, `cadastros`, `importacao`, `integracoes` | Organograma com versões e mudanças organizacionais (`estrutura.py`); políticas; governança de dados mestres (`governanca.py`), saneamento F17, complementos IJP One; importação idempotente; integrações, outbox, eventos de domínio, fluxos F01–F18, identidade entre sistemas |
+| Comercial e serviços | `comercial`, `formalizacao`, `portal`, `portal_cliente`, `portal_fornecedor`, `servicos`, `contratos` | CRM, preço, carteira; dossiê e formalização IJP; portal do solicitante e catálogo de serviços internos; portais externos; OS em campo e aceite (WF-10); contratos e jurídico |
+| Suprimentos | `compras`, `estoque`, `logistica` | P2P completo, sourcing, desenvolvimento de fornecedor (WF-05), complementos v5 (`dominio04.py`); WMS, inspeção de retorno; transporte, roteiros, containers |
+| Produção e qualidade | `producao`, `qualidade`, `manutencao`, `patrimonio` | BOM, MRP, capacidade com manutenção (`capacidade_v5.py`); NC/CAPA (WF-06); manutenção e facilities; patrimônio |
+| Projetos e engenharia | `projetos`, `engenharia` | Cronograma, linha de base, entregáveis; Engenharia Bontempo (IJPX-004 a 006) |
+| Finanças | `financeiro`, `financeiro_gestao`, `tesouraria`, `bancario`, `cobranca`, `contabil`, `controladoria`, `fiscal` | Títulos, crédito (`credito_v5.py`), conciliação, lotes CNAB/API com hash, cobrança; contabilidade e fechamento; orçamento e rateio; NF-e, SPED, apuração, regras versionadas (`regras_escopo.py`, `dominio10.py`) |
+| Pessoas | `folha`, `desenvolvimento` | Folha, ponto, eSocial, SST; competências, PDI, universidade, capacidade, carreira, desempenho |
+| Conformidade e análise | `documentos`, `lgpd`, `bi` | Gestão documental com retenção e legal hold; LGPD; BI, alertas, catálogo de indicadores (`catalogo_v5.py`) |
+| Expansão e inteligência | `expansao`, `inteligencia` | Motor comum dos domínios 31–35 (marketing, showroom, PLM, PMO, inovação, BPM, TI); IJP Intelligence (compromissos, simulação, riscos, CTP, mineração, configurador, passaporte) |
+
+A reconciliação da especificação com o código está em `docs/ijp-one-v5/`: [fase-zero.md](../ijp-one-v5/fase-zero.md),
+[corte7-estender.md](../ijp-one-v5/corte7-estender.md), [ijp-one-telas-backlog.md](../ijp-one-v5/ijp-one-telas-backlog.md)
+e a [matriz das 415 telas](../ijp-one-v5/matriz-415-reconciliada.csv).
 
 ---
 
@@ -493,3 +511,59 @@ Gere de novo depois de qualquer mudança de rota, modelo ou permissão: `python 
 | [referencia/modelo-dados.md](../referencia/modelo-dados.md) | todas as tabelas, colunas, tipos, chaves e únicos |
 | [referencia/permissoes.md](../referencia/permissoes.md) | recursos por sistema e as ações de cada um |
 | [referencia/telas.md](../referencia/telas.md) | cobertura do Atlas tela a tela, com rota e observação |
+
+---
+
+## 14. Extensões IJP One v5/v6 — padrões que se repetem
+
+### 14.1 Eventos de domínio e fluxos
+
+`integracoes/dominio.py::publicar_evento(db, tipo, agregado_tipo, agregado_id, versao, coligada_id=..., ...)` grava
+no outbox existente (`int_eventos_saida`) com o envelope da v6 (`event_id`, versão do agregado, `correlation_id`,
+`causation_id`, ator). A chave `agregado:id:vN` torna o evento idempotente. Publique **dentro da mesma transação**
+do comando. `integracoes/fluxos.py` cataloga os 18 fluxos (F01–F18), com os ganchos nos pontos de origem e o
+monitor em `GET /api/integracoes/fluxos`.
+
+### 14.2 Regras de negócio recorrentes
+
+| Regra | Como implementar | Exemplo |
+|---|---|---|
+| Quem pede não aprova | comparar `ctx.usuario.id` com o solicitante/criador e responder 403 | `cadastros/saneamento.py`, `financeiro/credito_v5.py` |
+| Concorrência otimista | `versao` com `version_id_col`; a ação recebe `versao` e responde 409 se diferente | `inteligencia/models.py`, `corporativo/estrutura.py` |
+| Mudança depois de aprovado = nova versão | estado imutável + registro novo com `versao` ou snapshot | `fiscal/regras_escopo.py`, `cadastros/governanca.py` (regras de qualidade) |
+| Evidência para concluir | texto mínimo ou referência obrigatória na ação de concluir | compromissos, obrigações contratuais, NC de fornecimento |
+| Histórico em vez de apagar | revogar/inativar/estornar; `DELETE` só para rascunho nunca usado | delegações, bloqueio de título |
+| Simulação nunca grava | calcular sobre snapshot e gravar só o resultado da simulação | `inteligencia/compromissos.py::simular` |
+
+### 14.3 Motor comum de expansão
+
+`expansao/motor.py` define entidades por dados: `Campo`, `Grade`, `Transicao` (com guardas e efeitos) e
+`Entidade`. Cada domínio novo é uma lista de definições (`definicoes_comercial.py`, `definicoes_gestao.py`) e
+ganha automaticamente API (`/api/expansao/{tipo}`), validação, versão, anexos com hash, histórico, eventos e a tela
+genérica `pages/expansao.tsx`.
+
+### 14.4 Esquema e compatibilidade
+
+- Mudanças de banco são **só aditivas**. Tabela nova nasce na subida (`create_all`); coluna nova ou alargada em
+  tabela existente vai por `tools/sincronizar_esquema.py --aplicar` (adiciona e alarga, nunca remove).
+- Colunas novas em tabela existente precisam de default ou aceitar nulo.
+- Para estender uma tabela grande sem mexer nela, use tabela complementar 1:1 (ex.: `cad_produto_complemento`,
+  `int_referencias_meta`, `fis_regras_escopo`).
+
+### 14.5 Proteções da suíte de testes
+
+- `tests/conftest.py` recusa no flush qualquer texto maior que o `VARCHAR` da coluna (o SQLite não recusa; o
+  Postgres sim — foi isso que derrubou uma subida em 2026-11-06).
+- `tests/test_integridade_modelos.py` recusa nome de classe de tabela repetido entre módulos (o registro do
+  SQLAlchemy quebra relações por nome).
+- `tests/test_auditoria_rotas.py` chama todas as rotas e falha em qualquer 5xx.
+- Suíte atual: cerca de 740 testes; a completa leva de 13 a 15 minutos. Evite rodar perto da meia-noite: testes
+  que fixam `HOJE` no carregamento do módulo falham se a data virar no meio da execução.
+
+### 14.6 Frontend
+
+- Rotas em `frontend/src/App.tsx` (`ROTAS`, carregamento preguiçoso por `modulo(() => import(...))`); menu em
+  `frontend/src/navegacao.ts` (área → grupos → `[rota, rótulo, recurso]`).
+- Páginas públicas (fora do login) ficam antes do `<Protegido />`: assinatura, verificação, portais e
+  `/passaporte/:token`.
+- Componentes de apoio: `Modal`, `Kpi`, `Situacao` (`components/FichaDominio`), `rotuloCodigo` (`rotulos.ts`).

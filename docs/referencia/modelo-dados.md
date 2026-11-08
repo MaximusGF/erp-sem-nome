@@ -1,6 +1,6 @@
 # Modelo de dados
 
-299 tabelas. Gerado por `backend/tools/gerar_referencia.py` a partir dos modelos SQLAlchemy.
+889 tabelas. Gerado por `backend/tools/gerar_referencia.py` a partir dos modelos SQLAlchemy.
 
 ## acordos
 
@@ -19,6 +19,502 @@
 | id | INTEGER | não | PK |
 | criado_em | DATETIME | não |  |
 | atualizado_em | DATETIME | não |  |
+
+## adm_casos_teste
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| suite_id | INTEGER | não | → adm_suites_teste.id |
+| codigo | VARCHAR(20) | não |  |
+| passos | TEXT | não |  |
+| esperado | TEXT | não |  |
+| realizado | TEXT | sim |  |
+| resultado | VARCHAR(8) | não |  |
+
+## adm_config_logs
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| servico | VARCHAR(60) | não | único |
+| nivel_log | VARCHAR(8) | não |  |
+| mascaramento_pii | BOOLEAN | não |  |
+| destino | VARCHAR(10) | não |  |
+| retencao | INTEGER | não |  |
+| responsavel | VARCHAR(120) | sim |  |
+| ambiente | VARCHAR(12) | não |  |
+| aplicado_em | DATETIME | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (servico)
+
+## adm_configuracao_valores
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| configuracao_id | INTEGER | não | → adm_configuracoes.id |
+| coligada_id | INTEGER | não | → coligadas.id |
+| filial_id | INTEGER | sim | → filiais.id |
+| valor | TEXT | não |  |
+| vigencia_inicio | DATE | não |  |
+| vigencia_fim | DATE | sim |  |
+| motivo | VARCHAR(300) | não |  |
+| ativo | BOOLEAN | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (configuracao_id, coligada_id, filial_id, vigencia_inicio)
+
+## adm_configuracao_versoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| configuracao_id | INTEGER | não | → adm_configuracoes.id |
+| numero | INTEGER | não |  |
+| escopo_ref | VARCHAR(20) | não |  |
+| valor_anterior | TEXT | sim |  |
+| valor_novo | TEXT | sim |  |
+| autor_id | INTEGER | sim | → usuarios.id |
+| data | DATETIME | não |  |
+| motivo | VARCHAR(300) | não |  |
+
+## adm_configuracoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| chave | VARCHAR(80) | não | único |
+| descricao | VARCHAR(255) | não |  |
+| modulo | VARCHAR(30) | não |  |
+| tipo | VARCHAR(10) | não |  |
+| opcoes | VARCHAR(500) | sim |  |
+| escopo | VARCHAR(8) | não |  |
+| valor_atual | TEXT | sim |  |
+| valor_padrao | TEXT | sim |  |
+| vigencia_inicio | DATE | sim |  |
+| alcada_alteracao | VARCHAR(12) | não |  |
+| permite_sobrescrever | BOOLEAN | não |  |
+| ambiente | VARCHAR(12) | não |  |
+| responsavel_id | INTEGER | sim | → usuarios.id |
+| versao | INTEGER | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (chave)
+
+## adm_execucao_tratativas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| execucao_id | INTEGER | não | → wkf_execucoes_rotina.id |
+| status | VARCHAR(12) | não |  |
+| observacao | TEXT | não |  |
+| responsavel_id | INTEGER | sim | → usuarios.id |
+| resolvido_em | DATETIME | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## adm_execucoes_backup
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| plano_id | INTEGER | não | → adm_planos_backup.id |
+| inicio | DATETIME | não |  |
+| fim | DATETIME | sim |  |
+| status | VARCHAR(18) | não |  |
+| arquivo | VARCHAR(400) | sim |  |
+| tamanho | INTEGER | sim |  |
+| sha256 | VARCHAR(64) | sim |  |
+| comando | TEXT | sim |  |
+| mensagem | TEXT | sim |  |
+| origem | VARCHAR(8) | não |  |
+
+## adm_extensoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| codigo | VARCHAR(40) | não | único |
+| nome | VARCHAR(120) | não |  |
+| tipo | VARCHAR(12) | não |  |
+| versao | VARCHAR(20) | não |  |
+| versao_minima_erp | VARCHAR(20) | não |  |
+| fornecedor | VARCHAR(120) | não |  |
+| hash_pacote | VARCHAR(64) | sim |  |
+| licenca_tipo | VARCHAR(12) | não |  |
+| licenca_chave_hash | VARCHAR(64) | sim |  |
+| licenca_validade | DATE | sim |  |
+| usuarios_max | INTEGER | sim |  |
+| status | VARCHAR(10) | não |  |
+| ativada_em | DATETIME | sim |  |
+| observacao | TEXT | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (codigo)
+
+## adm_feature_alvos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| flag_id | INTEGER | não | → adm_feature_flags.id |
+| grupo | VARCHAR(20) | não |  |
+| coligada_id | INTEGER | sim | → coligadas.id |
+| habilitado | BOOLEAN | não |  |
+
+## adm_feature_flags
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| chave_feature | VARCHAR(60) | não | único |
+| descricao | VARCHAR(255) | não |  |
+| modulos_afetados | VARCHAR(200) | não |  |
+| valor_habilitada | BOOLEAN | não |  |
+| percentual_rollout | INTEGER | não |  |
+| data_vigencia_inicio | DATE | sim |  |
+| data_vigencia_fim | DATE | sim |  |
+| ambiente | VARCHAR(12) | não |  |
+| responsavel_id | INTEGER | sim | → usuarios.id |
+| status | VARCHAR(10) | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (chave_feature)
+
+## adm_filas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| nome_fila | VARCHAR(40) | não | único |
+| origem | VARCHAR(20) | não |  |
+| prioridade | INTEGER | não |  |
+| consumidor | VARCHAR(40) | sim |  |
+| dlq_configurada | BOOLEAN | não |  |
+| max_tentativas | INTEGER | não |  |
+| retencao | INTEGER | não |  |
+| alerta_limite | INTEGER | não |  |
+| ambiente | VARCHAR(12) | não |  |
+| ativo | BOOLEAN | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (nome_fila)
+
+## adm_incidentes_ti
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| numero | VARCHAR(20) | não | único |
+| titulo | VARCHAR(150) | não |  |
+| descricao | TEXT | não |  |
+| item_configuracao_id | INTEGER | sim | → adm_itens_configuracao.id |
+| impacto | INTEGER | não |  |
+| urgencia | INTEGER | não |  |
+| prioridade | VARCHAR(2) | não |  |
+| prazo | DATETIME | não |  |
+| responsavel_id | INTEGER | sim | → usuarios.id |
+| problema_id | INTEGER | sim | → adm_problemas.id |
+| status | VARCHAR(14) | não |  |
+| solucao | TEXT | sim |  |
+| resolvido_em | DATETIME | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (numero)
+
+## adm_integracao_roteamentos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| parametro_id | INTEGER | não | → adm_parametros_integracao.id |
+| evento | VARCHAR(60) | não |  |
+| destino | VARCHAR(200) | não |  |
+| versao | VARCHAR(10) | não |  |
+
+## adm_itens_configuracao
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| codigo | VARCHAR(30) | não | único |
+| nome | VARCHAR(120) | não |  |
+| tipo | VARCHAR(12) | não |  |
+| ambiente | VARCHAR(12) | não |  |
+| versao | VARCHAR(40) | sim |  |
+| criticidade | VARCHAR(8) | não |  |
+| responsavel | VARCHAR(120) | sim |  |
+| dependencias | VARCHAR(300) | sim |  |
+| status | VARCHAR(10) | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (codigo)
+
+## adm_limites_alerta
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| servico | VARCHAR(40) | não |  |
+| metrica | VARCHAR(30) | não |  |
+| limite | NUMERIC(15, 4) | não |  |
+| severidade | VARCHAR(8) | não |  |
+| ativo | BOOLEAN | não |  |
+| responsavel_tecnico | VARCHAR(120) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (servico, metrica)
+
+## adm_log_indices
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| config_id | INTEGER | não | → adm_config_logs.id |
+| campo | VARCHAR(40) | não |  |
+| frequencia | VARCHAR(10) | não |  |
+| status | VARCHAR(10) | não |  |
+
+## adm_manutencao
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| ativo | BOOLEAN | não |  |
+| mensagem | VARCHAR(300) | não |  |
+| motivo | VARCHAR(300) | sim |  |
+| inicio | DATETIME | sim |  |
+| fim_previsto | DATETIME | sim |  |
+| alterado_por | INTEGER | sim | → usuarios.id |
+| alterado_em | DATETIME | sim |  |
+
+## adm_metricas_banco
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| data | DATETIME | não |  |
+| metrica | VARCHAR(40) | não |  |
+| valor | NUMERIC(18, 4) | não |  |
+| unidade | VARCHAR(10) | não |  |
+
+## adm_mudancas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| numero | VARCHAR(20) | não | único |
+| titulo | VARCHAR(150) | não |  |
+| tipo | VARCHAR(12) | não |  |
+| risco | VARCHAR(8) | não |  |
+| problema_id | INTEGER | sim | → adm_problemas.id |
+| item_configuracao_id | INTEGER | sim | → adm_itens_configuracao.id |
+| release_id | INTEGER | sim | → adm_releases.id |
+| plano_implantacao | TEXT | não |  |
+| plano_rollback | TEXT | sim |  |
+| janela_inicio | DATETIME | sim |  |
+| janela_fim | DATETIME | sim |  |
+| solicitante_id | INTEGER | sim | → usuarios.id |
+| aprovador_id | INTEGER | sim | → usuarios.id |
+| parecer | VARCHAR(500) | sim |  |
+| status | VARCHAR(12) | não |  |
+| implantada_em | DATETIME | sim |  |
+| resultado | TEXT | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (numero)
+
+## adm_parametros_integracao
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| sistema | VARCHAR(60) | não |  |
+| sistema_externo_id | INTEGER | sim | → int_sistemas.id |
+| endpoint | VARCHAR(300) | não |  |
+| timeout | INTEGER | não |  |
+| retry_max | INTEGER | não |  |
+| retry_backoff_segundos | INTEGER | não |  |
+| limite_rate | INTEGER | não |  |
+| cofre_credencial | VARCHAR(200) | sim |  |
+| ambiente | VARCHAR(12) | não |  |
+| monitor_alerta | VARCHAR(200) | sim |  |
+| status | VARCHAR(10) | não |  |
+| ultimo_teste | DATETIME | sim |  |
+| ultimo_teste_resultado | VARCHAR(300) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (sistema, ambiente)
+
+## adm_planos_backup
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| nome | VARCHAR(80) | não | único |
+| ambiente | VARCHAR(12) | não |  |
+| fonte_dados | VARCHAR(200) | não |  |
+| frequencia | VARCHAR(8) | não |  |
+| criptografia | BOOLEAN | não |  |
+| local_backup | VARCHAR(300) | não |  |
+| retencao | INTEGER | não |  |
+| rpo_horas | INTEGER | não |  |
+| rto_horas | INTEGER | não |  |
+| responsavel_tecnico | VARCHAR(120) | sim |  |
+| teste_restore_ultimo | DATETIME | sim |  |
+| hora_inicio | INTEGER | sim |  |
+| ativo | BOOLEAN | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (nome)
+
+## adm_problemas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| numero | VARCHAR(20) | não | único |
+| titulo | VARCHAR(150) | não |  |
+| causa_raiz | TEXT | sim |  |
+| solucao_contorno | TEXT | sim |  |
+| responsavel_id | INTEGER | sim | → usuarios.id |
+| status | VARCHAR(14) | não |  |
+| resolvido_em | DATETIME | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (numero)
+
+## adm_release_itens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| release_id | INTEGER | não | → adm_releases.id |
+| item | VARCHAR(200) | não |  |
+| ticket | VARCHAR(40) | sim |  |
+| tipo | VARCHAR(10) | não |  |
+| status | VARCHAR(10) | não |  |
+
+## adm_releases
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| release | VARCHAR(20) | não |  |
+| commit_hash | VARCHAR(40) | não |  |
+| ambiente_destino | VARCHAR(12) | não |  |
+| data_implantacao | DATETIME | sim |  |
+| checklist_migracao | TEXT | sim |  |
+| plano_rollback | TEXT | sim |  |
+| solicitante_id | INTEGER | sim | → usuarios.id |
+| responsavel_aprovacao_id | INTEGER | sim | → usuarios.id |
+| aprovado_em | DATETIME | sim |  |
+| implantado_em | DATETIME | sim |  |
+| status | VARCHAR(10) | não |  |
+| observacao | TEXT | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (release, ambiente_destino)
+
+## adm_repositorios_storage
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| repositorio | VARCHAR(60) | não | único |
+| tipo | VARCHAR(10) | não |  |
+| origem | VARCHAR(30) | não |  |
+| criptografia | VARCHAR(30) | não |  |
+| retencao_politica | VARCHAR(200) | sim |  |
+| limite_gb | NUMERIC(12, 3) | não |  |
+| responsavel_tecnico | VARCHAR(120) | sim |  |
+| ambiente | VARCHAR(12) | não |  |
+| ultima_verificacao | DATETIME | sim |  |
+| ultima_verificacao_resultado | VARCHAR(300) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (repositorio)
+
+## adm_restauracoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| plano_id | INTEGER | não | → adm_planos_backup.id |
+| execucao_id | INTEGER | não | → adm_execucoes_backup.id |
+| data | DATETIME | não |  |
+| ambiente_isolado | BOOLEAN | não |  |
+| resultado | VARCHAR(10) | não |  |
+| detalhe | TEXT | sim |  |
+| responsavel_id | INTEGER | sim | → usuarios.id |
+| duracao_segundos | INTEGER | sim |  |
+
+## adm_suites_teste
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| suite_testes | VARCHAR(120) | não |  |
+| ambiente | VARCHAR(12) | não |  |
+| ambiente_isolado | BOOLEAN | não |  |
+| conjunto_dados_sinteticos | TEXT | sim |  |
+| mascara_sensiveis | BOOLEAN | não |  |
+| criterios_aceite | TEXT | não |  |
+| versao_aplicacao | VARCHAR(20) | sim |  |
+| responsavel_id | INTEGER | sim | → usuarios.id |
+| status | VARCHAR(12) | não |  |
+| resultados | TEXT | sim |  |
+| concluida_em | DATETIME | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## adm_tarefas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| nome_job | VARCHAR(40) | não | único |
+| cron | VARCHAR(60) | não |  |
+| timezone | VARCHAR(40) | não |  |
+| servico_executor | VARCHAR(40) | não |  |
+| parametros | TEXT | sim |  |
+| tempo_maximo | INTEGER | não |  |
+| retry_policy | VARCHAR(12) | não |  |
+| habilitado | BOOLEAN | não |  |
+| responsavel_id | INTEGER | sim | → usuarios.id |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (nome_job)
+
+## adm_verificacoes_saude
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| data_execucao | DATETIME | não |  |
+| status_operacional | VARCHAR(10) | não |  |
+| alertas | INTEGER | não |  |
+| detalhe | TEXT | não |  |
+| usuario_id | INTEGER | sim | → usuarios.id |
 
 ## ajustes_apuracao
 
@@ -46,6 +542,9 @@
 | perfil_id | INTEGER | sim | → perfis.id |
 | aprovador_id | INTEGER | sim | → usuarios.id |
 | ativo | BOOLEAN | não |  |
+| quorum | INTEGER | não |  |
+| substituto_id | INTEGER | sim | → usuarios.id |
+| substituto_ate | DATE | sim |  |
 | id | INTEGER | não | PK |
 | criado_em | DATETIME | não |  |
 | atualizado_em | DATETIME | não |  |
@@ -234,7 +733,7 @@
 | criado_em | DATETIME | não |  |
 | atualizado_em | DATETIME | não |  |
 
-Únicos compostos: (conta_bancaria_id); (convenio_cobranca_id); (convenio_id)
+Únicos compostos: (convenio_id); (conta_bancaria_id); (convenio_cobranca_id)
 
 ## ban_eventos_ordem
 
@@ -339,9 +838,91 @@
 | aprovado_em | DATETIME | sim |  |
 | observacao | VARCHAR(255) | sim |  |
 | motivo_cancelamento | VARCHAR(255) | sim |  |
+| hash_aprovado | VARCHAR(64) | sim |  |
 | id | INTEGER | não | PK |
 | criado_em | DATETIME | não |  |
 | atualizado_em | DATETIME | não |  |
+
+## ban_of_agregadores
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | único → coligadas.id |
+| provedor | VARCHAR(10) | não |  |
+| ambiente | VARCHAR(12) | não |  |
+| base_url | VARCHAR(300) | não |  |
+| connect_script_url | VARCHAR(300) | sim |  |
+| connect_url | VARCHAR(300) | sim |  |
+| client_id | VARCHAR(200) | não |  |
+| segredos | BLOB | sim |  |
+| ativo | BOOLEAN | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id)
+
+## ban_of_conexoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| agregador_id | INTEGER | não | → ban_of_agregadores.id |
+| item_id | VARCHAR(60) | não |  |
+| conector_id | VARCHAR(30) | sim |  |
+| banco | VARCHAR(120) | não |  |
+| status | VARCHAR(24) | não |  |
+| status_externo | VARCHAR(40) | sim |  |
+| consentimento_ate | DATETIME | sim |  |
+| ultima_sincronizacao | DATETIME | sim |  |
+| mensagem | VARCHAR(500) | sim |  |
+| ativo | BOOLEAN | não |  |
+| conectado_por | INTEGER | sim | → usuarios.id |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (agregador_id, item_id)
+
+## ban_of_contas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| conexao_id | INTEGER | não | → ban_of_conexoes.id |
+| conta_externa | VARCHAR(60) | não |  |
+| nome | VARCHAR(120) | não |  |
+| numero | VARCHAR(40) | sim |  |
+| tipo | VARCHAR(30) | sim |  |
+| saldo | NUMERIC(15, 2) | sim |  |
+| conta_bancaria_id | INTEGER | sim | único → contas_bancarias.id |
+| sincronizado_ate | DATE | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (conta_bancaria_id); (conexao_id, conta_externa)
+
+## ban_of_pagamentos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| conta_id | INTEGER | não | → ban_of_contas.id |
+| titulo_id | INTEGER | não | → titulos.id |
+| valor | NUMERIC(15, 2) | não |  |
+| chave_pix | VARCHAR(80) | não |  |
+| id_externo | VARCHAR(60) | sim | único |
+| url_autorizacao | VARCHAR(500) | sim |  |
+| status | VARCHAR(12) | não |  |
+| status_externo | VARCHAR(40) | sim |  |
+| confirmado_em | DATETIME | sim |  |
+| baixa_id | INTEGER | sim | → baixas.id |
+| usuario_id | INTEGER | sim | → usuarios.id |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (id_externo)
 
 ## ban_ordens
 
@@ -467,6 +1048,321 @@
 
 Únicos compostos: (plaqueta)
 
+## bi_agendamentos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| relatorio_id | INTEGER | não | → bi_relatorios.id |
+| nome | VARCHAR(120) | não |  |
+| destinatarios | VARCHAR(500) | não |  |
+| formato | VARCHAR(4) | não |  |
+| periodicidade | VARCHAR(8) | não |  |
+| cron | VARCHAR(80) | não |  |
+| fuso | VARCHAR(40) | não |  |
+| validade_link_dias | INTEGER | não |  |
+| ativo | BOOLEAN | não |  |
+| proxima_execucao | DATETIME | sim |  |
+| ultima_execucao | DATETIME | sim |  |
+| criado_por | INTEGER | não | → usuarios.id |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## bi_alerta_notificacoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| alerta_id | INTEGER | não | → bi_alertas.id |
+| data | DATETIME | não |  |
+| indicador | VARCHAR(40) | não |  |
+| valor_observado | NUMERIC(15, 2) | não |  |
+| valor_limite | NUMERIC(15, 2) | não |  |
+| status | VARCHAR(11) | não |  |
+| escalonado | BOOLEAN | não |  |
+| destinatarios | INTEGER | não |  |
+| reconhecido_por | INTEGER | sim | → usuarios.id |
+| reconhecido_em | DATETIME | sim |  |
+
+## bi_alertas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| evento | VARCHAR(120) | não |  |
+| indicador | VARCHAR(40) | não |  |
+| operador | VARCHAR(2) | não |  |
+| valor_limite | NUMERIC(15, 2) | não |  |
+| janela_avaliacao | VARCHAR(14) | não |  |
+| destinatarios | VARCHAR(500) | não |  |
+| canal | VARCHAR(7) | não |  |
+| escalonar_para_id | INTEGER | sim | → usuarios.id |
+| escalonar_apos_horas | INTEGER | não |  |
+| ativo | BOOLEAN | não |  |
+| disparos | INTEGER | não |  |
+| ultimo_valor | NUMERIC(15, 2) | sim |  |
+| ultima_avaliacao | DATETIME | sim |  |
+| criado_por | INTEGER | não | → usuarios.id |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## bi_anomalias
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| coligada_id | INTEGER | não | → coligadas.id |
+| regra_id | INTEGER | não | → bi_regras_anomalia.id |
+| filial_id | INTEGER | não | → filiais.id |
+| documento_tipo | VARCHAR(10) | não |  |
+| documento_id | INTEGER | não |  |
+| documento | VARCHAR(120) | não |  |
+| parceiro | VARCHAR(150) | sim |  |
+| data_documento | DATE | não |  |
+| valor | NUMERIC(15, 2) | não |  |
+| score | NUMERIC(9, 2) | não |  |
+| motivo | VARCHAR(14) | não |  |
+| explicacao | VARCHAR(300) | não |  |
+| estado | VARCHAR(10) | não |  |
+| decisao | VARCHAR(12) | sim |  |
+| justificativa | VARCHAR(500) | sim |  |
+| detectado_em | DATETIME | não |  |
+| revisado_por | INTEGER | sim | → usuarios.id |
+| revisado_em | DATETIME | sim |  |
+
+Únicos compostos: (regra_id, documento_tipo, documento_id)
+
+## bi_auditorias
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| coligada_id | INTEGER | não | → coligadas.id |
+| entidade | VARCHAR(12) | não |  |
+| regra | VARCHAR(30) | não |  |
+| data_de | DATE | sim |  |
+| data_ate | DATE | sim |  |
+| severidade | VARCHAR(8) | não |  |
+| origem_dataset | DATETIME | não |  |
+| registros_analisados | INTEGER | não |  |
+| registros_invalidos | INTEGER | não |  |
+| divergencia_monetaria | NUMERIC(15, 2) | não |  |
+| estado | VARCHAR(12) | não |  |
+| executado_por | INTEGER | não | → usuarios.id |
+
+## bi_dashboard_cards
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| dashboard_id | INTEGER | não | → bi_dashboards.id |
+| titulo | VARCHAR(80) | não |  |
+| tipo_grafico | VARCHAR(8) | não |  |
+| metrica | VARCHAR(40) | não |  |
+| filtros | TEXT | não |  |
+| posicao | INTEGER | não |  |
+| largura | INTEGER | não |  |
+
+## bi_dashboards
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| nome | VARCHAR(120) | não |  |
+| proprietario_id | INTEGER | não | → usuarios.id |
+| fonte_dados | VARCHAR(12) | não |  |
+| layout | INTEGER | não |  |
+| periodicidade_atualizacao | VARCHAR(8) | não |  |
+| periodo | VARCHAR(14) | não |  |
+| compartilhamento | VARCHAR(8) | não |  |
+| perfis | VARCHAR(300) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## bi_execucoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| coligada_id | INTEGER | não | → coligadas.id |
+| agendamento_id | INTEGER | sim | → bi_agendamentos.id |
+| relatorio_id | INTEGER | não | → bi_relatorios.id |
+| data | DATETIME | não |  |
+| origem | VARCHAR(6) | não |  |
+| status | VARCHAR(7) | não |  |
+| linhas | INTEGER | não |  |
+| formato | VARCHAR(4) | não |  |
+| nome_arquivo | VARCHAR(120) | sim |  |
+| conteudo | BLOB | sim |  |
+| tipo_conteudo | VARCHAR(100) | sim |  |
+| token | VARCHAR(64) | sim |  |
+| expira_em | DATETIME | sim |  |
+| mensagem | VARCHAR(500) | sim |  |
+| notificados | INTEGER | não |  |
+| executado_por | INTEGER | sim | → usuarios.id |
+
+## bi_inconsistencias
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| auditoria_id | INTEGER | não | → bi_auditorias.id |
+| documento_tipo | VARCHAR(12) | não |  |
+| documento_id | INTEGER | sim |  |
+| documento | VARCHAR(150) | não |  |
+| campo | VARCHAR(60) | não |  |
+| encontrado | VARCHAR(150) | não |  |
+| esperado | VARCHAR(150) | não |  |
+| diferenca | NUMERIC(15, 2) | não |  |
+| link | VARCHAR(120) | sim |  |
+| tratada | BOOLEAN | não |  |
+| observacao | VARCHAR(300) | sim |  |
+| tratada_por | INTEGER | sim | → usuarios.id |
+
+## bi_indicador_catalogo
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| indicador_id | INTEGER | não | único → bi_indicadores.id |
+| pergunta | TEXT | não |  |
+| grao | VARCHAR(10) | não |  |
+| dimensoes_autorizadas | JSON | não |  |
+| origem | VARCHAR(200) | não |  |
+| frescor_horas | INTEGER | não |  |
+| perfis_permitidos | JSON | não |  |
+| versao_formula | INTEGER | não |  |
+| historico_formulas | JSON | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (indicador_id)
+
+## bi_indicadores
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| codigo | VARCHAR(30) | não |  |
+| nome | VARCHAR(120) | não |  |
+| modulo | VARCHAR(20) | não |  |
+| formula | VARCHAR(500) | não |  |
+| unidade | VARCHAR(10) | não |  |
+| meta | NUMERIC(15, 2) | sim |  |
+| sentido | VARCHAR(5) | não |  |
+| tolerancia_percentual | NUMERIC(7, 2) | não |  |
+| responsavel_id | INTEGER | sim | → usuarios.id |
+| exibir_painel | BOOLEAN | não |  |
+| ativo | BOOLEAN | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, codigo)
+
+## bi_previsao_pontos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| previsao_id | INTEGER | não | → bi_previsoes.id |
+| competencia | VARCHAR(7) | não |  |
+| tipo | VARCHAR(9) | não |  |
+| valor | NUMERIC(15, 2) | não |  |
+| ajustado | NUMERIC(15, 2) | sim |  |
+| inferior | NUMERIC(15, 2) | sim |  |
+| superior | NUMERIC(15, 2) | sim |  |
+
+## bi_previsoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| nome | VARCHAR(120) | não |  |
+| variavel_alvo | VARCHAR(40) | não |  |
+| metodo | VARCHAR(17) | não |  |
+| janela_treinamento | INTEGER | não |  |
+| horizonte | INTEGER | não |  |
+| confianca | INTEGER | não |  |
+| premissas | TEXT | sim |  |
+| filiais | VARCHAR(300) | não |  |
+| dataset_versao | DATETIME | sim |  |
+| periodos_usados | INTEGER | não |  |
+| mape | NUMERIC(9, 2) | sim |  |
+| validacao | VARCHAR(200) | sim |  |
+| parametros_modelo | TEXT | não |  |
+| criado_por | INTEGER | não | → usuarios.id |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## bi_regras_anomalia
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| nome | VARCHAR(120) | não |  |
+| processo | VARCHAR(12) | não |  |
+| metodo | VARCHAR(11) | não |  |
+| limite_sensibilidade | NUMERIC(7, 2) | não |  |
+| janela_dias | INTEGER | não |  |
+| responsavel_id | INTEGER | não | → usuarios.id |
+| ativa | BOOLEAN | não |  |
+| ultima_execucao | DATETIME | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## bi_relatorios
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| nome | VARCHAR(120) | não |  |
+| tipo | VARCHAR(12) | não |  |
+| dataset | VARCHAR(40) | sim |  |
+| campos | TEXT | não |  |
+| metricas | TEXT | não |  |
+| filtros | TEXT | não |  |
+| ordenacao | VARCHAR(60) | sim |  |
+| limite_linhas | INTEGER | não |  |
+| periodo | VARCHAR(14) | não |  |
+| data_de | DATE | sim |  |
+| data_ate | DATE | sim |  |
+| parametros | TEXT | não |  |
+| exportacao_autorizada | BOOLEAN | não |  |
+| compartilhado | BOOLEAN | não |  |
+| proprietario_id | INTEGER | não | → usuarios.id |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## cad_aliases_parceiro
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| principal_id | INTEGER | não | → parceiros.id |
+| alias_id | INTEGER | não | → parceiros.id |
+| nome | VARCHAR(150) | não |  |
+| documento | VARCHAR(14) | não |  |
+| proposta_id | INTEGER | sim |  |
+| criado_em | DATETIME | não |  |
+
+## cad_avaliacoes_qualidade
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| regra_id | INTEGER | não | → cad_regras_qualidade.id |
+| executada_em | DATETIME | não |  |
+| total | INTEGER | não |  |
+| falhas | INTEGER | não |  |
+| amostra | JSON | não |  |
+| usuario_id | INTEGER | sim | → usuarios.id |
+
 ## cad_bloqueios_credito
 
 | Coluna | Tipo | Nulo | Chave / referência |
@@ -480,6 +1376,28 @@
 | usuario_id | INTEGER | sim | → usuarios.id |
 | desbloqueado_por | INTEGER | sim | → usuarios.id |
 | desbloqueado_em | DATETIME | sim |  |
+
+## cad_casos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| coligada_id | INTEGER | não | → coligadas.id |
+| entidade | VARCHAR(8) | não |  |
+| origem | VARCHAR(12) | não |  |
+| dados | JSON | não |  |
+| estado | VARCHAR(14) | não |  |
+| responsavel_id | INTEGER | sim | → usuarios.id |
+| verificacao | JSON | sim |  |
+| decisao_conciliacao | TEXT | sim |  |
+| registro_id | INTEGER | sim |  |
+| solicitante_id | INTEGER | não | → usuarios.id |
+| homologado_por_id | INTEGER | sim | → usuarios.id |
+| publicado_por_id | INTEGER | sim | → usuarios.id |
+| motivo | TEXT | sim |  |
+| historico | JSON | não |  |
+| criado_em | DATETIME | não |  |
+| versao | INTEGER | não |  |
 
 ## cad_classificacao_uf
 
@@ -552,6 +1470,23 @@
 
 Únicos compostos: (codigo)
 
+## cad_conflitos_dados
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| entidade | VARCHAR(8) | não |  |
+| registro_id | INTEGER | não |  |
+| campo | VARCHAR(40) | não |  |
+| valor_atual | TEXT | sim |  |
+| valor_recebido | TEXT | sim |  |
+| origem | VARCHAR(60) | não |  |
+| estado | VARCHAR(10) | não |  |
+| decidido_por_id | INTEGER | sim | → usuarios.id |
+| decidido_em | DATETIME | sim |  |
+| justificativa | TEXT | sim |  |
+| criado_em | DATETIME | não |  |
+
 ## cad_contatos
 
 | Coluna | Tipo | Nulo | Chave / referência |
@@ -602,6 +1537,19 @@
 | id | INTEGER | não | PK |
 | criado_em | DATETIME | não |  |
 | atualizado_em | DATETIME | não |  |
+
+## cad_falsos_positivos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| a_id | INTEGER | não | → parceiros.id |
+| b_id | INTEGER | não | → parceiros.id |
+| motivo | TEXT | não |  |
+| usuario_id | INTEGER | não | → usuarios.id |
+| criado_em | DATETIME | não |  |
+
+Únicos compostos: (a_id, b_id)
 
 ## cad_familias
 
@@ -672,6 +1620,19 @@
 | atualizado_em | DATETIME | não |  |
 
 Únicos compostos: (parceiro_id)
+
+## cad_homologacoes_registro
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| entidade | VARCHAR(8) | não |  |
+| registro_id | INTEGER | não |  |
+| homologado_por_id | INTEGER | sim | → usuarios.id |
+| homologado_em | DATETIME | não |  |
+| origem | VARCHAR(20) | não |  |
+
+Únicos compostos: (entidade, registro_id)
 
 ## cad_limites_condicao
 
@@ -748,6 +1709,24 @@
 
 Únicos compostos: (produto_id)
 
+## cad_produto_complemento
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| produto_id | INTEGER | não | único → produtos.id |
+| categoria_atendimento | VARCHAR(11) | não |  |
+| unidade_venda | VARCHAR(6) | sim |  |
+| dimensoes | JSON | não |  |
+| volume_m3 | NUMERIC(12, 6) | sim |  |
+| acabamento | VARCHAR(60) | sim |  |
+| configuravel | BOOLEAN | não |  |
+| rastreia_lote_tonalidade | BOOLEAN | não |  |
+| anexos | JSON | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (produto_id)
+
 ## cad_produto_imagens
 
 | Coluna | Tipo | Nulo | Chave / referência |
@@ -770,6 +1749,48 @@
 | atributos | VARCHAR(500) | não |  |
 
 Únicos compostos: (produto_id)
+
+## cad_propostas_saneamento
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| coligada_id | INTEGER | não | → coligadas.id |
+| tipo | VARCHAR(20) | não |  |
+| parceiro_id | INTEGER | não | → parceiros.id |
+| principal_id | INTEGER | sim | → parceiros.id |
+| sistema_id | INTEGER | sim | → int_sistemas.id |
+| id_externo | VARCHAR(80) | sim |  |
+| documento_externo | VARCHAR(14) | sim |  |
+| alteracoes | JSON | não |  |
+| justificativa | TEXT | não |  |
+| status | VARCHAR(9) | não |  |
+| solicitante_id | INTEGER | não | → usuarios.id |
+| decidido_por_id | INTEGER | sim | → usuarios.id |
+| decidido_em | DATETIME | sim |  |
+| parecer | TEXT | sim |  |
+| criada_em | DATETIME | não |  |
+
+## cad_regras_qualidade
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| codigo | VARCHAR(30) | não |  |
+| versao | INTEGER | não |  |
+| entidade | VARCHAR(8) | não |  |
+| campo | VARCHAR(40) | não |  |
+| tipo | VARCHAR(12) | não |  |
+| parametro | VARCHAR(200) | sim |  |
+| descricao | VARCHAR(200) | não |  |
+| severidade | VARCHAR(7) | não |  |
+| estado | VARCHAR(11) | não |  |
+| criada_por_id | INTEGER | não | → usuarios.id |
+| publicada_por_id | INTEGER | sim | → usuarios.id |
+| publicada_em | DATETIME | sim |  |
+| criada_em | DATETIME | não |  |
+
+Únicos compostos: (codigo, versao)
 
 ## cad_unidades
 
@@ -808,6 +1829,10 @@
 | descricao | VARCHAR(80) | não |  |
 | cbo | VARCHAR(6) | não |  |
 | piso_salarial | NUMERIC(15, 2) | não |  |
+| nivel_hierarquico | VARCHAR(15) | sim |  |
+| salario_referencia | NUMERIC(15, 2) | sim |  |
+| unidade_negocio | VARCHAR(80) | sim |  |
+| competencias_exigidas | TEXT | sim |  |
 | id | INTEGER | não | PK |
 | criado_em | DATETIME | não |  |
 | atualizado_em | DATETIME | não |  |
@@ -847,6 +1872,45 @@
 | id | INTEGER | não | PK |
 | criado_em | DATETIME | não |  |
 | atualizado_em | DATETIME | não |  |
+
+## chat_conversas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| titulo | VARCHAR(120) | não |  |
+| dossie_id | INTEGER | sim | → cml_dossies.id |
+| eng_contrato_id | INTEGER | sim | → eng_contratos.id |
+| criada_por_id | INTEGER | não | → usuarios.id |
+| criada_em | DATETIME | não |  |
+| ultima_mensagem_em | DATETIME | não |  |
+
+## chat_mensagens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| conversa_id | INTEGER | não | → chat_conversas.id |
+| autor_id | INTEGER | não | → usuarios.id |
+| tipo | VARCHAR(10) | não |  |
+| texto | TEXT | não |  |
+| mencoes | VARCHAR(500) | sim |  |
+| criada_em | DATETIME | não |  |
+
+## chat_participantes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| conversa_id | INTEGER | não | → chat_conversas.id |
+| usuario_id | INTEGER | não | → usuarios.id |
+| entrou_em | DATETIME | não |  |
+| adicionado_por_id | INTEGER | sim | → usuarios.id |
+| saiu_em | DATETIME | sim |  |
+| motivo_saida | VARCHAR(255) | sim |  |
+| lido_ate_id | INTEGER | sim |  |
+
+Únicos compostos: (conversa_id, usuario_id)
 
 ## cml_ambientes
 
@@ -1229,6 +2293,778 @@
 | criado_em | DATETIME | não |  |
 | atualizado_em | DATETIME | não |  |
 
+## cmp_aprovacao_votos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| requisicao_id | INTEGER | não | → requisicoes.id |
+| ordem | INTEGER | não |  |
+| usuario_id | INTEGER | não | → usuarios.id |
+| substituindo_id | INTEGER | sim | → usuarios.id |
+| decisao | VARCHAR(10) | não |  |
+| parecer | VARCHAR(255) | sim |  |
+| data_hora | DATETIME | não |  |
+
+## cmp_avaliacao_metricas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| avaliacao_id | INTEGER | não | → cmp_avaliacoes.id |
+| metrica | VARCHAR(20) | não |  |
+| peso | INTEGER | não |  |
+| nota | NUMERIC(5, 2) | sim |  |
+| evidencia | VARCHAR(255) | sim |  |
+
+## cmp_avaliacoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| fornecedor_id | INTEGER | não | → parceiros.id |
+| inicio | DATE | não |  |
+| fim | DATE | não |  |
+| entrega_no_prazo | NUMERIC(5, 2) | sim |  |
+| qualidade | NUMERIC(5, 2) | sim |  |
+| reincidencias | INTEGER | não |  |
+| preco_competitivo | NUMERIC(5, 2) | sim |  |
+| nota_final | NUMERIC(5, 2) | não |  |
+| plano_de_acao | TEXT | sim |  |
+| situacao_homologacao | VARCHAR(12) | não |  |
+| status | VARCHAR(10) | não |  |
+| avaliador_id | INTEGER | sim | → usuarios.id |
+| avaliacao_cadastro_id | INTEGER | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## cmp_avaliacoes_tecnicas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| rfq_id | INTEGER | não | → cmp_rfqs.id |
+| cotacao_id | INTEGER | não | → cotacoes.id |
+| resultado | VARCHAR(13) | não |  |
+| parecer | TEXT | não |  |
+| avaliador_id | INTEGER | não | → usuarios.id |
+| avaliado_em | DATETIME | não |  |
+
+Únicos compostos: (cotacao_id)
+
+## cmp_categorias
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| codigo | VARCHAR(20) | não |  |
+| nome | VARCHAR(80) | não |  |
+| comprador_id | INTEGER | sim | → usuarios.id |
+| estrategia | TEXT | sim |  |
+| minimo_fornecedores | INTEGER | não |  |
+| exige_homologacao | BOOLEAN | não |  |
+| documentos_exigidos | VARCHAR(300) | sim |  |
+| tolerancia_preco | NUMERIC(5, 2) | não |  |
+| tolerancia_recebimento | NUMERIC(5, 2) | não |  |
+| ativo | BOOLEAN | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, codigo)
+
+## cmp_ciclos_fornecedor
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| fornecedor_id | INTEGER | não | → parceiros.id |
+| estado | VARCHAR(20) | não |  |
+| responsavel_id | INTEGER | não | → usuarios.id |
+| risco | VARCHAR(6) | não |  |
+| categorias | JSON | não |  |
+| convite_hash | VARCHAR(64) | sim |  |
+| convite_expira | DATETIME | sim |  |
+| motivo | TEXT | sim |  |
+| historico | JSON | não |  |
+| versao | INTEGER | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, fornecedor_id)
+
+## cmp_compartilhada_itens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| compartilhada_id | INTEGER | não | → cmp_compartilhadas.id |
+| filial_id | INTEGER | não | → filiais.id |
+| requisicao_origem_id | INTEGER | não | → requisicoes.id |
+| produto_id | INTEGER | sim | → produtos.id |
+| descricao | VARCHAR(200) | não |  |
+| unidade | VARCHAR(6) | não |  |
+| quantidade | NUMERIC(15, 4) | não |  |
+| local_id | INTEGER | sim | → locais_estoque.id |
+| data_entrega | DATE | sim |  |
+
+## cmp_compartilhada_rateios
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| compartilhada_id | INTEGER | não | → cmp_compartilhadas.id |
+| nota_id | INTEGER | não | → cmp_notas.id |
+| filial_id | INTEGER | não | → filiais.id |
+| percentual | NUMERIC(9, 4) | não |  |
+| valor | NUMERIC(15, 2) | não |  |
+| titulos | VARCHAR(200) | sim |  |
+
+## cmp_compartilhadas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| filial_compradora_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| titulo | VARCHAR(150) | não |  |
+| requisicao_id | INTEGER | não | único → requisicoes.id |
+| status | VARCHAR(10) | não |  |
+| motivo_cancelamento | VARCHAR(255) | sim |  |
+| criado_por | INTEGER | sim | → usuarios.id |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (requisicao_id)
+
+## cmp_contrato_itens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| contrato_id | INTEGER | não | → cmp_contratos.id |
+| produto_id | INTEGER | sim | → produtos.id |
+| descricao | VARCHAR(200) | não |  |
+| unidade | VARCHAR(6) | não |  |
+| quantidade_contratada | NUMERIC(15, 4) | não |  |
+| preco_negociado | NUMERIC(15, 4) | não |  |
+| aliquota_ipi | NUMERIC(7, 4) | não |  |
+| quantidade_consumida | NUMERIC(15, 4) | não |  |
+
+## cmp_contrato_liberacoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| contrato_id | INTEGER | não | → cmp_contratos.id |
+| numero | INTEGER | não |  |
+| requisicao_id | INTEGER | não | → requisicoes.id |
+| ordem_id | INTEGER | sim | → ordens_compra.id |
+| data | DATE | não |  |
+| quantidade | NUMERIC(15, 4) | não |  |
+| valor | NUMERIC(15, 2) | não |  |
+| usuario_id | INTEGER | sim | → usuarios.id |
+
+## cmp_contrato_reajustes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| contrato_id | INTEGER | não | → cmp_contratos.id |
+| data | DATE | não |  |
+| percentual | NUMERIC(7, 4) | não |  |
+| motivo | VARCHAR(255) | não |  |
+| usuario_id | INTEGER | sim | → usuarios.id |
+
+## cmp_contratos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| numero | INTEGER | não |  |
+| fornecedor_id | INTEGER | não | → parceiros.id |
+| categoria_id | INTEGER | sim | → cmp_categorias.id |
+| objeto | VARCHAR(200) | não |  |
+| vigencia_inicio | DATE | não |  |
+| vigencia_fim | DATE | não |  |
+| indice_reajuste | VARCHAR(20) | sim |  |
+| data_reajuste | DATE | sim |  |
+| tolerancia_consumo | NUMERIC(5, 2) | não |  |
+| condicao_pagamento_id | INTEGER | sim | → condicoes_pagamento.id |
+| prazo_entrega_dias | INTEGER | não |  |
+| rfq_id | INTEGER | sim | → cmp_rfqs.id |
+| status | VARCHAR(10) | não |  |
+| ativado_por | INTEGER | sim | → usuarios.id |
+| motivo | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## cmp_custos_adicionais
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| ordem_id | INTEGER | não | → ordens_compra.id |
+| tipo | VARCHAR(20) | não |  |
+| descricao | VARCHAR(120) | não |  |
+| valor | NUMERIC(15, 2) | não |  |
+| criterio | VARCHAR(10) | não |  |
+| fornecedor_id | INTEGER | sim | → parceiros.id |
+| vencimento | DATE | sim |  |
+| gerou_titulo | BOOLEAN | não |  |
+
+## cmp_devolucao_itens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| devolucao_id | INTEGER | não | → cmp_devolucoes.id |
+| recebimento_item_id | INTEGER | não | → cmp_recebimento_itens.id |
+| produto_id | INTEGER | sim | → produtos.id |
+| lote | VARCHAR(40) | sim |  |
+| quantidade | NUMERIC(15, 4) | não |  |
+| valor_unitario | NUMERIC(15, 4) | não |  |
+| valor | NUMERIC(15, 2) | não |  |
+| motivo | VARCHAR(255) | sim |  |
+
+## cmp_devolucoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| fornecedor_id | INTEGER | não | → parceiros.id |
+| ordem_id | INTEGER | não | → ordens_compra.id |
+| recebimento_id | INTEGER | não | → cmp_recebimentos.id |
+| local_id | INTEGER | sim | → locais_estoque.id |
+| motivo | VARCHAR(255) | não |  |
+| tratamento | VARCHAR(10) | não |  |
+| status | VARCHAR(12) | não |  |
+| solicitante_id | INTEGER | sim | → usuarios.id |
+| inspecao_resultado | VARCHAR(500) | sim |  |
+| inspecionado_por | INTEGER | sim | → usuarios.id |
+| inspecionado_em | DATETIME | sim |  |
+| autorizacao_fornecedor | VARCHAR(40) | sim |  |
+| documento_fiscal_retorno | VARCHAR(44) | sim |  |
+| data_expedicao | DATE | sim |  |
+| credito_esperado | NUMERIC(15, 2) | não |  |
+| motivo_cancelamento | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## cmp_divergencias
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| ordem_id | INTEGER | não | → ordens_compra.id |
+| recebimento_id | INTEGER | sim | → cmp_recebimentos.id |
+| nota_id | INTEGER | sim | → cmp_notas.id |
+| oc_item_id | INTEGER | sim | → cmp_oc_itens.id |
+| tipo | VARCHAR(14) | não |  |
+| campo | VARCHAR(40) | não |  |
+| valor_oc | NUMERIC(15, 4) | não |  |
+| valor_nf | NUMERIC(15, 4) | não |  |
+| diferenca | NUMERIC(15, 4) | não |  |
+| tratamento_proposto | VARCHAR(255) | sim |  |
+| decisao | VARCHAR(18) | não |  |
+| status | VARCHAR(10) | não |  |
+| observacao | VARCHAR(500) | sim |  |
+| resolvida_por | INTEGER | sim | → usuarios.id |
+| resolvida_em | DATETIME | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## cmp_emergenciais
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| requisicao_id | INTEGER | não | → requisicoes.id |
+| justificativa | TEXT | não |  |
+| urgencia_maxima | BOOLEAN | não |  |
+| risco_interrupcao | VARCHAR(255) | não |  |
+| fornecedor_id | INTEGER | não | → parceiros.id |
+| fornecedor_excepcional | BOOLEAN | não |  |
+| cotacao_dispensada | BOOLEAN | não |  |
+| motivo_dispensa | VARCHAR(255) | sim |  |
+| prazo_resposta_horas | INTEGER | não |  |
+| condicao_pagamento_id | INTEGER | sim | → condicoes_pagamento.id |
+| status | VARCHAR(12) | não |  |
+| solicitante_id | INTEGER | não | → usuarios.id |
+| aprovador_id | INTEGER | sim | → usuarios.id |
+| aprovado_em | DATETIME | sim |  |
+| parecer | VARCHAR(500) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## cmp_emergencial_evidencias
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| emergencial_id | INTEGER | não | → cmp_emergenciais.id |
+| documento | VARCHAR(150) | não |  |
+| motivo | VARCHAR(255) | não |  |
+| responsavel | VARCHAR(120) | não |  |
+
+## cmp_eventos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| filial_id | INTEGER | sim | → filiais.id |
+| documento_tipo | VARCHAR(14) | não |  |
+| documento_id | INTEGER | não |  |
+| requisicao_id | INTEGER | sim |  |
+| acao | VARCHAR(40) | não |  |
+| descricao | VARCHAR(500) | não |  |
+| usuario_id | INTEGER | sim | → usuarios.id |
+| data_hora | DATETIME | não |  |
+
+## cmp_excecoes_fornecedor
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| ciclo_id | INTEGER | não | → cmp_ciclos_fornecedor.id |
+| motivo | TEXT | não |  |
+| solicitante_id | INTEGER | não | → usuarios.id |
+| aprovado_por_id | INTEGER | sim | → usuarios.id |
+| validade | DATE | não |  |
+| usos_maximos | INTEGER | não |  |
+| usos | INTEGER | não |  |
+| status | VARCHAR(10) | não |  |
+| criada_em | DATETIME | não |  |
+
+## cmp_fornecedor_documentos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| ciclo_id | INTEGER | não | → cmp_ciclos_fornecedor.id |
+| tipo | VARCHAR(40) | não |  |
+| emissao | DATE | não |  |
+| validade | DATE | sim |  |
+| nome | VARCHAR(200) | não |  |
+| tamanho | INTEGER | não |  |
+| sha256 | VARCHAR(64) | não |  |
+| conteudo | BLOB | não |  |
+| origem | VARCHAR(8) | não |  |
+| enviado_em | DATETIME | não |  |
+| status | VARCHAR(9) | não |  |
+| revisado_por_id | INTEGER | sim | → usuarios.id |
+| motivo | VARCHAR(300) | sim |  |
+
+## cmp_homologacao_documentos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| homologacao_id | INTEGER | não | → cmp_homologacoes.id |
+| tipo | VARCHAR(40) | não |  |
+| validade | DATE | sim |  |
+| arquivo_nome | VARCHAR(150) | sim |  |
+| status | VARCHAR(10) | não |  |
+
+## cmp_homologacoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| fornecedor_id | INTEGER | não | → parceiros.id |
+| categoria_id | INTEGER | não | → cmp_categorias.id |
+| risco_compliance | VARCHAR(6) | não |  |
+| avaliacao_qualidade | INTEGER | sim |  |
+| dados_bancarios_confirmados | BOOLEAN | não |  |
+| status | VARCHAR(12) | não |  |
+| validade | DATE | sim |  |
+| parecer | VARCHAR(500) | sim |  |
+| solicitante_id | INTEGER | sim | → usuarios.id |
+| aprovado_por | INTEGER | sim | → usuarios.id |
+| aprovado_em | DATETIME | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## cmp_metas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| coligada_id | INTEGER | não | → coligadas.id |
+| indicador | VARCHAR(30) | não |  |
+| periodo | VARCHAR(7) | não |  |
+| meta | NUMERIC(15, 2) | não |  |
+
+Únicos compostos: (coligada_id, indicador, periodo)
+
+## cmp_nc_fornecimento
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| filial_id | INTEGER | não | → filiais.id |
+| ordem_id | INTEGER | não | → ordens_compra.id |
+| fornecedor_id | INTEGER | não | → parceiros.id |
+| oc_item_id | INTEGER | sim | → cmp_oc_itens.id |
+| divergencia_id | INTEGER | sim | → cmp_divergencias.id |
+| tipo | VARCHAR(14) | não |  |
+| descricao | TEXT | não |  |
+| quantidade | NUMERIC(15, 4) | não |  |
+| estado | VARCHAR(20) | não |  |
+| decisao_mercadoria | VARCHAR(22) | sim |  |
+| valor_abatimento | NUMERIC(15, 2) | sim |  |
+| correcao_exigida | TEXT | sim |  |
+| prazo_correcao | DATE | sim |  |
+| correcao_informada | TEXT | sim |  |
+| correcao_verificada_por_id | INTEGER | sim | → usuarios.id |
+| contestacao | TEXT | sim |  |
+| resposta_contestacao | TEXT | sim |  |
+| aberta_por_id | INTEGER | não | → usuarios.id |
+| historico | JSON | não |  |
+| criada_em | DATETIME | não |  |
+| versao | INTEGER | não |  |
+
+## cmp_negociacoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| rfq_id | INTEGER | não | → cmp_rfqs.id |
+| fornecedor_id | INTEGER | não | → parceiros.id |
+| rodada | INTEGER | não |  |
+| cotacao_anterior_id | INTEGER | sim | → cotacoes.id |
+| cotacao_id | INTEGER | não | → cotacoes.id |
+| preco_inicial | NUMERIC(15, 2) | não |  |
+| preco_anterior | NUMERIC(15, 2) | não |  |
+| preco_atual | NUMERIC(15, 2) | não |  |
+| reducao | NUMERIC(15, 2) | não |  |
+| novo_prazo_dias | INTEGER | não |  |
+| concessoes | VARCHAR(255) | sim |  |
+| acordo_comercial | VARCHAR(255) | sim |  |
+| observacao | VARCHAR(500) | não |  |
+| data_negociacao | DATE | não |  |
+| usuario_id | INTEGER | sim | → usuarios.id |
+
+## cmp_nota_itens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| nota_id | INTEGER | não | → cmp_notas.id |
+| oc_item_id | INTEGER | não | → cmp_oc_itens.id |
+| quantidade | NUMERIC(15, 4) | não |  |
+| preco_unitario | NUMERIC(15, 4) | não |  |
+| aliquota_ipi | NUMERIC(7, 4) | não |  |
+| aliquota_icms | NUMERIC(7, 4) | não |  |
+| valor_total | NUMERIC(15, 2) | não |  |
+| valor_ipi | NUMERIC(15, 2) | não |  |
+| valor_icms | NUMERIC(15, 2) | não |  |
+
+## cmp_notas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| ordem_id | INTEGER | não | → ordens_compra.id |
+| fornecedor_id | INTEGER | não | → parceiros.id |
+| numero | INTEGER | não |  |
+| serie | VARCHAR(3) | não |  |
+| chave | VARCHAR(44) | sim |  |
+| emissao | DATE | não |  |
+| entrada_xml_id | INTEGER | sim | → fis_entradas_xml.id |
+| condicao_pagamento_id | INTEGER | sim | → condicoes_pagamento.id |
+| natureza_id | INTEGER | sim | → naturezas_financeiras.id |
+| valor_produtos | NUMERIC(15, 2) | não |  |
+| valor_ipi | NUMERIC(15, 2) | não |  |
+| valor_icms | NUMERIC(15, 2) | não |  |
+| valor_frete | NUMERIC(15, 2) | não |  |
+| valor_total | NUMERIC(15, 2) | não |  |
+| status | VARCHAR(14) | não |  |
+| liberada_em | DATETIME | sim |  |
+| liberada_por | INTEGER | sim | → usuarios.id |
+| motivo_cancelamento | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## cmp_oc_followups
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| ordem_id | INTEGER | não | → ordens_compra.id |
+| data_hora | DATETIME | não |  |
+| tipo | VARCHAR(14) | não |  |
+| ocorrencia | VARCHAR(500) | não |  |
+| nova_previsao | DATE | sim |  |
+| escalonado_para | INTEGER | sim | → usuarios.id |
+| usuario_id | INTEGER | sim | → usuarios.id |
+
+## cmp_oc_itens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| ordem_id | INTEGER | não | → ordens_compra.id |
+| item | INTEGER | não |  |
+| requisicao_item_id | INTEGER | sim | → requisicao_itens.id |
+| cotacao_item_id | INTEGER | sim | → cotacao_itens.id |
+| produto_id | INTEGER | sim | → produtos.id |
+| descricao | VARCHAR(200) | não |  |
+| unidade | VARCHAR(6) | não |  |
+| quantidade | NUMERIC(15, 4) | não |  |
+| preco_unitario | NUMERIC(15, 4) | não |  |
+| aliquota_ipi | NUMERIC(7, 4) | não |  |
+| aliquota_icms | NUMERIC(7, 4) | não |  |
+| data_prevista | DATE | sim |  |
+| quantidade_recebida | NUMERIC(15, 4) | não |  |
+| quantidade_aceita | NUMERIC(15, 4) | não |  |
+| quantidade_rejeitada | NUMERIC(15, 4) | não |  |
+| quantidade_faturada | NUMERIC(15, 4) | não |  |
+| quantidade_devolvida | NUMERIC(15, 4) | não |  |
+| quantidade_encerrada | NUMERIC(15, 4) | não |  |
+
+## cmp_oc_revisoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| ordem_id | INTEGER | não | → ordens_compra.id |
+| numero | INTEGER | não |  |
+| origem | VARCHAR(12) | não |  |
+| itens | JSON | não |  |
+| data_prometida | DATE | sim |  |
+| motivo | TEXT | sim |  |
+| usuario_id | INTEGER | sim | → usuarios.id |
+| criada_em | DATETIME | não |  |
+
+Únicos compostos: (ordem_id, numero)
+
+## cmp_planos_melhoria
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| ciclo_id | INTEGER | não | → cmp_ciclos_fornecedor.id |
+| scorecard_id | INTEGER | sim | → cmp_scorecards.id |
+| estado | VARCHAR(10) | não |  |
+| acoes | JSON | não |  |
+| prazo | DATE | não |  |
+| validado_por_id | INTEGER | sim | → usuarios.id |
+| parecer | TEXT | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## cmp_qualificacoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| ciclo_id | INTEGER | não | → cmp_ciclos_fornecedor.id |
+| categoria_id | INTEGER | não | → cmp_categorias.id |
+| status | VARCHAR(20) | não |  |
+| criterios | JSON | não |  |
+| visitas | JSON | não |  |
+| pontuacao | NUMERIC(6, 2) | sim |  |
+| validade | DATE | sim |  |
+| aprovado_compras_por_id | INTEGER | sim | → usuarios.id |
+| aprovado_qualidade_por_id | INTEGER | sim | → usuarios.id |
+| homologacao_id | INTEGER | sim | → cmp_homologacoes.id |
+| parecer | TEXT | sim |  |
+| criada_em | DATETIME | não |  |
+
+## cmp_recebimento_itens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| recebimento_id | INTEGER | não | → cmp_recebimentos.id |
+| oc_item_id | INTEGER | não | → cmp_oc_itens.id |
+| quantidade_enviada | NUMERIC(15, 4) | não |  |
+| quantidade_entregue | NUMERIC(15, 4) | não |  |
+| quantidade_aceita | NUMERIC(15, 4) | não |  |
+| quantidade_rejeitada | NUMERIC(15, 4) | não |  |
+| lote | VARCHAR(40) | sim |  |
+| motivo_avaria | VARCHAR(255) | sim |  |
+| custo_unitario | NUMERIC(15, 4) | sim |  |
+| estoque_lancado | BOOLEAN | não |  |
+
+## cmp_recebimentos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| ordem_id | INTEGER | não | → ordens_compra.id |
+| local_id | INTEGER | sim | → locais_estoque.id |
+| nota_fiscal | VARCHAR(20) | sim |  |
+| chave_idempotencia | VARCHAR(60) | sim | único |
+| data_conferencia | DATE | não |  |
+| status | VARCHAR(14) | não |  |
+| conferente_id | INTEGER | sim | → usuarios.id |
+| motivo_avaria | VARCHAR(255) | sim |  |
+| observacao | VARCHAR(500) | sim |  |
+| aceito_em | DATETIME | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (chave_idempotencia)
+
+## cmp_regras_scorecard
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| numero | INTEGER | não |  |
+| indicadores | JSON | não |  |
+| limite_acompanhamento | NUMERIC(5, 2) | não |  |
+| limite_critico | NUMERIC(5, 2) | não |  |
+| vigente | BOOLEAN | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, numero)
+
+## cmp_rfq_convidados
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| rfq_id | INTEGER | não | → cmp_rfqs.id |
+| fornecedor_id | INTEGER | não | → parceiros.id |
+| data_convite | DATE | sim |  |
+| email | VARCHAR(160) | sim |  |
+| status_resposta | VARCHAR(12) | não |  |
+| rodada | INTEGER | não |  |
+
+Únicos compostos: (rfq_id, fornecedor_id)
+
+## cmp_rfq_envelopes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| rfq_id | INTEGER | não | → cmp_rfqs.id |
+| fechado | BOOLEAN | não |  |
+| aberto_em | DATETIME | sim |  |
+| aberto_por_id | INTEGER | sim | → usuarios.id |
+| justificativa_abertura | TEXT | sim |  |
+| criado_em | DATETIME | não |  |
+
+Únicos compostos: (rfq_id)
+
+## cmp_rfqs
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| requisicao_id | INTEGER | não | → requisicoes.id |
+| categoria_id | INTEGER | sim | → cmp_categorias.id |
+| comprador_id | INTEGER | sim | → usuarios.id |
+| prazo_resposta | DATE | não |  |
+| especificacao_tecnica | TEXT | não |  |
+| condicoes_comerciais | TEXT | sim |  |
+| modelo_proposta | VARCHAR(60) | sim |  |
+| moeda | VARCHAR(3) | não |  |
+| anexos | VARCHAR(500) | sim |  |
+| peso_preco | INTEGER | não |  |
+| peso_prazo | INTEGER | não |  |
+| peso_qualidade | INTEGER | não |  |
+| taxa_financeira_mensal | NUMERIC(7, 4) | não |  |
+| recupera_icms | BOOLEAN | não |  |
+| max_rodadas | INTEGER | não |  |
+| rodada_atual | INTEGER | não |  |
+| status | VARCHAR(14) | não |  |
+| justificativa_escolha | TEXT | sim |  |
+| adjudicada_em | DATETIME | sim |  |
+| adjudicada_por | INTEGER | sim | → usuarios.id |
+| economia | NUMERIC(15, 2) | não |  |
+| motivo_cancelamento | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## cmp_saving_itens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| saving_id | INTEGER | não | → cmp_savings.id |
+| oc_item_id | INTEGER | não | → cmp_oc_itens.id |
+| descricao | VARCHAR(200) | não |  |
+| quantidade | NUMERIC(15, 4) | não |  |
+| preco_historico | NUMERIC(15, 4) | sim |  |
+| preco_referencia | NUMERIC(15, 4) | não |  |
+| preco_compra | NUMERIC(15, 4) | não |  |
+| economia | NUMERIC(15, 2) | não |  |
+
+## cmp_savings
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| ordem_id | INTEGER | não | único → ordens_compra.id |
+| rfq_id | INTEGER | sim | → cmp_rfqs.id |
+| comprador_id | INTEGER | sim | → usuarios.id |
+| valor_historico | NUMERIC(15, 2) | não |  |
+| valor_referencia | NUMERIC(15, 2) | não |  |
+| valor_acordado | NUMERIC(15, 2) | não |  |
+| saving_negociado | NUMERIC(15, 2) | não |  |
+| saving_realizado | NUMERIC(15, 2) | não |  |
+| status | VARCHAR(10) | não |  |
+| validado_por | INTEGER | sim | → usuarios.id |
+| validado_em | DATETIME | sim |  |
+| motivo | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (ordem_id)
+
+## cmp_scorecards
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| ciclo_id | INTEGER | não | → cmp_ciclos_fornecedor.id |
+| periodo_inicio | DATE | não |  |
+| periodo_fim | DATE | não |  |
+| regra_id | INTEGER | não | → cmp_regras_scorecard.id |
+| regra_numero | INTEGER | não |  |
+| estado | VARCHAR(10) | não |  |
+| metricas | JSON | não |  |
+| ocorrencias | JSON | não |  |
+| nota | NUMERIC(6, 2) | sim |  |
+| contestacao | TEXT | sim |  |
+| resposta_contestacao | TEXT | sim |  |
+| publicado_em | DATETIME | sim |  |
+| publicado_por_id | INTEGER | sim | → usuarios.id |
+| versao | INTEGER | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## cmp_triagem_checklist
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| requisicao_id | INTEGER | não | → requisicoes.id |
+| criterio | VARCHAR(120) | não |  |
+| resultado | VARCHAR(10) | não |  |
+| observacao | VARCHAR(255) | sim |  |
+
 ## cob_adquirentes
 
 | Coluna | Tipo | Nulo | Chave / referência |
@@ -1410,7 +3246,7 @@
 | criado_em | DATETIME | não |  |
 | atualizado_em | DATETIME | não |  |
 
-Únicos compostos: (codigo); (cnpj)
+Únicos compostos: (cnpj); (codigo)
 
 ## condicoes_pagamento
 
@@ -1510,6 +3346,16 @@
 
 Únicos compostos: (centro_custo_id)
 
+## corp_cr_historico
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| centro_custo_id | INTEGER | não | → centros_custo.id |
+| centro_resultado_id | INTEGER | não | → corp_centros_resultado.id |
+| vigente_desde | DATE | não |  |
+| vigente_ate | DATE | sim |  |
+
 ## corp_cr_indicadores
 
 | Coluna | Tipo | Nulo | Chave / referência |
@@ -1551,6 +3397,44 @@
 | ponto_facultativo_util | BOOLEAN | não |  |
 
 Únicos compostos: (filial_id)
+
+## corp_filial_marcas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| filial_id | INTEGER | não | → filiais.id |
+| marca_id | INTEGER | não | → cml_marcas.id |
+| vigente_desde | DATE | não |  |
+| vigente_ate | DATE | sim |  |
+
+Únicos compostos: (filial_id, marca_id, vigente_desde)
+
+## corp_filial_perfil
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| filial_id | INTEGER | não | único → filiais.id |
+| moeda_funcional | VARCHAR(3) | não |  |
+| fuso_horario | VARCHAR(40) | não |  |
+| status_operacao | VARCHAR(9) | não |  |
+| conta_bancaria_padrao_id | INTEGER | sim | → contas_bancarias.id |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (filial_id)
+
+## corp_filial_regimes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| filial_id | INTEGER | não | → filiais.id |
+| crt | INTEGER | não |  |
+| regime_pis_cofins | VARCHAR(15) | não |  |
+| vigente_desde | DATE | não |  |
+| vigente_ate | DATE | sim |  |
+| registrado_por_id | INTEGER | não | → usuarios.id |
 
 ## corp_grupo_integrantes
 
@@ -1624,6 +3508,20 @@
 
 Únicos compostos: (coligada_id, codigo)
 
+## corp_organograma_versoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| coligada_id | INTEGER | não | → coligadas.id |
+| numero | INTEGER | não |  |
+| estrutura | JSON | não |  |
+| vigente_desde | DATE | não |  |
+| vigente_ate | DATE | sim |  |
+| proposta_id | INTEGER | sim | → corp_propostas_org.id |
+| publicada_por_id | INTEGER | sim | → usuarios.id |
+| publicada_em | DATETIME | não |  |
+
 ## corp_politica_ciencias
 
 | Coluna | Tipo | Nulo | Chave / referência |
@@ -1676,6 +3574,27 @@
 
 Únicos compostos: (codigo)
 
+## corp_propostas_org
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| coligada_id | INTEGER | não | → coligadas.id |
+| tipo | VARCHAR(14) | não |  |
+| titulo | VARCHAR(150) | não |  |
+| justificativa | TEXT | não |  |
+| vigencia | DATE | não |  |
+| mudancas | JSON | não |  |
+| simulacao | JSON | sim |  |
+| pareceres | JSON | não |  |
+| acessos_revalidados | JSON | não |  |
+| estado | VARCHAR(10) | não |  |
+| solicitante_id | INTEGER | não | → usuarios.id |
+| aprovador_id | INTEGER | sim | → usuarios.id |
+| historico | JSON | não |  |
+| criada_em | DATETIME | não |  |
+| versao | INTEGER | não |  |
+
 ## corp_unidade_empresas
 
 | Coluna | Tipo | Nulo | Chave / referência |
@@ -1713,6 +3632,10 @@
 | requisicao_item_id | INTEGER | não | → requisicao_itens.id |
 | preco_unitario | NUMERIC(15, 4) | não |  |
 | valor_total | NUMERIC(15, 2) | não |  |
+| aliquota_ipi | NUMERIC(7, 4) | não |  |
+| aliquota_icms | NUMERIC(7, 4) | não |  |
+| frete_alocado | NUMERIC(15, 2) | não |  |
+| adjudicado | BOOLEAN | não |  |
 
 ## cotacoes
 
@@ -1726,9 +3649,683 @@
 | valor_total | NUMERIC(15, 2) | não |  |
 | observacao | VARCHAR(255) | sim |  |
 | vencedora | BOOLEAN | não |  |
+| rfq_id | INTEGER | sim | → cmp_rfqs.id |
+| rodada | INTEGER | não |  |
+| tipo | VARCHAR(12) | não |  |
+| situacao | VARCHAR(14) | não |  |
+| validade | DATE | sim |  |
+| moeda | VARCHAR(3) | não |  |
+| forma_pagamento | VARCHAR(40) | sim |  |
+| condicoes_garantia | VARCHAR(255) | sim |  |
+| arquivo_nome | VARCHAR(150) | sim |  |
+| valor_ipi | NUMERIC(15, 2) | não |  |
+| valor_icms | NUMERIC(15, 2) | não |  |
 | id | INTEGER | não | PK |
 | criado_em | DATETIME | não |  |
 | atualizado_em | DATETIME | não |  |
+
+## crm_alcadas_desconto
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| nivel | INTEGER | não |  |
+| descricao | VARCHAR(80) | não |  |
+| ate_percentual | NUMERIC(5, 2) | não |  |
+| aprovador_id | INTEGER | sim | → usuarios.id |
+| ativo | BOOLEAN | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, nivel)
+
+## crm_atividades
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| entidade | VARCHAR(12) | não |  |
+| entidade_id | INTEGER | não |  |
+| tipo | VARCHAR(10) | não |  |
+| assunto | VARCHAR(160) | não |  |
+| data_prevista | DATE | não |  |
+| data_realizada | DATE | sim |  |
+| resultado | VARCHAR(255) | sim |  |
+| estado | VARCHAR(10) | não |  |
+| usuario_id | INTEGER | sim | → usuarios.id |
+| hora_inicio | VARCHAR(5) | sim |  |
+| hora_fim | VARCHAR(5) | sim |  |
+| justificativa_sobreposicao | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## crm_canais
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| codigo | VARCHAR(20) | não |  |
+| nome | VARCHAR(80) | não |  |
+| tipo | VARCHAR(16) | não |  |
+| ativo | BOOLEAN | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, codigo)
+
+## crm_carga_notas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| carga_id | INTEGER | não | → crm_cargas.id |
+| nota_id | INTEGER | não | → movimentos.id |
+| ordem | INTEGER | não |  |
+| volumes | INTEGER | não |  |
+| volumes_conferidos | INTEGER | não |  |
+| peso | NUMERIC(15, 4) | não |  |
+| entregue_em | DATETIME | sim |  |
+| recebedor | VARCHAR(120) | sim |  |
+| ocorrencia | VARCHAR(255) | sim |  |
+
+## crm_cargas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| data_prevista | DATE | não |  |
+| transportadora_id | INTEGER | sim | → parceiros.id |
+| veiculo | VARCHAR(20) | sim |  |
+| motorista | VARCHAR(120) | sim |  |
+| capacidade_kg | NUMERIC(15, 2) | sim |  |
+| peso_total | NUMERIC(15, 4) | não |  |
+| volumes_total | INTEGER | não |  |
+| lacre | VARCHAR(30) | sim |  |
+| estado | VARCHAR(10) | não |  |
+| expedida_em | DATETIME | sim |  |
+| observacao | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (filial_id, numero)
+
+## crm_carteiras
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| vendedor_id | INTEGER | não | → vendedores.id |
+| cliente_id | INTEGER | não | → parceiros.id |
+| inicio | DATE | não |  |
+| fim | DATE | sim |  |
+| motivo | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## crm_catalogo_clientes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| catalogo_id | INTEGER | não | → crm_catalogos.id |
+| cliente_id | INTEGER | não | → parceiros.id |
+
+Únicos compostos: (catalogo_id, cliente_id)
+
+## crm_catalogo_itens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| catalogo_id | INTEGER | não | → crm_catalogos.id |
+| produto_id | INTEGER | não | → produtos.id |
+| preco | NUMERIC(15, 4) | sim |  |
+| quantidade_minima | NUMERIC(15, 4) | não |  |
+| multiplo | NUMERIC(15, 4) | não |  |
+| destaque | BOOLEAN | não |  |
+| ativo | BOOLEAN | não |  |
+
+Únicos compostos: (catalogo_id, produto_id)
+
+## crm_catalogos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| codigo | VARCHAR(20) | não |  |
+| nome | VARCHAR(120) | não |  |
+| canal_id | INTEGER | sim | → crm_canais.id |
+| tabela_preco_id | INTEGER | sim | → tabelas_preco.id |
+| condicao_pagamento_id | INTEGER | sim | → condicoes_pagamento.id |
+| vigencia_inicio | DATE | sim |  |
+| vigencia_fim | DATE | sim |  |
+| pedido_minimo | NUMERIC(15, 2) | não |  |
+| estado | VARCHAR(10) | não |  |
+| publicado_em | DATETIME | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, codigo)
+
+## crm_comissao_pagamentos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| beneficiario_tipo | VARCHAR(10) | não |  |
+| beneficiario_id | INTEGER | não |  |
+| beneficiario_nome | VARCHAR(120) | não |  |
+| favorecido_id | INTEGER | não | → parceiros.id |
+| vencimento | DATE | não |  |
+| valor_total | NUMERIC(15, 2) | não |  |
+| estado | VARCHAR(10) | não |  |
+| usuario_id | INTEGER | sim | → usuarios.id |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, numero)
+
+## crm_comissoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| filial_id | INTEGER | sim | → filiais.id |
+| competencia | VARCHAR(7) | não |  |
+| beneficiario_tipo | VARCHAR(10) | não |  |
+| beneficiario_id | INTEGER | não |  |
+| beneficiario_nome | VARCHAR(120) | não |  |
+| origem | VARCHAR(12) | não |  |
+| origem_id | INTEGER | não |  |
+| documento | VARCHAR(60) | não |  |
+| base | NUMERIC(15, 2) | não |  |
+| percentual | NUMERIC(7, 4) | não |  |
+| valor | NUMERIC(15, 2) | não |  |
+| estado | VARCHAR(10) | não |  |
+| pagamento_id | INTEGER | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (origem, origem_id, beneficiario_tipo, beneficiario_id)
+
+## crm_contrato_reajustes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| contrato_id | INTEGER | não | → crm_contratos.id |
+| data | DATE | não |  |
+| indice | VARCHAR(8) | não |  |
+| periodo | VARCHAR(20) | sim |  |
+| percentual | NUMERIC(9, 4) | não |  |
+| valor_anterior | NUMERIC(15, 2) | não |  |
+| valor_novo | NUMERIC(15, 2) | não |  |
+| usuario_id | INTEGER | sim | → usuarios.id |
+
+## crm_contratos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| versao | INTEGER | não |  |
+| contrato_anterior_id | INTEGER | sim | → crm_contratos.id |
+| cliente_id | INTEGER | não | → parceiros.id |
+| formalizacao_id | INTEGER | sim | → cml_formalizacoes.id |
+| objeto | VARCHAR(255) | não |  |
+| valor_mensal | NUMERIC(15, 2) | não |  |
+| inicio | DATE | não |  |
+| fim | DATE | não |  |
+| indice | VARCHAR(8) | não |  |
+| percentual_fixo | NUMERIC(7, 4) | sim |  |
+| periodicidade_meses | INTEGER | não |  |
+| proximo_reajuste | DATE | sim |  |
+| renovacao_automatica | BOOLEAN | não |  |
+| prazo_renovacao_meses | INTEGER | não |  |
+| aviso_previo_dias | INTEGER | não |  |
+| estado | VARCHAR(10) | não |  |
+| motivo | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, numero, versao)
+
+## crm_equipe_membros
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| equipe_id | INTEGER | não | → crm_equipes.id |
+| vendedor_id | INTEGER | não | → vendedores.id |
+| papel | VARCHAR(10) | não |  |
+
+Únicos compostos: (equipe_id, vendedor_id)
+
+## crm_equipes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| codigo | VARCHAR(20) | não |  |
+| nome | VARCHAR(80) | não |  |
+| canal_id | INTEGER | sim | → crm_canais.id |
+| regiao_id | INTEGER | sim | → regioes.id |
+| gerente_id | INTEGER | sim | → usuarios.id |
+| ativo | BOOLEAN | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, codigo)
+
+## crm_estagios
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| ordem | INTEGER | não |  |
+| nome | VARCHAR(40) | não |  |
+| probabilidade | NUMERIC(5, 2) | não |  |
+| tipo | VARCHAR(8) | não |  |
+| ativo | BOOLEAN | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, nome)
+
+## crm_eventos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| coligada_id | INTEGER | não | → coligadas.id |
+| entidade | VARCHAR(20) | não |  |
+| entidade_id | INTEGER | não |  |
+| data | DATETIME | não |  |
+| acao | VARCHAR(30) | não |  |
+| de | VARCHAR(30) | sim |  |
+| para | VARCHAR(30) | sim |  |
+| usuario_id | INTEGER | sim | → usuarios.id |
+| motivo | TEXT | sim |  |
+
+## crm_faturamentos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| nota_id | INTEGER | não | → movimentos.id |
+| cliente_id | INTEGER | não | → parceiros.id |
+| pedidos | VARCHAR(255) | não |  |
+| valor_total | NUMERIC(15, 2) | não |  |
+| usuario_id | INTEGER | sim | → usuarios.id |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## crm_garantias_item
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| coligada_id | INTEGER | não | → coligadas.id |
+| nota_id | INTEGER | não | → movimentos.id |
+| movimento_item_id | INTEGER | não | → movimento_itens.id |
+| garantia_id | INTEGER | não | → srv_garantias.id |
+| politica_id | INTEGER | sim | → crm_politicas_garantia.id |
+| criado_em | DATETIME | não |  |
+
+Únicos compostos: (movimento_item_id)
+
+## crm_leads
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| filial_id | INTEGER | sim | → filiais.id |
+| numero | INTEGER | não |  |
+| nome | VARCHAR(150) | não |  |
+| empresa | VARCHAR(150) | sim |  |
+| documento | VARCHAR(14) | sim |  |
+| email | VARCHAR(160) | sim |  |
+| telefone | VARCHAR(30) | sim |  |
+| origem | VARCHAR(16) | não |  |
+| canal_id | INTEGER | sim | → crm_canais.id |
+| vendedor_id | INTEGER | sim | → vendedores.id |
+| cliente_id | INTEGER | sim | → parceiros.id |
+| interesse | VARCHAR(255) | sim |  |
+| valor_estimado | NUMERIC(15, 2) | não |  |
+| moeda | VARCHAR(3) | não |  |
+| data_operacao | DATE | não |  |
+| pontuacao | INTEGER | não |  |
+| estado | VARCHAR(16) | não |  |
+| motivo | VARCHAR(255) | sim |  |
+| oportunidade_id | INTEGER | sim |  |
+| convertido_em | DATETIME | sim |  |
+| observacao | TEXT | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, numero)
+
+## crm_metas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| competencia | VARCHAR(7) | não |  |
+| vendedor_id | INTEGER | sim | → vendedores.id |
+| equipe_id | INTEGER | sim | → crm_equipes.id |
+| indicador | VARCHAR(16) | não |  |
+| valor_meta | NUMERIC(15, 2) | não |  |
+| observacao | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, competencia, vendedor_id, equipe_id, indicador)
+
+## crm_oportunidade_produtos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| oportunidade_id | INTEGER | não | → crm_oportunidades.id |
+| produto_id | INTEGER | não | → produtos.id |
+| quantidade | NUMERIC(15, 4) | não |  |
+| preco_unitario | NUMERIC(15, 4) | não |  |
+| desconto_percentual | NUMERIC(5, 2) | não |  |
+| valor_total | NUMERIC(15, 2) | não |  |
+
+## crm_oportunidades
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| titulo | VARCHAR(150) | não |  |
+| cliente_id | INTEGER | não | → parceiros.id |
+| lead_id | INTEGER | sim | → crm_leads.id |
+| vendedor_id | INTEGER | sim | → vendedores.id |
+| equipe_id | INTEGER | sim | → crm_equipes.id |
+| canal_id | INTEGER | sim | → crm_canais.id |
+| estagio_id | INTEGER | não | → crm_estagios.id |
+| valor_estimado | NUMERIC(15, 2) | não |  |
+| probabilidade | NUMERIC(5, 2) | não |  |
+| data_fechamento_prevista | DATE | sim |  |
+| tabela_preco_id | INTEGER | sim | → tabelas_preco.id |
+| moeda | VARCHAR(3) | não |  |
+| estado | VARCHAR(8) | não |  |
+| motivo_perda | VARCHAR(255) | sim |  |
+| concorrente | VARCHAR(120) | sim |  |
+| movimento_id | INTEGER | sim | → movimentos.id |
+| orcamento_id | INTEGER | sim |  |
+| fechada_em | DATETIME | sim |  |
+| observacao | TEXT | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, numero)
+
+## crm_orcamento_itens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| orcamento_id | INTEGER | não | → crm_orcamentos.id |
+| item | INTEGER | não |  |
+| produto_id | INTEGER | não | → produtos.id |
+| quantidade | NUMERIC(15, 4) | não |  |
+| preco_tabela | NUMERIC(15, 4) | não |  |
+| desconto_percentual | NUMERIC(5, 2) | não |  |
+| preco_unitario | NUMERIC(15, 4) | não |  |
+| valor_total | NUMERIC(15, 2) | não |  |
+| custo_unitario | NUMERIC(15, 4) | não |  |
+| margem_percentual | NUMERIC(7, 2) | não |  |
+| situacao_desconto | VARCHAR(10) | não |  |
+
+## crm_orcamentos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| versao | INTEGER | não |  |
+| orcamento_anterior_id | INTEGER | sim | → crm_orcamentos.id |
+| oportunidade_id | INTEGER | sim | → crm_oportunidades.id |
+| cliente_id | INTEGER | não | → parceiros.id |
+| vendedor_id | INTEGER | sim | → vendedores.id |
+| canal_id | INTEGER | sim | → crm_canais.id |
+| tabela_preco_id | INTEGER | sim | → tabelas_preco.id |
+| condicao_pagamento_id | INTEGER | sim | → condicoes_pagamento.id |
+| data_operacao | DATE | não |  |
+| validade | DATE | não |  |
+| moeda | VARCHAR(3) | não |  |
+| estado | VARCHAR(14) | não |  |
+| valor_bruto | NUMERIC(15, 2) | não |  |
+| valor_desconto | NUMERIC(15, 2) | não |  |
+| valor_frete | NUMERIC(15, 2) | não |  |
+| valor_total | NUMERIC(15, 2) | não |  |
+| custo_total | NUMERIC(15, 2) | não |  |
+| margem_valor | NUMERIC(15, 2) | não |  |
+| margem_percentual | NUMERIC(7, 2) | não |  |
+| maior_desconto | NUMERIC(5, 2) | não |  |
+| nivel_alcada | INTEGER | não |  |
+| aprovado_por | INTEGER | sim | → usuarios.id |
+| aprovado_em | DATETIME | sim |  |
+| motivo | VARCHAR(255) | sim |  |
+| movimento_id | INTEGER | sim | → movimentos.id |
+| observacao | TEXT | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, numero, versao)
+
+## crm_pedidos_b2b
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| catalogo_id | INTEGER | não | → crm_catalogos.id |
+| filial_id | INTEGER | não | → filiais.id |
+| cliente_id | INTEGER | não | → parceiros.id |
+| movimento_id | INTEGER | não | → movimentos.id |
+| valor_total | NUMERIC(15, 2) | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## crm_politicas_desconto
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| nome | VARCHAR(80) | não |  |
+| escopo | VARCHAR(8) | não |  |
+| produto_id | INTEGER | sim | → produtos.id |
+| grupo_estoque_id | INTEGER | sim | → grupos_estoque.id |
+| canal_id | INTEGER | sim | → crm_canais.id |
+| desconto_livre | NUMERIC(5, 2) | não |  |
+| desconto_maximo | NUMERIC(5, 2) | não |  |
+| margem_minima | NUMERIC(7, 2) | sim |  |
+| vigencia_inicio | DATE | sim |  |
+| vigencia_fim | DATE | sim |  |
+| ativo | BOOLEAN | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## crm_politicas_garantia
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| produto_id | INTEGER | sim | → produtos.id |
+| grupo_estoque_id | INTEGER | sim | → grupos_estoque.id |
+| prazo_dias | INTEGER | não |  |
+| base | VARCHAR(8) | não |  |
+| cobertura | TEXT | não |  |
+| exclusoes | TEXT | sim |  |
+| ativo | BOOLEAN | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## crm_reservas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| cliente_id | INTEGER | não | → parceiros.id |
+| produto_id | INTEGER | não | → produtos.id |
+| local_id | INTEGER | não | → locais_estoque.id |
+| quantidade | NUMERIC(15, 4) | não |  |
+| origem | VARCHAR(12) | não |  |
+| origem_id | INTEGER | sim |  |
+| validade | DATE | não |  |
+| prorrogacoes | INTEGER | não |  |
+| estado | VARCHAR(10) | não |  |
+| movimento_id | INTEGER | sim | → movimentos.id |
+| motivo | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (filial_id, numero)
+
+## crm_separacao_itens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| separacao_id | INTEGER | não | → crm_separacoes.id |
+| movimento_item_id | INTEGER | não | → movimento_itens.id |
+| produto_id | INTEGER | não | → produtos.id |
+| quantidade_solicitada | NUMERIC(15, 4) | não |  |
+| quantidade_separada | NUMERIC(15, 4) | não |  |
+| quantidade_conferida | NUMERIC(15, 4) | não |  |
+| divergencia | VARCHAR(255) | sim |  |
+
+## crm_separacoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| movimento_id | INTEGER | não | → movimentos.id |
+| local_id | INTEGER | sim | → locais_estoque.id |
+| estado | VARCHAR(12) | não |  |
+| separador | VARCHAR(120) | sim |  |
+| conferente | VARCHAR(120) | sim |  |
+| iniciada_em | DATETIME | sim |  |
+| separada_em | DATETIME | sim |  |
+| conferida_em | DATETIME | sim |  |
+| nota_id | INTEGER | sim | → movimentos.id |
+| observacao | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (filial_id, numero)
+
+## crm_simulacao_cenarios
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| simulacao_id | INTEGER | não | → crm_simulacoes.id |
+| nome | VARCHAR(60) | não |  |
+| produto_id | INTEGER | não | → produtos.id |
+| quantidade | NUMERIC(15, 4) | não |  |
+| preco_tabela | NUMERIC(15, 4) | não |  |
+| desconto_percentual | NUMERIC(5, 2) | não |  |
+| preco_unitario | NUMERIC(15, 4) | não |  |
+| custo_unitario | NUMERIC(15, 4) | não |  |
+| aliquota_tributos | NUMERIC(5, 2) | sim |  |
+| comissao_percentual | NUMERIC(5, 2) | não |  |
+| frete | NUMERIC(15, 2) | não |  |
+| receita | NUMERIC(15, 2) | não |  |
+| tributos | NUMERIC(15, 2) | não |  |
+| comissao | NUMERIC(15, 2) | não |  |
+| custo_total | NUMERIC(15, 2) | não |  |
+| margem_valor | NUMERIC(15, 2) | não |  |
+| margem_percentual | NUMERIC(7, 2) | não |  |
+| situacao_desconto | VARCHAR(10) | não |  |
+| nivel_alcada | INTEGER | não |  |
+| avisos | VARCHAR(255) | sim |  |
+
+## crm_simulacoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| filial_id | INTEGER | não | → filiais.id |
+| descricao | VARCHAR(150) | não |  |
+| cliente_id | INTEGER | sim | → parceiros.id |
+| uf_destino | VARCHAR(2) | sim |  |
+| canal_id | INTEGER | sim | → crm_canais.id |
+| tabela_preco_id | INTEGER | sim | → tabelas_preco.id |
+| usuario_id | INTEGER | sim | → usuarios.id |
+| cenario_escolhido_id | INTEGER | sim |  |
+| observacao | TEXT | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## crm_troca_itens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| troca_id | INTEGER | não | → crm_trocas.id |
+| item_origem_id | INTEGER | não | → movimento_itens.id |
+| produto_id | INTEGER | não | → produtos.id |
+| quantidade | NUMERIC(15, 4) | não |  |
+| produto_novo_id | INTEGER | não | → produtos.id |
+| quantidade_nova | NUMERIC(15, 4) | não |  |
+| preco_novo | NUMERIC(15, 4) | não |  |
+
+## crm_trocas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| nota_origem_id | INTEGER | não | → movimentos.id |
+| cliente_id | INTEGER | não | → parceiros.id |
+| motivo | VARCHAR(255) | não |  |
+| estado | VARCHAR(10) | não |  |
+| devolucao_id | INTEGER | sim | → movimentos.id |
+| pedido_id | INTEGER | sim | → movimentos.id |
+| nota_nova_id | INTEGER | sim | → movimentos.id |
+| valor_devolvido | NUMERIC(15, 2) | não |  |
+| valor_novo | NUMERIC(15, 2) | não |  |
+| aprovado_por | INTEGER | sim | → usuarios.id |
+| observacao | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (filial_id, numero)
 
 ## ctb_competencias_lancadas
 
@@ -1754,7 +4351,7 @@
 | saldo_contabil | NUMERIC(15, 2) | não |  |
 | saldo_auxiliar | NUMERIC(15, 2) | não |  |
 | diferenca | NUMERIC(15, 2) | não |  |
-| situacao | VARCHAR(10) | não |  |
+| situacao | VARCHAR(12) | não |  |
 | justificativa | VARCHAR(500) | sim |  |
 | usuario_id | INTEGER | sim | → usuarios.id |
 | id | INTEGER | não | PK |
@@ -1961,7 +4558,7 @@
 | id | INTEGER | não | PK |
 | contrato_id | INTEGER | não | → ctb_contratos_receita.id |
 | obrigacao_id | INTEGER | sim | → ctb_obrigacoes_desempenho.id |
-| tipo | VARCHAR(12) | não |  |
+| tipo | VARCHAR(16) | não |  |
 | data | DATE | não |  |
 | valor | NUMERIC(15, 2) | não |  |
 | titulo_id | INTEGER | sim | → titulos.id |
@@ -2133,6 +4730,379 @@
 
 Únicos compostos: (coligada_id, ano, codigo)
 
+## ctr_aditivos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| contrato_id | INTEGER | não | → ctr_contratos.id |
+| numero | INTEGER | não |  |
+| tipo_aditivo | VARCHAR(10) | não |  |
+| novo_prazo | DATE | sim |  |
+| novo_valor | NUMERIC(15, 2) | sim |  |
+| alteracao_clausula | TEXT | sim |  |
+| justificativa | TEXT | não |  |
+| autorizacao_excepcional | BOOLEAN | não |  |
+| estado | VARCHAR(10) | não |  |
+| aprovacao | VARCHAR(255) | sim |  |
+| aprovado_por | INTEGER | sim | → usuarios.id |
+| aprovado_em | DATETIME | sim |  |
+| versao_resultante | INTEGER | sim |  |
+| alteracoes | TEXT | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (contrato_id, numero)
+
+## ctr_alertas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| coligada_id | INTEGER | não | → coligadas.id |
+| contrato_id | INTEGER | sim | → ctr_contratos.id |
+| tipo | VARCHAR(14) | não |  |
+| referencia | VARCHAR(40) | não |  |
+| prazo | DATE | não |  |
+| destinatario_id | INTEGER | sim | → usuarios.id |
+| descricao | VARCHAR(300) | não |  |
+| estado | VARCHAR(10) | não |  |
+| criado_em | DATETIME | não |  |
+
+Únicos compostos: (tipo, referencia, prazo)
+
+## ctr_aprovacoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| contrato_id | INTEGER | não | → ctr_contratos.id |
+| versao | INTEGER | não |  |
+| area | VARCHAR(12) | não |  |
+| decisao | VARCHAR(10) | não |  |
+| usuario_id | INTEGER | sim | → usuarios.id |
+| data | DATETIME | sim |  |
+| parecer | VARCHAR(500) | sim |  |
+
+## ctr_clausulas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| contrato_id | INTEGER | não | → ctr_contratos.id |
+| ordem | INTEGER | não |  |
+| modelo_id | INTEGER | sim | → ctr_clausulas_modelo.id |
+| titulo | VARCHAR(120) | não |  |
+| texto | TEXT | não |  |
+
+## ctr_clausulas_modelo
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| codigo | VARCHAR(20) | não |  |
+| titulo | VARCHAR(120) | não |  |
+| categoria | VARCHAR(20) | não |  |
+| texto | TEXT | não |  |
+| tipos_contrato | VARCHAR(200) | sim |  |
+| obrigatoria | BOOLEAN | não |  |
+| ativo | BOOLEAN | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, codigo)
+
+## ctr_contratos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| numero_interno | VARCHAR(40) | não |  |
+| tipo_contrato | VARCHAR(24) | não |  |
+| natureza | VARCHAR(8) | não |  |
+| objeto | TEXT | não |  |
+| contraparte_id | INTEGER | não | → parceiros.id |
+| contratante | VARCHAR(150) | não |  |
+| contratado | VARCHAR(150) | não |  |
+| gestor_id | INTEGER | não | → usuarios.id |
+| responsavel_juridico_id | INTEGER | não | → usuarios.id |
+| vigencia_inicio | DATE | não |  |
+| vigencia_fim | DATE | sim |  |
+| prazo_indeterminado | BOOLEAN | não |  |
+| valor_contrato | NUMERIC(15, 2) | não |  |
+| valor_atual | NUMERIC(15, 2) | não |  |
+| moeda | VARCHAR(3) | não |  |
+| lei_aplicavel | VARCHAR(120) | sim |  |
+| foro | VARCHAR(120) | sim |  |
+| versao | INTEGER | não |  |
+| versao_minuta | VARCHAR(20) | não |  |
+| anexo_minuta | VARCHAR(500) | sim |  |
+| estado | VARCHAR(16) | não |  |
+| periodicidade_faturamento | VARCHAR(10) | não |  |
+| dia_vencimento | INTEGER | não |  |
+| natureza_financeira_id | INTEGER | sim | → naturezas_financeiras.id |
+| centro_custo_id | INTEGER | sim | → centros_custo.id |
+| indice_reajuste | VARCHAR(10) | sim |  |
+| percentual_fixo_reajuste | NUMERIC(7, 4) | sim |  |
+| periodicidade_reajuste_meses | INTEGER | não |  |
+| data_base_reajuste | DATE | sim |  |
+| renovacao_automatica | BOOLEAN | não |  |
+| prazo_aviso_dias | INTEGER | não |  |
+| multa_rescisoria_percentual | NUMERIC(7, 4) | não |  |
+| areas_aprovadoras | VARCHAR(120) | não |  |
+| ordem_assinatura | VARCHAR(10) | não |  |
+| fornecedor_assinatura | VARCHAR(12) | não |  |
+| envelope_id | INTEGER | sim | → doc_envelopes.id |
+| hash_documento | VARCHAR(64) | sim |  |
+| versao_final | INTEGER | sim |  |
+| data_assinatura | DATE | sim |  |
+| formalizacao_id | INTEGER | sim | → cml_formalizacoes.id |
+| motivo | VARCHAR(255) | sim |  |
+| encerrado_em | DATE | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, numero_interno)
+
+## ctr_eventos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| contrato_id | INTEGER | não | → ctr_contratos.id |
+| data | DATETIME | não |  |
+| usuario_id | INTEGER | sim | → usuarios.id |
+| acao | VARCHAR(30) | não |  |
+| estado_anterior | VARCHAR(16) | sim |  |
+| estado_posterior | VARCHAR(16) | sim |  |
+| descricao | VARCHAR(500) | não |  |
+
+## ctr_garantia_coberturas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| garantia_id | INTEGER | não | → ctr_garantias.id |
+| risco | VARCHAR(120) | não |  |
+| limite | NUMERIC(15, 2) | não |  |
+| vigencia | DATE | não |  |
+
+## ctr_garantias
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| contrato_id | INTEGER | não | → ctr_contratos.id |
+| tipo_garantia | VARCHAR(16) | não |  |
+| sentido | VARCHAR(9) | não |  |
+| emissor | VARCHAR(150) | não |  |
+| numero_apolice | VARCHAR(40) | sim |  |
+| data_inicio | DATE | não |  |
+| vencimento | DATE | não |  |
+| valor_garantia | NUMERIC(15, 2) | não |  |
+| arquivo_garantia | VARCHAR(500) | sim |  |
+| estado | VARCHAR(10) | não |  |
+| motivo | VARCHAR(255) | sim |  |
+| titulo_id | INTEGER | sim | → titulos.id |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## ctr_medicao_itens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| medicao_id | INTEGER | não | → ctr_medicoes.id |
+| servico | VARCHAR(160) | não |  |
+| quantidade | NUMERIC(15, 4) | não |  |
+| preco | NUMERIC(15, 4) | não |  |
+| valor | NUMERIC(15, 2) | não |  |
+
+## ctr_medicoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| contrato_id | INTEGER | não | → ctr_contratos.id |
+| numero | INTEGER | não |  |
+| competencia | VARCHAR(7) | não |  |
+| entregavel | VARCHAR(200) | não |  |
+| valor_medido | NUMERIC(15, 2) | não |  |
+| desconto_penalidade | NUMERIC(15, 2) | não |  |
+| retencao | NUMERIC(15, 2) | não |  |
+| valor_liquido | NUMERIC(15, 2) | não |  |
+| nota_fiscal | VARCHAR(40) | sim |  |
+| vencimento | DATE | sim |  |
+| estado | VARCHAR(10) | não |  |
+| aceite_gestor_id | INTEGER | sim | → usuarios.id |
+| aceite_em | DATETIME | sim |  |
+| titulo_id | INTEGER | sim | → titulos.id |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (contrato_id, numero)
+
+## ctr_obrigacao_entregas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| obrigacao_id | INTEGER | não | → ctr_obrigacoes.id |
+| entregavel | VARCHAR(160) | não |  |
+| prazo | DATE | não |  |
+| condicao_aceite | VARCHAR(255) | não |  |
+| aceita | BOOLEAN | não |  |
+| aceita_em | DATE | sim |  |
+
+## ctr_obrigacoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| contrato_id | INTEGER | não | → ctr_contratos.id |
+| clausula | VARCHAR(40) | não |  |
+| versao | INTEGER | não |  |
+| obrigacao | TEXT | não |  |
+| parte | VARCHAR(12) | não |  |
+| responsavel_id | INTEGER | não | → usuarios.id |
+| prazo | DATE | não |  |
+| recorrencia | VARCHAR(10) | não |  |
+| evidencia_prevista | VARCHAR(200) | sim |  |
+| multa_por_descumprimento | NUMERIC(15, 2) | não |  |
+| estado | VARCHAR(12) | não |  |
+| evidencia | VARCHAR(500) | sim |  |
+| cumprida_em | DATE | sim |  |
+| multa_aplicada | NUMERIC(15, 2) | não |  |
+| observacao | VARCHAR(500) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## ctr_parcelas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| contrato_id | INTEGER | não | → ctr_contratos.id |
+| numero | INTEGER | não |  |
+| competencia | VARCHAR(7) | não |  |
+| vencimento | DATE | não |  |
+| valor | NUMERIC(15, 2) | não |  |
+| estado | VARCHAR(10) | não |  |
+| titulo_id | INTEGER | sim | → titulos.id |
+
+Únicos compostos: (contrato_id, numero)
+
+## ctr_partes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| contrato_id | INTEGER | não | → ctr_contratos.id |
+| parceiro_id | INTEGER | não | → parceiros.id |
+| papel | VARCHAR(14) | não |  |
+| representante | VARCHAR(120) | não |  |
+| documento | VARCHAR(20) | sim |  |
+
+## ctr_reajustes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| contrato_id | INTEGER | não | → ctr_contratos.id |
+| indice | VARCHAR(10) | não |  |
+| data_base | DATE | não |  |
+| periodicidade | INTEGER | não |  |
+| competencia_inicio | VARCHAR(7) | não |  |
+| competencia_fim | VARCHAR(7) | não |  |
+| indice_realizado | NUMERIC(10, 6) | não |  |
+| valor_anterior | NUMERIC(15, 2) | não |  |
+| valor_novo | NUMERIC(15, 2) | não |  |
+| itens | TEXT | não |  |
+| estado | VARCHAR(10) | não |  |
+| autorizacao | VARCHAR(255) | sim |  |
+| autorizado_por | INTEGER | sim | → usuarios.id |
+| aplicado_em | DATETIME | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## ctr_renovacoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| contrato_id | INTEGER | não | → ctr_contratos.id |
+| fim_atual | DATE | não |  |
+| prazo_aviso | DATE | não |  |
+| renovacao_automatica | BOOLEAN | não |  |
+| decisao | VARCHAR(12) | não |  |
+| nova_vigencia | DATE | sim |  |
+| negociacao | TEXT | sim |  |
+| estado | VARCHAR(10) | não |  |
+| decidido_por | INTEGER | sim | → usuarios.id |
+| decidido_em | DATETIME | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## ctr_rescisoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| contrato_id | INTEGER | não | → ctr_contratos.id |
+| data_efetiva | DATE | não |  |
+| motivo_rescisao | VARCHAR(26) | não |  |
+| iniciativa | VARCHAR(12) | não |  |
+| descricao | TEXT | sim |  |
+| base_multa | NUMERIC(15, 2) | não |  |
+| percentual_multa | NUMERIC(7, 4) | não |  |
+| multas | NUMERIC(15, 2) | não |  |
+| devedor_multa | VARCHAR(12) | sim |  |
+| pendencias_financeiras | NUMERIC(15, 2) | não |  |
+| devolucoes | VARCHAR(500) | sim |  |
+| pendencias | TEXT | não |  |
+| documento_rescisao | VARCHAR(500) | sim |  |
+| aprovacao_juridica | VARCHAR(255) | sim |  |
+| aprovado_por | INTEGER | sim | → usuarios.id |
+| aprovado_em | DATETIME | sim |  |
+| estado | VARCHAR(10) | não |  |
+| titulo_id | INTEGER | sim | → titulos.id |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## ctr_signatarios
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| contrato_id | INTEGER | não | → ctr_contratos.id |
+| ordem | INTEGER | não |  |
+| nome | VARCHAR(150) | não |  |
+| email | VARCHAR(160) | não |  |
+| documento | VARCHAR(14) | sim |  |
+| papel | VARCHAR(14) | não |  |
+| assinou | BOOLEAN | não |  |
+| assinado_em | DATETIME | sim |  |
+| evidencia | VARCHAR(300) | sim |  |
+
+## ctr_versoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| contrato_id | INTEGER | não | → ctr_contratos.id |
+| versao | INTEGER | não |  |
+| origem | VARCHAR(12) | não |  |
+| snapshot | TEXT | não |  |
+| sha256 | VARCHAR(64) | não |  |
+| usuario_id | INTEGER | sim | → usuarios.id |
+| data | DATETIME | não |  |
+
+Únicos compostos: (contrato_id, versao, origem)
+
 ## cubo_visoes
 
 | Coluna | Tipo | Nulo | Chave / referência |
@@ -2154,6 +5124,8 @@
 | codigo | VARCHAR(10) | não | único |
 | descricao | VARCHAR(80) | não |  |
 | centro_custo_id | INTEGER | sim | → centros_custo.id |
+| pai_id | INTEGER | sim | → departamentos.id |
+| responsavel_id | INTEGER | sim | → funcionarios.id |
 | id | INTEGER | não | PK |
 | criado_em | DATETIME | não |  |
 | atualizado_em | DATETIME | não |  |
@@ -2173,6 +5145,30 @@
 
 Únicos compostos: (bem_id, ano, mes)
 
+## dic_colunas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| tabela | VARCHAR(80) | não |  |
+| ordem | INTEGER | não |  |
+| coluna | VARCHAR(80) | não |  |
+| tipo | VARCHAR(60) | não |  |
+| aceita_nulo | BOOLEAN | não |  |
+| descricao | VARCHAR(500) | não |  |
+| referencia | VARCHAR(120) | sim |  |
+
+## dic_tabelas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| tabela | VARCHAR(80) | não | PK |
+| modulo | VARCHAR(20) | não |  |
+| descricao | VARCHAR(500) | não |  |
+| colunas | INTEGER | não |  |
+| registros_aprox | INTEGER | sim |  |
+| visao | BOOLEAN | não |  |
+
 ## doc_acessos
 
 | Coluna | Tipo | Nulo | Chave / referência |
@@ -2183,6 +5179,58 @@
 | papel | VARCHAR(10) | não |  |
 
 Únicos compostos: (documento_id, usuario_id)
+
+## doc_classes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| codigo | VARCHAR(20) | não |  |
+| nome | VARCHAR(120) | não |  |
+| descricao | TEXT | não |  |
+| prazo_anos | INTEGER | não |  |
+| evento_inicial | VARCHAR(12) | não |  |
+| destinacao | VARCHAR(18) | não |  |
+| base_legal | VARCHAR(255) | não |  |
+| fiscal | BOOLEAN | não |  |
+| ativo | BOOLEAN | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, codigo)
+
+## doc_descartes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| numero | VARCHAR(20) | não |  |
+| classe_id | INTEGER | sim | → doc_classes.id |
+| justificativa | TEXT | não |  |
+| estado | VARCHAR(14) | não |  |
+| itens | JSON | não |  |
+| solicitante_id | INTEGER | não | → usuarios.id |
+| aprovador_id | INTEGER | sim | → usuarios.id |
+| decidido_em | DATETIME | sim |  |
+| parecer | TEXT | não |  |
+| termo | BLOB | sim |  |
+| termo_sha256 | VARCHAR(64) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## doc_documento_classes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| documento_id | INTEGER | não | único → doc_documentos.id |
+| classe_id | INTEGER | não | → doc_classes.id |
+| vinculado_por | INTEGER | não | → usuarios.id |
+| vinculado_em | DATETIME | não |  |
+
+Únicos compostos: (documento_id)
 
 ## doc_documentos
 
@@ -2208,6 +5256,35 @@
 | criado_em | DATETIME | não |  |
 | atualizado_em | DATETIME | não |  |
 
+## doc_envelopes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| filial_id | INTEGER | não | → filiais.id |
+| documento_id | INTEGER | não | → doc_documentos.id |
+| versao | INTEGER | não |  |
+| nome_arquivo | VARCHAR(180) | não |  |
+| sha256 | VARCHAR(64) | não |  |
+| titulo | VARCHAR(180) | não |  |
+| mensagem | TEXT | não |  |
+| fluxo | VARCHAR(10) | não |  |
+| metodo_verificacao | VARCHAR(16) | não |  |
+| prazo | DATE | não |  |
+| estado | VARCHAR(14) | não |  |
+| codigo_verificacao | VARCHAR(24) | sim | único |
+| criado_por | INTEGER | não | → usuarios.id |
+| enviado_em | DATETIME | sim |  |
+| concluido_em | DATETIME | sim |  |
+| motivo_encerramento | TEXT | não |  |
+| manifesto | BLOB | sim |  |
+| manifesto_sha256 | VARCHAR(64) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (codigo_verificacao)
+
 ## doc_eventos
 
 | Coluna | Tipo | Nulo | Chave / referência |
@@ -2218,6 +5295,133 @@
 | acao | VARCHAR(35) | não |  |
 | versao | INTEGER | não |  |
 | mensagem | TEXT | não |  |
+| data | DATETIME | não |  |
+
+## doc_geracoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| coligada_id | INTEGER | não | → coligadas.id |
+| filial_id | INTEGER | não | → filiais.id |
+| modelo_id | INTEGER | não | → doc_modelos.id |
+| revisao | INTEGER | não |  |
+| entidade_origem | VARCHAR(12) | não |  |
+| origem_id | INTEGER | sim |  |
+| lote | VARCHAR(32) | sim |  |
+| dados_entrada | JSON | não |  |
+| documento_id | INTEGER | sim | → doc_documentos.id |
+| arquivo_nome | VARCHAR(180) | sim |  |
+| sha256 | VARCHAR(64) | sim |  |
+| resultado | VARCHAR(8) | não |  |
+| mensagem | TEXT | não |  |
+| responsavel_id | INTEGER | não | → usuarios.id |
+| data | DATETIME | não |  |
+
+## doc_modelo_revisoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| modelo_id | INTEGER | não | → doc_modelos.id |
+| revisao | INTEGER | não |  |
+| nome | VARCHAR(120) | não |  |
+| corpo | TEXT | não |  |
+| variaveis | JSON | não |  |
+| tipo_saida | VARCHAR(4) | não |  |
+| usar_logo | BOOLEAN | não |  |
+| sha256 | VARCHAR(64) | não |  |
+| aprovado_por | INTEGER | não | → usuarios.id |
+| aprovado_em | DATETIME | não |  |
+
+Únicos compostos: (modelo_id, revisao)
+
+## doc_modelos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| codigo | VARCHAR(30) | não |  |
+| nome | VARCHAR(120) | não |  |
+| documento_tipo | VARCHAR(30) | não |  |
+| entidade_origem | VARCHAR(12) | não |  |
+| tipo_saida | VARCHAR(4) | não |  |
+| idioma | VARCHAR(5) | não |  |
+| usar_logo | BOOLEAN | não |  |
+| classificacao | VARCHAR(12) | não |  |
+| classe_id | INTEGER | sim | → doc_classes.id |
+| corpo | TEXT | não |  |
+| variaveis | JSON | não |  |
+| revisao | INTEGER | não |  |
+| revisao_aprovada | INTEGER | sim |  |
+| estado | VARCHAR(14) | não |  |
+| criado_por | INTEGER | não | → usuarios.id |
+| enviado_por | INTEGER | sim | → usuarios.id |
+| aprovado_por | INTEGER | sim | → usuarios.id |
+| aprovado_em | DATETIME | sim |  |
+| observacao | TEXT | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, codigo)
+
+## doc_signatarios
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| envelope_id | INTEGER | não | → doc_envelopes.id |
+| ordem | INTEGER | não |  |
+| nome | VARCHAR(150) | não |  |
+| email | VARCHAR(160) | não |  |
+| cpf | VARCHAR(11) | sim |  |
+| papel | VARCHAR(20) | não |  |
+| canal | VARCHAR(8) | não |  |
+| usuario_id | INTEGER | sim | → usuarios.id |
+| token_hash | VARCHAR(64) | sim | único |
+| estado | VARCHAR(10) | não |  |
+| data | DATETIME | sim |  |
+| ip | VARCHAR(45) | sim |  |
+| user_agent | VARCHAR(255) | sim |  |
+| hash_documento | VARCHAR(64) | sim |  |
+| metodo | VARCHAR(16) | sim |  |
+| certificado | JSON | sim |  |
+| assinatura_cms | TEXT | sim |  |
+| motivo_recusa | TEXT | sim |  |
+
+Únicos compostos: (token_hash)
+
+## doc_textos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| versao_id | INTEGER | não | único → doc_versoes.id |
+| documento_id | INTEGER | não | → doc_documentos.id |
+| categoria_motivo | VARCHAR(20) | não |  |
+| texto | TEXT | não |  |
+| paginas | INTEGER | sim |  |
+| extraido_em | DATETIME | não |  |
+
+Únicos compostos: (versao_id)
+
+## doc_trilha
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| coligada_id | INTEGER | não | → coligadas.id |
+| recurso | VARCHAR(12) | não |  |
+| documento_id | INTEGER | sim |  |
+| referencia | VARCHAR(160) | não |  |
+| operacao | VARCHAR(30) | não |  |
+| versao | INTEGER | sim |  |
+| download | BOOLEAN | não |  |
+| resultado | VARCHAR(10) | não |  |
+| motivo | VARCHAR(255) | não |  |
+| usuario_id | INTEGER | sim | → usuarios.id |
+| ip_mascarado | VARCHAR(60) | não |  |
 | data | DATETIME | não |  |
 
 ## doc_versoes
@@ -2239,6 +5443,1257 @@
 | aprovado_em | DATETIME | sim |  |
 
 Únicos compostos: (documento_id, numero)
+
+## eng_alteracoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| contrato_id | INTEGER | não | → eng_contratos.id |
+| ambiente_id | INTEGER | não | → eng_ambientes.id |
+| data | DATE | não |  |
+| responsavel_id | INTEGER | não | → usuarios.id |
+| perfil | VARCHAR(12) | não |  |
+| categoria | VARCHAR(22) | não |  |
+| responsabilidade | VARCHAR(12) | não |  |
+| descricao | TEXT | não |  |
+| evidencia | VARCHAR(255) | sim |  |
+| versao_anterior | VARCHAR(20) | não |  |
+| versao_nova | VARCHAR(20) | não |  |
+| impacto | TEXT | sim |  |
+| estado | VARCHAR(12) | não |  |
+| estado_por_id | INTEGER | sim | → usuarios.id |
+| estado_em | DATETIME | sim |  |
+| versao | INTEGER | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## eng_ambiente_eletros
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| ambiente_id | INTEGER | não | → eng_ambientes.id |
+| tipo_eletro_id | INTEGER | não | → eng_tipos_eletro.id |
+| modelo | VARCHAR(120) | sim |  |
+
+## eng_ambiente_respostas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| ambiente_id | INTEGER | não | → eng_ambientes.id |
+| item_id | INTEGER | não | → eng_checklist_itens.id |
+| resposta | VARCHAR(3) | sim |  |
+| observacao | VARCHAR(255) | sim |  |
+
+Únicos compostos: (ambiente_id, item_id)
+
+## eng_ambientes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| contrato_id | INTEGER | não | → eng_contratos.id |
+| ordem | INTEGER | não |  |
+| nome | VARCHAR(80) | não |  |
+| valor | NUMERIC(15, 2) | sim |  |
+| previsao | DATE | sim |  |
+| observacao | TEXT | sim |  |
+| reaproveitamento | VARCHAR(250) | sim |  |
+| apto | BOOLEAN | não |  |
+| impedimentos | TEXT | sim |  |
+| situacao | VARCHAR(18) | não |  |
+| solicitacao_ativa_id | INTEGER | sim |  |
+| precisa_revisao | BOOLEAN | não |  |
+| motivo_revisao | TEXT | sim |  |
+| vistoria_aprovada_em | DATETIME | sim |  |
+| medicao_aprovada_em | DATETIME | sim |  |
+| passado_em | DATETIME | sim |  |
+| passagem_id | INTEGER | sim |  |
+| alterado_por_id | INTEGER | sim | → usuarios.id |
+| alterado_em | DATETIME | sim |  |
+
+## eng_apontamentos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| revisao_id | INTEGER | não | → eng_revisoes.id |
+| item | VARCHAR(120) | não |  |
+| gravidade | VARCHAR(8) | não |  |
+| localizacao | VARCHAR(150) | não |  |
+| descricao | TEXT | não |  |
+| responsavel_id | INTEGER | sim | → usuarios.id |
+| estado | VARCHAR(15) | não |  |
+| tratativa | TEXT | sim |  |
+| tratado_por_id | INTEGER | sim | → usuarios.id |
+| tratado_em | DATETIME | sim |  |
+| registrado_por_id | INTEGER | não | → usuarios.id |
+| registrado_em | DATETIME | não |  |
+
+## eng_briefings
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| contrato_id | INTEGER | não | → eng_contratos.id |
+| numero | INTEGER | não |  |
+| estilo | VARCHAR(120) | não |  |
+| moradores | TEXT | não |  |
+| necessidades | TEXT | não |  |
+| restricoes | TEXT | sim |  |
+| orcamento_referencia | NUMERIC(15, 2) | sim |  |
+| prazo_desejado | DATE | sim |  |
+| stakeholders | JSON | não |  |
+| status | VARCHAR(11) | não |  |
+| aprovado_por_id | INTEGER | sim | → usuarios.id |
+| aprovado_em | DATETIME | sim |  |
+| evidencia_aprovacao | TEXT | sim |  |
+| criado_por_id | INTEGER | não | → usuarios.id |
+| versao | INTEGER | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## eng_checklist_itens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| coligada_id | INTEGER | não | → coligadas.id |
+| contexto | VARCHAR(10) | não |  |
+| descricao | VARCHAR(200) | não |  |
+| ordem | INTEGER | não |  |
+| ativo | BOOLEAN | não |  |
+
+## eng_configuracoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| coligada_id | INTEGER | não | → coligadas.id |
+| dias_regulares | VARCHAR(20) | não |  |
+| capacidade_medicao | INTEGER | não |  |
+| capacidade_vistoria | INTEGER | não |  |
+| antecedencia_dias_uteis | INTEGER | não |  |
+| documentos_visita | VARCHAR(200) | não |  |
+| emails_habilitados | BOOLEAN | não |  |
+| atualizado_por_id | INTEGER | sim | → usuarios.id |
+| atualizado_em | DATETIME | sim |  |
+
+Únicos compostos: (coligada_id)
+
+## eng_contratos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| numero_cadastro | VARCHAR(20) | não |  |
+| numero_contrato | VARCHAR(40) | sim |  |
+| cliente_id | INTEGER | não | → parceiros.id |
+| tipo_venda | VARCHAR(8) | não |  |
+| quantidade_ambientes | INTEGER | sim |  |
+| consultor_id | INTEGER | não | → usuarios.id |
+| projetista_id | INTEGER | sim | → eng_projetistas.id |
+| especificador | VARCHAR(120) | sim |  |
+| em_obra | BOOLEAN | não |  |
+| endereco_montagem | VARCHAR(250) | sim |  |
+| responsavel_obra | VARCHAR(120) | sim |  |
+| contato_obra | VARCHAR(80) | sim |  |
+| reaproveitamento | VARCHAR(250) | sim |  |
+| fechamento_outras_lojas | VARCHAR(250) | sim |  |
+| espessura_bancada | VARCHAR(40) | sim |  |
+| observacao | TEXT | sim |  |
+| dossie_id | INTEGER | sim | → cml_dossies.id |
+| liberacao_etapas | VARCHAR(10) | sim |  |
+| liberacao_em | DATETIME | sim |  |
+| situacao_pasta | VARCHAR(12) | não |  |
+| criado_por_id | INTEGER | não | → usuarios.id |
+| atualizado_por_id | INTEGER | sim | → usuarios.id |
+| versao | INTEGER | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, numero_cadastro)
+
+## eng_desenvolvimentos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| contrato_id | INTEGER | não | → eng_contratos.id |
+| ambiente_id | INTEGER | não | → eng_ambientes.id |
+| briefing_id | INTEGER | não | → eng_briefings.id |
+| projetista_id | INTEGER | não | → usuarios.id |
+| status | VARCHAR(18) | não |  |
+| revisao_atual | INTEGER | não |  |
+| aprovada_numero | INTEGER | sim |  |
+| aprovada_hash | VARCHAR(64) | sim |  |
+| liberado_em | DATETIME | sim |  |
+| liberado_por_id | INTEGER | sim | → usuarios.id |
+| entregue_em | DATETIME | sim |  |
+| aceito_em | DATETIME | sim |  |
+| aceite_cliente_nome | VARCHAR(120) | sim |  |
+| aceite_evidencia | TEXT | sim |  |
+| aceite_registrado_por_id | INTEGER | sim | → usuarios.id |
+| ressalvas | JSON | não |  |
+| motivo | TEXT | sim |  |
+| versao | INTEGER | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## eng_desvios
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| contrato_id | INTEGER | não | → eng_contratos.id |
+| numero | VARCHAR(20) | não |  |
+| tipo | VARCHAR(26) | não |  |
+| motivo | TEXT | não |  |
+| justificativa | TEXT | não |  |
+| prioridade | VARCHAR(8) | não |  |
+| prazo_normal | DATE | sim |  |
+| prazo_especial | DATE | sim |  |
+| dias_antecipados | INTEGER | sim |  |
+| ambientes_afetados | TEXT | sim |  |
+| etapa_afetada | VARCHAR(14) | não |  |
+| impacto_agenda | TEXT | sim |  |
+| fila_ultrapassada | INTEGER | não |  |
+| impacto_avaliado | BOOLEAN | não |  |
+| responsavel_id | INTEGER | sim | → usuarios.id |
+| estado | VARCHAR(12) | não |  |
+| cumpriu_prazo | BOOLEAN | sim |  |
+| concluido_em | DATETIME | sim |  |
+| criado_por_id | INTEGER | não | → usuarios.id |
+| versao | INTEGER | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## eng_documentos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| contrato_id | INTEGER | não | → eng_contratos.id |
+| categoria | VARCHAR(20) | não |  |
+| nome | VARCHAR(200) | não |  |
+| tipo | VARCHAR(80) | não |  |
+| tamanho | INTEGER | não |  |
+| sha256 | VARCHAR(64) | não |  |
+| conteudo | BLOB | não |  |
+| enviado_por_id | INTEGER | não | → usuarios.id |
+| enviado_em | DATETIME | não |  |
+| validacao | VARCHAR(10) | não |  |
+| validado_por_id | INTEGER | sim | → usuarios.id |
+| validado_em | DATETIME | sim |  |
+| observacao_validacao | VARCHAR(255) | sim |  |
+
+## eng_eventos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| contrato_id | INTEGER | não | → eng_contratos.id |
+| data | DATETIME | não |  |
+| usuario_id | INTEGER | sim | → usuarios.id |
+| perfil | VARCHAR(12) | sim |  |
+| entidade | VARCHAR(20) | não |  |
+| entidade_id | INTEGER | sim |  |
+| acao | VARCHAR(40) | não |  |
+| detalhe | TEXT | sim |  |
+
+## eng_execucao_arquivos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| execucao_id | INTEGER | não | → eng_execucoes.id |
+| tipo | VARCHAR(8) | não |  |
+| item_id | INTEGER | sim | → eng_checklist_itens.id |
+| nome | VARCHAR(200) | não |  |
+| mime | VARCHAR(80) | não |  |
+| tamanho | INTEGER | não |  |
+| sha256 | VARCHAR(64) | não |  |
+| conteudo | BLOB | não |  |
+| enviado_em | DATETIME | não |  |
+
+## eng_execucao_itens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| execucao_id | INTEGER | não | → eng_execucoes.id |
+| item_id | INTEGER | não | → eng_checklist_itens.id |
+| resposta | VARCHAR(3) | sim |  |
+| observacao | VARCHAR(255) | sim |  |
+| motivo_reprovacao | VARCHAR(255) | sim |  |
+
+## eng_execucoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| solicitacao_id | INTEGER | não | → eng_solicitacoes.id |
+| ambiente_id | INTEGER | não | → eng_ambientes.id |
+| etapa | VARCHAR(10) | não |  |
+| conferente_id | INTEGER | não | → usuarios.id |
+| resultado | VARCHAR(14) | sim |  |
+| motivo_nao_realizado | TEXT | sim |  |
+| pendencias | TEXT | sim |  |
+| pendencia_impeditiva | BOOLEAN | não |  |
+| observacao | TEXT | sim |  |
+| acesso_tipo | VARCHAR(20) | sim |  |
+| acesso_pavimento | VARCHAR(20) | sim |  |
+| acesso_elevador | BOOLEAN | sim |  |
+| acesso_escada | BOOLEAN | sim |  |
+| acesso_porta_largura_mm | INTEGER | sim |  |
+| acesso_observacao | VARCHAR(255) | sim |  |
+| finalizado_em | DATETIME | sim |  |
+| atualizado_em | DATETIME | não |  |
+| versao | INTEGER | não |  |
+
+Únicos compostos: (solicitacao_id, ambiente_id)
+
+## eng_liberacoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| contrato_id | INTEGER | não | → eng_contratos.id |
+| numero | VARCHAR(20) | não |  |
+| aprovados | TEXT | não |  |
+| pendentes | TEXT | não |  |
+| justificativa | TEXT | não |  |
+| estado | VARCHAR(18) | não |  |
+| desvio_id | INTEGER | sim | → eng_desvios.id |
+| solicitante_id | INTEGER | não | → usuarios.id |
+| decisao_por_id | INTEGER | sim | → usuarios.id |
+| decisao_em | DATETIME | sim |  |
+| parecer | TEXT | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## eng_medidas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| execucao_id | INTEGER | não | → eng_execucoes.id |
+| item_id | INTEGER | sim | → eng_checklist_itens.id |
+| ordem | INTEGER | não |  |
+| titulo | VARCHAR(80) | não |  |
+| valor_mm | NUMERIC(10, 1) | não |  |
+
+## eng_passagem_ambientes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| passagem_id | INTEGER | não | → eng_passagens.id |
+| ambiente_id | INTEGER | não | → eng_ambientes.id |
+
+Únicos compostos: (passagem_id, ambiente_id)
+
+## eng_passagens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| contrato_id | INTEGER | não | → eng_contratos.id |
+| numero | VARCHAR(20) | não |  |
+| tipo | VARCHAR(8) | não |  |
+| estado | VARCHAR(18) | não |  |
+| data_agendada | DATE | sim |  |
+| observacao | TEXT | sim |  |
+| justificativa | TEXT | sim |  |
+| desvio_id | INTEGER | sim | → eng_desvios.id |
+| solicitante_id | INTEGER | não | → usuarios.id |
+| decisao_por_id | INTEGER | sim | → usuarios.id |
+| decisao_em | DATETIME | sim |  |
+| parecer | TEXT | sim |  |
+| realizada_em | DATETIME | sim |  |
+| realizada_por_id | INTEGER | sim | → usuarios.id |
+| versao | INTEGER | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## eng_pendencias_tecnicas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| desenvolvimento_id | INTEGER | não | → eng_desenvolvimentos.id |
+| descricao | TEXT | não |  |
+| prazo | DATE | não |  |
+| critica | BOOLEAN | não |  |
+| estado | VARCHAR(9) | não |  |
+| evidencia | TEXT | sim |  |
+| registrada_por_id | INTEGER | não | → usuarios.id |
+| registrada_em | DATETIME | não |  |
+| resolvida_por_id | INTEGER | sim | → usuarios.id |
+| resolvida_em | DATETIME | sim |  |
+
+## eng_projetistas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| nome | VARCHAR(120) | não |  |
+| email | VARCHAR(160) | sim |  |
+| ativo | BOOLEAN | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## eng_reaberturas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| ambiente_id | INTEGER | não | → eng_ambientes.id |
+| tipo | VARCHAR(22) | não |  |
+| motivo | TEXT | não |  |
+| situacao_anterior | VARCHAR(18) | não |  |
+| vistoria_aprovada_em | DATETIME | sim |  |
+| medicao_aprovada_em | DATETIME | sim |  |
+| reaberto_por_id | INTEGER | não | → usuarios.id |
+| reaberto_em | DATETIME | não |  |
+
+## eng_reagendamentos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| solicitacao_id | INTEGER | não | → eng_solicitacoes.id |
+| categoria | VARCHAR(28) | não |  |
+| motivo | TEXT | não |  |
+| data_anterior | DATE | sim |  |
+| hora_anterior | TIME | sim |  |
+| nova_data | DATE | não |  |
+| nova_hora | TIME | não |  |
+| conferente_id | INTEGER | sim | → usuarios.id |
+| situacao | VARCHAR(18) | não |  |
+| proposto_por_id | INTEGER | não | → usuarios.id |
+| proposto_em | DATETIME | não |  |
+| decidido_por_id | INTEGER | sim | → usuarios.id |
+| decidido_em | DATETIME | sim |  |
+
+## eng_revisoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| desenvolvimento_id | INTEGER | não | → eng_desenvolvimentos.id |
+| numero | INTEGER | não |  |
+| versao_descritivo | VARCHAR(120) | sim |  |
+| motivo | TEXT | sim |  |
+| documento_nome | VARCHAR(200) | sim |  |
+| documento_tipo | VARCHAR(100) | sim |  |
+| documento_tamanho | INTEGER | sim |  |
+| documento_sha256 | VARCHAR(64) | sim |  |
+| documento | BLOB | sim |  |
+| itens | JSON | não |  |
+| autor_id | INTEGER | não | → usuarios.id |
+| status | VARCHAR(10) | não |  |
+| submetida_em | DATETIME | sim |  |
+| revisor_id | INTEGER | sim | → usuarios.id |
+| decidida_em | DATETIME | sim |  |
+| parecer | TEXT | sim |  |
+| hash_aprovado | VARCHAR(64) | sim |  |
+
+## eng_solicitacao_ambientes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| solicitacao_id | INTEGER | não | → eng_solicitacoes.id |
+| ambiente_id | INTEGER | não | → eng_ambientes.id |
+
+Únicos compostos: (solicitacao_id, ambiente_id)
+
+## eng_solicitacoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| contrato_id | INTEGER | não | → eng_contratos.id |
+| numero | VARCHAR(20) | não |  |
+| etapa | VARCHAR(10) | não |  |
+| etapa_solicitada | VARCHAR(10) | não |  |
+| tipo | VARCHAR(10) | não |  |
+| estado | VARCHAR(20) | não |  |
+| data_desejada | DATE | não |  |
+| hora_desejada | TIME | não |  |
+| data_confirmada | DATE | sim |  |
+| hora_confirmada | TIME | sim |  |
+| conferente_id | INTEGER | sim | → usuarios.id |
+| excecao_parcial | BOOLEAN | não |  |
+| excecao_calendario | BOOLEAN | não |  |
+| excecao_antecedencia | BOOLEAN | não |  |
+| justificativa | TEXT | sim |  |
+| desvio_id | INTEGER | sim |  |
+| decisao_por_id | INTEGER | sim | → usuarios.id |
+| decisao_em | DATETIME | sim |  |
+| parecer | TEXT | sim |  |
+| origem_id | INTEGER | sim | → eng_solicitacoes.id |
+| reagendamentos | INTEGER | não |  |
+| solicitante_id | INTEGER | não | → usuarios.id |
+| confirmada_por_id | INTEGER | sim | → usuarios.id |
+| iniciada_em | DATETIME | sim |  |
+| concluida_em | DATETIME | sim |  |
+| motivo_cancelamento | TEXT | sim |  |
+| observacao | TEXT | sim |  |
+| versao | INTEGER | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## eng_tipos_eletro
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| coligada_id | INTEGER | não | → coligadas.id |
+| nome | VARCHAR(80) | não |  |
+| ativo | BOOLEAN | não |  |
+
+Únicos compostos: (coligada_id, nome)
+
+## est_ajuste_itens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| ajuste_id | INTEGER | não | → est_ajustes.id |
+| produto_id | INTEGER | não | → produtos.id |
+| lote_id | INTEGER | sim | → est_lotes.id |
+| endereco_id | INTEGER | sim | → est_enderecos.id |
+| qtd_sistema | NUMERIC(15, 4) | não |  |
+| qtd_aceita | NUMERIC(15, 4) | não |  |
+| diferenca | NUMERIC(15, 4) | não |  |
+| custo_unitario | NUMERIC(15, 4) | não |  |
+| valor | NUMERIC(15, 2) | não |  |
+| conta_contabil_id | INTEGER | sim | → plano_contas.id |
+
+## est_ajustes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| inventario_id | INTEGER | sim | → est_inventarios.id |
+| local_id | INTEGER | não | → locais_estoque.id |
+| competencia_contabil | DATE | não |  |
+| motivo | VARCHAR(255) | não |  |
+| status | VARCHAR(12) | não |  |
+| solicitante_id | INTEGER | não | → usuarios.id |
+| aprovador_id | INTEGER | sim | → usuarios.id |
+| decidido_em | DATETIME | sim |  |
+| parecer | VARCHAR(255) | sim |  |
+| valor_total | NUMERIC(15, 2) | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## est_conferencia_contagens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| item_id | INTEGER | não | → est_conferencia_itens.id |
+| operador_id | INTEGER | não | → usuarios.id |
+| quantidade | NUMERIC(15, 4) | não |  |
+| data | DATETIME | não |  |
+| foto | VARCHAR(255) | sim |  |
+
+## est_conferencia_itens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| conferencia_id | INTEGER | não | → est_conferencias.id |
+| documento_item_id | INTEGER | sim |  |
+| produto_id | INTEGER | não | → produtos.id |
+| qtd_documental | NUMERIC(15, 4) | não |  |
+| qtd_contada | NUMERIC(15, 4) | sim |  |
+| lote_documental | VARCHAR(40) | sim |  |
+| lote_verificado | VARCHAR(40) | sim |  |
+| serie_verificada | TEXT | sim |  |
+| dano_identificado | VARCHAR(255) | sim |  |
+| status | VARCHAR(12) | não |  |
+
+## est_conferencias
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| documento_tipo | VARCHAR(20) | não |  |
+| documento_id | INTEGER | não |  |
+| documento_ref | VARCHAR(80) | não |  |
+| responsavel_id | INTEGER | sim | → usuarios.id |
+| status | VARCHAR(22) | não |  |
+| justificativa | VARCHAR(500) | sim |  |
+| comprovante | VARCHAR(255) | sim |  |
+| finalizada_em | DATETIME | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## est_consignacao_config
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | único → coligadas.id |
+| tipo_remessa_id | INTEGER | sim | → tipos_movimento.id |
+| tipo_retorno_id | INTEGER | sim | → tipos_movimento.id |
+| tipo_venda_id | INTEGER | sim | → tipos_movimento.id |
+| tipo_entrada_id | INTEGER | sim | → tipos_movimento.id |
+| tipo_devolucao_id | INTEGER | sim | → tipos_movimento.id |
+| tipo_compra_id | INTEGER | sim | → tipos_movimento.id |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id)
+
+## est_consignacao_eventos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| consignacao_id | INTEGER | não | → est_consignacoes.id |
+| item_id | INTEGER | sim | → est_consignacao_itens.id |
+| operacao | VARCHAR(10) | não |  |
+| quantidade | NUMERIC(15, 4) | não |  |
+| valor | NUMERIC(15, 2) | não |  |
+| movimento_id | INTEGER | sim | → movimentos.id |
+| usuario_id | INTEGER | sim | → usuarios.id |
+| em | DATETIME | não |  |
+| observacao | VARCHAR(255) | sim |  |
+
+## est_consignacao_itens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| consignacao_id | INTEGER | não | → est_consignacoes.id |
+| produto_id | INTEGER | não | → produtos.id |
+| quantidade | NUMERIC(15, 4) | não |  |
+| preco_unitario | NUMERIC(15, 4) | não |  |
+| custo_unitario | NUMERIC(15, 4) | não |  |
+| quantidade_devolvida | NUMERIC(15, 4) | não |  |
+| quantidade_faturada | NUMERIC(15, 4) | não |  |
+
+## est_consignacoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| tipo | VARCHAR(8) | não |  |
+| parceiro_id | INTEGER | não | → parceiros.id |
+| local_id | INTEGER | não | → locais_estoque.id |
+| status | VARCHAR(10) | não |  |
+| data | DATE | não |  |
+| prazo | DATE | sim |  |
+| condicao_pagamento_id | INTEGER | sim | → condicoes_pagamento.id |
+| observacao | VARCHAR(500) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (filial_id, numero)
+
+## est_criterios_inspecao
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| plano_id | INTEGER | não | → est_planos_inspecao.id |
+| criterio | VARCHAR(80) | não |  |
+| unidade | VARCHAR(10) | sim |  |
+| minimo | NUMERIC(15, 4) | sim |  |
+| maximo | NUMERIC(15, 4) | sim |  |
+
+## est_enderecos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| local_id | INTEGER | não | → locais_estoque.id |
+| codigo | VARCHAR(30) | não |  |
+| zona | VARCHAR(20) | não |  |
+| rua | VARCHAR(5) | não |  |
+| modulo | VARCHAR(5) | não |  |
+| nivel | VARCHAR(5) | não |  |
+| posicao | VARCHAR(5) | não |  |
+| tipo | VARCHAR(12) | não |  |
+| capacidade_peso | NUMERIC(15, 4) | não |  |
+| capacidade_volume | NUMERIC(15, 6) | não |  |
+| bloqueado | BOOLEAN | não |  |
+| motivo_bloqueio | VARCHAR(255) | sim |  |
+| estrategia_putaway | VARCHAR(14) | não |  |
+| produto_fixo_id | INTEGER | sim | → produtos.id |
+| ativo | BOOLEAN | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (local_id, codigo)
+
+## est_ensaios
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| inspecao_id | INTEGER | não | → est_inspecoes.id |
+| criterio | VARCHAR(80) | não |  |
+| minimo | NUMERIC(15, 4) | sim |  |
+| maximo | NUMERIC(15, 4) | sim |  |
+| valor_medido | NUMERIC(15, 4) | sim |  |
+| resultado | VARCHAR(4) | sim |  |
+
+## est_entrada_linhas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| entrada_id | INTEGER | não | → est_entradas.id |
+| produto_id | INTEGER | não | → produtos.id |
+| recebimento_item_id | INTEGER | sim |  |
+| quantidade | NUMERIC(15, 4) | não |  |
+| custo_unitario | NUMERIC(15, 4) | não |  |
+| lote | VARCHAR(40) | sim |  |
+| data_fabricacao | DATE | sim |  |
+| data_validade | DATE | sim |  |
+| series | TEXT | sim |  |
+| endereco_id | INTEGER | sim | → est_enderecos.id |
+| lote_id | INTEGER | sim | → est_lotes.id |
+
+## est_entradas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| tipo_entrada | VARCHAR(20) | não |  |
+| fornecedor_id | INTEGER | sim | → parceiros.id |
+| recebimento_id | INTEGER | sim |  |
+| documento_origem | VARCHAR(60) | sim |  |
+| data | DATE | não |  |
+| local_id | INTEGER | não | → locais_estoque.id |
+| status | VARCHAR(14) | não |  |
+| conferencia_id | INTEGER | sim | → est_conferencias.id |
+| usuario_id | INTEGER | sim | → usuarios.id |
+| anexos | VARCHAR(500) | sim |  |
+| observacao | VARCHAR(500) | sim |  |
+| armazenada_em | DATETIME | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## est_eventos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| documento_tipo | VARCHAR(20) | não |  |
+| documento_id | INTEGER | não |  |
+| filial_id | INTEGER | sim | → filiais.id |
+| acao | VARCHAR(40) | não |  |
+| descricao | VARCHAR(500) | não |  |
+| usuario_id | INTEGER | sim | → usuarios.id |
+| data_hora | DATETIME | não |  |
+
+## est_eventos_serie
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| serie_id | INTEGER | não | → est_series.id |
+| evento | VARCHAR(30) | não |  |
+| documento | VARCHAR(60) | sim |  |
+| data | DATETIME | não |  |
+| local_id | INTEGER | sim | → locais_estoque.id |
+| usuario_id | INTEGER | sim | → usuarios.id |
+
+## est_expedicao_ocorrencias
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| expedicao_id | INTEGER | não | → est_expedicoes.id |
+| data | DATETIME | não |  |
+| tipo | VARCHAR(14) | não |  |
+| descricao | VARCHAR(255) | não |  |
+| usuario_id | INTEGER | sim | → usuarios.id |
+
+## est_expedicao_volumes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| expedicao_id | INTEGER | não | → est_expedicoes.id |
+| id_volume | VARCHAR(30) | não |  |
+| tipo_caixa | VARCHAR(30) | não |  |
+| peso | NUMERIC(15, 4) | não |  |
+| altura | NUMERIC(10, 2) | não |  |
+| largura | NUMERIC(10, 2) | não |  |
+| comprimento | NUMERIC(10, 2) | não |  |
+
+## est_expedicoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| separacao_id | INTEGER | não | único → est_separacoes.id |
+| movimento_id | INTEGER | sim | → movimentos.id |
+| romaneio | VARCHAR(20) | sim |  |
+| embalagem | VARCHAR(60) | sim |  |
+| transportadora_id | INTEGER | sim | → parceiros.id |
+| etiqueta_transporte | VARCHAR(40) | sim |  |
+| codigo_rastreio | VARCHAR(40) | sim |  |
+| rota_id | INTEGER | sim | → log_rotas.id |
+| previsao_entrega | DATE | sim |  |
+| peso_bruto | NUMERIC(15, 4) | não |  |
+| peso_liquido | NUMERIC(15, 4) | não |  |
+| cubagem | NUMERIC(15, 6) | não |  |
+| comprovante_conferencia | VARCHAR(255) | sim |  |
+| status | VARCHAR(12) | não |  |
+| expedida_em | DATETIME | sim |  |
+| entregue_em | DATETIME | sim |  |
+| recebedor | VARCHAR(80) | sim |  |
+| comprovante_entrega | VARCHAR(255) | sim |  |
+| motivo | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (separacao_id)
+
+## est_inspecoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| plano_id | INTEGER | sim | → est_planos_inspecao.id |
+| lote_id | INTEGER | não | → est_lotes.id |
+| entrada_id | INTEGER | sim | → est_entradas.id |
+| recebimento_ref | VARCHAR(60) | sim |  |
+| quantidade_lote | NUMERIC(15, 4) | não |  |
+| amostra | NUMERIC(15, 4) | não |  |
+| responsavel_id | INTEGER | sim | → usuarios.id |
+| status | VARCHAR(20) | não |  |
+| nao_conformidade | VARCHAR(500) | sim |  |
+| resultado_medicao | VARCHAR(10) | sim |  |
+| decidido_em | DATETIME | sim |  |
+| decidido_por | INTEGER | sim | → usuarios.id |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## est_inspecoes_retorno
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| filial_id | INTEGER | não | → filiais.id |
+| local_id | INTEGER | não | → locais_estoque.id |
+| produto_id | INTEGER | não | → produtos.id |
+| quantidade | NUMERIC(15, 4) | não |  |
+| movimento_id | INTEGER | não | → movimentos.id |
+| parceiro_id | INTEGER | sim | → parceiros.id |
+| motivo_devolucao | TEXT | sim |  |
+| estado | VARCHAR(10) | não |  |
+| laudo | TEXT | sim |  |
+| inspetor_id | INTEGER | sim | → usuarios.id |
+| decidido_em | DATETIME | sim |  |
+| criado_em | DATETIME | não |  |
+
+## est_inventario_itens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| inventario_id | INTEGER | não | → est_inventarios.id |
+| endereco_id | INTEGER | sim | → est_enderecos.id |
+| produto_id | INTEGER | não | → produtos.id |
+| lote_id | INTEGER | sim | → est_lotes.id |
+| qtd_sistema | NUMERIC(15, 4) | não |  |
+| contagem_1 | NUMERIC(15, 4) | sim |  |
+| operador_1_id | INTEGER | sim | → usuarios.id |
+| contagem_2 | NUMERIC(15, 4) | sim |  |
+| operador_2_id | INTEGER | sim | → usuarios.id |
+| requer_recontagem | BOOLEAN | não |  |
+| qtd_final | NUMERIC(15, 4) | sim |  |
+
+## est_inventarios
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| tipo | VARCHAR(10) | não |  |
+| plano_contagem | VARCHAR(120) | não |  |
+| data | DATE | não |  |
+| local_id | INTEGER | não | → locais_estoque.id |
+| areas_incluidas | VARCHAR(200) | sim |  |
+| produtos_incluidos | VARCHAR(500) | sim |  |
+| tolerancia_percentual | NUMERIC(5, 2) | não |  |
+| status | VARCHAR(14) | não |  |
+| ajuste_id | INTEGER | sim |  |
+| acuracidade | NUMERIC(7, 2) | sim |  |
+| responsavel_id | INTEGER | sim | → usuarios.id |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## est_lotes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| produto_id | INTEGER | não | → produtos.id |
+| numero | VARCHAR(40) | não |  |
+| data_fabricacao | DATE | sim |  |
+| data_validade | DATE | sim |  |
+| fornecedor_id | INTEGER | sim | → parceiros.id |
+| nf_origem | VARCHAR(20) | sim |  |
+| recebimento_id | INTEGER | sim |  |
+| documento_origem | VARCHAR(60) | sim |  |
+| controle_qualidade | BOOLEAN | não |  |
+| status | VARCHAR(12) | não |  |
+| motivo_bloqueio | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (produto_id, numero)
+
+## est_parametros
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | PK → coligadas.id |
+| conta_estoque_id | INTEGER | sim | → plano_contas.id |
+| conta_perdas_id | INTEGER | sim | → plano_contas.id |
+| conta_sobras_id | INTEGER | sim | → plano_contas.id |
+| conta_transito_id | INTEGER | sim | → plano_contas.id |
+| conta_reavaliacao_id | INTEGER | sim | → plano_contas.id |
+| conta_consumo_id | INTEGER | sim | → plano_contas.id |
+| tolerancia_inventario | NUMERIC(5, 2) | não |  |
+| dias_alerta_validade | INTEGER | não |  |
+| dias_reserva_padrao | INTEGER | não |  |
+
+## est_planos_inspecao
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| codigo | VARCHAR(20) | não |  |
+| descricao | VARCHAR(120) | não |  |
+| amostra_percentual | NUMERIC(5, 2) | não |  |
+| ativo | BOOLEAN | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, codigo)
+
+## est_posicoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| produto_id | INTEGER | não | → produtos.id |
+| local_id | INTEGER | não | → locais_estoque.id |
+| endereco_id | INTEGER | sim | → est_enderecos.id |
+| lote_id | INTEGER | sim | → est_lotes.id |
+| quantidade | NUMERIC(15, 4) | não |  |
+
+## est_produtos_wms
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| produto_id | INTEGER | não | PK → produtos.id |
+| controla_lote | BOOLEAN | não |  |
+| controla_validade | BOOLEAN | não |  |
+| controla_serie | BOOLEAN | não |  |
+| exige_inspecao | BOOLEAN | não |  |
+| plano_inspecao_id | INTEGER | sim | → est_planos_inspecao.id |
+| volume_unitario | NUMERIC(15, 6) | não |  |
+| dias_garantia | INTEGER | não |  |
+
+## est_rastreio
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| data | DATETIME | não |  |
+| produto_id | INTEGER | não | → produtos.id |
+| local_id | INTEGER | não | → locais_estoque.id |
+| endereco_id | INTEGER | sim | → est_enderecos.id |
+| lote_id | INTEGER | sim | → est_lotes.id |
+| serie_id | INTEGER | sim | → est_series.id |
+| sentido | VARCHAR(1) | não |  |
+| quantidade | NUMERIC(15, 4) | não |  |
+| documento_tipo | VARCHAR(20) | não |  |
+| documento_id | INTEGER | sim |  |
+| documento_item | INTEGER | sim |  |
+| documento_ref | VARCHAR(80) | sim |  |
+| parceiro_id | INTEGER | sim | → parceiros.id |
+| estornado | BOOLEAN | não |  |
+
+## est_reavaliacoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| produto_id | INTEGER | não | → produtos.id |
+| local_id | INTEGER | não | → locais_estoque.id |
+| metodo_custeio | VARCHAR(20) | não |  |
+| quantidade | NUMERIC(15, 4) | não |  |
+| custo_medio_anterior | NUMERIC(15, 4) | não |  |
+| custo_recalculado | NUMERIC(15, 4) | não |  |
+| valor_diferenca | NUMERIC(15, 2) | não |  |
+| conta_contrapartida_id | INTEGER | sim | → plano_contas.id |
+| competencia | DATE | não |  |
+| motivo | VARCHAR(255) | não |  |
+| status | VARCHAR(12) | não |  |
+| solicitante_id | INTEGER | não | → usuarios.id |
+| aprovador_id | INTEGER | sim | → usuarios.id |
+| decidido_em | DATETIME | sim |  |
+| parecer | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## est_reposicao_parametros
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| produto_id | INTEGER | não | → produtos.id |
+| local_id | INTEGER | não | → locais_estoque.id |
+| estoque_minimo | NUMERIC(15, 4) | não |  |
+| estoque_maximo | NUMERIC(15, 4) | não |  |
+| estoque_seguranca | NUMERIC(15, 4) | não |  |
+| ponto_pedido | NUMERIC(15, 4) | sim |  |
+| lead_time_dias | INTEGER | não |  |
+| ativo | BOOLEAN | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (local_id, produto_id)
+
+## est_reposicao_sugestoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| parametro_id | INTEGER | não | → est_reposicao_parametros.id |
+| produto_id | INTEGER | não | → produtos.id |
+| local_id | INTEGER | não | → locais_estoque.id |
+| data | DATE | não |  |
+| disponivel | NUMERIC(15, 4) | não |  |
+| pendente | NUMERIC(15, 4) | não |  |
+| demanda_prevista | NUMERIC(15, 4) | não |  |
+| ponto_pedido | NUMERIC(15, 4) | não |  |
+| necessidade | NUMERIC(15, 4) | não |  |
+| qtd_sugerida | NUMERIC(15, 4) | não |  |
+| status | VARCHAR(12) | não |  |
+| requisicao_id | INTEGER | sim | → requisicoes.id |
+| motivo | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## est_requisicao_linhas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| requisicao_id | INTEGER | não | → est_requisicoes.id |
+| produto_id | INTEGER | não | → produtos.id |
+| quantidade | NUMERIC(15, 4) | não |  |
+| lote_id | INTEGER | sim | → est_lotes.id |
+| custo_unitario | NUMERIC(15, 4) | não |  |
+| valor | NUMERIC(15, 2) | não |  |
+
+## est_requisicoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| data | DATE | não |  |
+| solicitante_id | INTEGER | não | → usuarios.id |
+| destino | VARCHAR(80) | não |  |
+| local_id | INTEGER | não | → locais_estoque.id |
+| centro_custo_id | INTEGER | sim | → centros_custo.id |
+| conta_despesa_id | INTEGER | sim | → plano_contas.id |
+| responsavel_retirada | VARCHAR(80) | sim |  |
+| ordem_producao | VARCHAR(30) | sim |  |
+| reserva_id | INTEGER | sim | → est_reservas.id |
+| status | VARCHAR(12) | não |  |
+| aprovador_id | INTEGER | sim | → usuarios.id |
+| atendida_em | DATETIME | sim |  |
+| valor_total | NUMERIC(15, 2) | não |  |
+| motivo | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## est_reserva_itens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| reserva_id | INTEGER | não | → est_reservas.id |
+| produto_id | INTEGER | não | → produtos.id |
+| lote_id | INTEGER | sim | → est_lotes.id |
+| quantidade | NUMERIC(15, 4) | não |  |
+| quantidade_solicitada | NUMERIC(15, 4) | não |  |
+| quantidade_consumida | NUMERIC(15, 4) | não |  |
+| data_expiracao | DATE | sim |  |
+| status | VARCHAR(12) | não |  |
+
+## est_reservas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| origem_tipo | VARCHAR(20) | não |  |
+| movimento_id | INTEGER | sim | → movimentos.id |
+| documento_id | INTEGER | sim |  |
+| documento_ref | VARCHAR(80) | sim |  |
+| parceiro_id | INTEGER | sim | → parceiros.id |
+| local_id | INTEGER | não | → locais_estoque.id |
+| prioridade | INTEGER | não |  |
+| data_expiracao | DATE | sim |  |
+| liberacao_automatica | BOOLEAN | não |  |
+| parcial | BOOLEAN | não |  |
+| status | VARCHAR(12) | não |  |
+| motivo | VARCHAR(255) | sim |  |
+| usuario_id | INTEGER | sim | → usuarios.id |
+| encerrada_em | DATETIME | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## est_separacao_linhas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| separacao_id | INTEGER | não | → est_separacoes.id |
+| produto_id | INTEGER | não | → produtos.id |
+| endereco_id | INTEGER | sim | → est_enderecos.id |
+| lote_id | INTEGER | sim | → est_lotes.id |
+| quantidade_solicitada | NUMERIC(15, 4) | não |  |
+| quantidade_separada | NUMERIC(15, 4) | não |  |
+| endereco_coletado_id | INTEGER | sim | → est_enderecos.id |
+| lote_coletado_id | INTEGER | sim | → est_lotes.id |
+| motivo_falta | VARCHAR(255) | sim |  |
+
+## est_separacoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| origem_tipo | VARCHAR(20) | não |  |
+| movimento_id | INTEGER | sim | → movimentos.id |
+| reserva_id | INTEGER | sim | → est_reservas.id |
+| documento_ref | VARCHAR(80) | sim |  |
+| parceiro_id | INTEGER | sim | → parceiros.id |
+| local_id | INTEGER | não | → locais_estoque.id |
+| prioridade | INTEGER | não |  |
+| operador_id | INTEGER | sim | → usuarios.id |
+| status | VARCHAR(14) | não |  |
+| inicio | DATETIME | sim |  |
+| fim | DATETIME | sim |  |
+| motivo | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## est_series
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| produto_id | INTEGER | não | → produtos.id |
+| numero | VARCHAR(60) | não |  |
+| lote_id | INTEGER | sim | → est_lotes.id |
+| fornecedor_id | INTEGER | sim | → parceiros.id |
+| nf_compra | VARCHAR(20) | sim |  |
+| cliente_id | INTEGER | sim | → parceiros.id |
+| garantia_inicio | DATE | sim |  |
+| garantia_fim | DATE | sim |  |
+| situacao | VARCHAR(12) | não |  |
+| local_id | INTEGER | sim | → locais_estoque.id |
+| endereco_id | INTEGER | sim | → est_enderecos.id |
+| motivo | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (produto_id, numero)
+
+## est_transferencia_itens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| transferencia_id | INTEGER | não | → est_transferencias.id |
+| produto_id | INTEGER | não | → produtos.id |
+| lote_id | INTEGER | sim | → est_lotes.id |
+| quantidade | NUMERIC(15, 4) | não |  |
+| quantidade_recebida | NUMERIC(15, 4) | sim |  |
+| custo_unitario | NUMERIC(15, 4) | não |  |
+
+## est_transferencias
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| numero | INTEGER | não |  |
+| filial_origem_id | INTEGER | não | → filiais.id |
+| local_origem_id | INTEGER | não | → locais_estoque.id |
+| filial_destino_id | INTEGER | não | → filiais.id |
+| local_destino_id | INTEGER | não | → locais_estoque.id |
+| status | VARCHAR(24) | não |  |
+| solicitante_id | INTEGER | não | → usuarios.id |
+| autorizador_id | INTEGER | sim | → usuarios.id |
+| transportadora_id | INTEGER | sim | → parceiros.id |
+| rota_id | INTEGER | sim | → log_rotas.id |
+| previsao_chegada | DATE | sim |  |
+| data_envio | DATE | sim |  |
+| data_recebimento | DATE | sim |  |
+| conferencia_id | INTEGER | sim | → est_conferencias.id |
+| motivo | VARCHAR(255) | sim |  |
+| valor_transito | NUMERIC(15, 2) | não |  |
+| valor_divergencia | NUMERIC(15, 2) | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## est_volume_itens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| volume_id | INTEGER | não | → est_expedicao_volumes.id |
+| produto_id | INTEGER | não | → produtos.id |
+| quantidade | NUMERIC(15, 4) | não |  |
+| series | TEXT | sim |  |
 
 ## eventos_contabeis
 
@@ -2297,6 +6752,62 @@
 | criado_em | DATETIME | não |  |
 | atualizado_em | DATETIME | não |  |
 
+## exp_anexos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| registro_id | INTEGER | não | → exp_registros.id |
+| nome | VARCHAR(200) | não |  |
+| tipo | VARCHAR(100) | não |  |
+| tamanho | INTEGER | não |  |
+| sha256 | VARCHAR(64) | não |  |
+| conteudo | BLOB | não |  |
+| enviado_por_id | INTEGER | não | → usuarios.id |
+| enviado_em | DATETIME | não |  |
+
+## exp_eventos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| registro_id | INTEGER | não | → exp_registros.id |
+| em | DATETIME | não |  |
+| usuario_id | INTEGER | sim | → usuarios.id |
+| acao | VARCHAR(40) | não |  |
+| de | VARCHAR(24) | sim |  |
+| para | VARCHAR(24) | sim |  |
+| detalhe | TEXT | sim |  |
+
+## exp_itens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| registro_id | INTEGER | não | → exp_registros.id |
+| grade | VARCHAR(30) | não |  |
+| dados | JSON | não |  |
+| criado_por_id | INTEGER | não | → usuarios.id |
+| criado_em | DATETIME | não |  |
+
+## exp_registros
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| tipo | VARCHAR(30) | não |  |
+| coligada_id | INTEGER | não | → coligadas.id |
+| filial_id | INTEGER | sim | → filiais.id |
+| numero | VARCHAR(24) | não |  |
+| titulo | VARCHAR(200) | não |  |
+| estado | VARCHAR(24) | não |  |
+| dados | JSON | não |  |
+| responsavel_id | INTEGER | sim | → usuarios.id |
+| criado_por_id | INTEGER | não | → usuarios.id |
+| versao | INTEGER | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
 ## faixas_inss
 
 | Coluna | Tipo | Nulo | Chave / referência |
@@ -2340,6 +6851,7 @@
 | data_pagamento | DATE | não |  |
 | em_dobro | BOOLEAN | não |  |
 | status | VARCHAR(9) | não |  |
+| adiantamento_13 | BOOLEAN | não |  |
 | id | INTEGER | não | PK |
 | criado_em | DATETIME | não |  |
 | atualizado_em | DATETIME | não |  |
@@ -2535,6 +7047,50 @@
 | atualizado_em | DATETIME | não |  |
 
 Únicos compostos: (coligada_id, codigo); (cnpj)
+
+## fin_excecoes_credito
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| parceiro_id | INTEGER | não | → parceiros.id |
+| valor | NUMERIC(15, 2) | não |  |
+| validade | DATE | não |  |
+| motivo | TEXT | não |  |
+| estado | VARCHAR(9) | não |  |
+| solicitante_id | INTEGER | não | → usuarios.id |
+| decidido_por_id | INTEGER | sim | → usuarios.id |
+| usada_em | DATETIME | sim |  |
+| criada_em | DATETIME | não |  |
+
+## fin_solicitacoes_limite
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| parceiro_id | INTEGER | não | → parceiros.id |
+| limite_atual | NUMERIC(15, 2) | não |  |
+| limite_novo | NUMERIC(15, 2) | não |  |
+| justificativa | TEXT | não |  |
+| estado | VARCHAR(9) | não |  |
+| solicitante_id | INTEGER | não | → usuarios.id |
+| decidido_por_id | INTEGER | sim | → usuarios.id |
+| parecer | TEXT | sim |  |
+| criada_em | DATETIME | não |  |
+| decidida_em | DATETIME | sim |  |
+
+## fin_titulo_bloqueios
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| titulo_id | INTEGER | não | → titulos.id |
+| motivo | TEXT | não |  |
+| bloqueado_por_id | INTEGER | não | → usuarios.id |
+| bloqueado_em | DATETIME | não |  |
+| liberado_por_id | INTEGER | sim | → usuarios.id |
+| liberado_em | DATETIME | sim |  |
+| justificativa_liberacao | TEXT | sim |  |
 
 ## fis_classificacao_reforma
 
@@ -2744,7 +7300,7 @@
 | criado_em | DATETIME | não |  |
 | atualizado_em | DATETIME | não |  |
 
-Únicos compostos: (filial_id, serie, numero); (chave)
+Únicos compostos: (chave); (filial_id, serie, numero)
 
 ## fis_nfce_pagamentos
 
@@ -2854,7 +7410,7 @@
 | criado_em | DATETIME | não |  |
 | atualizado_em | DATETIME | não |  |
 
-Únicos compostos: (filial_id, serie, numero_dps); (chave)
+Únicos compostos: (chave); (filial_id, serie, numero_dps)
 
 ## fis_obrigacoes
 
@@ -2927,6 +7483,26 @@
 | criado_em | DATETIME | não |  |
 | atualizado_em | DATETIME | não |  |
 
+## fis_regras_escopo
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| regra_id | INTEGER | não | único → regras_fiscais.id |
+| codigo | VARCHAR(30) | não |  |
+| filial_id | INTEGER | sim | → filiais.id |
+| uf_origem | VARCHAR(2) | sim |  |
+| crt | INTEGER | sim |  |
+| vigencia_inicio | DATE | não |  |
+| vigencia_fim | DATE | sim |  |
+| estado | VARCHAR(9) | não |  |
+| casos_teste | JSON | não |  |
+| resultado_testes | JSON | sim |  |
+| publicada_por_id | INTEGER | sim | → usuarios.id |
+| publicada_em | DATETIME | sim |  |
+
+Únicos compostos: (regra_id)
+
 ## fis_regras_retencao
 
 | Coluna | Tipo | Nulo | Chave / referência |
@@ -2948,6 +7524,17 @@
 | id | INTEGER | não | PK |
 | criado_em | DATETIME | não |  |
 | atualizado_em | DATETIME | não |  |
+
+## fis_regras_versoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| regra_id | INTEGER | não | → regras_fiscais.id |
+| numero | INTEGER | não |  |
+| valores | JSON | não |  |
+| alterada_por_id | INTEGER | sim | → usuarios.id |
+| alterada_em | DATETIME | não |  |
 
 ## fis_reinf_eventos
 
@@ -2983,6 +7570,18 @@
 | id | INTEGER | não | PK |
 | criado_em | DATETIME | não |  |
 | atualizado_em | DATETIME | não |  |
+
+## fis_rejeicoes_nfe
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| movimento_id | INTEGER | não | → movimentos.id |
+| filial_id | INTEGER | não | → filiais.id |
+| cstat | VARCHAR(5) | sim |  |
+| motivo | TEXT | sim |  |
+| hash_xml | VARCHAR(64) | não |  |
+| em | DATETIME | não |  |
 
 ## fis_remessas
 
@@ -3071,11 +7670,16 @@
 | saldo_fgts_anterior | NUMERIC(15, 2) | não |  |
 | situacao | VARCHAR(8) | não |  |
 | data_demissao | DATE | sim |  |
+| nivel_salarial | VARCHAR(10) | sim |  |
+| sindicato_id | INTEGER | sim | → rh_sindicatos.id |
+| parceiro_id | INTEGER | sim | → parceiros.id |
+| email | VARCHAR(160) | sim |  |
+| telefone | VARCHAR(30) | sim |  |
 | id | INTEGER | não | PK |
 | criado_em | DATETIME | não |  |
 | atualizado_em | DATETIME | não |  |
 
-Únicos compostos: (cpf); (filial_id, matricula)
+Únicos compostos: (filial_id, matricula); (cpf)
 
 ## grupos_estoque
 
@@ -3383,6 +7987,68 @@
 | criado_em | DATETIME | não |  |
 | atualizado_em | DATETIME | não |  |
 
+## int_compromissos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| uuid | VARCHAR(36) | não | único |
+| coligada_id | INTEGER | não | → coligadas.id |
+| dossie_id | INTEGER | não | → cml_dossies.id |
+| origem | JSON | não |  |
+| tipo | VARCHAR(10) | não |  |
+| descricao | TEXT | não |  |
+| area_responsavel | VARCHAR(40) | não |  |
+| executor_id | INTEGER | sim | → usuarios.id |
+| prazo_original | DATETIME | sim |  |
+| prazo_vigente | DATETIME | sim |  |
+| baselinado | BOOLEAN | não |  |
+| regra_cumprimento | VARCHAR(40) | não |  |
+| status | VARCHAR(12) | não |  |
+| criticidade | VARCHAR(7) | não |  |
+| evidencia | VARCHAR(300) | sim |  |
+| historico | JSON | não |  |
+| criado_em | DATETIME | não |  |
+| versao | INTEGER | não |  |
+
+Únicos compostos: (uuid)
+
+## int_configuracoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| coligada_id | INTEGER | não | → coligadas.id |
+| regra_id | INTEGER | não | → int_regras_configurador.id |
+| produto_base_id | INTEGER | não | → produtos.id |
+| escolhas | JSON | não |  |
+| validacao | JSON | não |  |
+| quantidade_tecnica | NUMERIC(18, 6) | sim |  |
+| memoria_calculo | TEXT | sim |  |
+| preco | NUMERIC(18, 2) | sim |  |
+| custo | NUMERIC(18, 2) | sim |  |
+| hash_snapshot | VARCHAR(64) | sim |  |
+| estado | VARCHAR(8) | não |  |
+| criada_por_id | INTEGER | não | → usuarios.id |
+| criada_em | DATETIME | não |  |
+
+## int_dependencias
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| predecessor_id | INTEGER | não | → int_compromissos.id |
+| sucessor_id | INTEGER | não | → int_compromissos.id |
+| tipo | VARCHAR(11) | não |  |
+| espera_minutos | INTEGER | não |  |
+| condicao | VARCHAR(200) | sim |  |
+| bloqueante | BOOLEAN | não |  |
+| escopo_item | JSON | sim |  |
+| criado_por_id | INTEGER | não | → usuarios.id |
+| criado_em | DATETIME | não |  |
+
+Únicos compostos: (predecessor_id, sucessor_id)
+
 ## int_entregas_webhook
 
 | Coluna | Tipo | Nulo | Chave / referência |
@@ -3411,6 +8077,21 @@
 | ultima_resposta | TEXT | sim |  |
 | criado_em | DATETIME | não |  |
 | entregue_em | DATETIME | sim |  |
+
+## int_grafo_versoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| dossie_id | INTEGER | não | → cml_dossies.id |
+| numero | INTEGER | não |  |
+| compromissos | JSON | não |  |
+| dependencias | JSON | não |  |
+| estado_validacao | VARCHAR(8) | não |  |
+| criado_por_id | INTEGER | sim | → usuarios.id |
+| criado_em | DATETIME | não |  |
+
+Únicos compostos: (dossie_id, numero)
 
 ## int_mapeamentos
 
@@ -3469,6 +8150,28 @@
 
 Únicos compostos: (sistema_id, idempotency_key)
 
+## int_passaportes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| token | VARCHAR(40) | não | único |
+| coligada_id | INTEGER | não | → coligadas.id |
+| produto_id | INTEGER | não | → produtos.id |
+| gtin | VARCHAR(20) | sim |  |
+| rastreio | JSON | não |  |
+| variante | JSON | não |  |
+| documentos | JSON | não |  |
+| fornecedor_id | INTEGER | sim | → parceiros.id |
+| referencias_comerciais | JSON | não |  |
+| servicos | JSON | não |  |
+| garantia | JSON | não |  |
+| visibilidade | JSON | não |  |
+| cliente_id | INTEGER | sim | → parceiros.id |
+| criado_em | DATETIME | não |  |
+
+Únicos compostos: (token)
+
 ## int_pendencias_cadastrais
 
 | Coluna | Tipo | Nulo | Chave / referência |
@@ -3489,6 +8192,29 @@
 
 Únicos compostos: (sistema_id, entidade, id_externo)
 
+## int_promessas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| coligada_id | INTEGER | não | → coligadas.id |
+| filial_id | INTEGER | não | → filiais.id |
+| item_venda | JSON | não |  |
+| produto_id | INTEGER | não | → produtos.id |
+| local_id | INTEGER | não | → locais_estoque.id |
+| quantidade | NUMERIC(18, 6) | não |  |
+| uf_entrega | VARCHAR(2) | sim |  |
+| com_instalacao | BOOLEAN | não |  |
+| calculo | JSON | não |  |
+| data_estimada | DATE | sim |  |
+| faixa | JSON | não |  |
+| alternativas | JSON | não |  |
+| data_prometida | DATE | sim |  |
+| aprovada_por_id | INTEGER | sim | → usuarios.id |
+| versao_promessa | INTEGER | não |  |
+| atualizado_em | DATETIME | não |  |
+| criado_por_id | INTEGER | não | → usuarios.id |
+
 ## int_referencias_externas
 
 | Coluna | Tipo | Nulo | Chave / referência |
@@ -3501,6 +8227,96 @@
 | criado_em | DATETIME | não |  |
 
 Únicos compostos: (sistema_id, entidade, id_externo)
+
+## int_referencias_meta
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| referencia_id | INTEGER | não | único → int_referencias_externas.id |
+| tenant_externo | VARCHAR(80) | sim |  |
+| empresa_origem_id | INTEGER | sim | → coligadas.id |
+| estado | VARCHAR(10) | não |  |
+| criterio | VARCHAR(80) | sim |  |
+| confianca | NUMERIC(5, 4) | sim |  |
+| verificado_por_id | INTEGER | sim | → usuarios.id |
+| ultimo_hash | VARCHAR(64) | sim |  |
+| motivo | VARCHAR(255) | sim |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (referencia_id)
+
+## int_regras_configurador
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| coligada_id | INTEGER | não | → coligadas.id |
+| familia | VARCHAR(14) | não |  |
+| versao | INTEGER | não |  |
+| marca_id | INTEGER | sim | → cad_marcas.id |
+| modelos | JSON | não |  |
+| dimensoes | JSON | não |  |
+| acabamentos | JSON | não |  |
+| acessorios | JSON | não |  |
+| acionamentos | JSON | não |  |
+| preco_m2 | NUMERIC(15, 2) | não |  |
+| custo_m2 | NUMERIC(15, 2) | não |  |
+| desperdicio_percentual | NUMERIC(5, 2) | não |  |
+| embalagem_m2 | NUMERIC(10, 4) | sim |  |
+| estado | VARCHAR(9) | não |  |
+| publicada_por_id | INTEGER | sim | → usuarios.id |
+| criada_por_id | INTEGER | não | → usuarios.id |
+| criada_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, familia, versao)
+
+## int_riscos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| uuid | VARCHAR(36) | não | único |
+| coligada_id | INTEGER | não | → coligadas.id |
+| referencia | JSON | não |  |
+| chave_deteccao | VARCHAR(80) | sim |  |
+| categoria | VARCHAR(11) | não |  |
+| sinais | JSON | não |  |
+| severidade | VARCHAR(7) | não |  |
+| probabilidade | NUMERIC(5, 4) | sim |  |
+| fonte_probabilidade | VARCHAR(200) | sim |  |
+| impacto | JSON | não |  |
+| confianca | VARCHAR(11) | não |  |
+| detectado_em | DATETIME | não |  |
+| responsavel_id | INTEGER | sim | → usuarios.id |
+| acoes | JSON | não |  |
+| status | VARCHAR(9) | não |  |
+| motivo_encerramento | TEXT | sim |  |
+| versao | INTEGER | não |  |
+
+Únicos compostos: (uuid)
+
+## int_simulacoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| uuid | VARCHAR(36) | não | único |
+| dossie_id | INTEGER | não | → cml_dossies.id |
+| versao_grafo | INTEGER | não |  |
+| tipo_mudanca | VARCHAR(10) | não |  |
+| alteracoes | JSON | não |  |
+| premissas | JSON | não |  |
+| resultado | JSON | não |  |
+| documentos_atingidos | JSON | não |  |
+| restricoes | JSON | não |  |
+| qualidade_dados | VARCHAR(11) | não |  |
+| revisao | VARCHAR(10) | não |  |
+| solicitacao_alteracao | JSON | sim |  |
+| criado_por_id | INTEGER | não | → usuarios.id |
+| criado_em | DATETIME | não |  |
+
+Únicos compostos: (uuid)
 
 ## int_sistemas
 
@@ -3616,6 +8432,135 @@
 
 Únicos compostos: (tabela_id, produto_id)
 
+## jur_andamentos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| processo_id | INTEGER | não | → jur_processos.id |
+| data | DATE | não |  |
+| tipo | VARCHAR(16) | não |  |
+| instancia | VARCHAR(10) | não |  |
+| descricao | VARCHAR(1000) | não |  |
+| usuario_id | INTEGER | sim | → usuarios.id |
+
+## jur_audiencias
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| processo_id | INTEGER | não | → jur_processos.id |
+| data_hora | DATETIME | não |  |
+| tipo | VARCHAR(12) | não |  |
+| local | VARCHAR(200) | sim |  |
+| responsavel | VARCHAR(120) | sim |  |
+| preposto | VARCHAR(120) | sim |  |
+| estado | VARCHAR(11) | não |  |
+| resultado | VARCHAR(1000) | sim |  |
+
+## jur_partes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| processo_id | INTEGER | não | → jur_processos.id |
+| polo | VARCHAR(8) | não |  |
+| nome | VARCHAR(150) | não |  |
+| documento | VARCHAR(14) | sim |  |
+| parceiro_id | INTEGER | sim | → parceiros.id |
+| advogado | VARCHAR(120) | sim |  |
+
+## jur_prazos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| processo_id | INTEGER | não | → jur_processos.id |
+| descricao | VARCHAR(200) | não |  |
+| data_intimacao | DATE | não |  |
+| dias | INTEGER | não |  |
+| contagem | VARCHAR(8) | não |  |
+| em_dobro | BOOLEAN | não |  |
+| inicio_contagem | DATE | não |  |
+| vencimento | DATE | não |  |
+| responsavel_id | INTEGER | sim | → usuarios.id |
+| estado | VARCHAR(8) | não |  |
+| cumprido_em | DATE | sim |  |
+| protocolo | VARCHAR(60) | sim |  |
+
+## jur_processos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| filial_id | INTEGER | não | → filiais.id |
+| numero_cnj | VARCHAR(25) | não |  |
+| tipo | VARCHAR(14) | não |  |
+| polo | VARCHAR(7) | não |  |
+| objeto | TEXT | não |  |
+| tribunal | VARCHAR(60) | sim |  |
+| vara_comarca | VARCHAR(120) | sim |  |
+| instancia | VARCHAR(10) | não |  |
+| fase | VARCHAR(14) | não |  |
+| data_distribuicao | DATE | não |  |
+| valor_causa | NUMERIC(15, 2) | não |  |
+| valor_estimado_perda | NUMERIC(15, 2) | não |  |
+| probabilidade_perda | VARCHAR(8) | não |  |
+| valor_provisionado | NUMERIC(15, 2) | não |  |
+| conta_despesa_id | INTEGER | sim | → plano_contas.id |
+| conta_provisao_id | INTEGER | sim | → plano_contas.id |
+| contrato_id | INTEGER | sim | → ctr_contratos.id |
+| advogado | VARCHAR(120) | sim |  |
+| escritorio | VARCHAR(120) | sim |  |
+| responsavel_id | INTEGER | sim | → usuarios.id |
+| estado | VARCHAR(10) | não |  |
+| resultado | VARCHAR(20) | sim |  |
+| encerrado_em | DATE | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, numero_cnj)
+
+## jur_procuracoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| tipo | VARCHAR(10) | não |  |
+| outorgante | VARCHAR(150) | não |  |
+| outorgado_nome | VARCHAR(150) | não |  |
+| outorgado_documento | VARCHAR(14) | não |  |
+| poderes | TEXT | não |  |
+| data_emissao | DATE | não |  |
+| validade | DATE | sim |  |
+| substabelecimento | BOOLEAN | não |  |
+| cartorio | VARCHAR(120) | sim |  |
+| arquivo | VARCHAR(500) | sim |  |
+| processo_id | INTEGER | sim | → jur_processos.id |
+| contrato_id | INTEGER | sim | → ctr_contratos.id |
+| estado | VARCHAR(9) | não |  |
+| revogada_em | DATE | sim |  |
+| motivo_revogacao | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## jur_provisoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| processo_id | INTEGER | não | → jur_processos.id |
+| data | DATE | não |  |
+| probabilidade | VARCHAR(8) | não |  |
+| valor_estimado | NUMERIC(15, 2) | não |  |
+| valor_anterior | NUMERIC(15, 2) | não |  |
+| valor_novo | NUMERIC(15, 2) | não |  |
+| lancamento_id | INTEGER | sim | → lancamentos_contabeis.id |
+| justificativa | VARCHAR(500) | não |  |
+| usuario_id | INTEGER | sim | → usuarios.id |
+
 ## kardex
 
 | Coluna | Tipo | Nulo | Chave / referência |
@@ -3662,11 +8607,64 @@
 | evento_id | INTEGER | não | → eventos_folha.id |
 | referencia | NUMERIC(15, 4) | não |  |
 | valor | NUMERIC(15, 2) | não |  |
+| origem | VARCHAR(8) | não |  |
+| apuracao_id | INTEGER | sim | → rh_apuracoes_ponto.id |
 | id | INTEGER | não | PK |
 | criado_em | DATETIME | não |  |
 | atualizado_em | DATETIME | não |  |
 
 Únicos compostos: (funcionario_id, ano, mes, evento_id)
+
+## lgpd_auditorias
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| codigo | VARCHAR(30) | não |  |
+| titulo | VARCHAR(180) | não |  |
+| normativo | VARCHAR(20) | não |  |
+| escopo | TEXT | não |  |
+| responsavel_id | INTEGER | sim | → usuarios.id |
+| data_inicio | DATE | não |  |
+| data_fim | DATE | sim |  |
+| testes | JSON | não |  |
+| resultado | VARCHAR(30) | sim |  |
+| parecer_final | TEXT | sim |  |
+| concluida_em | DATETIME | sim |  |
+| criado_por | INTEGER | não | → usuarios.id |
+| estado | VARCHAR(20) | não |  |
+| versao | INTEGER | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## lgpd_bases
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| tratamento_id | INTEGER | não | → lgpd_tratamentos.id |
+| processo | VARCHAR(180) | não |  |
+| finalidade_especifica | TEXT | não |  |
+| base_legal | VARCHAR(30) | não |  |
+| dados_sensiveis | BOOLEAN | não |  |
+| necessidade_dados | TEXT | não |  |
+| avaliacao_legitimo_interesse | TEXT | não |  |
+| transferencia_internacional | BOOLEAN | não |  |
+| paises | VARCHAR(255) | não |  |
+| mecanismo_transferencia | VARCHAR(30) | não |  |
+| responsavel_validacao_id | INTEGER | sim | → usuarios.id |
+| prazo_retencao | VARCHAR(255) | não |  |
+| campos | JSON | não |  |
+| criado_por | INTEGER | não | → usuarios.id |
+| validado_por | INTEGER | sim | → usuarios.id |
+| validado_em | DATETIME | sim |  |
+| parecer_validacao | TEXT | sim |  |
+| estado | VARCHAR(20) | não |  |
+| versao | INTEGER | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
 
 ## lgpd_consentimentos
 
@@ -3690,6 +8688,36 @@
 
 Únicos compostos: (chave_vigente)
 
+## lgpd_due_diligences
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| terceiro | VARCHAR(180) | não |  |
+| cnpj_cpf | VARCHAR(14) | não |  |
+| parceiro_id | INTEGER | sim | → parceiros.id |
+| tipo_relacao | VARCHAR(25) | não |  |
+| beneficiario_final | TEXT | não |  |
+| declaracoes | JSON | não |  |
+| listas_restricao | JSON | não |  |
+| avaliacoes | JSON | não |  |
+| score | INTEGER | não |  |
+| risco_terceiro | VARCHAR(10) | não |  |
+| ressalvas | TEXT | sim |  |
+| ciencia_nome | VARCHAR(180) | sim |  |
+| ciencia_em | DATETIME | sim |  |
+| ciencia_evidencia | VARCHAR(500) | sim |  |
+| parecer | TEXT | sim |  |
+| decidido_por | INTEGER | sim | → usuarios.id |
+| decidido_em | DATETIME | sim |  |
+| validade | DATE | sim |  |
+| criado_por | INTEGER | não | → usuarios.id |
+| estado | VARCHAR(25) | não |  |
+| versao | INTEGER | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
 ## lgpd_eventos
 
 | Coluna | Tipo | Nulo | Chave / referência |
@@ -3700,12 +8728,48 @@
 | entidade_id | INTEGER | não |  |
 | acao | VARCHAR(30) | não |  |
 | estado_anterior | VARCHAR(20) | sim |  |
-| estado_posterior | VARCHAR(20) | não |  |
+| estado_posterior | VARCHAR(30) | não |  |
 | versao | INTEGER | não |  |
 | usuario_id | INTEGER | não | → usuarios.id |
 | ocorrido_em | DATETIME | não |  |
 | motivo | TEXT | não |  |
 | evidencia | VARCHAR(500) | sim |  |
+
+## lgpd_evidencias
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| coligada_id | INTEGER | não | → coligadas.id |
+| entidade | VARCHAR(30) | não |  |
+| entidade_id | INTEGER | não |  |
+| evento | VARCHAR(160) | não |  |
+| nome | VARCHAR(180) | não |  |
+| mime | VARCHAR(100) | não |  |
+| tamanho | INTEGER | não |  |
+| sha256 | VARCHAR(64) | não |  |
+| conteudo | BLOB | sim |  |
+| responsavel_id | INTEGER | não | → usuarios.id |
+| data | DATETIME | não |  |
+
+## lgpd_execucoes_retencao
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| coligada_id | INTEGER | não | → coligadas.id |
+| regra_id | INTEGER | não | → lgpd_regras_retencao.id |
+| modo | VARCHAR(10) | não |  |
+| simulacao_id | INTEGER | sim | → lgpd_execucoes_retencao.id |
+| candidatos | INTEGER | não |  |
+| elegiveis | INTEGER | não |  |
+| anonimizados | INTEGER | não |  |
+| bloqueados | INTEGER | não |  |
+| itens | JSON | não |  |
+| hash_log | VARCHAR(64) | não |  |
+| motivo | TEXT | não |  |
+| executado_por | INTEGER | não | → usuarios.id |
+| data | DATETIME | não |  |
 
 ## lgpd_incidentes
 
@@ -3722,6 +8786,83 @@
 | avaliacao_comunicacao | TEXT | não |  |
 | evidencia | VARCHAR(500) | não |  |
 | estado | VARCHAR(20) | não |  |
+| versao | INTEGER | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## lgpd_operadores
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| prestador | VARCHAR(180) | não |  |
+| cnpj | VARCHAR(14) | não |  |
+| parceiro_id | INTEGER | sim | → parceiros.id |
+| tratamento_contratado | TEXT | não |  |
+| categoria_dados | TEXT | não |  |
+| contrato_dpa | VARCHAR(255) | não |  |
+| documento_id | INTEGER | sim |  |
+| dpa_vigencia_fim | DATE | sim |  |
+| local_armazenamento | VARCHAR(255) | não |  |
+| pais | VARCHAR(60) | não |  |
+| transferencia_internacional | BOOLEAN | não |  |
+| mecanismo_transferencia | VARCHAR(30) | não |  |
+| suboperadores | JSON | não |  |
+| medidas_seguranca | TEXT | não |  |
+| tratamentos | JSON | não |  |
+| data_revisao | DATE | sim |  |
+| criado_por | INTEGER | não | → usuarios.id |
+| estado | VARCHAR(20) | não |  |
+| versao | INTEGER | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## lgpd_regras_retencao
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| tratamento_id | INTEGER | sim | → lgpd_tratamentos.id |
+| nome | VARCHAR(120) | não |  |
+| entidade | VARCHAR(15) | não |  |
+| classificacao_dado | VARCHAR(120) | não |  |
+| base_guarda | VARCHAR(255) | não |  |
+| prazo_meses | INTEGER | não |  |
+| evento_inicio | VARCHAR(30) | não |  |
+| acao_expirado | VARCHAR(12) | não |  |
+| anonimizacao_tecnica | VARCHAR(40) | não |  |
+| campos | JSON | não |  |
+| exclusao_permitida | BOOLEAN | não |  |
+| criado_por | INTEGER | não | → usuarios.id |
+| estado | VARCHAR(20) | não |  |
+| versao | INTEGER | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## lgpd_ripds
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| tratamento_id | INTEGER | não | → lgpd_tratamentos.id |
+| processo | VARCHAR(180) | não |  |
+| dados_tratados | TEXT | não |  |
+| necessidade | TEXT | não |  |
+| riscos | JSON | não |  |
+| mitigacao | TEXT | não |  |
+| responsavel_id | INTEGER | sim | → usuarios.id |
+| encarregado_id | INTEGER | sim | → usuarios.id |
+| parecer_encarregado | TEXT | sim |  |
+| parecer_em | DATETIME | sim |  |
+| nivel_residual | VARCHAR(15) | sim |  |
+| decisao | TEXT | sim |  |
+| aprovado_por | INTEGER | sim | → usuarios.id |
+| aprovado_em | DATETIME | sim |  |
+| criado_por | INTEGER | não | → usuarios.id |
+| estado | VARCHAR(25) | não |  |
 | versao | INTEGER | não |  |
 | id | INTEGER | não | PK |
 | criado_em | DATETIME | não |  |
@@ -3794,6 +8935,499 @@
 
 Únicos compostos: (filial_id, codigo)
 
+## log_comprovantes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| parada_id | INTEGER | não | único → log_paradas.id |
+| data_efetiva | DATETIME | não |  |
+| recebedor_nome | VARCHAR(120) | não |  |
+| recebedor_documento | VARCHAR(14) | não |  |
+| assinatura | TEXT | sim |  |
+| imagem_comprovante | TEXT | sim |  |
+| documento_recebedor | TEXT | sim |  |
+| ressalvas | VARCHAR(500) | sim |  |
+| geolocalizacao_consentida | BOOLEAN | não |  |
+| latitude | NUMERIC(10, 6) | sim |  |
+| longitude | NUMERIC(10, 6) | sim |  |
+| hash_conteudo | VARCHAR(64) | não |  |
+| assinatura_digital | VARCHAR(64) | não |  |
+| registrado_por | INTEGER | sim | → usuarios.id |
+| registrado_em | DATETIME | não |  |
+
+Únicos compostos: (parada_id)
+
+## log_consolidacao_itens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| consolidacao_id | INTEGER | não | → log_consolidacoes.id |
+| movimento_id | INTEGER | não | → movimentos.id |
+| movimento_item_id | INTEGER | não | → movimento_itens.id |
+| produto_id | INTEGER | não | → produtos.id |
+| quantidade | NUMERIC(15, 4) | não |  |
+| peso | NUMERIC(15, 4) | não |  |
+| volume_m3 | NUMERIC(15, 4) | não |  |
+| valor | NUMERIC(15, 2) | não |  |
+| sequencia | INTEGER | não |  |
+| custo_rateado | NUMERIC(15, 2) | não |  |
+
+## log_consolidacoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| origem | VARCHAR(120) | não |  |
+| destino_uf | VARCHAR(2) | não |  |
+| destino_cidade | VARCHAR(80) | sim |  |
+| capacidade_kg | NUMERIC(15, 4) | não |  |
+| capacidade_m3 | NUMERIC(15, 4) | não |  |
+| criterio_rateio | VARCHAR(6) | não |  |
+| custo_total | NUMERIC(15, 2) | não |  |
+| estado | VARCHAR(10) | não |  |
+| ordem_id | INTEGER | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (filial_id, numero)
+
+## log_container_cargas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| container_id | INTEGER | não | → log_containers.id |
+| movimento_id | INTEGER | sim | → movimentos.id |
+| referencia_oc | VARCHAR(40) | sim |  |
+| produto_id | INTEGER | não | → produtos.id |
+| quantidade | NUMERIC(15, 4) | não |  |
+| peso | NUMERIC(15, 4) | não |  |
+| volume_m3 | NUMERIC(15, 4) | não |  |
+
+## log_containers
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| codigo | VARCHAR(11) | não |  |
+| tipo | VARCHAR(4) | não |  |
+| fornecedor_id | INTEGER | não | → parceiros.id |
+| booking | VARCHAR(40) | sim |  |
+| navio | VARCHAR(80) | sim |  |
+| porto_embarque | VARCHAR(80) | não |  |
+| porto_destino | VARCHAR(80) | não |  |
+| capacidade_kg | NUMERIC(15, 4) | não |  |
+| capacidade_m3 | NUMERIC(15, 4) | não |  |
+| etd | DATE | não |  |
+| eta | DATE | não |  |
+| status | VARCHAR(12) | não |  |
+| numero_di | VARCHAR(20) | sim |  |
+| liberado_em | DATETIME | sim |  |
+| recebido_em | DATETIME | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, codigo, etd)
+
+## log_contratacoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| pedido_id | INTEGER | sim | → movimentos.id |
+| referencia_pedido | VARCHAR(40) | sim |  |
+| transportadora_id | INTEGER | sim | → parceiros.id |
+| responsavel_id | INTEGER | sim | → usuarios.id |
+| origem | VARCHAR(120) | não |  |
+| destino | VARCHAR(120) | não |  |
+| uf_origem | VARCHAR(2) | não |  |
+| uf_destino | VARCHAR(2) | não |  |
+| distancia_km | NUMERIC(15, 2) | não |  |
+| modal | VARCHAR(12) | não |  |
+| tipo_carga | VARCHAR(12) | não |  |
+| peso_estimado | NUMERIC(15, 4) | não |  |
+| volume_estimado | NUMERIC(15, 4) | não |  |
+| valor_mercadoria | NUMERIC(15, 2) | não |  |
+| seguro | BOOLEAN | não |  |
+| apolice_seguro | VARCHAR(40) | sim |  |
+| prazo_contratado | INTEGER | sim |  |
+| valor_frete | NUMERIC(15, 2) | não |  |
+| data_coleta | DATE | não |  |
+| data_prevista | DATE | sim |  |
+| estado | VARCHAR(12) | não |  |
+| motivo_cancelamento | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (filial_id, numero)
+
+## log_cotacoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| contratacao_id | INTEGER | não | → log_contratacoes.id |
+| transportadora_id | INTEGER | não | → parceiros.id |
+| tabela_id | INTEGER | sim | → log_tabelas_frete.id |
+| origem | VARCHAR(8) | não |  |
+| modal | VARCHAR(12) | não |  |
+| preco | NUMERIC(15, 2) | não |  |
+| prazo_dias | INTEGER | não |  |
+| componentes | TEXT | não |  |
+| escolhida | BOOLEAN | não |  |
+| observacao | VARCHAR(255) | sim |  |
+
+## log_custo_rateios
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| custo_id | INTEGER | não | → log_custos.id |
+| movimento_id | INTEGER | sim | → movimentos.id |
+| documento | VARCHAR(60) | sim |  |
+| base | NUMERIC(15, 4) | não |  |
+| percentual | NUMERIC(9, 4) | não |  |
+| valor | NUMERIC(15, 2) | não |  |
+
+## log_custos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| ordem_id | INTEGER | sim | → log_ordens.id |
+| consolidacao_id | INTEGER | sim | → log_consolidacoes.id |
+| transportadora_id | INTEGER | não | → parceiros.id |
+| chave_cte | VARCHAR(44) | não |  |
+| numero_cte | VARCHAR(10) | não |  |
+| emissao | DATE | não |  |
+| vencimento | DATE | não |  |
+| valor_frete | NUMERIC(15, 2) | não |  |
+| ad_valorem | NUMERIC(15, 2) | não |  |
+| pedagio | NUMERIC(15, 2) | não |  |
+| seguro | NUMERIC(15, 2) | não |  |
+| despesa_adicional | NUMERIC(15, 2) | não |  |
+| total | NUMERIC(15, 2) | não |  |
+| valor_previsto | NUMERIC(15, 2) | não |  |
+| divergencia | NUMERIC(15, 2) | não |  |
+| tolerancia_percentual | NUMERIC(7, 2) | não |  |
+| justificativa_divergencia | VARCHAR(500) | sim |  |
+| criterio_rateio | VARCHAR(6) | não |  |
+| centro_custo_id | INTEGER | sim | → centros_custo.id |
+| natureza_id | INTEGER | sim | → naturezas_financeiras.id |
+| documento_transporte | TEXT | sim |  |
+| estado | VARCHAR(10) | não |  |
+| lancado_por | INTEGER | sim | → usuarios.id |
+| aprovado_por | INTEGER | sim | → usuarios.id |
+| aprovado_em | DATETIME | sim |  |
+| titulo_id | INTEGER | sim | → titulos.id |
+| motivo_cancelamento | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (filial_id, numero)
+
+## log_entrega_itens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| parada_id | INTEGER | não | → log_paradas.id |
+| movimento_item_id | INTEGER | sim | → movimento_itens.id |
+| produto_id | INTEGER | não | → produtos.id |
+| descricao | VARCHAR(160) | não |  |
+| quantidade | NUMERIC(15, 4) | não |  |
+| quantidade_entregue | NUMERIC(15, 4) | não |  |
+| quantidade_aceita | NUMERIC(15, 4) | não |  |
+| ocorrencia | VARCHAR(255) | sim |  |
+
+## log_eventos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| ordem_id | INTEGER | sim | → log_ordens.id |
+| container_id | INTEGER | sim | → log_containers.id |
+| parada_id | INTEGER | sim | → log_paradas.id |
+| data_hora | DATETIME | não |  |
+| local | VARCHAR(120) | não |  |
+| status | VARCHAR(20) | não |  |
+| descricao | VARCHAR(255) | sim |  |
+| evidencia | TEXT | sim |  |
+| origem | VARCHAR(14) | não |  |
+| usuario_id | INTEGER | sim | → usuarios.id |
+
+## log_ocorrencia_acoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| ocorrencia_id | INTEGER | não | → log_ocorrencias.id |
+| responsavel | VARCHAR(120) | não |  |
+| acao | VARCHAR(255) | não |  |
+| prazo | DATE | não |  |
+| status | VARCHAR(10) | não |  |
+| concluida_em | DATETIME | sim |  |
+
+## log_ocorrencias
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| ordem_id | INTEGER | não | → log_ordens.id |
+| parada_id | INTEGER | sim | → log_paradas.id |
+| transportadora_id | INTEGER | sim | → parceiros.id |
+| tipo | VARCHAR(24) | não |  |
+| data | DATETIME | não |  |
+| local | VARCHAR(120) | não |  |
+| descricao | VARCHAR(500) | não |  |
+| impacto_prazo_horas | INTEGER | não |  |
+| responsavel_tratativa | VARCHAR(120) | sim |  |
+| previsao_resolucao | DATE | sim |  |
+| foto | TEXT | sim |  |
+| valor_prejuizo | NUMERIC(15, 2) | não |  |
+| cobrar_transportadora | BOOLEAN | não |  |
+| titulo_id | INTEGER | sim | → titulos.id |
+| solucao | VARCHAR(500) | sim |  |
+| estado | VARCHAR(12) | não |  |
+| resolvida_em | DATETIME | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (filial_id, numero)
+
+## log_ordens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| codigo_rastreio | VARCHAR(20) | não | único |
+| contratacao_id | INTEGER | sim | → log_contratacoes.id |
+| roteiro_id | INTEGER | sim | → log_roteiros.id |
+| consolidacao_id | INTEGER | sim | → log_consolidacoes.id |
+| transportadora_id | INTEGER | sim | → parceiros.id |
+| modal | VARCHAR(12) | não |  |
+| veiculo_placa | VARCHAR(7) | sim |  |
+| capacidade_kg | NUMERIC(15, 4) | não |  |
+| motorista_nome | VARCHAR(120) | sim |  |
+| motorista_cpf | VARCHAR(11) | sim |  |
+| cte_id | INTEGER | sim | → fis_cte.id |
+| chave_cte | VARCHAR(44) | sim |  |
+| mdfe_id | INTEGER | sim | → fis_mdfe.id |
+| chave_mdfe | VARCHAR(44) | sim |  |
+| origem | VARCHAR(120) | sim |  |
+| rota_prevista | TEXT | sim |  |
+| entrega_prevista | DATE | sim |  |
+| valor_frete_previsto | NUMERIC(15, 2) | não |  |
+| estado | VARCHAR(16) | não |  |
+| data_saida | DATETIME | sim |  |
+| concluida_em | DATETIME | sim |  |
+| ultimo_local | VARCHAR(120) | sim |  |
+| ultimo_evento_em | DATETIME | sim |  |
+| previsao_chegada | DATETIME | sim |  |
+| motivo_cancelamento | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (codigo_rastreio); (filial_id, numero)
+
+## log_paradas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| ordem_id | INTEGER | não | → log_ordens.id |
+| sequencia | INTEGER | não |  |
+| parceiro_id | INTEGER | não | → parceiros.id |
+| movimento_id | INTEGER | sim | → movimentos.id |
+| documento | VARCHAR(60) | sim |  |
+| endereco | VARCHAR(255) | sim |  |
+| cidade | VARCHAR(80) | sim |  |
+| uf | VARCHAR(2) | não |  |
+| latitude | NUMERIC(10, 6) | sim |  |
+| longitude | NUMERIC(10, 6) | sim |  |
+| janela_inicio | VARCHAR(5) | sim |  |
+| janela_fim | VARCHAR(5) | sim |  |
+| previsao | DATE | sim |  |
+| peso | NUMERIC(15, 4) | não |  |
+| volumes | INTEGER | não |  |
+| valor | NUMERIC(15, 2) | não |  |
+| status | VARCHAR(16) | não |  |
+| entregue_em | DATETIME | sim |  |
+
+## log_romaneios
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| ordem_id | INTEGER | não | → log_ordens.id |
+| veiculo_placa | VARCHAR(7) | sim |  |
+| motorista_nome | VARCHAR(120) | sim |  |
+| transportadora_id | INTEGER | sim | → parceiros.id |
+| lacre | VARCHAR(40) | sim |  |
+| conferente_nome | VARCHAR(120) | sim |  |
+| assinatura_conferente | TEXT | sim |  |
+| conferido_em | DATETIME | sim |  |
+| expedido_em | DATETIME | sim |  |
+| total_volumes | INTEGER | não |  |
+| peso_bruto | NUMERIC(15, 4) | não |  |
+| estado | VARCHAR(10) | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (filial_id, numero)
+
+## log_rotas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| codigo | VARCHAR(20) | não |  |
+| descricao | VARCHAR(120) | não |  |
+| filial_origem_id | INTEGER | não | → filiais.id |
+| filial_destino_id | INTEGER | sim | → filiais.id |
+| uf_destino | VARCHAR(2) | sim |  |
+| cidade_destino | VARCHAR(80) | sim |  |
+| transportadora_id | INTEGER | sim | → parceiros.id |
+| modal | VARCHAR(12) | não |  |
+| prazo_dias | INTEGER | não |  |
+| distancia_km | NUMERIC(10, 1) | sim |  |
+| ativa | BOOLEAN | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, codigo)
+
+## log_roteiro_paradas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| roteiro_id | INTEGER | não | → log_roteiros.id |
+| movimento_id | INTEGER | sim | → movimentos.id |
+| parceiro_id | INTEGER | não | → parceiros.id |
+| endereco | VARCHAR(255) | sim |  |
+| latitude | NUMERIC(10, 6) | não |  |
+| longitude | NUMERIC(10, 6) | não |  |
+| janela_inicio | VARCHAR(5) | sim |  |
+| janela_fim | VARCHAR(5) | sim |  |
+| peso | NUMERIC(15, 4) | não |  |
+| volume_m3 | NUMERIC(15, 4) | não |  |
+| sequencia | INTEGER | sim |  |
+| distancia_anterior_km | NUMERIC(15, 2) | sim |  |
+| chegada_prevista | VARCHAR(5) | sim |  |
+| dentro_janela | BOOLEAN | sim |  |
+
+## log_roteiros
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| data | DATE | não |  |
+| centro_distribuicao | VARCHAR(120) | não |  |
+| cd_latitude | NUMERIC(10, 6) | não |  |
+| cd_longitude | NUMERIC(10, 6) | não |  |
+| hora_saida | VARCHAR(5) | não |  |
+| velocidade_media_kmh | NUMERIC(7, 2) | não |  |
+| tempo_parada_min | INTEGER | não |  |
+| capacidade_kg | NUMERIC(15, 4) | não |  |
+| capacidade_m3 | NUMERIC(15, 4) | não |  |
+| retorna_cd | BOOLEAN | não |  |
+| restricoes | VARCHAR(500) | sim |  |
+| distancia_prevista_km | NUMERIC(15, 2) | não |  |
+| duracao_prevista_min | INTEGER | não |  |
+| estado | VARCHAR(12) | não |  |
+| justificativa_fora_janela | VARCHAR(255) | sim |  |
+| aprovado_por | INTEGER | sim | → usuarios.id |
+| aprovado_em | DATETIME | sim |  |
+| ordem_id | INTEGER | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (filial_id, numero)
+
+## log_tabela_faixas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| tabela_id | INTEGER | não | → log_tabelas_frete.id |
+| peso_ate | NUMERIC(15, 4) | não |  |
+| valor | NUMERIC(15, 2) | não |  |
+
+## log_tabelas_frete
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| transportadora_id | INTEGER | não | → parceiros.id |
+| descricao | VARCHAR(120) | não |  |
+| modal | VARCHAR(12) | não |  |
+| uf_origem | VARCHAR(2) | sim |  |
+| uf_destino | VARCHAR(2) | sim |  |
+| vigencia_inicio | DATE | não |  |
+| vigencia_fim | DATE | sim |  |
+| prazo_dias | INTEGER | não |  |
+| frete_minimo | NUMERIC(15, 2) | não |  |
+| ad_valorem_percentual | NUMERIC(7, 4) | não |  |
+| gris_percentual | NUMERIC(7, 4) | não |  |
+| pedagio_fracao_100kg | NUMERIC(15, 2) | não |  |
+| valor_km | NUMERIC(15, 4) | não |  |
+| excedente_kg | NUMERIC(15, 4) | não |  |
+| fator_cubagem | NUMERIC(15, 4) | não |  |
+| ativo | BOOLEAN | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## log_transportadoras
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| parceiro_id | INTEGER | não | → parceiros.id |
+| rntrc | VARCHAR(12) | sim |  |
+| modais | VARCHAR(80) | não |  |
+| apolice_seguro | VARCHAR(40) | sim |  |
+| validade_seguro | DATE | sim |  |
+| ativa | BOOLEAN | não |  |
+| observacao | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, parceiro_id)
+
+## log_volumes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| romaneio_id | INTEGER | não | → log_romaneios.id |
+| parada_id | INTEGER | não | → log_paradas.id |
+| movimento_id | INTEGER | sim | → movimentos.id |
+| etiqueta | VARCHAR(30) | não |  |
+| peso | NUMERIC(15, 4) | não |  |
+| conferido | BOOLEAN | não |  |
+| conferido_em | DATETIME | sim |  |
+
 ## lotes_baixa
 
 | Coluna | Tipo | Nulo | Chave / referência |
@@ -3803,6 +9437,389 @@
 | usuario_id | INTEGER | sim |  |
 | quantidade | INTEGER | não |  |
 | valor_total | NUMERIC(15, 2) | não |  |
+
+## man_apontamentos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| ordem_id | INTEGER | não | → man_ordens.id |
+| tecnico | VARCHAR(80) | não |  |
+| check_in | DATETIME | não |  |
+| check_out | DATETIME | não |  |
+| horas_trabalhadas | NUMERIC(15, 2) | não |  |
+| diagnostico | TEXT | não |  |
+| servico_executado | VARCHAR(255) | não |  |
+| pecas_utilizadas | VARCHAR(500) | sim |  |
+| evidencia_foto | VARCHAR(255) | sim |  |
+| valor_pecas | NUMERIC(15, 2) | não |  |
+| contabilizado | BOOLEAN | não |  |
+| status | VARCHAR(10) | não |  |
+| motivo | VARCHAR(255) | sim |  |
+| usuario_id | INTEGER | sim | → usuarios.id |
+| registrado_em | DATETIME | não |  |
+
+## man_consumos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| apontamento_id | INTEGER | não | → man_apontamentos.id |
+| ordem_id | INTEGER | não | → man_ordens.id |
+| produto_id | INTEGER | não | → produtos.id |
+| lote_id | INTEGER | sim | → est_lotes.id |
+| local_id | INTEGER | não | → locais_estoque.id |
+| quantidade | NUMERIC(15, 4) | não |  |
+| custo_unitario | NUMERIC(15, 4) | não |  |
+| valor | NUMERIC(15, 2) | não |  |
+| usuario_id | INTEGER | sim | → usuarios.id |
+| data | DATE | não |  |
+
+## man_contrato_chamados
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| contrato_id | INTEGER | não | → man_contratos.id |
+| ticket | VARCHAR(40) | não |  |
+| ordem_id | INTEGER | sim | → man_ordens.id |
+| abertura | DATETIME | não |  |
+| prazo_resposta | DATETIME | não |  |
+| prazo_solucao | DATETIME | não |  |
+| resposta_em | DATETIME | sim |  |
+| solucao_em | DATETIME | sim |  |
+| medicao_id | INTEGER | sim |  |
+
+Únicos compostos: (contrato_id, ticket)
+
+## man_contrato_equipamentos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| contrato_id | INTEGER | não | → man_contratos.id |
+| equipamento_id | INTEGER | não | → man_equipamentos.id |
+
+## man_contrato_medicoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| contrato_id | INTEGER | não | → man_contratos.id |
+| competencia | VARCHAR(7) | não |  |
+| valor_fixo | NUMERIC(15, 2) | não |  |
+| chamados | INTEGER | não |  |
+| chamados_fora_sla | INTEGER | não |  |
+| valor_chamados | NUMERIC(15, 2) | não |  |
+| glosa | NUMERIC(15, 2) | não |  |
+| valor_total | NUMERIC(15, 2) | não |  |
+| vencimento | DATE | não |  |
+| titulo_id | INTEGER | sim |  |
+| status | VARCHAR(10) | não |  |
+| usuario_id | INTEGER | sim | → usuarios.id |
+| criado_em | DATETIME | não |  |
+
+Únicos compostos: (contrato_id, competencia)
+
+## man_contratos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| prestador_id | INTEGER | não | → parceiros.id |
+| escopo | TEXT | não |  |
+| unidades_cobertas | VARCHAR(200) | não |  |
+| periodicidade | VARCHAR(12) | não |  |
+| modalidade | VARCHAR(12) | não |  |
+| sla_resposta_horas | INTEGER | não |  |
+| sla_solucao_horas | INTEGER | não |  |
+| vigencia_inicio | DATE | não |  |
+| vigencia_fim | DATE | não |  |
+| valor_fixo | NUMERIC(15, 2) | sim |  |
+| valor_chamado | NUMERIC(15, 2) | sim |  |
+| natureza_id | INTEGER | sim | → naturezas_financeiras.id |
+| status | VARCHAR(10) | não |  |
+| motivo | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## man_equipamento_pecas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| equipamento_id | INTEGER | não | → man_equipamentos.id |
+| produto_id | INTEGER | não | → produtos.id |
+| quantidade_ideal | NUMERIC(15, 4) | não |  |
+| lead_time_dias | INTEGER | sim |  |
+
+## man_equipamentos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| codigo | VARCHAR(20) | não |  |
+| descricao | VARCHAR(200) | não |  |
+| tipo | VARCHAR(12) | não |  |
+| bem_id | INTEGER | sim | único → bens.id |
+| unidade_fisica | VARCHAR(80) | sim |  |
+| localizacao | VARCHAR(80) | não |  |
+| fabricante | VARCHAR(80) | sim |  |
+| modelo | VARCHAR(80) | sim |  |
+| numero_serie | VARCHAR(60) | sim |  |
+| garantia_fim | DATE | sim |  |
+| manual_tecnico | VARCHAR(255) | sim |  |
+| criticidade | VARCHAR(1) | não |  |
+| centro_custo_id | INTEGER | sim | → centros_custo.id |
+| responsavel_id | INTEGER | sim | → usuarios.id |
+| status | VARCHAR(14) | não |  |
+| motivo_inativacao | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (bem_id); (filial_id, codigo)
+
+## man_eventos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| filial_id | INTEGER | sim | → filiais.id |
+| documento_tipo | VARCHAR(20) | não |  |
+| documento_id | INTEGER | não |  |
+| acao | VARCHAR(40) | não |  |
+| descricao | VARCHAR(500) | não |  |
+| usuario_id | INTEGER | sim | → usuarios.id |
+| data_hora | DATETIME | não |  |
+
+## man_inspecao_itens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| inspecao_id | INTEGER | não | → man_inspecoes.id |
+| criterio | VARCHAR(200) | não |  |
+| resultado | VARCHAR(14) | não |  |
+| foto | VARCHAR(255) | sim |  |
+| observacao | VARCHAR(255) | sim |  |
+
+## man_inspecoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| unidade | VARCHAR(80) | não |  |
+| local | VARCHAR(80) | não |  |
+| equipamento_id | INTEGER | sim | → man_equipamentos.id |
+| checklist | VARCHAR(120) | não |  |
+| tecnico | VARCHAR(80) | não |  |
+| data | DATE | não |  |
+| risco_detectado | VARCHAR(8) | sim |  |
+| plano_de_adequacao | TEXT | sim |  |
+| status | VARCHAR(10) | não |  |
+| solicitacao_id | INTEGER | sim |  |
+| motivo | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## man_ordem_operacoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| ordem_id | INTEGER | não | → man_ordens.id |
+| atividade | VARCHAR(200) | não |  |
+| tecnico | VARCHAR(80) | não |  |
+| horas | NUMERIC(15, 2) | não |  |
+| status | VARCHAR(10) | não |  |
+| observacao | VARCHAR(255) | sim |  |
+
+## man_ordem_pecas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| ordem_id | INTEGER | não | → man_ordens.id |
+| produto_id | INTEGER | não | → produtos.id |
+| local_id | INTEGER | não | → locais_estoque.id |
+| quantidade | NUMERIC(15, 4) | não |  |
+| reserva_id | INTEGER | sim |  |
+
+## man_ordens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| tipo | VARCHAR(10) | não |  |
+| origem | VARCHAR(11) | não |  |
+| solicitacao_id | INTEGER | sim | → man_solicitacoes.id |
+| plano_id | INTEGER | sim | → man_planos.id |
+| equipamento_id | INTEGER | não | → man_equipamentos.id |
+| descricao_servico | TEXT | não |  |
+| equipe_designada | VARCHAR(80) | não |  |
+| prioridade | VARCHAR(10) | não |  |
+| inicio_previsto | DATETIME | não |  |
+| fim_previsto | DATETIME | não |  |
+| custo_estimado | NUMERIC(15, 2) | sim |  |
+| contrato_id | INTEGER | sim | → man_contratos.id |
+| fornecedor_id | INTEGER | sim | → parceiros.id |
+| status | VARCHAR(12) | não |  |
+| situacao_anterior | VARCHAR(14) | sim |  |
+| situacao_bem_anterior | VARCHAR(14) | sim |  |
+| iniciada_em | DATETIME | sim |  |
+| concluida_em | DATETIME | sim |  |
+| resultado | TEXT | sim |  |
+| valor_terceiros | NUMERIC(15, 2) | não |  |
+| vencimento_terceiros | DATE | sim |  |
+| documento_terceiros | VARCHAR(40) | sim |  |
+| custo_pecas | NUMERIC(15, 2) | não |  |
+| custo_mao_obra | NUMERIC(15, 2) | não |  |
+| custo_total | NUMERIC(15, 2) | não |  |
+| titulo_id | INTEGER | sim |  |
+| motivo | VARCHAR(255) | sim |  |
+| criado_por | INTEGER | sim | → usuarios.id |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## man_parada_eventos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| parada_id | INTEGER | não | → man_paradas.id |
+| data | DATETIME | não |  |
+| descricao | VARCHAR(500) | não |  |
+| tempo_minutos | INTEGER | não |  |
+
+## man_paradas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| equipamento_id | INTEGER | não | → man_equipamentos.id |
+| tipo | VARCHAR(14) | não |  |
+| inicio | DATETIME | não |  |
+| fim | DATETIME | sim |  |
+| causa_provavel | TEXT | não |  |
+| impacto_servico | VARCHAR(200) | não |  |
+| producao_perdida | NUMERIC(15, 4) | sim |  |
+| responsavel_id | INTEGER | sim | → usuarios.id |
+| ordem_id | INTEGER | sim | → man_ordens.id |
+| status | VARCHAR(10) | não |  |
+| situacao_anterior | VARCHAR(14) | sim |  |
+| motivo | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## man_parametros
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | PK → coligadas.id |
+| custo_hora_padrao | NUMERIC(15, 2) | não |  |
+| conta_despesa_id | INTEGER | sim | → plano_contas.id |
+| conta_estoque_id | INTEGER | sim | → plano_contas.id |
+| natureza_pagar_id | INTEGER | sim | → naturezas_financeiras.id |
+| dias_antecedencia_preventiva | INTEGER | não |  |
+| dias_alerta_garantia | INTEGER | não |  |
+
+## man_pecas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| tipo | VARCHAR(10) | não |  |
+| equipamento_id | INTEGER | sim | → man_equipamentos.id |
+| produto_id | INTEGER | não | → produtos.id |
+| local_id | INTEGER | não | → locais_estoque.id |
+| estoque_minimo | NUMERIC(15, 4) | não |  |
+| quantidade_reposicao | NUMERIC(15, 4) | sim |  |
+| reposicao_prevista | DATE | sim |  |
+| requisicao_id | INTEGER | sim |  |
+| ativo | BOOLEAN | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (local_id, produto_id)
+
+## man_plano_tarefas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| plano_id | INTEGER | não | → man_planos.id |
+| etapa | INTEGER | não |  |
+| descricao | VARCHAR(200) | não |  |
+| tempo_horas | NUMERIC(15, 2) | não |  |
+| criterio_aceite | VARCHAR(200) | não |  |
+
+## man_planos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| equipamento_id | INTEGER | não | → man_equipamentos.id |
+| descricao | VARCHAR(120) | não |  |
+| periodicidade | VARCHAR(12) | não |  |
+| proxima_execucao | DATE | não |  |
+| ultima_execucao | DATE | sim |  |
+| tempo_padrao_horas | NUMERIC(15, 2) | não |  |
+| tecnico_equipe | VARCHAR(80) | não |  |
+| prioridade | VARCHAR(10) | não |  |
+| checklist | TEXT | não |  |
+| materiais_estimados | TEXT | sim |  |
+| status | VARCHAR(10) | não |  |
+| motivo | VARCHAR(255) | sim |  |
+| criado_por | INTEGER | sim | → usuarios.id |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## man_solicitacao_evidencias
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| solicitacao_id | INTEGER | não | → man_solicitacoes.id |
+| arquivo | VARCHAR(255) | não |  |
+| categoria | VARCHAR(10) | não |  |
+| data | DATE | não |  |
+
+## man_solicitacoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| solicitante | VARCHAR(80) | não |  |
+| solicitante_id | INTEGER | sim | → usuarios.id |
+| local | VARCHAR(80) | não |  |
+| equipamento_id | INTEGER | não | → man_equipamentos.id |
+| descricao_defeito | TEXT | não |  |
+| impacto_operacao | VARCHAR(12) | não |  |
+| prioridade | VARCHAR(10) | não |  |
+| prazo_desejado | DATE | não |  |
+| data_abertura | DATETIME | não |  |
+| status | VARCHAR(10) | não |  |
+| motivo | VARCHAR(255) | sim |  |
+| triado_por | INTEGER | sim | → usuarios.id |
+| ordem_id | INTEGER | sim |  |
+| parada_id | INTEGER | sim |  |
+| inspecao_id | INTEGER | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
 
 ## movimento_itens
 
@@ -3985,6 +10002,18 @@
 | valor_total | NUMERIC(15, 2) | não |  |
 | status | VARCHAR(12) | não |  |
 | emitida_por | INTEGER | sim | → usuarios.id |
+| confirmacao | VARCHAR(10) | não |  |
+| confirmada_em | DATETIME | sim |  |
+| data_prometida | DATE | sim |  |
+| local_id | INTEGER | sim | → locais_estoque.id |
+| modalidade | VARCHAR(12) | não |  |
+| contrato_id | INTEGER | sim |  |
+| moeda | VARCHAR(3) | não |  |
+| taxa_cambio | NUMERIC(15, 6) | não |  |
+| valor_frete | NUMERIC(15, 2) | não |  |
+| valor_ipi | NUMERIC(15, 2) | não |  |
+| motivo_encerramento | VARCHAR(255) | sim |  |
+| titulo_na_emissao | BOOLEAN | não |  |
 | id | INTEGER | não | PK |
 | criado_em | DATETIME | não |  |
 | atualizado_em | DATETIME | não |  |
@@ -4085,6 +10114,393 @@
 | valor | NUMERIC(15, 2) | não |  |
 | centro_custo_id | INTEGER | sim | → centros_custo.id |
 | historico | VARCHAR(250) | sim |  |
+
+## pat_ajustes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| bem_id | INTEGER | não | → bens.id |
+| tipo_alteracao | VARCHAR(20) | não |  |
+| data_vigencia | DATE | não |  |
+| laudo | VARCHAR(255) | sim |  |
+| justificativa | TEXT | não |  |
+| valor_anterior | NUMERIC(15, 2) | não |  |
+| valor_proposto | NUMERIC(15, 2) | não |  |
+| nova_vida_util_meses | INTEGER | sim |  |
+| novo_valor_residual | NUMERIC(15, 2) | sim |  |
+| conta_contrapartida_id | INTEGER | sim | → plano_contas.id |
+| origem | VARCHAR(12) | não |  |
+| origem_id | INTEGER | sim |  |
+| status | VARCHAR(12) | não |  |
+| solicitante_id | INTEGER | sim | → usuarios.id |
+| aprovador_id | INTEGER | sim | → usuarios.id |
+| aprovado_em | DATETIME | sim |  |
+| motivo | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## pat_apontamentos_uso
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| bem_id | INTEGER | não | → bens.id |
+| ano | INTEGER | não |  |
+| mes | INTEGER | não |  |
+| unidades | NUMERIC(15, 4) | não |  |
+
+Únicos compostos: (bem_id, ano, mes)
+
+## pat_aquisicao_custos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| aquisicao_id | INTEGER | não | → pat_aquisicoes.id |
+| tipo | VARCHAR(24) | não |  |
+| documento | VARCHAR(60) | não |  |
+| data | DATE | sim |  |
+| valor | NUMERIC(15, 2) | não |  |
+| elegivel | BOOLEAN | não |  |
+| observacao | VARCHAR(200) | sim |  |
+| lancado | BOOLEAN | não |  |
+
+## pat_aquisicoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| tipo | VARCHAR(8) | não |  |
+| status | VARCHAR(14) | não |  |
+| descricao | VARCHAR(120) | não |  |
+| plaqueta | VARCHAR(20) | não |  |
+| quantidade | INTEGER | não |  |
+| grupo_id | INTEGER | não | → grupos_patrimoniais.id |
+| conta_patrimonial_id | INTEGER | sim | → plano_contas.id |
+| fornecedor_id | INTEGER | sim | → parceiros.id |
+| pedido_compra | VARCHAR(30) | sim |  |
+| movimento_id | INTEGER | sim | → movimentos.id |
+| movimento_item_id | INTEGER | sim | → movimento_itens.id |
+| nota_fiscal | VARCHAR(20) | sim |  |
+| data_incorporacao | DATE | não |  |
+| data_inicio_depreciacao | DATE | sim |  |
+| valor_residual | NUMERIC(15, 2) | não |  |
+| centro_custo_id | INTEGER | sim | → centros_custo.id |
+| localizacao | VARCHAR(80) | sim |  |
+| responsavel | VARCHAR(80) | sim |  |
+| baixar_estoque | BOOLEAN | não |  |
+| local_id | INTEGER | sim | → locais_estoque.id |
+| custo_estoque_unitario | NUMERIC(15, 4) | sim |  |
+| gerar_titulo | BOOLEAN | não |  |
+| vencimento | DATE | sim |  |
+| titulo_id | INTEGER | sim |  |
+| observacao | TEXT | sim |  |
+| motivo | VARCHAR(255) | sim |  |
+| solicitante_id | INTEGER | sim | → usuarios.id |
+| aprovador_id | INTEGER | sim | → usuarios.id |
+| aprovado_em | DATETIME | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## pat_baixas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| bem_id | INTEGER | não | → bens.id |
+| tipo_baixa | VARCHAR(14) | não |  |
+| data_baixa | DATE | não |  |
+| comprador_id | INTEGER | sim | → parceiros.id |
+| preco_venda | NUMERIC(15, 2) | não |  |
+| documento_fiscal | VARCHAR(44) | sim |  |
+| movimento_id | INTEGER | sim | → movimentos.id |
+| gerar_titulo | BOOLEAN | não |  |
+| vencimento | DATE | sim |  |
+| titulo_id | INTEGER | sim |  |
+| motivo | VARCHAR(255) | não |  |
+| valor_contabil_liquido | NUMERIC(15, 2) | sim |  |
+| depreciacao_acumulada | NUMERIC(15, 2) | sim |  |
+| resultado | NUMERIC(15, 2) | sim |  |
+| status | VARCHAR(12) | não |  |
+| solicitante_id | INTEGER | sim | → usuarios.id |
+| aprovador_id | INTEGER | sim | → usuarios.id |
+| aprovado_em | DATETIME | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## pat_bens_info
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| bem_id | INTEGER | não | PK → bens.id |
+| responsavel | VARCHAR(80) | sim |  |
+| situacao_uso | VARCHAR(14) | não |  |
+| numero_serie | VARCHAR(60) | sim |  |
+| observacao | VARCHAR(255) | sim |  |
+
+## pat_eventos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| documento_tipo | VARCHAR(20) | não |  |
+| documento_id | INTEGER | não |  |
+| acao | VARCHAR(40) | não |  |
+| descricao | VARCHAR(500) | não |  |
+| filial_id | INTEGER | sim | → filiais.id |
+| usuario_id | INTEGER | sim | → usuarios.id |
+| data_hora | DATETIME | não |  |
+
+## pat_historicos_valor
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| bem_id | INTEGER | não | → bens.id |
+| data | DATE | não |  |
+| tipo | VARCHAR(20) | não |  |
+| delta | NUMERIC(15, 2) | não |  |
+| conta_id | INTEGER | sim | → plano_contas.id |
+| documento | VARCHAR(80) | sim |  |
+| origem | VARCHAR(20) | não |  |
+| origem_id | INTEGER | sim |  |
+| usuario_id | INTEGER | sim | → usuarios.id |
+| criado_em | DATETIME | não |  |
+
+## pat_importacoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| coligada_id | INTEGER | não | → coligadas.id |
+| filial_id | INTEGER | não | → filiais.id |
+| arquivo | VARCHAR(120) | não |  |
+| simulacao | BOOLEAN | não |  |
+| linhas | INTEGER | não |  |
+| criadas | INTEGER | não |  |
+| rejeitadas | INTEGER | não |  |
+| resultado | TEXT | não |  |
+| usuario_id | INTEGER | sim | → usuarios.id |
+| data_hora | DATETIME | não |  |
+
+## pat_inventario_itens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| inventario_id | INTEGER | não | → pat_inventarios.id |
+| bem_id | INTEGER | sim | → bens.id |
+| tombo | VARCHAR(20) | não |  |
+| esperado | BOOLEAN | não |  |
+| descricao | VARCHAR(120) | sim |  |
+| local_esperado | VARCHAR(80) | sim |  |
+| local_fisico | VARCHAR(80) | sim |  |
+| situacao | VARCHAR(16) | não |  |
+| responsavel | VARCHAR(80) | sim |  |
+| evidencia | VARCHAR(255) | sim |  |
+| observacao | VARCHAR(255) | sim |  |
+| coletado_em | DATETIME | sim |  |
+| coletado_por_id | INTEGER | sim | → usuarios.id |
+
+## pat_inventarios
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| campanha | VARCHAR(80) | não |  |
+| data_corte | DATE | não |  |
+| metodo_coleta | VARCHAR(14) | não |  |
+| equipe_conferente | VARCHAR(200) | não |  |
+| localizacao_filtro | VARCHAR(80) | sim |  |
+| centro_custo_id | INTEGER | sim | → centros_custo.id |
+| status | VARCHAR(12) | não |  |
+| aplicou_localizacao | BOOLEAN | não |  |
+| concluido_em | DATETIME | sim |  |
+| usuario_id | INTEGER | sim | → usuarios.id |
+| motivo | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## pat_manutencao_servicos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| manutencao_id | INTEGER | não | → pat_manutencoes.id |
+| tarefa | VARCHAR(200) | não |  |
+| responsavel | VARCHAR(80) | não |  |
+| prazo | DATE | sim |  |
+| status | VARCHAR(10) | não |  |
+| observacao | VARCHAR(255) | sim |  |
+
+## pat_manutencoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| bem_id | INTEGER | não | → bens.id |
+| tipo | VARCHAR(10) | não |  |
+| periodicidade | VARCHAR(10) | não |  |
+| equipe | VARCHAR(120) | não |  |
+| data_programada | DATE | não |  |
+| pecas_previstas | TEXT | sim |  |
+| custo_estimado | NUMERIC(15, 2) | não |  |
+| custo_real | NUMERIC(15, 2) | sim |  |
+| valor_capitalizar | NUMERIC(15, 2) | não |  |
+| resultado | TEXT | sim |  |
+| proxima_execucao | DATE | sim |  |
+| status | VARCHAR(12) | não |  |
+| situacao_anterior | VARCHAR(14) | sim |  |
+| iniciada_em | DATETIME | sim |  |
+| concluida_em | DATE | sim |  |
+| anterior_id | INTEGER | sim | → pat_manutencoes.id |
+| ajuste_id | INTEGER | sim | → pat_ajustes.id |
+| usuario_id | INTEGER | sim | → usuarios.id |
+| motivo | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## pat_parametros
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | PK → coligadas.id |
+| conta_contrapartida_aquisicao_id | INTEGER | sim | → plano_contas.id |
+| conta_obras_andamento_id | INTEGER | sim | → plano_contas.id |
+| conta_reserva_reavaliacao_id | INTEGER | sim | → plano_contas.id |
+| conta_perda_valor_id | INTEGER | sim | → plano_contas.id |
+| conta_receita_alienacao_id | INTEGER | sim | → plano_contas.id |
+| dias_alerta_seguro | INTEGER | não |  |
+| exige_segregacao | BOOLEAN | não |  |
+
+## pat_planos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| bem_id | INTEGER | não | único → bens.id |
+| natureza | VARCHAR(12) | não |  |
+| metodo | VARCHAR(12) | não |  |
+| data_inicio | DATE | não |  |
+| vida_util_meses | INTEGER | não |  |
+| periodicidade | VARCHAR(10) | não |  |
+| valor_residual | NUMERIC(15, 2) | não |  |
+| unidades_totais | NUMERIC(15, 4) | sim |  |
+| conta_despesa_id | INTEGER | sim | → plano_contas.id |
+| conta_acumulada_id | INTEGER | sim | → plano_contas.id |
+| livro_contabil | VARCHAR(12) | não |  |
+| status | VARCHAR(10) | não |  |
+| observacao | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (bem_id)
+
+## pat_saldos_iniciais
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| bem_id | INTEGER | não | PK → bens.id |
+| data_corte | DATE | não |  |
+| depreciacao_acumulada | NUMERIC(15, 2) | não |  |
+
+## pat_seguro_coberturas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| seguro_id | INTEGER | não | → pat_seguros.id |
+| bem_id | INTEGER | não | → bens.id |
+| valor_segurado | NUMERIC(15, 2) | não |  |
+| risco | VARCHAR(40) | não |  |
+| franquia | NUMERIC(15, 2) | não |  |
+
+## pat_seguros
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| filial_id | INTEGER | não | → filiais.id |
+| apolice | VARCHAR(30) | não |  |
+| seguradora | VARCHAR(120) | não |  |
+| seguradora_id | INTEGER | sim | → parceiros.id |
+| inicio_vigencia | DATE | não |  |
+| fim_vigencia | DATE | não |  |
+| franquia | NUMERIC(15, 2) | não |  |
+| premio_total | NUMERIC(15, 2) | não |  |
+| parcelas | INTEGER | não |  |
+| cobertura | VARCHAR(200) | não |  |
+| beneficiario | VARCHAR(120) | sim |  |
+| gerar_titulos | BOOLEAN | não |  |
+| primeiro_vencimento | DATE | sim |  |
+| status | VARCHAR(10) | não |  |
+| apolice_anterior_id | INTEGER | sim | → pat_seguros.id |
+| motivo | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, apolice)
+
+## pat_transferencia_aceites
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| transferencia_id | INTEGER | não | → pat_transferencias.id |
+| papel | VARCHAR(8) | não |  |
+| decisao | VARCHAR(8) | não |  |
+| origem | VARCHAR(120) | não |  |
+| destino | VARCHAR(120) | não |  |
+| usuario_id | INTEGER | sim | → usuarios.id |
+| nome | VARCHAR(120) | não |  |
+| data | DATETIME | não |  |
+| assinatura | VARCHAR(64) | não |  |
+
+## pat_transferencia_itens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| transferencia_id | INTEGER | não | → pat_transferencias.id |
+| bem_id | INTEGER | não | → bens.id |
+| filial_anterior_id | INTEGER | sim | → filiais.id |
+| localizacao_anterior | VARCHAR(80) | sim |  |
+| centro_custo_anterior_id | INTEGER | sim | → centros_custo.id |
+| responsavel_anterior | VARCHAR(80) | sim |  |
+
+## pat_transferencias
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| data_efetiva | DATE | não |  |
+| filial_destino_id | INTEGER | sim | → filiais.id |
+| local_origem | VARCHAR(80) | sim |  |
+| local_destino | VARCHAR(80) | sim |  |
+| responsavel_origem | VARCHAR(80) | sim |  |
+| responsavel_destino | VARCHAR(80) | sim |  |
+| centro_custo_destino_id | INTEGER | sim | → centros_custo.id |
+| termo_transferencia | TEXT | sim |  |
+| motivo | VARCHAR(255) | não |  |
+| status | VARCHAR(10) | não |  |
+| solicitante_id | INTEGER | sim | → usuarios.id |
+| motivo_recusa | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
 
 ## perfil_permissoes
 
@@ -4254,6 +10670,48 @@
 | criado_em | DATETIME | não |  |
 | atualizado_em | DATETIME | não |  |
 
+## por_chamados
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| coligada_id | INTEGER | não | → coligadas.id |
+| filial_id | INTEGER | sim | → filiais.id |
+| numero | INTEGER | não |  |
+| servico_id | INTEGER | não | → por_servicos.id |
+| servico_versao | INTEGER | não |  |
+| solicitante_id | INTEGER | não | → usuarios.id |
+| titulo | VARCHAR(150) | não |  |
+| respostas | JSON | não |  |
+| anotacoes_internas | JSON | não |  |
+| estado | VARCHAR(22) | não |  |
+| executor_id | INTEGER | sim | → usuarios.id |
+| prazo | DATETIME | sim |  |
+| resolucao | TEXT | sim |  |
+| resolvido_em | DATETIME | sim |  |
+| nota | INTEGER | sim |  |
+| comentario_aceite | TEXT | sim |  |
+| aceito_em | DATETIME | sim |  |
+| reaberturas | INTEGER | não |  |
+| historico | JSON | não |  |
+| criado_em | DATETIME | não |  |
+| versao | INTEGER | não |  |
+
+Únicos compostos: (coligada_id, numero)
+
+## por_pendencias_chamado
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| chamado_id | INTEGER | não | → por_chamados.id |
+| pergunta | TEXT | não |  |
+| perguntado_por_id | INTEGER | não | → usuarios.id |
+| versao_chamado | INTEGER | não |  |
+| resposta | TEXT | sim |  |
+| respondido_em | DATETIME | sim |  |
+| criada_em | DATETIME | não |  |
+
 ## por_recebimentos
 
 | Coluna | Tipo | Nulo | Chave / referência |
@@ -4271,6 +10729,27 @@
 | id | INTEGER | não | PK |
 | criado_em | DATETIME | não |  |
 | atualizado_em | DATETIME | não |  |
+
+## por_servicos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| coligada_id | INTEGER | não | → coligadas.id |
+| codigo | VARCHAR(20) | não |  |
+| nome | VARCHAR(120) | não |  |
+| area | VARCHAR(10) | não |  |
+| descricao | TEXT | não |  |
+| campos | JSON | não |  |
+| perfis_permitidos | JSON | não |  |
+| filiais_permitidas | JSON | não |  |
+| sla_horas | INTEGER | não |  |
+| executores | JSON | não |  |
+| ativo | BOOLEAN | não |  |
+| versao_formulario | INTEGER | não |  |
+| historico_formulario | JSON | não |  |
+
+Únicos compostos: (coligada_id, codigo)
 
 ## por_solicitacao_eventos
 
@@ -4361,6 +10840,1153 @@
 
 Únicos compostos: (coligada_id, numero)
 
+## prd_apontamento_consumos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| apontamento_id | INTEGER | não | → prd_apontamentos.id |
+| componente_id | INTEGER | não | → prd_ordem_componentes.id |
+| produto_id | INTEGER | não | → produtos.id |
+| lote_id | INTEGER | sim | → est_lotes.id |
+| quantidade | NUMERIC(15, 4) | não |  |
+| custo_unitario | NUMERIC(15, 4) | não |  |
+| valor | NUMERIC(15, 2) | não |  |
+
+## prd_apontamentos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| ordem_id | INTEGER | não | → prd_ordens.id |
+| operacao_id | INTEGER | sim | → prd_ordem_operacoes.id |
+| centro_trabalho_id | INTEGER | não | → prd_centros_trabalho.id |
+| operador | VARCHAR(80) | não |  |
+| data_inicio | DATETIME | não |  |
+| data_fim | DATETIME | não |  |
+| horas | NUMERIC(15, 4) | não |  |
+| horas_maquina | NUMERIC(15, 4) | não |  |
+| quantidade_boa | NUMERIC(15, 4) | não |  |
+| quantidade_refugo | NUMERIC(15, 4) | não |  |
+| parada_minutos | INTEGER | não |  |
+| justificativa_perda | VARCHAR(255) | sim |  |
+| custo_mao_obra | NUMERIC(15, 2) | não |  |
+| custo_indireto | NUMERIC(15, 2) | não |  |
+| finaliza_operacao | BOOLEAN | não |  |
+| status | VARCHAR(10) | não |  |
+| motivo_estorno | VARCHAR(255) | sim |  |
+| observacao | VARCHAR(500) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## prd_centro_equipamentos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| centro_trabalho_id | INTEGER | não | → prd_centros_trabalho.id |
+| equipamento_id | INTEGER | não | → man_equipamentos.id |
+
+Únicos compostos: (centro_trabalho_id, equipamento_id)
+
+## prd_centros_trabalho
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| codigo | VARCHAR(20) | não |  |
+| descricao | VARCHAR(80) | não |  |
+| planta | VARCHAR(40) | sim |  |
+| horas_dia | NUMERIC(7, 2) | não |  |
+| recursos | INTEGER | não |  |
+| eficiencia | NUMERIC(7, 2) | não |  |
+| dias_semana | VARCHAR(7) | não |  |
+| custo_hora | NUMERIC(15, 4) | não |  |
+| custo_indireto_hora | NUMERIC(15, 4) | não |  |
+| centro_custo_id | INTEGER | sim | → centros_custo.id |
+| ativo | BOOLEAN | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (filial_id, codigo)
+
+## prd_custos_adicionais
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| ordem_id | INTEGER | não | → prd_ordens.id |
+| natureza | VARCHAR(20) | não |  |
+| base_rateio | VARCHAR(10) | não |  |
+| valor | NUMERIC(15, 2) | não |  |
+| data | DATE | não |  |
+| conta_credito_id | INTEGER | sim | → plano_contas.id |
+| historico | VARCHAR(255) | sim |  |
+| lote_rateio | VARCHAR(20) | sim |  |
+| status | VARCHAR(10) | não |  |
+| motivo_estorno | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## prd_custos_padrao
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| produto_id | INTEGER | não | → produtos.id |
+| ficha_id | INTEGER | sim | → prd_fichas.id |
+| roteiro_id | INTEGER | sim | → prd_roteiros.id |
+| data_calculo | DATE | não |  |
+| custo_material | NUMERIC(15, 4) | não |  |
+| custo_mao_obra | NUMERIC(15, 4) | não |  |
+| custo_indireto | NUMERIC(15, 4) | não |  |
+| custo_unitario | NUMERIC(15, 4) | não |  |
+| horas_unitarias | NUMERIC(15, 6) | não |  |
+| detalhes | TEXT | sim |  |
+| status | VARCHAR(12) | não |  |
+| aprovado_por | INTEGER | sim | → usuarios.id |
+| observacao | VARCHAR(500) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## prd_encerramento_pendencias
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| encerramento_id | INTEGER | não | → prd_encerramentos.id |
+| tipo | VARCHAR(20) | não |  |
+| descricao | VARCHAR(500) | não |  |
+| responsavel | VARCHAR(80) | não |  |
+| automatica | BOOLEAN | não |  |
+
+## prd_encerramentos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| ordem_id | INTEGER | não | → prd_ordens.id |
+| data_fechamento | DATE | não |  |
+| aprovacao_producao | VARCHAR(80) | não |  |
+| quantidade_planejada | NUMERIC(15, 4) | não |  |
+| quantidade_produzida | NUMERIC(15, 4) | não |  |
+| quantidade_refugo | NUMERIC(15, 4) | não |  |
+| saldo_aberto | NUMERIC(15, 4) | não |  |
+| diferencas | VARCHAR(255) | sim |  |
+| lotes_gerados | VARCHAR(255) | sim |  |
+| custo_material | NUMERIC(15, 2) | não |  |
+| custo_mao_obra | NUMERIC(15, 2) | não |  |
+| custo_indireto | NUMERIC(15, 2) | não |  |
+| custo_final | NUMERIC(15, 2) | não |  |
+| custo_padrao_absorvido | NUMERIC(15, 2) | não |  |
+| variacao | NUMERIC(15, 2) | não |  |
+| lancamento_id | INTEGER | sim | → lancamentos_contabeis.id |
+| aprovado_por | INTEGER | sim | → usuarios.id |
+| status | VARCHAR(10) | não |  |
+| observacao | VARCHAR(500) | sim |  |
+| motivo_reabertura | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## prd_entradas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| ordem_id | INTEGER | não | → prd_ordens.id |
+| produto_id | INTEGER | não | → produtos.id |
+| quantidade | NUMERIC(15, 4) | não |  |
+| lote | VARCHAR(40) | sim |  |
+| lote_id | INTEGER | sim | → est_lotes.id |
+| data_producao | DATE | não |  |
+| data_validade | DATE | sim |  |
+| local_id | INTEGER | não | → locais_estoque.id |
+| custo_unitario | NUMERIC(15, 4) | não |  |
+| valor | NUMERIC(15, 2) | não |  |
+| status | VARCHAR(10) | não |  |
+| motivo_estorno | VARCHAR(255) | sim |  |
+| observacao | VARCHAR(500) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## prd_eventos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| filial_id | INTEGER | sim | → filiais.id |
+| documento_tipo | VARCHAR(20) | não |  |
+| documento_id | INTEGER | não |  |
+| acao | VARCHAR(40) | não |  |
+| descricao | VARCHAR(500) | não |  |
+| usuario_id | INTEGER | sim | → usuarios.id |
+| data_hora | DATETIME | não |  |
+
+## prd_ficha_itens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| ficha_id | INTEGER | não | → prd_fichas.id |
+| sequencia | INTEGER | não |  |
+| componente_id | INTEGER | não | → produtos.id |
+| quantidade | NUMERIC(15, 6) | não |  |
+| unidade | VARCHAR(6) | não |  |
+| perda_percentual | NUMERIC(7, 2) | não |  |
+| substituto_id | INTEGER | sim | → produtos.id |
+
+## prd_fichas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| produto_id | INTEGER | não | → produtos.id |
+| versao | INTEGER | não |  |
+| validade_inicio | DATE | não |  |
+| validade_fim | DATE | sim |  |
+| quantidade_base | NUMERIC(15, 4) | não |  |
+| unidade | VARCHAR(6) | não |  |
+| rendimento_esperado | NUMERIC(7, 2) | não |  |
+| metodo_producao | VARCHAR(10) | não |  |
+| planta | VARCHAR(40) | sim |  |
+| status | VARCHAR(10) | não |  |
+| observacao | TEXT | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, produto_id, versao)
+
+## prd_inspecao_medicoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| inspecao_id | INTEGER | não | → prd_inspecoes.id |
+| caracteristica | VARCHAR(80) | não |  |
+| valor | NUMERIC(15, 6) | sim |  |
+| limite_inferior | NUMERIC(15, 6) | sim |  |
+| limite_superior | NUMERIC(15, 6) | sim |  |
+| conforme | BOOLEAN | sim |  |
+
+## prd_inspecoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| ordem_id | INTEGER | não | → prd_ordens.id |
+| operacao_id | INTEGER | não | → prd_ordem_operacoes.id |
+| ponto_controle | VARCHAR(80) | não |  |
+| amostra | INTEGER | não |  |
+| parametro_medido | VARCHAR(80) | sim |  |
+| limite_especificacao | VARCHAR(80) | sim |  |
+| inspetor | VARCHAR(80) | sim |  |
+| evidencia | VARCHAR(255) | sim |  |
+| resultado | VARCHAR(12) | não |  |
+| registrada_em | DATETIME | sim |  |
+| registrada_por | INTEGER | sim | → usuarios.id |
+| observacao | VARCHAR(500) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## prd_mps
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| produto_id | INTEGER | não | → produtos.id |
+| local_id | INTEGER | não | → locais_estoque.id |
+| familia | VARCHAR(40) | sim |  |
+| planta | VARCHAR(40) | sim |  |
+| estoque_inicial | NUMERIC(15, 4) | não |  |
+| status | VARCHAR(10) | não |  |
+| centro_gargalo_id | INTEGER | sim | → prd_centros_trabalho.id |
+| observacao | TEXT | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## prd_mps_semanas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| mps_id | INTEGER | não | → prd_mps.id |
+| semana | DATE | não |  |
+| demanda_prevista | NUMERIC(15, 4) | não |  |
+| demanda_confirmada | NUMERIC(15, 4) | não |  |
+| quantidade_fabricar | NUMERIC(15, 4) | não |  |
+| estoque_projetado | NUMERIC(15, 4) | não |  |
+| carga_horas | NUMERIC(15, 4) | não |  |
+| capacidade_disponivel | NUMERIC(15, 4) | não |  |
+
+## prd_mrp
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| local_id | INTEGER | não | → locais_estoque.id |
+| data_base | DATE | não |  |
+| horizonte_dias | INTEGER | não |  |
+| considerar_pedidos | BOOLEAN | não |  |
+| considerar_mps | BOOLEAN | não |  |
+| considerar_ordens | BOOLEAN | não |  |
+| considerar_compras | BOOLEAN | não |  |
+| status | VARCHAR(10) | não |  |
+| usuario_id | INTEGER | sim | → usuarios.id |
+| requisicao_id | INTEGER | sim | → requisicoes.id |
+| observacao | TEXT | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## prd_mrp_demandas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| mrp_id | INTEGER | não | → prd_mrp.id |
+| produto_id | INTEGER | não | → produtos.id |
+| origem | VARCHAR(10) | não |  |
+| quantidade | NUMERIC(15, 4) | não |  |
+| data | DATE | não |  |
+| referencia | VARCHAR(60) | sim |  |
+
+## prd_mrp_recomendacoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| mrp_id | INTEGER | não | → prd_mrp.id |
+| produto_id | INTEGER | não | → produtos.id |
+| nivel | INTEGER | não |  |
+| origem | VARCHAR(8) | não |  |
+| fonte | VARCHAR(10) | não |  |
+| politica_lote | VARCHAR(6) | não |  |
+| necessidade_bruta | NUMERIC(15, 4) | não |  |
+| estoque_disponivel | NUMERIC(15, 4) | não |  |
+| recebimento_planejado | NUMERIC(15, 4) | não |  |
+| estoque_seguranca | NUMERIC(15, 4) | não |  |
+| necessidade_liquida | NUMERIC(15, 4) | não |  |
+| quantidade_sugerida | NUMERIC(15, 4) | não |  |
+| data_necessaria | DATE | não |  |
+| data_liberacao | DATE | não |  |
+| lead_time_dias | INTEGER | não |  |
+| atrasada | BOOLEAN | não |  |
+| status | VARCHAR(10) | não |  |
+| ordem_id | INTEGER | sim | → prd_ordens.id |
+| requisicao_id | INTEGER | sim | → requisicoes.id |
+
+## prd_ordem_componentes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| ordem_id | INTEGER | não | → prd_ordens.id |
+| produto_id | INTEGER | não | → produtos.id |
+| quantidade_prevista | NUMERIC(15, 4) | não |  |
+| quantidade_reservada | NUMERIC(15, 4) | não |  |
+| quantidade_consumida | NUMERIC(15, 4) | não |  |
+| custo_padrao_unitario | NUMERIC(15, 4) | não |  |
+| custo_real | NUMERIC(15, 2) | não |  |
+| perda_percentual | NUMERIC(7, 2) | não |  |
+| lote_id | INTEGER | sim | → est_lotes.id |
+
+## prd_ordem_operacoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| ordem_id | INTEGER | não | → prd_ordens.id |
+| sequencia | INTEGER | não |  |
+| descricao | VARCHAR(80) | não |  |
+| centro_trabalho_id | INTEGER | não | → prd_centros_trabalho.id |
+| horas_previstas | NUMERIC(15, 4) | não |  |
+| horas_realizadas | NUMERIC(15, 4) | não |  |
+| quantidade_boa | NUMERIC(15, 4) | não |  |
+| quantidade_refugo | NUMERIC(15, 4) | não |  |
+| inspecao | BOOLEAN | não |  |
+| status | VARCHAR(12) | não |  |
+
+## prd_ordens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| produto_id | INTEGER | não | → produtos.id |
+| quantidade | NUMERIC(15, 4) | não |  |
+| unidade | VARCHAR(6) | não |  |
+| ficha_id | INTEGER | sim | → prd_fichas.id |
+| roteiro_id | INTEGER | sim | → prd_roteiros.id |
+| planta | VARCHAR(40) | sim |  |
+| data_inicio_prevista | DATE | não |  |
+| data_fim_prevista | DATE | não |  |
+| local_origem_id | INTEGER | não | → locais_estoque.id |
+| local_destino_id | INTEGER | não | → locais_estoque.id |
+| centro_custo_id | INTEGER | sim | → centros_custo.id |
+| prioridade | VARCHAR(8) | não |  |
+| tipo | VARCHAR(10) | não |  |
+| origem | VARCHAR(10) | não |  |
+| mrp_id | INTEGER | sim | → prd_mrp.id |
+| reserva_id | INTEGER | sim | → est_reservas.id |
+| status | VARCHAR(12) | não |  |
+| quantidade_apontada | NUMERIC(15, 4) | não |  |
+| quantidade_produzida | NUMERIC(15, 4) | não |  |
+| quantidade_refugo | NUMERIC(15, 4) | não |  |
+| custo_padrao_material | NUMERIC(15, 2) | não |  |
+| custo_padrao_mao_obra | NUMERIC(15, 2) | não |  |
+| custo_padrao_indireto | NUMERIC(15, 2) | não |  |
+| custo_padrao_unitario | NUMERIC(15, 4) | não |  |
+| liberada_em | DATETIME | sim |  |
+| iniciada_em | DATETIME | sim |  |
+| concluida_em | DATETIME | sim |  |
+| motivo_cancelamento | VARCHAR(255) | sim |  |
+| observacao | TEXT | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## prd_parada_ocorrencias
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| parada_id | INTEGER | não | → prd_paradas.id |
+| motivo | VARCHAR(120) | não |  |
+| duracao_minutos | INTEGER | não |  |
+| custo | NUMERIC(15, 2) | não |  |
+
+## prd_paradas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| centro_trabalho_id | INTEGER | não | → prd_centros_trabalho.id |
+| ordem_id | INTEGER | sim | → prd_ordens.id |
+| equipamento | VARCHAR(80) | sim |  |
+| inicio | DATETIME | não |  |
+| fim | DATETIME | sim |  |
+| duracao_minutos | INTEGER | não |  |
+| planejada | BOOLEAN | não |  |
+| categoria_perda | VARCHAR(15) | não |  |
+| motivo_parada | VARCHAR(20) | não |  |
+| responsavel_tratamento | VARCHAR(80) | sim |  |
+| tratativa | TEXT | sim |  |
+| custo | NUMERIC(15, 2) | não |  |
+| status | VARCHAR(10) | não |  |
+| motivo_cancelamento | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## prd_param_planejamento
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| produto_id | INTEGER | não | → produtos.id |
+| origem | VARCHAR(8) | não |  |
+| politica_lote | VARCHAR(6) | não |  |
+| lote | NUMERIC(15, 4) | não |  |
+| lote_multiplo | NUMERIC(15, 4) | não |  |
+| lead_time_dias | INTEGER | não |  |
+| estoque_seguranca | NUMERIC(15, 4) | não |  |
+| familia | VARCHAR(40) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, produto_id)
+
+## prd_parametros
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | único → coligadas.id |
+| conta_materiais_id | INTEGER | sim | → plano_contas.id |
+| conta_processo_id | INTEGER | sim | → plano_contas.id |
+| conta_acabados_id | INTEGER | sim | → plano_contas.id |
+| conta_mao_obra_id | INTEGER | sim | → plano_contas.id |
+| conta_indiretos_id | INTEGER | sim | → plano_contas.id |
+| conta_variacao_id | INTEGER | sim | → plano_contas.id |
+| tolerancia_consumo | NUMERIC(7, 2) | não |  |
+| tolerancia_producao | NUMERIC(7, 2) | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id)
+
+## prd_requisicao_itens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| requisicao_id | INTEGER | não | → prd_requisicoes.id |
+| componente_id | INTEGER | não | → prd_ordem_componentes.id |
+| produto_id | INTEGER | não | → produtos.id |
+| quantidade_requerida | NUMERIC(15, 4) | não |  |
+| quantidade_liberada | NUMERIC(15, 4) | não |  |
+| lote_id | INTEGER | sim | → est_lotes.id |
+| custo_unitario | NUMERIC(15, 4) | não |  |
+| valor | NUMERIC(15, 2) | não |  |
+
+## prd_requisicoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| ordem_id | INTEGER | não | → prd_ordens.id |
+| tipo | VARCHAR(10) | não |  |
+| local_id | INTEGER | não | → locais_estoque.id |
+| local_aplicacao | VARCHAR(80) | sim |  |
+| data_retirada | DATE | não |  |
+| operador | VARCHAR(80) | sim |  |
+| justificativa_excesso | VARCHAR(255) | sim |  |
+| valor_total | NUMERIC(15, 2) | não |  |
+| status | VARCHAR(10) | não |  |
+| atendida_em | DATETIME | sim |  |
+| atendida_por | INTEGER | sim | → usuarios.id |
+| motivo | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## prd_retrabalho_etapas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| retrabalho_id | INTEGER | não | → prd_retrabalhos.id |
+| sequencia | INTEGER | não |  |
+| etapa | VARCHAR(80) | não |  |
+| data_prevista | DATE | sim |  |
+| equipe | VARCHAR(80) | não |  |
+| centro_trabalho_id | INTEGER | sim | → prd_centros_trabalho.id |
+| horas_previstas | NUMERIC(15, 4) | não |  |
+| horas_realizadas | NUMERIC(15, 4) | não |  |
+| resultado | VARCHAR(120) | sim |  |
+
+## prd_retrabalhos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| ordem_origem_id | INTEGER | não | → prd_ordens.id |
+| produto_id | INTEGER | não | → produtos.id |
+| local_id | INTEGER | não | → locais_estoque.id |
+| lote_afetado | VARCHAR(40) | sim |  |
+| quantidade | NUMERIC(15, 4) | não |  |
+| motivo_retrabalho | VARCHAR(255) | não |  |
+| plano_correcao | TEXT | não |  |
+| custo_extra_estimado | NUMERIC(15, 2) | não |  |
+| custo_real | NUMERIC(15, 2) | não |  |
+| exige_inspecao_final | BOOLEAN | não |  |
+| resultado_inspecao | VARCHAR(10) | sim |  |
+| quantidade_recuperada | NUMERIC(15, 4) | não |  |
+| quantidade_sucata | NUMERIC(15, 4) | não |  |
+| valor_sucata | NUMERIC(15, 2) | não |  |
+| solicitante_id | INTEGER | sim | → usuarios.id |
+| aprovador_id | INTEGER | não | → usuarios.id |
+| aprovado_em | DATETIME | sim |  |
+| status | VARCHAR(12) | não |  |
+| motivo_decisao | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## prd_roteiro_operacoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| roteiro_id | INTEGER | não | → prd_roteiros.id |
+| sequencia | INTEGER | não |  |
+| descricao | VARCHAR(80) | não |  |
+| centro_trabalho_id | INTEGER | não | → prd_centros_trabalho.id |
+| tempo_setup | NUMERIC(15, 4) | não |  |
+| tempo_ciclo | NUMERIC(15, 4) | não |  |
+| inspecao | BOOLEAN | não |  |
+
+## prd_roteiros
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| produto_id | INTEGER | não | → produtos.id |
+| versao | INTEGER | não |  |
+| quantidade_referencia | NUMERIC(15, 4) | não |  |
+| validade_inicio | DATE | não |  |
+| status | VARCHAR(10) | não |  |
+| observacao | TEXT | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, produto_id, versao)
+
+## prj_aceites_tecnicos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| entrega_id | INTEGER | não | → prj_entregas.id |
+| arquivo_id | INTEGER | sim | → prj_entrega_arquivos.id |
+| sha256 | VARCHAR(64) | sim |  |
+| resultado | VARCHAR(10) | não |  |
+| parecer | TEXT | não |  |
+| avaliador_id | INTEGER | não | → usuarios.id |
+| data | DATETIME | não |  |
+
+## prj_alocacao_semanas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| alocacao_id | INTEGER | não | → prj_alocacoes.id |
+| semana | DATE | não |  |
+| horas | NUMERIC(7, 2) | não |  |
+| centro_custo_id | INTEGER | sim | → centros_custo.id |
+
+## prj_alocacoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| projeto_id | INTEGER | não | → prj_projetos.id |
+| atividade_id | INTEGER | sim | → prj_atividades.id |
+| papel | VARCHAR(60) | não |  |
+| funcionario_id | INTEGER | não | → funcionarios.id |
+| horas_previstas | NUMERIC(15, 2) | não |  |
+| taxa_custo | NUMERIC(15, 2) | não |  |
+| status | VARCHAR(10) | não |  |
+| observacao | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## prj_apontamento_eventos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| apontamento_id | INTEGER | não | → prj_apontamentos.id |
+| horas | NUMERIC(7, 2) | não |  |
+| descricao | VARCHAR(255) | não |  |
+| conta_custo_id | INTEGER | sim | → plano_contas.id |
+
+## prj_apontamentos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| projeto_id | INTEGER | não | → prj_projetos.id |
+| numero | INTEGER | não |  |
+| atividade_id | INTEGER | não | → prj_atividades.id |
+| funcionario_id | INTEGER | não | → funcionarios.id |
+| data_trabalho | DATE | não |  |
+| horas_efetivas | NUMERIC(7, 2) | não |  |
+| tipo_apontamento | VARCHAR(12) | não |  |
+| atividade_executada | VARCHAR(255) | não |  |
+| taxa_aprovada | NUMERIC(15, 2) | não |  |
+| valor | NUMERIC(15, 2) | não |  |
+| status | VARCHAR(10) | não |  |
+| aprovador_id | INTEGER | sim | → usuarios.id |
+| aprovado_em | DATETIME | sim |  |
+| contabilizado | BOOLEAN | não |  |
+| motivo | VARCHAR(255) | sim |  |
+| criado_por | INTEGER | sim | → usuarios.id |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## prj_atividades
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| projeto_id | INTEGER | não | → prj_projetos.id |
+| codigo | VARCHAR(20) | não |  |
+| pai_id | INTEGER | sim | → prj_atividades.id |
+| descricao | TEXT | não |  |
+| marco | BOOLEAN | não |  |
+| entregavel | VARCHAR(150) | não |  |
+| esforco_previsto | NUMERIC(15, 2) | não |  |
+| custo_previsto | NUMERIC(15, 2) | não |  |
+| inicio_previsto | DATE | sim |  |
+| fim_previsto | DATE | sim |  |
+| inicio_real | DATE | sim |  |
+| fim_real | DATE | sim |  |
+| percentual_concluido | NUMERIC(5, 2) | não |  |
+| status | VARCHAR(12) | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (projeto_id, codigo)
+
+## prj_consumo_linhas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| consumo_id | INTEGER | não | → prj_consumos.id |
+| produto_id | INTEGER | não | → produtos.id |
+| quantidade | NUMERIC(15, 4) | não |  |
+| lote_id | INTEGER | sim |  |
+| custo_unitario | NUMERIC(15, 4) | não |  |
+| valor | NUMERIC(15, 2) | não |  |
+
+## prj_consumos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| projeto_id | INTEGER | não | → prj_projetos.id |
+| numero | INTEGER | não |  |
+| atividade_id | INTEGER | sim | → prj_atividades.id |
+| local_id | INTEGER | não | → locais_estoque.id |
+| data | DATE | não |  |
+| responsavel | VARCHAR(120) | não |  |
+| valor_total | NUMERIC(15, 2) | não |  |
+| status | VARCHAR(10) | não |  |
+| contabilizado | BOOLEAN | não |  |
+| motivo | VARCHAR(255) | sim |  |
+| criado_por | INTEGER | sim | → usuarios.id |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## prj_dependencias
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| atividade_id | INTEGER | não | → prj_atividades.id |
+| antecessora_id | INTEGER | não | → prj_atividades.id |
+| tipo | VARCHAR(2) | não |  |
+| defasagem_dias | INTEGER | não |  |
+
+## prj_despesa_itens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| despesa_id | INTEGER | não | → prj_despesas.id |
+| documento | VARCHAR(60) | não |  |
+| tipo | VARCHAR(12) | não |  |
+| descricao | VARCHAR(200) | sim |  |
+| valor | NUMERIC(15, 2) | não |  |
+| status | VARCHAR(12) | não |  |
+
+## prj_despesas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| projeto_id | INTEGER | não | → prj_projetos.id |
+| numero | INTEGER | não |  |
+| atividade_id | INTEGER | sim | → prj_atividades.id |
+| origem | VARCHAR(80) | não |  |
+| categoria | VARCHAR(12) | não |  |
+| fornecedor_id | INTEGER | sim | → parceiros.id |
+| documento_fiscal | VARCHAR(60) | sim |  |
+| data_competencia | DATE | não |  |
+| vencimento | DATE | sim |  |
+| valor_total | NUMERIC(15, 2) | não |  |
+| status | VARCHAR(10) | não |  |
+| aprovador_id | INTEGER | sim | → usuarios.id |
+| titulo_id | INTEGER | sim |  |
+| contabilizado | BOOLEAN | não |  |
+| motivo | VARCHAR(255) | sim |  |
+| criado_por | INTEGER | sim | → usuarios.id |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## prj_encerramentos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| projeto_id | INTEGER | não | único → prj_projetos.id |
+| receitas_finais | NUMERIC(15, 2) | não |  |
+| custos_finais | NUMERIC(15, 2) | não |  |
+| margem | NUMERIC(15, 2) | não |  |
+| pendencias | TEXT | não |  |
+| termo_encerramento | VARCHAR(255) | não |  |
+| data_encerramento | DATE | não |  |
+| resultados_entregues | TEXT | não |  |
+| aprovador_id | INTEGER | não | → usuarios.id |
+| status | VARCHAR(12) | não |  |
+| aprovado_em | DATETIME | sim |  |
+| motivo | VARCHAR(255) | sim |  |
+| criado_por | INTEGER | sim | → usuarios.id |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (projeto_id)
+
+## prj_entrega_arquivos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| entrega_id | INTEGER | não | → prj_entregas.id |
+| versao_arquivo | INTEGER | não |  |
+| nome | VARCHAR(200) | não |  |
+| tipo | VARCHAR(100) | não |  |
+| tamanho | INTEGER | não |  |
+| sha256 | VARCHAR(64) | não |  |
+| conteudo | BLOB | não |  |
+| enviado_por_id | INTEGER | não | → usuarios.id |
+| enviado_em | DATETIME | não |  |
+
+Únicos compostos: (entrega_id, versao_arquivo)
+
+## prj_entrega_checkpoints
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| entrega_id | INTEGER | não | → prj_entregas.id |
+| criterio | VARCHAR(200) | não |  |
+| evidencia | VARCHAR(255) | não |  |
+| resultado | VARCHAR(12) | não |  |
+
+## prj_entrega_revisoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| entrega_origem_id | INTEGER | não | → prj_entregas.id |
+| entrega_nova_id | INTEGER | não | único → prj_entregas.id |
+| mudanca_id | INTEGER | não | → prj_mudancas.id |
+| criada_por_id | INTEGER | não | → usuarios.id |
+| criada_em | DATETIME | não |  |
+
+Únicos compostos: (entrega_nova_id)
+
+## prj_entregas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| projeto_id | INTEGER | não | → prj_projetos.id |
+| numero | INTEGER | não |  |
+| atividade_id | INTEGER | sim | → prj_atividades.id |
+| entregavel | VARCHAR(150) | não |  |
+| versao | VARCHAR(20) | não |  |
+| data_entrega | DATE | não |  |
+| responsavel_entrega_id | INTEGER | não | → usuarios.id |
+| aceitador | VARCHAR(120) | não |  |
+| criterio_aceite | VARCHAR(255) | não |  |
+| termo_assinado | VARCHAR(255) | sim |  |
+| pendencias | TEXT | sim |  |
+| status | VARCHAR(20) | não |  |
+| data_aceite | DATE | sim |  |
+| motivo | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## prj_equipe
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| projeto_id | INTEGER | não | → prj_projetos.id |
+| funcionario_id | INTEGER | não | → funcionarios.id |
+| funcao | VARCHAR(60) | não |  |
+| dedicacao_percentual | NUMERIC(5, 2) | não |  |
+| inicio | DATE | não |  |
+| fim | DATE | sim |  |
+
+## prj_eventos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| projeto_id | INTEGER | não | → prj_projetos.id |
+| documento_tipo | VARCHAR(20) | não |  |
+| documento_id | INTEGER | não |  |
+| acao | VARCHAR(40) | não |  |
+| descricao | VARCHAR(500) | não |  |
+| usuario_id | INTEGER | sim | → usuarios.id |
+| data_hora | DATETIME | não |  |
+
+## prj_importacoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| coligada_id | INTEGER | não | → coligadas.id |
+| entidade | VARCHAR(12) | não |  |
+| arquivo | VARCHAR(120) | não |  |
+| simulacao | BOOLEAN | não |  |
+| linhas | INTEGER | não |  |
+| criadas | INTEGER | não |  |
+| rejeitadas | INTEGER | não |  |
+| resultado | TEXT | não |  |
+| usuario_id | INTEGER | sim | → usuarios.id |
+| data_hora | DATETIME | não |  |
+
+## prj_licoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| encerramento_id | INTEGER | não | → prj_encerramentos.id |
+| tema | VARCHAR(120) | não |  |
+| ocorrencia | TEXT | não |  |
+| acao_futura | TEXT | não |  |
+
+## prj_linhas_base
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| projeto_id | INTEGER | não | → prj_projetos.id |
+| numero | INTEGER | não |  |
+| nome | VARCHAR(120) | não |  |
+| motivo | TEXT | não |  |
+| atividades | JSON | não |  |
+| orcamento | VARCHAR(30) | sim |  |
+| fim_previsto | DATE | sim |  |
+| criada_por_id | INTEGER | não | → usuarios.id |
+| criada_em | DATETIME | não |  |
+
+Únicos compostos: (projeto_id, numero)
+
+## prj_marcos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| projeto_id | INTEGER | não | → prj_projetos.id |
+| atividade_id | INTEGER | sim | → prj_atividades.id |
+| descricao | TEXT | não |  |
+| data_alvo | DATE | não |  |
+| criterio_aceite | VARCHAR(255) | não |  |
+| status | VARCHAR(10) | não |  |
+| data_atingido | DATE | sim |  |
+| evidencia | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## prj_medicao_itens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| medicao_id | INTEGER | não | → prj_medicoes.id |
+| servico | VARCHAR(120) | não |  |
+| unidade | VARCHAR(6) | não |  |
+| qtd_contratada | NUMERIC(15, 4) | não |  |
+| qtd_medida | NUMERIC(15, 4) | não |  |
+| preco_unitario | NUMERIC(15, 4) | não |  |
+| valor | NUMERIC(15, 2) | não |  |
+
+## prj_medicoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| projeto_id | INTEGER | não | → prj_projetos.id |
+| numero | INTEGER | não |  |
+| contrato_id | INTEGER | sim |  |
+| atividade_id | INTEGER | sim | → prj_atividades.id |
+| periodo_inicio | DATE | não |  |
+| periodo_fim | DATE | não |  |
+| percentual_fisico_medido | NUMERIC(5, 2) | não |  |
+| quantidade_medida | NUMERIC(15, 4) | não |  |
+| unidade | VARCHAR(6) | não |  |
+| preco_unitario | NUMERIC(15, 4) | não |  |
+| valor_medicao | NUMERIC(15, 2) | não |  |
+| evidencia | VARCHAR(255) | sim |  |
+| fiscal_responsavel_id | INTEGER | não | → usuarios.id |
+| status | VARCHAR(12) | não |  |
+| aprovador_id | INTEGER | sim | → usuarios.id |
+| aprovado_em | DATETIME | sim |  |
+| vencimento | DATE | sim |  |
+| titulo_id | INTEGER | sim |  |
+| contabilizado | BOOLEAN | não |  |
+| motivo | VARCHAR(255) | sim |  |
+| criado_por | INTEGER | sim | → usuarios.id |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## prj_mudanca_itens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| mudanca_id | INTEGER | não | → prj_mudancas.id |
+| entregavel | VARCHAR(150) | não |  |
+| atividade_id | INTEGER | sim | → prj_atividades.id |
+| custo_delta | NUMERIC(15, 2) | não |  |
+| prazo_delta | INTEGER | não |  |
+
+## prj_mudancas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| projeto_id | INTEGER | não | → prj_projetos.id |
+| numero | INTEGER | não |  |
+| solicitante | VARCHAR(120) | não |  |
+| descricao | TEXT | não |  |
+| justificativa | TEXT | não |  |
+| risco | VARCHAR(255) | sim |  |
+| aprovacao_patrocinador | VARCHAR(120) | sim |  |
+| impacto_custo | NUMERIC(15, 2) | não |  |
+| impacto_prazo | INTEGER | não |  |
+| orcamento_anterior | NUMERIC(15, 2) | sim |  |
+| fim_anterior | DATE | sim |  |
+| status | VARCHAR(10) | não |  |
+| aprovador_id | INTEGER | sim | → usuarios.id |
+| motivo | VARCHAR(255) | sim |  |
+| criado_por | INTEGER | sim | → usuarios.id |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## prj_parametros
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | PK → coligadas.id |
+| conta_custo_id | INTEGER | sim | → plano_contas.id |
+| conta_mao_obra_id | INTEGER | sim | → plano_contas.id |
+| conta_estoque_id | INTEGER | sim | → plano_contas.id |
+| conta_fornecedores_id | INTEGER | sim | → plano_contas.id |
+| conta_clientes_id | INTEGER | sim | → plano_contas.id |
+| conta_receita_id | INTEGER | sim | → plano_contas.id |
+| natureza_receber_id | INTEGER | sim | → naturezas_financeiras.id |
+| natureza_pagar_id | INTEGER | sim | → naturezas_financeiras.id |
+| prazo_faturamento_dias | INTEGER | não |  |
+| capacidade_semanal_horas | NUMERIC(7, 2) | não |  |
+| limite_risco_alto | INTEGER | não |  |
+| taxa_hora_padrao | NUMERIC(15, 2) | não |  |
+| permite_estouro_orcamento | BOOLEAN | não |  |
+
+## prj_projeto_contratos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| projeto_id | INTEGER | não | → prj_projetos.id |
+| contrato_id | INTEGER | não | → ctr_contratos.id |
+| papel | VARCHAR(14) | não |  |
+| observacao | VARCHAR(255) | sim |  |
+
+Únicos compostos: (projeto_id, contrato_id)
+
+## prj_projeto_empresas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| projeto_id | INTEGER | não | → prj_projetos.id |
+| parceiro_id | INTEGER | não | → parceiros.id |
+| papel | VARCHAR(14) | não |  |
+| inicio | DATE | não |  |
+| fim | DATE | sim |  |
+
+Únicos compostos: (projeto_id, parceiro_id, papel)
+
+## prj_projetos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| filial_id | INTEGER | não | → filiais.id |
+| codigo | VARCHAR(20) | não |  |
+| nome | VARCHAR(150) | não |  |
+| tipo_projeto | VARCHAR(12) | não |  |
+| cliente_id | INTEGER | sim | → parceiros.id |
+| area_solicitante | VARCHAR(80) | sim |  |
+| patrocinador | VARCHAR(120) | não |  |
+| gerente_id | INTEGER | não | → usuarios.id |
+| objetivo | TEXT | não |  |
+| data_inicio | DATE | não |  |
+| fim_previsto | DATE | não |  |
+| local_execucao | VARCHAR(200) | sim |  |
+| orcamento | NUMERIC(15, 2) | não |  |
+| orcamento_original | NUMERIC(15, 2) | não |  |
+| fim_previsto_original | DATE | sim |  |
+| valor_contratado | NUMERIC(15, 2) | não |  |
+| prioridade | VARCHAR(8) | não |  |
+| moeda | VARCHAR(3) | não |  |
+| centro_custo_id | INTEGER | sim | → centros_custo.id |
+| centro_resultado | VARCHAR(60) | sim |  |
+| contrato_id | INTEGER | sim |  |
+| local_estoque_id | INTEGER | sim | → locais_estoque.id |
+| status | VARCHAR(12) | não |  |
+| data_inicio_real | DATE | sim |  |
+| data_encerramento | DATE | sim |  |
+| motivo | VARCHAR(255) | sim |  |
+| criado_por | INTEGER | sim | → usuarios.id |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, codigo)
+
+## prj_requisicoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| projeto_id | INTEGER | não | → prj_projetos.id |
+| atividade_id | INTEGER | sim | → prj_atividades.id |
+| requisicao_id | INTEGER | não | único → requisicoes.id |
+| criado_em | DATETIME | não |  |
+| criado_por | INTEGER | sim | → usuarios.id |
+
+Únicos compostos: (requisicao_id)
+
+## prj_risco_planos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| risco_id | INTEGER | não | → prj_riscos.id |
+| acao | VARCHAR(200) | não |  |
+| responsavel_id | INTEGER | não | → usuarios.id |
+| prazo | DATE | não |  |
+| evidencia | VARCHAR(255) | sim |  |
+| concluido | BOOLEAN | não |  |
+
+## prj_riscos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| projeto_id | INTEGER | não | → prj_projetos.id |
+| numero | INTEGER | não |  |
+| tipo | VARCHAR(11) | não |  |
+| titulo | VARCHAR(150) | não |  |
+| categoria | VARCHAR(12) | não |  |
+| probabilidade | INTEGER | não |  |
+| impacto | INTEGER | não |  |
+| exposicao | INTEGER | não |  |
+| responsavel_id | INTEGER | não | → usuarios.id |
+| plano_resposta | TEXT | não |  |
+| prazo_acao | DATE | não |  |
+| status | VARCHAR(14) | não |  |
+| motivo | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
 ## produtos
 
 | Coluna | Tipo | Nulo | Chave / referência |
@@ -4397,6 +12023,930 @@
 | fator_conversao | NUMERIC(15, 6) | não |  |
 
 Únicos compostos: (parceiro_id, codigo_fornecedor)
+
+## ptl_alteracoes_cadastro
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| conta_id | INTEGER | não | → ptl_contas.id |
+| parceiro_id | INTEGER | não | → parceiros.id |
+| dados | TEXT | não |  |
+| justificativa | VARCHAR(255) | sim |  |
+| status | VARCHAR(10) | não |  |
+| motivo | VARCHAR(255) | sim |  |
+| decidido_por | INTEGER | sim | → usuarios.id |
+| decidido_em | DATETIME | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## ptl_avaliacao_respostas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| avaliacao_id | INTEGER | não | → ptl_avaliacoes.id |
+| data | DATETIME | não |  |
+| autor | VARCHAR(10) | não |  |
+| responsavel | VARCHAR(120) | não |  |
+| mensagem | VARCHAR(1000) | não |  |
+
+## ptl_avaliacoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| conta_id | INTEGER | não | → ptl_contas.id |
+| parceiro_id | INTEGER | não | → parceiros.id |
+| coligada_id | INTEGER | não | → coligadas.id |
+| movimento_id | INTEGER | sim | → movimentos.id |
+| chamado_id | INTEGER | sim | → srv_chamados.id |
+| nota | INTEGER | não |  |
+| comentario | VARCHAR(1000) | sim |  |
+| categoria_problema | VARCHAR(12) | sim |  |
+| contato_preferido | VARCHAR(10) | não |  |
+| status | VARCHAR(10) | não |  |
+| chamado_gerado_id | INTEGER | sim | → srv_chamados.id |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## ptl_aviso_volumes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| aviso_id | INTEGER | não | → ptl_avisos_embarque.id |
+| identificador | VARCHAR(40) | não |  |
+| peso | NUMERIC(15, 4) | não |  |
+| dimensoes | VARCHAR(40) | sim |  |
+| conteudo | VARCHAR(200) | sim |  |
+
+## ptl_avisos_embarque
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| conta_id | INTEGER | não | → ptl_contas.id |
+| parceiro_id | INTEGER | não | → parceiros.id |
+| ordem_id | INTEGER | não | → ordens_compra.id |
+| data_expedicao | DATE | não |  |
+| previsao_chegada | DATE | não |  |
+| transportadora | VARCHAR(120) | não |  |
+| chave_cte | VARCHAR(44) | sim |  |
+| volumes | INTEGER | não |  |
+| peso_bruto | NUMERIC(15, 4) | não |  |
+| numero_rastreio | VARCHAR(60) | sim |  |
+| chave_nfe | VARCHAR(44) | sim |  |
+| nota_xml | TEXT | sim |  |
+| status | VARCHAR(10) | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## ptl_carrinho_itens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| carrinho_id | INTEGER | não | → ptl_carrinhos.id |
+| produto_id | INTEGER | não | → produtos.id |
+| quantidade | NUMERIC(15, 4) | não |  |
+
+Únicos compostos: (carrinho_id, produto_id)
+
+## ptl_carrinhos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| conta_id | INTEGER | não | → ptl_contas.id |
+| status | VARCHAR(10) | não |  |
+| cupom_id | INTEGER | sim | → ptl_cupons.id |
+| endereco_entrega_id | INTEGER | sim | → cad_enderecos.id |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## ptl_config
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | único → coligadas.id |
+| filial_id | INTEGER | não | → filiais.id |
+| tipo_pedido_id | INTEGER | sim | → tipos_movimento.id |
+| tabela_preco_id | INTEGER | sim | → tabelas_preco.id |
+| convenio_id | INTEGER | sim | → cob_convenios.id |
+| condicoes | VARCHAR(200) | sim |  |
+| valor_minimo_pedido | NUMERIC(15, 2) | não |  |
+| prazo_entrega_dias | INTEGER | não |  |
+| prazo_sem_estoque_dias | INTEGER | não |  |
+| dias_devolucao | INTEGER | não |  |
+| aceita_autocadastro | BOOLEAN | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id)
+
+## ptl_contas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| tipo | VARCHAR(10) | não |  |
+| parceiro_id | INTEGER | não | → parceiros.id |
+| coligada_id | INTEGER | não | → coligadas.id |
+| filial_id | INTEGER | não | → filiais.id |
+| nome | VARCHAR(120) | não |  |
+| email | VARCHAR(160) | não |  |
+| senha_hash | VARCHAR(100) | sim |  |
+| status | VARCHAR(10) | não |  |
+| convite_hash | VARCHAR(64) | sim |  |
+| convite_expira | DATETIME | sim |  |
+| tentativas_falhas | INTEGER | não |  |
+| bloqueado_ate | DATETIME | sim |  |
+| motivo_bloqueio | VARCHAR(255) | sim |  |
+| ultimo_acesso | DATETIME | sim |  |
+| termos_aceitos_em | DATETIME | sim |  |
+| consentimento_marketing | BOOLEAN | não |  |
+| convidado_por | INTEGER | sim | → usuarios.id |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (tipo, email)
+
+## ptl_cupons
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| codigo | VARCHAR(20) | não |  |
+| descricao | VARCHAR(120) | sim |  |
+| percentual | NUMERIC(5, 2) | não |  |
+| valor_minimo | NUMERIC(15, 2) | não |  |
+| validade_inicio | DATE | sim |  |
+| validade_fim | DATE | sim |  |
+| ativo | BOOLEAN | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, codigo)
+
+## ptl_devolucao_itens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| devolucao_id | INTEGER | não | → ptl_devolucoes.id |
+| movimento_item_id | INTEGER | não | → movimento_itens.id |
+| quantidade | NUMERIC(15, 4) | não |  |
+| motivo | VARCHAR(255) | sim |  |
+| resultado_inspecao | VARCHAR(255) | sim |  |
+| aprovado | BOOLEAN | sim |  |
+
+## ptl_devolucoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| conta_id | INTEGER | não | → ptl_contas.id |
+| parceiro_id | INTEGER | não | → parceiros.id |
+| movimento_id | INTEGER | não | → movimentos.id |
+| condicao_produto | VARCHAR(14) | não |  |
+| forma_reembolso | VARCHAR(10) | não |  |
+| motivo | VARCHAR(500) | não |  |
+| fotos | TEXT | sim |  |
+| status | VARCHAR(16) | não |  |
+| parecer | VARCHAR(500) | sim |  |
+| devolucao_movimento_id | INTEGER | sim | → movimentos.id |
+| decidido_por | INTEGER | sim | → usuarios.id |
+| decidido_em | DATETIME | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## ptl_documentos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| conta_id | INTEGER | não | → ptl_contas.id |
+| parceiro_id | INTEGER | não | → parceiros.id |
+| tipo | VARCHAR(20) | não |  |
+| numero | VARCHAR(60) | sim |  |
+| emissao | DATE | sim |  |
+| validade | DATE | sim |  |
+| arquivo_nome | VARCHAR(150) | não |  |
+| arquivo_tipo | VARCHAR(80) | não |  |
+| sha256 | VARCHAR(64) | não |  |
+| arquivo | BLOB | não |  |
+| status | VARCHAR(10) | não |  |
+| motivo | VARCHAR(255) | sim |  |
+| documento_cadastro_id | INTEGER | sim | → cad_fornecedor_documentos.id |
+| decidido_por | INTEGER | sim | → usuarios.id |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## ptl_fornecedor_perfis
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| parceiro_id | INTEGER | não | único → parceiros.id |
+| segmento_atuacao | VARCHAR(80) | sim |  |
+| representante | VARCHAR(120) | sim |  |
+| contato_autorizado | VARCHAR(120) | sim |  |
+| banco | VARCHAR(3) | sim |  |
+| agencia | VARCHAR(10) | sim |  |
+| conta | VARCHAR(20) | sim |  |
+| chave_pix | VARCHAR(77) | sim |  |
+| sem_conflito_interesse | BOOLEAN | sim |  |
+| declaracao_conflito | VARCHAR(1000) | sim |  |
+| nda_aceito_em | DATETIME | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (parceiro_id)
+
+## ptl_gateways
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | único → coligadas.id |
+| provedor | VARCHAR(14) | não |  |
+| ambiente | VARCHAR(10) | não |  |
+| base_url | VARCHAR(300) | não |  |
+| chave_publica | VARCHAR(200) | sim |  |
+| segredos | BLOB | sim |  |
+| conta_bancaria_id | INTEGER | não | → contas_bancarias.id |
+| parcelas_maximas | INTEGER | não |  |
+| ativo | BOOLEAN | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id)
+
+## ptl_mensagens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| contexto | VARCHAR(10) | não |  |
+| referencia_id | INTEGER | não |  |
+| parceiro_id | INTEGER | não | → parceiros.id |
+| autor | VARCHAR(10) | não |  |
+| autor_nome | VARCHAR(120) | não |  |
+| data | DATETIME | não |  |
+| conteudo | VARCHAR(2000) | não |  |
+| lida | BOOLEAN | não |  |
+
+## ptl_notas_enviadas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| conta_id | INTEGER | não | → ptl_contas.id |
+| parceiro_id | INTEGER | não | → parceiros.id |
+| ordem_id | INTEGER | não | → ordens_compra.id |
+| nota_id | INTEGER | não | único → cmp_notas.id |
+| chave | VARCHAR(44) | sim |  |
+| xml | TEXT | sim |  |
+| danfe_nome | VARCHAR(150) | sim |  |
+| danfe | BLOB | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (nota_id)
+
+## ptl_ocorrencias
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| conta_id | INTEGER | não | → ptl_contas.id |
+| parceiro_id | INTEGER | não | → parceiros.id |
+| coligada_id | INTEGER | não | → coligadas.id |
+| ordem_id | INTEGER | não | → ordens_compra.id |
+| tipo | VARCHAR(12) | não |  |
+| descricao | VARCHAR(2000) | não |  |
+| data_ocorrencia | DATE | não |  |
+| proposta_solucao | VARCHAR(1000) | sim |  |
+| responsavel_resolucao | VARCHAR(120) | sim |  |
+| prazo | DATE | sim |  |
+| fotos | TEXT | sim |  |
+| status | VARCHAR(12) | não |  |
+| solucao | VARCHAR(1000) | sim |  |
+| resolvida_em | DATETIME | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## ptl_pagamentos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| pedido_id | INTEGER | não | único → ptl_pedidos.id |
+| coligada_id | INTEGER | não | → coligadas.id |
+| forma | VARCHAR(10) | não |  |
+| titulo_id | INTEGER | não | → titulos.id |
+| valor | NUMERIC(15, 2) | não |  |
+| cobranca_pix_id | INTEGER | sim | → cob_pix.id |
+| boleto_id | INTEGER | sim | → cob_boletos.id |
+| gateway_id | INTEGER | sim | → ptl_gateways.id |
+| id_externo | VARCHAR(60) | sim |  |
+| parcelas | INTEGER | não |  |
+| bandeira | VARCHAR(20) | sim |  |
+| ultimos_digitos | VARCHAR(4) | sim |  |
+| autorizacao | VARCHAR(40) | sim |  |
+| status | VARCHAR(10) | não |  |
+| status_externo | VARCHAR(40) | sim |  |
+| mensagem | VARCHAR(300) | sim |  |
+| confirmado_em | DATETIME | sim |  |
+| baixa_id | INTEGER | sim | → baixas.id |
+| valor_compensado | NUMERIC(15, 2) | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (gateway_id, id_externo); (pedido_id)
+
+## ptl_pedidos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| conta_id | INTEGER | não | → ptl_contas.id |
+| carrinho_id | INTEGER | não | → ptl_carrinhos.id |
+| movimento_id | INTEGER | não | único → movimentos.id |
+| cupom_id | INTEGER | sim | → ptl_cupons.id |
+| endereco_entrega | VARCHAR(300) | não |  |
+| endereco_cobranca | VARCHAR(300) | sim |  |
+| transportadora_id | INTEGER | sim | → parceiros.id |
+| prazo_frete_dias | INTEGER | sim |  |
+| valor_frete | NUMERIC(15, 2) | não |  |
+| forma_pagamento | VARCHAR(10) | não |  |
+| token_pagamento | VARCHAR(120) | sim |  |
+| parcelas | INTEGER | não |  |
+| status_pagamento | VARCHAR(12) | não |  |
+| antifraude | VARCHAR(10) | não |  |
+| antifraude_motivos | TEXT | sim |  |
+| termos_aceitos_em | DATETIME | não |  |
+| valor_final | NUMERIC(15, 2) | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (movimento_id)
+
+## ptl_pre_cadastros
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| tipo_pessoa | VARCHAR(1) | não |  |
+| nome | VARCHAR(150) | não |  |
+| cpf_cnpj | VARCHAR(14) | não |  |
+| email | VARCHAR(160) | não |  |
+| telefone | VARCHAR(30) | sim |  |
+| inscricao_estadual | VARCHAR(20) | sim |  |
+| cep | VARCHAR(8) | sim |  |
+| logradouro | VARCHAR(150) | não |  |
+| numero | VARCHAR(20) | sim |  |
+| complemento | VARCHAR(80) | sim |  |
+| bairro | VARCHAR(80) | sim |  |
+| cidade | VARCHAR(80) | não |  |
+| uf | VARCHAR(2) | não |  |
+| codigo_ibge | VARCHAR(7) | sim |  |
+| termos_aceitos_em | DATETIME | não |  |
+| consentimento_marketing | BOOLEAN | não |  |
+| ip | VARCHAR(45) | sim |  |
+| status | VARCHAR(10) | não |  |
+| motivo | VARCHAR(255) | sim |  |
+| parceiro_id | INTEGER | sim | → parceiros.id |
+| conta_id | INTEGER | sim | → ptl_contas.id |
+| decidido_por | INTEGER | sim | → usuarios.id |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## ptl_sessoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| jti | VARCHAR(40) | não | único |
+| conta_id | INTEGER | não | → ptl_contas.id |
+| escopo | VARCHAR(20) | não |  |
+| criada_em | DATETIME | não |  |
+| expira_em | DATETIME | não |  |
+| ultimo_uso | DATETIME | não |  |
+| ip | VARCHAR(45) | sim |  |
+| revogada | BOOLEAN | não |  |
+
+Únicos compostos: (jti)
+
+## qua_auditoria_achados
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| auditoria_id | INTEGER | não | → qua_auditorias.id |
+| requisito | VARCHAR(120) | não |  |
+| descricao | VARCHAR(500) | não |  |
+| evidencia | VARCHAR(300) | não |  |
+| gravidade | VARCHAR(10) | não |  |
+| nao_conformidade_id | INTEGER | sim | → qua_nao_conformidades.id |
+
+## qua_auditorias
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| programa_auditoria | VARCHAR(80) | não |  |
+| norma_criterio | VARCHAR(120) | não |  |
+| processo | VARCHAR(80) | não |  |
+| auditor | VARCHAR(120) | não |  |
+| auditado | VARCHAR(120) | não |  |
+| data_prevista | DATE | não |  |
+| data_realizada | DATE | sim |  |
+| escopo | VARCHAR(500) | não |  |
+| achados_resumo | VARCHAR(1000) | sim |  |
+| plano_tratamento | VARCHAR(1000) | sim |  |
+| status | VARCHAR(12) | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## qua_calibracao_pontos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| calibracao_id | INTEGER | não | → qua_calibracoes.id |
+| grandeza | VARCHAR(60) | não |  |
+| valor_padrao | NUMERIC(15, 6) | não |  |
+| valor_medido | NUMERIC(15, 6) | não |  |
+| desvio | NUMERIC(15, 6) | não |  |
+
+## qua_calibracoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| instrumento_id | INTEGER | não | → qua_instrumentos.id |
+| numero | INTEGER | não |  |
+| tipo_calibracao | VARCHAR(12) | não |  |
+| laboratorio | VARCHAR(120) | não |  |
+| acreditacao | VARCHAR(40) | sim |  |
+| data_execucao | DATE | não |  |
+| proxima_validade | DATE | não |  |
+| incerteza | NUMERIC(15, 6) | sim |  |
+| certificado | VARCHAR(300) | sim |  |
+| resultado | VARCHAR(10) | sim |  |
+| status | VARCHAR(10) | não |  |
+| efetivado_por | INTEGER | sim | → usuarios.id |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## qua_capa_acao_tipos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| acao_id | INTEGER | não | único → qua_capa_acoes.id |
+| tipo | VARCHAR(10) | não |  |
+
+Únicos compostos: (acao_id)
+
+## qua_capa_acoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| capa_id | INTEGER | não | → qua_capas.id |
+| descricao | VARCHAR(300) | não |  |
+| responsavel_id | INTEGER | não | → usuarios.id |
+| prazo | DATE | não |  |
+| evidencia | VARCHAR(300) | sim |  |
+| status | VARCHAR(10) | não |  |
+| concluida_em | DATE | sim |  |
+
+## qua_capa_reaberturas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| capa_id | INTEGER | não | → qua_capas.id |
+| motivo | TEXT | não |  |
+| data | DATETIME | não |  |
+| por_id | INTEGER | não | → usuarios.id |
+
+## qua_capa_verificacoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| capa_id | INTEGER | não | → qua_capas.id |
+| data | DATE | não |  |
+| periodo_inicio | DATE | não |  |
+| periodo_fim | DATE | não |  |
+| amostra | INTEGER | não |  |
+| ocorrencias | INTEGER | não |  |
+| resultado | VARCHAR(9) | não |  |
+| evidencia | TEXT | não |  |
+| avaliador_id | INTEGER | não | → usuarios.id |
+
+## qua_capas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| tipo | VARCHAR(10) | não |  |
+| nao_conformidade_id | INTEGER | sim | → qua_nao_conformidades.id |
+| titulo | VARCHAR(200) | não |  |
+| causa_raiz | VARCHAR(1000) | não |  |
+| metodo_analise | VARCHAR(14) | não |  |
+| acao_imediata | VARCHAR(500) | não |  |
+| acao_corretiva | VARCHAR(1000) | não |  |
+| dono_id | INTEGER | não | → usuarios.id |
+| data_limite | DATE | não |  |
+| criterio_eficacia | VARCHAR(500) | não |  |
+| status | VARCHAR(14) | não |  |
+| eficaz | BOOLEAN | sim |  |
+| verificacao | VARCHAR(500) | sim |  |
+| verificado_por | INTEGER | sim | → usuarios.id |
+| verificado_em | DATE | sim |  |
+| motivo_cancelamento | VARCHAR(300) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## qua_eventos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| documento_tipo | VARCHAR(20) | não |  |
+| documento_id | INTEGER | não |  |
+| acao | VARCHAR(40) | não |  |
+| descricao | VARCHAR(500) | não |  |
+| usuario_id | INTEGER | sim | → usuarios.id |
+| data_hora | DATETIME | não |  |
+
+## qua_homologacao_criterios
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| homologacao_id | INTEGER | não | → qua_homologacoes.id |
+| criterio | VARCHAR(80) | não |  |
+| peso | NUMERIC(6, 2) | não |  |
+| nota | NUMERIC(5, 2) | não |  |
+| evidencia | VARCHAR(300) | sim |  |
+
+## qua_homologacoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| numero | INTEGER | não |  |
+| fornecedor_id | INTEGER | não | → parceiros.id |
+| categoria | VARCHAR(14) | não |  |
+| avaliacao_capacidade | VARCHAR(500) | sim |  |
+| questionario | VARCHAR(1000) | sim |  |
+| certificacao | VARCHAR(120) | sim |  |
+| certificacao_validade | DATE | sim |  |
+| criticidade | VARCHAR(6) | não |  |
+| documentos_legais | VARCHAR(500) | sim |  |
+| pontuacao | NUMERIC(6, 2) | não |  |
+| status | VARCHAR(22) | não |  |
+| validade | DATE | sim |  |
+| justificativa | VARCHAR(500) | sim |  |
+| avaliado_por | INTEGER | sim | → usuarios.id |
+| avaliado_em | DATE | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## qua_indicador_serie
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| indicador_id | INTEGER | não | → qua_indicadores.id |
+| competencia | DATE | não |  |
+| valor | NUMERIC(15, 4) | não |  |
+| meta | NUMERIC(15, 4) | não |  |
+| variacao | NUMERIC(15, 4) | não |  |
+| resultado | VARCHAR(14) | não |  |
+| origem | VARCHAR(10) | não |  |
+| custo_nao_qualidade | NUMERIC(15, 2) | não |  |
+| plano_melhoria | TEXT | sim |  |
+| capa_id | INTEGER | sim | → qua_capas.id |
+
+Únicos compostos: (indicador_id, competencia)
+
+## qua_indicadores
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| codigo | VARCHAR(20) | não |  |
+| indicador | VARCHAR(120) | não |  |
+| processo | VARCHAR(80) | não |  |
+| metrica | VARCHAR(30) | não |  |
+| unidade | VARCHAR(10) | não |  |
+| sentido | VARCHAR(14) | não |  |
+| meta | NUMERIC(15, 4) | não |  |
+| ativo | BOOLEAN | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, codigo)
+
+## qua_inspecao_amostras
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| inspecao_id | INTEGER | não | → qua_inspecoes.id |
+| codigo_amostra | VARCHAR(30) | não |  |
+| parametro | VARCHAR(80) | sim |  |
+| medida | NUMERIC(15, 4) | sim |  |
+| observacao | VARCHAR(200) | sim |  |
+| status | VARCHAR(14) | não |  |
+
+## qua_inspecoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| tipo | VARCHAR(10) | não |  |
+| plano_id | INTEGER | sim | → qua_planos.id |
+| produto_id | INTEGER | não | → produtos.id |
+| local_id | INTEGER | sim | → locais_estoque.id |
+| localizacao | VARCHAR(60) | sim |  |
+| lote_id | INTEGER | sim | → est_lotes.id |
+| ordem_ref | VARCHAR(60) | sim |  |
+| etapa | VARCHAR(60) | sim |  |
+| motivo | VARCHAR(14) | não |  |
+| plano_amostragem | VARCHAR(120) | não |  |
+| tamanho_amostra | INTEGER | não |  |
+| instrumento_id | INTEGER | sim | → qua_instrumentos.id |
+| inspetor_id | INTEGER | sim | → usuarios.id |
+| data_analise | DATE | sim |  |
+| status | VARCHAR(12) | não |  |
+| bloquear_lote | BOOLEAN | não |  |
+| bloqueou_lote | BOOLEAN | não |  |
+| resultado | VARCHAR(500) | sim |  |
+| nao_conformidade_id | INTEGER | sim | → qua_nao_conformidades.id |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## qua_instrumentos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| codigo | VARCHAR(20) | não |  |
+| descricao | VARCHAR(120) | não |  |
+| tipo | VARCHAR(40) | sim |  |
+| fabricante | VARCHAR(60) | sim |  |
+| numero_serie | VARCHAR(40) | sim |  |
+| faixa | VARCHAR(60) | sim |  |
+| tolerancia | NUMERIC(15, 6) | não |  |
+| periodicidade_meses | INTEGER | não |  |
+| localizacao | VARCHAR(60) | sim |  |
+| status | VARCHAR(10) | não |  |
+| proxima_validade | DATE | sim |  |
+| motivo_bloqueio | VARCHAR(300) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, codigo)
+
+## qua_nao_conformidades
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| origem | VARCHAR(14) | não |  |
+| origem_tipo | VARCHAR(20) | sim |  |
+| origem_id | INTEGER | sim |  |
+| data | DATE | não |  |
+| descricao | VARCHAR(1000) | não |  |
+| severidade | VARCHAR(8) | não |  |
+| produto_id | INTEGER | sim | → produtos.id |
+| lote_id | INTEGER | sim | → est_lotes.id |
+| servico_afetado | VARCHAR(120) | sim |  |
+| quantidade | NUMERIC(15, 4) | não |  |
+| responsavel_id | INTEGER | não | → usuarios.id |
+| fornecedor_id | INTEGER | sim | → parceiros.id |
+| cliente_id | INTEGER | sim | → parceiros.id |
+| bloqueio_estoque | BOOLEAN | não |  |
+| quarentena_id | INTEGER | sim |  |
+| causa_provavel | VARCHAR(500) | sim |  |
+| disposicao | VARCHAR(16) | sim |  |
+| custo | NUMERIC(15, 2) | não |  |
+| status | VARCHAR(14) | não |  |
+| encerrada_em | DATE | sim |  |
+| motivo_cancelamento | VARCHAR(300) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## qua_nc_causas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| tratamento_id | INTEGER | não | → qua_nc_tratamentos.id |
+| metodo | VARCHAR(14) | não |  |
+| hipotese | TEXT | não |  |
+| prova | TEXT | não |  |
+| status | VARCHAR(10) | não |  |
+| avaliada_por_id | INTEGER | sim | → usuarios.id |
+| avaliada_em | DATETIME | sim |  |
+
+## qua_nc_contencoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| tratamento_id | INTEGER | não | → qua_nc_tratamentos.id |
+| acao | VARCHAR(300) | não |  |
+| responsavel_id | INTEGER | não | → usuarios.id |
+| prazo | DATE | não |  |
+| status | VARCHAR(9) | não |  |
+| evidencia | TEXT | sim |  |
+| concluida_em | DATETIME | sim |  |
+
+## qua_nc_evidencias
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| nao_conformidade_id | INTEGER | não | → qua_nao_conformidades.id |
+| arquivo | VARCHAR(300) | não |  |
+| tipo | VARCHAR(10) | não |  |
+| coletado_em | DATE | não |  |
+| descricao | VARCHAR(200) | sim |  |
+
+## qua_nc_itens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| tratamento_id | INTEGER | não | → qua_nc_tratamentos.id |
+| produto_id | INTEGER | sim | → produtos.id |
+| quantidade | NUMERIC(15, 4) | não |  |
+| lote_id | INTEGER | sim | → est_lotes.id |
+| serie | VARCHAR(60) | sim |  |
+| atividade | VARCHAR(150) | sim |  |
+| bloqueou | BOOLEAN | não |  |
+| liberado_em | DATETIME | sim |  |
+
+## qua_nc_tratamentos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| nao_conformidade_id | INTEGER | não | único → qua_nao_conformidades.id |
+| fase | VARCHAR(20) | não |  |
+| detectado_em | DATETIME | não |  |
+| gravidade | VARCHAR(8) | não |  |
+| reclassificacoes | JSON | não |  |
+| capa_id | INTEGER | sim | → qua_capas.id |
+| contida_em | DATETIME | sim |  |
+| investigacao_em | DATETIME | sim |  |
+| correcao_em | DATETIME | sim |  |
+| eficacia_em | DATETIME | sim |  |
+| encerrada_em | DATETIME | sim |  |
+| reaberturas | INTEGER | não |  |
+| liberacao_autorizada | BOOLEAN | não |  |
+| versao | INTEGER | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (nao_conformidade_id)
+
+## qua_plano_parametros
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| plano_id | INTEGER | não | → qua_planos.id |
+| variavel | VARCHAR(80) | não |  |
+| unidade | VARCHAR(10) | não |  |
+| nominal | NUMERIC(15, 4) | sim |  |
+| limite_inferior | NUMERIC(15, 4) | sim |  |
+| limite_superior | NUMERIC(15, 4) | sim |  |
+
+## qua_planos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| codigo | VARCHAR(20) | não |  |
+| versao | INTEGER | não |  |
+| descricao | VARCHAR(120) | não |  |
+| tipo | VARCHAR(12) | não |  |
+| produto_id | INTEGER | sim | → produtos.id |
+| processo_origem | VARCHAR(80) | sim |  |
+| norma_aplicavel | VARCHAR(80) | sim |  |
+| etapa_inspecao | VARCHAR(60) | não |  |
+| caracteristica | VARCHAR(120) | não |  |
+| metodo_ensaio | VARCHAR(14) | não |  |
+| tamanho_amostra | INTEGER | não |  |
+| criterio_aceite | VARCHAR(200) | não |  |
+| frequencia | VARCHAR(12) | não |  |
+| status | VARCHAR(10) | não |  |
+| criado_por | INTEGER | sim | → usuarios.id |
+| aprovado_por | INTEGER | sim | → usuarios.id |
+| aprovado_em | DATETIME | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, codigo, versao)
+
+## qua_quarentena_itens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| quarentena_id | INTEGER | não | → qua_quarentenas.id |
+| lote_id | INTEGER | não | → est_lotes.id |
+| quantidade | NUMERIC(15, 4) | não |  |
+| destino | VARCHAR(12) | sim |  |
+| bloqueou | BOOLEAN | não |  |
+
+## qua_quarentenas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| origem | VARCHAR(22) | não |  |
+| nao_conformidade_id | INTEGER | sim | → qua_nao_conformidades.id |
+| local_quarentena | VARCHAR(60) | não |  |
+| motivo | VARCHAR(300) | não |  |
+| quantidade_bloqueada | NUMERIC(15, 4) | não |  |
+| liberacao_permitida | VARCHAR(300) | sim |  |
+| laudo | VARCHAR(300) | sim |  |
+| documento_qualidade | VARCHAR(120) | não |  |
+| retido_por | INTEGER | sim | → usuarios.id |
+| autorizado_por | INTEGER | sim | → usuarios.id |
+| data_decisao | DATE | sim |  |
+| observacao_decisao | VARCHAR(500) | sim |  |
+| status | VARCHAR(16) | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## qua_reclamacao_evidencias
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| reclamacao_id | INTEGER | não | → qua_reclamacoes.id |
+| tipo | VARCHAR(10) | não |  |
+| referencia | VARCHAR(300) | não |  |
+| descricao | VARCHAR(200) | sim |  |
+
+## qua_reclamacoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| cliente_id | INTEGER | não | → parceiros.id |
+| produto_id | INTEGER | não | → produtos.id |
+| nota_venda | VARCHAR(20) | não |  |
+| lote_id | INTEGER | sim | → est_lotes.id |
+| serie | VARCHAR(60) | sim |  |
+| data_abertura | DATE | não |  |
+| descricao_falha | VARCHAR(1000) | não |  |
+| severidade | VARCHAR(8) | não |  |
+| prazo_resposta | DATE | não |  |
+| procedente | BOOLEAN | sim |  |
+| analise | VARCHAR(1000) | sim |  |
+| em_garantia | BOOLEAN | sim |  |
+| tratativa | VARCHAR(12) | sim |  |
+| tratativa_descricao | VARCHAR(500) | sim |  |
+| custo | NUMERIC(15, 2) | não |  |
+| respondida_em | DATE | sim |  |
+| aceite_cliente | BOOLEAN | sim |  |
+| aceite_em | DATE | sim |  |
+| aceite_observacao | VARCHAR(300) | sim |  |
+| nao_conformidade_id | INTEGER | sim | → qua_nao_conformidades.id |
+| status | VARCHAR(12) | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
 
 ## regioes
 
@@ -4473,6 +13023,8 @@
 | unidade | VARCHAR(6) | não |  |
 | quantidade | NUMERIC(15, 4) | não |  |
 | valor_estimado | NUMERIC(15, 2) | não |  |
+| quantidade_atendida_estoque | NUMERIC(15, 4) | não |  |
+| origem_requisicao_id | INTEGER | sim |  |
 
 ## requisicoes
 
@@ -4494,6 +13046,21 @@
 | ordem_compra_id | INTEGER | sim |  |
 | observacao | TEXT | sim |  |
 | motivo_reprovacao | VARCHAR(255) | sim |  |
+| prioridade | VARCHAR(10) | não |  |
+| tipo_necessidade | VARCHAR(12) | não |  |
+| modalidade | VARCHAR(12) | não |  |
+| categoria_id | INTEGER | sim | → cmp_categorias.id |
+| centro_custo_id | INTEGER | sim | → centros_custo.id |
+| natureza_id | INTEGER | sim | → naturezas_financeiras.id |
+| comprador_id | INTEGER | sim | → usuarios.id |
+| triagem | VARCHAR(10) | não |  |
+| decisao_triagem | VARCHAR(16) | sim |  |
+| triado_por | INTEGER | sim | → usuarios.id |
+| triado_em | DATETIME | sim |  |
+| motivo_devolucao | VARCHAR(255) | sim |  |
+| alternativa_atendimento | VARCHAR(255) | sim |  |
+| consolidada_em_id | INTEGER | sim |  |
+| contrato_id | INTEGER | sim |  |
 | id | INTEGER | não | PK |
 | criado_em | DATETIME | não |  |
 | atualizado_em | DATETIME | não |  |
@@ -4518,6 +13085,385 @@
 
 Únicos compostos: (funcionario_id)
 
+## rh_admissao_documentos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| admissao_id | INTEGER | não | → rh_admissoes.id |
+| tipo | VARCHAR(25) | não |  |
+| arquivo | VARCHAR(200) | não |  |
+| validade | DATE | sim |  |
+| validado | BOOLEAN | não |  |
+
+## rh_admissoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| requisicao_id | INTEGER | sim | → rh_requisicoes_vaga.id |
+| candidatura_id | INTEGER | sim | → rh_candidaturas.id |
+| cpf | VARCHAR(11) | não |  |
+| nome | VARCHAR(120) | não |  |
+| data_nascimento | DATE | não |  |
+| sexo | VARCHAR(1) | não |  |
+| pis | VARCHAR(11) | não |  |
+| matricula | VARCHAR(10) | não |  |
+| cargo_id | INTEGER | não | → cargos.id |
+| departamento_id | INTEGER | não | → departamentos.id |
+| nivel_salarial | VARCHAR(10) | sim |  |
+| sindicato_id | INTEGER | sim | → rh_sindicatos.id |
+| escala_id | INTEGER | sim | → rh_escalas.id |
+| tipo_salario | VARCHAR(10) | não |  |
+| salario | NUMERIC(15, 2) | não |  |
+| horas_mensais | INTEGER | não |  |
+| regime_contrato | VARCHAR(15) | não |  |
+| data_admissao | DATE | não |  |
+| data_fim_experiencia | DATE | sim |  |
+| dependentes_irrf | INTEGER | não |  |
+| email_acesso | VARCHAR(160) | sim |  |
+| perfil_acesso_id | INTEGER | sim | → perfis.id |
+| status | VARCHAR(10) | não |  |
+| funcionario_id | INTEGER | sim | → funcionarios.id |
+| usuario_id | INTEGER | sim | → usuarios.id |
+| responsavel_rh_id | INTEGER | sim | → usuarios.id |
+| motivo_cancelamento | TEXT | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## rh_afastamento_prorrogacoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| afastamento_id | INTEGER | não | → rh_afastamentos.id |
+| data | DATE | não |  |
+| novo_retorno | DATE | não |  |
+| justificativa | TEXT | não |  |
+
+## rh_afastamentos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| funcionario_id | INTEGER | não | → funcionarios.id |
+| tipo | VARCHAR(20) | não |  |
+| data_inicio | DATE | não |  |
+| previsao_retorno | DATE | sim |  |
+| data_retorno | DATE | sim |  |
+| codigo_esocial | VARCHAR(2) | sim |  |
+| numero_beneficio | VARCHAR(20) | sim |  |
+| documento_suporte | VARCHAR(200) | sim |  |
+| cid | VARCHAR(8) | sim |  |
+| motivo | TEXT | não |  |
+| status | VARCHAR(10) | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## rh_apuracoes_ponto
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| funcionario_id | INTEGER | não | → funcionarios.id |
+| ano | INTEGER | não |  |
+| mes | INTEGER | não |  |
+| status | VARCHAR(10) | não |  |
+| escala_id | INTEGER | sim | → rh_escalas.id |
+| jornada_esperada | NUMERIC(7, 2) | não |  |
+| horas_trabalhadas | NUMERIC(7, 2) | não |  |
+| faltas | INTEGER | não |  |
+| atrasos | NUMERIC(7, 2) | não |  |
+| horas_extras_50 | NUMERIC(7, 2) | não |  |
+| horas_extras_100 | NUMERIC(7, 2) | não |  |
+| adicional_noturno | NUMERIC(7, 2) | não |  |
+| intervalo_suprimido | NUMERIC(7, 2) | não |  |
+| dsr_perdidos | INTEGER | não |  |
+| banco_credito | NUMERIC(7, 2) | não |  |
+| banco_debito | NUMERIC(7, 2) | não |  |
+| banco_pago | NUMERIC(7, 2) | não |  |
+| aprovador_id | INTEGER | sim | → usuarios.id |
+| aprovado_em | DATETIME | sim |  |
+| integrado_em | DATETIME | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (funcionario_id, ano, mes)
+
+## rh_avaliacao_competencias
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| avaliacao_id | INTEGER | não | → rh_avaliacoes.id |
+| item | VARCHAR(120) | não |  |
+| peso | NUMERIC(5, 2) | não |  |
+| nota | NUMERIC(4, 2) | não |  |
+| evidencia | VARCHAR(200) | sim |  |
+
+## rh_avaliacoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| ciclo | VARCHAR(20) | não |  |
+| funcionario_id | INTEGER | não | → funcionarios.id |
+| gestor_avaliador | VARCHAR(120) | não |  |
+| avaliador_id | INTEGER | sim | → usuarios.id |
+| metas | TEXT | não |  |
+| prazo_metas | DATE | não |  |
+| nota_final | NUMERIC(4, 2) | sim |  |
+| classificacao | VARCHAR(30) | sim |  |
+| feedback | TEXT | não |  |
+| plano_desenvolvimento | TEXT | sim |  |
+| status | VARCHAR(10) | não |  |
+| ciencia_em | DATETIME | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (ciclo, funcionario_id)
+
+## rh_banco_horas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| funcionario_id | INTEGER | não | → funcionarios.id |
+| data | DATE | não |  |
+| horas | NUMERIC(7, 2) | não |  |
+| origem | VARCHAR(12) | não |  |
+| apuracao_id | INTEGER | sim | → rh_apuracoes_ponto.id |
+| validade | DATE | sim |  |
+| descricao | VARCHAR(120) | não |  |
+
+## rh_beneficiarios
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| beneficio_id | INTEGER | não | → rh_beneficios.id |
+| nome | VARCHAR(120) | não |  |
+| cpf | VARCHAR(11) | sim |  |
+| parentesco | VARCHAR(15) | não |  |
+| valor | NUMERIC(15, 2) | não |  |
+
+## rh_beneficios
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| funcionario_id | INTEGER | não | → funcionarios.id |
+| tipo | VARCHAR(20) | não |  |
+| operadora | VARCHAR(80) | sim |  |
+| plano | VARCHAR(80) | não |  |
+| competencia_inicio | DATE | não |  |
+| fim | DATE | sim |  |
+| valor_empresa | NUMERIC(15, 2) | não |  |
+| valor_empregado | NUMERIC(15, 2) | não |  |
+| status | VARCHAR(10) | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## rh_candidato_bases_legais
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| candidatura_id | INTEGER | não | único → rh_candidaturas.id |
+| base_legal | VARCHAR(30) | não |  |
+| finalidade | TEXT | não |  |
+| banco_talentos | BOOLEAN | não |  |
+| registrado_em | DATETIME | não |  |
+| retencao_ate | DATE | não |  |
+| registrado_por_id | INTEGER | não | → usuarios.id |
+
+Únicos compostos: (candidatura_id)
+
+## rh_candidaturas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| requisicao_id | INTEGER | não | → rh_requisicoes_vaga.id |
+| filial_id | INTEGER | não | → filiais.id |
+| nome | VARCHAR(120) | não |  |
+| cpf | VARCHAR(11) | não |  |
+| email | VARCHAR(160) | sim |  |
+| telefone | VARCHAR(30) | sim |  |
+| fonte | VARCHAR(12) | não |  |
+| curriculo | TEXT | sim |  |
+| etapa | VARCHAR(24) | não |  |
+| data_etapa | DATE | não |  |
+| entrevistador | VARCHAR(120) | sim |  |
+| avaliacao_tecnica | TEXT | sim |  |
+| pretensao_salarial | NUMERIC(15, 2) | sim |  |
+| salario_proposto | NUMERIC(15, 2) | sim |  |
+| resultado | VARCHAR(12) | não |  |
+| motivo_resultado | TEXT | sim |  |
+| admissao_id | INTEGER | sim | → rh_admissoes.id |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## rh_cargo_competencias
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| cargo_id | INTEGER | não | → cargos.id |
+| competencia_id | INTEGER | não | → rh_competencias.id |
+| nivel_esperado | INTEGER | não |  |
+
+Únicos compostos: (cargo_id, competencia_id)
+
+## rh_cats
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| funcionario_id | INTEGER | não | → funcionarios.id |
+| numero | VARCHAR(20) | não |  |
+| tipo_cat | VARCHAR(10) | não |  |
+| cat_origem_id | INTEGER | sim | → rh_cats.id |
+| tipo_acidente | VARCHAR(8) | não |  |
+| data_acidente | DATE | não |  |
+| hora_acidente | TIME | sim |  |
+| horas_trabalhadas | VARCHAR(5) | sim |  |
+| houve_afastamento | BOOLEAN | não |  |
+| obito | BOOLEAN | não |  |
+| data_obito | DATE | sim |  |
+| local_tipo | VARCHAR(16) | não |  |
+| local_descricao | VARCHAR(200) | não |  |
+| parte_corpo | VARCHAR(80) | não |  |
+| lateralidade | VARCHAR(10) | não |  |
+| agente_causador | VARCHAR(120) | não |  |
+| situacao_geradora | VARCHAR(200) | não |  |
+| descricao | TEXT | não |  |
+| testemunhas | JSON | não |  |
+| atendimento_data | DATE | sim |  |
+| atendimento_internacao | BOOLEAN | não |  |
+| medico_nome | VARCHAR(120) | sim |  |
+| medico_crm | VARCHAR(12) | sim |  |
+| cid | VARCHAR(6) | sim |  |
+| natureza_lesao | VARCHAR(120) | sim |  |
+| diagnostico | TEXT | sim |  |
+| dias_afastamento | INTEGER | sim |  |
+| emitida_em | DATETIME | sim |  |
+| prazo_legal | DATE | sim |  |
+| emitida_no_prazo | BOOLEAN | sim |  |
+| justificativa_atraso | TEXT | sim |  |
+| status | VARCHAR(10) | não |  |
+| motivo_cancelamento | TEXT | sim |  |
+| evento_id | INTEGER | sim | → rh_esocial_eventos.id |
+| versao | INTEGER | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## rh_certificados
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| codigo | VARCHAR(24) | não | único |
+| funcionario_id | INTEGER | não | → funcionarios.id |
+| curso_id | INTEGER | não | → rh_cursos.id |
+| progresso_id | INTEGER | não | único → rh_matricula_etapas.id |
+| emitido_em | DATETIME | não |  |
+| validade | DATE | sim |  |
+| carga_horaria | NUMERIC(7, 2) | não |  |
+| frequencia | NUMERIC(5, 2) | não |  |
+| nota | NUMERIC(4, 2) | sim |  |
+| sha256 | VARCHAR(64) | não |  |
+
+Únicos compostos: (codigo); (progresso_id)
+
+## rh_ciclos_desempenho
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| codigo | VARCHAR(20) | não |  |
+| nome | VARCHAR(120) | não |  |
+| inicio | DATE | não |  |
+| fim | DATE | não |  |
+| criterios | JSON | não |  |
+| versao_criterios | INTEGER | não |  |
+| status | VARCHAR(12) | não |  |
+| versao | INTEGER | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, codigo)
+
+## rh_ciclos_desenvolvimento
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| codigo | VARCHAR(20) | não |  |
+| nome | VARCHAR(120) | não |  |
+| inicio | DATE | não |  |
+| fim | DATE | não |  |
+| status | VARCHAR(9) | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, codigo)
+
+## rh_competencia_indicadores
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| competencia_id | INTEGER | não | → rh_competencias.id |
+| nivel | INTEGER | não |  |
+| comportamento | TEXT | não |  |
+
+Únicos compostos: (competencia_id, nivel)
+
+## rh_competencias
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| codigo | VARCHAR(20) | não |  |
+| nome | VARCHAR(120) | não |  |
+| categoria | VARCHAR(14) | não |  |
+| descricao | TEXT | não |  |
+| escala_codigo | VARCHAR(20) | não |  |
+| publicavel | BOOLEAN | não |  |
+| validade_meses | INTEGER | sim |  |
+| status | VARCHAR(8) | não |  |
+| versao | INTEGER | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, codigo)
+
+## rh_comunicados
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| filial_id | INTEGER | sim | → filiais.id |
+| titulo | VARCHAR(120) | não |  |
+| texto | TEXT | não |  |
+| publicado_em | DATE | não |  |
+| expira_em | DATE | sim |  |
+| autor_id | INTEGER | não | → usuarios.id |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
 ## rh_controle_folha
 
 | Coluna | Tipo | Nulo | Chave / referência |
@@ -4529,6 +13475,245 @@
 | id | INTEGER | não | PK |
 | criado_em | DATETIME | não |  |
 | atualizado_em | DATETIME | não |  |
+
+## rh_cursos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| codigo | VARCHAR(20) | não |  |
+| nome | VARCHAR(150) | não |  |
+| descricao | TEXT | não |  |
+| modalidade | VARCHAR(12) | não |  |
+| carga_horaria | NUMERIC(7, 2) | não |  |
+| competencia_id | INTEGER | sim | → rh_competencias.id |
+| nota_minima | NUMERIC(4, 2) | não |  |
+| frequencia_minima | NUMERIC(5, 2) | não |  |
+| validade_meses | INTEGER | sim |  |
+| aulas | JSON | não |  |
+| status | VARCHAR(13) | não |  |
+| versao | INTEGER | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, codigo)
+
+## rh_desempenho_participacoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| ciclo_id | INTEGER | não | → rh_ciclos_desempenho.id |
+| funcionario_id | INTEGER | não | → funcionarios.id |
+| gestor_id | INTEGER | não | → usuarios.id |
+| status | VARCHAR(16) | não |  |
+| autoavaliacao | JSON | não |  |
+| autoavaliacao_em | DATETIME | sim |  |
+| avaliacao_gestor | JSON | não |  |
+| avaliacao_em | DATETIME | sim |  |
+| nota_final | NUMERIC(5, 2) | sim |  |
+| devolutiva | TEXT | sim |  |
+| devolutiva_em | DATETIME | sim |  |
+| ciencia_em | DATETIME | sim |  |
+| comentario_colaborador | TEXT | sim |  |
+| versao | INTEGER | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (ciclo_id, funcionario_id)
+
+## rh_entrevistas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| candidatura_id | INTEGER | não | → rh_candidaturas.id |
+| data | DATE | não |  |
+| entrevistador | VARCHAR(120) | não |  |
+| nota | NUMERIC(4, 2) | não |  |
+| parecer | TEXT | não |  |
+
+## rh_escala_dias
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| escala_id | INTEGER | não | → rh_escalas.id |
+| dia_semana | INTEGER | não |  |
+| entrada | TIME | não |  |
+| saida | TIME | não |  |
+| intervalo_minutos | INTEGER | não |  |
+
+## rh_escala_funcionarios
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| funcionario_id | INTEGER | não | → funcionarios.id |
+| escala_id | INTEGER | não | → rh_escalas.id |
+| inicio | DATE | não |  |
+| fim | DATE | sim |  |
+
+## rh_escala_niveis
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| escala_id | INTEGER | não | → rh_escalas_proficiencia.id |
+| nivel | INTEGER | não |  |
+| nome | VARCHAR(60) | não |  |
+| descricao | TEXT | não |  |
+
+Únicos compostos: (escala_id, nivel)
+
+## rh_escalas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| codigo | VARCHAR(10) | não | único |
+| descricao | VARCHAR(80) | não |  |
+| tipo_jornada | VARCHAR(12) | não |  |
+| carga_semanal | NUMERIC(5, 2) | não |  |
+| turno_inicio | TIME | não |  |
+| turno_fim | TIME | não |  |
+| intervalo_minutos | INTEGER | não |  |
+| trabalha_feriados | BOOLEAN | não |  |
+| tolerancia_minutos | INTEGER | não |  |
+| tolerancia_diaria | INTEGER | não |  |
+| banco_horas | BOOLEAN | não |  |
+| banco_validade_meses | INTEGER | não |  |
+| data_base_ciclo | DATE | sim |  |
+| ativa | BOOLEAN | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (codigo)
+
+## rh_escalas_proficiencia
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| codigo | VARCHAR(20) | não |  |
+| nome | VARCHAR(120) | não |  |
+| versao | INTEGER | não |  |
+| vigencia_inicio | DATE | sim |  |
+| status | VARCHAR(12) | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, codigo, versao)
+
+## rh_esocial_eventos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| filial_id | INTEGER | não | → filiais.id |
+| tipo | VARCHAR(6) | não |  |
+| descricao | VARCHAR(120) | não |  |
+| empregador | VARCHAR(14) | não |  |
+| trabalhador_cpf | VARCHAR(11) | sim |  |
+| funcionario_id | INTEGER | sim | → funcionarios.id |
+| versao_leiaute | VARCHAR(10) | não |  |
+| identificador | VARCHAR(36) | não | único |
+| competencia | DATE | sim |  |
+| origem | VARCHAR(20) | não |  |
+| origem_id | INTEGER | sim |  |
+| xml | TEXT | não |  |
+| status | VARCHAR(10) | não |  |
+| recibo | VARCHAR(40) | sim |  |
+| retificado_id | INTEGER | sim | → rh_esocial_eventos.id |
+| lote | VARCHAR(30) | sim |  |
+| certificado | VARCHAR(80) | sim |  |
+| enviado_em | DATETIME | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (identificador)
+
+## rh_esocial_retornos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| evento_id | INTEGER | não | → rh_esocial_eventos.id |
+| codigo | VARCHAR(6) | não |  |
+| mensagem | TEXT | não |  |
+| recibo | VARCHAR(40) | sim |  |
+| data | DATETIME | não |  |
+
+## rh_exame_riscos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| exame_id | INTEGER | não | → rh_exames.id |
+| agente | VARCHAR(80) | não |  |
+| exposicao | VARCHAR(80) | não |  |
+| epi | VARCHAR(80) | sim |  |
+| medida_controle | VARCHAR(200) | não |  |
+
+## rh_exames
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| funcionario_id | INTEGER | não | → funcionarios.id |
+| tipo_exame | VARCHAR(18) | não |  |
+| numero_aso | VARCHAR(20) | não |  |
+| data_exame | DATE | não |  |
+| medico_nome | VARCHAR(120) | não |  |
+| medico_crm | VARCHAR(15) | não |  |
+| resultado | VARCHAR(14) | não |  |
+| riscos_ocupacionais | TEXT | sim |  |
+| epi_entregue | TEXT | sim |  |
+| evento_sst | VARCHAR(80) | sim |  |
+| validade | DATE | sim |  |
+| status | VARCHAR(10) | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## rh_exposicoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| funcionario_id | INTEGER | não | → funcionarios.id |
+| inicio | DATE | não |  |
+| fim | DATE | sim |  |
+| setor | VARCHAR(120) | não |  |
+| atividade | TEXT | não |  |
+| agentes | JSON | não |  |
+| responsavel_nome | VARCHAR(120) | não |  |
+| responsavel_conselho | VARCHAR(10) | não |  |
+| responsavel_registro | VARCHAR(20) | não |  |
+| status | VARCHAR(10) | não |  |
+| substituida_por_id | INTEGER | sim | → rh_exposicoes.id |
+| evento_id | INTEGER | sim | → rh_esocial_eventos.id |
+| evento_fim_id | INTEGER | sim | → rh_esocial_eventos.id |
+| versao | INTEGER | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## rh_faixas_salariais
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| cargo_id | INTEGER | não | → cargos.id |
+| nivel | VARCHAR(10) | não |  |
+| salario_minimo | NUMERIC(15, 2) | não |  |
+| salario_maximo | NUMERIC(15, 2) | não |  |
+| vigencia | DATE | não |  |
+
+Únicos compostos: (cargo_id, nivel, vigencia)
 
 ## rh_identidades
 
@@ -4548,7 +13733,94 @@
 | criado_em | DATETIME | não |  |
 | atualizado_em | DATETIME | não |  |
 
-Únicos compostos: (funcionario_id); (usuario_id)
+Únicos compostos: (usuario_id); (funcionario_id)
+
+## rh_integracao_folha
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | único → coligadas.id |
+| parceiro_salarios_id | INTEGER | não | → parceiros.id |
+| parceiro_inss_id | INTEGER | não | → parceiros.id |
+| parceiro_fgts_id | INTEGER | não | → parceiros.id |
+| parceiro_irrf_id | INTEGER | não | → parceiros.id |
+| natureza_id | INTEGER | sim | → naturezas_financeiras.id |
+| dia_vencimento_guias | INTEGER | não |  |
+| titulo_por_funcionario | BOOLEAN | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id)
+
+## rh_interesses_carreira
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| trilha_id | INTEGER | não | → rh_trilhas_carreira.id |
+| funcionario_id | INTEGER | não | → funcionarios.id |
+| registrado_por_id | INTEGER | não | → usuarios.id |
+| motivacao | TEXT | não |  |
+| prontidao | NUMERIC(5, 2) | sim |  |
+| status | VARCHAR(12) | não |  |
+| parecer | TEXT | sim |  |
+| avaliado_por_id | INTEGER | sim | → usuarios.id |
+| avaliado_em | DATETIME | sim |  |
+| versao | INTEGER | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## rh_marcacoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| funcionario_id | INTEGER | não | → funcionarios.id |
+| data_hora | DATETIME | não |  |
+| operacao | VARCHAR(14) | não |  |
+| tipo | VARCHAR(8) | não |  |
+| origem | VARCHAR(8) | não |  |
+| coletor | VARCHAR(30) | sim |  |
+| marcacao_importada_id | INTEGER | sim | → imp_marcacoes_ponto.id |
+| justificativa | TEXT | não |  |
+| status | VARCHAR(9) | não |  |
+| solicitante_id | INTEGER | não | → usuarios.id |
+| aprovador_id | INTEGER | sim | → usuarios.id |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## rh_matricula_etapas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| matricula_id | INTEGER | não | → rh_matriculas.id |
+| etapa_id | INTEGER | não | → rh_trilha_etapas.id |
+| ordem | INTEGER | não |  |
+| prazo | DATE | não |  |
+| frequencia | NUMERIC(5, 2) | sim |  |
+| nota | NUMERIC(4, 2) | sim |  |
+| status | VARCHAR(10) | não |  |
+| registrado_em | DATETIME | sim |  |
+| registrado_por_id | INTEGER | sim | → usuarios.id |
+| evidencia | TEXT | sim |  |
+
+## rh_matriculas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| trilha_id | INTEGER | não | → rh_trilhas.id |
+| funcionario_id | INTEGER | não | → funcionarios.id |
+| data | DATE | não |  |
+| estado | VARCHAR(12) | não |  |
+| conclusao | DATE | sim |  |
+| motivo | TEXT | sim |  |
+| versao | INTEGER | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
 
 ## rh_movimentacoes
 
@@ -4573,6 +13845,463 @@
 | criado_em | DATETIME | não |  |
 | atualizado_em | DATETIME | não |  |
 
+## rh_ocorrencias_ponto
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| apuracao_id | INTEGER | não | → rh_apuracoes_ponto.id |
+| data | DATE | não |  |
+| tipo | VARCHAR(20) | não |  |
+| horas | NUMERIC(7, 2) | não |  |
+| justificativa | TEXT | sim |  |
+| abonada | BOOLEAN | não |  |
+
+## rh_onboarding_itens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| onboarding_id | INTEGER | não | → rh_onboardings.id |
+| descricao | VARCHAR(200) | não |  |
+| area | VARCHAR(20) | não |  |
+| responsavel_id | INTEGER | sim | → usuarios.id |
+| prazo | DATE | não |  |
+| critico | BOOLEAN | não |  |
+| exige_evidencia | BOOLEAN | não |  |
+| status | VARCHAR(10) | não |  |
+| evidencia | TEXT | sim |  |
+| concluido_em | DATETIME | sim |  |
+| concluido_por_id | INTEGER | sim | → usuarios.id |
+
+## rh_onboarding_modelos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| nome | VARCHAR(120) | não |  |
+| cargo_id | INTEGER | sim | → cargos.id |
+| itens | JSON | não |  |
+| ativo | BOOLEAN | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## rh_onboardings
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| funcionario_id | INTEGER | não | → funcionarios.id |
+| modelo_id | INTEGER | não | → rh_onboarding_modelos.id |
+| padrinho_id | INTEGER | sim | → usuarios.id |
+| inicio | DATE | não |  |
+| status | VARCHAR(12) | não |  |
+| avaliacao_nota | INTEGER | sim |  |
+| avaliacao_comentario | TEXT | sim |  |
+| concluido_em | DATETIME | sim |  |
+| motivo | TEXT | sim |  |
+| versao | INTEGER | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## rh_papeis
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| funcionario_id | INTEGER | não | → funcionarios.id |
+| papel | VARCHAR(60) | não |  |
+| inicio | DATE | não |  |
+| fim | DATE | sim |  |
+| publicavel | BOOLEAN | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## rh_pdi_acoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| pdi_id | INTEGER | não | → rh_pdis.id |
+| tipo | VARCHAR(12) | não |  |
+| descricao | TEXT | não |  |
+| responsavel_id | INTEGER | não | → usuarios.id |
+| prazo | DATE | não |  |
+| treinamento_id | INTEGER | sim | → rh_treinamentos.id |
+| obrigatoria | BOOLEAN | não |  |
+| status | VARCHAR(10) | não |  |
+| conclusao | DATE | sim |  |
+| evidencia | TEXT | sim |  |
+| historico | JSON | não |  |
+
+## rh_pdi_avaliacoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| pdi_id | INTEGER | não | → rh_pdis.id |
+| metodo | VARCHAR(22) | não |  |
+| avaliador_id | INTEGER | não | → usuarios.id |
+| nivel_observado | INTEGER | não |  |
+| resultado | VARCHAR(12) | não |  |
+| evidencias | TEXT | não |  |
+| data | DATE | não |  |
+| registrada_em | DATETIME | não |  |
+
+## rh_pdi_checkins
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| pdi_id | INTEGER | não | → rh_pdis.id |
+| data | DATE | não |  |
+| participantes | VARCHAR(300) | não |  |
+| feedback | TEXT | não |  |
+| proximos_passos | TEXT | não |  |
+| autor_id | INTEGER | não | → usuarios.id |
+| registrado_em | DATETIME | não |  |
+
+## rh_pdi_documentos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| pdi_id | INTEGER | não | → rh_pdis.id |
+| acao_id | INTEGER | sim | → rh_pdi_acoes.id |
+| nome | VARCHAR(200) | não |  |
+| tipo_mime | VARCHAR(100) | não |  |
+| tamanho | INTEGER | não |  |
+| sha256 | VARCHAR(64) | não |  |
+| conteudo | BLOB | não |  |
+| enviado_por_id | INTEGER | não | → usuarios.id |
+| enviado_em | DATETIME | não |  |
+
+## rh_pdi_eventos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| pdi_id | INTEGER | não | → rh_pdis.id |
+| data | DATETIME | não |  |
+| usuario_id | INTEGER | sim | → usuarios.id |
+| acao | VARCHAR(30) | não |  |
+| de_status | VARCHAR(12) | sim |  |
+| para_status | VARCHAR(12) | sim |  |
+| detalhe | TEXT | sim |  |
+
+## rh_pdis
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| filial_id | INTEGER | não | → filiais.id |
+| numero | VARCHAR(20) | não |  |
+| funcionario_id | INTEGER | não | → funcionarios.id |
+| gestor_id | INTEGER | não | → usuarios.id |
+| ciclo_id | INTEGER | não | → rh_ciclos_desenvolvimento.id |
+| competencia_id | INTEGER | não | → rh_competencias.id |
+| avaliacao_origem_id | INTEGER | sim | → rh_avaliacoes.id |
+| requisito_id | INTEGER | sim | → rh_requisitos_competencia.id |
+| nivel_atual | INTEGER | sim |  |
+| nivel_alvo | INTEGER | não |  |
+| objetivo | TEXT | não |  |
+| indicador | TEXT | não |  |
+| inicio | DATE | não |  |
+| fim | DATE | não |  |
+| status | VARCHAR(12) | não |  |
+| revisao | INTEGER | não |  |
+| pactuado_em | DATETIME | sim |  |
+| pacto_gestor_id | INTEGER | sim | → usuarios.id |
+| pacto_colaborador_em | DATETIME | sim |  |
+| suspenso_status | VARCHAR(12) | sim |  |
+| motivo | TEXT | sim |  |
+| replanejado_de_id | INTEGER | sim | → rh_pdis.id |
+| proficiencia_id | INTEGER | sim | → rh_proficiencias.id |
+| concluido_em | DATETIME | sim |  |
+| versao | INTEGER | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## rh_plano_demandas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| plano_id | INTEGER | não | → rh_planos_capacidade.id |
+| cargo_id | INTEGER | sim | → cargos.id |
+| competencia_id | INTEGER | não | → rh_competencias.id |
+| nivel_minimo | INTEGER | não |  |
+| quantidade | INTEGER | não |  |
+| acao | VARCHAR(12) | sim |  |
+
+## rh_planos_capacidade
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| filial_id | INTEGER | não | → filiais.id |
+| periodo | VARCHAR(7) | não |  |
+| responsavel_id | INTEGER | não | → usuarios.id |
+| cenario | VARCHAR(10) | não |  |
+| status | VARCHAR(11) | não |  |
+| observacao | TEXT | sim |  |
+| substituido_por_id | INTEGER | sim | → rh_planos_capacidade.id |
+| validado_por_id | INTEGER | sim | → usuarios.id |
+| publicado_em | DATETIME | sim |  |
+| versao | INTEGER | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## rh_proficiencias
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| funcionario_id | INTEGER | não | → funcionarios.id |
+| competencia_id | INTEGER | não | → rh_competencias.id |
+| escala_id | INTEGER | não | → rh_escalas_proficiencia.id |
+| nivel | INTEGER | não |  |
+| origem | VARCHAR(14) | não |  |
+| origem_id | INTEGER | sim |  |
+| metodo | VARCHAR(22) | não |  |
+| avaliador_id | INTEGER | não | → usuarios.id |
+| evidencias | TEXT | não |  |
+| validada_em | DATETIME | não |  |
+| validade | DATE | sim |  |
+| status | VARCHAR(11) | não |  |
+| motivo_revogacao | TEXT | sim |  |
+
+## rh_quadro_lotacao
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| departamento_id | INTEGER | não | → departamentos.id |
+| cargo_id | INTEGER | não | → cargos.id |
+| quantidade_prevista | INTEGER | não |  |
+| observacao | VARCHAR(200) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (filial_id, departamento_id, cargo_id)
+
+## rh_requisicoes_vaga
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| departamento_id | INTEGER | não | → departamentos.id |
+| centro_custo_id | INTEGER | sim | → centros_custo.id |
+| cargo_id | INTEGER | não | → cargos.id |
+| gestor_solicitante | VARCHAR(120) | não |  |
+| responsavel_rh_id | INTEGER | sim | → usuarios.id |
+| motivo | VARCHAR(20) | não |  |
+| justificativa | TEXT | não |  |
+| quantidade_vagas | INTEGER | não |  |
+| salario_minimo | NUMERIC(15, 2) | não |  |
+| salario_maximo | NUMERIC(15, 2) | não |  |
+| tipo_contratacao | VARCHAR(15) | não |  |
+| aprovacao_orcamento | VARCHAR(120) | não |  |
+| status | VARCHAR(12) | não |  |
+| preenchidas | INTEGER | não |  |
+| solicitante_id | INTEGER | não | → usuarios.id |
+| motivo_cancelamento | TEXT | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## rh_requisitos_competencia
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| projeto_id | INTEGER | não | → prj_projetos.id |
+| competencia_id | INTEGER | não | → rh_competencias.id |
+| nivel_minimo | INTEGER | não |  |
+| quantidade | INTEGER | não |  |
+| periodo_inicio | DATE | não |  |
+| periodo_fim | DATE | não |  |
+| solicitante_id | INTEGER | não | → usuarios.id |
+| justificativa | TEXT | não |  |
+| status | VARCHAR(10) | não |  |
+| correlation_id | VARCHAR(36) | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## rh_sindicatos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| codigo | VARCHAR(10) | não | único |
+| nome | VARCHAR(120) | não |  |
+| cnpj | VARCHAR(14) | não |  |
+| data_base_mes | INTEGER | não |  |
+| piso_salarial | NUMERIC(15, 2) | não |  |
+| ativo | BOOLEAN | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (codigo)
+
+## rh_solicitacoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| funcionario_id | INTEGER | não | → funcionarios.id |
+| tipo | VARCHAR(20) | não |  |
+| data | DATE | não |  |
+| descricao | TEXT | não |  |
+| dados | JSON | sim |  |
+| estado | VARCHAR(10) | não |  |
+| resposta | TEXT | sim |  |
+| atendente_id | INTEGER | sim | → usuarios.id |
+| atendido_em | DATETIME | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## rh_treinamento_presencas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| treinamento_id | INTEGER | não | → rh_treinamentos.id |
+| funcionario_id | INTEGER | não | → funcionarios.id |
+| data | DATE | não |  |
+| status | VARCHAR(11) | não |  |
+| nota | NUMERIC(4, 2) | sim |  |
+
+## rh_treinamento_resultados
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| treinamento_id | INTEGER | não | → rh_treinamentos.id |
+| funcionario_id | INTEGER | não | → funcionarios.id |
+| frequencia | NUMERIC(5, 2) | não |  |
+| nota | NUMERIC(4, 2) | sim |  |
+| resultado | VARCHAR(10) | não |  |
+| certificado_validade | DATE | sim |  |
+
+## rh_treinamentos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| filial_id | INTEGER | não | → filiais.id |
+| curso | VARCHAR(120) | não |  |
+| norma | VARCHAR(20) | sim |  |
+| fornecedor_id | INTEGER | sim | → parceiros.id |
+| instrutor | VARCHAR(120) | sim |  |
+| data_inicio | DATE | não |  |
+| data_fim | DATE | não |  |
+| carga_horaria | NUMERIC(7, 2) | não |  |
+| validade_meses | INTEGER | sim |  |
+| nota_minima | NUMERIC(4, 2) | não |  |
+| frequencia_minima | NUMERIC(5, 2) | não |  |
+| custo | NUMERIC(15, 2) | não |  |
+| status | VARCHAR(12) | não |  |
+| resultado_avaliacao | TEXT | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## rh_trilha_etapas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| trilha_id | INTEGER | não | → rh_trilhas.id |
+| ordem | INTEGER | não |  |
+| curso_id | INTEGER | não | → rh_cursos.id |
+| dependencia_ordem | INTEGER | sim |  |
+| obrigatoria | BOOLEAN | não |  |
+| prazo_dias | INTEGER | não |  |
+
+Únicos compostos: (trilha_id, ordem)
+
+## rh_trilhas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| codigo | VARCHAR(20) | não |  |
+| nome | VARCHAR(150) | não |  |
+| publico_cargo_id | INTEGER | sim | → cargos.id |
+| competencia_id | INTEGER | não | → rh_competencias.id |
+| versao_trilha | INTEGER | não |  |
+| vigencia_inicio | DATE | não |  |
+| status | VARCHAR(12) | não |  |
+| versao | INTEGER | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, codigo, versao_trilha)
+
+## rh_trilhas_carreira
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| nome | VARCHAR(150) | não |  |
+| cargo_origem_id | INTEGER | não | → cargos.id |
+| cargo_destino_id | INTEGER | não | → cargos.id |
+| tempo_minimo_meses | INTEGER | não |  |
+| requisitos | JSON | não |  |
+| ativa | BOOLEAN | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## rh_vaga_competencias
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| requisicao_id | INTEGER | não | → rh_requisicoes_vaga.id |
+| competencia_id | INTEGER | não | → rh_competencias.id |
+| nivel_minimo | INTEGER | não |  |
+| eliminatoria | BOOLEAN | não |  |
+
+Únicos compostos: (requisicao_id, competencia_id)
+
+## rh_vaga_etapas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| requisicao_id | INTEGER | não | → rh_requisicoes_vaga.id |
+| nivel | INTEGER | não |  |
+| descricao | VARCHAR(60) | não |  |
+| responsavel_id | INTEGER | sim | → usuarios.id |
+| status | VARCHAR(10) | não |  |
+| decidido_em | DATETIME | sim |  |
+| parecer | VARCHAR(500) | sim |  |
+
+## rh_vinculos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| funcionario_id | INTEGER | não | → funcionarios.id |
+| filial_id | INTEGER | não | → filiais.id |
+| tipo | VARCHAR(12) | não |  |
+| inicio | DATE | não |  |
+| fim | DATE | sim |  |
+| observacao | TEXT | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
 ## saldos_estoque
 
 | Coluna | Tipo | Nulo | Chave / referência |
@@ -4584,6 +14313,476 @@
 | custo_medio | NUMERIC(15, 4) | não |  |
 
 Únicos compostos: (produto_id, local_id)
+
+## seg_acessos_temporarios
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| usuario_id | INTEGER | não | → usuarios.id |
+| coligada_id | INTEGER | não | → coligadas.id |
+| sistema | VARCHAR(12) | não |  |
+| perfil_id | INTEGER | não | → perfis.id |
+| inicio | DATETIME | não |  |
+| fim | DATETIME | não |  |
+| motivo | TEXT | não |  |
+| origem | VARCHAR(20) | não |  |
+| solicitacao_id | INTEGER | sim | → seg_solicitacoes_acesso.id |
+| concedido_por | INTEGER | sim | → usuarios.id |
+| status | VARCHAR(10) | não |  |
+| revogado_em | DATETIME | sim |  |
+| motivo_revogacao | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## seg_auditoria_arquivos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| tabela | VARCHAR(30) | não |  |
+| arquivo | VARCHAR(400) | não |  |
+| sha256 | VARCHAR(64) | não |  |
+| tamanho | INTEGER | não |  |
+| linhas | INTEGER | não |  |
+| id_inicial | INTEGER | não |  |
+| id_final | INTEGER | não |  |
+| data_inicial | DATETIME | não |  |
+| data_final | DATETIME | não |  |
+| corte | DATETIME | não |  |
+| gerado_em | DATETIME | não |  |
+
+## seg_campanhas_revisao
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| numero | INTEGER | não |  |
+| campanha | VARCHAR(120) | não |  |
+| escopo | VARCHAR(12) | não |  |
+| gestor_revisor_id | INTEGER | não | → usuarios.id |
+| prazo | DATE | não |  |
+| ambiente | VARCHAR(12) | não |  |
+| escopo_governanca | TEXT | sim |  |
+| status | VARCHAR(12) | não |  |
+| iniciada_em | DATETIME | sim |  |
+| data_conclusao | DATETIME | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## seg_credenciais_tecnicas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| tipo | VARCHAR(10) | não |  |
+| aplicativo | VARCHAR(80) | não |  |
+| id_credencial | VARCHAR(40) | não | único |
+| segredo_hash | VARCHAR(64) | sim |  |
+| cofre_segredo | VARCHAR(200) | sim |  |
+| provedor_id | INTEGER | sim | → seg_provedores_identidade.id |
+| escopos | VARCHAR(200) | não |  |
+| vigencia_inicio | DATE | não |  |
+| vigencia_fim | DATE | sim |  |
+| periodicidade_dias | INTEGER | não |  |
+| proxima_rotacao | DATE | não |  |
+| ultimo_uso | DATETIME | sim |  |
+| responsavel_id | INTEGER | não | → usuarios.id |
+| perfil_padrao_id | INTEGER | sim | → perfis.id |
+| ambiente | VARCHAR(12) | não |  |
+| status | VARCHAR(10) | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (id_credencial)
+
+## seg_credencial_rotacoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| credencial_id | INTEGER | não | → seg_credenciais_tecnicas.id |
+| data | DATETIME | não |  |
+| operador_id | INTEGER | não | → usuarios.id |
+| resultado | VARCHAR(200) | não |  |
+| revogada | BOOLEAN | não |  |
+
+## seg_desligamento_sistemas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| desligamento_id | INTEGER | não | → seg_desligamentos.id |
+| aplicacao | VARCHAR(80) | não |  |
+| acesso_antigo | VARCHAR(200) | não |  |
+| acao | VARCHAR(20) | não |  |
+| resultado | VARCHAR(300) | sim |  |
+
+## seg_desligamentos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| usuario_id | INTEGER | não | → usuarios.id |
+| data_efetiva | DATE | não |  |
+| motivo_alteracao | TEXT | não |  |
+| revogar_sessoes | BOOLEAN | não |  |
+| revogar_tokens | BOOLEAN | não |  |
+| transferir_tarefas_para_id | INTEGER | sim | → usuarios.id |
+| conferente_rh_gestor_id | INTEGER | sim | → usuarios.id |
+| solicitante_id | INTEGER | não | → usuarios.id |
+| ambiente | VARCHAR(12) | não |  |
+| status | VARCHAR(10) | não |  |
+| conferido_em | DATETIME | sim |  |
+| executado_em | DATETIME | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## seg_dispositivos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| usuario_id | INTEGER | não | → usuarios.id |
+| impressao | VARCHAR(64) | não |  |
+| descricao | VARCHAR(200) | não |  |
+| primeiro_acesso | DATETIME | não |  |
+| ultimo_acesso | DATETIME | não |  |
+| ultimo_ip | VARCHAR(45) | sim |  |
+| confiavel_ate | DATETIME | sim |  |
+| bloqueado | BOOLEAN | não |  |
+
+Únicos compostos: (usuario_id, impressao)
+
+## seg_escopos_registro
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| recurso | VARCHAR(20) | não |  |
+| perfil_id | INTEGER | sim | → perfis.id |
+| usuario_id | INTEGER | sim | → usuarios.id |
+| campo | VARCHAR(30) | não |  |
+| valores | VARCHAR(500) | sim |  |
+| proprio_usuario | BOOLEAN | não |  |
+| descricao | VARCHAR(200) | sim |  |
+| ativo | BOOLEAN | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## seg_historico_concessoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| data_hora | DATETIME | não |  |
+| usuario_id | INTEGER | não | → usuarios.id |
+| coligada_id | INTEGER | sim | → coligadas.id |
+| sistema | VARCHAR(12) | sim |  |
+| perfil_id | INTEGER | sim | → perfis.id |
+| supervisor | BOOLEAN | não |  |
+| operacao | VARCHAR(12) | não |  |
+| origem | VARCHAR(14) | não |  |
+| referencia | VARCHAR(60) | sim |  |
+| temporario_ate | DATETIME | sim |  |
+| autor_id | INTEGER | sim | → usuarios.id |
+| motivo | VARCHAR(500) | sim |  |
+
+## seg_identidades_externas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| usuario_id | INTEGER | não | → usuarios.id |
+| origem | VARCHAR(30) | não |  |
+| id_externo | VARCHAR(200) | não |  |
+| criado_em | DATETIME | não |  |
+| ultimo_uso | DATETIME | sim |  |
+
+Únicos compostos: (origem, id_externo)
+
+## seg_incidente_acoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| incidente_id | INTEGER | não | → seg_incidentes.id |
+| descricao | VARCHAR(300) | não |  |
+| responsavel_id | INTEGER | sim | → usuarios.id |
+| prazo | DATE | sim |  |
+| evidencia | VARCHAR(500) | sim |  |
+| concluida | BOOLEAN | não |  |
+
+## seg_incidentes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| id_incidente | VARCHAR(20) | não | único |
+| titulo | VARCHAR(150) | não |  |
+| origem_deteccao | VARCHAR(14) | não |  |
+| severidade | VARCHAR(8) | não |  |
+| data_descoberta | DATETIME | não |  |
+| ativos_afetados | TEXT | não |  |
+| responsavel_investigacao_id | INTEGER | não | → usuarios.id |
+| medidas_contencao | TEXT | sim |  |
+| envolve_dados_pessoais | BOOLEAN | não |  |
+| causa_raiz | TEXT | sim |  |
+| licoes_aprendidas | TEXT | sim |  |
+| chave_deteccao | VARCHAR(80) | sim |  |
+| ambiente | VARCHAR(12) | não |  |
+| status | VARCHAR(16) | não |  |
+| contido_em | DATETIME | sim |  |
+| encerrado_em | DATETIME | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (id_incidente)
+
+## seg_log_imutavel
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| sequencia | INTEGER | não | único |
+| entidade | VARCHAR(60) | não |  |
+| registro_id | VARCHAR(40) | sim |  |
+| tipo_evento | VARCHAR(20) | não |  |
+| usuario_id | INTEGER | sim |  |
+| timestamp_utc | DATETIME | não |  |
+| justificativa | TEXT | sim |  |
+| valor_antes | TEXT | sim |  |
+| valor_depois | TEXT | sim |  |
+| campos_alterados | TEXT | sim |  |
+| documento_id | VARCHAR(60) | sim |  |
+| origem_ids | TEXT | sim |  |
+| origem_ate | INTEGER | sim |  |
+| origem_hash | VARCHAR(64) | sim |  |
+| hash_anterior | VARCHAR(64) | não |  |
+| hash_evento | VARCHAR(64) | não |  |
+
+Únicos compostos: (sequencia)
+
+## seg_mfa
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| usuario_id | INTEGER | não | único → usuarios.id |
+| tipo | VARCHAR(8) | não |  |
+| segredo | BLOB | não |  |
+| ativo | BOOLEAN | não |  |
+| criado_em | DATETIME | não |  |
+| confirmado_em | DATETIME | sim |  |
+| ultimo_passo | INTEGER | não |  |
+| codigos_recuperacao | TEXT | não |  |
+
+Únicos compostos: (usuario_id)
+
+## seg_politica_acesso
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| metodo | VARCHAR(12) | não |  |
+| mfa_obrigatorio | BOOLEAN | não |  |
+| mfa_admin_obrigatorio | BOOLEAN | não |  |
+| mfa_tipos | VARCHAR(40) | não |  |
+| recuperacao_conta | VARCHAR(20) | não |  |
+| dispositivo_confiavel_dias | INTEGER | não |  |
+| escopo_governanca | TEXT | sim |  |
+| alterado_por | INTEGER | sim | → usuarios.id |
+| alterado_em | DATETIME | sim |  |
+
+## seg_politica_excecoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| usuario_id | INTEGER | não | → usuarios.id |
+| motivo | VARCHAR(500) | não |  |
+| vigencia | DATE | não |  |
+| autor_id | INTEGER | sim | → usuarios.id |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## seg_provedores_identidade
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| codigo | VARCHAR(20) | não | único |
+| nome | VARCHAR(80) | não |  |
+| protocolo | VARCHAR(6) | não |  |
+| emissor | VARCHAR(300) | não |  |
+| client_id | VARCHAR(200) | não |  |
+| client_secret | BLOB | sim |  |
+| authorization_endpoint | VARCHAR(300) | não |  |
+| token_endpoint | VARCHAR(300) | não |  |
+| userinfo_endpoint | VARCHAR(300) | sim |  |
+| jwks_uri | VARCHAR(300) | sim |  |
+| algoritmo | VARCHAR(8) | não |  |
+| escopos | VARCHAR(200) | não |  |
+| redirect_uri | VARCHAR(300) | não |  |
+| dominios_permitidos | VARCHAR(300) | sim |  |
+| tempo_sessao | INTEGER | não |  |
+| mfa_politica | VARCHAR(10) | não |  |
+| provisionamento | VARCHAR(8) | não |  |
+| ambiente | VARCHAR(12) | não |  |
+| escopo_governanca | TEXT | sim |  |
+| estado_conector | VARCHAR(10) | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (codigo)
+
+## seg_revisao_itens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| campanha_id | INTEGER | não | → seg_campanhas_revisao.id |
+| usuario_id | INTEGER | não | → usuarios.id |
+| sistema | VARCHAR(12) | não |  |
+| perfil_id | INTEGER | sim | → perfis.id |
+| supervisor | BOOLEAN | não |  |
+| ultimo_acesso | DATETIME | sim |  |
+| alerta | VARCHAR(200) | sim |  |
+| decisao | VARCHAR(8) | não |  |
+| motivo | VARCHAR(500) | sim |  |
+| decidido_por | INTEGER | sim | → usuarios.id |
+| decidido_em | DATETIME | sim |  |
+| aplicado | BOOLEAN | não |  |
+
+## seg_sessao_detalhes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| sessao_id | INTEGER | não | único → sessoes.id |
+| dispositivo_id | INTEGER | sim | → seg_dispositivos.id |
+| token_id_hash | VARCHAR(16) | não |  |
+| local_aproximado | VARCHAR(45) | sim |  |
+| metodo | VARCHAR(10) | não |  |
+| revogada_por | INTEGER | sim | → usuarios.id |
+| revogada_em | DATETIME | sim |  |
+| motivo_revogacao | VARCHAR(255) | sim |  |
+
+Únicos compostos: (sessao_id)
+
+## seg_sod_conflitos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| regra_id | INTEGER | não | → seg_sod_regras.id |
+| papel_a | VARCHAR(60) | não |  |
+| papel_b | VARCHAR(60) | não |  |
+| motivo | VARCHAR(255) | não |  |
+| mitigacao | VARCHAR(255) | sim |  |
+
+## seg_sod_excecoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| regra_id | INTEGER | não | → seg_sod_regras.id |
+| usuario_id | INTEGER | não | → usuarios.id |
+| motivo | TEXT | não |  |
+| vigencia_inicio | DATE | não |  |
+| vigencia_fim | DATE | não |  |
+| status | VARCHAR(10) | não |  |
+| solicitante_id | INTEGER | não | → usuarios.id |
+| aprovador_id | INTEGER | sim | → usuarios.id |
+| decidido_em | DATETIME | sim |  |
+| parecer | VARCHAR(500) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## seg_sod_regras
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| codigo | VARCHAR(20) | não |  |
+| par_operacoes | VARCHAR(200) | não |  |
+| risco | TEXT | não |  |
+| gravidade | VARCHAR(8) | não |  |
+| controle_compensatorio | TEXT | sim |  |
+| excecao_permitida | BOOLEAN | não |  |
+| aprovacao_compliance | BOOLEAN | não |  |
+| ambiente | VARCHAR(12) | não |  |
+| escopo_governanca | TEXT | sim |  |
+| status | VARCHAR(10) | não |  |
+| responsavel_id | INTEGER | sim | → usuarios.id |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, codigo)
+
+## seg_solicitacao_etapas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| solicitacao_id | INTEGER | não | → seg_solicitacoes_acesso.id |
+| etapa | VARCHAR(10) | não |  |
+| aprovador_id | INTEGER | não | → usuarios.id |
+| decisao | VARCHAR(10) | não |  |
+| data | DATETIME | não |  |
+| justificativa | VARCHAR(500) | sim |  |
+
+## seg_solicitacoes_acesso
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| numero | INTEGER | não |  |
+| solicitante_id | INTEGER | não | → usuarios.id |
+| beneficiario_id | INTEGER | não | → usuarios.id |
+| sistema | VARCHAR(12) | não |  |
+| perfil_id | INTEGER | não | → perfis.id |
+| justificativa | TEXT | não |  |
+| prazo_acesso | DATE | sim |  |
+| gestor_aprovador_id | INTEGER | não | → usuarios.id |
+| seguranca_aprovador_id | INTEGER | não | → usuarios.id |
+| ambiente | VARCHAR(12) | não |  |
+| status | VARCHAR(16) | não |  |
+| conflito_sod | VARCHAR(500) | sim |  |
+| concedida_em | DATETIME | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## seg_sso_estados
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| state | VARCHAR(64) | não | único |
+| provedor_id | INTEGER | não | → seg_provedores_identidade.id |
+| code_verifier | VARCHAR(128) | não |  |
+| nonce | VARCHAR(64) | não |  |
+| criado_em | DATETIME | não |  |
+| usado_em | DATETIME | sim |  |
+
+Únicos compostos: (state)
+
+## seg_sso_mapeamentos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| provedor_id | INTEGER | não | → seg_provedores_identidade.id |
+| claim | VARCHAR(60) | não |  |
+| campo_usuario | VARCHAR(20) | não |  |
+| transformacao | VARCHAR(14) | não |  |
 
 ## senha_historico
 
@@ -4647,6 +14846,541 @@
 | revogada | BOOLEAN | não |  |
 
 Únicos compostos: (jti)
+
+## srv_aceite_documentos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| aceite_id | INTEGER | não | → srv_aceites.id |
+| tipo | VARCHAR(30) | não |  |
+| nome | VARCHAR(200) | não |  |
+| versao_doc | INTEGER | não |  |
+| sha256 | VARCHAR(64) | não |  |
+| conteudo | BLOB | não |  |
+| enviado_em | DATETIME | não |  |
+
+## srv_aceite_ressalvas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| aceite_id | INTEGER | não | → srv_aceites.id |
+| descricao | TEXT | não |  |
+| acao | TEXT | não |  |
+| prazo | DATE | não |  |
+| assinatura | VARCHAR(120) | sim |  |
+| estado | VARCHAR(9) | não |  |
+| evidencia | TEXT | sim |  |
+| resolvida_em | DATETIME | sim |  |
+
+## srv_aceites
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| os_id | INTEGER | não | → srv_ordens.id |
+| tentativa | INTEGER | não |  |
+| status | VARCHAR(10) | não |  |
+| responsavel_aceite | VARCHAR(120) | sim |  |
+| documento_responsavel | VARCHAR(30) | sim |  |
+| data | DATETIME | sim |  |
+| resultado | VARCHAR(20) | sim |  |
+| checklist | JSON | não |  |
+| assinatura_sha256 | VARCHAR(64) | sim |  |
+| assinatura | TEXT | sim |  |
+| motivo | TEXT | sim |  |
+| solicitado_por_id | INTEGER | não | → usuarios.id |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## srv_catalogo
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| codigo | VARCHAR(20) | não |  |
+| descricao | VARCHAR(120) | não |  |
+| categoria | VARCHAR(30) | não |  |
+| prazo_padrao_horas | NUMERIC(15, 4) | não |  |
+| garantia_dias | INTEGER | não |  |
+| preco_base | NUMERIC(15, 2) | não |  |
+| unidade_cobranca | VARCHAR(10) | não |  |
+| codigo_tributacao_nacional | VARCHAR(6) | não |  |
+| codigo_nbs | VARCHAR(9) | sim |  |
+| aliquota_iss | NUMERIC(5, 2) | não |  |
+| iss_retido | BOOLEAN | não |  |
+| retem_inss | BOOLEAN | não |  |
+| checklist_id | INTEGER | sim | → srv_checklists.id |
+| ativo | BOOLEAN | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, codigo)
+
+## srv_catalogo_componentes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| servico_id | INTEGER | não | → srv_catalogo.id |
+| tipo | VARCHAR(10) | não |  |
+| produto_id | INTEGER | sim | → produtos.id |
+| descricao | VARCHAR(120) | não |  |
+| quantidade | NUMERIC(15, 4) | não |  |
+| custo_unitario | NUMERIC(15, 4) | não |  |
+| preco_unitario | NUMERIC(15, 4) | não |  |
+
+## srv_chamado_eventos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| chamado_id | INTEGER | não | → srv_chamados.id |
+| data | DATETIME | não |  |
+| tipo | VARCHAR(15) | não |  |
+| canal | VARCHAR(12) | sim |  |
+| responsavel | VARCHAR(120) | sim |  |
+| resumo | VARCHAR(500) | não |  |
+
+## srv_chamados
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| cliente_id | INTEGER | não | → parceiros.id |
+| contato | VARCHAR(120) | sim |  |
+| canal | VARCHAR(12) | não |  |
+| assunto | VARCHAR(120) | não |  |
+| descricao | TEXT | não |  |
+| produto_id | INTEGER | sim | → produtos.id |
+| servico_id | INTEGER | sim | → srv_catalogo.id |
+| numero_serie | VARCHAR(60) | sim |  |
+| nf_origem_id | INTEGER | sim | → movimentos.id |
+| formalizacao_id | INTEGER | sim | → cml_formalizacoes.id |
+| foto | VARCHAR(500) | sim |  |
+| prioridade | VARCHAR(8) | não |  |
+| estado | VARCHAR(20) | não |  |
+| responsavel_id | INTEGER | sim | → usuarios.id |
+| politica_id | INTEGER | sim | → srv_sla_politicas.id |
+| aberto_em | DATETIME | não |  |
+| prazo_resposta | DATETIME | sim |  |
+| prazo_resolucao | DATETIME | sim |  |
+| primeira_resposta_em | DATETIME | sim |  |
+| resolvido_em | DATETIME | sim |  |
+| encerrado_em | DATETIME | sim |  |
+| pausado_desde | DATETIME | sim |  |
+| minutos_pausados | INTEGER | não |  |
+| nivel_escalonamento | INTEGER | não |  |
+| resolucao | TEXT | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (filial_id, numero)
+
+## srv_checklists
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| descricao | VARCHAR(120) | não |  |
+| categoria | VARCHAR(30) | sim |  |
+| itens | TEXT | não |  |
+| ativo | BOOLEAN | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## srv_escalonamentos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| chamado_id | INTEGER | não | → srv_chamados.id |
+| nivel | INTEGER | não |  |
+| responsavel | VARCHAR(120) | não |  |
+| data | DATETIME | não |  |
+| acao | VARCHAR(255) | não |  |
+| motivo | VARCHAR(255) | não |  |
+| automatico | BOOLEAN | não |  |
+
+## srv_execucao_itens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| execucao_id | INTEGER | não | → srv_execucoes.id |
+| criterio | VARCHAR(160) | não |  |
+| tipo | VARCHAR(8) | não |  |
+| obrigatorio | BOOLEAN | não |  |
+| exige_evidencia | BOOLEAN | não |  |
+| minimo | NUMERIC(15, 4) | sim |  |
+| maximo | NUMERIC(15, 4) | sim |  |
+| unidade | VARCHAR(10) | sim |  |
+| valor_medido | NUMERIC(15, 4) | sim |  |
+| resultado | VARCHAR(8) | não |  |
+| evidencia | VARCHAR(500) | sim |  |
+
+## srv_execucoes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| os_id | INTEGER | não | → srv_ordens.id |
+| tecnico_id | INTEGER | sim | → srv_tecnicos.id |
+| checklist_id | INTEGER | sim | → srv_checklists.id |
+| chegada | DATETIME | sim |  |
+| saida | DATETIME | sim |  |
+| horas | NUMERIC(15, 4) | não |  |
+| procedimentos | TEXT | sim |  |
+| medicoes | TEXT | sim |  |
+| fotos_antes | TEXT | sim |  |
+| fotos_depois | TEXT | sim |  |
+| estado | VARCHAR(12) | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## srv_faturamento_itens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| faturamento_id | INTEGER | não | → srv_faturamentos.id |
+| descricao | VARCHAR(160) | não |  |
+| servico_id | INTEGER | sim | → srv_catalogo.id |
+| produto_id | INTEGER | sim | → produtos.id |
+| quantidade | NUMERIC(15, 4) | não |  |
+| valor_unitario | NUMERIC(15, 4) | não |  |
+| total | NUMERIC(15, 2) | não |  |
+
+## srv_faturamentos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| os_id | INTEGER | não | → srv_ordens.id |
+| tomador_id | INTEGER | não | → parceiros.id |
+| documento | VARCHAR(6) | não |  |
+| municipio_servico | VARCHAR(7) | não |  |
+| codigo_servico | VARCHAR(6) | não |  |
+| discriminacao | TEXT | não |  |
+| condicao_pagamento_id | INTEGER | sim | → condicoes_pagamento.id |
+| natureza_id | INTEGER | sim | → naturezas_financeiras.id |
+| valor_servicos | NUMERIC(15, 2) | não |  |
+| desconto | NUMERIC(15, 2) | não |  |
+| aliquota_iss | NUMERIC(5, 2) | não |  |
+| valor_iss | NUMERIC(15, 2) | não |  |
+| iss_retido | BOOLEAN | não |  |
+| retencao_irrf | NUMERIC(15, 2) | não |  |
+| retencao_pis | NUMERIC(15, 2) | não |  |
+| retencao_cofins | NUMERIC(15, 2) | não |  |
+| retencao_csll | NUMERIC(15, 2) | não |  |
+| retencao_inss | NUMERIC(15, 2) | não |  |
+| valor_liquido | NUMERIC(15, 2) | não |  |
+| estado | VARCHAR(10) | não |  |
+| nfse_id | INTEGER | sim | → fis_nfse.id |
+| titulos | TEXT | não |  |
+| motivo | VARCHAR(255) | sim |  |
+| emitido_em | DATETIME | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (filial_id, numero)
+
+## srv_garantia_ocorrencias
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| garantia_id | INTEGER | não | → srv_garantias.id |
+| data | DATE | não |  |
+| problema | VARCHAR(500) | não |  |
+| decisao | VARCHAR(12) | não |  |
+| justificativa | VARCHAR(500) | sim |  |
+| chamado_id | INTEGER | sim | → srv_chamados.id |
+
+## srv_garantias
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| os_id | INTEGER | sim |  |
+| cliente_id | INTEGER | não | → parceiros.id |
+| servico_id | INTEGER | sim | → srv_catalogo.id |
+| produto_id | INTEGER | sim | → produtos.id |
+| numero_serie | VARCHAR(60) | sim |  |
+| data_inicio | DATE | não |  |
+| prazo_dias | INTEGER | não |  |
+| data_fim | DATE | não |  |
+| cobertura | TEXT | não |  |
+| exclusoes | TEXT | sim |  |
+| estado | VARCHAR(10) | não |  |
+| motivo_cancelamento | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## srv_orcamento_itens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| orcamento_id | INTEGER | não | → srv_orcamentos.id |
+| tipo | VARCHAR(8) | não |  |
+| servico_id | INTEGER | sim | → srv_catalogo.id |
+| produto_id | INTEGER | sim | → produtos.id |
+| descricao | VARCHAR(120) | não |  |
+| quantidade | NUMERIC(15, 4) | não |  |
+| preco_unitario | NUMERIC(15, 4) | não |  |
+| total | NUMERIC(15, 2) | não |  |
+
+## srv_orcamentos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| cliente_id | INTEGER | não | → parceiros.id |
+| chamado_id | INTEGER | sim | → srv_chamados.id |
+| validade | DATE | não |  |
+| horas_previstas | NUMERIC(15, 4) | não |  |
+| subtotal | NUMERIC(15, 2) | não |  |
+| desconto | NUMERIC(15, 2) | não |  |
+| valor_iss | NUMERIC(15, 2) | não |  |
+| total | NUMERIC(15, 2) | não |  |
+| estado | VARCHAR(10) | não |  |
+| observacao | TEXT | sim |  |
+| motivo | VARCHAR(255) | sim |  |
+| decidido_em | DATETIME | sim |  |
+| os_id | INTEGER | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (filial_id, numero)
+
+## srv_ordens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| filial_id | INTEGER | não | → filiais.id |
+| numero | INTEGER | não |  |
+| tipo | VARCHAR(10) | não |  |
+| cliente_id | INTEGER | não | → parceiros.id |
+| chamado_id | INTEGER | sim | → srv_chamados.id |
+| orcamento_id | INTEGER | sim | → srv_orcamentos.id |
+| servico_id | INTEGER | sim | → srv_catalogo.id |
+| em_garantia | BOOLEAN | não |  |
+| garantia_id | INTEGER | sim | → srv_garantias.id |
+| endereco | VARCHAR(255) | sim |  |
+| uf | VARCHAR(2) | sim |  |
+| descricao_escopo | TEXT | não |  |
+| tecnico_id | INTEGER | sim | → srv_tecnicos.id |
+| agendamento_inicio | DATETIME | sim |  |
+| agendamento_fim | DATETIME | sim |  |
+| local_id | INTEGER | sim | → locais_estoque.id |
+| valor_previsto | NUMERIC(15, 2) | não |  |
+| estado | VARCHAR(12) | não |  |
+| concluida_em | DATETIME | sim |  |
+| responsavel_cliente | VARCHAR(120) | sim |  |
+| assinatura_aceite | TEXT | sim |  |
+| pendencias_aceite | VARCHAR(500) | sim |  |
+| observacao_cliente | VARCHAR(500) | sim |  |
+| aceite_em | DATETIME | sim |  |
+| motivo_cancelamento | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (filial_id, numero)
+
+## srv_os_atividades
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| os_id | INTEGER | não | → srv_ordens.id |
+| tarefa | VARCHAR(160) | não |  |
+| responsavel | VARCHAR(120) | sim |  |
+| servico_id | INTEGER | sim | → srv_catalogo.id |
+| quantidade | NUMERIC(15, 4) | não |  |
+| horas_previstas | NUMERIC(15, 4) | não |  |
+| horas_realizadas | NUMERIC(15, 4) | não |  |
+| preco_unitario | NUMERIC(15, 4) | não |  |
+| concluida | BOOLEAN | não |  |
+
+## srv_os_campo
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| os_id | INTEGER | não | único → srv_ordens.id |
+| despachada_em | DATETIME | sim |  |
+| despachada_por_id | INTEGER | sim | → usuarios.id |
+| pausas | JSON | não |  |
+| em_pausa | BOOLEAN | não |  |
+| validacao | VARCHAR(10) | não |  |
+| validacao_por_id | INTEGER | sim | → usuarios.id |
+| validacao_em | DATETIME | sim |  |
+| validacao_parecer | TEXT | sim |  |
+| reaberturas | INTEGER | não |  |
+| historico | JSON | não |  |
+| versao | INTEGER | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (os_id)
+
+## srv_os_materiais
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| os_id | INTEGER | não | → srv_ordens.id |
+| produto_id | INTEGER | não | → produtos.id |
+| quantidade_prevista | NUMERIC(15, 4) | não |  |
+| quantidade_consumida | NUMERIC(15, 4) | não |  |
+| quantidade_devolvida | NUMERIC(15, 4) | não |  |
+| custo_unitario | NUMERIC(15, 4) | não |  |
+| preco_unitario | NUMERIC(15, 4) | não |  |
+| cobrar | BOOLEAN | não |  |
+
+## srv_os_material_lotes
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| material_id | INTEGER | não | → srv_os_materiais.id |
+| lote_id | INTEGER | sim | → est_lotes.id |
+| numero_serie | VARCHAR(60) | sim |  |
+| quantidade | NUMERIC(15, 4) | não |  |
+
+## srv_os_tarefas_campo
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| atividade_id | INTEGER | não | único → srv_os_atividades.id |
+| habilidade | VARCHAR(60) | sim |  |
+| tempo_previsto_min | INTEGER | não |  |
+| estado | VARCHAR(12) | não |  |
+
+Únicos compostos: (atividade_id)
+
+## srv_os_visitas_campo
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| os_id | INTEGER | não | → srv_ordens.id |
+| tecnico_id | INTEGER | sim | → srv_tecnicos.id |
+| entrada | DATETIME | não |  |
+| saida | DATETIME | sim |  |
+| latitude | NUMERIC(9, 6) | sim |  |
+| longitude | NUMERIC(9, 6) | sim |  |
+| ocorrencia | TEXT | sim |  |
+
+## srv_sla_politicas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| codigo | VARCHAR(20) | não |  |
+| descricao | VARCHAR(120) | não |  |
+| contrato | VARCHAR(60) | sim |  |
+| cliente_id | INTEGER | sim | → parceiros.id |
+| expediente_inicio | VARCHAR(5) | não |  |
+| expediente_fim | VARCHAR(5) | não |  |
+| usa_calendario | BOOLEAN | não |  |
+| regras | TEXT | não |  |
+| niveis | TEXT | não |  |
+| ativo | BOOLEAN | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (coligada_id, codigo)
+
+## srv_tecnicos
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| coligada_id | INTEGER | não | → coligadas.id |
+| nome | VARCHAR(120) | não |  |
+| funcionario_id | INTEGER | sim | → funcionarios.id |
+| telefone | VARCHAR(30) | sim |  |
+| regiao_ufs | VARCHAR(80) | não |  |
+| habilidades | VARCHAR(255) | não |  |
+| jornada_inicio | VARCHAR(5) | não |  |
+| jornada_fim | VARCHAR(5) | não |  |
+| deslocamento_padrao_min | INTEGER | não |  |
+| atende_fim_semana | BOOLEAN | não |  |
+| ativo | BOOLEAN | não |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+## srv_triagem_criterios
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| id | INTEGER | não | PK |
+| triagem_id | INTEGER | não | → srv_triagens.id |
+| validacao | VARCHAR(120) | não |  |
+| resultado | VARCHAR(8) | não |  |
+| observacao | VARCHAR(255) | sim |  |
+
+## srv_triagens
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| chamado_id | INTEGER | não | único → srv_chamados.id |
+| sintoma | TEXT | não |  |
+| diagnostico_inicial | TEXT | sim |  |
+| pecas | TEXT | não |  |
+| garantia_id | INTEGER | sim | → srv_garantias.id |
+| elegivel_garantia | BOOLEAN | não |  |
+| contrato_ativo | VARCHAR(60) | sim |  |
+| sla_contratado | VARCHAR(120) | sim |  |
+| tecnico_id | INTEGER | sim | → srv_tecnicos.id |
+| estado | VARCHAR(10) | não |  |
+| decisao | VARCHAR(12) | sim |  |
+| justificativa | VARCHAR(500) | sim |  |
+| orcamento_id | INTEGER | sim | → srv_orcamentos.id |
+| os_id | INTEGER | sim | → srv_ordens.id |
+| concluida_em | DATETIME | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
+
+Únicos compostos: (chamado_id)
+
+## srv_visitas
+
+| Coluna | Tipo | Nulo | Chave / referência |
+|---|---|---|---|
+| tecnico_id | INTEGER | não | → srv_tecnicos.id |
+| os_id | INTEGER | sim | → srv_ordens.id |
+| cliente_id | INTEGER | não | → parceiros.id |
+| endereco | VARCHAR(255) | sim |  |
+| uf | VARCHAR(2) | sim |  |
+| inicio | DATETIME | não |  |
+| fim | DATETIME | não |  |
+| deslocamento_min | INTEGER | não |  |
+| estado | VARCHAR(10) | não |  |
+| observacao | VARCHAR(255) | sim |  |
+| id | INTEGER | não | PK |
+| criado_em | DATETIME | não |  |
+| atualizado_em | DATETIME | não |  |
 
 ## tabelas_preco
 
@@ -5266,6 +16000,12 @@
 | limite_valor | NUMERIC(15, 2) | sim |  |
 | justificativa | VARCHAR(255) | não |  |
 | ativa | BOOLEAN | não |  |
+| estado | VARCHAR(9) | não |  |
+| criada_por_id | INTEGER | sim | → usuarios.id |
+| aprovada_por_id | INTEGER | sim | → usuarios.id |
+| revogada_por_id | INTEGER | sim | → usuarios.id |
+| revogada_em | DATETIME | sim |  |
+| motivo_revogacao | VARCHAR(255) | sim |  |
 | id | INTEGER | não | PK |
 | criado_em | DATETIME | não |  |
 | atualizado_em | DATETIME | não |  |
