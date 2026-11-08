@@ -50,6 +50,8 @@ const Gov = modulo(() => import('./pages/cadastros_governanca')) // v5 domínio 
 const PorS = modulo(() => import('./pages/portal_servicos')) // v5 domínio 03
 const CmpV5 = modulo(() => import('./pages/compras_v5')) // v5 domínio 04
 const OpV5 = modulo(() => import('./pages/v5_operacoes')) // v5 domínios 07/08
+const Intel = modulo(() => import('./pages/inteligencia')) // IJP Intelligence
+const CompOne = modulo(() => import('./pages/complementos_one')) // campos IJP One
 const Dsv = modulo(() => import('./pages/desenvolvimento')) // RH — competências e PDI (v5/v6)
 const DsvRH = modulo(() => import('./pages/desenvolvimento_rh')) // RH — domínio 14 completo
 const Chat = lazy(() => import('./pages/chat'))
@@ -304,7 +306,7 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/bi/construtor', <Bi.ConstrutorRelatorios />], ['/bi/aging', <Bi.AgingBI />], ['/bi/margem', <Bi.MargemBI />],
   ['/bi/fluxo', <Bi.FluxoBI />], ['/bi/previsoes', <Bi.Previsoes />], ['/bi/anomalias', <Bi.Anomalias />],
   ['/bi/alertas', <Bi.AlertasGerenciais />], ['/bi/agendados', <Bi.RelatoriosAgendados />], ['/bi/auditoria', <Bi.AuditoriaDados />],
-  ['/portal', <Portal />], ['/portal/carrinho', <PorC.Carrinho />], ['/portal/servicos', <PorS.default />], ['/compras/nc-fornecimento', <CmpV5.NcFornecimento />], ['/estoque/inspecao-retorno', <OpV5.InspecoesRetorno />], ['/cadastros/credito-aprovacoes', <OpV5.CreditoAprovacoes />], ['/fiscal/rejeicoes', <OpV5.RejeicoesNFe />], ['/fiscal/regras-versoes', <OpV5.VersoesRegrasFiscais />], ['/compras/ordens-versoes', <CmpV5.VersoesOrdem />], ['/cadastros/ficha-tecnica', <FichaTecnicaProdutos />], ['/portal/politicas', <Corp.MinhasPoliticas />],
+  ['/portal', <Portal />], ['/portal/carrinho', <PorC.Carrinho />], ['/portal/servicos', <PorS.default />], ['/compras/nc-fornecimento', <CmpV5.NcFornecimento />], ['/estoque/inspecao-retorno', <OpV5.InspecoesRetorno />], ['/cadastros/credito-aprovacoes', <OpV5.CreditoAprovacoes />], ['/fiscal/rejeicoes', <OpV5.RejeicoesNFe />], ['/inteligencia', <Intel.default />], ['/integracoes/identidades', <CompOne.Identidades />], ['/fiscal/regras-publicacao', <CompOne.RegrasFiscaisVersionadas />], ['/corporativo/perfil-filial', <CompOne.PerfilFilial />], ['/cadastros/produto-complemento', <CompOne.ComplementoProdutos />], ['/financeiro/bloqueios-pagamento', <CompOne.BloqueiosPagamento />], ['/bi/catalogo-indicadores', <CompOne.CatalogoIndicadores />], ['/fiscal/regras-versoes', <OpV5.VersoesRegrasFiscais />], ['/compras/ordens-versoes', <CmpV5.VersoesOrdem />], ['/cadastros/ficha-tecnica', <FichaTecnicaProdutos />], ['/portal/politicas', <Corp.MinhasPoliticas />],
   ['/corporativo/grupos', <Corp.Grupos />], ['/corporativo/unidades', <Corp.Unidades />],
   ['/corporativo/centros-resultado', <Corp.CentrosResultado />], ['/corporativo/moedas', <Corp.Moedas />],
   ['/corporativo/calendario', <Corp.Calendario />], ['/corporativo/sequencias', <Corp.Sequencias />], ['/corporativo/organograma', <Corp.Organograma />],
@@ -358,6 +360,7 @@ export default function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/assinar/:token" element={<DocG.AssinaturaPublica />} />{/* lane B: páginas públicas */}
         <Route path="/verificar-assinatura/:codigo" element={<DocG.VerificacaoAssinatura />} />
+        <Route path="/passaporte/:token" element={<Intel.PassaportePublico />} />{/* passaporte digital: página pública do QR */}
         <Route path="/sso/callback" element={<SegI.SsoCallback />} />{/* claude-1: retorno do SSO */}
         <Route path="/portal-cliente/*" element={<PortalCliente />} />{/* claude-1 — portais: acesso externo, fora do layout interno */}
         <Route path="/portal-fornecedor/*" element={<PortalFornecedor />} />

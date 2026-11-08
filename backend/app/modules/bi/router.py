@@ -138,10 +138,14 @@ def _salvar_indicador(db: Session, ctx: Contexto, dados: IndicadorIn, ind: Indic
     bi.validar_indicador(db, ctx.coligada.id, d, ind)
     if d["responsavel_id"]:
         intel.validar_destinatarios(db, ctx.coligada.id, [d["responsavel_id"]])
+    formula_anterior = ind.formula if ind is not None else None
     ind = ind or IndicadorBI(coligada_id=ctx.coligada.id)
     for k, v in d.items():
         setattr(ind, k, v)
     db.add(ind)
+    db.flush()
+    from app.modules.bi.catalogo_v5 import registrar_formula
+    registrar_formula(db, ind, formula_anterior, ctx.usuario.nome)  # INT-007: fórmula versionada
     db.commit()
     return ind
 

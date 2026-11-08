@@ -487,6 +487,11 @@ def baixar(db: Session, titulo: Titulo, dados: BaixaIn, usuario_id: int | None =
            lote: LoteBaixa | None = None, gerar_extrato: bool = True) -> Baixa:
     if titulo.status not in PENDENTES:
         raise RegraNegocio(f"Título com status {titulo.status} não pode ser baixado")
+    if titulo.tipo == PAGAR:
+        from app.modules.cadastros.complementos_one import bloqueio_ativo
+        b = bloqueio_ativo(db, titulo.id)
+        if b is not None:  # FIN-001: pagamento bloqueado até a liberação
+            raise RegraNegocio(f"Pagamento do título bloqueado: {b.motivo}")
     coligada_id = coligada_de(db, titulo.filial_id)
     conta = _conta(db, dados.conta_bancaria_id, coligada_id, titulo.filial_id)
     _validar_data_baixa(db, titulo, dados.data, coligada_id)

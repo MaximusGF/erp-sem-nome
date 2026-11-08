@@ -1678,6 +1678,35 @@ def compras_dominio04():
     return f"(NC {n['id']} na OC {oc.get('numero', oc['id'])}; decida mercadoria e correção e o fornecedor responde no portal)"
 
 
+@etapa("IJP Intelligence: compromissos com dependência, risco detectado, promessa CTP e passaporte digital")
+def ijp_intelligence():
+    if api.get("/inteligencia/compromissos"):
+        return "(já existia)"
+    dossies = api.get("/comercial/dossies")
+    lista_d = dossies if isinstance(dossies, list) else dossies.get("itens", [])
+    if not lista_d:
+        cli = next(p for p in api.get("/cadastros/parceiros?eh_cliente=true"))
+        d = api.post("/comercial/dossies", {"cliente_id": cli["id"], "nome_projeto": "Teste — Residência IJP Intelligence"})["dossie"]["id"]
+    else:
+        d = lista_d[0]["id"]
+    from datetime import datetime as _dt, timedelta as _td
+    agora = _dt.now().replace(microsecond=0)
+    m = api.post("/inteligencia/compromissos", {"dossie_id": d, "tipo": "REVISAO", "area_responsavel": "Engenharia",
+                                                "descricao": "Teste — medição técnica dos ambientes com laudo assinado", "prazo": (agora - _td(days=2)).isoformat()})
+    e = api.post("/inteligencia/compromissos", {"dossie_id": d, "tipo": "ENTREGA", "area_responsavel": "Logística", "criticidade": "ALTA",
+                                                "descricao": "Teste — entrega dos módulos com romaneio assinado", "prazo": (agora + _td(days=15)).isoformat()})
+    api.post("/inteligencia/dependencias", {"predecessor_id": m["id"], "sucessor_id": e["id"], "tipo": "FS"})
+    riscos = api.post("/inteligencia/riscos/detectar", {})
+    produtos = api.get("/cadastros/produtos")
+    locais = api.get("/estoque/locais")
+    if produtos and locais:
+        api.post("/inteligencia/promessas", {"produto_id": produtos[0]["id"], "local_id": locais[0]["id"], "quantidade": 1, "uf_entrega": "AM"})
+        api.post("/inteligencia/passaportes", {"produto_id": produtos[0]["id"], "rastreio": {"lote": "TESTE-L1"},
+                                               "variante": {"colecao": "Teste", "acabamento": "Natural"},
+                                               "documentos": [{"tipo": "MANUAL", "titulo": "Manual de uso"}]})
+    return f"(2 compromissos com dependência; {riscos.get('novos', 0)} risco(s) detectado(s); promessa e passaporte)"
+
+
 def main():
     garantir_admin_da_carga()
     try:

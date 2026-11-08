@@ -34,7 +34,7 @@ def simular(db: Session, *, filial: Filial, operacao: str, tipo_movimento_id: in
         if produto is None:
             raise RegraNegocio(f"Item {n}: produto não encontrado")
         regra = service.resolver_regra(db, operacao=operacao, tipo_id=tipo_movimento_id, uf_destino=ctx.uf_destino,
-                                       produto=produto, contribuinte=ctx.dest_contribuinte)
+                                       produto=produto, contribuinte=ctx.dest_contribuinte, filial=filial)
         bruto = q(Decimal(str(it.get("quantidade", 1))) * Decimal(str(it["valor_unitario"])))
         r = calculo.calcular(ctx, service.regra_calculo(regra), produto.origem, calculo.Valores(
             bruto, Decimal(str(it.get("desconto", 0))), Decimal(str(it.get("frete", 0))), ZERO, ZERO))

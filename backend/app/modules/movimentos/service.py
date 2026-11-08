@@ -250,7 +250,8 @@ def _montar_itens(db: Session, filial: Filial, mov: Movimento, tipo: TipoMovimen
         ctx = fiscal.contexto(db, operacao, filial, parceiro)
         for item, (produto, d) in zip(itens, produtos):
             regra = fiscal.resolver_regra(db, operacao=operacao, tipo_id=tipo.id, uf_destino=ctx.uf_destino,
-                                          produto=produto, contribuinte=ctx.dest_contribuinte)
+                                          produto=produto, contribuinte=ctx.dest_contribuinte, filial=filial,
+                                          data=getattr(dados, "data_emissao", None))
             regra_calc = fiscal.regra_calculo(regra)
             res = calculo.calcular(ctx, regra_calc, produto.origem, calculo.Valores(
                 item.valor_bruto, item.valor_desconto, item.valor_frete, item.valor_seguro, item.valor_outras))

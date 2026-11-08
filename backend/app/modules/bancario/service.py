@@ -99,6 +99,10 @@ def elegiveis(db: Session, coligada_id: int, filiais: list[int], data_alvo: date
         impedimentos = []
         if titulo.id in em_ordem:
             impedimentos.append("já existe ordem bancária aberta para este título")
+        from app.modules.cadastros.complementos_one import bloqueio_ativo
+        bloq = bloqueio_ativo(db, titulo.id)
+        if bloq is not None:
+            impedimentos.append(f"pagamento bloqueado: {bloq.motivo}")
         if favorecido is None:
             impedimentos.append("fornecedor sem favorecido cadastrado")
         else:
@@ -151,6 +155,9 @@ def montar_lote(db: Session, *, coligada_id: int, convenio_id: int, data_alvo: d
                 raise RegraNegocio(f"Título {titulo.id} não é a pagar")
             if titulo.status not in PENDENTES:
                 raise RegraNegocio(f"Título {titulo.numero}/{titulo.parcela} está {titulo.status}")
+            from app.modules.cadastros.complementos_one import bloqueio_ativo
+            if bloqueio_ativo(db, titulo.id):
+                raise RegraNegocio(f"Título {titulo.numero}/{titulo.parcela} com pagamento bloqueado")
             aberta = db.scalars(select(OrdemBancaria).where(
                 OrdemBancaria.titulo_id == titulo.id, OrdemBancaria.estado.in_(ORDEM_ABERTA))).first()
             if aberta:

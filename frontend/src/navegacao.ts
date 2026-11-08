@@ -187,7 +187,7 @@ export const AREAS: Area[] = [
     resumo: 'Contas a pagar e a receber, caixa e bancos, cobrança e tesouraria.',
     subs: [
       { nome: 'Contas a pagar e receber', telas: [['/financeiro/painel', 'Painel financeiro', 'FIN_TITULOS'],
-        ['/financeiro/receber', 'Contas a receber', 'FIN_TITULOS'], ['/financeiro/pagar', 'Contas a pagar', 'FIN_TITULOS'],
+        ['/financeiro/receber', 'Contas a receber', 'FIN_TITULOS'], ['/financeiro/pagar', 'Contas a pagar', 'FIN_TITULOS'], ['/financeiro/bloqueios-pagamento', 'Bloqueio de pagamento de título', 'FIN_TITULOS'],
         ['/financeiro/aprovacoes', 'Aprovações financeiras', 'FIN_TITULOS'], ['/financeiro/alocacao', 'Baixa com alocação', 'FIN_TITULOS'],
         ['/financeiro/encontros', 'Encontro de contas', 'FIN_TITULOS'], ['/financeiro/adiantamentos', 'Adiantamentos', 'FIN_TITULOS'],
         ['/financeiro/renegociacao', 'Renegociação', 'FIN_TITULOS'], ['/financeiro/aging', 'Aging', 'FIN_TITULOS'],
@@ -258,7 +258,7 @@ export const AREAS: Area[] = [
         ['/fiscal/obrigacoes-acessorias', 'Obrigações acessórias', 'FIS_OBRIGACOES']] },
       { nome: 'Conferência e auditoria', telas: [['/fiscal/auditoria', 'Auditoria fiscal', 'FIS_LIVROS'], ['/fiscal/conciliacao', 'Conciliação fiscal', 'FIS_CONCILIACAO'],
         ['/fiscal/malha', 'Malha fiscal', 'FIS_CONCILIACAO'], ['/fiscal/creditos', 'Créditos e benefícios', 'FIS_CONCILIACAO']] },
-      { nome: 'Regras e reforma tributária', telas: [['/fiscal/regras', 'Regras de tributação', 'FIS_REGRAS'], ['/fiscal/regras-versoes', 'Versões das regras de tributação', 'FIS_REGRAS'],
+      { nome: 'Regras e reforma tributária', telas: [['/fiscal/regras', 'Regras de tributação', 'FIS_REGRAS'], ['/fiscal/regras-versoes', 'Versões das regras de tributação', 'FIS_REGRAS'], ['/fiscal/regras-publicacao', 'Regras fiscais: escopo, testes e publicação', 'FIS_REGRAS'],
         ['/fiscal/aliquotas', 'Alíquotas por UF', 'FIS_REGRAS'], ['/fiscal/simulador', 'Simulador tributário', 'FIS_REGRAS'],
         ['/fiscal/reforma', 'Reforma tributária (CBS/IBS)', 'FIS_REFORMA']] },
     ],
@@ -315,7 +315,7 @@ export const AREAS: Area[] = [
     id: 'analise', nome: 'Análise e BI', secao: 'gestao', icone: 'analise',
     resumo: 'Painéis, indicadores, análises e relatórios gerenciais, exploração de dados e o Atlas do ERP.',
     subs: [
-      { nome: 'Painéis e alertas', telas: [['/bi/executivo', 'Painel executivo', 'BI_PAINEL'], ['/bi/indicadores', 'Indicadores e desvios', 'BI_INDICADORES'],
+      { nome: 'Painéis e alertas', telas: [['/bi/executivo', 'Painel executivo', 'BI_PAINEL'], ['/bi/indicadores', 'Indicadores e desvios', 'BI_INDICADORES'], ['/bi/catalogo-indicadores', 'Catálogo de indicadores', 'BI_INDICADORES'],
         ['/bi/dashboards', 'Dashboards', 'BI_DASHBOARDS'], ['/bi/alertas', 'Alertas gerenciais', 'BI_ALERTAS']] },
       { nome: 'Análises', telas: [['/bi/aging', 'Aging gerencial', 'BI_AGING'], ['/bi/margem', 'Margem e rentabilidade', 'BI_MARGEM'],
         ['/bi/fluxo', 'Projeção de caixa', 'BI_FLUXO'], ['/bi/previsoes', 'Previsão estatística', 'BI_PREVISOES'],
@@ -334,7 +334,7 @@ export const AREAS: Area[] = [
     subs: [
       { nome: 'Clientes e fornecedores', telas: [['/cadastros/parceiros', 'Clientes e fornecedores', 'CAD_PARCEIROS'],
         ['/cadastros/fornecedores', 'Fornecedores — homologação', 'CAD_HOMOLOGACAO'], ['/cadastros/credito', 'Crédito de clientes', 'CAD_CREDITO'], ['/cadastros/credito-aprovacoes', 'Crédito — limites e exceções', 'CAD_CREDITO'],
-        ['/cadastros/contatos', 'Contatos e endereços', 'CAD_PARCEIROS'], ['/cadastros/saneamento', 'Saneamento cadastral (multissistema)', 'CAD_PARCEIROS'], ['/cadastros/governanca', 'Governança de dados mestres', 'CAD_GOVERNANCA'], ['/cadastros/grupos-parceiro', 'Grupos de clientes/fornec.', 'CAD_AUXILIARES'],
+        ['/cadastros/contatos', 'Contatos e endereços', 'CAD_PARCEIROS'], ['/cadastros/saneamento', 'Saneamento cadastral (multissistema)', 'CAD_PARCEIROS'], ['/cadastros/governanca', 'Governança de dados mestres', 'CAD_GOVERNANCA'], ['/cadastros/produto-complemento', 'Complemento do produto', 'CAD_PRODUTOS'], ['/cadastros/grupos-parceiro', 'Grupos de clientes/fornec.', 'CAD_AUXILIARES'],
         ['/cadastros/regioes', 'Regiões', 'CAD_AUXILIARES'], ['/cadastros/vendedores', 'Vendedores', 'CAD_AUXILIARES']] },
       { nome: 'Produtos', telas: [['/cadastros/produtos', 'Produtos', 'CAD_PRODUTOS'], ['/cadastros/ficha-tecnica', 'Ficha técnica e variantes', 'CAD_PRODUTOS'],
         ['/cadastros/marcas', 'Marcas e famílias', 'CAD_PRODUTOS'], ['/cadastros/unidades', 'Unidades de medida', 'CAD_PRODUTOS'],
@@ -350,7 +350,7 @@ export const AREAS: Area[] = [
     subs: [
       { nome: 'Empresa e estrutura', telas: [['/config/coligadas', 'Coligadas', 'CFG_COLIGADAS'], ['/config/filiais', 'Filiais', 'CFG_FILIAIS'],
         ['/corporativo/grupos', 'Grupo econômico', 'CORP_GRUPOS'], ['/corporativo/unidades', 'Unidades de negócio', 'CORP_UNIDADES'],
-        ['/corporativo/centros-resultado', 'Centros de resultado', 'CORP_UNIDADES'], ['/corporativo/organograma', 'Organograma', 'CORP_ORGANOGRAMA'], ['/corporativo/mudancas-organizacionais', 'Mudanças organizacionais e societárias', 'CORP_MUDANCA_ORG'],
+        ['/corporativo/centros-resultado', 'Centros de resultado', 'CORP_UNIDADES'], ['/corporativo/organograma', 'Organograma', 'CORP_ORGANOGRAMA'], ['/corporativo/mudancas-organizacionais', 'Mudanças organizacionais e societárias', 'CORP_MUDANCA_ORG'], ['/corporativo/perfil-filial', 'Perfil corporativo da filial', 'CORP_UNIDADES'],
         ['/corporativo/calendario', 'Calendário corporativo', 'CORP_CALENDARIO'], ['/corporativo/moedas', 'Moedas e câmbio', 'CORP_MOEDAS'],
         ['/corporativo/sequencias', 'Central de sequências', 'CORP_SEQUENCIAS'], ['/corporativo/politicas', 'Políticas corporativas', 'CORP_POLITICAS']] },
       { nome: 'Parâmetros e regras', telas: [['/config/parametros', 'Central de parâmetros', 'PLT_PARAMETROS'],
@@ -365,7 +365,7 @@ export const AREAS: Area[] = [
         ['/seguranca/auditoria', 'Auditoria', 'SEG_AUDITORIA'], ['/seguranca/logs-imutaveis', 'Logs imutáveis', 'SEG_LOGS'],
         ['/seguranca/incidentes', 'Incidentes de segurança', 'SEG_INCIDENTES']] },
       { nome: 'Integrações e importação', telas: [['/integracoes/sistemas', 'Sistemas e credenciais', 'INT_SISTEMAS'],
-        ['/integracoes/monitor', 'Monitor de integrações', 'INT_MONITOR'], ['/integracoes/fluxos', 'Fluxos de integração F01–F18', 'INT_MONITOR'], ['/integracoes/resolucao', 'Resolução cadastral', 'INT_MONITOR'],
+        ['/integracoes/monitor', 'Monitor de integrações', 'INT_MONITOR'], ['/integracoes/fluxos', 'Fluxos de integração F01–F18', 'INT_MONITOR'], ['/integracoes/identidades', 'Identidade entre sistemas', 'INT_SISTEMAS'], ['/inteligencia', 'IJP Intelligence (compromissos, riscos, promessas, configurador)', 'INT_COMPROMISSOS'], ['/integracoes/resolucao', 'Resolução cadastral', 'INT_MONITOR'],
         ['/integracoes/traces', 'Trace das integrações', 'INT_MONITOR'], ['/integracoes/catalogo', 'Catálogo de APIs', 'INT_SISTEMAS'],
         ['/integracoes/mapeamentos', 'Mapeamentos', 'INT_SISTEMAS'], ['/integracoes/webhooks', 'Webhooks', 'INT_SISTEMAS'],
         ['/importacao', 'Central de importações', 'IMP_CARGAS'], ['/importacao/conectores', 'Conectores e agendamentos', 'IMP_CONECTORES'],

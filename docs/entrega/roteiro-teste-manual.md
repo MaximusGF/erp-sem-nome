@@ -536,6 +536,28 @@ showroom@teste.local).
 | 12.N.3 | NF-e rejeitada (homologação) → Transmitir de novo sem corrigir | | "corrija a causa"; Painel de rejeições mostra "não: corrija a causa" |
 | 12.N.4 | Corrigir o cadastro, regerar a NF-e e transmitir | | Permitido; o painel mostra "XML corrigido" |
 
+### 12.O — IJP Intelligence e campos das telas IJP One
+
+A carga deixa dois compromissos (medição vencida → entrega dependente), um risco detectado, uma promessa CTP e um
+passaporte digital.
+
+| # | Caminho | Passo | Resultado esperado |
+|---|---|---|---|
+| 12.O.1 | IJP Intelligence → Compromissos | Novo compromisso com "entregar o mais rápido possível" | Recusa: promessa vaga |
+| 12.O.2 | | Dependência que fecha ciclo | Recusa |
+| 12.O.3 | | Iniciar a entrega com a medição aberta | Fica BLOQUEADO |
+| 12.O.4 | | Baselinar e reprogramar sem evidência | Recusa; com evidência o prazo original fica intacto |
+| 12.O.5 | Simulador de impactos | Atrasar a medição 10 dias | Entrega e instalação aparecem atingidas; nada muda nos compromissos |
+| 12.O.6 | Radar de riscos | Detectar agora duas vezes | Segunda vez não duplica; encerrar exige evidência |
+| 12.O.7 | Promessa ATP/CTP | Quantidade acima do estoque sem OC confirmada | Sem data firme; aprovar recusa; mostra alternativas |
+| 12.O.8 | Configurador | Acabamento de outra coleção / motor sem controle | Erros por opção com sugestão; preço manual recusado; fechar grava o hash |
+| 12.O.9 | Passaporte digital | Abrir o link público | Mostra produto, variante e manual; não mostra fornecedor, pedido nem NF |
+| 12.O.10 | Integrações → Identidade entre sistemas | Confirmar vínculo com critério "nome similar" | Recusa |
+| 12.O.11 | Fiscal → Regras fiscais: escopo, testes e publicação | Publicar sem executar casos / com caso falhando | Recusa; regra publicada não é editada |
+| 12.O.12 | Corporativo → Perfil da filial | Nova vigência de regime anterior à atual | Recusa |
+| 12.O.13 | Financeiro → Bloqueio de pagamento | Bloquear e tentar baixar; liberar com quem bloqueou | Baixa recusada; liberação só por outra pessoa |
+| 12.O.14 | BI → Catálogo de indicadores | Alterar a fórmula de um indicador catalogado | Versão da fórmula sobe e a anterior fica no histórico |
+
 <!-- ROTEIRO-NOVOS: fases dos módulos integrados no fechamento (segurança/identidades, administração técnica,
 comercial/CRM, contratos, portais, BI, estoque/WMS, patrimônio, manutenção, qualidade, produção, projetos) -->
 

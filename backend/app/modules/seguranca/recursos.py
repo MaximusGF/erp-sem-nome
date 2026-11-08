@@ -542,3 +542,11 @@ RECURSOS["CAD_GOVERNANCA"] = ("CADASTROS", "Governança de dados mestres: caixa 
                               ("consultar", "incluir", "validar", "homologar", "publicar", "regras"))
 RECURSOS["POR_SERVICOS"] = ("GLOBAIS", "Portal do solicitante: catálogo de serviços internos (fila de atendimento e administração)",
                             ("consultar", "atender", "administrar"))
+# IJP Intelligence (IJP_One_Novas_Telas_Campos INT-001..008, COM-005)
+SISTEMAS["INTELIGENCIA"] = "IJP Intelligence: compromissos, riscos, promessas, mineração, configurador e passaporte"
+RECURSOS["INT_COMPROMISSOS"] = ("INTELIGENCIA", "Compromissos, dependências e simulações", ("consultar", "incluir", "alterar"))
+RECURSOS["INT_RISCOS"] = ("INTELIGENCIA", "Radar de riscos", ("consultar", "incluir", "alterar"))
+RECURSOS["INT_PROMESSAS"] = ("INTELIGENCIA", "Promessa de entrega ATP/CTP", ("consultar", "incluir", "aprovar"))
+RECURSOS["INT_MINERACAO"] = ("INTELIGENCIA", "Mineração de processos", ("consultar",))
+RECURSOS["INT_CONFIGURADOR"] = ("INTELIGENCIA", "Configurador técnico multimarcas", ("consultar", "incluir", "regras", "custo"))
+RECURSOS["INT_PASSAPORTE"] = ("INTELIGENCIA", "Passaporte digital do produto", ("consultar", "incluir"))

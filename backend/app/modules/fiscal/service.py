@@ -19,10 +19,14 @@ def aliquota_uf(db: Session, uf: str) -> AliquotaUF | None:
 
 
 def resolver_regra(db: Session, *, operacao: str, tipo_id: int, uf_destino: str, produto: Produto,
-                   contribuinte: int) -> RegraFiscal:
-    """Escolhe a regra ativa compatível de maior prioridade e, no empate, a mais específica."""
+                   contribuinte: int, filial=None, data=None) -> RegraFiscal:
+    """Escolhe a regra ativa compatível de maior prioridade e, no empate, a mais específica.
+    Regra com escopo versionado (FIS-002) só vale publicada, na vigência e no escopo da filial."""
+    from app.modules.fiscal.regras_escopo import aplicavel
     melhor, melhor_chave = None, None
     for r in db.scalars(select(RegraFiscal).where(RegraFiscal.ativo, RegraFiscal.operacao == operacao)):
+        if not aplicavel(db, r, data, filial):
+            continue
         pontos = 0
         if r.tipo_movimento_id is not None:
             if r.tipo_movimento_id != tipo_id:
