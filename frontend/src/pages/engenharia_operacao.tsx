@@ -93,7 +93,7 @@ export function AgendaEngenharia() {
         {['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map(d => <div key={d} className="cal-cabecalho">{d}</div>)}
         {dias.map(d => { const k = iso(d); return (
           <div key={k} className={`cal-dia${d.getMonth() !== mes.getMonth() ? ' fora' : ''}${k === hoje() ? ' hoje' : ''}`}>
-            <div className="cal-numero">{d.getDate()}</div>
+            <div className="cal-numero">{d.getDate()}<span className="cal-semana"> · {d.toLocaleDateString('pt-BR', { weekday: 'long' })}</span></div>
             {(porDia[k] ?? []).map(s => <Link key={s.id} to={`${E}/visitas/${s.id}`} className={`cal-evento ${s.estado}${s.data_confirmada ? '' : ' pedido'}`}
               title={`${s.numero} · ${s.cliente} · ${rotuloCodigo(s.estado)}${s.conferente ? ` · ${s.conferente}` : ''}`}>
               {s.hora_confirmada ?? s.hora_desejada} {s.cliente}</Link>)}

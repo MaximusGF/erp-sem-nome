@@ -195,7 +195,7 @@ button.link { background: none; border: 0; padding: 0; min-height: 0; color: var
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; }
 a.card { color: inherit; display: block; transition: border-color var(--duracao); }
 a.card:hover { border-color: var(--olive); text-decoration: none; }
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr)); gap: 12px; margin-bottom: 20px; }
 .kpi .rotulo { color: var(--muted); font-size: var(--tam-micro); text-transform: uppercase; letter-spacing: .08em; font-weight: 500; }
 .kpi .valor { font-size: 24px; font-weight: 500; margin-top: 6px; color: var(--olive-texto); font-variant-numeric: tabular-nums; line-height: 1.2; }
 .kpi.alerta .valor { color: var(--danger); }
@@ -354,7 +354,7 @@ textarea.sql { resize: vertical; }
 .lado-a-lado { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .lado-a-lado tr.selecionado td { background: var(--olive-100); }
 .lado-a-lado tr.sugerido td { background: var(--warning-bg); }
-.agenda { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.agenda { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 12px; }
 .agenda .card table { width: 100%; }
 .agenda-dia { display: flex; justify-content: space-between; margin-bottom: 8px; font-variant-numeric: tabular-nums; }
 .holerite { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); margin-top: 12px; overflow-x: auto; }
@@ -510,7 +510,6 @@ details.secao[open] { padding-bottom: 14px; }
   .barra-acoes { gap: 4px; }
   .conteudo { padding: 18px 16px 48px; }
 }
-}
 @media (max-width: 600px) {
   /* indicadores dois a dois no celular, em vez de um por linha */
   .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -648,7 +647,7 @@ td.diff-removido { background: var(--danger-bg) !important; } td.diff-incluido {
 .cal-evento.CONFIRMADA, .cal-evento.REAGENDADA { background: var(--success-bg); }
 .cal-evento.EM_EXECUCAO { background: var(--warning-bg); }
 .cal-evento.CONCLUIDA { background: var(--surface-2, #eee); }
-.grade-dados { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px 16px; }
+.grade-dados { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 12px 16px; }
 .grade-dados .rotulo { font-size: var(--tam-pequeno, 12px); color: var(--muted); }
 .linha-doc { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 2px 0; }
 button.link { background: none; border: none; padding: 0; color: var(--primary); text-decoration: underline; cursor: pointer; min-height: 0; }
@@ -691,4 +690,113 @@ button.link { background: none; border: none; padding: 0; color: var(--primary);
   .relatorio-a4 { position: absolute; inset: 0; padding: 0; max-width: none; }
   .nao-imprimir { display: none !important; }
   .quebra { break-before: page; }
+}
+
+
+/* ==== celular e tablet estreito: nada passa da largura da tela (iOS e Android) =================================== */
+@media screen and (max-width: 959px) {
+  /* a página nunca rola para o lado; o que for largo se ajusta abaixo */
+  html, body { overflow-x: clip; }
+  .principal, .conteudo { max-width: 100vw; overflow-x: clip; }
+  .conteudo { overflow-wrap: break-word; padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+  img, video, canvas, iframe { max-width: 100%; height: auto; }
+  .conteudo svg { max-width: 100%; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  /* campo com fonte menor que 16px faz o iPhone dar zoom ao tocar; com 16px a tela fica parada */
+  input, select, textarea { font-size: 16px; }
+  /* larguras fixas escritas nas telas (style=...) cedem à largura do celular */
+  .conteudo [style*="width"], .modal [style*="width"] { max-width: 100% !important; }
+  .conteudo [style*="min-width"], .modal [style*="min-width"] { min-width: 0 !important; }
+  .conteudo [style*="grid-template-columns"]:not([style*="repeat(7"]) { grid-template-columns: minmax(0, 1fr) !important; }
+  /* filtros: cada campo ocupa a linha (ou meia linha quando cabe), sem empurrar a tela */
+  .filtros { gap: 8px; }
+  .filtros > label:not(.check):not(.inline), .filtros > .campo { flex: 1 1 150px; min-width: 0; }
+  .filtros > label input, .filtros > label select, .filtros > .campo input, .filtros > .campo select { width: 100%; }
+  .filtros > button, .filtros > .botoes { flex: 0 0 auto; }
+  /* topo da tela: título em cima, ações quebram linha */
+  .topo { align-items: flex-start; }
+  .topo h1 { flex: 1 1 100%; font-size: 20px; }
+  .botoes { justify-content: stretch; }
+  .botoes > button { flex: 1 1 auto; }
+  .barra-acoes select { max-width: 42vw; }
+  .atalhos .menu-acoes-lista, .menu-acoes-lista { max-width: calc(100vw - 24px); }
+  .modal { max-width: 100% !important; }
+  .abas { gap: 0; }
+  .abas button { padding: 8px 10px; }
+  /* etapas do processo na vertical: lê-se de cima para baixo em vez de arrastar */
+  .etapas { flex-direction: column; overflow: visible; gap: 0; }
+  .etapa { flex-direction: row; align-items: center; text-align: left; min-width: 0; gap: 10px; padding: 0 0 10px; }
+  .etapa::before { left: 13px; right: auto; top: -10px; width: 2px; height: 10px; }
+  .totais { justify-content: flex-start; gap: 16px; }
+  .totais div { text-align: left; }
+  .paginador { justify-content: center; flex-wrap: wrap; }
+  /* quadro kanban: colunas uma embaixo da outra */
+  .kanban { flex-direction: column; overflow: visible; }
+  .kanban-coluna { flex: none; width: 100%; min-width: 0; }
+
+  /* ---- celular: tabelas em cartões (rótulos vindos do cabeçalho, ver responsivo.ts) ---- */
+  .tabela:has(> table.empilhavel) { border: 0; background: none; overflow: visible; border-radius: 0; }
+  table.empilhavel, table.empilhavel > tbody, table.empilhavel > tfoot, table.empilhavel > tbody > tr, table.empilhavel > tfoot > tr {
+    display: block; width: 100%; }
+  table.empilhavel { background: none; }
+  table.empilhavel > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+  table.empilhavel > tbody > tr, table.empilhavel > tfoot > tr { background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 4px 14px; margin-bottom: 10px; }
+  table.empilhavel > tbody > tr.selecionada, table.empilhavel > tbody > tr.selecionado { border-color: var(--olive); background: var(--olive-50); }
+  table.empilhavel > tbody > tr.alerta { border-color: var(--danger-borda); background: var(--danger-bg); }
+  table.empilhavel > tbody > tr > td, table.empilhavel > tfoot > tr > td, table.empilhavel > tfoot > tr > th {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; padding: 8px 0;
+    white-space: normal; overflow-wrap: anywhere; text-align: right; background: none !important; position: static;
+    border-bottom: 1px solid var(--border); font-size: 14px; }
+  table.empilhavel > tbody > tr > td:last-child, table.empilhavel > tfoot > tr > td:last-child { border-bottom: 0; }
+  table.empilhavel > tbody > tr > td::before, table.empilhavel > tfoot > tr > td::before {
+    content: attr(data-label); flex: 0 0 auto; max-width: 46%; text-align: left; color: var(--muted); font-size: 12px; font-weight: 500;
+    white-space: normal; }
+  table.empilhavel > tbody > tr > td[data-label=""]::before, table.empilhavel > tbody > tr > td:not([data-label])::before,
+  table.empilhavel > tfoot > tr > td[data-label=""]::before { display: none; }
+  table.empilhavel > tbody > tr > td[data-label=""], table.empilhavel > tbody > tr > td:not([data-label]) { justify-content: flex-start; text-align: left; }
+  /* primeira coluna (número, nome) em destaque, como título do cartão */
+  table.empilhavel > tbody > tr > td:first-child { font-weight: 600; }
+  /* campos dentro da tabela (itens editáveis) ocupam o espaço do valor */
+  table.empilhavel td > input:not([type=checkbox]):not([type=radio]), table.empilhavel td > select, table.empilhavel td > textarea { flex: 1 1 0; min-width: 0; width: 100%; }
+  /* ações: botões juntos, à direita, quebrando linha se preciso */
+  table.empilhavel td.acoes { justify-content: flex-end; flex-wrap: wrap; gap: 6px; padding-top: 10px; }
+  table.empilhavel td.acoes::before { display: none; }
+  table.empilhavel td.acoes button { margin-left: 0; }
+  table.empilhavel > tbody > tr:hover > td { background: none !important; }
+  table.empilhavel > tbody > tr.sub { background: var(--surface-2); margin-top: -6px; }
+  table.empilhavel td.vazio { justify-content: center; text-align: center; }
+  table.empilhavel > tbody > tr > td:empty { display: none; }
+  /* tabela que continua em grade (matriz, calendário): rola dentro do próprio quadro, não a página */
+  table:not(.empilhavel) th, table:not(.empilhavel) td { white-space: normal; }
+}
+.cal-semana { display: none; }
+@media screen and (max-width: 959px) {
+  /* indicadores: valor menor e sem quebrar no meio do número */
+  .kpi .valor { font-size: 17px; overflow-wrap: break-word; }
+  /* calendário no celular: vira lista só com os dias que têm visita, com o dia da semana e o texto inteiro */
+  .calendario { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .calendario .cal-cabecalho, .calendario .cal-dia.fora, .calendario .cal-dia:not(:has(.cal-evento)) { display: none; }
+  .calendario .cal-dia { min-height: 0; padding: 8px 10px; gap: 6px; }
+  .calendario .cal-numero { font-size: 13px; font-weight: 600; color: var(--text); }
+  .calendario .cal-semana { display: inline; font-weight: 400; color: var(--muted); }
+  .calendario .cal-evento { white-space: normal; font-size: 13px; padding: 6px 8px; }
+  .calendario:not(:has(.cal-dia:not(.fora) .cal-evento))::after { content: 'Nenhuma visita neste mês.'; color: var(--muted); font-size: 13px; padding: 8px 0; }
+}
+@media screen and (max-width: 959px) {
+  /* seletores e botões nunca alargam a linha: opção longa é cortada dentro do campo */
+  .conteudo select { max-width: 100%; }
+  .conteudo .botoes, .conteudo .topo > *, .conteudo .filtros > * { min-width: 0; max-width: 100%; }
+  .topo > .botoes:has(select) { flex: 1 1 100%; }
+  .topo > .botoes > select, .botoes > select { flex: 1 1 100%; width: 100%; }
+  /* linhas em flex escritas nas telas quebram em vez de empurrar */
+  .conteudo [style*="display: flex"] { flex-wrap: wrap; }
+  .status { white-space: normal; }
+  /* tabela sem linha de títulos (lista de seleção, chave e valor): cada linha quebra em vez de rolar */
+  table.sem-cabecalho, table.sem-cabecalho > tbody { display: block; width: 100%; }
+  table.sem-cabecalho > tbody > tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 8px 12px;
+    border-bottom: 1px solid var(--border); }
+  table.sem-cabecalho > tbody > tr > td { display: block; padding: 0; border: 0; white-space: normal; overflow-wrap: anywhere; min-width: 0; max-width: 100%; }
+  table.sem-cabecalho > tbody > tr > td:has(input:not([type=checkbox]):not([type=radio]), select, textarea) { flex: 1 1 100%; }
+  table.sem-cabecalho td input:not([type=checkbox]):not([type=radio]), table.sem-cabecalho td select, table.sem-cabecalho td textarea { width: 100%; }
 }
