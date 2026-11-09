@@ -1,0 +1,518 @@
+rota,nome,area,submodulo,recurso,componente
+/workflow/tarefas,Central de tarefas,Meu espaço,Tarefas e aprovações,WKF_TAREFAS,Wkf.Tarefas
+/workflow/delegacoes,Delegações,Meu espaço,Tarefas e aprovações,WKF_DELEGACOES,Wkf.Delegacoes
+/portal,Minhas solicitações,Meu espaço,Autoatendimento,POR_SOLICITACOES,Portal
+/portal/carrinho,Catálogo e carrinho,Meu espaço,Autoatendimento,POR_SOLICITACOES,PorC.Carrinho
+/portal/servicos,"Serviços internos (TI, RH, Facilities…)",Meu espaço,Autoatendimento,POR_SOLICITACOES,PorS.default
+/folha/portal,Portal do colaborador,Meu espaço,Autoatendimento,RH_PORTAL,RH.PortalColaborador
+/rh/meu-desenvolvimento,Meu desenvolvimento (PDI),Meu espaço,Autoatendimento,PAINEL,Dsv.MeuDesenvolvimento
+/rh/minha-carreira,Minha carreira,Meu espaço,Autoatendimento,PAINEL,DsvRH.MinhaCarreira
+/rh/minhas-avaliacoes,Minhas avaliações de desempenho,Meu espaço,Autoatendimento,PAINEL,DsvRH.MinhasAvaliacoes
+/rh/meu-onboarding,Meu onboarding e tarefas de integração,Meu espaço,Autoatendimento,PAINEL,DsvRH.OnboardingRH
+/portal/politicas,Políticas da empresa,Meu espaço,Empresa e conta,PAINEL,Corp.MinhasPoliticas
+/seguranca/mfa,Meu MFA,Meu espaço,Empresa e conta,PAINEL,SegI.MfaUsuario
+/chat,Chat interno,Meu espaço,Comunicação,CHAT_INTERNO,Chat
+/comercial/painel,Carteira e pendências,Comercial e vendas,Comercial IJP,CML_FORMALIZACOES,Cml.PainelComercial
+/comercial/formalizacoes,Formalização de vendas,Comercial e vendas,Comercial IJP,CML_FORMALIZACOES,Cml.Formalizacoes
+/comercial/dossies,Dossiês de projeto,Comercial e vendas,Comercial IJP,CML_DOSSIES,Cml.Dossies
+/comercial/orcamentos,Orçamentos Salesforce/Focco,Comercial e vendas,Comercial IJP,CML_FORMALIZACOES,Cml.OrcamentosExternos
+/comercial/marcas,Marcas e fluxos,Comercial e vendas,Comercial IJP,CML_ESTRUTURA,Cml.Marcas
+/crm/leads,Leads,Comercial e vendas,Funil e carteira,CRM_LEADS,Crm.Leads
+/crm/oportunidades,Oportunidades (kanban),Comercial e vendas,Funil e carteira,CRM_OPORTUNIDADES,Crm.Oportunidades
+/crm/carteira,Carteira de clientes,Comercial e vendas,Funil e carteira,CRM_CARTEIRA,Crm.Carteira
+/crm/orcamentos,Orçamentos de venda,Comercial e vendas,Funil e carteira,CRM_ORCAMENTOS,Crm.Orcamentos
+/crm/metas,Metas de vendas,Comercial e vendas,Funil e carteira,CRM_METAS,Crm.Metas
+/crm/equipes,Equipes e canais,Comercial e vendas,Funil e carteira,CRM_EQUIPES,Crm.EquipesCanais
+/crm/revops,Revenue operations,Comercial e vendas,Funil e carteira,CRM_REVOPS,Crm.RevOps
+/vendas/tabelas,Tabelas de preço,Comercial e vendas,Preço e margem,COM_TABELAS,TabelasPreco
+/crm/politicas-desconto,Política de descontos,Comercial e vendas,Preço e margem,CRM_DESCONTOS,Crm.PoliticasDesconto
+/crm/simulador,Simulador de margem,Comercial e vendas,Preço e margem,CRM_SIMULADOR,Crm.SimuladorMargem
+/crm/catalogo-b2b,Catálogo B2B,Comercial e vendas,Preço e margem,CRM_CATALOGO,Crm.CatalogoB2B
+/vendas,Pedidos e notas de venda,Comercial e vendas,"Pedido, faturamento e entrega",MOV_VENDA,Movimentos
+/crm/reservas,Reserva e disponibilidade,Comercial e vendas,"Pedido, faturamento e entrega",CRM_RESERVAS,Crm.Reservas
+/crm/separacao,Separação de vendas,Comercial e vendas,"Pedido, faturamento e entrega",CRM_SEPARACAO,Crm.SeparacaoVendas
+/crm/faturamento,Faturamento agrupado,Comercial e vendas,"Pedido, faturamento e entrega",CRM_FATURAMENTO,Crm.FaturamentoAgrupado
+/crm/expedicao,Expedição comercial,Comercial e vendas,"Pedido, faturamento e entrega",CRM_EXPEDICAO,Crm.Expedicao
+/crm/trocas,Devoluções e trocas,Comercial e vendas,Pós-venda e comissões,CRM_TROCAS,Crm.Trocas
+/crm/garantias,Pós-venda e garantia,Comercial e vendas,Pós-venda e comissões,CRM_GARANTIAS,Crm.GarantiasItem
+/crm/contratos,Contratos comerciais,Comercial e vendas,Pós-venda e comissões,CRM_CONTRATOS,Crm.ContratosComerciais
+/crm/comissoes,Extrato de comissões,Comercial e vendas,Pós-venda e comissões,CRM_COMISSOES,Crm.ComissoesExtrato
+/portais/contas,Contas dos portais,Comercial e vendas,Portais e e-commerce,PTL_CONTAS,Ptl.Contas
+/portais/cadastros,Autocadastro e alterações,Comercial e vendas,Portais e e-commerce,PTL_CONTAS,Ptl.Cadastros
+/portais/ecommerce,E-commerce: configuração e pedidos,Comercial e vendas,Portais e e-commerce,PTL_CLIENTE,Ptl.Ecommerce
+/portais/pagamentos,Pagamentos do checkout,Comercial e vendas,Portais e e-commerce,PTL_PAGAMENTOS,Ptl.PagamentosPortal
+/portais/devolucoes,Devoluções do portal,Comercial e vendas,Portais e e-commerce,PTL_CLIENTE,Ptl.DevolucoesPortal
+/portais/avaliacoes,Avaliações dos clientes,Comercial e vendas,Portais e e-commerce,PTL_CLIENTE,Ptl.AvaliacoesPortal
+/portais/fornecedores,Portal de fornecedores,Comercial e vendas,Portais e e-commerce,PTL_FORNECEDOR,Ptl.FornecedoresPortal
+/servicos/chamados,Chamados (kanban),Serviços e contratos,Atendimento,SRV_CHAMADOS,Srv.Chamados
+/servicos/triagem,Triagem técnica,Serviços e contratos,Atendimento,SRV_CHAMADOS,Srv.Triagem
+/servicos/sla,SLA e escalonamento,Serviços e contratos,Atendimento,SRV_SLA,Srv.SlaEscalonamento
+/servicos/portal,Portal de atendimento,Serviços e contratos,Atendimento,SRV_PORTAL,Srv.PortalAtendimento
+/servicos/orcamentos,Orçamentos de serviço,Serviços e contratos,Ordens de serviço,SRV_ORCAMENTOS,Srv.OrcamentosServico
+/servicos/ordens,Ordens de serviço,Serviços e contratos,Ordens de serviço,SRV_ORDENS,Srv.OrdensServico
+/servicos/campo,Serviço em campo e aceite do cliente,Serviços e contratos,Ordens de serviço,SRV_ORDENS,SrvC.CampoServicos
+/servicos/agenda,Agenda de técnicos,Serviços e contratos,Ordens de serviço,SRV_AGENDA,Srv.AgendaTecnicos
+/servicos/execucao,Execução e checklist,Serviços e contratos,Ordens de serviço,SRV_ORDENS,Srv.ExecucaoChecklist
+/servicos/faturamento,Faturamento de serviços,Serviços e contratos,Ordens de serviço,SRV_FATURAMENTO,Srv.FaturamentoServicos
+/servicos/garantias,Garantias,Serviços e contratos,Ordens de serviço,SRV_GARANTIAS,Srv.Garantias
+/servicos/catalogo,Catálogo de serviços,Serviços e contratos,Ordens de serviço,SRV_CATALOGO,Srv.CatalogoServicos
+/contratos/central,Central de contratos,Serviços e contratos,Contratos,CTR_CONTRATOS,Ctr.CentralContratos
+/contratos/contratos,Cadastro e minuta,Serviços e contratos,Contratos,CTR_CONTRATOS,Ctr.CadastroContratos
+/contratos/obrigacoes,Cláusulas e obrigações,Serviços e contratos,Contratos,CTR_CLAUSULAS,Ctr.ClausulasObrigacoes
+/contratos/assinaturas,Aprovação e assinatura,Serviços e contratos,Contratos,CTR_CONTRATOS,Ctr.AprovacaoAssinatura
+/contratos/aditivos,Aditivos,Serviços e contratos,Contratos,CTR_ADITIVOS,Ctr.Aditivos
+/contratos/reajustes,Reajuste e indexadores,Serviços e contratos,Contratos,CTR_ADITIVOS,Ctr.Reajustes
+/contratos/medicoes,Medições contratuais,Serviços e contratos,Contratos,CTR_MEDICOES,Ctr.MedicoesContratuais
+/contratos/renovacoes,Renovações e vencimentos,Serviços e contratos,Contratos,CTR_RENOVACOES,Ctr.RenovacoesVencimentos
+/contratos/garantias,Garantias e seguros,Serviços e contratos,Contratos,CTR_GARANTIAS,Ctr.GarantiasSeguros
+/contratos/rescisoes,Rescisão contratual,Serviços e contratos,Contratos,CTR_RESCISOES,Ctr.RescisaoContratual
+/juridico/processos,Processos judiciais,Serviços e contratos,Jurídico,JUR_PROCESSOS,Ctr.ProcessosJudiciais
+/juridico/procuracoes,Procurações,Serviços e contratos,Jurídico,JUR_PROCURACOES,Ctr.Procuracoes
+/compras/requisicoes,Requisições de compra,Compras,Requisição e cotação,CMP_COTACOES,Requisicoes
+/compras/fila,Fila de requisições,Compras,Requisição e cotação,CMP_TRIAGEM,CmpS.FilaRequisicoes
+/compras/triagem,Triagem e validação,Compras,Requisição e cotação,CMP_TRIAGEM,CmpS.Triagem
+/compras/rfq,Solicitação de cotação (RFQ),Compras,Requisição e cotação,CMP_RFQ,CmpS.Rfqs
+/compras/propostas,Propostas recebidas,Compras,Requisição e cotação,CMP_RFQ,CmpS.Propostas
+/compras/mapa,Mapa comparativo,Compras,Requisição e cotação,CMP_RFQ,CmpS.MapaComparativo
+/compras/negociacao,Negociação e rodadas,Compras,Requisição e cotação,CMP_RFQ,CmpS.Negociacao
+/compras/aprovacao,Aprovação da compra,Compras,Requisição e cotação,CMP_COTACOES,CmpE.AprovacaoCompra
+/compras/emergenciais,Compras emergenciais,Compras,Requisição e cotação,CMP_EMERGENCIAIS,CmpS.ComprasEmergenciais
+/compras/compartilhadas,Compras compartilhadas,Compras,Requisição e cotação,CMP_COMPARTILHADAS,ComprasCompartilhadas
+/compras,Pedidos e notas de compra,Compras,Pedido e recebimento,MOV_COMPRA,Movimentos
+/compras/ordens,Acompanhamento de OCs,Compras,Pedido e recebimento,CMP_ORDENS,CmpE.AcompanhamentoOcs
+/compras/ordens-versoes,Versões e revisão de OC,Compras,Pedido e recebimento,CMP_ORDENS,CmpV5.VersoesOrdem
+/compras/contratos,Compras por contrato,Compras,Pedido e recebimento,CMP_CONTRATOS,CmpS.ContratosFornecimento
+/compras/recebimentos,Conferência de recebimento,Compras,Pedido e recebimento,CMP_RECEBIMENTOS,CmpE.Recebimentos
+/compras/nc-fornecimento,Não conformidade de fornecimento,Compras,Pedido e recebimento,CMP_RECEBIMENTOS,CmpV5.NcFornecimento
+/compras/notas,Notas do fornecedor (três vias),Compras,Pedido e recebimento,CMP_NOTAS,CmpE.NotasFornecedor
+/compras/divergencias,Gestão de divergências,Compras,Pedido e recebimento,CMP_NOTAS,CmpE.Divergencias
+/compras/devolucoes,Devolução ao fornecedor,Compras,Pedido e recebimento,CMP_DEVOLUCOES,CmpE.Devolucoes
+/compras/importar-xml,Importar XML de NF-e,Compras,Pedido e recebimento,CMP_IMPORTAR_XML,ImportarXml
+/compras/painel,Painel de compras,Compras,Fornecedores e resultados,CMP_PAINEL,CmpS.PainelCompras
+/compras/desenvolvimento-fornecedores,"Desenvolvimento de fornecedores (convite, scorecard, bloqueio)",Compras,Fornecedores e resultados,CMP_DESENV_FORNECEDOR,CmpF.DesenvolvimentoFornecedores
+/compras/homologacao,Homologação de fornecedores,Compras,Fornecedores e resultados,CMP_HOMOLOGACAO,CmpE.Homologacoes
+/compras/avaliacao,Avaliação de fornecedores,Compras,Fornecedores e resultados,CMP_AVALIACAO,CmpE.AvaliacoesFornecedor
+/compras/p2p,Visão P2P,Compras,Fornecedores e resultados,CMP_COTACOES,CmpE.VisaoP2P
+/compras/savings,Savings e resultados,Compras,Fornecedores e resultados,CMP_SAVINGS,CmpE.Savings
+/compras/categorias,Categorias de compra,Compras,Fornecedores e resultados,CMP_CATEGORIAS,CmpS.CategoriasCompra
+/compras/alcadas,Alçadas de aprovação,Compras,Fornecedores e resultados,CMP_ALCADAS,Alcadas
+/estoque/painel,Painel de estoque,Estoque e logística,Consultas,EST_PAINEL,Wms.PainelEstoque
+/estoque/saldos,Saldos,Estoque e logística,Consultas,EST_CONSULTAS,Saldos
+/estoque/kardex,Kardex,Estoque e logística,Consultas,EST_CONSULTAS,Kardex
+/estoque/valorizacao,Valorização,Estoque e logística,Consultas,EST_VALORIZACAO,Wms.Valorizacao
+/estoque/lotes,Lotes e rastreabilidade,Estoque e logística,Consultas,EST_LOTES,Wms.Lotes
+/estoque/series,Números de série,Estoque e logística,Consultas,EST_SERIES,Wms.NumerosSerie
+/estoque/entradas,Entrada de materiais,Estoque e logística,Movimentação,EST_ENTRADAS,Wms.EntradasMateriais
+/estoque/requisicoes,Requisição de consumo,Estoque e logística,Movimentação,EST_REQUISICOES,Wms.RequisicoesConsumo
+/estoque/movimentos,Ajustes e transferências,Estoque e logística,Movimentação,MOV_ESTOQUE,Movimentos
+/estoque/transferencias-filiais,Transferência entre filiais,Estoque e logística,Movimentação,EST_TRANSFERENCIAS,Wms.TransferenciasFiliais
+/estoque/reservas,Reservas,Estoque e logística,Movimentação,EST_RESERVAS,Wms.Reservas
+/estoque/consignacoes,Consignação,Estoque e logística,Movimentação,EST_CONSIGNACAO,Consignacoes
+/estoque/enderecos,Endereçamento,Estoque e logística,Armazém (WMS),EST_ENDERECOS,Wms.Enderecos
+/estoque/conferencias,Conferência física,Estoque e logística,Armazém (WMS),EST_CONFERENCIAS,Wms.ConferenciasFisicas
+/estoque/separacao,Separação (picking),Estoque e logística,Armazém (WMS),EST_SEPARACAO,Wms.Separacoes
+/estoque/expedicao,Packing e expedição,Estoque e logística,Armazém (WMS),EST_EXPEDICAO,Wms.Expedicoes
+/estoque/qualidade,Qualidade de recebimento,Estoque e logística,Armazém (WMS),EST_QUALIDADE,Wms.QualidadeRecebimento
+/estoque/locais,Locais de estoque,Estoque e logística,Armazém (WMS),EST_LOCAIS,C.Locais
+/estoque/inventarios,Inventário,Estoque e logística,Inventário e reposição,EST_INVENTARIO,Wms.Inventarios
+/estoque/ajustes,Ajuste de inventário,Estoque e logística,Inventário e reposição,EST_AJUSTES,Wms.AjustesInventario
+/estoque/reposicao,Reposição,Estoque e logística,Inventário e reposição,EST_REPOSICAO,Wms.Reposicao
+/estoque/parametros,Parâmetros do estoque,Estoque e logística,Inventário e reposição,EST_PARAMETROS,Wms.ParametrosEstoque
+/logistica/painel,Painel logístico,Estoque e logística,Logística e transporte,LOG_INDICADORES,Log.PainelLogistico
+/logistica/rotas,"Transportadoras, rotas e trânsito",Estoque e logística,Logística e transporte,LOG_ROTAS,TransportadorasRotas
+/logistica/fretes,Contratação de frete,Estoque e logística,Logística e transporte,LOG_FRETES,Log.ContratacaoFrete
+/logistica/ordens,Ordens de transporte,Estoque e logística,Logística e transporte,LOG_TRANSPORTES,Log.OrdensTransporte
+/logistica/roteirizacao,Roteirização,Estoque e logística,Logística e transporte,LOG_TRANSPORTES,Log.Roteirizacao
+/logistica/romaneios,Romaneio de carga,Estoque e logística,Logística e transporte,LOG_TRANSPORTES,Log.Romaneios
+/logistica/rastreamento,Rastreamento de cargas,Estoque e logística,Logística e transporte,LOG_TRANSPORTES,Log.Rastreamento
+/logistica/consolidacao,Consolidação de cargas,Estoque e logística,Logística e transporte,LOG_TRANSPORTES,Log.Consolidacao
+/logistica/containers,Containers,Estoque e logística,Logística e transporte,LOG_CONTAINERS,Log.Containers
+/logistica/ocorrencias,Ocorrências de transporte,Estoque e logística,Logística e transporte,LOG_ENTREGAS,Log.Ocorrencias
+/logistica/comprovantes,Comprovantes de entrega,Estoque e logística,Logística e transporte,LOG_ENTREGAS,Log.Comprovantes
+/logistica/custos,Fretes e custos,Estoque e logística,Logística e transporte,LOG_CUSTOS,Log.CustosFrete
+/logistica/indicadores,Indicadores de entrega,Estoque e logística,Logística e transporte,LOG_INDICADORES,Log.IndicadoresEntrega
+/producao/painel,Painel da produção,Produção e qualidade,Engenharia e planejamento,PRD_PAINEL,Prd.PainelProducao
+/producao/centros,Centros de trabalho,Produção e qualidade,Engenharia e planejamento,PRD_CENTROS,Prd.CentrosTrabalho
+/producao/fichas,Ficha técnica (BOM),Produção e qualidade,Engenharia e planejamento,PRD_FICHAS,Prd.FichasTecnicas
+/producao/roteiros,Roteiro de fabricação,Produção e qualidade,Engenharia e planejamento,PRD_ROTEIROS,Prd.RoteirosFabricacao
+/producao/mps,Plano mestre (MPS),Produção e qualidade,Engenharia e planejamento,PRD_MPS,Prd.PlanoMestre
+/producao/mrp,Planejamento de materiais (MRP),Produção e qualidade,Engenharia e planejamento,PRD_MRP,Prd.PlanejamentoMrp
+/producao/parametros,Parâmetros da produção,Produção e qualidade,Engenharia e planejamento,PRD_PARAMETROS,Prd.ParametrosProducao
+/producao/ordens,Ordem de produção,Produção e qualidade,Chão de fábrica e custos,PRD_ORDENS,Prd.OrdensProducao
+/producao/requisicoes,Requisição de materiais,Produção e qualidade,Chão de fábrica e custos,PRD_REQUISICOES,Prd.RequisicoesMateriais
+/producao/apontamentos,Apontamento de produção,Produção e qualidade,Chão de fábrica e custos,PRD_APONTAMENTOS,Prd.ApontamentosProducao
+/producao/paradas,Paradas e perdas,Produção e qualidade,Chão de fábrica e custos,PRD_PARADAS,Prd.ParadasProducao
+/producao/inspecoes,Inspeção em processo,Produção e qualidade,Chão de fábrica e custos,PRD_INSPECOES,Prd.InspecoesProcesso
+/producao/entradas,Produto acabado e entrada,Produção e qualidade,Chão de fábrica e custos,PRD_ENTRADAS,Prd.EntradasProducao
+/producao/retrabalhos,Reprocessamento e retrabalho,Produção e qualidade,Chão de fábrica e custos,PRD_RETRABALHO,Prd.RetrabalhosProducao
+/producao/custeio,Custeio industrial,Produção e qualidade,Chão de fábrica e custos,PRD_CUSTEIO,Prd.CusteioIndustrial
+/producao/encerramento,Encerramento da OP,Produção e qualidade,Chão de fábrica e custos,PRD_ENCERRAMENTO,Prd.EncerramentoOrdens
+/qualidade/painel,Painel da qualidade,Produção e qualidade,Qualidade,QUA_PAINEL,Qua.PainelQualidade
+/qualidade/planos,Plano de controle,Produção e qualidade,Qualidade,QUA_PLANOS,Qua.PlanosControle
+/qualidade/recebimento,Inspeção de recebimento,Produção e qualidade,Qualidade,EST_QUALIDADE,Qua.InspecaoRecebimento
+/qualidade/inspecoes,Inspeção em estoque,Produção e qualidade,Qualidade,QUA_INSPECOES,Qua.InspecoesEstoque
+/estoque/inspecao-retorno,Inspeção de retorno (devoluções),Produção e qualidade,Qualidade,QUA_INSPECOES,OpV5.InspecoesRetorno
+/qualidade/nao-conformidades,Não conformidades,Produção e qualidade,Qualidade,QUA_NC,Qua.NaoConformidades
+/qualidade/quarentenas,Quarentena e liberação,Produção e qualidade,Qualidade,QUA_QUARENTENA,Qua.Quarentenas
+/qualidade/tratamento-nc,"Tratamento da NC (contenção, causa, eficácia)",Produção e qualidade,Qualidade,QUA_NC,QuaT.TratamentoNC
+/qualidade/capas,Ação corretiva (CAPA),Produção e qualidade,Qualidade,QUA_CAPA,Qua.Capas
+/qualidade/eficacia-capa,Eficácia da CAPA,Produção e qualidade,Qualidade,QUA_CAPA,QuaT.EficaciaCapa
+/qualidade/auditorias,Auditorias internas,Produção e qualidade,Qualidade,QUA_AUDITORIAS,Qua.AuditoriasInternas
+/qualidade/homologacoes,Homologação de fornecedores,Produção e qualidade,Qualidade,QUA_HOMOLOGACAO,Qua.HomologacaoQualidade
+/qualidade/calibracoes,Certificações e calibrações,Produção e qualidade,Qualidade,QUA_CALIBRACAO,Qua.Calibracoes
+/qualidade/reclamacoes,Reclamações e garantia,Produção e qualidade,Qualidade,QUA_RECLAMACOES,Qua.Reclamacoes
+/qualidade/indicadores,Indicadores e melhorias,Produção e qualidade,Qualidade,QUA_INDICADORES,Qua.IndicadoresQualidade
+/manutencao/equipamentos,Equipamentos,Produção e qualidade,Manutenção e facilities,MAN_EQUIPAMENTOS,Man.Equipamentos
+/manutencao/planos,Planos preventivos e calendário,Produção e qualidade,Manutenção e facilities,MAN_PLANOS,Man.PlanosPreventivos
+/manutencao/solicitacoes,Solicitações,Produção e qualidade,Manutenção e facilities,MAN_SOLICITACOES,Man.SolicitacoesManutencao
+/manutencao/ordens,Ordens de manutenção,Produção e qualidade,Manutenção e facilities,MAN_ORDENS,Man.OrdensManutencao
+/manutencao/execucao,Execução da OS,Produção e qualidade,Manutenção e facilities,MAN_EXECUCAO,Man.ExecucaoOS
+/manutencao/paradas,Paradas de equipamento,Produção e qualidade,Manutenção e facilities,MAN_PARADAS,Man.ParadasEquipamento
+/manutencao/pecas,Peças e ferramentas,Produção e qualidade,Manutenção e facilities,MAN_PECAS,Man.PecasManutencao
+/manutencao/contratos,Contratos de manutenção,Produção e qualidade,Manutenção e facilities,MAN_CONTRATOS,Man.ContratosManutencao
+/manutencao/inspecoes,Inspeção de facilities,Produção e qualidade,Manutenção e facilities,MAN_INSPECOES,Man.InspecoesFacilities
+/manutencao/indicadores,Indicadores,Produção e qualidade,Manutenção e facilities,MAN_INDICADORES,Man.IndicadoresManutencao
+/manutencao/parametros,Parâmetros,Produção e qualidade,Manutenção e facilities,MAN_PARAMETROS,Man.ParametrosManutencao
+/projetos/portfolio,Portfólio de projetos,Projetos e obras,Planejamento,PRJ_PORTFOLIO,Prj.PortfolioProjetos
+/projetos/cadastro,Cadastro do projeto,Projetos e obras,Planejamento,PRJ_PROJETOS,Prj.CadastroProjetos
+/projetos/eap,Estrutura analítica (EAP),Projetos e obras,Planejamento,PRJ_EAP,Prj.EapProjeto
+/projetos/cronograma,Cronograma e marcos,Projetos e obras,Planejamento,PRJ_CRONOGRAMA,Prj.CronogramaProjeto
+/projetos/linha-base,Linha de base do cronograma,Projetos e obras,Planejamento,PRJ_CRONOGRAMA,PrjC.LinhaBaseProjeto
+/projetos/vinculos,Contratos e empresas do projeto,Projetos e obras,Planejamento,PRJ_PROJETOS,PrjC.VinculosProjeto
+/projetos/alocacoes,Alocação de recursos,Projetos e obras,Planejamento,PRJ_ALOCACOES,Prj.AlocacoesProjeto
+/projetos/riscos,Riscos e impedimentos,Projetos e obras,Planejamento,PRJ_RISCOS,Prj.RiscosProjeto
+/projetos/mudancas,Mudança de escopo,Projetos e obras,Planejamento,PRJ_MUDANCAS,Prj.MudancasEscopo
+/projetos/apontamentos,Apontamento de horas,Projetos e obras,Execução e custos,PRJ_APONTAMENTOS,Prj.ApontamentosProjeto
+/projetos/despesas,Despesas do projeto,Projetos e obras,Execução e custos,PRJ_DESPESAS,Prj.DespesasProjeto
+/projetos/consumos,Consumo de material,Projetos e obras,Execução e custos,PRJ_CONSUMOS,Prj.ConsumosProjeto
+/projetos/medicoes,Medição de obra e contrato,Projetos e obras,Execução e custos,PRJ_MEDICOES,Prj.MedicoesProjeto
+/projetos/requisitos-competencia,Competências da equipe (elegibilidade),Projetos e obras,Execução e custos,PRJ_REQUISITOS_COMPETENCIA,Dsv.RequisitosProjetos
+/engenharia,Início da engenharia,Projetos e obras,Engenharia Bontempo,ENG_CONTRATOS,EngOp.InicioEngenharia
+/engenharia/contratos,Contratos e ambientes,Projetos e obras,Engenharia Bontempo,ENG_CONTRATOS,Eng.ContratosEngenharia
+/engenharia/agenda,Agenda de vistorias e medições,Projetos e obras,Engenharia Bontempo,ENG_AGENDA,EngOp.AgendaEngenharia
+/engenharia/conferencia,Conferência (painel do líder),Projetos e obras,Engenharia Bontempo,ENG_AGENDA,EngOp.ConferenciaEngenharia
+/engenharia/minhas-visitas,Minhas visitas (execução),Projetos e obras,Engenharia Bontempo,ENG_EXECUCAO,EngOp.MinhasVisitas
+/engenharia/desenvolvimento,Desenvolvimento técnico e revisões,Projetos e obras,Engenharia Bontempo,ENG_TECNICO,EngTec.FilaDesenvolvimento
+/engenharia/aprovacoes,Aprovações da gerência,Projetos e obras,Engenharia Bontempo,ENG_EXCECOES,EngOp.AprovacoesEngenharia
+/engenharia/alteracoes,Alterações de projeto,Projetos e obras,Engenharia Bontempo,ENG_ALTERACOES,EngOp.AlteracoesEngenharia
+/engenharia/desvios,Desvios de processo,Projetos e obras,Engenharia Bontempo,ENG_DESVIOS,EngOp.DesviosEngenharia
+/engenharia/indicadores,Indicadores da engenharia,Projetos e obras,Engenharia Bontempo,ENG_INDICADORES,EngOp.IndicadoresEngenharia
+/engenharia/cadastros,"Projetistas, eletros e checklist",Projetos e obras,Engenharia Bontempo,ENG_CADASTROS,EngOp.CadastrosEngenharia
+/engenharia/configuracoes,Configurações da agenda,Projetos e obras,Engenharia Bontempo,ENG_CONFIG,EngOp.ConfiguracaoEngenharia
+/engenharia/auditoria,Auditoria da engenharia,Projetos e obras,Engenharia Bontempo,ENG_AUDITORIA,EngOp.AuditoriaEngenharia
+/projetos/entregas,Entrega e aceite,Projetos e obras,Entrega e encerramento,PRJ_ENTREGAS,Prj.EntregasProjeto
+/projetos/entregas-versoes,Entregáveis: versões e aceite técnico,Projetos e obras,Entrega e encerramento,PRJ_ENTREGAS,PrjC.EntregasVersoes
+/projetos/encerramento,Encerramento do projeto,Projetos e obras,Entrega e encerramento,PRJ_ENCERRAMENTO,Prj.EncerramentoProjeto
+/projetos/parametros,Parâmetros e importação,Projetos e obras,Entrega e encerramento,PRJ_PARAMETROS,Prj.ParametrosProjetos
+/expansao,Todas as telas da expansão,"Marketing, showroom e inovação",Visão geral,EXP_MARKETING,Exp.IndiceExpansao
+/expansao/campanha,Campanhas multimarcas,"Marketing, showroom e inovação",Marketing e eventos,EXP_MARKETING,
+/expansao/pauta_editorial,Calendário editorial,"Marketing, showroom e inovação",Marketing e eventos,EXP_MARKETING,
+/expansao/evento_marketing,Eventos para arquitetos,"Marketing, showroom e inovação",Marketing e eventos,EXP_MARKETING,
+/expansao/segmento,Segmentos e jornadas,"Marketing, showroom e inovação",Marketing e eventos,EXP_MARKETING,
+/expansao/material_marca,Materiais e identidade,"Marketing, showroom e inovação",Marketing e eventos,EXP_MARKETING,
+/expansao/analise_campanha,Análise de campanha,"Marketing, showroom e inovação",Marketing e eventos,EXP_MARKETING,
+/expansao/agenda_showroom,Agenda do showroom,"Marketing, showroom e inovação",Operação de showroom,EXP_SHOWROOM,
+/expansao/peca_showroom,Mapa do showroom,"Marketing, showroom e inovação",Operação de showroom,EXP_SHOWROOM,
+/expansao/amostra,Amostras,"Marketing, showroom e inovação",Operação de showroom,EXP_SHOWROOM,
+/expansao/emprestimo_amostra,Empréstimo de amostras,"Marketing, showroom e inovação",Operação de showroom,EXP_SHOWROOM,
+/expansao/atendimento_consultivo,Atendimento consultivo,"Marketing, showroom e inovação",Operação de showroom,EXP_SHOWROOM,
+/expansao/inspecao_loja,Inspeção de loja,"Marketing, showroom e inovação",Operação de showroom,EXP_SHOWROOM,
+/expansao/experiencia_presencial,Experiência presencial,"Marketing, showroom e inovação",Operação de showroom,EXP_SHOWROOM,
+/expansao/portfolio_produto,Portfólio de desenvolvimento,"Marketing, showroom e inovação",Produtos e PLM,EXP_PLM,
+/expansao/briefing_produto,Briefing de produto,"Marketing, showroom e inovação",Produtos e PLM,EXP_PLM,
+/expansao/prototipo,Protótipos e ensaios,"Marketing, showroom e inovação",Produtos e PLM,EXP_PLM,
+/expansao/eco,Mudança de engenharia (ECO),"Marketing, showroom e inovação",Produtos e PLM,EXP_PLM,
+/expansao/homologacao_solucao,Homologação de solução,"Marketing, showroom e inovação",Produtos e PLM,EXP_PLM,
+/expansao/lancamento,Lançamento e portfólio,"Marketing, showroom e inovação",Produtos e PLM,EXP_PLM,
+/expansao/iniciativa,Portfólio estratégico,"Marketing, showroom e inovação",PMO e estratégia,EXP_PMO,
+/expansao/metodologia_pmo,Escritório de projetos,"Marketing, showroom e inovação",PMO e estratégia,EXP_PMO,
+/expansao/capacidade_equipe,Capacidade de equipes,"Marketing, showroom e inovação",PMO e estratégia,EXP_PMO,
+/expansao/risco_portfolio,Riscos de portfólio,"Marketing, showroom e inovação",PMO e estratégia,EXP_PMO,
+/expansao/beneficio,Benefícios e resultados,"Marketing, showroom e inovação",PMO e estratégia,EXP_PMO,
+/expansao/ideia,Banco de ideias,"Marketing, showroom e inovação",Inovação e melhoria,EXP_INOVACAO,
+/expansao/experimento,Experimentos,"Marketing, showroom e inovação",Inovação e melhoria,EXP_INOVACAO,
+/expansao/piloto,Pilotos e validação,"Marketing, showroom e inovação",Inovação e melhoria,EXP_INOVACAO,
+/expansao/mudanca_interna,Gestão de mudanças internas,"Marketing, showroom e inovação",Inovação e melhoria,EXP_INOVACAO,
+/expansao/melhoria,Melhoria contínua,"Marketing, showroom e inovação",Inovação e melhoria,EXP_INOVACAO,
+/expansao/licao_aprendida,Lições aprendidas,"Marketing, showroom e inovação",Inovação e melhoria,EXP_INOVACAO,
+/expansao/redesenho_processo,Redesenho de processos (BPM),"Marketing, showroom e inovação",Processos e TI,EXP_BPM,
+/expansao/mudanca_ti,Mudança e liberação de TI,"Marketing, showroom e inovação",Processos e TI,EXP_TI,
+/financeiro/painel,Painel financeiro,Financeiro,Contas a pagar e receber,FIN_TITULOS,Fg.PainelFinanceiro
+/financeiro/receber,Contas a receber,Financeiro,Contas a pagar e receber,FIN_TITULOS,Titulos
+/financeiro/pagar,Contas a pagar,Financeiro,Contas a pagar e receber,FIN_TITULOS,Titulos
+/financeiro/bloqueios-pagamento,Bloqueio de pagamento de título,Financeiro,Contas a pagar e receber,FIN_TITULOS,CompOne.BloqueiosPagamento
+/financeiro/aprovacoes,Aprovações financeiras,Financeiro,Contas a pagar e receber,FIN_TITULOS,Fg.AprovacoesFinanceiras
+/financeiro/alocacao,Baixa com alocação,Financeiro,Contas a pagar e receber,FIN_TITULOS,Fg.AlocacaoBaixa
+/financeiro/encontros,Encontro de contas,Financeiro,Contas a pagar e receber,FIN_TITULOS,Fg.EncontroContas
+/financeiro/adiantamentos,Adiantamentos,Financeiro,Contas a pagar e receber,FIN_TITULOS,Fg.Adiantamentos
+/financeiro/renegociacao,Renegociação,Financeiro,Contas a pagar e receber,FIN_TITULOS,Fg.Renegociacao
+/financeiro/aging,Aging,Financeiro,Contas a pagar e receber,FIN_TITULOS,Fg.Aging
+/financeiro/recorrentes,Pagamentos recorrentes,Financeiro,Contas a pagar e receber,FIN_RECORRENTES,Fg.Recorrentes
+/financeiro/prestacoes,Prestação de contas,Financeiro,Contas a pagar e receber,FIN_PRESTACAO,Fg.PrestacaoContas
+/financeiro/emprestimos,Empréstimos e financiamentos,Financeiro,Contas a pagar e receber,FIN_EMPRESTIMOS,Fg.Emprestimos
+/financeiro/caixa,Caixa e tesouraria,Financeiro,Caixa e bancos,FIN_EXTRATO,Fg.Caixa
+/financeiro/programacao,Programação de pagamentos,Financeiro,Caixa e bancos,FIN_PROGRAMACAO,Fg.ProgramacaoPagamentos
+/financeiro/extrato,Extrato de caixa,Financeiro,Caixa e bancos,FIN_EXTRATO,Extrato
+/financeiro/fluxo,Fluxo de caixa,Financeiro,Caixa e bancos,FIN_FLUXO,FluxoCaixa
+/financeiro/contas,Contas bancárias,Financeiro,Caixa e bancos,FIN_CONTAS,C.ContasBancarias
+/bancario/pagamentos,Fábrica de pagamentos,Financeiro,Caixa e bancos,BAN_PAGAMENTOS,Ban.Pagamentos
+/bancario/retornos,Retornos e conciliação,Financeiro,Caixa e bancos,BAN_PAGAMENTOS,Ban.Retornos
+/bancario/conciliacao,Conciliação bancária (OFX),Financeiro,Caixa e bancos,FIN_EXTRATO,ConciliacaoBancaria
+/bancario/convenios,Convênios e favorecidos,Financeiro,Caixa e bancos,BAN_CONVENIOS,Ban.Convenios
+/bancario/open-finance,Bancos conectados (Open Finance),Financeiro,Caixa e bancos,BAN_OPEN_FINANCE,BancosConectados
+/bancario/canais,"Canais com o banco (SFTP, API)",Financeiro,Caixa e bancos,BAN_CANAIS,CanaisBancarios
+/financeiro/cobranca,Cobrança e inadimplência,Financeiro,Cobrança,FIN_COBRANCA,Fg.Cobranca
+/cobranca/boletos,Boletos,Financeiro,Cobrança,COB_BOLETOS,Cob.Boletos
+/cobranca/pix,Recebimento Pix,Financeiro,Cobrança,COB_PIX,Cob.PixCobranca
+/cobranca/cartoes,Cartões e adquirentes,Financeiro,Cobrança,COB_CARTOES,Cob.Cartoes
+/cobranca/convenios,Convênios de cobrança,Financeiro,Cobrança,COB_CONVENIOS,Cob.ConveniosCobranca
+/tesouraria/posicao,Posição e fluxo projetado,Financeiro,Tesouraria,TES_POSICAO,Tes.Posicao
+/tesouraria/aplicacoes,Aplicações financeiras,Financeiro,Tesouraria,TES_APLICACOES,Tes.Aplicacoes
+/tesouraria/cambio,Câmbio e variação cambial,Financeiro,Tesouraria,TES_CAMBIO,Tes.Cambio
+/tesouraria/recebiveis,Cessão e antecipação,Financeiro,Tesouraria,TES_RECEBIVEIS,Tes.Recebiveis
+/tesouraria/intercompany,Intercompany e pooling,Financeiro,Tesouraria,TES_INTERCOMPANY,Tes.Intercompany
+/tesouraria/garantias,Garantias,Financeiro,Tesouraria,TES_GARANTIAS,Tes.Garantias
+/tesouraria/indices,"Índices, pós-fixado e reajuste",Financeiro,Tesouraria,TES_INDICES,Tes.Indices
+/tesouraria/regua,Régua de cobrança,Financeiro,Tesouraria,TES_REGUA,Tes.Regua
+/tesouraria/fechamento,Fechamento financeiro,Financeiro,Tesouraria,TES_FECHAMENTO,Tes.Fechamentos
+/financeiro/tipos-documento,Tipos de documento,Financeiro,Parâmetros financeiros,FIN_PARAMETROS,C.TiposDocumento
+/financeiro/parametros,Parâmetros,Financeiro,Parâmetros financeiros,FIN_PARAMETROS,C.ParametrosFinanceiros
+/contabil/painel,Painel contábil,Contabilidade e controladoria,Lançamentos e fechamento,CTB_RELATORIOS,CtG.PainelContabil
+/contabil/lancamentos,Lançamentos,Contabilidade e controladoria,Lançamentos e fechamento,CTB_LANCAMENTOS,Ct.Lancamentos
+/contabil/lotes,Lotes de contabilização,Contabilidade e controladoria,Lançamentos e fechamento,CTB_LANCAMENTOS,CtG.Lotes
+/contabil/competencia,Provisões e competência,Contabilidade e controladoria,Lançamentos e fechamento,CTB_LANCAMENTOS,CtG.Competencia
+/contabil/conciliacao,Conciliação contábil,Contabilidade e controladoria,Lançamentos e fechamento,CTB_RELATORIOS,CtG.ConciliacaoContabil
+/contabil/fechamento,Fechamento contábil,Contabilidade e controladoria,Lançamentos e fechamento,CTB_PERIODOS,CtG.FechamentoContabil
+/contabil/periodos,Períodos e apuração,Contabilidade e controladoria,Lançamentos e fechamento,CTB_PERIODOS,Ct.Periodos
+/contabil/balancete,Balancete,Contabilidade e controladoria,Relatórios contábeis,CTB_RELATORIOS,Ct.Balancete
+/contabil/razao,Razão,Contabilidade e controladoria,Relatórios contábeis,CTB_RELATORIOS,Ct.Razao
+/contabil/dre,DRE,Contabilidade e controladoria,Relatórios contábeis,CTB_RELATORIOS,Ct.Dre
+/contabil/balanco,Balanço patrimonial,Contabilidade e controladoria,Relatórios contábeis,CTB_RELATORIOS,Ct.Balanco
+/contabil/demonstracoes,"DFC, DMPL, Diário e ECD",Contabilidade e controladoria,Relatórios contábeis,CTB_RELATORIOS,CtG.Demonstracoes
+/contabil/consolidacao,Consolidação,Contabilidade e controladoria,Relatórios contábeis,CTB_RELATORIOS,CtG.Consolidacao
+/contabil/espelhos,Espelhos intercompany,Contabilidade e controladoria,Relatórios contábeis,CTB_RELATORIOS,CtA.EspelhosConsolidacao
+/contabil/orcamento,Orçado x realizado,Contabilidade e controladoria,Relatórios contábeis,CTB_ORCAMENTO,Ct.Orcamento
+/contabil/plano,Plano de contas,Contabilidade e controladoria,Plano de contas e integração,CTB_PLANO,C.PlanoContas
+/contabil/centros-custo,Centros de custo,Contabilidade e controladoria,Plano de contas e integração,CTB_PLANO,C.CentrosCusto
+/contabil/historicos,Históricos padrão,Contabilidade e controladoria,Plano de contas e integração,CTB_PLANO,C.Historicos
+/contabil/dimensoes,Dimensões de análise,Contabilidade e controladoria,Plano de contas e integração,CTB_DIMENSOES,CtA.Dimensoes
+/contabil/receitas,Reconhecimento de receita,Contabilidade e controladoria,Plano de contas e integração,CTB_RECEITAS,CtA.Receitas
+/contabil/eventos-baixa,Eventos de baixa e encargos,Contabilidade e controladoria,Plano de contas e integração,CTB_PARAMETROS,CtA.EventosBaixa
+/contabil/eventos,Eventos de integração,Contabilidade e controladoria,Plano de contas e integração,CTB_PARAMETROS,C.EventosContabeis
+/contabil/parametros,Parâmetros de integração,Contabilidade e controladoria,Plano de contas e integração,CTB_PARAMETROS,Ct.Parametros
+/controladoria/orcamento,Orçamento empresarial,Contabilidade e controladoria,Controladoria,CTL_ORCAMENTO,Ctl.Orcamento
+/controladoria/propostas,Propostas orçamentárias,Contabilidade e controladoria,Controladoria,CTL_ORCAMENTO,Ctl.Propostas
+/controladoria/rentabilidade,Rentabilidade por segmento,Contabilidade e controladoria,Controladoria,CTL_ORCAMENTO,Ctl.Rentabilidade
+/controladoria/capex,CAPEX,Contabilidade e controladoria,Controladoria,CTL_CAPEX,Ctl.Capex
+/controladoria/rateios,Custos e rateios,Contabilidade e controladoria,Controladoria,CTL_RATEIOS,Ctl.Rateios
+/controladoria/indicadores,Metas e indicadores,Contabilidade e controladoria,Controladoria,CTL_INDICADORES,Ctl.Indicadores
+/patrimonio/painel,Painel patrimonial,Contabilidade e controladoria,Patrimônio,PAT_PAINEL,Pat.PainelPatrimonio
+/patrimonio/bens,Bens,Contabilidade e controladoria,Patrimônio,PAT_BENS,Pat.Bens
+/patrimonio/aquisicoes,Aquisição e incorporação,Contabilidade e controladoria,Patrimônio,PAT_AQUISICOES,Pat.AquisicoesPatrimonio
+/patrimonio/planos,Plano de depreciação,Contabilidade e controladoria,Patrimônio,PAT_PLANOS,Pat.PlanosDepreciacao
+/patrimonio/depreciacao,Cálculo de depreciação,Contabilidade e controladoria,Patrimônio,PAT_DEPRECIACAO,Pat.Depreciacao
+/patrimonio/transferencias,Transferências,Contabilidade e controladoria,Patrimônio,PAT_TRANSFERENCIAS,Pat.TransferenciasPatrimonio
+/patrimonio/inventarios,Inventário patrimonial,Contabilidade e controladoria,Patrimônio,PAT_INVENTARIO,Pat.InventariosPatrimonio
+/patrimonio/ajustes,Ajustes e reavaliações,Contabilidade e controladoria,Patrimônio,PAT_AJUSTES,Pat.AjustesPatrimonio
+/patrimonio/baixas,Baixa e alienação,Contabilidade e controladoria,Patrimônio,PAT_BAIXAS,Pat.BaixasPatrimonio
+/patrimonio/manutencoes,Manutenção do patrimônio,Contabilidade e controladoria,Patrimônio,PAT_MANUTENCAO,Pat.ManutencoesPatrimonio
+/patrimonio/seguros,Seguros,Contabilidade e controladoria,Patrimônio,PAT_SEGUROS,Pat.SegurosPatrimonio
+/patrimonio/relatorios,Relatórios,Contabilidade e controladoria,Patrimônio,PAT_RELATORIOS,Pat.RelatoriosPatrimonio
+/patrimonio/grupos,Grupos patrimoniais,Contabilidade e controladoria,Patrimônio,PAT_GRUPOS,C.GruposPatrimoniais
+/patrimonio/parametros,Parâmetros e importação,Contabilidade e controladoria,Patrimônio,PAT_PARAMETROS,Pat.ParametrosPatrimonio
+/fiscal/painel,Painel fiscal,Fiscal,Documentos emitidos,FIS_LIVROS,FisG.PainelFiscal
+/fiscal/nfe,Monitor de NF-e,Fiscal,Documentos emitidos,FIS_NFE,MonitorNFe
+/fiscal/rejeicoes,Painel de rejeições da NF-e,Fiscal,Documentos emitidos,FIS_NFE,OpV5.RejeicoesNFe
+/fiscal/nfce,NFC-e (PDV),Fiscal,Documentos emitidos,FIS_NFCE,FDoc.NFCe
+/fiscal/nfse,NFS-e,Fiscal,Documentos emitidos,FIS_NFSE,FDoc.NFSe
+/fiscal/cte,CT-e,Fiscal,Documentos emitidos,FIS_CTE,FDoc.CTe
+/fiscal/mdfe,MDF-e,Fiscal,Documentos emitidos,FIS_MDFE,FDoc.MDFe
+/fiscal/complementares,NF-e complementar,Fiscal,Documentos emitidos,FIS_COMPLEMENTAR,FDoc.Complementares
+/fiscal/devolucoes,Devoluções fiscais,Fiscal,Documentos emitidos,FIS_DEVOLUCOES,FDoc.Devolucoes
+/fiscal/remessas,Remessas e retornos,Fiscal,Documentos emitidos,FIS_REMESSAS,FDoc.Remessas
+/fiscal/inutilizacoes,Inutilização de numeração,Fiscal,Documentos emitidos,FIS_NFE,Inutilizacoes
+/fiscal/certificados,Certificados digitais,Fiscal,Documentos emitidos,FIS_CERTIFICADOS,Certificados
+/fiscal/recebidos,Documentos recebidos (DF-e),Fiscal,Documentos recebidos,FIS_RECEBIDOS,FisG.DocumentosRecebidos
+/fiscal/entradas-xml,Entrada de XML,Fiscal,Documentos recebidos,FIS_ENTRADAS_XML,FAp.EntradasXml
+/fiscal/livros,Livros fiscais,Fiscal,Apuração e obrigações,FIS_LIVROS,Livros
+/fiscal/apuracao,Apuração de impostos,Fiscal,Apuração e obrigações,FIS_APURACAO,Apuracao
+/fiscal/difal,DIFAL por UF,Fiscal,Apuração e obrigações,FIS_LIVROS,Difal
+/fiscal/retencoes,Retenções na fonte,Fiscal,Apuração e obrigações,FIS_RETENCOES,FisG.Retencoes
+/fiscal/obrigacoes,SPED e EFD-Reinf,Fiscal,Apuração e obrigações,FIS_SPED,FisG.Obrigacoes
+/fiscal/reinf-envio,EFD-Reinf (envio),Fiscal,Apuração e obrigações,FIS_SPED,FAp.ReinfEnvio
+/fiscal/obrigacoes-acessorias,Obrigações acessórias,Fiscal,Apuração e obrigações,FIS_OBRIGACOES,FAp.ObrigacoesAcessorias
+/fiscal/auditoria,Auditoria fiscal,Fiscal,Conferência e auditoria,FIS_LIVROS,FisG.AuditoriaFiscal
+/fiscal/conciliacao,Conciliação fiscal,Fiscal,Conferência e auditoria,FIS_CONCILIACAO,FAp.ConciliacaoFiscal
+/fiscal/malha,Malha fiscal,Fiscal,Conferência e auditoria,FIS_CONCILIACAO,FAp.MalhaFiscal
+/fiscal/creditos,Créditos e benefícios,Fiscal,Conferência e auditoria,FIS_CONCILIACAO,FAp.Creditos
+/fiscal/regras,Regras de tributação,Fiscal,Regras e reforma tributária,FIS_REGRAS,C.RegrasFiscais
+/fiscal/regras-versoes,Versões das regras de tributação,Fiscal,Regras e reforma tributária,FIS_REGRAS,OpV5.VersoesRegrasFiscais
+/fiscal/regras-publicacao,"Regras fiscais: escopo, testes e publicação",Fiscal,Regras e reforma tributária,FIS_REGRAS,CompOne.RegrasFiscaisVersionadas
+/fiscal/aliquotas,Alíquotas por UF,Fiscal,Regras e reforma tributária,FIS_REGRAS,AliquotasUF
+/fiscal/simulador,Simulador tributário,Fiscal,Regras e reforma tributária,FIS_REGRAS,FisG.SimuladorTributario
+/fiscal/reforma,Reforma tributária (CBS/IBS),Fiscal,Regras e reforma tributária,FIS_REFORMA,FAp.Reforma
+/folha/painel,Painel de RH,Pessoas,Colaboradores,RH_PAINEL,RH.PainelRH
+/folha/funcionarios,Funcionários,Pessoas,Colaboradores,RH_FUNCIONARIOS,C.Funcionarios
+/folha/movimentacoes,Movimentações e histórico,Pessoas,Colaboradores,RH_MOVIMENTACOES,F.MovimentacoesRH
+/folha/identidades,Identidades e desligamento,Pessoas,Colaboradores,RH_IDENTIDADES,F.IdentidadesRH
+/folha/cargos,Cargos e remuneração,Pessoas,Colaboradores,RH_REMUNERACAO,RH.CargosRemuneracao
+/folha/departamentos,Departamentos,Pessoas,Colaboradores,RH_CADASTROS,C.Departamentos
+/folha/vagas,Requisição de vaga,Pessoas,Recrutamento e admissão,RH_VAGAS,RH.Vagas
+/folha/recrutamento,Recrutamento e seleção,Pessoas,Recrutamento e admissão,RH_RECRUTAMENTO,RH.Recrutamento
+/folha/admissoes,Admissão,Pessoas,Recrutamento e admissão,RH_ADMISSOES,RH.Admissoes
+/folha/escalas,Escalas e jornadas,Pessoas,Jornada e ponto,RH_ESCALAS,RH.Escalas
+/folha/ponto,Ponto eletrônico,Pessoas,Jornada e ponto,RH_PONTO,RH.PontoEletronico
+/folha/ponto/apuracao,Tratamento de ponto,Pessoas,Jornada e ponto,RH_APURACAO,RH.TratamentoPonto
+/folha/afastamentos,Afastamentos e licenças,Pessoas,Jornada e ponto,RH_AFASTAMENTOS,RH.Afastamentos
+/folha/feriados,Feriados,Pessoas,Jornada e ponto,RH_CADASTROS,C.Feriados
+/folha/lancamentos,Lançamentos do mês,Pessoas,Folha de pagamento,RH_LANCAMENTOS,F.Lancamentos
+/folha/calculo,Cálculo da folha,Pessoas,Folha de pagamento,RH_FOLHA,F.Calculo
+/folha/ferias,Férias,Pessoas,Folha de pagamento,RH_FERIAS,F.FeriasPage
+/folha/decimo-terceiro,13º salário,Pessoas,Folha de pagamento,RH_FOLHA,RH.DecimoTerceiro
+/folha/rescisoes,Rescisões,Pessoas,Folha de pagamento,RH_RESCISOES,F.Rescisoes
+/folha/beneficios,Benefícios,Pessoas,Folha de pagamento,RH_BENEFICIOS,RH.Beneficios
+/folha/eventos,Eventos (verbas),Pessoas,Folha de pagamento,RH_CADASTROS,C.EventosFolha
+/folha/tabelas,Tabelas INSS/IRRF,Pessoas,Folha de pagamento,RH_TABELAS,F.TabelasLegais
+/folha/esocial,Eventos eSocial,Pessoas,Folha de pagamento,RH_ESOCIAL,RH.ESocial
+/folha/sst,SST e medicina,Pessoas,Desenvolvimento e saúde,RH_SST,RH.SST
+/folha/treinamentos,Treinamentos,Pessoas,Desenvolvimento e saúde,RH_TREINAMENTOS,RH.Treinamentos
+/folha/desempenho,Avaliação de desempenho,Pessoas,Desenvolvimento e saúde,RH_DESEMPENHO,RH.Desempenho
+/rh/desenvolvimento,Painel de desenvolvimento e lacunas,Pessoas,Competências e PDI,RH_PDI,Dsv.PainelDesenvolvimento
+/rh/competencias,"Competências, escalas e proficiências",Pessoas,Competências e PDI,RH_COMPETENCIAS,Dsv.Competencias
+/rh/pdi,PDI — planos de desenvolvimento,Pessoas,Competências e PDI,RH_PDI,Dsv.ListaPDI
+/rh/avaliacoes-competencia,Avaliações de competência,Pessoas,Competências e PDI,RH_PDI,Dsv.AvaliacoesCompetencia
+/rh/requisitos-projetos,Competências pedidas pelos projetos,Pessoas,Competências e PDI,RH_PDI,Dsv.RequisitosProjetos
+/rh/universidade,Universidade corporativa e trilhas,Pessoas,Competências e PDI,RH_UNIVERSIDADE,DsvRH.Universidade
+/rh/capacidade,Planejamento de capacidade,Pessoas,Competências e PDI,RH_CAPACIDADE,DsvRH.Capacidade
+/rh/carreira,Carreira e mobilidade,Pessoas,Competências e PDI,RH_CARREIRA,DsvRH.Carreira
+/rh/ciclos-desempenho,Ciclos de desempenho,Pessoas,Competências e PDI,RH_CICLO_DESEMPENHO,DsvRH.CiclosDesempenho
+/rh/onboarding,Onboarding,Pessoas,"Pessoas, integração e SST",RH_ONBOARDING,DsvRH.OnboardingRH
+/rh/vagas-competencias,Vagas: competências e LGPD,Pessoas,"Pessoas, integração e SST",RH_VAGAS,DsvRH.VagasCompetencias
+/folha/sst-registros,CAT e exposições (S-2210/S-2240),Pessoas,"Pessoas, integração e SST",RH_SST,DsvRH.SSTRegistros
+/folha/atendimento,Atendimento do RH,Pessoas,Atendimento e auditoria,RH_ATENDIMENTO,RH.AtendimentoRH
+/folha/auditoria,Auditoria trabalhista,Pessoas,Atendimento e auditoria,RH_AUDITORIA,RH.AuditoriaTrabalhista
+/documentos,Biblioteca documental,Documentos e conformidade,Documentos,DOC_DOCUMENTOS,Documentos
+/documentos/modelos,Modelos e templates,Documentos e conformidade,Documentos,DOC_MODELOS,DocG.Modelos
+/documentos/geracao,Geração automática,Documentos e conformidade,Documentos,DOC_GERACAO,DocG.GeracaoDocumentos
+/documentos/assinaturas,Assinaturas eletrônicas,Documentos e conformidade,Documentos,DOC_ASSINATURAS,DocG.Assinaturas
+/documentos/versoes,Gestão de versões,Documentos e conformidade,Documentos,DOC_DOCUMENTOS,DocG.VersoesDocumentos
+/documentos/temporalidade,Prazo de guarda e descarte,Documentos e conformidade,Documentos,DOC_TEMPORALIDADE,DocG.Temporalidade
+/documentos/pesquisa,Pesquisa e auditoria,Documentos e conformidade,Documentos,DOC_AUDITORIA,DocG.PesquisaDocumental
+/documentos/fiscal,Repositório fiscal eletrônico,Documentos e conformidade,Documentos,DOC_FISCAL,DocG.RepositorioFiscal
+/lgpd,Tratamentos de dados,Documentos e conformidade,Privacidade (LGPD),LGPD_TRATAMENTOS,LGPD
+/lgpd/consentimentos,Consentimentos,Documentos e conformidade,Privacidade (LGPD),LGPD_CONSENTIMENTOS,LGPD
+/lgpd/solicitacoes,Solicitações de titulares,Documentos e conformidade,Privacidade (LGPD),LGPD_SOLICITACOES,LGPD
+/lgpd/incidentes,Incidentes,Documentos e conformidade,Privacidade (LGPD),LGPD_INCIDENTES,LGPD
+/lgpd/bases,Bases legais e finalidades,Documentos e conformidade,Privacidade (LGPD),LGPD_BASES,BasesLegais
+/lgpd/operadores,Operadores,Documentos e conformidade,Privacidade (LGPD),LGPD_OPERADORES,Operadores
+/lgpd/retencao,Retenção e anonimização,Documentos e conformidade,Privacidade (LGPD),LGPD_RETENCAO,RetencaoAnonimizacao
+/lgpd/ripd,Relatório de impacto (RIPD),Documentos e conformidade,Privacidade (LGPD),LGPD_RIPD,RelatorioImpacto
+/lgpd/auditorias,Auditoria de compliance,Documentos e conformidade,Privacidade (LGPD),LGPD_AUDITORIAS,AuditoriaCompliance
+/lgpd/terceiros,Anticorrupção e terceiros,Documentos e conformidade,Privacidade (LGPD),LGPD_TERCEIROS,TerceirosAnticorrupcao
+/workflow/processos,Processos e alçadas,Documentos e conformidade,Fluxos de aprovação,WKF_PROCESSOS,Wkf.Processos
+/workflow/fluxos,Editor de fluxos,Documentos e conformidade,Fluxos de aprovação,WKF_PROCESSOS,WkfEd.EditorFluxos
+/workflow/formularios,Formulários,Documentos e conformidade,Fluxos de aprovação,WKF_PROCESSOS,WkfEd.DesignerFormularios
+/workflow/excecoes,Exceções autorizadas,Documentos e conformidade,Fluxos de aprovação,WKF_PROCESSOS,WkfEd.Excecoes
+/workflow/rotinas,Rotinas agendadas,Documentos e conformidade,Fluxos de aprovação,WKF_PROCESSOS,WkfEd.Rotinas
+/bi/executivo,Painel executivo,Análise e BI,Painéis e alertas,BI_PAINEL,Bi.PainelExecutivo
+/bi/indicadores,Indicadores e desvios,Análise e BI,Painéis e alertas,BI_INDICADORES,Bi.Indicadores
+/bi/catalogo-indicadores,Catálogo de indicadores,Análise e BI,Painéis e alertas,BI_INDICADORES,CompOne.CatalogoIndicadores
+/bi/dashboards,Dashboards,Análise e BI,Painéis e alertas,BI_DASHBOARDS,Bi.Dashboards
+/bi/alertas,Alertas gerenciais,Análise e BI,Painéis e alertas,BI_ALERTAS,Bi.AlertasGerenciais
+/bi/aging,Aging gerencial,Análise e BI,Análises,BI_AGING,Bi.AgingBI
+/bi/margem,Margem e rentabilidade,Análise e BI,Análises,BI_MARGEM,Bi.MargemBI
+/bi/fluxo,Projeção de caixa,Análise e BI,Análises,BI_FLUXO,Bi.FluxoBI
+/bi/previsoes,Previsão estatística,Análise e BI,Análises,BI_PREVISOES,Bi.Previsoes
+/bi/anomalias,Detecção de anomalias,Análise e BI,Análises,BI_ANOMALIAS,Bi.Anomalias
+/bi/construtor,Construtor de relatórios,Análise e BI,Relatórios e dados,BI_RELATORIOS,Bi.ConstrutorRelatorios
+/bi/agendados,Relatórios agendados,Análise e BI,Relatórios e dados,BI_AGENDADOS,Bi.RelatoriosAgendados
+/bi/auditoria,Auditoria de dados,Análise e BI,Relatórios e dados,BI_AUDITORIA,Bi.AuditoriaDados
+/cubos,Cubos,Análise e BI,Relatórios e dados,CUBOS,Cubos
+/consultas-sql,Consultas SQL,Análise e BI,Relatórios e dados,CONSULTAS_SQL,ConsultasSQL
+/atlas/telas,Telas e campos,Análise e BI,Atlas do ERP,ATLAS,At.AtlasTelas
+/atlas/campos,Contrato de campos,Análise e BI,Atlas do ERP,ATLAS,At.AtlasCampos
+/atlas/regras,Regras e integrações,Análise e BI,Atlas do ERP,ATLAS,At.AtlasRegras
+/cadastros/parceiros,Clientes e fornecedores,Cadastros,Clientes e fornecedores,CAD_PARCEIROS,C.Parceiros
+/cadastros/fornecedores,Fornecedores — homologação,Cadastros,Clientes e fornecedores,CAD_HOMOLOGACAO,Mst.Fornecedores
+/cadastros/credito,Crédito de clientes,Cadastros,Clientes e fornecedores,CAD_CREDITO,Mst.CreditoClientes
+/cadastros/credito-aprovacoes,Crédito — limites e exceções,Cadastros,Clientes e fornecedores,CAD_CREDITO,OpV5.CreditoAprovacoes
+/cadastros/contatos,Contatos e endereços,Cadastros,Clientes e fornecedores,CAD_PARCEIROS,Mst.ContatosEnderecos
+/cadastros/saneamento,Saneamento cadastral (multissistema),Cadastros,Clientes e fornecedores,CAD_PARCEIROS,FlS.SaneamentoCadastral
+/cadastros/governanca,Governança de dados mestres,Cadastros,Clientes e fornecedores,CAD_GOVERNANCA,Gov.GovernancaCadastros
+/cadastros/produto-complemento,Complemento do produto,Cadastros,Clientes e fornecedores,CAD_PRODUTOS,CompOne.ComplementoProdutos
+/cadastros/grupos-parceiro,Grupos de clientes/fornec.,Cadastros,Clientes e fornecedores,CAD_AUXILIARES,C.GruposParceiro
+/cadastros/regioes,Regiões,Cadastros,Clientes e fornecedores,CAD_AUXILIARES,C.Regioes
+/cadastros/vendedores,Vendedores,Cadastros,Clientes e fornecedores,CAD_AUXILIARES,C.Vendedores
+/cadastros/produtos,Produtos,Cadastros,Produtos,CAD_PRODUTOS,C.Produtos
+/cadastros/ficha-tecnica,Ficha técnica e variantes,Cadastros,Produtos,CAD_PRODUTOS,FichaTecnicaProdutos
+/cadastros/marcas,Marcas e famílias,Cadastros,Produtos,CAD_PRODUTOS,Mst.MarcasFamilias
+/cadastros/unidades,Unidades de medida,Cadastros,Produtos,CAD_PRODUTOS,Mst.Unidades
+/cadastros/grupos-estoque,Grupos de estoque,Cadastros,Produtos,CAD_PRODUTOS,C.GruposEstoque
+/cadastros/produto-fornecedor,Produto x fornecedor,Cadastros,Produtos,CAD_PRODUTOS,C.ProdutoFornecedor
+/cadastros/classificacoes-fiscais,Classificações fiscais,Cadastros,Produtos,FIS_REGRAS,Mst.ClassificacoesFiscais
+/cadastros/condicoes,Condições de pagamento,Cadastros,Cadastros financeiros,CAD_AUXILIARES,C.Condicoes
+/cadastros/naturezas,Naturezas financeiras,Cadastros,Cadastros financeiros,CAD_AUXILIARES,C.Naturezas
+/config/coligadas,Coligadas,Administração do sistema,Empresa e estrutura,CFG_COLIGADAS,Seg.Coligadas
+/config/filiais,Filiais,Administração do sistema,Empresa e estrutura,CFG_FILIAIS,C.Filiais
+/corporativo/grupos,Grupo econômico,Administração do sistema,Empresa e estrutura,CORP_GRUPOS,Corp.Grupos
+/corporativo/unidades,Unidades de negócio,Administração do sistema,Empresa e estrutura,CORP_UNIDADES,Corp.Unidades
+/corporativo/centros-resultado,Centros de resultado,Administração do sistema,Empresa e estrutura,CORP_UNIDADES,Corp.CentrosResultado
+/corporativo/organograma,Organograma,Administração do sistema,Empresa e estrutura,CORP_ORGANOGRAMA,Corp.Organograma
+/corporativo/mudancas-organizacionais,Mudanças organizacionais e societárias,Administração do sistema,Empresa e estrutura,CORP_MUDANCA_ORG,CorpMud.default
+/corporativo/perfil-filial,Perfil corporativo da filial,Administração do sistema,Empresa e estrutura,CORP_UNIDADES,CompOne.PerfilFilial
+/corporativo/calendario,Calendário corporativo,Administração do sistema,Empresa e estrutura,CORP_CALENDARIO,Corp.Calendario
+/corporativo/moedas,Moedas e câmbio,Administração do sistema,Empresa e estrutura,CORP_MOEDAS,Corp.Moedas
+/corporativo/sequencias,Central de sequências,Administração do sistema,Empresa e estrutura,CORP_SEQUENCIAS,Corp.Sequencias
+/corporativo/politicas,Políticas corporativas,Administração do sistema,Empresa e estrutura,CORP_POLITICAS,Corp.Politicas
+/config/parametros,Central de parâmetros,Administração do sistema,Parâmetros e regras,PLT_PARAMETROS,Plt.CentralParametros
+/config/tipos-movimento,Tipos de movimento,Administração do sistema,Parâmetros e regras,CFG_TIPOS_MOV,C.TiposMovimento
+/config/regras,Regras de negócio,Administração do sistema,Parâmetros e regras,PLT_REGRAS,Plt.MotorRegras
+/config/tabelas,Tabelas de referência,Administração do sistema,Parâmetros e regras,PLT_TABELAS,Plt.TabelasReferencia
+/seguranca/usuarios,Usuários e acessos,Administração do sistema,Usuários e acessos,SEG_USUARIOS,Seg.Usuarios
+/seguranca/perfis,Perfis,Administração do sistema,Usuários e acessos,SEG_PERFIS,Seg.Perfis
+/seguranca/escopos,Escopo por registro,Administração do sistema,Usuários e acessos,SEG_ESCOPOS,EscoposRegistro
+/seguranca/sod,Segregação de funções,Administração do sistema,Usuários e acessos,SEG_SOD,SegI.SegregacaoFuncoes
+/seguranca/solicitacoes,Aprovação de acessos,Administração do sistema,Usuários e acessos,SEG_SOLICITACOES,SegI.AprovacaoAcessos
+/seguranca/concessoes,Acessos temporários e concessões,Administração do sistema,Usuários e acessos,SEG_CONCESSOES,SegI.AcessosConcessoes
+/seguranca/revisoes,Revisão periódica de acesso,Administração do sistema,Usuários e acessos,SEG_REVISOES,SegI.RevisaoAcessos
+/seguranca/desligamentos,Recertificação e desligamento,Administração do sistema,Usuários e acessos,SEG_DESLIGAMENTOS,SegI.Desligamentos
+/seguranca/politica,Política de senha e MFA,Administração do sistema,Segurança,SEG_POLITICA,
+/seguranca/sso,Login e SSO,Administração do sistema,Segurança,SEG_SSO,SegI.LoginSso
+/seguranca/sessoes,Dispositivos e sessões,Administração do sistema,Segurança,SEG_SESSOES,SegI.DispositivosSessoes
+/seguranca/credenciais,Credenciais técnicas,Administração do sistema,Segurança,SEG_CREDENCIAIS,SegI.CredenciaisTecnicas
+/seguranca/auditoria,Auditoria,Administração do sistema,Segurança,SEG_AUDITORIA,Seg.Auditoria
+/seguranca/logs-imutaveis,Logs imutáveis,Administração do sistema,Segurança,SEG_LOGS,SegI.LogsImutaveis
+/seguranca/incidentes,Incidentes de segurança,Administração do sistema,Segurança,SEG_INCIDENTES,SegI.IncidentesSeguranca
+/integracoes/sistemas,Sistemas e credenciais,Administração do sistema,Integrações e importação,INT_SISTEMAS,Int.Sistemas
+/integracoes/monitor,Monitor de integrações,Administração do sistema,Integrações e importação,INT_MONITOR,Int.Monitor
+/integracoes/fluxos,Fluxos de integração F01–F18,Administração do sistema,Integrações e importação,INT_MONITOR,FlS.MonitorFluxos
+/integracoes/identidades,Identidade entre sistemas,Administração do sistema,Integrações e importação,INT_SISTEMAS,CompOne.Identidades
+/inteligencia,"IJP Intelligence (compromissos, riscos, promessas, configurador)",Administração do sistema,Integrações e importação,INT_COMPROMISSOS,Intel.default
+/integracoes/resolucao,Resolução cadastral,Administração do sistema,Integrações e importação,INT_MONITOR,IntA.ResolucaoCadastral
+/integracoes/traces,Trace das integrações,Administração do sistema,Integrações e importação,INT_MONITOR,IntA.Traces
+/integracoes/catalogo,Catálogo de APIs,Administração do sistema,Integrações e importação,INT_SISTEMAS,Int.CatalogoApis
+/integracoes/mapeamentos,Mapeamentos,Administração do sistema,Integrações e importação,INT_SISTEMAS,Int.Mapeamentos
+/integracoes/webhooks,Webhooks,Administração do sistema,Integrações e importação,INT_SISTEMAS,Int.Webhooks
+/importacao,Central de importações,Administração do sistema,Integrações e importação,IMP_CARGAS,Importacao
+/importacao/conectores,Conectores e agendamentos,Administração do sistema,Integrações e importação,IMP_CONECTORES,ImpA.Conectores
+/importacao/pendencias,Pendências e de-para,Administração do sistema,Integrações e importação,IMP_CARGAS,ImpA.PendenciasImportacao
+/importacao/aprovacoes,Aprovação de cargas,Administração do sistema,Integrações e importação,IMP_CARGAS,ImpA.AprovacoesCarga
+/importacao/historico,Histórico do legado,Administração do sistema,Integrações e importação,IMP_CARGAS,ImpA.HistoricoLegado
+/importacao/ponto,Marcações de ponto,Administração do sistema,Integrações e importação,IMP_CARGAS,ImpA.MarcacoesPonto
+/administracao/saude,Saúde dos serviços,Administração do sistema,Administração técnica,ADM_MONITOR,Adm.SaudeServicos
+/administracao/configuracoes,Configurações globais,Administração do sistema,Administração técnica,ADM_CONFIG,Adm.ConfiguracoesGlobais
+/administracao/parametros-filial,Parâmetros por empresa/filial,Administração do sistema,Administração técnica,ADM_CONFIG,Adm.ParametrosFilial
+/administracao/feature-flags,Feature flags,Administração do sistema,Administração técnica,ADM_FLAGS,Adm.FeatureFlags
+/administracao/filas,Filas de processamento,Administração do sistema,Administração técnica,ADM_OPERACAO,Adm.FilasProcessamento
+/administracao/tarefas,Tarefas agendadas,Administração do sistema,Administração técnica,ADM_OPERACAO,Adm.TarefasAgendadas
+/administracao/execucoes,Histórico de execução,Administração do sistema,Administração técnica,ADM_OPERACAO,Adm.HistoricoExecucao
+/administracao/banco,Monitor do banco,Administração do sistema,Administração técnica,ADM_MONITOR,Adm.MonitorBanco
+/administracao/backups,Backup e restauração,Administração do sistema,Administração técnica,ADM_BACKUP,Adm.Backups
+/administracao/versoes,Versões,Administração do sistema,Administração técnica,ADM_VERSOES,Adm.Versoes
+/administracao/parametros-integracao,Parâmetros de integração,Administração do sistema,Administração técnica,ADM_INTEGRACAO,Adm.ParametrosIntegracao
+/administracao/storage,Storage de documentos,Administração do sistema,Administração técnica,ADM_MONITOR,Adm.StorageDocumentos
+/administracao/logs,Gerenciamento de logs,Administração do sistema,Administração técnica,ADM_LOGS,Adm.GerenciamentoLogs
+/administracao/homologacao,Homologação,Administração do sistema,Administração técnica,ADM_HOMOLOGACAO,Adm.Homologacao
+/administracao/incidentes,"Incidentes, problemas e mudanças",Administração do sistema,Administração técnica,ADM_ITSM,Adm.Itsm
+/administracao/extensoes,Extensões e licenças,Administração do sistema,Administração técnica,ADM_EXTENSOES,Adm.Extensoes
+/administracao/retencao-auditoria,Retenção da auditoria,Administração do sistema,Administração técnica,SEG_RETENCAO,RetencaoAuditoria

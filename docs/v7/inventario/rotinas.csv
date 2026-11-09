@@ -1,0 +1,21 @@
+rotina,descricao,arquivo_linha
+escalonar_workflow,Escalonar etapas de aprovação vencidas,backend/app/agendador.py:30
+avisar_atrasos,Avisar aprovadores de prazos vencidos,backend/app/agendador.py:39
+entregar_outbox,Entregar eventos e webhooks pendentes,backend/app/agendador.py:56
+expirar_pix,Expirar cobranças Pix vencidas,backend/app/agendador.py:62
+regua_cobranca,Executar a régua de cobrança do dia,backend/app/agendador.py:72
+coletar_retornos,Coletar retornos bancários nas pastas/SFTP,backend/app/agendador.py:80
+sincronizar_agregadores,Buscar extrato pelo agregador de Open Finance,backend/app/agendador.py:86
+importacoes_agendadas,Rodar os conectores de importação agendados,backend/app/agendador.py:92
+sla_chamados,Escalonar chamados de serviço pelo SLA,backend/app/agendador.py:98
+seguranca_expirar_acessos,"Expirar acessos temporários, exceções e credenciais; detectar força bruta",backend/app/agendador.py:110
+seguranca_selar_logs,Selar alterações de dados no log imutável encadeado,backend/app/agendador.py:118
+administracao_operacao,"Coletar métricas do banco, rodar backups vencidos e expirar licenças",backend/app/agendador.py:124
+bi_relatorios_agendados,Gerar os relatórios agendados do BI e avisar os destinatários,backend/app/agendador.py:142
+bi_alertas,Avaliar os alertas gerenciais do BI e escalonar os não reconhecidos,backend/app/agendador.py:148
+mudancas_org,Efetivar mudanças organizacionais agendadas cuja vigência chegou (com acessos revalidados),backend/app/agendador.py:159
+amostras_atrasadas,Avisar responsáveis por amostras do showroom com devolução vencida,backend/app/agendador.py:154
+auditoria_retencao,Arquivar e excluir em lotes a auditoria além da retenção (só o que já foi selado),backend/app/agendador.py:134
+portal_pagamentos,Confirmar pagamentos do checkout do portal e compensar as NFs faturadas,backend/app/agendador.py:165
+expirar_reservas_estoque,Liberar reservas de estoque vencidas,backend/app/modules/estoque/router_wms.py:1426
+gerar_preventivas_manutencao,Gerar as OS preventivas dos planos de manutenção,backend/app/modules/manutencao/router.py:793
