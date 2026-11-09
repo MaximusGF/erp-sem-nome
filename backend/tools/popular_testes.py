@@ -1413,10 +1413,12 @@ def pdi_organograma():
         for n in itens:
             yield n
             yield from achatar(n.get("filhos", []))
-    nos = {n["codigo"]: n for n in achatar(api.get("/corporativo/organograma"))}
-    if "TST-OBRAS" not in nos:
+    arvore = api.get("/corporativo/organograma")
+    nos = {n["codigo"]: n for n in achatar(arvore)}
+    if "TST-OBRAS" not in nos:  # abaixo da área do topo, quando já houver uma
         api.post("/corporativo/organograma", {"codigo": "TST-OBRAS", "nome": "Teste — Engenharia de obras", "tipo": "SETOR",
-                                              "chefe_id": gestor, "departamento_id": dep})
+                                              "chefe_id": gestor, "departamento_id": dep,
+                                              "pai_id": arvore[0]["id"] if arvore else None})
     comps = {c["codigo"]: c for c in api.get(f"{DS}/competencias")}
     ciclo = next(c for c in api.get(f"{DS}/ciclos") if c["codigo"] == "TST-2026")
     feitos = []
