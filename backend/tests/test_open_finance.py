@@ -37,7 +37,9 @@ def _pluggy(estado: dict, chamadas: list):
             return httpx.Response(200, json={"results": [{"id": 201, "name": "Banco Sandbox OF", "type": "PERSONAL_BANK"}]})
         if p == "/items/item-1" and req.method == "GET":
             return httpx.Response(200, json={"id": "item-1", "status": estado["status"], "clientUserId": "erp-coligada-1",
-                                             "connector": {"id": 201, "name": "Banco Sandbox OF"},
+                                             "connector": {"id": 201, "name": "Banco Sandbox OF",
+                                                           "imageUrl": "https://cdn.pluggy.ai/assets/connector-icons/201.svg",
+                                                           "primaryColor": "EF7D00"},
                                              "consentExpiresAt": estado["consentimento"]})
         if p == "/items/item-1" and req.method == "DELETE":
             return httpx.Response(200, json={"id": "item-1"})
@@ -86,6 +88,7 @@ def test_conexao_open_finance_do_consentimento_ao_extrato_e_ao_pix(client):
         _erro(client.post("/api/bancario/open-finance/conexoes", json={"item_id": "item-x"}), "outra coligada")
         c = _ok(client.post("/api/bancario/open-finance/conexoes", json={"item_id": "item-1"}), 201)
         assert c["banco"] == "Banco Sandbox OF" and c["status"] == "CONECTADA" and c["consentimento_ate"]
+        assert c["logo_url"].endswith("201.svg") and c["cor"] == "#EF7D00" and c["conectado_por"]
         acc1, acc2 = (next(x["id"] for x in c["contas"] if x["conta_externa"] == e) for e in ("acc-1", "acc-2"))
         bb = _contas(client)["Banco do Brasil"]
         _ok(client.post(f"/api/bancario/open-finance/contas/{acc1}/vincular", json={"conta_bancaria_id": bb}))
@@ -133,5 +136,53 @@ def test_conexao_open_finance_do_consentimento_ao_extrato_e_ao_pix(client):
         d = _ok(client.post(f"/api/bancario/open-finance/conexoes/{c['id']}/desconectar"))
         assert d["status"] == "DESCONECTADA" and not d["ativo"] and all(x["conta_bancaria_id"] is None for x in d["contas"])
         assert ("DELETE", "/items/item-1") in [(m, p) for m, p, *_ in chamadas]
+    finally:
+        openfinance.TRANSPORTES_TESTE.pop(cfg["id"], None)
+
+
+def test_configurar_so_com_client_id_e_secret_usa_o_widget_oficial(client):
+    """Para conectar como no app do banco basta o clientId e o clientSecret: o widget oficial vem preenchido e o
+    webhook é opcional (sem ele os avisos são recusados e o status vem da sincronização)."""
+    cfg = _ok(client.put("/api/bancario/open-finance/config", json={
+        "ambiente": "SANDBOX", "client_id": "client-123", "client_secret": "secret-xyz", "ativo": True}))
+    assert cfg["connect_script_url"] == openfinance.SCRIPT_CONNECT_PADRAO
+    assert cfg["segredos_cadastrados"] == ["client_secret"]
+    r = client.post(f"/api/bancario/open-finance/webhook/{cfg['id']}", json={"event": "item/updated", "itemId": "x"},
+                    headers={"Authorization": "", "X-Webhook-Secret": ""})
+    assert r.status_code in (401, 403, 422)
+
+
+def test_conectar_banco_sem_preencher_nada(client, monkeypatch):
+    """Conta Pluggy definida no servidor: a tela só tem "Conectar banco". O token leva a volta para o ERP depois do
+    banco e o endereço do aviso; quando o banco confirma, o aviso registra a conexão sozinho."""
+    from app.config import settings
+    monkeypatch.setattr(settings, "pluggy_client_id", "client-env", raising=False)
+    monkeypatch.setattr(settings, "pluggy_client_secret", "secret-env", raising=False)
+    monkeypatch.setattr(settings, "pluggy_ambiente", "SANDBOX", raising=False)
+    monkeypatch.setattr(settings, "url_publica", "https://erp.exemplo.com.br", raising=False)
+    cfg = _ok(client.get("/api/bancario/open-finance/config"))
+    assert cfg and cfg["ativo"] and cfg["origem"] == "AMBIENTE" and cfg["connect_script_url"] == openfinance.SCRIPT_CONNECT_PADRAO
+    estado = {"status": "UPDATED", "consentimento": (datetime.now() + timedelta(days=300)).isoformat() + "Z", "pagamento": "CREATED"}
+    chamadas = []
+    openfinance.TRANSPORTES_TESTE[cfg["id"]] = _pluggy(estado, chamadas)
+    try:
+        tok = _ok(client.post("/api/bancario/open-finance/connect-token",
+                              json={"retorno_url": "https://erp.exemplo.com.br/bancario/open-finance"}))
+        opcoes = next(c for c in chamadas if c[1] == "/connect_token")[2]["options"]
+        assert opcoes["oauthRedirectUri"] == "https://erp.exemplo.com.br/bancario/open-finance"
+        assert opcoes["avoidDuplicates"] is True and tok["script_url"] == openfinance.SCRIPT_CONNECT_PADRAO
+        aviso = opcoes["webhookUrl"]
+        assert aviso.startswith(f"https://erp.exemplo.com.br/api/bancario/open-finance/webhook/{cfg['id']}?chave=")
+        chave = aviso.split("chave=")[1]
+        # chave errada não registra nada
+        r = client.post(f"/api/bancario/open-finance/webhook/{cfg['id']}?chave=errada", json={"event": "item/created", "itemId": "item-1"})
+        assert r.status_code == 422 and not _ok(client.get("/api/bancario/open-finance/conexoes"))
+        # o banco confirmou: o aviso grava a conexão com as contas, sem a tela
+        r = _ok(client.post(f"/api/bancario/open-finance/webhook/{cfg['id']}?chave={chave}", json={"event": "item/created", "itemId": "item-1"}))
+        assert r["resultado"] == "conexão registrada"
+        conexoes = _ok(client.get("/api/bancario/open-finance/conexoes"))
+        assert conexoes[0]["banco"] == "Banco Sandbox OF" and conexoes[0]["status"] == "CONECTADA" and len(conexoes[0]["contas"]) == 2
+        # a tela que volta do banco com o itemId não duplica
+        assert _ok(client.post("/api/bancario/open-finance/conexoes", json={"item_id": "item-1"}), 201)["id"] == conexoes[0]["id"]
     finally:
         openfinance.TRANSPORTES_TESTE.pop(cfg["id"], None)

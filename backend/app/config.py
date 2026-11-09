@@ -37,6 +37,12 @@ class Settings:
     # NF-e / SEFAZ: REAL transmite aos webservices; SIMULADO (padrão) assina de verdade e
     # devolve a autorização localmente, para operar sem conectividade/homologação liberada.
     fiscal_sefaz_modo = os.getenv("FISCAL_SEFAZ_MODO", "SIMULADO").upper()
+    # Open Finance: conta da empresa no Pluggy, configurada uma vez no servidor. Com estas variáveis, "Conectar banco"
+    # funciona sem ninguém preencher nada na tela (cada coligada é ativada automaticamente).
+    pluggy_client_id = os.getenv("PLUGGY_CLIENT_ID", "").strip()
+    pluggy_client_secret = os.getenv("PLUGGY_CLIENT_SECRET", "").strip()
+    pluggy_ambiente = os.getenv("PLUGGY_AMBIENTE", "SANDBOX").strip().upper()  # SANDBOX | PRODUCAO
+    url_publica = os.getenv("URL_PUBLICA", "").strip().rstrip("/")  # endereço do ERP na internet (volta do banco e avisos)
     fiscal_ambiente = int(os.getenv("FISCAL_AMBIENTE", "2"))  # 1 produção, 2 homologação
     fiscal_timeout = int(os.getenv("FISCAL_TIMEOUT", "30"))
     fiscal_uf_autorizador = os.getenv("FISCAL_UF_AUTORIZADOR", "").upper()  # força um autorizador (ex.: AM)

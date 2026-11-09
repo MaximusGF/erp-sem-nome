@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, brl, dataBR } from '../api'
 import Modal from '../components/Modal'
-import { OpenFinance } from './bancario_open_finance' // claude-1 — fechamento
+import { Link } from 'react-router-dom'
 
 async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: () => void) {
   try { setErro(''); await f(); depois?.() } catch (e: any) { setErro(e.message) }
@@ -112,7 +112,11 @@ export default function CanaisBancarios() {
         </div>
         <div className="botoes"><button className="primario" onClick={salvar}>Salvar</button></div>
       </Modal>}
-      <OpenFinance />
+      <section className="ficha-bloco" style={{ marginTop: 20 }}>
+        <header><h2>Open Finance</h2></header>
+        <p className="muted" style={{ margin: 0 }}>A conexão por Open Finance (escolher o banco, autorizar no app do banco e ficar conectado até
+          desconectar) fica em <Link to="/bancario/open-finance">Bancos conectados</Link>.</p>
+      </section>
     </>
   )
 }

@@ -198,7 +198,7 @@ export const AREAS: Area[] = [
         ['/financeiro/fluxo', 'Fluxo de caixa', 'FIN_FLUXO'], ['/financeiro/contas', 'Contas bancárias', 'FIN_CONTAS'],
         ['/bancario/pagamentos', 'Fábrica de pagamentos', 'BAN_PAGAMENTOS'], ['/bancario/retornos', 'Retornos e conciliação', 'BAN_PAGAMENTOS'],
         ['/bancario/conciliacao', 'Conciliação bancária (OFX)', 'FIN_EXTRATO'], ['/bancario/convenios', 'Convênios e favorecidos', 'BAN_CONVENIOS'],
-        ['/bancario/canais', 'Canais com o banco (SFTP, API, Open Finance)', 'BAN_CANAIS']] },
+        ['/bancario/open-finance', 'Bancos conectados (Open Finance)', 'BAN_OPEN_FINANCE'], ['/bancario/canais', 'Canais com o banco (SFTP, API)', 'BAN_CANAIS']] },
       { nome: 'Cobrança', telas: [['/financeiro/cobranca', 'Cobrança e inadimplência', 'FIN_COBRANCA'],
         ['/cobranca/boletos', 'Boletos', 'COB_BOLETOS'], ['/cobranca/pix', 'Recebimento Pix', 'COB_PIX'],
         ['/cobranca/cartoes', 'Cartões e adquirentes', 'COB_CARTOES'], ['/cobranca/convenios', 'Convênios de cobrança', 'COB_CONVENIOS']] },

@@ -27,6 +27,8 @@ from app.modules.bancario.openfinance_models import (
 )
 
 URL_PLUGGY = "https://api.pluggy.ai"
+# widget oficial (versão fixa); a tela o carrega só quando a pessoa clica em "Conectar banco"
+SCRIPT_CONNECT_PADRAO = "https://cdn.pluggy.ai/pluggy-connect/v2.7.0/pluggy-connect.js"
 # para os testes: transporte httpx.MockTransport por id de agregador
 TRANSPORTES_TESTE: dict[int, httpx.BaseTransport] = {}
 STATUS_ITEM = {"UPDATED": "CONECTADA", "UPDATING": "ATUALIZANDO", "LOGIN_ERROR": "LOGIN_ERRO",
@@ -41,7 +43,8 @@ PAGAMENTO_FALHA = ("ERROR", "CANCELED", "PAYMENT_REJECTED", "EXPIRED", "REJECTED
 
 
 class ProvedorAgregador(Protocol):
-    def connect_token(self, client_user_id: str, item_id: str | None, webhook_url: str | None) -> str: ...
+    def connect_token(self, client_user_id: str, item_id: str | None, webhook_url: str | None,
+                      retorno_url: str | None = None) -> str: ...
     def conectores(self, busca: str | None) -> list[dict]: ...
     def item(self, item_id: str) -> dict: ...
     def excluir_item(self, item_id: str) -> None: ...
@@ -87,12 +90,16 @@ class Pluggy:
                 raise RegraNegocio("Pluggy não devolveu a apiKey")
         return self._chave
 
-    def connect_token(self, client_user_id: str, item_id: str | None, webhook_url: str | None) -> str:
+    def connect_token(self, client_user_id: str, item_id: str | None, webhook_url: str | None,
+                      retorno_url: str | None = None) -> str:
         corpo: dict = {"options": {"clientUserId": client_user_id}}
         if item_id:
             corpo["itemId"] = item_id
         if webhook_url:
             corpo["options"]["webhookUrl"] = webhook_url
+        if retorno_url:  # depois de autorizar no banco, a pessoa volta para esta tela do ERP
+            corpo["options"]["oauthRedirectUri"] = retorno_url
+        corpo["options"]["avoidDuplicates"] = True
         return self._http("POST", "/connect_token", corpo)["accessToken"]
 
     def conectores(self, busca: str | None) -> list[dict]:
@@ -139,8 +146,30 @@ class Pluggy:
 
 # ---- configuração --------------------------------------------------------------------------------
 
-def agregador(db: Session, coligada_id: int) -> AgregadorOpenFinance:
+def do_ambiente(db: Session, coligada_id: int) -> AgregadorOpenFinance | None:
+    """Sem configuração na empresa e com a conta Pluggy definida no servidor (PLUGGY_CLIENT_ID/SECRET), ativa sozinho:
+    a pessoa só clica em "Conectar banco". O segredo dos avisos é gerado aqui e vai no endereço do aviso."""
+    import secrets
+    from app.config import settings
+    if not (settings.pluggy_client_id and settings.pluggy_client_secret):
+        return None
     a = db.scalar(select(AgregadorOpenFinance).where(AgregadorOpenFinance.coligada_id == coligada_id))
+    if a is not None:
+        return a
+    a = AgregadorOpenFinance(coligada_id=coligada_id, provedor="PLUGGY", client_id=settings.pluggy_client_id,
+                             ambiente="PRODUCAO" if settings.pluggy_ambiente == "PRODUCAO" else "SANDBOX",
+                             base_url=URL_PLUGGY, connect_script_url=SCRIPT_CONNECT_PADRAO, ativo=True,
+                             segredos=canais.cifrar_json({"client_secret": settings.pluggy_client_secret,
+                                                          "segredo_webhook": secrets.token_urlsafe(24),
+                                                          "origem": "AMBIENTE"}))
+    db.add(a)
+    db.flush()
+    return a
+
+
+def agregador(db: Session, coligada_id: int) -> AgregadorOpenFinance:
+    a = db.scalar(select(AgregadorOpenFinance).where(AgregadorOpenFinance.coligada_id == coligada_id)) \
+        or do_ambiente(db, coligada_id)
     if a is None or not a.ativo:
         raise RegraNegocio("Configure o agregador de Open Finance (Pluggy) da empresa")
     return a
@@ -156,14 +185,15 @@ def salvar_config(db: Session, coligada_id: int, dados: dict) -> AgregadorOpenFi
     if a.ambiente == "PRODUCAO" and not a.base_url.startswith("https://"):
         raise RegraNegocio("Em produção a URL do agregador precisa ser HTTPS")
     a.connect_script_url, a.connect_url, a.ativo = dados.get("connect_script_url"), dados.get("connect_url"), dados["ativo"]
+    if not a.connect_script_url and not a.connect_url:  # sem escolha: o widget oficial
+        a.connect_script_url = SCRIPT_CONNECT_PADRAO
     segredos = canais.decifrar_json(a.segredos)
     for s in ("client_secret", "segredo_webhook"):
         if dados.get(s):
             segredos[s] = dados[s]
     if not segredos.get("client_secret"):
         raise RegraNegocio("Informe o clientSecret do Pluggy")
-    if not segredos.get("segredo_webhook"):
-        raise RegraNegocio("Informe o segredo do webhook (vai no cabeçalho X-Webhook-Secret do aviso)")
+    # o segredo do webhook é opcional: sem ele, os avisos do agregador são recusados e o status vem da sincronização
     a.segredos = canais.cifrar_json(segredos)
     db.flush()
     return a
@@ -176,12 +206,16 @@ def config_out(a: AgregadorOpenFinance | None) -> dict | None:
     return {"id": a.id, "provedor": a.provedor, "ambiente": a.ambiente, "base_url": a.base_url,
             "connect_script_url": a.connect_script_url, "connect_url": a.connect_url, "client_id": a.client_id,
             "ativo": a.ativo, "webhook": f"/api/bancario/open-finance/webhook/{a.id}",
-            "segredos_cadastrados": sorted(k for k in ("client_secret", "segredo_webhook") if s.get(k))}
+            "segredos_cadastrados": sorted(k for k in ("client_secret", "segredo_webhook") if s.get(k)),
+            "origem": s.get("origem") or "EMPRESA"}
 
 
 def provedor(a: AgregadorOpenFinance) -> ProvedorAgregador:
-    return Pluggy(a.base_url, a.client_id, canais.decifrar_json(a.segredos).get("client_secret"),
-                  TRANSPORTES_TESTE.get(a.id))
+    from app.config import settings
+    seg = canais.decifrar_json(a.segredos)
+    if seg.get("origem") == "AMBIENTE" and settings.pluggy_client_id:
+        return Pluggy(a.base_url, settings.pluggy_client_id, settings.pluggy_client_secret, TRANSPORTES_TESTE.get(a.id))
+    return Pluggy(a.base_url, a.client_id, seg.get("client_secret"), TRANSPORTES_TESTE.get(a.id))
 
 
 def _cliente_usuario(coligada_id: int) -> str:
@@ -190,11 +224,23 @@ def _cliente_usuario(coligada_id: int) -> str:
 
 # ---- conexão ------------------------------------------------------------------------------------
 
+def url_aviso(a: AgregadorOpenFinance, base: str | None) -> str | None:
+    """Endereço público do aviso (webhook) com o segredo no próprio endereço: o agregador avisa quando o banco
+    confirma a autorização e o ERP registra a conexão sozinho, mesmo que a pessoa feche a tela."""
+    from app.config import settings
+    raiz = (settings.url_publica or base or "").rstrip("/")
+    if not raiz.startswith("https://"):
+        return None
+    chave = canais.decifrar_json(a.segredos).get("segredo_webhook")
+    return f"{raiz}/api/bancario/open-finance/webhook/{a.id}?chave={chave}" if chave else None
+
+
 def connect_token(db: Session, coligada_id: int, conexao: ConexaoOpenFinance | None = None,
-                  webhook_url: str | None = None) -> dict:
+                  webhook_url: str | None = None, retorno_url: str | None = None, base: str | None = None) -> dict:
     a = agregador(db, coligada_id)
-    tok = provedor(a).connect_token(_cliente_usuario(coligada_id), conexao.item_id if conexao else None, webhook_url)
-    return {"connect_token": tok, "script_url": a.connect_script_url, "connect_url": a.connect_url,
+    tok = provedor(a).connect_token(_cliente_usuario(coligada_id), conexao.item_id if conexao else None,
+                                    webhook_url or url_aviso(a, base), retorno_url)
+    return {"connect_token": tok, "script_url": a.connect_script_url or SCRIPT_CONNECT_PADRAO, "connect_url": a.connect_url,
             "sandbox": a.ambiente == "SANDBOX", "item_id": conexao.item_id if conexao else None}
 
 
@@ -208,6 +254,9 @@ def _aplicar_item(c: ConexaoOpenFinance, item: dict) -> None:
     conector = item.get("connector") or {}
     c.conector_id = str(conector.get("id") or c.conector_id or "")[:30] or None
     c.banco = (conector.get("name") or c.banco or "Banco")[:120]
+    c.logo_url = (conector.get("imageUrl") or c.logo_url or None) and str(conector.get("imageUrl") or c.logo_url)[:300]
+    cor = str(conector.get("primaryColor") or "").lstrip("#")
+    c.cor = f"#{cor[:6]}" if len(cor) in (3, 6) and all(x in "0123456789abcdefABCDEF" for x in cor) else c.cor
     c.status_externo = str(item.get("status") or "")[:40]
     c.status = STATUS_ITEM.get(c.status_externo, "ERRO")
     expira = _data(item.get("consentExpiresAt") or (item.get("consent") or {}).get("expiresAt"))
@@ -364,6 +413,10 @@ def webhook(db: Session, a: AgregadorOpenFinance, segredo_recebido: str | None, 
     item_id = str(corpo.get("itemId") or (corpo.get("item") or {}).get("id") or "")
     c = db.scalar(select(ConexaoOpenFinance).where(ConexaoOpenFinance.agregador_id == a.id,
                                                    ConexaoOpenFinance.item_id == item_id))
+    if c is None and evento in ("item/created", "item/updated", "item/login_succeeded") and item_id:
+        # a pessoa autorizou no banco: o ERP grava a conexão sem esperar a tela (registrar_conexao confere o dono)
+        c = registrar_conexao(db, a.coligada_id, item_id, None)
+        return {"evento": evento, "conexao_id": c.id, "status": c.status, "resultado": "conexão registrada"}
     if c is None:
         raise RegraNegocio(f"Conexão (item {item_id}) desconhecida para este agregador")
     if evento not in EVENTOS_ITEM:
@@ -450,7 +503,10 @@ def consultar_pagamento(db: Session, pag: PagamentoOpenFinance, usuario_id: int 
 
 def conexao_out(db: Session, c: ConexaoOpenFinance) -> dict:
     contas = db.scalars(select(ContaOpenFinance).where(ContaOpenFinance.conexao_id == c.id).order_by(ContaOpenFinance.id))
+    from app.modules.core.models import Usuario
+    quem = db.get(Usuario, c.conectado_por) if c.conectado_por else None
     return {"id": c.id, "item_id": c.item_id, "banco": c.banco, "conector_id": c.conector_id, "status": c.status,
+            "logo_url": c.logo_url, "cor": c.cor, "conectado_por": quem.nome if quem else None, "conectado_em": c.criado_em,
             "status_externo": c.status_externo, "consentimento_ate": c.consentimento_ate, "ativo": c.ativo,
             "ultima_sincronizacao": c.ultima_sincronizacao, "mensagem": c.mensagem,
             "contas": [{"id": x.id, "conta_externa": x.conta_externa, "nome": x.nome, "numero": x.numero,

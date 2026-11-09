@@ -1,5 +1,6 @@
-// Consulta de CEP (ViaCEP, serviço público e gratuito): devolve o endereço e o código IBGE do município para preencher o
-// formulário. Só o CEP sai do navegador; se o serviço não responder ou o CEP não existir, nada muda e a pessoa digita.
+// Consulta de CEP: devolve o endereço e o código IBGE do município para preencher o formulário. Quem consulta o ViaCEP
+// (reserva: BrasilAPI) é o servidor do ERP, em /api/publico/cep: a política de segurança do site não deixa o navegador
+// falar com outros domínios. Se o serviço não responder ou o CEP não existir, nada muda e a pessoa digita.
 export type EnderecoCep = { logradouro: string; bairro: string; cidade: string; uf: string; codigo_ibge: string; complemento: string }
 
 const consultas = new Map<string, Promise<EnderecoCep | null>>()
@@ -8,11 +9,15 @@ export function buscarCep(cep: unknown): Promise<EnderecoCep | null> {
   const d = String(cep ?? '').replace(/\D/g, '')
   if (d.length !== 8) return Promise.resolve(null)
   if (!consultas.has(d)) {
-    consultas.set(d, fetch(`https://viacep.com.br/ws/${d}/json/`)
-      .then(r => (r.ok ? r.json() : null))
-      .then(j => (!j || j.erro ? null : {
-        logradouro: j.logradouro ?? '', bairro: j.bairro ?? '', cidade: j.localidade ?? '', uf: j.uf ?? '',
-        codigo_ibge: j.ibge ?? '', complemento: j.complemento ?? '',
+    consultas.set(d, fetch(`/api/publico/cep/${d}`)
+      .then(r => {
+        if (r.status === 404) return null
+        if (!r.ok) throw new Error('CEP indisponível')  // 503/429: não guarda, tenta de novo depois
+        return r.json()
+      })
+      .then(j => (!j ? null : {
+        logradouro: j.logradouro ?? '', bairro: j.bairro ?? '', cidade: j.cidade ?? '', uf: j.uf ?? '',
+        codigo_ibge: j.codigo_ibge ?? '', complemento: j.complemento ?? '',
       }))
       .catch(() => { consultas.delete(d); return null }))  // sem rede: tenta de novo na próxima vez
   }

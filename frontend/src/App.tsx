@@ -93,6 +93,7 @@ const CtG = modulo(() => import('./pages/contabil_gestao'))
 const Ctl = modulo(() => import('./pages/controladoria'))
 const Tes = modulo(() => import('./pages/tesouraria'))
 const CanaisBancarios = lazy(() => import('./pages/bancario_canais'))
+const BancosConectados = lazy(() => import('./pages/bancario_open_finance'))
 const FDoc = modulo(() => import('./pages/fiscal_documentos'))
 const FAp = modulo(() => import('./pages/fiscal_apuracao')) // lane A
 const Corp = modulo(() => import('./pages/corporativo'))
@@ -223,7 +224,7 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/contabil/periodos', <Ct.Periodos />], ['/contabil/plano', <C.PlanoContas />],
   ['/contabil/centros-custo', <C.CentrosCusto />], ['/contabil/historicos', <C.Historicos />],
   ['/contabil/eventos', <C.EventosContabeis />], ['/contabil/parametros', <Ct.Parametros />],
-  ['/bancario/canais', <CanaisBancarios />],
+  ['/bancario/canais', <CanaisBancarios />], ['/bancario/open-finance', <BancosConectados />],
   ['/fiscal/nfce', <FDoc.NFCe />], ['/fiscal/nfse', <FDoc.NFSe />], ['/fiscal/cte', <FDoc.CTe />], ['/fiscal/mdfe', <FDoc.MDFe />],
   ['/fiscal/entradas-xml', <FAp.EntradasXml />], ['/fiscal/reinf-envio', <FAp.ReinfEnvio />], ['/fiscal/reforma', <FAp.Reforma />],
   ['/fiscal/creditos', <FAp.Creditos />], ['/fiscal/conciliacao', <FAp.ConciliacaoFiscal />], ['/fiscal/malha', <FAp.MalhaFiscal />],

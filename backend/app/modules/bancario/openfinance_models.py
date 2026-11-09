@@ -41,6 +41,8 @@ class ConexaoOpenFinance(Timestamped, Base):
     mensagem: Mapped[str | None] = mapped_column(String(500))
     ativo: Mapped[bool] = mapped_column(default=True)
     conectado_por: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    logo_url: Mapped[str | None] = mapped_column(String(300))  # imagem do banco (conector do agregador)
+    cor: Mapped[str | None] = mapped_column(String(9))  # cor principal do banco, para o cartão da conexão
 
 
 class ContaOpenFinance(Timestamped, Base):

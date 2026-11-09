@@ -227,6 +227,8 @@ api.include_router(seguranca_escopo_router)  # claude-1 — fechamento
 api.include_router(openfinance_router.router)  # claude-1 — fechamento
 api.include_router(openfinance_router.publico)  # claude-1 — fechamento
 api.include_router(seguranca_retencao_router)  # claude-1 — produção
+from app.modules.cadastros.cep import publico as cep_publico  # noqa: E402
+api.include_router(cep_publico)  # CEP consultado pelo servidor (a CSP do site não deixa o navegador chamar o ViaCEP)
 
 
 @api.get("/health", tags=["Core"])

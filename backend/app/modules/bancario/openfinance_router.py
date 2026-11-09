@@ -33,6 +33,7 @@ class ConfigIn(BaseModel):
 
 class ConnectTokenIn(BaseModel):
     webhook_url: str | None = Field(default=None, max_length=300, pattern=r"^https://")
+    retorno_url: str | None = Field(default=None, max_length=300, pattern=r"^https?://")  # tela do ERP para voltar do banco
 
 
 class ConexaoIn(BaseModel):
@@ -67,8 +68,11 @@ def _conta(db: Session, id: int, ctx: Contexto) -> ContaOpenFinance:
 
 @router.get("/config")
 def ver_config(ctx: Contexto = Depends(perm(OF, "consultar")), db: Session = Depends(get_db)):
-    return openfinance.config_out(db.scalar(select(AgregadorOpenFinance).where(
-        AgregadorOpenFinance.coligada_id == ctx.coligada.id)))
+    a = db.scalar(select(AgregadorOpenFinance).where(AgregadorOpenFinance.coligada_id == ctx.coligada.id))
+    if a is None:  # conta Pluggy definida no servidor: a empresa já nasce ativada
+        a = openfinance.do_ambiente(db, ctx.coligada.id)
+        db.commit()
+    return openfinance.config_out(a)
 
 
 @router.put("/config")
@@ -85,10 +89,16 @@ def conectores(busca: str | None = None, ctx: Contexto = Depends(perm(OF, "consu
 
 
 @router.post("/connect-token")
-def connect_token(dados: ConnectTokenIn | None = None, ctx: Contexto = Depends(perm(OF, "conectar")),
+def connect_token(request: Request, dados: ConnectTokenIn | None = None, ctx: Contexto = Depends(perm(OF, "conectar")),
                   db: Session = Depends(get_db)):
     """Token de uso único para abrir o Pluggy Connect na tela (nova conexão)."""
-    return openfinance.connect_token(db, ctx.coligada.id, webhook_url=dados.webhook_url if dados else None)
+    base = str(request.base_url).rstrip("/")
+    if request.headers.get("x-forwarded-proto") == "https" and base.startswith("http://"):
+        base = "https://" + base[len("http://"):]
+    t = openfinance.connect_token(db, ctx.coligada.id, webhook_url=dados.webhook_url if dados else None,
+                                  retorno_url=dados.retorno_url if dados else None, base=base)
+    db.commit()  # a ativação automática (variáveis do servidor) fica gravada
+    return t
 
 
 @router.get("/conexoes")
@@ -134,11 +144,15 @@ def sincronizar(id: int, ctx: Contexto = Depends(perm(OF, "alterar")), db: Sessi
 
 
 @router.post("/conexoes/{id}/reconectar")
-def reconectar(id: int, dados: ConnectTokenIn | None = None, ctx: Contexto = Depends(perm(OF, "conectar")),
-               db: Session = Depends(get_db)):
-    """Connect token do mesmo item (renovar consentimento ou corrigir login); ao voltar, registre o itemId de novo."""
+def reconectar(id: int, request: Request, dados: ConnectTokenIn | None = None,
+               ctx: Contexto = Depends(perm(OF, "conectar")), db: Session = Depends(get_db)):
+    """Connect token do mesmo item (renovar a autorização no banco); ao voltar, a conexão é relida."""
+    base = str(request.base_url).rstrip("/")
+    if request.headers.get("x-forwarded-proto") == "https" and base.startswith("http://"):
+        base = "https://" + base[len("http://"):]
     return openfinance.connect_token(db, ctx.coligada.id, _conexao(db, id, ctx),
-                                     webhook_url=dados.webhook_url if dados else None)
+                                     webhook_url=dados.webhook_url if dados else None,
+                                     retorno_url=dados.retorno_url if dados else None, base=base)
 
 
 @router.post("/conexoes/{id}/desconectar")
@@ -189,6 +203,6 @@ async def webhook(agregador_id: int, request: Request, db: Session = Depends(get
         raise RegraNegocio("Corpo do aviso não é JSON") from None
     if not isinstance(corpo, dict):
         raise RegraNegocio("Corpo do aviso inválido")
-    r = openfinance.webhook(db, a, request.headers.get("x-webhook-secret"), corpo)
+    r = openfinance.webhook(db, a, request.headers.get("x-webhook-secret") or request.query_params.get("chave"), corpo)
     db.commit()
     return r

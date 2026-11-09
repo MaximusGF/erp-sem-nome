@@ -852,3 +852,53 @@ dl.ficha:not(:has(> div)) dt { margin: 0; }
   .etapa .marcador { width: 24px; height: 24px; font-size: 11px; }
   .etapa { padding-bottom: 6px; }
 }
+
+/* ---- Bancos conectados (Open Finance) ---------------------------------------------------------------------- */
+.of-passos { list-style: none; counter-reset: passo; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px;
+  margin: 0 0 18px; padding: 0; }
+.of-passos li { counter-increment: passo; display: grid; grid-template-columns: 28px minmax(0, 1fr); column-gap: 10px; row-gap: 2px;
+  padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.of-passos li::before { content: counter(passo); grid-row: span 2; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--olive-100); color: var(--olive-texto); font-weight: 600; font-size: 13px; }
+.of-passos strong { font-size: 14px; }
+.of-passos span { font-size: 13px; color: var(--muted); line-height: 1.45; }
+.of-vazio h2 { margin: 0 0 6px; font-size: 16px; }
+.of-vazio p { margin: 0 0 4px; color: var(--muted); max-width: 70ch; }
+.of-conexoes { display: grid; gap: 16px; margin-bottom: 16px; }
+.of-conexao { border-top: 3px solid var(--of-cor, var(--olive)); }
+.of-cabecalho { display: grid !important; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start !important; gap: 14px !important; }
+.of-cabecalho .botoes { margin: 0; justify-content: flex-end; }
+.of-logo { width: 44px; height: 44px; border-radius: 12px; object-fit: contain; background: var(--surface-2); flex: none; }
+.of-logo-letra { display: grid; place-items: center; color: #fff; background: var(--olive); font-weight: 600; font-size: 18px; }
+.of-nome h2 { margin: 0 0 2px; font-size: 17px; }
+.of-nome p { margin: 0; font-size: 13px; color: var(--muted); }
+.of-estado { font-weight: 600; }
+.of-estado.ok { color: var(--success); }
+.of-estado.alerta { color: var(--warning); }
+.of-estado.erro { color: var(--danger); }
+.of-vence { color: var(--warning); font-weight: 600; }
+.of-mensagem { margin-top: 4px !important; color: var(--danger) !important; }
+.of-contas { list-style: none; margin: 14px 0 0; padding: 0; border-top: 1px solid var(--border); }
+.of-contas > li { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(110px, auto) minmax(0, 1.2fr); gap: 16px; align-items: center;
+  padding: 12px 0; border-bottom: 1px solid var(--border); }
+.of-contas > li:last-child { border-bottom: 0; }
+.of-contas strong { display: block; font-weight: 600; }
+.of-contas small { display: block; color: var(--muted); font-size: 12px; }
+.of-saldo { text-align: right; font-variant-numeric: tabular-nums; font-size: 15px; font-weight: 500; }
+.of-vinculo { display: grid; gap: 4px; font-size: 12px; color: var(--muted); font-weight: 500; }
+.of-rodape { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
+.of-historico { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.of-historico li { display: flex; align-items: center; gap: 10px; font-size: 13.5px; }
+.of-historico .of-logo { width: 28px; height: 28px; border-radius: 8px; font-size: 13px; }
+@media screen and (max-width: 959px) {
+  .of-passos { grid-template-columns: minmax(0, 1fr); }
+  .of-cabecalho { grid-template-columns: auto minmax(0, 1fr); }
+  .of-cabecalho .botoes { grid-column: 1 / -1; justify-content: stretch; }
+  .of-contas > li { grid-template-columns: minmax(0, 1fr) auto; }
+  .of-vinculo { grid-column: 1 / -1; }
+}
+.of-finalizando { border-color: var(--olive); }
+.of-finalizando h2::after { content: ''; display: inline-block; width: 14px; height: 14px; margin-left: 10px; vertical-align: -2px;
+  border: 2px solid var(--olive-100); border-top-color: var(--olive); border-radius: 50%; animation: of-gira .9s linear infinite; }
+@keyframes of-gira { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .of-finalizando h2::after { animation: none; } }
