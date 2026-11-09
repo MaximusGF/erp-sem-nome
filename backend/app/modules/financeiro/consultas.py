@@ -178,7 +178,7 @@ def importar(db: Session, filial_id: int, nome: str, conteudo: bytes, gravar: bo
             if chave in chaves:
                 raise ValueError("linha duplicada no arquivo")
             chaves.add(chave)
-            existe = db.scalar(select(Titulo.id).where(Titulo.tipo == dados.tipo, Titulo.prefixo == "",
+            existe = db.scalar(select(Titulo.id).where(Titulo.filial_id == filial_id, Titulo.tipo == dados.tipo, Titulo.prefixo == "",
                                                        Titulo.numero == dados.numero, Titulo.parcela == dados.parcela,
                                                        Titulo.parceiro_id == dados.parceiro_id))
             if existe:

@@ -227,8 +227,8 @@ def _copiar_complemento(db: Session, origem: Titulo, destino: Titulo, sem_bancar
 
 def _proxima_parcela(db: Session, titulo: Titulo) -> int:
     return (db.scalar(select(func.max(Titulo.parcela)).where(
-        Titulo.tipo == titulo.tipo, Titulo.prefixo == titulo.prefixo, Titulo.numero == titulo.numero,
-        Titulo.parceiro_id == titulo.parceiro_id)) or 0) + 1
+        Titulo.filial_id == titulo.filial_id, Titulo.tipo == titulo.tipo, Titulo.prefixo == titulo.prefixo,
+        Titulo.numero == titulo.numero, Titulo.parceiro_id == titulo.parceiro_id)) or 0) + 1
 
 
 def duplicar(db: Session, titulo: Titulo, numero: str | None, vencimento: date, emissao: date | None,
@@ -336,7 +336,7 @@ def _resumo(t: Titulo | None) -> dict | None:
 
 
 def parcelas_irmas(db: Session, titulo: Titulo) -> list[dict]:
-    irmas = db.scalars(select(Titulo).where(Titulo.tipo == titulo.tipo, Titulo.prefixo == titulo.prefixo,
+    irmas = db.scalars(select(Titulo).where(Titulo.filial_id == titulo.filial_id, Titulo.tipo == titulo.tipo, Titulo.prefixo == titulo.prefixo,
                                             Titulo.numero == titulo.numero, Titulo.parceiro_id == titulo.parceiro_id)
                        .order_by(Titulo.parcela)).all()
     return [{**_resumo(t), "parcela": t.parcela, "juros_baixados": t.juros_baixados, "multa_baixada": t.multa_baixada,

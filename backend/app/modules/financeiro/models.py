@@ -85,7 +85,9 @@ class Acordo(Timestamped, Base):
 class Titulo(Timestamped, Base):
     """Lançamento financeiro (uma parcela) a receber ou a pagar."""
     __tablename__ = "titulos"
-    __table_args__ = (UniqueConstraint("tipo", "prefixo", "numero", "parcela", "parceiro_id", name="uq_titulo"),)
+    # por filial: duas empresas do grupo podem emitir a NF nº 1 série 1 para o mesmo cliente
+    __table_args__ = (UniqueConstraint("filial_id", "tipo", "prefixo", "numero", "parcela", "parceiro_id",
+                                       name="uq_titulo_filial"),)
 
     filial_id: Mapped[int] = mapped_column(ForeignKey("filiais.id"), index=True)
     tipo: Mapped[str] = mapped_column(String(7), index=True)

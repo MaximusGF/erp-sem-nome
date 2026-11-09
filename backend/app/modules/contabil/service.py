@@ -66,8 +66,16 @@ def conta_da_coligada(db: Session, conta_id: int | None, coligada_id: int, orige
     if conta_id is None:
         return None
     conta = db.get(PlanoConta, conta_id)
+    if conta is not None and conta.coligada_id != coligada_id:
+        # cadastro compartilhado pelo grupo (natureza, grupo de produto…) apontando para a conta de outra empresa:
+        # vale a conta de mesmo código no plano desta empresa (os planos do grupo seguem o mesmo modelo)
+        equivalente = db.scalar(select(PlanoConta.id).where(PlanoConta.coligada_id == coligada_id,
+                                                            PlanoConta.codigo == conta.codigo))
+        if equivalente:
+            return equivalente
     if conta is None or conta.coligada_id != coligada_id:
-        raise RegraNegocio(f"Conta contábil de {origem} pertence a outra coligada")
+        raise RegraNegocio(f"Conta contábil de {origem} pertence a outra coligada e não há conta de mesmo código "
+                           "no plano desta empresa")
     return conta_id
 
 

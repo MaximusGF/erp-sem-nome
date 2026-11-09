@@ -22,7 +22,15 @@ def listar_coligadas(_: Contexto = Depends(perm("CFG_COLIGADAS")), db: Session =
 def criar_coligada(dados: ColigadaIn, db: Session = Depends(get_db)):
     coligada = Coligada(**dados.model_dump())
     db.add(coligada)
+    db.flush()
+    # empresa nova já nasce com os padrões de cada empresa (escala de proficiência, catálogos da engenharia),
+    # sem esperar o servidor reiniciar
+    from app.modules.desenvolvimento.padroes import garantir_padroes as padroes_desenvolvimento
+    from app.modules.engenharia.regras import garantir_padroes as padroes_engenharia
+    padroes_engenharia(db)
+    padroes_desenvolvimento(db)
     db.commit()
+    db.refresh(coligada)
     return coligada
 
 

@@ -8,6 +8,9 @@ Não transmite nada para fora: não emite NF-e na SEFAZ, não envia e-mail de co
 
 Uso (no container):
     docker compose exec -T backend python - < tools/popular_testes.py
+    Em outra empresa/filial: CARGA_COLIGADA=<id> CARGA_FILIAL=<id> python tools/popular_testes.py
+    (a etapa "Base da empresa" cria o que a empresa nova ainda não tem: plano de contas, contas, locais de estoque;
+    os acessos dos usuários de teste são somados aos que eles já têm nas outras empresas)
 Usuários criados (senha de todos: Teste@2026):
     carga.testes@erp.local (administrador da carga), consultor@teste.local, vendedor@teste.local,
     comprador@teste.local, aprovador@teste.local, financeiro@teste.local, rh@teste.local,
@@ -17,6 +20,8 @@ Usuários criados (senha de todos: Teste@2026):
     patrimonio, rh, qualidade, projetos, producao, manutencao, engenharia, expansao, inteligencia, juridico)
 """
 import json
+import os
+import re
 import secrets
 import sys
 import traceback
@@ -26,7 +31,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent) if "__file__" in globals() else "/app")
 
 from fastapi.testclient import TestClient  # noqa: E402
-from sqlalchemy import select  # noqa: E402
+from sqlalchemy import func, select  # noqa: E402
 
 from app.database import SessionLocal  # noqa: E402
 from app.main import app  # noqa: E402
@@ -36,6 +41,7 @@ from app.security import hash_password  # noqa: E402
 SENHA = "Teste@2026"  # usuários de teste (não administradores)
 SENHA_CARGA = secrets.token_urlsafe(24) + "aA1!"  # administrador da carga: aleatória e desativado ao terminar
 CARGA = "carga.testes@erp.local"
+APROVADOR_CARGA = "carga.aprovador@erp.local"  # aprova o que a carga pede; também desativado ao terminar
 HOJE = date.today()
 API = "/api"
 RESUMO: list[tuple[str, str, str]] = []
@@ -82,7 +88,7 @@ class Api:
         self.como = "carga.testes@erp.local"
 
     def login(self, email: str) -> None:
-        senha = SENHA_CARGA if email == CARGA else SENHA
+        senha = SENHA_CARGA if email in (CARGA, APROVADOR_CARGA) else SENHA
         r = self.http.post(f"{API}/auth/login", data={"username": email, "password": senha})
         if r.status_code != 200:
             raise Falha(f"login {email}: {r.status_code} {r.text[:300]}")
@@ -92,10 +98,12 @@ class Api:
         email = usuario or self.como
         if email not in self.tokens:
             self.login(email)
-        r = self.http.request(metodo, f"{API}{caminho}", headers={"Authorization": f"Bearer {self.tokens[email]}"}, **kw)
+        cab = {"Authorization": f"Bearer {self.tokens[email]}", **ALVO_CABECALHOS, **kw.pop("cabecalhos", {})}
+        r = self.http.request(metodo, f"{API}{caminho}", headers=cab, **kw)
         if r.status_code == 401 and email in self.tokens:  # sessão expirada: entra de novo
             self.login(email)
-            r = self.http.request(metodo, f"{API}{caminho}", headers={"Authorization": f"Bearer {self.tokens[email]}"}, **kw)
+            cab["Authorization"] = f"Bearer {self.tokens[email]}"
+            r = self.http.request(metodo, f"{API}{caminho}", headers=cab, **kw)
         if esperado and r.status_code not in esperado:
             raise Falha(f"{metodo} {caminho} [{email}] -> {r.status_code}: {r.text[:400]}")
         if r.status_code == 204 or not r.content:
@@ -112,6 +120,8 @@ class Api:
         return self._req("POST", caminho, json=corpo, **kw)
 
     def put(self, caminho, corpo=None, **kw):
+        if re.fullmatch(r"/usuarios/\d+/acessos", caminho) and corpo and "acessos" in corpo:
+            corpo = _somar_acessos(caminho, corpo)
         return self._req("PUT", caminho, json=corpo, **kw)
 
     def patch(self, caminho, corpo=None, **kw):
@@ -120,6 +130,41 @@ class Api:
 
 api = Api()
 CTX: dict = {}  # ids que as etapas compartilham
+ALVO_CABECALHOS: dict[str, str] = {}  # empresa e filial de destino, em toda chamada
+CARINA = ["carina@teste.local"]  # colaboradora do PDI: um usuário só se liga a um funcionário, então uma por empresa
+
+
+def _somar_acessos(caminho: str, corpo: dict) -> dict:
+    """Troca só os acessos da empresa de destino; os das outras empresas ficam como estão."""
+    atual = api.get(caminho)
+    destino = {a["coligada_id"] for a in corpo["acessos"]}
+    outros = [a for a in atual.get("acessos", []) if a["coligada_id"] not in destino]
+    return {"acessos": outros + corpo["acessos"], "filiais": sorted(set(atual.get("filiais", [])) | set(corpo.get("filiais", [])))}
+
+
+def _por_empresa(digitos: str) -> str:
+    """Documento de teste diferente em cada empresa (CPF e PIS são únicos no sistema); a primeira mantém o original."""
+    col = int(CTX.get("coligada") or 1)
+    return digitos if col == 1 else (str(col % 10) + digitos[1:]) if digitos[0] != str(col % 10) else ("9" + digitos[1:])
+
+
+def definir_alvo() -> None:
+    """Empresa e filial onde a carga entra (CARGA_COLIGADA / CARGA_FILIAL); sem elas, a primeira de cada."""
+    coligadas = api.get("/coligadas")
+    col = os.getenv("CARGA_COLIGADA", "").strip()
+    c = next((x for x in coligadas if str(x["id"]) == col or x.get("cnpj") == col), None) if col else coligadas[0]
+    if c is None:
+        raise Falha(f"coligada {col} não encontrada")
+    ALVO_CABECALHOS["X-Coligada-Id"] = str(c["id"])
+    filiais = [f for f in api.get("/filiais") if f["coligada_id"] == c["id"]]
+    fil = os.getenv("CARGA_FILIAL", "").strip()
+    f = next((x for x in filiais if str(x["id"]) == fil), None) if fil else (filiais[0] if filiais else None)
+    if f is None:
+        raise Falha(f"filial {fil or '(nenhuma)'} da coligada {c['id']} não encontrada")
+    ALVO_CABECALHOS["X-Filial-Id"] = str(f["id"])
+    CTX["coligada"], CTX["filial"], CTX["filial_dados"] = c["id"], f["id"], f
+    CARINA[0] = "carina@teste.local" if c["id"] == 1 else f"carina.c{c['id']}@teste.local"
+    print(f"[ALVO] coligada {c['id']} — {c['razao_social']} · filial {f['id']} — {f['razao_social']} ({f['cidade']}/{f['uf']})", flush=True)
 
 
 def etapa(nome: str):
@@ -163,11 +208,12 @@ def lista(caminho):
 
 def garantir_admin_da_carga(ativo: bool = True) -> None:
     with SessionLocal() as db:
-        u = db.scalar(select(Usuario).where(Usuario.email == CARGA))
-        if u is None:
-            u = Usuario(nome="Carga de testes", email=CARGA, admin=True, trocar_senha=False, senha_hash="")
-            db.add(u)
-        u.senha_hash, u.ativo, u.trocar_senha = hash_password(SENHA_CARGA), ativo, False
+        for email, nome in ((CARGA, "Carga de testes"), (APROVADOR_CARGA, "Carga de testes — aprovador")):
+            u = db.scalar(select(Usuario).where(Usuario.email == email))
+            if u is None:
+                u = Usuario(nome=nome, email=email, admin=True, trocar_senha=False, senha_hash="")
+                db.add(u)
+            u.senha_hash, u.ativo, u.trocar_senha = hash_password(SENHA_CARGA), ativo, False
         db.commit()
 
 
@@ -193,11 +239,68 @@ USUARIOS = {
 }
 
 
+@etapa("Base da empresa: plano de contas, parâmetros, caixa e banco, locais de estoque e alíquota da UF")
+def base_empresa():
+    """Empresa criada pela tela começa vazia. Cria só o que falta, a partir do modelo do sistema (o mesmo da demonstração)."""
+    from decimal import Decimal as D
+    from app.modules.contabil import service as contabil
+    from app.modules.contabil.models import ParametroContabil, PlanoConta
+    from app.modules.estoque.models import LocalEstoque
+    from app.modules.financeiro.models import ContaBancaria, ParametroFinanceiro
+    from app.modules.fiscal.models import AliquotaUF
+    from app.seed import PARAMETROS, PLANO_CONTAS
+    col, fil, fd = CTX["coligada"], CTX["filial"], CTX["filial_dados"]
+    feitos = []
+    with SessionLocal() as db:
+        contas = {c.codigo: c for c in db.scalars(select(PlanoConta).where(PlanoConta.coligada_id == col))}
+        if not contas:
+            for cod, desc, tipo, nat, grupo, dre in PLANO_CONTAS:
+                c = PlanoConta(coligada_id=col, codigo=cod, descricao=desc, tipo="SINTETICA" if tipo == "S" else "ANALITICA",
+                               natureza="DEVEDORA" if nat == "D" else "CREDORA", grupo=grupo, grupo_dre=dre)
+                db.add(c)
+                contas[cod] = c
+            db.flush()
+            feitos.append(f"plano de contas ({len(contas)} contas)")
+        if not db.scalar(select(func.count()).select_from(ParametroContabil).where(ParametroContabil.coligada_id == col)):
+            for chave, cod in PARAMETROS.items():
+                db.add(ParametroContabil(coligada_id=col, chave=chave, conta_id=contas[cod].id))
+            feitos.append("parâmetros contábeis")
+        if not db.scalar(select(func.count()).select_from(ParametroFinanceiro).where(ParametroFinanceiro.coligada_id == col)):
+            db.add(ParametroFinanceiro(coligada_id=col, juros_mes_padrao=D("1"), multa_padrao=D("2"), dias_carencia_padrao=0))
+            feitos.append("parâmetros financeiros")
+        if not db.scalar(select(func.count()).select_from(LocalEstoque).where(LocalEstoque.filial_id == fil)):
+            db.add_all([LocalEstoque(filial_id=fil, codigo="01", descricao="Depósito"),
+                        LocalEstoque(filial_id=fil, codigo="02", descricao="Loja")])
+            feitos.append("locais de estoque")
+        if not db.scalar(select(func.count()).select_from(ContaBancaria).where(ContaBancaria.coligada_id == col)):
+            db.add_all([ContaBancaria(coligada_id=col, filial_id=fil, tipo="CAIXA", descricao="Caixa", saldo_inicial=D("1000"),
+                                      conta_contabil_id=contas["1.1.01.001"].id),
+                        ContaBancaria(coligada_id=col, filial_id=fil, descricao="Banco do Brasil", codigo_banco="001",
+                                      agencia="1234", conta="56789-0", saldo_inicial=D("25000"),
+                                      conta_contabil_id=contas["1.1.01.002"].id)])
+            db.flush()
+            contabil.lancar(db, filial_id=fil, data=HOJE.replace(month=1, day=1), historico="Saldo de abertura (carga de testes)",
+                            partidas=[contabil.PartidaDados(contas["1.1.01.001"].id, "D", D("1000")),
+                                      contabil.PartidaDados(contas["1.1.01.002"].id, "D", D("25000")),
+                                      contabil.PartidaDados(contas["3.1.01"].id, "C", D("26000"))])
+            feitos.append("caixa e banco com saldo de abertura")
+        uf = fd.get("uf")
+        if uf and not db.scalar(select(func.count()).select_from(AliquotaUF).where(AliquotaUF.uf == uf)):
+            db.add(AliquotaUF(uf=uf, aliquota_interna=D("20") if uf == "AM" else D("18"), fcp=D("0"), difal_base_dupla=True))
+            feitos.append(f"alíquota interna de {uf}")
+        # padrões de cada empresa (escala de proficiência, catálogos da engenharia), sem esperar o servidor reiniciar
+        from app.modules.desenvolvimento.padroes import garantir_padroes as padroes_desenvolvimento
+        from app.modules.engenharia.regras import garantir_padroes as padroes_engenharia
+        padroes_engenharia(db)
+        padroes_desenvolvimento(db)
+        db.commit()
+    return f"({', '.join(feitos) or 'já existia'})"
+
+
 @etapa("Usuários e perfis de teste")
 def usuarios():
     from app.modules.seguranca.recursos import RECURSOS
-    coligada = api.get("/coligadas")[0]["id"]
-    CTX["coligada"] = coligada
+    coligada = CTX["coligada"]
     existentes = {u["email"]: u for u in lista("/usuarios")}
     perfis = {(p["sistema"], p["codigo"]): p for p in lista("/perfis")}
     criados = 0
@@ -294,7 +397,7 @@ def garantir_perfil(perfis: dict, sistema: str, codigo: str, nome: str, permisso
 @etapa("Usuários por nível em cada módulo (analista, gestor, gerente, diretor)")
 def usuarios_por_nivel():
     from app.modules.seguranca.recursos import RECURSOS, SISTEMAS
-    coligada = CTX.get("coligada") or api.get("/coligadas")[0]["id"]
+    coligada = CTX["coligada"]
     existentes = {u["email"]: u for u in lista("/usuarios")}
     perfis = {(p["sistema"], p["codigo"]): p for p in lista("/perfis")}
     base = {chave: garantir_perfil(perfis, "GLOBAIS", f"NIV_BASE_{chave[:4].upper()}",
@@ -503,14 +606,14 @@ def compras_p2p():
                                               "data_necessidade": d(30), "itens": [item(p["T101"], "MDF 15mm carvalho", "UN", 60, 290)]})
         sub = api.post(f"/compras/requisicoes/{r['id']}/submeter")
         while sub["status"] == "EM_APROVACAO":
-            sub = api.post(f"/compras/requisicoes/{r['id']}/aprovar", {"observacao": "Aprovada na carga de testes"})
+            sub = api.post(f"/compras/requisicoes/{r['id']}/aprovar", {"observacao": "Aprovada na carga de testes"}, usuario=APROVADOR_CARGA)
         feitos.append("aprovada")
     if "TESTE Requisição com OC — receber" not in titulos:
         r = api.post("/compras/requisicoes", {"titulo": "TESTE Requisição com OC — receber", "setor": "Fábrica",
                                               "data_necessidade": d(15), "itens": [item(p["T100"], "MDF 18mm branco", "UN", 50, 260)]})
         sub = api.post(f"/compras/requisicoes/{r['id']}/submeter")
         while sub["status"] == "EM_APROVACAO":
-            sub = api.post(f"/compras/requisicoes/{r['id']}/aprovar", {"observacao": "ok"})
+            sub = api.post(f"/compras/requisicoes/{r['id']}/aprovar", {"observacao": "ok"}, usuario=APROVADOR_CARGA)
         for forn, preco in ((CTX["fornecedores"][1], 258), (CTX["fornecedores"][2], 271)):
             det = api.post(f"/compras/requisicoes/{r['id']}/cotacoes", {
                 "fornecedor_id": forn, "condicao_pagamento_id": CTX["condicoes"]["003"], "prazo_entrega_dias": 7,
@@ -575,6 +678,76 @@ def vendas():
         pedido("TESTE venda acima do limite — aprovar deve recusar", cli[6], "003", [(p["T100"], 20, {})])
         feitos.append("acima do limite")
     return f"({', '.join(feitos) or 'já existiam'})"
+
+
+@etapa("Fiscal — NF-e para testar: gerada (prévia do DANFE), autorizada, cancelada e com carta de correção")
+def nfe_para_testar():
+    """Só no modo SIMULADO da SEFAZ (nada sai do servidor). Sem certificado na filial, instala um certificado de
+    TESTE autoassinado só para assinar o XML; o certificado real da empresa, quando enviado, passa a valer."""
+    from app.config import settings
+    if settings.fiscal_sefaz_modo != "SIMULADO":
+        return "(pulada: a SEFAZ não está em modo simulado)"
+    ids_basicos()
+    p, cli = CTX["produtos"], CTX["clientes"]
+    feitos = []
+    if not api.get("/fiscal/certificados"):
+        import base64
+        from datetime import timezone
+        from cryptography import x509
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.hazmat.primitives.asymmetric import rsa
+        from cryptography.hazmat.primitives.serialization import pkcs12
+        from cryptography.x509.oid import NameOID
+        fd = CTX["filial_dados"]
+        chave = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        nome = x509.Name([x509.NameAttribute(NameOID.COUNTRY_NAME, "BR"),
+                          x509.NameAttribute(NameOID.ORGANIZATION_NAME, "CERTIFICADO DE TESTE - SEM VALOR"),
+                          x509.NameAttribute(NameOID.COMMON_NAME, f"{fd['razao_social'].upper()[:40]}:{fd['cnpj']}")])
+        agora = datetime.now(timezone.utc)
+        cert = (x509.CertificateBuilder().subject_name(nome).issuer_name(nome).public_key(chave.public_key())
+                .serial_number(x509.random_serial_number()).not_valid_before(agora - timedelta(days=1))
+                .not_valid_after(agora + timedelta(days=365)).sign(chave, hashes.SHA256()))
+        senha = secrets.token_urlsafe(12) + "aA1"
+        pfx = pkcs12.serialize_key_and_certificates(name=b"teste", key=chave, cert=cert, cas=None,
+                                                    encryption_algorithm=serialization.BestAvailableEncryption(senha.encode()))
+        api._req("POST", "/fiscal/certificados", data={"senha": senha, "filial_id": str(CTX["filial"])},
+                 files={"arquivo": ("certificado-teste.pfx", pfx, "application/x-pkcs12")})
+        feitos.append("certificado de teste instalado")
+    if _ja_existe_movimento("TESTE NF-e — cancelada"):
+        return "(" + ", ".join(feitos + ["notas já existiam"]) + ")"
+    # estoque para vender
+    ent = api.post("/movimentos", {"tipo_id": CTX["tipos"]["3.1.01"], "observacao": "TESTE entrada para as NF-e de teste",
+                                   "itens": [{"produto_id": p[c], "quantidade": 200, "preco_unitario": 50} for c in ("T100", "T105")]})
+    api.post(f"/movimentos/{ent['id']}/concluir")
+
+    def nota(marcador, cliente, itens):
+        ped = api.post("/movimentos", {"tipo_id": CTX["tipos"]["2.1.01"], "parceiro_id": cliente,
+                                       "condicao_pagamento_id": CTX["condicoes"]["003"], "observacao": marcador,
+                                       "itens": [{"produto_id": i, "quantidade": q} for i, q in itens]})
+        api.post(f"/movimentos/{ped['id']}/aprovar")
+        nf = api.post(f"/movimentos/{ped['id']}/faturar")
+        return nf if isinstance(nf, dict) and "id" in nf else api.get(f"/movimentos/{ped['id']}")
+
+    def autorizar(nf):
+        r = api.post(f"/fiscal/nfe/{nf['id']}/transmitir")
+        if r.get("status_nfe") != "AUTORIZADA":
+            raise Falha(f"NF-e {nf.get('numero')} não autorizada: {r.get('cstat')} {r.get('motivo')}")
+        return r
+
+    gerada = nota("TESTE NF-e — gerada: veja a prévia do DANFE e transmita", cli[0], [(p["T100"], 2)])
+    feitos.append(f"NF {gerada.get('numero')} gerada (prévia e transmitir)")
+    a = nota("TESTE NF-e — autorizada: cancele você mesmo", cli[1], [(p["T105"], 3)])
+    autorizar(a)
+    feitos.append(f"NF {a.get('numero')} autorizada (para cancelar)")
+    c = nota("TESTE NF-e — cancelada", cli[0], [(p["T100"], 1)])
+    autorizar(c)
+    api.post(f"/fiscal/nfe/{c['id']}/cancelar", {"justificativa": "Teste de cancelamento: pedido digitado em duplicidade"})
+    feitos.append(f"NF {c.get('numero')} cancelada")
+    cc = nota("TESTE NF-e — com carta de correção", cli[1], [(p["T105"], 1), (p["T100"], 1)])
+    autorizar(cc)
+    api.post(f"/fiscal/nfe/{cc['id']}/carta-correcao", {"texto": "Corrigir o complemento do endereço de entrega para Sala 2"})
+    feitos.append(f"NF {cc.get('numero')} com carta de correção")
+    return "(" + ", ".join(feitos) + ")"
 
 
 # ---- 4. financeiro -------------------------------------------------------------------------------
@@ -840,7 +1013,7 @@ def rh():
         if mat in funcs:
             continue
         funcs[mat] = api.post("/folha/funcionarios", {
-            "matricula": mat, "nome": nome, "cpf": cpf(cpf9), "pis": pis(f"12{i}5223567"[:10]), "data_nascimento": nasc,
+            "matricula": mat, "nome": nome, "cpf": cpf(_por_empresa(cpf9)), "pis": pis(_por_empresa(f"12{i}5223567"[:10])), "data_nascimento": nasc,
             "sexo": sexo, "data_admissao": str(HOJE.replace(day=1) - timedelta(days=200)), "cargo_id": cargos[0]["id"],
             "departamento_id": deps[0]["id"], "salario": sal})
         feitos += 1
@@ -937,7 +1110,7 @@ def _dia_regular(minimo: int = 7, regular: bool = True) -> str:
 
 @etapa("Engenharia Bontempo: equipe dos cinco perfis")
 def engenharia_equipe():
-    coligada = CTX.get("coligada") or api.get("/coligadas")[0]["id"]
+    coligada = CTX["coligada"]
     perfis = {p["codigo"]: p["id"] for p in lista("/perfis") if p["sistema"] == "ENGENHARIA"}
     existentes = {u["email"]: u for u in lista("/usuarios")}
     novos = 0
@@ -1122,7 +1295,7 @@ EQUIPE_DSV = {
 def desenvolvimento_pessoas():
     from app.modules.folha.models import IdentidadeFuncionario
     DS = "/desenvolvimento"
-    coligada = CTX.get("coligada") or api.get("/coligadas")[0]["id"]
+    coligada = CTX["coligada"]
     perfis = {(p["sistema"], p["codigo"]): p["id"] for p in lista("/perfis")}
     if ("RH", "TST_PORTAL_RH") not in perfis:
         perfis[("RH", "TST_PORTAL_RH")] = api.post("/perfis", {
@@ -1131,6 +1304,7 @@ def desenvolvimento_pessoas():
     existentes = {u["email"]: u for u in lista("/usuarios")}
     ids = {}
     for email, (nome, sistema, perfil) in EQUIPE_DSV.items():
+        email = CARINA[0] if email == "carina@teste.local" else email  # cada empresa tem a sua colaboradora
         u = existentes.get(email) or api.post("/usuarios", {"nome": nome, "email": email, "senha": SENHA, "admin": False,
                                                            "trocar_senha": False})
         acessos = [{"coligada_id": coligada, "sistema": sistema, "perfil_id": perfis[(sistema, perfil)], "supervisor": False}]
@@ -1146,9 +1320,9 @@ def desenvolvimento_pessoas():
         livre_f = db.scalar(select(IdentidadeFuncionario).where(
             IdentidadeFuncionario.funcionario_id == funcs["T102"]["id"])) is None
         livre_u = db.scalar(select(IdentidadeFuncionario).where(
-            IdentidadeFuncionario.usuario_id == ids["carina@teste.local"])) is None
+            IdentidadeFuncionario.usuario_id == ids[CARINA[0]])) is None
         if livre_f and livre_u:
-            db.add(IdentidadeFuncionario(funcionario_id=funcs["T102"]["id"], usuario_id=ids["carina@teste.local"],
+            db.add(IdentidadeFuncionario(funcionario_id=funcs["T102"]["id"], usuario_id=ids[CARINA[0]],
                                          vinculado_por_id=ids["rh.desenvolvimento@teste.local"], status="VINCULADA",
                                          motivo="Carga de testes: acesso ao portal do colaborador", acessos_revogados=[]))
             db.commit()
@@ -1214,7 +1388,7 @@ def desenvolvimento_pessoas():
         p = passo(p, "/propor", usuario=G)
         p = passo(p, "/pactuar", usuario=G)
         if p["status"] != "PACTUADO":
-            p = passo(p, "/pactuar", usuario="carina@teste.local") if p["colaborador_tem_acesso"] else passo(p, "/pactuar", presencial)
+            p = passo(p, "/pactuar", usuario=CARINA[0]) if p["colaborador_tem_acesso"] else passo(p, "/pactuar", presencial)
         return p
 
     def concluir_todas(p):
@@ -1237,9 +1411,9 @@ def desenvolvimento_pessoas():
         {"tipo": "CURSO", "descricao": "Curso de orçamentação de planejados", "responsavel_id": rh_dsv, "prazo": d(30),
          "treinamento_id": t["id"]},
         {"tipo": "PROJETO", "descricao": "Orçar o residencial Ponta Negra com o coordenador",
-         "responsavel_id": ids["carina@teste.local"], "prazo": d(60)}]))
+         "responsavel_id": ids[CARINA[0]], "prazo": d(60)}]))
     p = passo(p, "/iniciar", usuario=G)
-    passo(p, f"/acoes/{p['acoes_lista'][0]['id']}/concluir", {"conclusao": str(HOJE)}, usuario="carina@teste.local")
+    passo(p, f"/acoes/{p['acoes_lista'][0]['id']}/concluir", {"conclusao": str(HOJE)}, usuario=CARINA[0])
     feitos.append("em andamento (curso concluído, nível inalterado)")
     p = pactuado(pdi("T101", "TST-MED", 3, [mentoria()], requisito_id=requisito["id"] if requisito else None))
     p = concluir_todas(passo(p, "/iniciar", usuario=G))
@@ -1326,7 +1500,7 @@ def rh_dominio14():
                                                      {"competencia_id": comps["TST-ORC"]["id"], "nivel": 3},
                                                      {"competencia_id": comps["TST-LID"]["id"], "nivel": 3}]})
         api.post(f"{DS}/carreira/interesses", {"trilha_id": tc["id"], "motivacao": "Quero coordenar a equipe de projetos"},
-                 usuario="carina@teste.local")
+                 usuario=CARINA[0])
         i = api.post(f"{DS}/carreira/interesses", {"trilha_id": tc["id"], "funcionario_id": funcs["T104"]["id"],
                                                    "motivacao": "Indicação do gestor para a coordenação"})
         api.post(f"{DS}/carreira/interesses/{i['id']}/avaliar", {"resultado": "NAO_APTO", "versao": i["versao"],
@@ -1405,7 +1579,7 @@ def pdi_organograma():
     DS = "/desenvolvimento"
     funcs = {f["matricula"]: f for f in lista("/folha/funcionarios")}
     usuarios = {u["email"]: u["id"] for u in lista("/usuarios")}
-    if "T102" not in funcs or "carina@teste.local" not in usuarios:
+    if "T102" not in funcs or CARINA[0] not in usuarios:
         raise Falha("rode antes as etapas de RH e de Competências e PDI")
     gestor = usuarios["gestor.obra@teste.local"]
     dep = funcs["T102"]["departamento_id"]
@@ -1422,15 +1596,15 @@ def pdi_organograma():
     comps = {c["codigo"]: c for c in api.get(f"{DS}/competencias")}
     ciclo = next(c for c in api.get(f"{DS}/ciclos") if c["codigo"] == "TST-2026")
     feitos = []
-    meus = api.get(f"{DS}/pdis?escopo=meus", usuario="carina@teste.local")
+    meus = api.get(f"{DS}/pdis?escopo=meus", usuario=CARINA[0])
     if not any(x.get("origem") == "COLABORADOR" for x in meus):
         prop = api.post(f"{DS}/meu-pdi", {
             "ciclo_id": ciclo["id"], "competencia_id": comps["TST-LID"]["id"], "nivel_alvo": 2,
             "objetivo": "Coordenar uma equipe pequena de montagem em obra residencial",
             "indicador": "Conduzir duas montagens com a equipe sem retrabalho", "inicio": str(HOJE), "fim": d(150),
-            "acoes": [{"tipo": "MENTORIA", "descricao": "Acompanhar o gestor em duas montagens", "responsavel_id": usuarios["carina@teste.local"],
-                       "prazo": d(60)}]}, usuario="carina@teste.local")
-        api.post(f"{DS}/pdis/{prop['id']}/propor", {"versao": prop["versao"]}, usuario="carina@teste.local")
+            "acoes": [{"tipo": "MENTORIA", "descricao": "Acompanhar o gestor em duas montagens", "responsavel_id": usuarios[CARINA[0]],
+                       "prazo": d(60)}]}, usuario=CARINA[0])
+        api.post(f"{DS}/pdis/{prop['id']}/propor", {"versao": prop["versao"]}, usuario=CARINA[0])
         feitos.append(f"proposta {prop['numero']} da Carina aguardando o gestor")
     lote = api.post(f"{DS}/pdis/lote", {
         "ciclo_id": ciclo["id"], "competencia_id": comps["TST-NR35"]["id"], "nivel_alvo": 2,
@@ -1653,7 +1827,7 @@ def expansao_dominios():
     X = "/expansao"
     if api.get(f"{X}/campanha"):
         return "(já existia)"
-    coligada = CTX.get("coligada") or api.get("/coligadas")[0]["id"]
+    coligada = CTX["coligada"]
     perfis = {(p["sistema"], p["codigo"]): p["id"] for p in lista("/perfis")}
     usuarios = {u["email"]: u for u in lista("/usuarios")}
     feitos = []
@@ -1664,7 +1838,7 @@ def expansao_dominios():
         usuarios[email] = u
     M = "marketing@teste.local"
     eu = api.get("/auth/me")["usuario"]["id"]
-    filial = lista("/filiais")[0]["id"]
+    filial = CTX["filial"]
 
     def novo(tipo, dados, **extra):
         return api.post(f"{X}/{tipo}", {"dados": dados, **extra})
@@ -1796,9 +1970,9 @@ def dominios_01_02():
         "eh_cliente": False, "eh_fornecedor": True, "email": "contato@novaera.teste"}})
     api.post(f"/cadastros/casos/{c['id']}/validar", {"versao": c["versao"]})
     feitos.append("pedido de cadastro verificado (aguarda homologação de outra pessoa)")
-    api.post("/cadastros/regras-qualidade", {"codigo": "PAR-EMAIL", "entidade": "PARCEIRO", "campo": "email", "tipo": "OBRIGATORIO",
+    api._req("POST", "/cadastros/regras-qualidade", esperado=(200, 201, 422), json={"codigo": "PAR-EMAIL", "entidade": "PARCEIRO", "campo": "email", "tipo": "OBRIGATORIO",
                                              "descricao": "Parceiro com e-mail para contato", "severidade": "MEDIA"})
-    feitos.append("regra de qualidade em rascunho")
+    feitos.append("regra de qualidade em rascunho (compartilhada pelo grupo)")
     return f"({'; '.join(feitos)})"
 
 
@@ -1872,6 +2046,7 @@ def ijp_intelligence():
 def main():
     garantir_admin_da_carga()
     try:
+        definir_alvo()
         for rodar in ETAPAS:
             rodar()
     finally:

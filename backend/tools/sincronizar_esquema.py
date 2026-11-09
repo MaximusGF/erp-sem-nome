@@ -31,6 +31,25 @@ def tipo_sql(coluna) -> str:
     return coluna.type.compile(dialect=engine.dialect)
 
 
+# Restrições únicas ampliadas no modelo: a nova inclui todas as colunas da antiga e mais alguma, então nenhuma
+# linha que já existe pode violá-la. Troca-se a antiga pela nova dentro de uma transação.
+RESTRICOES_AMPLIADAS = {
+    "titulos": ("uq_titulo", "uq_titulo_filial", ("filial_id", "tipo", "prefixo", "numero", "parcela", "parceiro_id")),
+}
+
+
+def restricoes_a_ampliar(inspetor) -> list[tuple[str, str, str, tuple]]:
+    planos = []
+    for tabela, (antiga, nova, colunas) in RESTRICOES_AMPLIADAS.items():
+        try:
+            nomes = {u["name"] for u in inspetor.get_unique_constraints(tabela)}
+        except Exception:  # noqa: BLE001 — tabela ainda não existe
+            continue
+        if antiga in nomes and nova not in nomes:
+            planos.append((tabela, antiga, nova, colunas))
+    return planos
+
+
 def main() -> None:
     aplicar = "--aplicar" in sys.argv
     inspetor = inspect(engine)
@@ -86,7 +105,12 @@ def main() -> None:
         print(f"Precisam de decisão manual ({len(avisos)}):")
         for aviso in avisos:
             print(f"  {aviso}")
-    if not (tabelas_novas or adicoes or indices or avisos):
+    ampliar = restricoes_a_ampliar(inspetor) if engine.dialect.name == "postgresql" else []
+    if ampliar:
+        print(f"Restrições únicas a ampliar ({len(ampliar)}):")
+        for tabela, antiga, nova, colunas in ampliar:
+            print(f"  {tabela}: {antiga} → {nova} ({', '.join(colunas)})")
+    if not (tabelas_novas or adicoes or indices or avisos or ampliar):
         print("Banco já está igual ao modelo")
         return
     if not aplicar:
@@ -108,6 +132,11 @@ def main() -> None:
         with engine.begin() as conexao:
             conexao.execute(CreateIndex(indice, if_not_exists=True))
         print(f"  índice {indice.name}")
+    for tabela, antiga, nova, colunas in ampliar:
+        with engine.begin() as conexao:
+            conexao.execute(text(f"ALTER TABLE {tabela} DROP CONSTRAINT {antiga}"))
+            conexao.execute(text(f"ALTER TABLE {tabela} ADD CONSTRAINT {nova} UNIQUE ({', '.join(colunas)})"))
+        print(f"  restrição {tabela}.{antiga} → {nova}")
     print(f"\nAplicado: {len(tabelas_novas)} tabela(s), {len(adicoes)} coluna(s) e {len(indices)} índice(s). "
           "Nenhum dado foi removido.")
 

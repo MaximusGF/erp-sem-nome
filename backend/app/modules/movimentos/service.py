@@ -184,9 +184,12 @@ def salvar(db: Session, filial: Filial, dados: MovimentoIn, mov: Movimento | Non
             if not dados.chave_acesso:
                 raise RegraNegocio("Informe a chave de acesso da NF-e do fornecedor")
             chave = _validar_chave_terceiro(dados.chave_acesso, parceiro, numero, serie, tipo.modelo)
+        from app.modules.core.models import Filial as _Filial
+        mesma_empresa = select(_Filial.id).where(_Filial.coligada_id == filial.coligada_id)
         duplicado = select(func.count()).select_from(Movimento).join(TipoMovimento).where(
             Movimento.parceiro_id == parceiro.id, TipoMovimento.documento_terceiro, Movimento.serie == serie,
-            Movimento.numero == numero, Movimento.status != CANCELADO)
+            Movimento.numero == numero, Movimento.status != CANCELADO,
+            Movimento.filial_id.in_(mesma_empresa))  # a mesma nota do fornecedor pode ir para outra empresa do grupo
         if mov is not None:
             duplicado = duplicado.where(Movimento.id != mov.id)
         if db.scalar(duplicado):
