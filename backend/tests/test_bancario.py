@@ -5,6 +5,7 @@ quando o banco confirma a liquidação (ou alguém confirma com evidência).
 """
 from datetime import date, datetime, timedelta
 from decimal import Decimal
+from tests.apoio_segregacao import segundo_aprovador
 
 HOJE = date.today()
 ALVO = HOJE + timedelta(days=1)
@@ -133,7 +134,7 @@ def test_fluxo_completo_ted_do_lote_a_liquidacao(client):
     r = client.post(f"/api/bancario/lotes/{lote['id']}/remessa")
     assert r.status_code == 422 and "só lote autorizado" in r.json()["detail"]
 
-    autorizado = client.post(f"/api/bancario/lotes/{lote['id']}/autorizar").json()
+    autorizado = client.post(f"/api/bancario/lotes/{lote['id']}/autorizar", headers=segundo_aprovador(client)).json()
     assert autorizado["estado"] == "AUTORIZADO" and autorizado["ordens"][0]["estado"] == "AUTORIZADA"
 
     remessa = client.post(f"/api/bancario/lotes/{lote['id']}/remessa").json()
@@ -181,7 +182,7 @@ def test_retorno_repetido_nao_baixa_duas_vezes(client):
     favorecido = _favorecido(client)
     titulo = _titulo(client, 400, "BAN-DUPL")
     lote = _lote(client, convenio, favorecido, titulo)
-    client.post(f"/api/bancario/lotes/{lote['id']}/autorizar")
+    client.post(f"/api/bancario/lotes/{lote['id']}/autorizar", headers=segundo_aprovador(client))
     remessa = client.post(f"/api/bancario/lotes/{lote['id']}/remessa").json()
     client.post(f"/api/bancario/remessas/{remessa['id']}/transmitir")
 
@@ -208,7 +209,7 @@ def test_rejeicao_registra_motivo_e_permite_reprocessar(client):
     favorecido = _favorecido(client)
     titulo = _titulo(client, 700, "BAN-REJ")
     lote = _lote(client, convenio, favorecido, titulo)
-    client.post(f"/api/bancario/lotes/{lote['id']}/autorizar")
+    client.post(f"/api/bancario/lotes/{lote['id']}/autorizar", headers=segundo_aprovador(client))
     remessa = client.post(f"/api/bancario/lotes/{lote['id']}/remessa").json()
     client.post(f"/api/bancario/remessas/{remessa['id']}/transmitir")
 
@@ -257,7 +258,7 @@ def test_segregacao_de_funcoes_na_autorizacao_do_lote(client):
     r = client.post(f"/api/bancario/lotes/{lote['id']}/autorizar", headers=h)
     assert r.status_code == 422 and "quem montou o lote" in r.json()["detail"]
     # outro usuário (admin) autoriza
-    assert client.post(f"/api/bancario/lotes/{lote['id']}/autorizar").status_code == 200
+    assert client.post(f"/api/bancario/lotes/{lote['id']}/autorizar", headers=segundo_aprovador(client)).status_code == 200
 
 
 def test_titulo_nao_entra_em_duas_ordens_abertas(client):
@@ -276,7 +277,7 @@ def test_lote_pix_gera_segmento_b_com_a_chave(client):
     favorecido = _favorecido(client, chave_pix="pagamentos@fornecedor.com.br", tipo_chave_pix="EMAIL")
     titulo = _titulo(client, 250, "BAN-PIX")
     lote = _lote(client, convenio, favorecido, titulo, meio="PIX")
-    client.post(f"/api/bancario/lotes/{lote['id']}/autorizar")
+    client.post(f"/api/bancario/lotes/{lote['id']}/autorizar", headers=segundo_aprovador(client))
     remessa = client.post(f"/api/bancario/lotes/{lote['id']}/remessa").json()
     arquivo = client.get(f"/api/bancario/remessas/{remessa['id']}/arquivo").content.decode("latin-1")
     linhas = [linha for linha in arquivo.replace("\r", "").split("\n") if linha]
@@ -292,7 +293,7 @@ def test_liquidacao_manual_exige_evidencia_e_baixa_uma_vez(client):
     favorecido = _favorecido(client)
     titulo = _titulo(client, 600, "BAN-MANUAL")
     lote = _lote(client, convenio, favorecido, titulo)
-    client.post(f"/api/bancario/lotes/{lote['id']}/autorizar")
+    client.post(f"/api/bancario/lotes/{lote['id']}/autorizar", headers=segundo_aprovador(client))
     remessa = client.post(f"/api/bancario/lotes/{lote['id']}/remessa").json()
     client.post(f"/api/bancario/remessas/{remessa['id']}/transmitir")
     ordem = client.get(f"/api/bancario/ordens?lote_id={lote['id']}").json()[0]
@@ -325,7 +326,7 @@ def test_cancelamento_antes_e_depois_da_transmissao(client):
 
     titulo2 = _titulo(client, 100, "BAN-CANC2")
     lote2 = _lote(client, convenio, favorecido, titulo2)
-    client.post(f"/api/bancario/lotes/{lote2['id']}/autorizar")
+    client.post(f"/api/bancario/lotes/{lote2['id']}/autorizar", headers=segundo_aprovador(client))
     remessa = client.post(f"/api/bancario/lotes/{lote2['id']}/remessa").json()
     client.post(f"/api/bancario/remessas/{remessa['id']}/transmitir")
     ordem2 = client.get(f"/api/bancario/ordens?lote_id={lote2['id']}").json()[0]
@@ -339,7 +340,7 @@ def test_conciliacao_casa_ordem_liquidada_com_o_extrato(client):
     favorecido = _favorecido(client)
     titulo = _titulo(client, 1200, "BAN-CONC")
     lote = _lote(client, convenio, favorecido, titulo)
-    client.post(f"/api/bancario/lotes/{lote['id']}/autorizar")
+    client.post(f"/api/bancario/lotes/{lote['id']}/autorizar", headers=segundo_aprovador(client))
     remessa = client.post(f"/api/bancario/lotes/{lote['id']}/remessa").json()
     client.post(f"/api/bancario/remessas/{remessa['id']}/transmitir")
     ordem = client.get(f"/api/bancario/ordens?lote_id={lote['id']}").json()[0]

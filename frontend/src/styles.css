@@ -800,3 +800,55 @@ button.link { background: none; border: none; padding: 0; color: var(--primary);
   table.sem-cabecalho > tbody > tr > td:has(input:not([type=checkbox]):not([type=radio]), select, textarea) { flex: 1 1 100%; }
   table.sem-cabecalho td input:not([type=checkbox]):not([type=radio]), table.sem-cabecalho td select, table.sem-cabecalho td textarea { width: 100%; }
 }
+
+/* ---- ficha de registro: cabeçalho, dados rótulo/valor em grade, blocos e lateral ------------------------------- */
+.ficha-topo { align-items: flex-start; margin-bottom: 14px; }
+.ficha-titulo h1 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+.ficha-titulo p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+.ficha-titulo p strong { color: var(--text); font-weight: 500; }
+.ficha-topo .botoes { margin-top: 0; }
+.ficha-topo .botoes button { display: inline-flex; align-items: center; gap: 6px; }
+.ficha-regra { display: flex; gap: 8px; align-items: flex-start; margin: -2px 0 18px; font-size: 13px; color: var(--muted); max-width: 80ch; }
+.ficha-regra svg { color: var(--olive); flex: none; margin-top: 1px; }
+.ficha-regra strong { color: var(--text); font-weight: 600; margin-right: 4px; }
+.ficha-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (min-width: 1440px) { .ficha-layout { grid-template-columns: minmax(0, 1fr) minmax(300px, 360px); gap: 20px; } }
+@media (min-width: 960px) and (max-width: 1439px) { .ficha-lateral { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); } }
+.ficha-principal, .ficha-lateral { display: grid; gap: 16px; min-width: 0; }
+.ficha-bloco { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 18px 16px; min-width: 0; }
+.ficha-bloco > header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; }
+.ficha-bloco > header h2 { margin: 0; font-size: 15px; font-weight: 600; display: flex; align-items: baseline; gap: 8px; }
+.ficha-bloco > header .contagem { font-weight: 500; font-variant-numeric: tabular-nums; }
+.ficha-bloco > header button, .ficha-bloco > header label.botao { display: inline-flex; align-items: center; gap: 6px; }
+.ficha-bloco > .tabela { border-radius: var(--radius-sm); margin: 0 -2px; }
+.ficha-vazio { margin: 0; padding: 14px 0 4px; color: var(--muted); font-size: 13.5px; }
+label.botao.pequeno { padding: 3px 10px; min-height: 28px; font-size: var(--tam-pequeno); }
+
+/* lista rótulo/valor: em grade de colunas, cada par com o rótulo pequeno em cima e o valor embaixo */
+dl.ficha { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 14px 24px; margin: 0; }
+dl.ficha > div { min-width: 0; }
+dl.ficha > div.largo { grid-column: 1 / -1; }
+dl.ficha dt { font-size: 12px; color: var(--muted); font-weight: 500; margin: 0 0 3px; }
+dl.ficha dd { margin: 0; font-size: 14px; color: var(--text); overflow-wrap: anywhere; line-height: 1.45; }
+dl.ficha dd.num { font-variant-numeric: tabular-nums; }
+dl.ficha .nada { color: var(--muted); }
+dl.ficha.ficha-compacta { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+/* fichas antigas que ainda usam dt/dd soltos (sem div): o mesmo visual em duas colunas */
+dl.ficha:not(:has(> div)) { grid-template-columns: minmax(120px, max-content) minmax(0, 1fr); gap: 8px 20px; align-items: baseline; }
+dl.ficha:not(:has(> div)) dt { margin: 0; }
+
+.ficha-anexos { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.ficha-anexos li { display: grid; gap: 2px; min-width: 0; }
+.ficha-anexos a { overflow-wrap: anywhere; font-weight: 500; }
+.ficha-anexos small { color: var(--muted); font-size: 12px; }
+.ficha-lateral .linha-do-tempo { font-size: 13.5px; }
+.ficha-lateral .linha-do-tempo li { padding-bottom: 12px; }
+.ficha-lateral .linha-do-tempo .detalhe { color: var(--text); font-size: 13px; margin-top: 2px; overflow-wrap: anywhere; }
+@media screen and (max-width: 959px) {
+  /* ficha no celular: ações lado a lado quando cabem, etapas compactas */
+  .ficha-topo .botoes { width: 100%; }
+  .ficha-topo .botoes > button { flex: 1 1 auto; }
+  .ficha-bloco { padding: 12px 14px 14px; }
+  .etapa .marcador { width: 24px; height: 24px; font-size: 11px; }
+  .etapa { padding-bottom: 6px; }
+}

@@ -291,12 +291,17 @@ export function ListaPDI() {
   const lista = useCarga<any[]>(`${D}/pdis?escopo=${escopo}${status ? `&status=${status}` : ''}`)
   const [novo, setNovo] = useState(false)
   const [ciclos, setCiclos] = useState(false)
+  const [lote, setLote] = useState(false)
   return (
     <>
       <div className="topo"><h1>PDI — Planos de desenvolvimento</h1>
         <div className="botoes">
           {pode('RH_PDI', 'incluir') && <><button onClick={() => setCiclos(true)}>Ciclos</button>
+            {rh && <button onClick={() => setLote(true)}>Gerar em lote</button>}
             <button className="primario" onClick={() => setNovo(true)}>Novo PDI</button></>}</div></div>
+      <p className="muted">Quem faz o quê: o RH define ciclos e competências e pode gerar os planos em lote; o gestor da área (vindo do organograma)
+        completa as ações, revisa a proposta do colaborador e pactua; o colaborador propõe o próprio PDI em "Meu desenvolvimento", dá ciência e executa;
+        um avaliador independente confirma o nível no fim.</p>
       <Avisos erro={lista.erro} />
       <div className="filtros">
         {rh && <label>Escopo<select value={escopo} onChange={e => setEscopo(e.target.value)}><option value="todos">Todos (RH)</option><option value="meus">Meus (gestor, colaborador, responsável)</option></select></label>}
@@ -306,7 +311,56 @@ export function ListaPDI() {
       <TabelaPDI linhas={lista.dados ?? []} />
       {novo && <FormPDI fechar={() => setNovo(false)} salvo={p => navegar(`/rh/pdi/${p.id}`)} />}
       {ciclos && <Ciclos fechar={() => setCiclos(false)} />}
+      {lote && <LotePDI fechar={() => { setLote(false); lista.recarregar() }} />}
     </>
+  )
+}
+
+const ORIGEM: Record<string, string> = { COLABORADOR: 'proposta do colaborador', LOTE: 'gerado em lote', GESTOR: 'criado pelo gestor' }
+
+function LotePDI({ fechar }: { fechar: () => void }) {
+  const ref = useCarga<any>(`${D}/referencias`)
+  const ciclos = useCarga<any[]>(`${D}/ciclos`)
+  const comps = useCarga<any[]>(`${D}/competencias?status=ATIVA`)
+  const [f, setF] = useState<any>({ ciclo_id: '', competencia_id: '', nivel_alvo: 3, objetivo: '', indicador: '', inicio: hoje(), fim: '',
+    departamento_id: '', somente_lacuna: true })
+  const [erro, setErro] = useState('')
+  const [res, setRes] = useState<any | null>(null)
+  const campo = (k: string, num = false) => ({ value: f[k] ?? '', onChange: (e: any) => setF({ ...f, [k]: num ? Number(e.target.value) || '' : e.target.value }) })
+  const gerar = async () => {
+    try { setErro(''); setRes(await api(`${D}/pdis/lote`, { body: { ...f, departamento_id: f.departamento_id || null } })) } catch (e: any) { setErro(e.message) }
+  }
+  return (
+    <Modal titulo="Gerar PDIs em lote" onFechar={fechar} largo>
+      <p className="muted">Cria um PDI em rascunho para cada pessoa ativa do departamento, com o gestor tirado do organograma. O gestor recebe o aviso
+        para incluir as ações e propor ao colaborador. Quem já tem PDI aberto nesta competência ou já comprovou o nível fica de fora, com o motivo.</p>
+      {erro && <div className="erro">{erro}</div>}
+      {!res ? <>
+        <div className="form">
+          <label className="span2">Departamento *<select {...campo('departamento_id', true)}><option value="">—</option>
+            {(ref.dados?.departamentos ?? []).map((d: any) => <option key={d.id} value={d.id}>{d.descricao}</option>)}</select></label>
+          <label className="span1">Ciclo *<select {...campo('ciclo_id', true)}><option value="">—</option>
+            {(ciclos.dados ?? []).filter(c => c.status === 'ABERTO').map(c => <option key={c.id} value={c.id}>{c.codigo}</option>)}</select></label>
+          <label className="span1">Nível-alvo *<input type="number" min={1} {...campo('nivel_alvo', true)} /></label>
+          <label className="span2">Competência *<select {...campo('competencia_id', true)}><option value="">—</option>
+            {(comps.dados ?? []).map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}</select></label>
+          <label className="span1">Início *<input type="date" {...campo('inicio')} /></label>
+          <label className="span1">Fim *<input type="date" {...campo('fim')} /></label>
+          <label className="span4">Objetivo *<textarea rows={2} {...campo('objetivo')} /></label>
+          <label className="span4">Indicador de sucesso *<input {...campo('indicador')} /></label>
+          <label className="span4 check"><input type="checkbox" checked={f.somente_lacuna} onChange={e => setF({ ...f, somente_lacuna: e.target.checked })} />
+            Só quem ainda não comprovou o nível-alvo</label>
+        </div>
+        <div className="botoes"><button className="primario" onClick={gerar}>Gerar</button></div>
+      </> : <>
+        <div className="ok">{res.criados.length} PDI(s) criado(s) em rascunho.</div>
+        {res.criados.length > 0 && <table><thead><tr><th>PDI</th><th>Colaborador</th><th>Gestor</th></tr></thead>
+          <tbody>{res.criados.map((c: any) => <tr key={c.id}><td><Link to={`/rh/pdi/${c.id}`}>{c.numero}</Link></td><td>{c.nome}</td><td>{c.gestor}</td></tr>)}</tbody></table>}
+        {res.ignorados.length > 0 && <><h3>Ficaram de fora</h3><table><thead><tr><th>Colaborador</th><th>Motivo</th></tr></thead>
+          <tbody>{res.ignorados.map((c: any) => <tr key={c.funcionario_id}><td>{c.nome}</td><td>{c.motivo}</td></tr>)}</tbody></table></>}
+        <div className="botoes"><button onClick={fechar}>Fechar</button></div>
+      </>}
+    </Modal>
   )
 }
 
@@ -315,7 +369,8 @@ function TabelaPDI({ linhas }: { linhas: any[] }) {
     <table>
       <thead><tr><th>PDI</th><th>Colaborador</th><th>Competência</th><th>Nível atual → alvo</th><th>Gestor</th><th>Ciclo</th><th>Período</th><th>Ações</th><th>Situação</th></tr></thead>
       <tbody>{linhas.map(p => <tr key={p.id}>
-        <td><Link to={`/rh/pdi/${p.id}`}>{p.numero}</Link>{p.revisao > 0 && <span className="muted"> rev. {p.revisao}</span>}</td>
+        <td><Link to={`/rh/pdi/${p.id}`}>{p.numero}</Link>{p.revisao > 0 && <span className="muted"> rev. {p.revisao}</span>}
+          {ORIGEM[p.origem] && <div className="muted">{ORIGEM[p.origem]}</div>}</td>
         <td>{p.funcionario}</td><td>{p.competencia}</td><td>{p.nivel_atual ?? '—'} → {p.nivel_alvo}</td><td>{p.gestor}</td><td>{p.ciclo}</td>
         <td>{dataBR(p.inicio)} a {dataBR(p.fim)}{p.atrasado && <span className="status CANCELADO"> atrasado</span>}</td>
         <td>{p.acoes_concluidas}/{p.acoes}</td><td><Status s={p.status} /></td></tr>)}
@@ -363,10 +418,18 @@ export function FormPDI({ pdi, fechar, salvo, requisito }: { pdi?: any; fechar: 
   const campo = (k: string, num = false) => ({ value: f[k] ?? '', onChange: (e: any) => setF({ ...f, [k]: num ? Number(e.target.value) || '' : e.target.value }) })
   const acao = (i: number, k: string, v: any) => setF({ ...f, acoes: f.acoes.map((a: any, j: number) => j === i ? { ...a, [k]: v } : a) })
   const r = ref.dados
+  const [sugerido, setSugerido] = useState<any | null>(null)
+  useEffect(() => {
+    if (pdi || !f.funcionario_id) return
+    api<any>(`${D}/gestor-sugerido?funcionario_id=${f.funcionario_id}`).then(g => {
+      setSugerido(g)
+      if (g) setF((x: any) => ({ ...x, gestor_id: g.usuario_id }))
+    }).catch(() => setSugerido(null))
+  }, [f.funcionario_id, pdi])
   const salvar = async () => {
     try {
       setErro('')
-      const corpo = { ...f, avaliacao_origem_id: f.avaliacao_origem_id || null, requisito_id: f.requisito_id || null,
+      const corpo = { ...f, gestor_id: f.gestor_id || null, avaliacao_origem_id: f.avaliacao_origem_id || null, requisito_id: f.requisito_id || null,
         acoes: f.acoes.map((a: any) => ({ ...a, treinamento_id: a.treinamento_id || null })) }
       salvo(await api(pdi ? `${D}/pdis/${pdi.id}` : `${D}/pdis`, { method: pdi ? 'PUT' : 'POST', body: corpo }))
     } catch (e: any) { setErro(e.message) }
@@ -378,8 +441,10 @@ export function FormPDI({ pdi, fechar, salvo, requisito }: { pdi?: any; fechar: 
         <div className="form">
           <label className="span2">Colaborador *<select disabled={!!pdi} {...campo('funcionario_id', true)}><option value="">—</option>
             {r.funcionarios.map((x: any) => <option key={x.id} value={x.id}>{x.nome} ({x.cargo})</option>)}</select></label>
-          <label className="span2">Gestor *<select {...campo('gestor_id', true)}><option value="">—</option>
-            {r.usuarios.map((x: any) => <option key={x.id} value={x.id}>{x.nome}</option>)}</select></label>
+          <label className="span2">Gestor<select {...campo('gestor_id', true)}><option value="">Chefe da área (organograma)</option>
+            {r.usuarios.map((x: any) => <option key={x.id} value={x.id}>{x.nome}</option>)}</select>
+            {!pdi && f.funcionario_id && <small className="muted">{sugerido ? `Organograma: ${sugerido.nome} (${sugerido.area}${sugerido.e_substituto ? ', substituto' : ''})`
+              : 'Sem chefe no organograma para este funcionário: escolha o gestor.'}</small>}</label>
           <label className="span1">Ciclo *<select {...campo('ciclo_id', true)}><option value="">—</option>
             {(ciclos.dados ?? []).filter(c => c.status === 'ABERTO').map(c => <option key={c.id} value={c.id}>{c.codigo}</option>)}</select></label>
           <label className="span2">Competência-alvo *<select {...campo('competencia_id', true)}><option value="">—</option>
@@ -428,6 +493,7 @@ export function FichaPDI() {
   const [aba, setAba] = useState('Visão geral')
   const [ok, setOk] = useState('')
   const [editar, setEditar] = useState(false)
+  const [editarMeu, setEditarMeu] = useState(false)
   const [pedido, setPedido] = useState<(Pedido & { valores: Record<string, string> }) | null>(null)
   const [concluir, setConcluir] = useState<any | null>(null)
   const [corrigir, setCorrigir] = useState<any | null>(null)
@@ -457,6 +523,8 @@ export function FichaPDI() {
         <h1>{p.numero}{p.revisao > 0 && <span className="muted"> · revisão {p.revisao}</span>} <Status s={s} /></h1>
         <div className="botoes">
           {tem('GESTOR', 'RH') && pode('RH_PDI') && ['RASCUNHO', 'PROPOSTO'].includes(s) && <button onClick={() => setEditar(true)}>Editar</button>}
+          {tem('COLABORADOR') && !tem('GESTOR', 'RH') && p.origem === 'COLABORADOR' && s === 'RASCUNHO' && <button onClick={() => setEditarMeu(true)}>Editar minha proposta</button>}
+          {s === 'PROPOSTO' && tem('GESTOR', 'RH') && <button onClick={() => pedir({ titulo: 'Devolver a proposta para ajuste', rota: '/devolver-proposta', campos: ['motivo'], minimo: 10 })}>Devolver proposta</button>}
           {s === 'RASCUNHO' && tem('RH', 'GESTOR', 'COLABORADOR') && <button className="primario" onClick={() => exec('/propor', {}, 'PDI proposto: aguardando o pacto.')}>Propor</button>}
           {s === 'PROPOSTO' && pactoMeu && (tem('RH') && !p.colaborador_tem_acesso && !p.pacto_colaborador_em
             ? <button className="primario" onClick={() => pedir({ titulo: 'Pactuar (ciência presencial do colaborador)', rota: '/pactuar', campos: ['justificativa'], minimo: 15 })}>Pactuar</button>
@@ -483,6 +551,7 @@ export function FichaPDI() {
         </div>
         <dl className="ficha">
           <dt>Gestor</dt><dd>{p.gestor}</dd><dt>Ciclo</dt><dd>{p.ciclo}</dd>
+          {ORIGEM[p.origem] && <><dt>Origem</dt><dd>{ORIGEM[p.origem]}</dd></>}
           <dt>Período</dt><dd>{dataBR(p.inicio)} a {dataBR(p.fim)}{p.atrasado && <span className="status CANCELADO"> atrasado</span>}</dd>
           <dt>Objetivo</dt><dd>{p.objetivo}</dd><dt>Indicador de sucesso</dt><dd>{p.indicador}</dd>
           <dt>Pacto</dt><dd>gestor: {p.pacto_gestor ?? 'pendente'} · colaborador: {p.pacto_colaborador_em ? dataBR(p.pacto_colaborador_em) : 'pendente'}
@@ -493,6 +562,7 @@ export function FichaPDI() {
         </dl>
       </>}
 
+      {editarMeu && <EditarMinhaProposta pdi={p} fechar={() => setEditarMeu(false)} salvo={() => { setEditarMeu(false); recarregar() }} />}
       {aba.startsWith('Ações') && <table>
         <thead><tr><th>Tipo</th><th>Descrição</th><th>Responsável</th><th>Prazo</th><th>Situação</th><th>Evidência</th><th></th></tr></thead>
         <tbody>{p.acoes_lista.map((a: any) => <tr key={a.id}>
@@ -624,13 +694,22 @@ export function AvaliacoesCompetencia() {
 }
 
 export function MeuDesenvolvimento() {
+  const navegar = useNavigate()
   const meu = useCarga<any>(`${D}/minhas-competencias`)
   const meus = useCarga<any[]>(`${D}/pdis?escopo=meus`)
+  const opcoes = useCarga<any>(`${D}/meu-pdi/opcoes`)
+  const [propor, setPropor] = useState(false)
   const m = meu.dados
+  const o = opcoes.dados
   return (
     <>
-      <div className="topo"><h1>Meu desenvolvimento</h1></div>
+      <div className="topo"><h1>Meu desenvolvimento</h1>
+        {o?.vinculado && <div className="botoes"><button className="primario" disabled={!o.gestor} onClick={() => setPropor(true)}>Propor meu PDI</button></div>}</div>
       <Avisos erro={meu.erro || meus.erro} />
+      {o?.vinculado && <p className="muted">
+        {o.gestor ? <>Seu gestor no organograma é <b>{o.gestor.nome}</b> ({o.gestor.area}{o.gestor.e_substituto ? ', substituto' : ''}). Você monta a proposta;
+          ele revisa, pode ajustar ou devolver, e o plano vale depois do pacto de vocês dois. O RH acompanha e um avaliador confirma o resultado.</>
+          : 'Sua área ainda não tem gestor no organograma: peça ao RH para cadastrar o chefe da área antes de propor um PDI.'}</p>}
       {m && !m.vinculado && <p className="muted">Seu usuário não está vinculado a um cadastro de funcionário. Os PDIs em que você é gestor ou responsável aparecem abaixo.</p>}
       {m?.vinculado && <>
         <h2>Minhas competências comprovadas</h2>
@@ -641,7 +720,73 @@ export function MeuDesenvolvimento() {
       </>}
       <h2>PDIs (meus, da minha equipe e com ações minhas)</h2>
       <TabelaPDI linhas={meus.dados ?? []} />
+      {propor && o && <FormMeuPDI opcoes={o} fechar={() => setPropor(false)} salvo={p => navegar(`/rh/pdi/${p.id}`)} />}
     </>
+  )
+}
+
+function EditarMinhaProposta({ pdi, fechar, salvo }: { pdi: any; fechar: () => void; salvo: () => void }) {
+  const opcoes = useCarga<any>(`${D}/meu-pdi/opcoes`)
+  if (!opcoes.dados) return null
+  return <FormMeuPDI opcoes={opcoes.dados} pdi={pdi} fechar={fechar} salvo={salvo} />
+}
+
+/** Proposta do próprio colaborador: ciclo, competência, nível-alvo, objetivo e ações. O gestor vem do organograma. */
+function FormMeuPDI({ opcoes, pdi, fechar, salvo }: { opcoes: any; pdi?: any; fechar: () => void; salvo: (p: any) => void }) {
+  const { me } = useAuth()
+  const [f, setF] = useState<any>(() => pdi ? {
+    ciclo_id: pdi.ciclo_id, competencia_id: pdi.competencia_id, nivel_alvo: pdi.nivel_alvo, objetivo: pdi.objetivo, indicador: pdi.indicador,
+    inicio: pdi.inicio, fim: pdi.fim, acoes: pdi.acoes_lista.map((a: any) => ({ id: a.id, tipo: a.tipo, descricao: a.descricao, responsavel_id: a.responsavel_id,
+      prazo: a.prazo, treinamento_id: a.treinamento_id, obrigatoria: a.obrigatoria })), versao: pdi.versao,
+  } : { ciclo_id: '', competencia_id: '', nivel_alvo: '', objetivo: '', indicador: '', inicio: hoje(), fim: '', acoes: [] })
+  const [erro, setErro] = useState('')
+  const campo = (k: string, num = false) => ({ value: f[k] ?? '', onChange: (e: any) => setF({ ...f, [k]: num ? Number(e.target.value) || '' : e.target.value }) })
+  const acao = (i: number, k: string, v: any) => setF({ ...f, acoes: f.acoes.map((a: any, j: number) => j === i ? { ...a, [k]: v } : a) })
+  const comp = opcoes.competencias.find((c: any) => c.id === f.competencia_id)
+  const ciclo = opcoes.ciclos.find((c: any) => c.id === f.ciclo_id)
+  const responsaveis = [{ id: me.usuario.id, nome: 'Eu' }, ...(opcoes.gestor ? [{ id: opcoes.gestor.usuario_id, nome: `${opcoes.gestor.nome} (gestor)` }] : [])]
+  const salvar = async () => {
+    try {
+      setErro('')
+      const acoes = f.acoes.map((a: any) => ({ ...a, treinamento_id: a.treinamento_id || null }))
+      salvo(pdi ? await api(`${D}/pdis/${pdi.id}`, { method: 'PUT', body: { ...f, acoes, funcionario_id: pdi.funcionario_id, gestor_id: pdi.gestor_id } })
+        : await api(`${D}/meu-pdi`, { body: { ...f, acoes } }))
+    } catch (e: any) { setErro(e.message) }
+  }
+  return (
+    <Modal titulo={pdi ? `Editar minha proposta ${pdi.numero}` : 'Propor meu PDI'} onFechar={fechar} largo>
+      <p className="muted">Gestor que vai revisar: <b>{opcoes.gestor?.nome ?? '—'}</b>. Depois de salvar, use "Propor" na ficha para enviar a ele.</p>
+      {erro && <div className="erro">{erro}</div>}
+      <div className="form">
+        <label className="span1">Ciclo *<select {...campo('ciclo_id', true)}><option value="">—</option>
+          {opcoes.ciclos.map((c: any) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select>
+          {ciclo && <small className="muted">{dataBR(ciclo.inicio)} a {dataBR(ciclo.fim)}</small>}</label>
+        <label className="span2">Competência que quero desenvolver *<select {...campo('competencia_id', true)}><option value="">—</option>
+          {opcoes.competencias.map((c: any) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select>
+          {comp && <small className="muted">Nível comprovado hoje: {comp.nivel_atual ?? 'nenhum'}</small>}</label>
+        <label className="span1">Nível-alvo *<select {...campo('nivel_alvo', true)}><option value="">—</option>
+          {(comp?.niveis ?? []).filter((n: number) => n > (comp?.nivel_atual ?? 0)).map((n: number) => <option key={n} value={n}>{n}</option>)}</select></label>
+        <label className="span4">Objetivo *<textarea rows={2} placeholder="O que você quer conseguir fazer ao final" {...campo('objetivo')} /></label>
+        <label className="span4">Como saber que deu certo *<input placeholder="Ex.: conduzir sozinho a medição de um ambiente completo" {...campo('indicador')} /></label>
+        <label className="span1">Início *<input type="date" {...campo('inicio')} /></label>
+        <label className="span1">Fim *<input type="date" {...campo('fim')} /></label>
+      </div>
+      <h3>Ações</h3>
+      <table>
+        <thead><tr><th>Tipo</th><th>Descrição</th><th>Responsável</th><th>Prazo</th><th></th></tr></thead>
+        <tbody>{f.acoes.map((a: any, i: number) => <tr key={i}>
+          <td><select value={a.tipo} onChange={e => acao(i, 'tipo', e.target.value)}>{Object.entries(TIPO_ACAO).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></td>
+          <td><input value={a.descricao} onChange={e => acao(i, 'descricao', e.target.value)} /></td>
+          <td><select value={a.responsavel_id} onChange={e => acao(i, 'responsavel_id', Number(e.target.value))}>
+            {responsaveis.map(x => <option key={x.id} value={x.id}>{x.nome}</option>)}</select></td>
+          <td><input type="date" value={a.prazo} onChange={e => acao(i, 'prazo', e.target.value)} /></td>
+          <td><button className="perigo" onClick={() => setF({ ...f, acoes: f.acoes.filter((_: any, j: number) => j !== i) })}>Remover</button></td></tr>)}
+          {f.acoes.length === 0 && <tr><td colSpan={5} className="vazio">Inclua ao menos uma ação (curso, mentoria, projeto, leitura…).</td></tr>}</tbody>
+      </table>
+      <div className="botoes">
+        <button onClick={() => setF({ ...f, acoes: [...f.acoes, { tipo: 'CURSO', descricao: '', responsavel_id: me.usuario.id, prazo: f.fim || '', treinamento_id: null, obrigatoria: true }] })}>+ Ação</button>
+        <button className="primario" onClick={salvar}>{pdi ? 'Salvar' : 'Salvar proposta'}</button></div>
+    </Modal>
   )
 }
 

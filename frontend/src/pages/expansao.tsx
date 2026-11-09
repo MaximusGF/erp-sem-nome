@@ -1,4 +1,6 @@
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
+import { LinhaEtapas } from '../components/Fluxo'
+import Icone from '../components/Icone'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, baixar, dataBR } from '../api'
 import Modal from '../components/Modal'
@@ -141,6 +143,19 @@ export function ListaExpansao() {
 
 // ---- ficha ----------------------------------------------------------------------------------------------------------
 
+/** Detalhe do histórico gravado como dicionário Python ({'nome': 'Ana', 'consentimento': True}) em texto legível. */
+function detalheLegivel(d: string): string {
+  const t = d.trim()
+  if (!t.startsWith('{')) return d
+  try {
+    const obj = JSON.parse(t.replace(/'/g, '"').replace(/\bTrue\b/g, 'true').replace(/\bFalse\b/g, 'false').replace(/\bNone\b/g, 'null'))
+    return Object.entries(obj).filter(([, v]) => v !== null && v !== '').map(([k, v]) =>
+      `${rotuloCodigo(k)}: ${typeof v === 'boolean' ? (v ? 'sim' : 'não') : rotuloCodigo(String(v))}`).join(' · ')
+  } catch { return d }
+}
+
+const vazio = (v: unknown) => v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0)
+
 export function FichaExpansao() {
   const { tipo = '', id } = useParams()
   const { meta } = useMeta()
@@ -160,38 +175,81 @@ export function FichaExpansao() {
   const finalizado = e.finais.includes(r.estado)
   const editavel = e.pode.alterar && !finalizado && (e.editavel_em === null || e.editavel_em.includes(r.estado))
   const acoes = e.transicoes.filter(t => t.de.includes(r.estado) && e.pode[t.permissao])
+  const CANCELA = /CANCEL|REJEIT|REPROV|ARQUIV|DESCART/
+  const caminho = e.estados.filter(x => !CANCELA.test(x) || x === r.estado).map(x => ({ nome: rotuloCodigo(x), estados: [x] }))
+  const extras = Object.entries(r.dados).filter(([k]) => !k.startsWith('_') && !e.campos.some(c => c.nome === k))
+  const titulo = r.dados.titulo ?? r.dados.nome ?? r.dados.descricao
+  const anexar = async (ev: React.ChangeEvent<HTMLInputElement>) => {
+    const f = ev.target.files?.[0]; if (!f) return
+    const form = new FormData(); form.append('arquivo', f)
+    await exec(() => api(`${X}/${tipo}/${id}/anexos`, { form }), 'Anexo enviado.'); ev.target.value = ''
+  }
   return (
     <>
-      <div className="topo"><h1><Link to={`/expansao/${tipo}`}>{e.nome}</Link> · {r.numero} <Situacao s={r.estado} /></h1>
-        <div className="botoes">{acoes.map(t => <button key={t.acao} className={t.perigo ? 'perigo' : 'primario'}
-          onClick={() => setAcao({ t, motivo: '', dados: {} })}>{t.rotulo}</button>)}
-          {editavel && <button onClick={() => setEditando({ ...r.dados })}>Editar</button>}</div></div>
-      {e.regra && <p className="muted"><strong>Regra:</strong> {e.regra}</p>}
+      <div className="topo ficha-topo">
+        <div className="ficha-titulo">
+          <h1>{r.numero} <Situacao s={r.estado} /></h1>
+          <p>{titulo && <strong>{String(titulo)}</strong>}{titulo && ' · '}<Link to={`/expansao/${tipo}`}>{e.nome}</Link></p>
+        </div>
+        <div className="botoes">
+          {editavel && <button onClick={() => setEditando({ ...r.dados })}><Icone nome="editar" tamanho={16} /> Editar</button>}
+          {acoes.map(t => <button key={t.acao} className={t.perigo ? 'perigo' : 'primario'} onClick={() => setAcao({ t, motivo: '', dados: {} })}>{t.rotulo}</button>)}
+        </div>
+      </div>
       {erro && <div className="erro">{erro}</div>}{ok && <div className="ok">{ok}</div>}
-      <div className="etapas">{e.estados.map(s => <span key={s} className={`etapa${s === r.estado ? ' atual' : ''}`}>{rotuloCodigo(s)}</span>)}</div>
-      <dl className="ficha">{e.campos.map(c => <Fragment key={c.nome}><dt>{c.rotulo}</dt><dd>{c.tipo === 'registro' || ['usuario', 'parceiro', 'produto', 'filial'].includes(c.tipo)
-        ? <RotuloRef c={c} v={r.dados[c.nome]} /> : mostrar(c, r.dados[c.nome])}</dd></Fragment>)}
-        <dt>Responsável</dt><dd>{r.responsavel}</dd><dt>Criado por</dt><dd>{r.criado_por}</dd>
-        {Object.entries(r.dados).filter(([k]) => !k.startsWith('_') && !e.campos.some(c => c.nome === k)).map(([k, v]) => <Fragment key={k}><dt>{rotuloCodigo(k)}</dt><dd>{typeof v === 'boolean' ? (v ? 'Sim' : 'Não') : String(v)}</dd></Fragment>)}
-      </dl>
-      {e.grades.map(g => {
-        const aceita = !finalizado && e.pode.alterar && (g.editavel_em === null || g.editavel_em.includes(r.estado))
-        return <section key={g.nome}><h3>{g.rotulo} {aceita && <button onClick={() => setItem({ grade: g.nome, dados: {} })}>+ Item</button>}</h3>
-          <table><thead><tr>{g.campos.map(c => <th key={c.nome}>{c.rotulo}</th>)}<th></th></tr></thead>
-            <tbody>{(r.grades[g.nome] ?? []).map((it: any) => <tr key={it.id}>{g.campos.map(c => <td key={c.nome}>{['registro', 'usuario', 'parceiro', 'produto', 'filial'].includes(c.tipo) ? <RotuloRef c={c} v={it[c.nome]} /> : mostrar(c, it[c.nome])}</td>)}
-              <td>{aceita && <button onClick={() => setItem({ grade: g.nome, id: it.id, dados: it })}>Editar</button>}</td></tr>)}
-              {(r.grades[g.nome] ?? []).length === 0 && <tr><td colSpan={g.campos.length + 1} className="vazio">Nenhum item.</td></tr>}</tbody></table></section>
-      })}
-      <h3>Anexos</h3>
-      {editavel || (!finalizado && e.pode.alterar) ? <input type="file" onChange={async ev => { const f = ev.target.files?.[0]; if (!f) return; const form = new FormData(); form.append('arquivo', f)
-        await exec(() => api(`${X}/${tipo}/${id}/anexos`, { form }), 'Anexo enviado.'); ev.target.value = '' }} /> : null}
-      <table><thead><tr><th>Arquivo</th><th>SHA-256</th><th>Enviado</th></tr></thead>
-        <tbody>{r.anexos.map((a: any) => <tr key={a.id}><td><a href="#" onClick={ev => { ev.preventDefault(); baixar(`${X}/anexos/${a.id}/arquivo`, { nome: a.nome }) }}>{a.nome}</a></td>
-          <td><code title={a.sha256}>{a.sha256.slice(0, 16)}…</code></td><td>{a.enviado_por} — {new Date(a.enviado_em).toLocaleString('pt-BR')}</td></tr>)}</tbody></table>
-      <h3>Histórico</h3>
-      <table><thead><tr><th>Quando</th><th>Quem</th><th>Ação</th><th>De → para</th><th>Detalhe</th></tr></thead>
-        <tbody>{[...r.eventos].reverse().map((x: any, k: number) => <tr key={k}><td>{new Date(x.em).toLocaleString('pt-BR')}</td><td>{x.usuario ?? 'Sistema'}</td>
-          <td>{rotuloCodigo(x.acao)}</td><td>{x.de ? `${rotuloCodigo(x.de)} → ` : ''}{rotuloCodigo(x.para ?? '')}</td><td>{x.detalhe ?? ''}</td></tr>)}</tbody></table>
+      <LinhaEtapas etapas={caminho} estado={r.estado} encerrado={CANCELA.test(r.estado)} titulo={`Etapas de ${e.nome}`} />
+      {e.regra && <p className="ficha-regra"><Icone nome="info" tamanho={16} /><span><strong>Regra</strong> {e.regra}</span></p>}
+
+      <div className="ficha-layout">
+        <div className="ficha-principal">
+          <section className="ficha-bloco" aria-labelledby="exp-dados">
+            <header><h2 id="exp-dados">Dados</h2></header>
+            <dl className="ficha">
+              {e.campos.map(c => <div key={c.nome} className={c.tipo === 'texto_longo' || c.tipo === 'texto' && String(r.dados[c.nome] ?? '').length > 80 ? 'largo' : ''}>
+                <dt>{c.rotulo}</dt><dd>{c.tipo === 'registro' || ['usuario', 'parceiro', 'produto', 'filial'].includes(c.tipo)
+                  ? <RotuloRef c={c} v={r.dados[c.nome]} /> : (vazio(r.dados[c.nome]) ? <span className="nada">—</span> : mostrar(c, r.dados[c.nome]))}</dd></div>)}
+              {extras.map(([k, v]) => <div key={k}><dt>{rotuloCodigo(k)}</dt><dd className="num">{typeof v === 'boolean' ? (v ? 'Sim' : 'Não') : String(v)}</dd></div>)}
+            </dl>
+          </section>
+          {e.grades.map(g => {
+            const aceita = !finalizado && e.pode.alterar && (g.editavel_em === null || g.editavel_em.includes(r.estado))
+            const linhas = r.grades[g.nome] ?? []
+            return <section key={g.nome} className="ficha-bloco" aria-labelledby={`exp-${g.nome}`}>
+              <header><h2 id={`exp-${g.nome}`}>{g.rotulo} <span className="contagem">{linhas.length}</span></h2>
+                {aceita && <button className="pequeno" onClick={() => setItem({ grade: g.nome, dados: {} })}><Icone nome="mais" tamanho={14} /> Adicionar</button>}</header>
+              {linhas.length === 0 ? <p className="ficha-vazio">Nenhum item ainda.{aceita ? ' Use "Adicionar" para incluir o primeiro.' : ''}</p>
+                : <div className="tabela"><table><thead><tr>{g.campos.map(c => <th key={c.nome}>{c.rotulo}</th>)}{aceita && <th><span className="sr-only">Ações</span></th>}</tr></thead>
+                  <tbody>{linhas.map((it: any) => <tr key={it.id}>{g.campos.map(c => <td key={c.nome}>{['registro', 'usuario', 'parceiro', 'produto', 'filial'].includes(c.tipo)
+                    ? <RotuloRef c={c} v={it[c.nome]} /> : (vazio(it[c.nome]) ? <span className="nada">—</span> : mostrar(c, it[c.nome]))}</td>)}
+                    {aceita && <td className="acoes"><button className="pequeno" onClick={() => setItem({ grade: g.nome, id: it.id, dados: it })}>Editar</button></td>}</tr>)}</tbody></table></div>}
+            </section>
+          })}
+        </div>
+
+        <aside className="ficha-lateral">
+          <section className="ficha-bloco" aria-labelledby="exp-pessoas">
+            <header><h2 id="exp-pessoas">Pessoas</h2></header>
+            <dl className="ficha ficha-compacta">
+              <div><dt>Responsável</dt><dd>{r.responsavel ?? <span className="nada">—</span>}</dd></div>
+              <div><dt>Criado por</dt><dd>{r.criado_por ?? <span className="nada">—</span>}</dd></div>
+            </dl>
+          </section>
+          <section className="ficha-bloco" aria-labelledby="exp-anexos">
+            <header><h2 id="exp-anexos">Anexos <span className="contagem">{r.anexos.length}</span></h2>
+              {(editavel || (!finalizado && e.pode.alterar)) && <label className="botao pequeno"><Icone nome="anexo" tamanho={14} /> Anexar<input type="file" className="sr-only" onChange={anexar} /></label>}</header>
+            {r.anexos.length === 0 ? <p className="ficha-vazio">Nenhum arquivo.</p> : <ul className="ficha-anexos">{r.anexos.map((a: any) => <li key={a.id}>
+              <a href="#" onClick={ev => { ev.preventDefault(); baixar(`${X}/anexos/${a.id}/arquivo`, { nome: a.nome }) }}>{a.nome}</a>
+              <small>{a.enviado_por} · {new Date(a.enviado_em).toLocaleString('pt-BR')} · <code title={a.sha256}>{a.sha256.slice(0, 12)}</code></small></li>)}</ul>}
+          </section>
+          <section className="ficha-bloco" aria-labelledby="exp-hist">
+            <header><h2 id="exp-hist">Histórico</h2></header>
+            <ol className="linha-do-tempo">{[...r.eventos].reverse().map((x: any, k: number) => <li key={k}>
+              <strong>{rotuloCodigo(x.acao)}</strong>{x.de || x.para ? <span className="muted"> · {x.de ? `${rotuloCodigo(x.de)} → ` : ''}{rotuloCodigo(x.para ?? '')}</span> : null}
+              <div className="muted">{x.usuario ?? 'Sistema'} · {new Date(x.em).toLocaleString('pt-BR')}</div>
+              {x.detalhe && <div className="detalhe">{detalheLegivel(x.detalhe)}</div>}</li>)}</ol>
+          </section>
+        </aside>
+      </div>
 
       {editando && <Modal titulo={`Editar ${r.numero}`} onFechar={() => setEditando(null)} largo>
         <Formulario campos={e.campos} valores={editando} mudar={setEditando} />

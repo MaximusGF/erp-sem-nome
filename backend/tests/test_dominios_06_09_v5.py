@@ -7,6 +7,7 @@ from decimal import Decimal
 from app.database import SessionLocal
 from tests.test_estoque_wms import _endereco, _entrar, _local, _produto, _saldo
 from tests.test_qualidade import _segundo
+from tests.apoio_segregacao import segundo_aprovador
 
 HOJE = date.today()
 
@@ -101,7 +102,7 @@ def test_lote_bancario_aprovado_nao_muda_sem_nova_aprovacao(client):
     from app.modules.bancario.models import OrdemBancaria
     from tests.test_bancario import _convenio, _favorecido, _lote, _titulo
     lote = _lote(client, _convenio(client), _favorecido(client), _titulo(client))
-    _ok(client.post(f"/api/bancario/lotes/{lote['id']}/autorizar"))
+    _ok(client.post(f"/api/bancario/lotes/{lote['id']}/autorizar", headers=segundo_aprovador(client)))
     with SessionLocal() as db:  # alguém altera o valor de uma ordem depois da aprovação
         o = db.query(OrdemBancaria).filter(OrdemBancaria.lote_id == lote["id"]).first()
         o.valor = o.valor + 1

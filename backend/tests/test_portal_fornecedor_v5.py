@@ -4,6 +4,7 @@ import base64
 from datetime import date, timedelta
 
 from tests.test_portais import _cnpj, _conta, _erro, _id, _ok, _parceiro
+from tests.apoio_segregacao import segundo_aprovador
 
 HOJE = date.today()
 
@@ -15,7 +16,7 @@ def _rfq(client, beta, gama, categoria_id=None):
         "itens": [{"produto_id": produto, "descricao": "Cimento CP II 50kg", "unidade": "SC", "quantidade": 100, "valor_estimado": 30}]}), 201)
     sub = _ok(client.post(f"/api/compras/requisicoes/{req['id']}/submeter"))
     while sub["status"] == "EM_APROVACAO":
-        sub = _ok(client.post(f"/api/compras/requisicoes/{req['id']}/aprovar", json={"observacao": "ok"}))
+        sub = _ok(client.post(f"/api/compras/requisicoes/{req['id']}/aprovar", headers=segundo_aprovador(client), json={"observacao": "ok"}))
     rfq = _ok(client.post("/api/compras/rfqs", json={
         "requisicao_id": sub["id"], "prazo_resposta": str(HOJE + timedelta(days=2)), "especificacao_tecnica": "Cimento CP II-E 32",
         "fornecedores": [beta, gama], "emails": {str(beta): "vendas@beta.com.br", str(gama): "vendas@gama.com.br"}}), 201)

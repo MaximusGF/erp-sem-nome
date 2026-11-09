@@ -165,7 +165,7 @@ def decidir(db: Session, req: Requisicao, usuario, aprovado: bool, observacao: s
     if req.status != EM_APROVACAO:
         raise RegraNegocio("Requisição não está em aprovação")
     coligada_id = coligada_de(db, req.filial_id)
-    if usuario.id == req.solicitante_id and not usuario.admin:
+    if usuario.id == req.solicitante_id:  # vale também para o administrador
         raise RegraNegocio("O solicitante não pode aprovar a própria requisição")
     pode, substituindo = pode_aprovar(db, req, usuario, coligada_id)
     if not pode:

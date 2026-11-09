@@ -4,6 +4,7 @@ avaliação, savings, painel e visão P2P."""
 from datetime import date, timedelta
 
 from app.common import mod11_chave
+from tests.apoio_segregacao import segundo_aprovador
 
 HOJE = date.today()
 AMANHA = HOJE + timedelta(days=1)
@@ -74,7 +75,7 @@ def _requisicao(client, produto, quantidade=100, estimado=30, **extra):
                    "quantidade": quantidade, "valor_estimado": estimado}], **extra}), 201)
     sub = _ok(client.post(f"/api/compras/requisicoes/{req['id']}/submeter"))
     while sub["status"] == "EM_APROVACAO":
-        sub = _ok(client.post(f"/api/compras/requisicoes/{req['id']}/aprovar", json={"observacao": "ok"}))
+        sub = _ok(client.post(f"/api/compras/requisicoes/{req['id']}/aprovar", headers=segundo_aprovador(client), json={"observacao": "ok"}))
     assert sub["status"] == "APROVADA"
     return sub
 
@@ -303,9 +304,9 @@ def test_aprovacao_paralela_e_substituto(client):
     req = _ok(client.post("/api/compras/requisicoes", json={"titulo": "Compra paralela", "itens": [
         {"produto_id": produto, "descricao": "Cimento", "quantidade": 10, "valor_estimado": 30}]}), 201)
     _ok(client.post(f"/api/compras/requisicoes/{req['id']}/submeter"))
-    um = _ok(client.post(f"/api/compras/requisicoes/{req['id']}/aprovar", json={"observacao": "de acordo"}))
+    um = _ok(client.post(f"/api/compras/requisicoes/{req['id']}/aprovar", headers=segundo_aprovador(client), json={"observacao": "de acordo"}))
     assert um["status"] == "EM_APROVACAO" and len(um["votos"]) == 1
-    _erro(client.post(f"/api/compras/requisicoes/{req['id']}/aprovar", json={}), "já registrou")
+    _erro(client.post(f"/api/compras/requisicoes/{req['id']}/aprovar", headers=segundo_aprovador(client), json={}), "já registrou")
     fila = _ok(client.get("/api/compras/aprovacoes"))
     linha = next(l for l in fila if l["id"] == req["id"])
     assert linha["quorum"] == 2 and linha["votos_nivel"] == 1
@@ -338,7 +339,7 @@ def test_aprovacao_paralela_e_substituto(client):
     ap = _ok(client.post(f"/api/compras/requisicoes/{req2['id']}/aprovar", json={},
                          headers={"Authorization": f"Bearer {tok['access_token']}"}))
     assert ap["status"] == "APROVADA" and ap["votos"][0]["substituindo_id"] == titular["id"]
-    _erro(client.post(f"/api/compras/requisicoes/{req2['id']}/reprovar", json={}), "")
+    _erro(client.post(f"/api/compras/requisicoes/{req2['id']}/reprovar", headers=segundo_aprovador(client), json={}), "")
 
 
 # ---- triagem: atender pelo estoque, devolver e consolidar ---------------------------------
@@ -428,7 +429,7 @@ def test_devolucao_inspecao_autorizacao(client):
     _erro(client.post(f"/api/compras/devolucoes/{dev['id']}/expedir", json={"documento_fiscal_retorno": "NF 10"}),
           "autorizada")
     _erro(client.post(f"/api/compras/devolucoes/{dev['id']}/autorizar", json={"autorizacao": "RMA-1"}), "inspeção")
-    _ok(client.post(f"/api/compras/devolucoes/{dev['id']}/inspecionar", json={
+    _ok(client.post(f"/api/compras/devolucoes/{dev['id']}/inspecionar", headers=segundo_aprovador(client), json={
         "procedente": True, "resultado": "Sacos empedrados confirmados"}))
     _ok(client.post(f"/api/compras/devolucoes/{dev['id']}/autorizar", json={"autorizacao": "RMA-2026-01"}))
     antes = _saldo(client, produto, local)

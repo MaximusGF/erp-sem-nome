@@ -146,6 +146,8 @@ class PlanoDesenvolvimento(Timestamped, Base):
     replanejado_de_id: Mapped[int | None] = mapped_column(ForeignKey("rh_pdis.id"))
     proficiencia_id: Mapped[int | None] = mapped_column(ForeignKey("rh_proficiencias.id"))
     concluido_em: Mapped[datetime | None]
+    # quem iniciou: RH, GESTOR, COLABORADOR (proposta do próprio colaborador) ou LOTE (gerado pelo RH para várias pessoas)
+    origem: Mapped[str] = mapped_column(String(12), default="RH")
     versao: Mapped[int] = mapped_column(default=1)
 
     acoes: Mapped[list["AcaoPDI"]] = relationship(cascade="all, delete-orphan", lazy="selectin", order_by="AcaoPDI.id")

@@ -6,6 +6,7 @@ from sqlalchemy import select
 
 from app.database import SessionLocal
 from tests.test_compras_p2p import _cond, _erro, _fornecedor, _local, _ok, _produto
+from tests.apoio_segregacao import segundo_aprovador
 
 HOJE = date.today()
 
@@ -33,7 +34,7 @@ def _req(client, produto, quantidade, headers=None):
             "valor_estimado": 30}]}), 201)
     sub = _ok(client.post(f"/api/compras/requisicoes/{req['id']}/submeter", headers=headers or {}))
     while sub["status"] == "EM_APROVACAO":
-        sub = _ok(client.post(f"/api/compras/requisicoes/{req['id']}/aprovar", headers=headers or {},
+        sub = _ok(client.post(f"/api/compras/requisicoes/{req['id']}/aprovar", headers={**segundo_aprovador(client), **(headers or {})},
                               json={"observacao": "ok"}))
     return sub
 

@@ -399,7 +399,24 @@ def _validar_acoes(db: Session, f: Funcionario, acoes: list, inicio: date, fim: 
             pass  # curso externo: a evidência será o certificado anexado
 
 
-def criar_pdi(db: Session, ctx, dados) -> PlanoDesenvolvimento:
+def gestor_sugerido(db: Session, coligada_id: int, funcionario_id: int) -> dict | None:
+    """Chefe da área do funcionário no organograma (substituto na falta; sobe quando o chefe é ele mesmo)."""
+    from app.modules.corporativo.service import gestor_da_area
+    return gestor_da_area(db, coligada_id, funcionario_id=funcionario_id)
+
+
+def _gestor_ou_organograma(db: Session, ctx, dados) -> None:
+    if dados.gestor_id:
+        return
+    g = gestor_sugerido(db, ctx.coligada.id, dados.funcionario_id)
+    if g is None:
+        raise RegraNegocio("O funcionário não tem gestor no organograma: informe o gestor do PDI "
+                           "(ou cadastre o chefe da área em Organograma)")
+    dados.gestor_id = g["usuario_id"]
+
+
+def criar_pdi(db: Session, ctx, dados, origem: str | None = None) -> PlanoDesenvolvimento:
+    _gestor_ou_organograma(db, ctx, dados)
     f, c, ciclo = _validar_dados(db, ctx, dados, None)
     _validar_acoes(db, f, dados.acoes, dados.inicio, dados.fim)
     atual = proficiencia_atual(db, f.id, c.id)
@@ -409,12 +426,14 @@ def criar_pdi(db: Session, ctx, dados) -> PlanoDesenvolvimento:
         avaliacao_origem_id=dados.avaliacao_origem_id, requisito_id=dados.requisito_id,
         nivel_atual=atual.nivel if atual else None, nivel_alvo=dados.nivel_alvo,
         objetivo=texto(dados.objetivo, "Objetivo", 10), indicador=texto(dados.indicador, "Indicador de sucesso", 10),
-        inicio=dados.inicio, fim=dados.fim, status=RASCUNHO)
+        inicio=dados.inicio, fim=dados.fim, status=RASCUNHO,
+        origem=origem or ("RH" if ctx.usuario.admin or ctx.pode("RH_PDI", "ver_todos") else "GESTOR"))
     for a in dados.acoes:
         p.acoes.append(AcaoPDI(**a.model_dump(), status="PENDENTE", historico=[]))
     db.add(p)
     db.flush()
-    registrar(db, p, ctx, "CRIAR")
+    registrar(db, p, ctx, "CRIAR", detalhe={"COLABORADOR": "Proposta do próprio colaborador",
+                                             "LOTE": "Gerado em lote pelo RH"}.get(p.origem))
     return p
 
 
@@ -424,6 +443,8 @@ def atualizar_pdi(db: Session, ctx, p: PlanoDesenvolvimento, dados) -> PlanoDese
         raise RegraNegocio("PDI pactuado não é editado: reabra o pacto (nova revisão) para alterar")
     if dados.funcionario_id != p.funcionario_id:
         raise RegraNegocio("O colaborador do PDI não muda: cancele e crie outro")
+    if not dados.gestor_id:
+        dados.gestor_id = p.gestor_id
     f, c, ciclo = _validar_dados(db, ctx, dados, p)
     _validar_acoes(db, f, dados.acoes, dados.inicio, dados.fim)
     p.gestor_id, p.ciclo_id, p.competencia_id = dados.gestor_id, ciclo.id, c.id
@@ -923,3 +944,118 @@ def painel(db: Session, coligada_id: int, filiais: list[int]) -> dict:
             "lacunas": len(lacunas(db, coligada_id, filiais)),
             "requisitos_abertos": db.scalar(select(func.count()).select_from(RequisitoCompetencia).where(
                 RequisitoCompetencia.coligada_id == coligada_id, RequisitoCompetencia.status == "ABERTO")) or 0}
+
+
+# ---- PDI: proposta do colaborador, devolução da proposta e geração em lote -----------------------------
+
+def funcionario_do_usuario(db: Session, usuario_id: int) -> Funcionario | None:
+    from app.modules.folha.models import IdentidadeFuncionario
+    fid = db.scalar(select(IdentidadeFuncionario.funcionario_id).where(
+        IdentidadeFuncionario.usuario_id == usuario_id, IdentidadeFuncionario.status == "VINCULADA"))
+    return db.get(Funcionario, fid) if fid else None
+
+
+def opcoes_meu_pdi(db: Session, ctx) -> dict:
+    """O que o colaborador precisa para propor o próprio PDI: vínculo, gestor da área, ciclos e competências."""
+    f = funcionario_do_usuario(db, ctx.usuario.id)
+    if f is None:
+        return {"vinculado": False, "gestor": None, "ciclos": [], "competencias": []}
+    ciclos = [{"id": c.id, "nome": c.nome, "inicio": c.inicio, "fim": c.fim} for c in db.scalars(
+        select(CicloDesenvolvimento).where(CicloDesenvolvimento.coligada_id == ctx.coligada.id,
+                                           CicloDesenvolvimento.status == "ABERTO").order_by(CicloDesenvolvimento.inicio))]
+    comps = []
+    for c in db.scalars(select(Competencia).where(Competencia.coligada_id == ctx.coligada.id,
+                                                  Competencia.status == "ATIVA").order_by(Competencia.nome)):
+        try:
+            _, niveis = niveis_validos(db, ctx.coligada.id, c.escala_codigo)
+        except RegraNegocio:
+            continue
+        atual = proficiencia_atual(db, f.id, c.id)
+        comps.append({"id": c.id, "nome": c.nome, "categoria": c.categoria, "niveis": sorted(niveis),
+                      "nivel_atual": atual.nivel if atual else None})
+    return {"vinculado": True, "funcionario": {"id": f.id, "nome": f.nome},
+            "gestor": gestor_sugerido(db, ctx.coligada.id, f.id), "ciclos": ciclos, "competencias": comps}
+
+
+def criar_meu_pdi(db: Session, ctx, dados) -> PlanoDesenvolvimento:
+    """O colaborador propõe o próprio PDI (rascunho). O gestor é o chefe da área no organograma; ele revisa,
+    ajusta ou devolve, e o plano só vale depois do pacto das duas partes."""
+    from app.modules.desenvolvimento.schemas import PDIIn
+    f = funcionario_do_usuario(db, ctx.usuario.id)
+    if f is None:
+        raise RegraNegocio("Seu usuário não está ligado a um cadastro de funcionário: peça ao RH o vínculo")
+    g = gestor_sugerido(db, ctx.coligada.id, f.id)
+    if g is None:
+        raise RegraNegocio("Sua área não tem gestor no organograma: peça ao RH para cadastrar o chefe da área")
+    pdi = PDIIn(funcionario_id=f.id, gestor_id=g["usuario_id"], **dados.model_dump(exclude={"versao"}))
+    p = criar_pdi(db, ctx, pdi, origem="COLABORADOR")
+    avisar(db, [p.gestor_id], f"{p.numero}: proposta de PDI de {f.nome}",
+           "O colaborador montou uma proposta de PDI. Revise, ajuste ou devolva antes do pacto.", p)
+    return p
+
+
+def devolver_proposta(db: Session, ctx, p: PlanoDesenvolvimento, versao: int | None, motivo: str) -> PlanoDesenvolvimento:
+    """Gestor ou RH devolvem a proposta ao rascunho, com motivo, para o colaborador ajustar."""
+    motivo = texto(motivo, "Motivo da devolução", 10)
+    _transicao(db, ctx, p, versao, (PROPOSTO,), RASCUNHO, "DEVOLVER_PROPOSTA", motivo)
+    p.pacto_gestor_id, p.pacto_colaborador_em, p.motivo = None, None, motivo
+    db.flush()
+    avisar(db, [usuario_do_funcionario(db, p.funcionario_id)], f"{p.numero} devolvido para ajuste", motivo, p)
+    return p
+
+
+def gerar_lote(db: Session, ctx, dados) -> dict:
+    """RH gera, de uma vez, um PDI em rascunho por pessoa (departamento ou lista), com o gestor do organograma.
+    Quem não cabe (sem gestor, já tem PDI aberto, já comprovou o nível, desligado) aparece em 'ignorados' com o motivo."""
+    from app.modules.desenvolvimento.schemas import PDIIn
+    if dados.funcionario_ids:
+        funcionarios = [f for f in (db.get(Funcionario, i) for i in dados.funcionario_ids) if f is not None]
+    elif dados.departamento_id:
+        funcionarios = list(db.scalars(select(Funcionario).where(
+            Funcionario.departamento_id == dados.departamento_id, Funcionario.filial_id.in_(ctx.filiais_ids),
+            Funcionario.situacao == "ATIVO").order_by(Funcionario.nome)))
+    else:
+        raise RegraNegocio("Escolha o departamento ou os funcionários do lote")
+    if len(funcionarios) > 300:
+        raise RegraNegocio("Lote limitado a 300 pessoas: divida por departamento")
+    criados, ignorados = [], []
+    for f in funcionarios:
+        if dados.somente_lacuna:
+            atual = proficiencia_atual(db, f.id, dados.competencia_id)
+            if atual is not None and atual.nivel >= dados.nivel_alvo:
+                ignorados.append({"funcionario_id": f.id, "nome": f.nome, "motivo": f"já comprovou o nível {atual.nivel}"})
+                continue
+        g = gestor_sugerido(db, ctx.coligada.id, f.id)
+        if g is None:
+            ignorados.append({"funcionario_id": f.id, "nome": f.nome, "motivo": "sem gestor no organograma"})
+            continue
+        pdi = PDIIn(funcionario_id=f.id, gestor_id=g["usuario_id"], ciclo_id=dados.ciclo_id,
+                    competencia_id=dados.competencia_id, nivel_alvo=dados.nivel_alvo, objetivo=dados.objetivo,
+                    indicador=dados.indicador, inicio=dados.inicio, fim=dados.fim)
+        try:
+            with db.begin_nested():
+                p = criar_pdi(db, ctx, pdi, origem="LOTE")
+        except (RegraNegocio, HTTPException) as exc:
+            ignorados.append({"funcionario_id": f.id, "nome": f.nome, "motivo": getattr(exc, "detail", None) or str(exc)})
+            continue
+        avisar(db, [p.gestor_id], f"{p.numero}: PDI de {f.nome} para você completar",
+               "O RH gerou o plano. Inclua as ações com responsável e prazo e proponha ao colaborador.", p)
+        criados.append({"id": p.id, "numero": p.numero, "funcionario_id": f.id, "nome": f.nome, "gestor": g["nome"]})
+    return {"criados": criados, "ignorados": ignorados}
+
+
+def resumo_pdis(db: Session, ctx) -> dict:
+    """Números do PDI para o painel inicial: o RH vê a empresa; o gestor, os planos em que ele é o gestor."""
+    stmt = select(PlanoDesenvolvimento).where(PlanoDesenvolvimento.coligada_id == ctx.coligada.id,
+                                              PlanoDesenvolvimento.status.not_in(FINAIS))
+    if ctx.usuario.admin or ctx.pode("RH_PDI", "ver_todos"):
+        stmt = stmt.where(PlanoDesenvolvimento.filial_id.in_(ctx.filiais_ids))
+    else:
+        stmt = stmt.where(PlanoDesenvolvimento.gestor_id == ctx.usuario.id)
+    pdis = list(db.scalars(stmt))
+    hoje = date.today()
+    return {"rascunho": sum(p.status == RASCUNHO for p in pdis),
+            "propostas_para_revisar": sum(p.status == PROPOSTO and p.pacto_gestor_id is None for p in pdis),
+            "em_andamento": sum(p.status in (PACTUADO, EM_ANDAMENTO) for p in pdis),
+            "aguardando_avaliacao": sum(p.status == EM_REVISAO for p in pdis),
+            "atrasados": sum(p.fim < hoje for p in pdis)}

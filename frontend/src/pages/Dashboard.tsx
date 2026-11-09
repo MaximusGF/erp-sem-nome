@@ -5,26 +5,25 @@ import { useAuth } from '../auth'
 import { useNavegacao } from '../components/Casca'
 import Icone from '../components/Icone'
 
-type Resumo = {
-  vendas_mes: number
-  compras_mes: number
-  pedidos_pendentes: number
-  produtos_abaixo_minimo: number
-  receber_aberto: number
-  receber_vencido: number
-  pagar_aberto: number
-  pagar_vencido: number
-  saldo_bancos: number
+// Cada bloco só vem do servidor para quem tem permissão na área (o RH não vê vendas nem financeiro).
+type Blocos = {
+  voce: { tarefas_pendentes: number }
+  vendas?: { vendas_mes: number; pedidos_pendentes: number }
+  compras?: { compras_mes: number; pedidos_pendentes: number }
+  estoque?: { produtos_abaixo_minimo: number }
+  financeiro?: { receber_aberto: number; receber_vencido: number; pagar_aberto: number; pagar_vencido: number; saldo_bancos?: number }
+  pessoas?: { headcount: number; admissoes_mes: number; desligamentos: number; ferias_previstas: number; afastamentos: number; vagas_abertas: number }
+  desenvolvimento?: { rascunho: number; propostas_para_revisar: number; em_andamento: number; aguardando_avaliacao: number; atrasados: number }
 }
 
 const saudacao = () => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite' }
 
 export default function Dashboard() {
-  const { me } = useAuth()
+  const { me, pode } = useAuth()
   const { telas, areas, favoritos, recentes, abrirBusca } = useNavegacao()
-  const [r, setR] = useState<Resumo | null>(null)
+  const [r, setR] = useState<Blocos | null>(null)
   const [erro, setErro] = useState('')
-  useEffect(() => { api<Resumo>('/dashboard').then(setR).catch(e => setErro(e.message)) }, [])
+  useEffect(() => { api<{ blocos: Blocos }>('/dashboard').then(x => setR(x.blocos)).catch(e => setErro(e.message)) }, [])
 
   const porRota = new Map(telas.map(l => [l.tela[0], l]))
   const fav = favoritos.map(x => porRota.get(x)).filter(Boolean)
@@ -40,26 +39,56 @@ export default function Dashboard() {
       <div className="topo">
         <div><h1>{saudacao()}, {me.usuario.nome.split(' ')[0]}</h1><p className="muted" style={{ margin: '4px 0 0' }}>{me.coligada.nome}</p></div>
         <button onClick={abrirBusca} className="barra-busca" aria-label="O que você quer fazer? Buscar telas e registros (Ctrl+K)"><Icone nome="busca" /><span>O que você quer fazer?</span><kbd>Ctrl K</kbd></button>
-        <Link to="/bi/executivo">Painel executivo completo →</Link>{/* claude-1 — BI */}
+        {pode('BI_PAINEL') && <Link to="/bi/executivo">Painel executivo completo →</Link>}
       </div>
       {erro && <div className="erro">{erro}</div>}
       {!r && !erro && <div className="cards" aria-busy="true">{Array.from({ length: 4 }, (_, i) => <div key={i} className="card kpi"><div className="esqueleto"><i /><i /></div></div>)}</div>}
       {r && <>
-        <h2 className="bloco-titulo">Comercial e estoque</h2>
+        <h2 className="bloco-titulo">Para você</h2>
         <div className="cards">
-          {kpi('Vendas no mês (NF-e)', brl(r.vendas_mes), '/vendas')}
-          {kpi('Compras no mês', brl(r.compras_mes), '/compras')}
-          {kpi('Pedidos pendentes', r.pedidos_pendentes, '/vendas')}
-          {kpi('Produtos abaixo do mínimo', r.produtos_abaixo_minimo, '/estoque/saldos', r.produtos_abaixo_minimo > 0)}
+          {kpi('Tarefas e aprovações pendentes', r.voce.tarefas_pendentes, '/workflow/tarefas', r.voce.tarefas_pendentes > 0)}
         </div>
-        <h2 className="bloco-titulo">Financeiro</h2>
-        <div className="cards">
-          {kpi('Saldo em bancos', brl(r.saldo_bancos), '/financeiro/contas')}
-          {kpi('A receber (em aberto)', brl(r.receber_aberto), '/financeiro/receber')}
-          {kpi('A receber vencido', brl(r.receber_vencido), '/financeiro/receber', r.receber_vencido > 0)}
-          {kpi('A pagar (em aberto)', brl(r.pagar_aberto), '/financeiro/pagar')}
-          {kpi('A pagar vencido', brl(r.pagar_vencido), '/financeiro/pagar', r.pagar_vencido > 0)}
-        </div>
+        {(r.vendas || r.compras || r.estoque) && <>
+          <h2 className="bloco-titulo">Comercial, compras e estoque</h2>
+          <div className="cards">
+            {r.vendas && kpi('Vendas no mês (NF-e)', brl(r.vendas.vendas_mes), '/vendas')}
+            {r.vendas && kpi('Pedidos de venda pendentes', r.vendas.pedidos_pendentes, '/vendas')}
+            {r.compras && kpi('Compras no mês', brl(r.compras.compras_mes), '/compras')}
+            {r.compras && kpi('Pedidos de compra pendentes', r.compras.pedidos_pendentes, '/compras')}
+            {r.estoque && kpi('Produtos abaixo do mínimo', r.estoque.produtos_abaixo_minimo, '/estoque/saldos', r.estoque.produtos_abaixo_minimo > 0)}
+          </div>
+        </>}
+        {r.financeiro && <>
+          <h2 className="bloco-titulo">Financeiro</h2>
+          <div className="cards">
+            {r.financeiro.saldo_bancos !== undefined && kpi('Saldo em bancos', brl(r.financeiro.saldo_bancos), '/financeiro/contas')}
+            {kpi('A receber (em aberto)', brl(r.financeiro.receber_aberto), '/financeiro/receber')}
+            {kpi('A receber vencido', brl(r.financeiro.receber_vencido), '/financeiro/receber', r.financeiro.receber_vencido > 0)}
+            {kpi('A pagar (em aberto)', brl(r.financeiro.pagar_aberto), '/financeiro/pagar')}
+            {kpi('A pagar vencido', brl(r.financeiro.pagar_vencido), '/financeiro/pagar', r.financeiro.pagar_vencido > 0)}
+          </div>
+        </>}
+        {r.pessoas && <>
+          <h2 className="bloco-titulo">Pessoas</h2>
+          <div className="cards">
+            {kpi('Colaboradores', r.pessoas.headcount, '/folha/funcionarios')}
+            {kpi('Admissões no mês', r.pessoas.admissoes_mes, '/folha/admissoes')}
+            {kpi('Desligamentos no mês', r.pessoas.desligamentos, '/folha/rescisoes')}
+            {kpi('Férias previstas (60 dias)', r.pessoas.ferias_previstas, '/folha/ferias')}
+            {kpi('Afastados', r.pessoas.afastamentos, '/folha/afastamentos')}
+            {kpi('Vagas abertas', r.pessoas.vagas_abertas, '/folha/vagas')}
+          </div>
+        </>}
+        {r.desenvolvimento && <>
+          <h2 className="bloco-titulo">Desenvolvimento (PDI)</h2>
+          <div className="cards">
+            {kpi('Propostas para revisar', r.desenvolvimento.propostas_para_revisar, '/rh/pdi', r.desenvolvimento.propostas_para_revisar > 0)}
+            {kpi('Em rascunho', r.desenvolvimento.rascunho, '/rh/pdi')}
+            {kpi('Em andamento', r.desenvolvimento.em_andamento, '/rh/pdi')}
+            {kpi('Aguardando avaliação', r.desenvolvimento.aguardando_avaliacao, '/rh/pdi')}
+            {kpi('Atrasados', r.desenvolvimento.atrasados, '/rh/pdi', r.desenvolvimento.atrasados > 0)}
+          </div>
+        </>}
       </>}
       <div className="bento">
         <section className="card" aria-labelledby="ini-fav">

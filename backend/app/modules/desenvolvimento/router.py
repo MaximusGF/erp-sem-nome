@@ -13,10 +13,10 @@ from app.modules.desenvolvimento.models import (
     PlanoDesenvolvimento, Proficiencia, RequisitoCompetencia,
 )
 from app.modules.desenvolvimento.schemas import (
-    AvaliacaoIn, CheckinIn, CicloIn, CompetenciaIn, ConcluirAcaoIn, CorrigirEvidenciaIn, EscalaIn, MotivoIn,
+    AvaliacaoIn, CheckinIn, CicloIn, CompetenciaIn, ConcluirAcaoIn, CorrigirEvidenciaIn, EscalaIn, LotePDIIn, MeuPDIIn, MotivoIn,
     PactoIn, PDIIn, PerfilCargoIn, ProficienciaIn, ReplanejarIn, RequisitoIn, StatusIn, VersaoIn,
 )
-from app.modules.folha.models import Cargo, Funcionario
+from app.modules.folha.models import Cargo, Departamento, Funcionario
 from app.modules.seguranca.service import Contexto, get_ctx, perm
 
 router = APIRouter(prefix="/desenvolvimento", tags=["RH — Competências e PDI"])
@@ -244,7 +244,7 @@ def _resumo(db: Session, p: PlanoDesenvolvimento) -> dict:
             "gestor_id": p.gestor_id, "gestor": _nome(db, p.gestor_id), "ciclo_id": p.ciclo_id,
             "ciclo": ciclo.codigo if ciclo else None, "competencia_id": p.competencia_id,
             "competencia": c.nome if c else None, "nivel_atual": p.nivel_atual, "nivel_alvo": p.nivel_alvo,
-            "inicio": p.inicio, "fim": p.fim, "acoes": len(p.acoes), "acoes_concluidas": concluidas,
+            "inicio": p.inicio, "fim": p.fim, "acoes": len(p.acoes), "acoes_concluidas": concluidas, "origem": p.origem,
             "atrasado": p.status not in svc.FINAIS and p.fim < svc.date.today()}
 
 
@@ -317,6 +317,34 @@ def criar_pdi(dados: PDIIn, ctx: Contexto = Depends(perm(PDI, "incluir")), db: S
     return _detalhe(db, ctx, p, svc.papeis_no_pdi(db, ctx, p))
 
 
+@router.get("/gestor-sugerido")
+def gestor_sugerido(funcionario_id: int, ctx: Contexto = Depends(perm(PDI, "incluir")), db: Session = Depends(get_db)):
+    """Chefe da área do funcionário no organograma (o substituto quando o chefe falta)."""
+    return svc.gestor_sugerido(db, ctx.coligada.id, funcionario_id)
+
+
+@router.get("/meu-pdi/opcoes")
+def opcoes_meu_pdi(ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
+    return svc.opcoes_meu_pdi(db, ctx)
+
+
+@router.post("/meu-pdi", status_code=201)
+def propor_meu_pdi(dados: MeuPDIIn, ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
+    """O próprio colaborador monta a proposta; o gestor da área revisa e pactua."""
+    p = svc.criar_meu_pdi(db, ctx, dados)
+    db.commit()
+    return _detalhe(db, ctx, p, svc.papeis_no_pdi(db, ctx, p))
+
+
+@router.post("/pdis/lote", status_code=201)
+def gerar_lote(dados: LotePDIIn, ctx: Contexto = Depends(perm(PDI, "incluir")), db: Session = Depends(get_db)):
+    """RH: um PDI em rascunho por pessoa do departamento (ou da lista), com o gestor do organograma."""
+    ctx.exigir(PDI, "ver_todos")
+    resultado = svc.gerar_lote(db, ctx, dados)
+    db.commit()
+    return resultado
+
+
 @router.get("/pdis/{id}")
 def obter_pdi(id: int, ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
     p, papeis = svc.pdi_visivel(db, ctx, id)
@@ -326,8 +354,11 @@ def obter_pdi(id: int, ctx: Contexto = Depends(get_ctx), db: Session = Depends(g
 @router.put("/pdis/{id}")
 def alterar_pdi(id: int, dados: PDIIn, ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
     p, papeis = svc.pdi_visivel(db, ctx, id)
-    if not ("GESTOR" in papeis or ctx.pode(PDI, "alterar")):
-        raise HTTPException(403, "Só o gestor do PDI ou o RH alteram o plano")
+    proposta_propria = ("COLABORADOR" in papeis and p.origem == "COLABORADOR" and p.status == svc.RASCUNHO)
+    if not ("GESTOR" in papeis or ctx.pode(PDI, "alterar") or proposta_propria):
+        raise HTTPException(403, "Só o gestor do PDI ou o RH alteram o plano (o colaborador ajusta a própria proposta em rascunho)")
+    if proposta_propria and "GESTOR" not in papeis and not ctx.pode(PDI, "alterar"):
+        dados.gestor_id = p.gestor_id  # o colaborador não escolhe o próprio gestor
     svc.atualizar_pdi(db, ctx, p, dados)
     db.commit()
     return _detalhe(db, ctx, p, svc.papeis_no_pdi(db, ctx, p))
@@ -347,6 +378,13 @@ def _comando(id: int, ctx, db, papeis_aceitos: tuple[str, ...], fn, mensagem: st
 def propor(id: int, dados: VersaoIn, ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
     return _comando(id, ctx, db, ("RH", "GESTOR", "COLABORADOR"),
                     lambda p, _: svc.propor(db, ctx, p, dados.versao), "Só o gestor, o colaborador ou o RH propõem")
+
+
+@router.post("/pdis/{id}/devolver-proposta")
+def devolver_proposta(id: int, dados: MotivoIn, ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
+    return _comando(id, ctx, db, ("RH", "GESTOR"),
+                    lambda p, _: svc.devolver_proposta(db, ctx, p, dados.versao, dados.motivo),
+                    "Só o gestor do PDI ou o RH devolvem a proposta")
 
 
 @router.post("/pdis/{id}/pactuar")
@@ -488,6 +526,8 @@ def referencias(ctx: Contexto = Depends(perm(PDI, "consultar")), db: Session = D
         "usuarios": [{"id": u.id, "nome": u.nome, "email": u.email} for u in usuarios],
         "treinamentos": [{"id": t.id, "curso": t.curso, "status": t.status, "data_inicio": t.data_inicio} for t in treinos],
         "avaliacoes_desempenho": [{"id": a.id, "funcionario_id": a.funcionario_id, "ciclo": a.ciclo} for a in avaliacoes],
+        "departamentos": [{"id": d.id, "descricao": d.descricao} for d in db.scalars(
+            select(Departamento).order_by(Departamento.descricao))],
         "metodos": svc.METODOS, "tipos_acao": svc.TIPOS_ACAO,
     }
 

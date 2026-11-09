@@ -7,6 +7,7 @@ from datetime import date, timedelta
 from sqlalchemy import select, update
 
 from app.database import SessionLocal
+from tests.apoio_segregacao import segundo_aprovador
 
 HOJE = date.today()
 
@@ -595,7 +596,7 @@ def test_armazenagem_do_recebimento_de_compras(client):
                                         "quantidade": 30, "valor_estimado": 25}]}), 201)
     sub = _ok(client.post(f"/api/compras/requisicoes/{req['id']}/submeter"))
     while sub["status"] == "EM_APROVACAO":
-        sub = _ok(client.post(f"/api/compras/requisicoes/{req['id']}/aprovar", json={"observacao": "ok"}))
+        sub = _ok(client.post(f"/api/compras/requisicoes/{req['id']}/aprovar", headers=segundo_aprovador(client), json={"observacao": "ok"}))
     fornecedor = _id(client, "/api/cadastros/parceiros", "nome", "Distribuidora Beta Ltda")
     cond = _id(client, "/api/cadastros/condicoes-pagamento", "codigo", "003")
     det = _ok(client.post(f"/api/compras/requisicoes/{req['id']}/cotacoes", json={
@@ -665,7 +666,7 @@ def test_disponivel_a_prometer_soma_livre_e_compras_previstas(client):
                                           "quantidade": 30, "valor_estimado": 10}]}), 201)
     sub = _ok(client.post(f"/api/compras/requisicoes/{req['id']}/submeter"))
     while sub["status"] == "EM_APROVACAO":
-        sub = _ok(client.post(f"/api/compras/requisicoes/{req['id']}/aprovar", json={"observacao": "ok"}))
+        sub = _ok(client.post(f"/api/compras/requisicoes/{req['id']}/aprovar", headers=segundo_aprovador(client), json={"observacao": "ok"}))
     det = _ok(client.post(f"/api/compras/requisicoes/{req['id']}/cotacoes", json={
         "fornecedor_id": _id(client, "/api/cadastros/parceiros", "nome", "Distribuidora Beta Ltda"),
         "condicao_pagamento_id": _id(client, "/api/cadastros/condicoes-pagamento", "codigo", "003"),

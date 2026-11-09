@@ -260,4 +260,4 @@ def test_nivel_exige_perfil_ou_aprovador(client):
     r = client.post("/api/workflow/processos", json={
         "codigo": "TESTE_NIVEL", "descricao": "Teste", "entidade": "X",
         "niveis": [{"sequencia": 1, "descricao": "Sem ninguém"}]})
-    assert r.status_code == 422 and "perfil ou o aprovador" in r.text
+    assert r.status_code == 422 and "perfil, o aprovador" in r.text

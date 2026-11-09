@@ -1,5 +1,6 @@
 """Compras improdutivas: requisição -> alçadas de aprovação -> cotação -> ordem de compra -> título a pagar."""
 from datetime import date
+from tests.apoio_segregacao import segundo_aprovador
 
 HOJE = date.today()
 
@@ -60,9 +61,9 @@ def test_fluxo_completo_gera_ordem_e_titulo(client):
     assert sub["status"] == "EM_APROVACAO" and [a["ordem"] for a in sub["aprovacoes"]] == [1, 2]
     assert sub["nivel_atual"] == 1
 
-    ap1 = client.post(f"/api/compras/requisicoes/{req['id']}/aprovar", json={"observacao": "ok gerência"}).json()
+    ap1 = client.post(f"/api/compras/requisicoes/{req['id']}/aprovar", headers=segundo_aprovador(client), json={"observacao": "ok gerência"}).json()
     assert ap1["status"] == "EM_APROVACAO" and ap1["nivel_atual"] == 2
-    ap2 = client.post(f"/api/compras/requisicoes/{req['id']}/aprovar", json={}).json()
+    ap2 = client.post(f"/api/compras/requisicoes/{req['id']}/aprovar", headers=segundo_aprovador(client), json={}).json()
     assert ap2["status"] == "APROVADA"
 
     # duas cotações; a mais barata vence
@@ -97,14 +98,14 @@ def test_requisicao_pequena_usa_so_a_primeira_alcada(client):
     assert req["valor_estimado"] == 300  # abaixo de 5000
     sub = client.post(f"/api/compras/requisicoes/{req['id']}/submeter").json()
     assert [a["ordem"] for a in sub["aprovacoes"]] == [1]  # só a gerência
-    ap = client.post(f"/api/compras/requisicoes/{req['id']}/aprovar", json={}).json()
+    ap = client.post(f"/api/compras/requisicoes/{req['id']}/aprovar", headers=segundo_aprovador(client), json={}).json()
     assert ap["status"] == "APROVADA"
 
 
 def test_reprovacao_encerra_o_fluxo(client):
     req = client.post("/api/compras/requisicoes", json=REQUISICAO).json()
     client.post(f"/api/compras/requisicoes/{req['id']}/submeter")
-    rep = client.post(f"/api/compras/requisicoes/{req['id']}/reprovar",
+    rep = client.post(f"/api/compras/requisicoes/{req['id']}/reprovar", headers=segundo_aprovador(client),
                       json={"observacao": "Sem orçamento neste trimestre"}).json()
     assert rep["status"] == "REPROVADA" and "orçamento" in rep["motivo_reprovacao"]
     # reprovada pode voltar para rascunho e ser corrigida
@@ -125,8 +126,8 @@ def test_cancelar_ordem_estorna_titulo(client):
     fornecedor, cond = _fornecedor(client), _cond(client, "003")
     req = client.post("/api/compras/requisicoes", json=REQUISICAO).json()
     client.post(f"/api/compras/requisicoes/{req['id']}/submeter")
-    client.post(f"/api/compras/requisicoes/{req['id']}/aprovar", json={})
-    client.post(f"/api/compras/requisicoes/{req['id']}/aprovar", json={})
+    client.post(f"/api/compras/requisicoes/{req['id']}/aprovar", headers=segundo_aprovador(client), json={})
+    client.post(f"/api/compras/requisicoes/{req['id']}/aprovar", headers=segundo_aprovador(client), json={})
     det = client.post(f"/api/compras/requisicoes/{req['id']}/cotacoes",
                       json=_nova_cotacao(req, fornecedor, cond, [36, 50])).json()
     cot = det["cotacoes"][0]

@@ -24,7 +24,7 @@ type Instancia = {
 }
 
 type Nivel = {
-  sequencia: number; descricao: string; perfil_id: number | null; aprovador_id: number | null
+  sequencia: number; descricao: string; perfil_id: number | null; aprovador_id: number | null; chefe_area?: boolean
   valor_minimo: number; valor_limite: number | null; centro_custo_id: number | null
   natureza_id: number | null; sla_horas: number | null; ativo: boolean
 }
@@ -205,7 +205,7 @@ function DetalheInstancia({ id, fechar, aoDecidir }: { id: number; fechar: () =>
 // ---- Processos e alçadas -----------------------------------------------------------
 
 const NIVEL_VAZIO: Nivel = {
-  sequencia: 1, descricao: '', perfil_id: null, aprovador_id: null, valor_minimo: 0,
+  sequencia: 1, descricao: '', perfil_id: null, aprovador_id: null, chefe_area: false, valor_minimo: 0,
   valor_limite: null, centro_custo_id: null, natureza_id: null, sla_horas: null, ativo: true,
 }
 
@@ -334,7 +334,7 @@ export function Processos() {
           <h2 style={{ marginTop: 16 }}>Níveis de alçada</h2>
           <div className="tabela">
             <table>
-              <thead><tr><th>#</th><th>Descrição</th><th>Aprovador (id)</th><th>Perfil (id)</th>
+              <thead><tr><th>#</th><th>Descrição</th><th>Chefe da área</th><th>Aprovador (id)</th><th>Perfil (id)</th>
                 <th className="num">A partir de</th><th className="num">SLA (h)</th><th></th></tr></thead>
               <tbody>
                 {editando.niveis.map((n, i) => (
@@ -342,6 +342,8 @@ export function Processos() {
                     <td><input style={{ width: 50 }} type="number" min={1} value={n.sequencia}
                       onChange={e => alterarNivel(i, 'sequencia', Number(e.target.value))} /></td>
                     <td><input value={n.descricao} onChange={e => alterarNivel(i, 'descricao', e.target.value)} /></td>
+                    <td><label className="check" title="O aprovador é o chefe da área de quem pede, pelo organograma (o substituto quando o chefe falta)">
+                      <input type="checkbox" checked={!!n.chefe_area} onChange={e => alterarNivel(i, 'chefe_area', e.target.checked)} /> organograma</label></td>
                     <td><input style={{ width: 90 }} type="number" value={n.aprovador_id ?? ''}
                       onChange={e => alterarNivel(i, 'aprovador_id', e.target.value ? Number(e.target.value) : null)} /></td>
                     <td><input style={{ width: 90 }} type="number" value={n.perfil_id ?? ''}

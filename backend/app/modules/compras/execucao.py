@@ -703,7 +703,7 @@ def solicitar_devolucao(db: Session, rec: Recebimento, dados, usuario_id: int) -
 def inspecionar_devolucao(db: Session, dev: Devolucao, procedente: bool, resultado: str, usuario) -> Devolucao:
     if dev.status != "SOLICITADA":
         raise RegraNegocio("Só devolução solicitada passa pela inspeção")
-    if usuario.id == dev.solicitante_id and not usuario.admin:
+    if usuario.id == dev.solicitante_id:  # vale também para o administrador
         raise RegraNegocio("A inspeção deve ser feita por quem não solicitou a devolução")
     if len((resultado or "").strip()) < 5:
         raise RegraNegocio("Registre o resultado da inspeção")

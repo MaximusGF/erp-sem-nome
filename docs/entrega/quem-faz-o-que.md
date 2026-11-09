@@ -26,8 +26,8 @@ beneficia não aprova. Ninguém revisa o próprio acesso.
 
 O usuário administrador tem **todas as ações de todos os recursos, em todos os módulos**: RH, financeiro, fiscal,
 compras, engenharia, inteligência, segurança, tudo. Na homologação também existem perfis de diretor, gerente, gestor e
-analista em cada módulo (seção 5); os perfis definitivos de diretoria a empresa ajusta em
-Segurança → Perfis (veja a seção 5).
+analista em cada módulo (seção 7); os perfis definitivos de diretoria a empresa ajusta em
+Segurança → Perfis (veja a seção 7).
 
 O que o administrador **não** faz, de propósito:
 
@@ -38,36 +38,46 @@ O que o administrador **não** faz, de propósito:
 | Revisar o próprio acesso, dispensar o próprio MFA, abrir ou executar o próprio desligamento | Controle de acesso independente |
 | Ser vinculado como funcionário por si mesmo | O vínculo é feito por outra pessoa, com motivo |
 
-Atenção a três pontos em que o administrador hoje **está liberado** da segregação, quando não há workflow
-configurado: aprovar a própria requisição de compra, autorizar a própria devolução ao fornecedor e autorizar o
-próprio lote de pagamento. Se a diretoria quiser a regra valendo também para o administrador, é uma mudança pequena.
+"Quem pede não aprova" vale também para o administrador: ele não aprova a própria requisição de compra, não
+inspeciona a própria devolução ao fornecedor e não autoriza o lote de pagamento que ele mesmo montou.
 
 ## 3. O PDI (plano de desenvolvimento individual)
+
+O PDI é feito em conjunto: o colaborador é o protagonista, o gestor da área conduz e o RH é dono do processo. É
+assim nas referências do mercado (Senior, TOTVS, SAP) e é assim no sistema.
 
 ### Quem participa
 
 | Papel | Quem é | O que faz |
 |---|---|---|
-| **RH de desenvolvimento** | Perfil "RH — Desenvolvimento de pessoas" (`RH_PDI` com `ver_todos`) ou administrador | Cria o PDI, define gestor, competência, nível-alvo, ações e prazos; propõe; pode registrar o pacto no lugar do gestor; registra a ciência presencial de quem não usa o sistema (com justificativa); cancela |
-| **Gestor** | O usuário indicado como gestor no PDI | Cria e altera o plano junto com o RH, registra a parte dele no pacto, acompanha os check-ins, pede a avaliação, replaneja |
-| **Colaborador** | O funcionário dono do PDI, **desde que vinculado a um usuário** | Vê o plano em "Meu desenvolvimento", dá a ciência no pacto, conclui as ações dele, faz check-in |
+| **RH de desenvolvimento** | Perfil "RH — Desenvolvimento de pessoas" (`RH_PDI` com `ver_todos`) ou administrador | Define ciclos, competências e níveis; **gera os PDIs em lote** para um departamento; cria PDIs individuais; acompanha prazos; registra a ciência presencial de quem não usa o sistema; cancela |
+| **Gestor da área** | O chefe da área do colaborador no **organograma** (o substituto quando o chefe falta; se o chefe for o próprio colaborador, o chefe da área de cima) | Completa as ações dos PDIs gerados pelo RH, **revisa a proposta do colaborador** (ajusta, devolve com motivo ou pactua), acompanha os check-ins, pede a avaliação, replaneja |
+| **Colaborador** | O funcionário dono do PDI, desde que vinculado a um usuário | **Propõe o próprio PDI** em "Meu desenvolvimento" (competência, nível-alvo, objetivo e ações), ajusta enquanto está em rascunho, dá ciência no pacto, conclui as ações, faz check-in |
 | **Responsável por ação** | Quem foi indicado em cada ação (curso, mentoria, projeto) | Executa e conclui a ação |
-| **Avaliador** | Perfil "RH — Avaliador de competência" (`RH_PDI` com `avaliar`) | Avalia de forma independente se o nível-alvo foi atingido, com método e evidências |
+| **Avaliador** | Perfil "RH — Avaliador de competência" (`RH_PDI` com `avaliar`) | Confirma de forma independente se o nível-alvo foi atingido, com método e evidências |
+
+### Três formas de começar um PDI
+
+| Quem começa | Como | O que acontece depois |
+|---|---|---|
+| **Colaborador** | Meu desenvolvimento → Propor meu PDI | O gestor do organograma recebe o aviso, revisa e pactua, ou devolve com motivo para ajuste |
+| **RH, em lote** | PDI → Gerar em lote (departamento, competência, nível-alvo) | Um rascunho por pessoa, com o gestor do organograma. Quem já tem PDI aberto ou já comprovou o nível fica de fora, com o motivo. O gestor inclui as ações e propõe |
+| **RH ou gestor, individual** | PDI → Novo PDI | O gestor vem preenchido pelo organograma (pode ser trocado pelo RH) |
 
 ### Passo a passo
 
-1. **Criar** (RH ou gestor) → rascunho. O sistema recusa: funcionário desligado, ciclo encerrado, nível-alvo que
-   não seja maior que o comprovado, PDI repetido para a mesma competência no ciclo.
-2. **Propor** → gestor e colaborador são avisados.
-3. **Pactuar** → precisa das duas partes: gestor (ou RH) **e** colaborador. Cada um registra a sua. Toda ação
-   precisa ter responsável e prazo.
-4. **Iniciar e acompanhar** → check-ins e conclusão das ações.
-5. **Pedir avaliação** → o PDI vai para revisão.
-6. **Avaliar** (avaliador) → atingiu: conclui e grava a proficiência; não atingiu: volta para o gestor ou RH
-   replanejar.
+1. **Rascunho** (colaborador, gestor ou RH). O sistema recusa: funcionário desligado, ciclo encerrado, nível-alvo
+   que não seja maior que o comprovado, PDI repetido para a mesma competência no ciclo.
+2. **Propor** → o gestor e o colaborador são avisados.
+3. **Revisar** (gestor) → ajusta, **devolve a proposta** ao rascunho com motivo, ou segue para o pacto.
+4. **Pactuar** → precisa das duas partes: gestor (ou RH) **e** colaborador. Toda ação precisa ter responsável e prazo.
+5. **Iniciar e acompanhar** → check-ins e conclusão das ações.
+6. **Pedir avaliação** → o PDI vai para revisão.
+7. **Avaliar** (avaliador) → atingiu: conclui e grava a proficiência; não atingiu: volta para o gestor ou RH replanejar.
 
-Regras de independência: o colaborador não é gestor do próprio PDI, não avalia o próprio PDI e não valida a
-própria competência. O PDI é privado: quem não tem papel nele recebe "não encontrado".
+Regras de independência: o colaborador não escolhe o próprio gestor, não é gestor do próprio PDI, não avalia o
+próprio PDI e não valida a própria competência. Depois do rascunho, só o gestor ou o RH alteram o plano. O PDI é
+privado: quem não tem papel nele recebe "não encontrado".
 
 ### Por que o seu PDI não aparece
 
@@ -77,13 +87,29 @@ ao seu cadastro de funcionário. Contas de administrador não podem ser vinculad
 1. Ter um cadastro de funcionário ativo (RH → Funcionários).
 2. Ter um **segundo usuário, pessoal e sem administrador**, com acesso só à empresa do funcionário.
 3. Outra pessoa com `SEG_USUARIOS / alterar` faz o vínculo em RH → Identidades e desligamento, com motivo.
-4. O RH de desenvolvimento cria o PDI indicando **o seu gestor** (para um diretor, normalmente o CEO ou o conselho)
-   e o avaliador.
+4. A sua área precisa ter chefe no organograma (Administração → Organograma). Para um diretor, normalmente é o CEO
+   ou o conselho, na área de cima.
+5. Você mesmo propõe o seu PDI em "Meu desenvolvimento", ou o RH cria por você.
 
-Na homologação, o exemplo pronto é a Carina (`carina@teste.local`): gestor `gestor.obra@teste.local`, RH
-`rh.desenvolvimento@teste.local`, avaliador `avaliador@teste.local`.
+Na homologação, o exemplo pronto é a Carina (`carina@teste.local`): a área "Teste — Engenharia de obras" tem como
+chefe `gestor.obra@teste.local`; a Carina tem uma proposta esperando a revisão dele, e o RH
+(`rh.desenvolvimento@teste.local`) gerou em lote os PDIs de NR-35 da área.
 
-## 4. Quem faz o quê em cada módulo
+## 4. Alçada pelo chefe da área
+
+No cadastro de processos e alçadas do workflow, cada nível pode ser aprovado por um perfil, por uma pessoa fixa ou
+pelo **chefe da área de quem pede**, tirado do organograma (o substituto quando o chefe falta ou está inativo; se
+quem pede é o próprio chefe, sobe para a área de cima). Assim, "a requisição vai para o chefe imediato" acontece
+sozinho, sem cadastrar aprovador por pessoa.
+
+## 5. Painel inicial
+
+O painel da tela Início mostra a cada pessoa só os blocos da área dela: vendas para quem vê pedidos de venda,
+financeiro para quem vê títulos, pessoas para o RH, desenvolvimento para o RH e para os gestores com PDI, e para
+todos as próprias tarefas e aprovações pendentes. Os números de uma área não são nem calculados para quem não tem
+acesso a ela.
+
+## 6. Quem faz o quê em cada módulo
 
 Legenda: **Registra** = cria ou executa; **Aprova/confere** = decide; **Não pode** = regra de segregação que o
 sistema aplica. Entre parênteses, o recurso e a ação exigidos.
@@ -118,10 +144,10 @@ sistema aplica. Entre parênteses, o recurso e a ação exigidos.
 
 | Módulo | Registra | Aprova/confere | Não pode |
 |---|---|---|---|
-| Requisição, cotação e pedido de compra | Solicitante pede; comprador cota e emite (`CMP_COTACOES / incluir, emitir`) | Aprovador da alçada (`CMP_COTACOES / aprovar`, `MOV_COMPRA / aprovar`) | O solicitante não aprova a própria requisição (o administrador hoje está liberado, veja a seção 2) |
+| Requisição, cotação e pedido de compra | Solicitante pede; comprador cota e emite (`CMP_COTACOES / incluir, emitir`) | Aprovador da alçada (`CMP_COTACOES / aprovar`, `MOV_COMPRA / aprovar`), que pode ser o chefe da área no organograma | O solicitante não aprova a própria requisição, nem sendo administrador |
 | Sourcing e contratos de fornecimento | Comprador conduz RFQ, mapa e adjudicação | Comitê ou aprovador | Exceção ao processo: quem pediu não aprova |
 | Recebimento e notas do fornecedor | Recebimento confere; fiscal lança | Divergência de três vias decidida por quem tem `CMP_NOTAS / decidir` | Divergência só é aceita por quem não conferiu |
-| Devolução ao fornecedor | Recebimento abre e inspeciona | Compras autoriza (`CMP_DEVOLUCOES / autorizar`) | O solicitante não autoriza (o administrador hoje está liberado) |
+| Devolução ao fornecedor | Recebimento abre e inspeciona | Compras autoriza (`CMP_DEVOLUCOES / autorizar`) | Quem solicitou não inspeciona nem autoriza, nem sendo administrador |
 | Portal do fornecedor | O fornecedor envia documentos, contestações e correções | Compras e Qualidade respondem e aprovam | Contestação e correção são do fornecedor, não da equipe interna |
 
 ### Estoque, logística e patrimônio
@@ -141,7 +167,7 @@ sistema aplica. Entre parênteses, o recurso e a ação exigidos.
 | Contas a pagar e a receber | Financeiro inclui o título (`FIN_TITULOS / incluir`) | Aprovador (`FIN_TITULOS / aprovar` ou workflow) | Quem incluiu o título não o aprova; título de outro módulo só muda na origem |
 | Estornos, acordos, baixas em lote | Financeiro pede | Aprovação financeira (`FIN_APROVACOES / aprovar`) | Quem pediu não aprova; reprovar é de outro usuário |
 | Prestação de contas de adiantamentos | O próprio responsável presta contas | Gestor ou financeiro aprova (`FIN_PRESTACAO / aprovar`) | Quem presta contas não avalia nem aprova a própria |
-| Lote de pagamento e remessa | Tesouraria monta o lote (`BAN_PAGAMENTOS / incluir`) | Outro autoriza (`aprovar`) e transmite (`transmitir`) | Quem montou não autoriza (o administrador hoje está liberado); lote autorizado não muda: o sistema confere a impressão digital (hash) |
+| Lote de pagamento e remessa | Tesouraria monta o lote (`BAN_PAGAMENTOS / incluir`) | Outro autoriza (`aprovar`) e transmite (`transmitir`) | Quem montou não autoriza, nem sendo administrador; lote autorizado não muda: o sistema confere a impressão digital (hash) |
 | Fechamento financeiro | Tesouraria fecha o dia e o período (`TES_FECHAMENTO`) | Reabertura com motivo (`reabrir`) | Conciliação pendente não é forçada |
 | Orçamento, verbas, remanejamento, CAPEX | Área pede (`CTL_ORCAMENTO`, `CTL_CAPEX / incluir`) | Controladoria ou diretoria aprova | Quem pediu a verba não decide a própria proposta nem o próprio remanejamento |
 | Contabilidade | Contador lança, concilia e rateia | Fechamento e reabertura do período com motivo | Período fechado só reabre pela reabertura; o mesmo custo não é rateado duas vezes |
@@ -184,7 +210,7 @@ sistema aplica. Entre parênteses, o recurso e a ação exigidos.
 | Vagas e recrutamento | Gestor requisita a vaga (`RH_VAGAS`) | Outro aprova | Quem requisitou não aprova |
 | Portal do colaborador | Colaborador solicita | RH atende | O colaborador não atende a própria solicitação |
 | Avaliação de desempenho | RH abre o ciclo; colaborador se autoavalia | Gestor designado avalia e dá devolutiva; colaborador dá ciência | Colaborador não é avaliador da própria avaliação; só ele se autoavalia e dá ciência |
-| PDI e competências | Veja a seção 3 | Avaliador independente | Veja a seção 3 |
+| PDI e competências | Colaborador propõe; RH gera em lote; gestor completa | Gestor da área (organograma) revisa e pactua; avaliador independente confirma o nível | Veja a seção 3 |
 | Carreira e onboarding | Colaborador manifesta interesse; RH monta o plano de integração | RH ou gestor avalia mobilidade; responsável conclui os itens | O colaborador não avalia a própria mobilidade; item crítico do onboarding não é dispensado |
 | SST: dados médicos | Medicina do trabalho | — | CID e diagnóstico só para quem tem `RH_SST_MEDICO` |
 
@@ -196,7 +222,7 @@ sistema aplica. Entre parênteses, o recurso e a ação exigidos.
 | IJP Intelligence | Áreas registram compromissos, riscos e promessas | Promessa de entrega aprovada (`INT_PROMESSAS / aprovar`) | Quem redigiu a regra do configurador não a publica |
 | BI e relatórios | Analista cria relatórios e dashboards | — | Só o autor altera ou exclui; só os destinatários veem o relatório compartilhado |
 
-## 5. Perfis sugeridos para a diretoria
+## 7. Perfis sugeridos para a diretoria
 
 Para produção, a sugestão é criar, em Segurança → Perfis, um perfil por diretoria com
 **consultar e aprovar** e sem **incluir** nas operações do dia a dia: assim o diretor decide sem ser também quem

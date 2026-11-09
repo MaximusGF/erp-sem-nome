@@ -3,6 +3,7 @@
 
 // Palavras que no código ficam sem acento.
 const ACENTOS: Record<string, string> = {
+  elegiveis: 'elegíveis', excluidos: 'excluídos', medicao: 'medição',
   acao: 'ação', acoes: 'ações', analise: 'análise', apuracao: 'apuração', aprovacao: 'aprovação', ate: 'até', ausencia: 'ausência',
   autorizacao: 'autorização', avaliacao: 'avaliação', cobranca: 'cobrança', comunicacao: 'comunicação', conciliacao: 'conciliação',
   concluido: 'concluído', concluida: 'concluída', conferencia: 'conferência', contestacao: 'contestação', contingencia: 'contingência',
@@ -34,7 +35,7 @@ const CODIGO = /^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$/
 export function rotuloCodigo(valor: unknown): string {
   if (valor == null) return ''
   const s = String(valor)
-  if (!CODIGO.test(s)) return s
+  if (!CODIGO.test(s) && !/^[a-z][a-z0-9]*(_[a-z0-9]+)+$/.test(s)) return s
   const palavras = s.toLowerCase().split('_').map(p => SIGLAS[p] ?? ACENTOS[p] ?? p)
   const [primeira, ...resto] = palavras
   return [primeira === primeira.toLowerCase() ? primeira.charAt(0).toUpperCase() + primeira.slice(1) : primeira, ...resto].join(' ')

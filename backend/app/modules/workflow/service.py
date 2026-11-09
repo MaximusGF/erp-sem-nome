@@ -113,9 +113,17 @@ def abrir(db: Session, *, codigo_processo: str, coligada_id: int, filial_id: int
         return inst
 
     for i, n in enumerate(niveis):
+        aprovador = n.aprovador_id
+        if getattr(n, "chefe_area", False):  # chefe da área de quem pede, pelo organograma (substituto na falta)
+            from app.modules.corporativo.service import gestor_da_area
+            g = gestor_da_area(db, coligada_id, usuario_id=solicitante_id)
+            if g is None and not n.perfil_id:
+                raise RegraNegocio(f"Nível '{n.descricao}' é do chefe da área, mas quem pede não tem chefe no organograma: "
+                                   "ajuste o organograma ou a alçada")
+            aprovador = g["usuario_id"] if g else None
         db.add(TarefaWorkflow(
             instancia_id=inst.id, nivel_id=n.id, sequencia=n.sequencia, descricao=n.descricao, perfil_id=n.perfil_id,
-            aprovador_id=n.aprovador_id, estado=PENDENTE if i == 0 else AGUARDANDO,
+            aprovador_id=aprovador, estado=PENDENTE if i == 0 else AGUARDANDO,
             prazo=_prazo(p, n, db) if i == 0 else None))
     inst.sequencia_atual = niveis[0].sequencia
     _evento(db, inst, "ABRIR", None, EM_APROVACAO, solicitante_id,
@@ -346,7 +354,7 @@ def simular(db: Session, codigo_processo: str, coligada_id: int, valor: Decimal,
     return {
         "processo": p.codigo, "versao": p.versao, "valor": valor, "niveis": [
             {"sequencia": n.sequencia, "descricao": n.descricao, "perfil_id": n.perfil_id,
-             "aprovador_id": n.aprovador_id, "valor_minimo": n.valor_minimo, "valor_limite": n.valor_limite,
+             "aprovador_id": n.aprovador_id, "chefe_area": n.chefe_area, "valor_minimo": n.valor_minimo, "valor_limite": n.valor_limite,
              "sla_horas": n.sla_horas or p.sla_horas_padrao} for n in niveis],
         "resultado": "APROVACAO_NECESSARIA" if niveis else "SEM_ALCADA",
         "segregacao_solicitante": p.segregacao_solicitante,

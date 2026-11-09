@@ -81,7 +81,7 @@ class AcaoIn(BaseModel):
 
 class PDIIn(BaseModel):
     funcionario_id: int
-    gestor_id: int
+    gestor_id: int | None = None  # vazio: o chefe da área no organograma
     ciclo_id: int
     competencia_id: int
     nivel_alvo: int
@@ -146,3 +146,30 @@ class RequisitoIn(BaseModel):
     periodo_inicio: date
     periodo_fim: date
     justificativa: str
+
+
+class MeuPDIIn(BaseModel):
+    """Proposta do próprio colaborador: o gestor vem do organograma e revisa antes do pacto."""
+    ciclo_id: int
+    competencia_id: int
+    nivel_alvo: int
+    objetivo: str
+    indicador: str
+    inicio: date
+    fim: date
+    acoes: list[AcaoIn] = []
+    versao: int | None = None
+
+
+class LotePDIIn(BaseModel):
+    """Geração em lote pelo RH: um PDI em rascunho para cada pessoa, com o gestor do organograma."""
+    ciclo_id: int
+    competencia_id: int
+    nivel_alvo: int
+    objetivo: str
+    indicador: str
+    inicio: date
+    fim: date
+    departamento_id: int | None = None
+    funcionario_ids: list[int] = []
+    somente_lacuna: bool = True  # pula quem já comprovou o nível-alvo

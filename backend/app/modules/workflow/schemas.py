@@ -12,6 +12,7 @@ class NivelAlcadaIn(BaseModel):
     descricao: str = Field(min_length=2, max_length=80)
     perfil_id: int | None = None
     aprovador_id: int | None = None
+    chefe_area: bool = False  # aprovador = chefe da área do solicitante no organograma
     valor_minimo: Money = Field(default=Decimal(0), ge=0)
     valor_limite: Money | None = Field(default=None, gt=0)
     centro_custo_id: int | None = None
@@ -21,8 +22,8 @@ class NivelAlcadaIn(BaseModel):
 
     @model_validator(mode="after")
     def _validar(self):
-        if not self.perfil_id and not self.aprovador_id:
-            raise ValueError("Informe o perfil ou o aprovador do nível")
+        if not self.perfil_id and not self.aprovador_id and not self.chefe_area:
+            raise ValueError("Informe o perfil, o aprovador ou 'chefe da área' no nível")
         if self.valor_limite is not None and self.valor_limite <= self.valor_minimo:
             raise ValueError("Valor limite deve ser maior que o valor mínimo")
         return self

@@ -4,6 +4,7 @@ import base64
 from datetime import date, datetime, timedelta
 
 from app.modules.fiscal.nfe import montar_chave
+from tests.apoio_segregacao import segundo_aprovador
 
 HOJE = date.today()
 SENHA = "Portal@2026x"
@@ -342,7 +343,7 @@ def _requisicao(client, produto, quantidade=100):
                    "quantidade": quantidade, "valor_estimado": 30}]}), 201)
     sub = _ok(client.post(f"/api/compras/requisicoes/{req['id']}/submeter"))
     while sub["status"] == "EM_APROVACAO":
-        sub = _ok(client.post(f"/api/compras/requisicoes/{req['id']}/aprovar", json={"observacao": "ok"}))
+        sub = _ok(client.post(f"/api/compras/requisicoes/{req['id']}/aprovar", headers=segundo_aprovador(client), json={"observacao": "ok"}))
     return sub
 
 

@@ -27,6 +27,11 @@ const TRACOS: Record<string, string> = {
   sair: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10',
   relogio: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-13v4.5l3 2',
   tela: 'M4 5h16v11H4V5Zm5 15h6m-3-4v4',
+  check: 'M5 12.5 10 17.5 19 7',
+  anexo: 'M15.5 7.5 9 14a2 2 0 0 0 2.8 2.8l7-7a4 4 0 0 0-5.7-5.6l-7 7a6 6 0 0 0 8.5 8.4L20 14',
+  info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-10v5m0-8.5v.01',
+  mais: 'M12 5v14M5 12h14',
+  editar: 'M4 20h4L19 9l-4-4L4 16v4Zm9-13 4 4',
 }
 
 export default function Icone({ nome, tamanho = 18, cheio = false, titulo }: { nome: string; tamanho?: number; cheio?: boolean; titulo?: string }) {

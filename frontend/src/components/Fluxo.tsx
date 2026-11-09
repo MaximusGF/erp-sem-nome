@@ -1,6 +1,7 @@
 // Peças comuns às telas de documento com fluxo: a linha de etapas e o painel "Próxima ação".
 // São só apresentação — quem decide as transições continua sendo o backend.
 import { Children, type ReactNode } from 'react'
+import Icone from './Icone'
 
 export type Etapa = { nome: string; estados: string[] }
 
@@ -15,7 +16,7 @@ export function LinhaEtapas({ etapas, estado, encerrado, rotulo, titulo }: {
         const situacao = encerrado ? 'futura' : i < atual ? 'feita' : i === atual ? 'atual' : 'futura'
         return (
           <li key={e.nome} className={`etapa ${situacao}`} aria-current={situacao === 'atual' ? 'step' : undefined}>
-            <span className="marcador" aria-hidden="true">{situacao === 'feita' ? '✓' : i + 1}</span>
+            <span className="marcador" aria-hidden="true">{situacao === 'feita' ? <Icone nome="check" tamanho={14} /> : i + 1}</span>
             <span className="nome">{e.nome}{situacao === 'atual' && rotulo && <small>{rotulo}</small>}</span>
           </li>
         )

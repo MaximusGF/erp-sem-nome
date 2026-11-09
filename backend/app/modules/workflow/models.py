@@ -56,6 +56,7 @@ class NivelAlcada(Base):
     descricao: Mapped[str] = mapped_column(String(80))
     perfil_id: Mapped[int | None] = mapped_column(ForeignKey("perfis.id"))  # qualquer usuário com o perfil decide
     aprovador_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))  # ou um aprovador nominal
+    chefe_area: Mapped[bool] = mapped_column(default=False)  # ou o chefe da área de quem pede (organograma)
     valor_minimo: Mapped[Decimal] = mapped_column(Numeric(15, 2), default=0)
     valor_limite: Mapped[Decimal | None] = mapped_column(Numeric(15, 2))  # vazio = sem teto
     centro_custo_id: Mapped[int | None] = mapped_column(ForeignKey("centros_custo.id"))

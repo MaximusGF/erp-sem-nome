@@ -1,3 +1,4 @@
+import { LinhaEtapas } from '../components/Fluxo'
 import { useCallback, useEffect, useState } from 'react'
 import { api, dataBR, hoje } from '../api'
 import { useAuth } from '../auth'
@@ -66,8 +67,8 @@ export function TratamentoNC() {
       {sel && t && !t.registrado && pode('QUA_NC', 'alterar') && <div className="botoes">
         <button className="primario" onClick={() => setReg({ detectado_em: new Date().toISOString().slice(0, 16), itens: [{ produto_id: nc?.produto_id ?? null, lote_id: nc?.lote_id ?? null, quantidade: Number(nc?.quantidade ?? 0), serie: '', atividade: nc?.servico_afetado ?? '' }] })}>Registrar tratamento</button></div>}
       {t?.registrado && <>
-        <div className="etapas">{FASES.map(f => <span key={f} className={`etapa${t.fase === f ? ' atual' : FASES.indexOf(f) < FASES.indexOf(t.fase) ? ' feita' : ''}`}>{rotuloCodigo(f)}</span>)}
-          {t.fase === 'REABERTA' && <span className="etapa atual">Reaberta</span>}</div>
+        <LinhaEtapas titulo="Fases do tratamento" estado={t.fase === 'REABERTA' ? 'EM_INVESTIGACAO' : t.fase} rotulo={t.fase === 'REABERTA' ? 'reaberta por recorrência' : undefined}
+          etapas={FASES.map(f => ({ nome: rotuloCodigo(f), estados: [f] }))} />
         <p>Gravidade: <strong>{rotuloCodigo(t.gravidade)}</strong> · detectada em {new Date(t.detectado_em).toLocaleString('pt-BR')}
           {t.capa_numero && ` · CAPA ${t.capa_numero} (${rotuloCodigo(t.capa_status)})`}{t.reaberturas > 0 && ` · ${t.reaberturas} reabertura(s)`}</p>
         <div className="botoes">

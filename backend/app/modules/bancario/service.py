@@ -243,7 +243,7 @@ def autorizar(db: Session, lote: LotePagamento, usuario_id: int, usuario_admin: 
         if not wkf.aprovado(db, "LOTE_PAGAMENTO", lote.id):
             estado = wkf.estado_do_documento(db, "LOTE_PAGAMENTO", lote.id) or "sem instância"
             raise RegraNegocio(f"Workflow do lote está em '{estado}': conclua a aprovação antes de autorizar")
-    elif c and c.exige_aprovacao and lote.criado_por == usuario_id and not usuario_admin:
+    elif c and c.exige_aprovacao and lote.criado_por == usuario_id:  # vale também para o administrador
         raise RegraNegocio("Segregação de funções: quem montou o lote não pode autorizá-lo")
     lote.estado = L_AUTORIZADO
     lote.aprovado_por = usuario_id

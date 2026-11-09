@@ -7,6 +7,7 @@ import httpx
 
 from app.modules.bancario import canais, integracao
 from tests.test_bancario import ALVO, _convenio, _favorecido, _lote, _retorno_cnab, _titulo
+from tests.apoio_segregacao import segundo_aprovador
 
 HOJE = date.today()
 
@@ -25,7 +26,7 @@ def test_canal_pasta_entrega_a_remessa_e_coleta_o_retorno_uma_vez(client, tmp_pa
     assert client.post(f"/api/bancario/canais/credenciais/{cred['id']}/testar").json()["teste_ok"] is True
     titulo = _titulo(client, 300, "VAN-1")
     lote = _lote(client, conv, _favorecido(client), titulo)
-    client.post(f"/api/bancario/lotes/{lote['id']}/autorizar")
+    client.post(f"/api/bancario/lotes/{lote['id']}/autorizar", headers=segundo_aprovador(client))
     remessa = client.post(f"/api/bancario/lotes/{lote['id']}/remessa").json()
     t = client.post(f"/api/bancario/remessas/{remessa['id']}/transmitir").json()
     assert t["protocolo"].startswith("PASTA:"), t
@@ -74,7 +75,7 @@ def test_api_paga_pix_instantaneo_e_boleto_liquida_na_consulta(client):
         fav = _favorecido(client, tipo_chave_pix="CNPJ", chave_pix="19131243000197")
         tpix = _titulo(client, 250, "API-PIX")
         lote = _lote(client, conv, fav, tpix, meio="PIX")
-        client.post(f"/api/bancario/lotes/{lote['id']}/autorizar")
+        client.post(f"/api/bancario/lotes/{lote['id']}/autorizar", headers=segundo_aprovador(client))
         r = client.post(f"/api/bancario/canais/lotes/{lote['id']}/transmitir-api").json()
         assert r["enviadas"] == 1 and r["falhas"] == [], r
         assert client.get(f"/api/financeiro/titulos/{tpix['id']}").json()["status"] == "BAIXADO"  # Pix instantâneo
@@ -91,7 +92,7 @@ def test_api_paga_pix_instantaneo_e_boleto_liquida_na_consulta(client):
         assert lote2.status_code == 201, lote2.text
         ordem = lote2.json()["ordens"][0]
         assert ordem["codigo_barras"] == barras  # veio da ficha do título, sem digitar
-        client.post(f"/api/bancario/lotes/{lote2.json()['id']}/autorizar")
+        client.post(f"/api/bancario/lotes/{lote2.json()['id']}/autorizar", headers=segundo_aprovador(client))
         client.post(f"/api/bancario/canais/lotes/{lote2.json()['id']}/transmitir-api")
         assert client.get(f"/api/financeiro/titulos/{tbol['id']}").json()["status"] == "ABERTO"  # agendado ≠ pago
         c = client.post(f"/api/bancario/canais/ordens/{ordem['id']}/consultar").json()

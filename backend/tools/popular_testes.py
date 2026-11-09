@@ -1400,6 +1400,45 @@ def rh_dominio14():
     return f"({'; '.join(feitos)})"
 
 
+@etapa("PDI pelo organograma: chefe da área, proposta da colaboradora e geração em lote pelo RH")
+def pdi_organograma():
+    DS = "/desenvolvimento"
+    funcs = {f["matricula"]: f for f in lista("/folha/funcionarios")}
+    usuarios = {u["email"]: u["id"] for u in lista("/usuarios")}
+    if "T102" not in funcs or "carina@teste.local" not in usuarios:
+        raise Falha("rode antes as etapas de RH e de Competências e PDI")
+    gestor = usuarios["gestor.obra@teste.local"]
+    dep = funcs["T102"]["departamento_id"]
+    def achatar(itens):
+        for n in itens:
+            yield n
+            yield from achatar(n.get("filhos", []))
+    nos = {n["codigo"]: n for n in achatar(api.get("/corporativo/organograma"))}
+    if "TST-OBRAS" not in nos:
+        api.post("/corporativo/organograma", {"codigo": "TST-OBRAS", "nome": "Teste — Engenharia de obras", "tipo": "SETOR",
+                                              "chefe_id": gestor, "departamento_id": dep})
+    comps = {c["codigo"]: c for c in api.get(f"{DS}/competencias")}
+    ciclo = next(c for c in api.get(f"{DS}/ciclos") if c["codigo"] == "TST-2026")
+    feitos = []
+    meus = api.get(f"{DS}/pdis?escopo=meus", usuario="carina@teste.local")
+    if not any(x.get("origem") == "COLABORADOR" for x in meus):
+        prop = api.post(f"{DS}/meu-pdi", {
+            "ciclo_id": ciclo["id"], "competencia_id": comps["TST-LID"]["id"], "nivel_alvo": 2,
+            "objetivo": "Coordenar uma equipe pequena de montagem em obra residencial",
+            "indicador": "Conduzir duas montagens com a equipe sem retrabalho", "inicio": str(HOJE), "fim": d(150),
+            "acoes": [{"tipo": "MENTORIA", "descricao": "Acompanhar o gestor em duas montagens", "responsavel_id": usuarios["carina@teste.local"],
+                       "prazo": d(60)}]}, usuario="carina@teste.local")
+        api.post(f"{DS}/pdis/{prop['id']}/propor", {"versao": prop["versao"]}, usuario="carina@teste.local")
+        feitos.append(f"proposta {prop['numero']} da Carina aguardando o gestor")
+    lote = api.post(f"{DS}/pdis/lote", {
+        "ciclo_id": ciclo["id"], "competencia_id": comps["TST-NR35"]["id"], "nivel_alvo": 2,
+        "objetivo": "Todos da engenharia de obras habilitados para trabalho em altura",
+        "indicador": "Certificado NR-35 válido e avaliação prática aprovada", "inicio": str(HOJE), "fim": d(120),
+        "departamento_id": dep, "somente_lacuna": True}, usuario="rh.desenvolvimento@teste.local")
+    feitos.append(f"lote NR-35: {len(lote['criados'])} criados, {len(lote['ignorados'])} de fora")
+    return "(" + "; ".join(feitos) + ")"
+
+
 @etapa("Engenharia técnica e Projetos: briefing, desenvolvimento com revisões presas ao hash, linha de base e aceite técnico")
 def engenharia_tecnica_e_projetos():
     import hashlib

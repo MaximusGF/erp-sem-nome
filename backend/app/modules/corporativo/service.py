@@ -575,6 +575,60 @@ def cadeia_de_chefia(db: Session, no_id: int) -> list[dict]:
     return saida
 
 
+def gestor_da_area(db: Session, coligada_id: int, *, usuario_id: int | None = None,
+                   funcionario_id: int | None = None) -> dict | None:
+    """Gestor de uma pessoa pelo organograma: o chefe da área dela (o substituto quando o chefe falta ou está inativo),
+    subindo na hierarquia quando o responsável é a própria pessoa. Sem caixa no organograma para o departamento,
+    usa o responsável do departamento da folha (e os departamentos acima). None quando ninguém responde."""
+    from app.modules.core.models import Usuario
+    from app.modules.corporativo.models import NoOrganograma
+    from app.modules.folha.models import Departamento, Funcionario, IdentidadeFuncionario
+
+    def usuario_de(fid: int | None) -> int | None:
+        if not fid:
+            return None
+        return db.scalar(select(IdentidadeFuncionario.usuario_id).where(
+            IdentidadeFuncionario.funcionario_id == fid, IdentidadeFuncionario.status == "VINCULADA"))
+
+    if funcionario_id is None and usuario_id is not None:
+        funcionario_id = db.scalar(select(IdentidadeFuncionario.funcionario_id).where(
+            IdentidadeFuncionario.usuario_id == usuario_id, IdentidadeFuncionario.status == "VINCULADA"))
+    pessoa = usuario_id or usuario_de(funcionario_id)
+    f = db.get(Funcionario, funcionario_id) if funcionario_id else None
+
+    def apto(uid: int | None) -> bool:
+        if not uid or uid == pessoa:
+            return False
+        u = db.get(Usuario, uid)
+        return bool(u and u.ativo)
+
+    no = None
+    if f is not None:
+        no = db.scalar(select(NoOrganograma).where(NoOrganograma.coligada_id == coligada_id, NoOrganograma.ativo.is_(True),
+                                                   NoOrganograma.departamento_id == f.departamento_id))
+    if no is None and pessoa:  # quem chefia uma área responde ao chefe da área de cima
+        no = db.scalar(select(NoOrganograma).where(NoOrganograma.coligada_id == coligada_id, NoOrganograma.ativo.is_(True),
+                                                   or_(NoOrganograma.chefe_id == pessoa, NoOrganograma.substituto_id == pessoa)))
+    vistos = set()
+    while no is not None and no.id not in vistos:
+        vistos.add(no.id)
+        for uid, substituto in ((no.chefe_id, False), (no.substituto_id, True)):
+            if apto(uid):
+                u = db.get(Usuario, uid)
+                return {"usuario_id": uid, "nome": u.nome, "area": no.nome, "origem": "ORGANOGRAMA", "e_substituto": substituto}
+        no = db.get(NoOrganograma, no.pai_id) if no.pai_id else None
+    dep = db.get(Departamento, f.departamento_id) if f is not None else None
+    vistos = set()
+    while dep is not None and dep.id not in vistos:
+        vistos.add(dep.id)
+        uid = usuario_de(dep.responsavel_id)
+        if apto(uid):
+            u = db.get(Usuario, uid)
+            return {"usuario_id": uid, "nome": u.nome, "area": dep.descricao, "origem": "DEPARTAMENTO", "e_substituto": False}
+        dep = db.get(Departamento, dep.pai_id) if dep.pai_id else None
+    return None
+
+
 def superior_imediato(db: Session, coligada_id: int, usuario_id: int) -> dict | None:
     """Chefe de quem chefia: para o chefe de uma área, o responsável pela área superior."""
     from app.modules.corporativo.models import NoOrganograma
