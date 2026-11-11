@@ -181,6 +181,7 @@ class Politica(Timestamped, Base):
     vigencia_inicial: Mapped[date | None]
     vigencia_final: Mapped[date | None]
     unidades: Mapped[str] = mapped_column(Text, default="[]")  # JSON: ids de corp_unidades (vazio = todas)
+    perfis: Mapped[str] = mapped_column(Text, default="[]")  # V10 F25: JSON ids de perfis do público (vazio = todos)
     excecoes_permitidas: Mapped[str | None] = mapped_column(Text)
     aprovador_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
     exige_ciencia: Mapped[bool] = mapped_column(default=True)
@@ -214,6 +215,17 @@ class VersaoPolitica(Base):
 class CienciaPolitica(Base):
     __tablename__ = "corp_politica_ciencias"
     __table_args__ = (UniqueConstraint("versao_id", "usuario_id", name="uq_ciencia_politica"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    versao_id: Mapped[int] = mapped_column(ForeignKey("corp_politica_versoes.id", ondelete="CASCADE"), index=True)
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
+    em: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+
+
+class VisualizacaoPolitica(Base):
+    """V10 F25: o usuário abriu a versão antes de dar ciência."""
+    __tablename__ = "corp_politica_visualizacoes"
+    __table_args__ = (UniqueConstraint("versao_id", "usuario_id", name="uq_visualizacao_politica"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     versao_id: Mapped[int] = mapped_column(ForeignKey("corp_politica_versoes.id", ondelete="CASCADE"), index=True)

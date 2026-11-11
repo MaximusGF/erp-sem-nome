@@ -12,7 +12,7 @@ from app.common import ZERO, RegraNegocio, feriados_nacionais, q
 from app.modules.core.models import Coligada, Filial, ReservaNumeracao, SequenciaConfig, SequenciaDocumento
 from app.modules.corporativo.models import (
     CentroResultado, CentroResultadoCusto, CienciaPolitica, Cotacao, DataEspecial, ExpedienteFilial, GrupoEconomico,
-    Moeda, ParticipacaoGrupo, Politica, UnidadeNegocio, VersaoPolitica,
+    Moeda, ParticipacaoGrupo, Politica, UnidadeEmpresa, UnidadeNegocio, VersaoPolitica, VisualizacaoPolitica,
 )
 
 
@@ -442,6 +442,7 @@ def decidir_versao(db: Session, p: Politica, v: VersaoPolitica, aprovar: bool, u
     v.estado, v.aprovada_em = "APROVADA", datetime.now()
     p.estado = "VIGENTE"
     db.flush()
+    avisar_publico(db, p, v)
     return v
 
 
@@ -465,26 +466,82 @@ def versao_vigente(p: Politica) -> VersaoPolitica | None:
     return next((v for v in p.versoes if v.estado == "APROVADA"), None)
 
 
+def publico(db: Session, p: Politica) -> list:
+    """V10 F25: usuários ativos do público-alvo — unidades (empresas vinculadas) e perfis; vazio = todos."""
+    from app.modules.core.models import Usuario
+    from app.modules.seguranca.models import UsuarioAcesso
+    unidades = set(json.loads(p.unidades or "[]"))
+    perfis = set(json.loads(getattr(p, "perfis", None) or "[]"))
+    usuarios = list(db.scalars(select(Usuario).where(Usuario.ativo.is_(True)).order_by(Usuario.nome)))
+    if not unidades and not perfis:
+        return usuarios
+    coligadas = set(db.scalars(select(UnidadeEmpresa.coligada_id).where(UnidadeEmpresa.unidade_id.in_(unidades))))         if unidades else set()
+    saida = []
+    for u in usuarios:
+        acessos = list(db.scalars(select(UsuarioAcesso).where(UsuarioAcesso.usuario_id == u.id)))
+        if unidades and not any(a.coligada_id in coligadas for a in acessos):
+            continue
+        if perfis and not any(a.perfil_id in perfis for a in acessos):
+            continue
+        saida.append(u)
+    return saida
+
+
+def no_publico(db: Session, p: Politica, usuario_id: int) -> bool:
+    return any(u.id == usuario_id for u in publico(db, p))
+
+
+def avisar_publico(db: Session, p: Politica, v: VersaoPolitica) -> int:
+    """Aviso no sino ao publicar a revisão (só quando a política exige ciência)."""
+    if not p.exige_ciencia:
+        return 0
+    from app.modules.workflow.notificacoes import notificar
+    n = 0
+    for u in publico(db, p):
+        if notificar(db, u.id, "POLITICA", f"Política para ler: {p.titulo}"[:150],
+                     f"Revisão {v.revisao} publicada. Leia e registre sua ciência.", "/portal/politicas",
+                     f"politica:{v.id}", "AVISO", "POLITICA", v.id):
+            n += 1
+    return n
+
+
+def registrar_visualizacao(db: Session, p: Politica, usuario_id: int) -> VisualizacaoPolitica:
+    v = versao_vigente(p)
+    if v is None or p.estado != "VIGENTE":
+        raise RegraNegocio("Política sem versão vigente")
+    x = db.scalar(select(VisualizacaoPolitica).where(VisualizacaoPolitica.versao_id == v.id,
+                                                     VisualizacaoPolitica.usuario_id == usuario_id))
+    if x is None:
+        x = VisualizacaoPolitica(versao_id=v.id, usuario_id=usuario_id)
+        db.add(x)
+        db.flush()
+    return x
+
+
 def registrar_ciencia(db: Session, p: Politica, usuario_id: int) -> CienciaPolitica:
     v = versao_vigente(p)
     if v is None or p.estado != "VIGENTE":
         raise RegraNegocio("Política sem versão vigente")
+    if not db.scalar(select(VisualizacaoPolitica.id).where(VisualizacaoPolitica.versao_id == v.id,
+                                                           VisualizacaoPolitica.usuario_id == usuario_id)):
+        raise RegraNegocio("Abra e leia a política antes de registrar a ciência")
     c = db.scalar(select(CienciaPolitica).where(CienciaPolitica.versao_id == v.id,
                                                 CienciaPolitica.usuario_id == usuario_id))
     if c is None:
         c = CienciaPolitica(versao_id=v.id, usuario_id=usuario_id)
         db.add(c)
         db.flush()
+    from app.modules.workflow.notificacoes import resolver_origem
+    resolver_origem(db, "POLITICA", v.id, usuario_id)  # V10 MEU-T11: aviso encerrado com a ciência
     return c
 
 
 def ciencias(db: Session, p: Politica) -> dict:
-    from app.modules.core.models import Usuario
     v = versao_vigente(p)
     if v is None:
         return {"revisao": None, "deram_ciencia": [], "pendentes": []}
     feitas = {c.usuario_id: c.em for c in db.scalars(select(CienciaPolitica).where(CienciaPolitica.versao_id == v.id))}
-    usuarios = db.scalars(select(Usuario).where(Usuario.ativo.is_(True)).order_by(Usuario.nome)).all()
+    usuarios = publico(db, p)
     return {"revisao": v.revisao,
             "deram_ciencia": [{"usuario_id": u.id, "nome": u.nome, "em": feitas[u.id]} for u in usuarios if u.id in feitas],
             "pendentes": [{"usuario_id": u.id, "nome": u.nome} for u in usuarios if u.id not in feitas]}
@@ -495,7 +552,7 @@ def pendentes_do_usuario(db: Session, usuario_id: int) -> list[dict]:
     for p in db.scalars(select(Politica).where(Politica.estado == "VIGENTE", Politica.exige_ciencia.is_(True))):
         v = versao_vigente(p)
         if v and not db.scalar(select(CienciaPolitica.id).where(CienciaPolitica.versao_id == v.id,
-                                                                CienciaPolitica.usuario_id == usuario_id)):
+                                                                CienciaPolitica.usuario_id == usuario_id))                 and no_publico(db, p, usuario_id):
             saida.append({"politica_id": p.id, "codigo": p.codigo, "titulo": p.titulo, "revisao": v.revisao})
     return saida
 

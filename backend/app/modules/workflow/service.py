@@ -87,7 +87,7 @@ def _prazo(p: ProcessoWorkflow, nivel: NivelAlcada | None, db: Session | None = 
 def abrir(db: Session, *, codigo_processo: str, coligada_id: int, filial_id: int | None, documento_tipo: str,
           documento_id: int, descricao: str, solicitante_id: int, valor: Decimal = ZERO,
           documento_numero: str | None = None, centro_custo_id: int | None = None,
-          natureza_id: int | None = None) -> InstanciaWorkflow:
+          natureza_id: int | None = None, doc_versao: str | None = None) -> InstanciaWorkflow:
     """Submete um documento ao fluxo. Sem alçada aplicável, a instância nasce aprovada (e registra o motivo)."""
     p = processo(db, codigo_processo)
     aberta = db.scalar(select(InstanciaWorkflow).where(
@@ -100,7 +100,7 @@ def abrir(db: Session, *, codigo_processo: str, coligada_id: int, filial_id: int
         processo_id=p.id, coligada_id=coligada_id, filial_id=filial_id, documento_tipo=documento_tipo,
         documento_id=documento_id, documento_numero=documento_numero, descricao=descricao[:200], valor=valor,
         centro_custo_id=centro_custo_id, natureza_id=natureza_id, solicitante_id=solicitante_id,
-        aberta_em=datetime.now(), estado=EM_APROVACAO)
+        aberta_em=datetime.now(), estado=EM_APROVACAO, doc_versao=doc_versao)
     db.add(inst)
     db.flush()
 
@@ -273,6 +273,7 @@ def decidir(db: Session, tarefa: TarefaWorkflow, decisao: str, usuario: Usuario,
 
     _evento(db, inst, decisao, anterior, inst.estado, usuario.id, tarefa.comentario, tarefa.id)
     db.flush()
+    notificacoes.resolver_origem(db, "TAREFA", tarefa.id)  # V10 MEU-T11: o aviso da etapa se encerra
     if inst.estado == EM_APROVACAO:
         notificacoes.avisar_tarefa(db, proxima, inst.coligada_id, inst.descricao)
     elif inst.solicitante_id != usuario.id:
@@ -383,7 +384,7 @@ def minhas_tarefas(db: Session, usuario: Usuario, coligada_id: int, somente_pend
             "etapa": tarefa.descricao, "documento_tipo": inst.documento_tipo, "documento_id": inst.documento_id,
             "documento_numero": inst.documento_numero, "descricao": inst.descricao, "valor": inst.valor,
             "solicitante_id": inst.solicitante_id, "estado_tarefa": tarefa.estado, "estado_instancia": inst.estado,
-            "prazo": tarefa.prazo, "vencida": bool(tarefa.prazo and tarefa.prazo < agora
+            "versao_documento": inst.doc_versao, "prazo": tarefa.prazo, "vencida": bool(tarefa.prazo and tarefa.prazo < agora
                                                    and tarefa.estado == PENDENTE),
             "delegada": bool(tarefa.aprovador_id in delegantes and tarefa.aprovador_id != usuario.id),
         })

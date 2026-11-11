@@ -85,6 +85,7 @@ class InstanciaWorkflow(Timestamped, Base):
     aberta_em: Mapped[datetime] = mapped_column(DateTime)
     encerrada_em: Mapped[datetime | None] = mapped_column(DateTime)
     motivo: Mapped[str | None] = mapped_column(String(255))
+    doc_versao: Mapped[str | None] = mapped_column(String(64))  # V10-MEU-01: versão/hash do documento ao abrir
 
     tarefas: Mapped[list["TarefaWorkflow"]] = relationship(
         cascade="all, delete-orphan", order_by="TarefaWorkflow.sequencia", lazy="selectin")
@@ -274,6 +275,23 @@ class Notificacao(Base):
     lida_em: Mapped[datetime | None] = mapped_column(DateTime)
     email_enviado: Mapped[bool] = mapped_column(default=False)
     chave: Mapped[str | None] = mapped_column(String(80), index=True)  # evita repetir o mesmo aviso
+    # V10 MEU-T11
+    severidade: Mapped[str] = mapped_column(String(8), default="INFO")  # INFO | AVISO | CRITICA
+    origem_tipo: Mapped[str | None] = mapped_column(String(30), index=True)
+    origem_id: Mapped[int | None] = mapped_column(index=True)
+    resolvida_em: Mapped[datetime | None] = mapped_column(DateTime)  # a origem foi resolvida: aviso encerrado
+
+
+class PreferenciaNotificacao(Base):
+    """V10-MEU-08: o usuário silencia um tipo de aviso ou pede resumo; aviso CRITICO nunca é silenciado."""
+    __tablename__ = "wkf_preferencias_notificacao"
+    __table_args__ = (UniqueConstraint("usuario_id", "tipo", name="uq_pref_notificacao"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"), index=True)
+    tipo: Mapped[str] = mapped_column(String(30))
+    silenciado: Mapped[bool] = mapped_column(default=False)
+    resumo: Mapped[bool] = mapped_column(default=False)  # sem e-mail imediato (o aviso fica só no sino)
 
 
 class ExecucaoRotina(Base):

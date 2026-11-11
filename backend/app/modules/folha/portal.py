@@ -142,10 +142,39 @@ def atender(db: Session, ctx, s: SolicitacaoColaborador, aprovar: bool, resposta
         f = db.get(Funcionario, s.funcionario_id)
         for campo, valor in (s.dados or {}).items():
             setattr(f, campo, int(valor) if campo == "dependentes_irrf" else valor)
+    if aprovar and s.tipo == "FERIAS":  # V10-MEU-06 / AUT-063: aprovar já programa as férias (sem redigitar)
+        _programar_ferias(db, s)
     s.estado = "ATENDIDA" if aprovar else "RECUSADA"
     s.resposta, s.atendente_id, s.atendido_em = motivo_valido(resposta, "Resposta", 5), ctx.usuario.id, datetime.now()
     db.flush()
     return s
+
+
+def _programar_ferias(db: Session, s: SolicitacaoColaborador) -> None:
+    """Cria a programação (mesmo serviço do DP), confere o saldo na hora da aprovação e avisa sobreposição na equipe."""
+    from app.modules.folha import service
+    from app.modules.folha.rh_comum import sobrepoe
+    f = db.get(Funcionario, s.funcionario_id)
+    inicio, dias = date.fromisoformat(str(s.dados["inicio"])), int(s.dados["dias"])
+    if inicio <= date.today():
+        raise RegraNegocio("O início pedido já passou; recuse o pedido e peça nova data")
+    if dias > saldo_ferias(db, f)["dias_vencidos"]:
+        raise RegraNegocio("Saldo de férias insuficiente na aprovação")
+    fim = inicio + timedelta(days=dias - 1)
+    equipe = [(fe, db.get(Funcionario, fe.funcionario_id)) for fe in db.scalars(
+        select(Ferias).join(Funcionario, Funcionario.id == Ferias.funcionario_id).where(
+            Funcionario.departamento_id == f.departamento_id, Funcionario.id != f.id, Ferias.status == "CALCULADA"))]
+    alertas = [f"{o.nome} também sai de férias de {fe.inicio_gozo:%d/%m} a "
+               f"{fe.inicio_gozo + timedelta(days=fe.dias - 1):%d/%m}" for fe, o in equipe
+               if sobrepoe(fe.inicio_gozo, fe.inicio_gozo + timedelta(days=fe.dias - 1), inicio, fim)]
+    fer = service.calcular_ferias(db, f, inicio, dias, 0, 0, None, False)
+    s.dados = {**(s.dados or {}), "ferias_id": fer.id, "alertas_equipe": alertas}
+    from app.modules.workflow.notificacoes import notificar
+    uid = db.scalar(select(IdentidadeFuncionario.usuario_id).where(
+        IdentidadeFuncionario.funcionario_id == f.id, IdentidadeFuncionario.status == "VINCULADA"))
+    if uid:
+        notificar(db, uid, "FERIAS", "Férias programadas", f"Suas férias de {inicio:%d/%m/%Y} ({dias} dias) "
+                  "foram aprovadas e programadas.", "/folha/portal")
 
 
 # ---- painel de RH ------------------------------------------------------------------------------------
