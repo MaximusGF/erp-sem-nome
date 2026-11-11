@@ -479,3 +479,40 @@ def painel(db: Session, coligada_id: int, ano: int, mes: int) -> dict:
             "balanco_fecha": balanco["fechado"], "lancamentos_mes": lancs, "periodos_abertos_registrados": abertos,
             "lotes_pendentes": lotes,
             "conciliacoes_pendentes": sum(1 for l in conciliacao(db, coligada_id, fim) if l["situacao"] == "PENDENTE")}
+
+
+# claude-2 — V10 pacote E (AUT-053): provisões do mês como lote ABERTO para conferência
+def gerar_competencia_em_lote(db: Session, coligada_id: int, competencia: str,
+                              usuario_id: int | None = None) -> LoteContabil | None:
+    """Mesma regra de parcelas de `gerar_competencia`, mas não toca o razão: prepara um lote ABERTO (conferir ->
+    efetivar). Registra a parcela (único por programação + competência), então rodar de novo não duplica.
+    A observação do lote guarda a versão (data de alteração) de cada programação usada."""
+    ano, mes = _competencia(competencia)
+    data = ultimo_dia_mes(ano, mes)
+    itens, usadas = [], []
+    for prog in db.scalars(select(ProgramacaoCompetencia).where(ProgramacaoCompetencia.coligada_id == coligada_id,
+                                                               ProgramacaoCompetencia.ativa)):
+        a0, m0 = _competencia(prog.competencia_inicial)
+        parcela = (ano * 12 + mes) - (a0 * 12 + m0) + 1
+        if not 1 <= parcela <= prog.parcelas:
+            continue
+        if db.scalar(select(CompetenciaLancada.id).where(CompetenciaLancada.programacao_id == prog.id,
+                                                         CompetenciaLancada.competencia == competencia)):
+            continue
+        base = q(prog.valor_total / prog.parcelas)
+        valor = q(prog.valor_total - base * (prog.parcelas - 1)) if parcela == prog.parcelas else base
+        verbo = "Provisão" if prog.tipo == "PROVISAO" else "Apropriação"
+        itens.append({"filial_id": prog.filial_id, "data": data,
+                      "historico": f"{verbo} {parcela}/{prog.parcelas} — {prog.descricao} — {competencia}",
+                      "partidas": [
+                          {"conta_id": prog.conta_debito_id, "tipo": "D", "valor": valor,
+                           "centro_custo_id": prog.centro_custo_id},
+                          {"conta_id": prog.conta_credito_id, "tipo": "C", "valor": valor}]})
+        db.add(CompetenciaLancada(programacao_id=prog.id, competencia=competencia, parcela=parcela, valor=valor))
+        usadas.append(f"#{prog.id}@{prog.atualizado_em:%Y%m%d%H%M}")
+    if not itens:
+        return None
+    lote = criar_lote(db, coligada_id, f"Provisões e apropriações {competencia}", itens, usuario_id,
+                      origem="INTEGRACAO")
+    lote.observacao = ("Gerado pela rotina mensal; programações " + ", ".join(usadas))[:255]
+    return lote

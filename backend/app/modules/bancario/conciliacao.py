@@ -197,3 +197,32 @@ def posicao_conciliada(db: Session, coligada_id: int, contas) -> list[dict]:
                       "data_extrato": ultimo.data_saldo if ultimo else None, "linhas_pendentes": pendentes,
                       "conciliada": bool(ultimo) and pendentes == 0})
     return saida
+
+
+# claude-2 — V10 pacote E (AUT-046): só candidato único de alta confiança concilia sozinho
+def conciliar_automatico(db: Session, conta: ContaBancaria, de: date, ate: date) -> tuple[int, int]:
+    """Concilia a linha cujo único candidato (mesmo valor, janela de dias) não serve a outra linha; com 2 ou mais
+    candidatos, ou candidato disputado, a linha fica PENDENTE na fila. Devolve (conciliadas, ambíguas)."""
+    linhas = list(db.scalars(select(LinhaExtrato).where(
+        LinhaExtrato.conta_bancaria_id == conta.id, LinhaExtrato.estado == L_PENDENTE,
+        LinhaExtrato.data.between(de, ate)).order_by(LinhaExtrato.data, LinhaExtrato.id)))
+    usados = _ja_conciliados(db, conta.id)
+    movimentos = [m for m in db.scalars(select(MovimentoBancario).where(
+        MovimentoBancario.conta_bancaria_id == conta.id, MovimentoBancario.estornado.is_(False),
+        MovimentoBancario.data.between(de - timedelta(days=JANELA_DIAS), ate + timedelta(days=JANELA_DIAS))))
+        if m.id not in usados]
+    cand = {ln.id: [m.id for m in movimentos if _valor_assinado(m) == ln.valor
+                    and abs((m.data - ln.data).days) <= JANELA_DIAS] for ln in linhas}
+    disputas: dict[int, int] = {}
+    for ids in cand.values():
+        for i in ids:
+            disputas[i] = disputas.get(i, 0) + 1
+    feitos = ambiguas = 0
+    for ln in linhas:
+        ids = cand[ln.id]
+        if len(ids) == 1 and disputas[ids[0]] == 1:
+            conciliar(db, ln, ids, None)
+            feitos += 1
+        elif ids:
+            ambiguas += 1
+    return feitos, ambiguas

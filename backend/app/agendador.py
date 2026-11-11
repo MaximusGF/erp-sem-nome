@@ -206,6 +206,17 @@ ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     # claude-1 — fechamento
     "portal_pagamentos": ("Confirmar pagamentos do checkout do portal e compensar as NFs faturadas",
                           _portal_pagamentos),
+    # claude-2 — V10 pacote E: rotinas prontas que só rodavam no clique (guarda diária em rotinas_v10_e)
+    "riscos_compromissos": ("Detectar compromissos atrasados ou reprogramados e abrir o risco (diária)",
+                            lambda db: __import__("app.rotinas_v10_e", fromlist=["x"]).riscos_compromissos(db)),
+    "reposicao_estoque": ("Calcular as sugestões de reposição de estoque por filial (diária)",
+                          lambda db: __import__("app.rotinas_v10_e", fromlist=["x"]).reposicao_estoque(db)),
+    "vencimentos_contratos": ("Abrir renovações e alertar vencimentos, obrigações e garantias de contratos (diária)",
+                              lambda db: __import__("app.rotinas_v10_e", fromlist=["x"]).vencimentos_contratos(db)),
+    "provisoes_mensais": ("Preparar o lote aberto de provisões e apropriações do mês para conferência",
+                          lambda db: __import__("app.rotinas_v10_e", fromlist=["x"]).provisoes_mensais(db)),
+    "conciliacao_automatica": ("Conciliar sozinha as linhas do extrato com candidato único",
+                               lambda db: __import__("app.rotinas_v10_e", fromlist=["x"]).conciliacao_automatica(db)),
 }
 
 
