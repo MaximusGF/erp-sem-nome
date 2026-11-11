@@ -217,6 +217,7 @@ class ParadaIn(BaseModel):
     centro_trabalho_id: int
     ordem_id: int | None = None
     equipamento: str | None = Field(default=None, max_length=80)
+    equipamento_id: int | None = None  # claude-2 — V10 pacote B: equipamento da Manutenção (QUEBRA abre solicitação)
     inicio: datetime
     fim: datetime | None = None
     planejada: bool = False

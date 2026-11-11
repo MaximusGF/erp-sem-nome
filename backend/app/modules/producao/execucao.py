@@ -391,6 +391,8 @@ def registrar_apontamento(db: Session, filial: Filial, dados, usuario_id: int) -
         centro = db.get(CentroTrabalho, operacao.centro_trabalho_id)
     else:
         centro = centro_valido(db, dados.centro_trabalho_id, filial.id)
+    from app.modules.producao import manutencao_v10  # claude-2 — V10-PROD-05
+    manutencao_v10.exigir_centro_liberado(db, centro.id)
     if dados.data_fim <= dados.data_inicio:
         raise RegraNegocio("Data fim do apontamento deve ser posterior ao início")
     horas = q(Decimal((dados.data_fim - dados.data_inicio).total_seconds()) / 3600 - Decimal(dados.parada_minutos) / 60, 4)
@@ -526,7 +528,7 @@ def salvar_parada(db: Session, filial: Filial, dados, usuario_id: int, p: Parada
     if p is None:
         p = Parada(filial_id=filial.id, numero=proximo_numero(db, filial.id, "PRD-PAR"))
         db.add(p)
-    for campo in ("ordem_id", "equipamento", "inicio", "fim", "planejada", "categoria_perda", "motivo_parada",
+    for campo in ("ordem_id", "equipamento", "equipamento_id", "inicio", "fim", "planejada", "categoria_perda", "motivo_parada",
                   "responsavel_tratamento"):
         setattr(p, campo, getattr(dados, campo))
     p.centro_trabalho_id = centro.id
@@ -536,6 +538,8 @@ def salvar_parada(db: Session, filial: Filial, dados, usuario_id: int, p: Parada
     _calcular_parada(db, p)
     p.status = "ENCERRADA" if p.fim else "ABERTA"
     db.flush()
+    from app.modules.producao import manutencao_v10  # claude-2 — V10-PROD-05
+    manutencao_v10.avisar_manutencao(db, filial, p, usuario_id)
     evento(db, "PARADA", p.id, "Salva", f"Parada {p.numero} {centro.codigo} — {p.motivo_parada}"
            + (f", {p.duracao_minutos} min" if p.fim else " (em aberto)"), filial_id=filial.id, usuario_id=usuario_id)
     return p

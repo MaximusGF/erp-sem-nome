@@ -398,6 +398,9 @@ class Parada(Timestamped, Base):
     centro_trabalho_id: Mapped[int] = mapped_column(ForeignKey("prd_centros_trabalho.id"), index=True)
     ordem_id: Mapped[int | None] = mapped_column(ForeignKey("prd_ordens.id"))
     equipamento: Mapped[str | None] = mapped_column(String(80))
+    # claude-2 — V10 pacote B (V10-PROD-05): equipamento cadastrado na Manutenção e a solicitação aberta por falha
+    equipamento_id: Mapped[int | None] = mapped_column(ForeignKey("man_equipamentos.id"), index=True)
+    solicitacao_manutencao_id: Mapped[int | None] = mapped_column(index=True)
     inicio: Mapped[datetime] = mapped_column(DateTime)
     fim: Mapped[datetime | None] = mapped_column(DateTime)
     duracao_minutos: Mapped[int] = mapped_column(default=0)
