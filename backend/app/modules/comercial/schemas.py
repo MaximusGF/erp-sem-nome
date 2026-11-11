@@ -182,7 +182,7 @@ class AvaliarDescontoIn(BaseModel):
 class ItemOrcamentoIn(BaseModel):
     produto_id: int
     quantidade: Decimal = Qtd
-    preco_tabela: Decimal | None = Field(default=None, ge=0, description="Vazio = preço da tabela/produto")
+    preco_tabela: Decimal | None = Field(default=None, ge=0, description="Ignorado: o preço vigente da tabela/produto é sempre buscado no servidor")
     desconto_percentual: Decimal = Field(default=Decimal(0), ge=0, lt=100)
 
 

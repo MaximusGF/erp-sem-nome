@@ -702,8 +702,8 @@ def _calcular_orcamento(db: Session, o: Orcamento, itens: list) -> None:
     maior_desconto, nivel, motivos = ZERO, 0, []
     for n, d in enumerate(itens, start=1):
         p = produto(db, d.produto_id, o.coligada_id, n)
-        preco_tab = d.preco_tabela if d.preco_tabela is not None else preco_tabela(db, p, o.tabela_preco_id,
-                                                                                    o.data_operacao)
+        # V10 AUT-007: o preço de tabela vem sempre do backend; o enviado pelo cliente é ignorado
+        preco_tab = preco_tabela(db, p, o.tabela_preco_id, o.data_operacao)
         if preco_tab <= 0:
             raise RegraNegocio(f"Item {n}: {p.codigo} sem preço de tabela")
         preco = q(preco_tab * (CEM - d.desconto_percentual) / CEM, 4)
@@ -801,11 +801,27 @@ def reprovar_orcamento(db: Session, o: Orcamento, motivo: str) -> Orcamento:
     return o
 
 
+def _revalidar_precos(db: Session, o: Orcamento) -> None:
+    """V10 AUT-007: o preço de tabela gravado precisa ser o vigente e o desconto continua dentro da alçada."""
+    vend = vendedor(db, o.vendedor_id, o.coligada_id)
+    for i in o.itens:
+        p = db.get(Produto, i.produto_id)
+        vigente = preco_tabela(db, p, o.tabela_preco_id, o.data_operacao)
+        if q(vigente, 4) != q(i.preco_tabela, 4):
+            raise RegraNegocio(f"Item {i.item}: o preço de tabela do orçamento ({i.preco_tabela}) difere do vigente "
+                               f"({vigente}); gere uma nova versão")
+        av = avaliar_desconto(db, o.coligada_id, p, i.desconto_percentual, i.margem_percentual, o.canal_id, vend,
+                              o.data_operacao)
+        if av["situacao"] == "BLOQUEADO" or av["nivel"] > (o.nivel_alcada or 0):
+            raise RegraNegocio(f"Item {i.item}: desconto fora da alçada aprovada; gere uma nova versão")
+
+
 def aceitar_orcamento(db: Session, o: Orcamento) -> Orcamento:
     if o.estado != "ENVIADO":
         raise RegraNegocio(f"Só orçamento enviado pode ser aceito (situação atual: {o.estado})")
     if o.validade < date.today():
         raise RegraNegocio(f"Orçamento vencido em {o.validade:%d/%m/%Y}: gere uma nova versão")
+    _revalidar_precos(db, o)
     _mudar(db, o, "ACEITO", "ACEITAR")
     return o
 
@@ -862,6 +878,7 @@ def converter_orcamento(db: Session, o: Orcamento, dados) -> Movimento:
         raise RegraNegocio(f"Só orçamento aceito pelo cliente vira pedido (situação atual: {o.estado})")
     if not o.condicao_pagamento_id:
         raise RegraNegocio("Informe a condição de pagamento no orçamento antes de convertê-lo")
+    _revalidar_precos(db, o)
     vend = vendedor(db, o.vendedor_id, o.coligada_id)
     itens = []
     for i in o.itens:
