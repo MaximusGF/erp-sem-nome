@@ -685,17 +685,36 @@ def conflitos_alocacao(db: Session, aloc: Alocacao, coligada_id: int) -> list[di
     return linhas
 
 
-def confirmar_alocacao(db: Session, projeto: Projeto, aloc: Alocacao) -> Alocacao:
+def _exigir_competencia(db: Session, projeto: Projeto, aloc: Alocacao, justificativa: str | None) -> str | None:
+    """F28 (V10): havendo requisito de competência aberto no projeto, a pessoa precisa ser elegível a algum deles
+    (só sim/não — sem nível ou nota) ou o gestor justifica. Devolve o texto da justificativa usada, se houve."""
+    from app.modules.desenvolvimento.models import RequisitoCompetencia
+    from app.modules.desenvolvimento.service import elegibilidade
+    reqs = list(db.scalars(select(RequisitoCompetencia).where(
+        RequisitoCompetencia.projeto_id == projeto.id, RequisitoCompetencia.status == "ABERTO")))
+    if not reqs or any(e["funcionario_id"] == aloc.funcionario_id for r in reqs for e in elegibilidade(db, r)["elegiveis"]):
+        return None
+    if not (justificativa or "").strip() or len(justificativa.strip()) < 5:
+        nome = db.get(Funcionario, aloc.funcionario_id).nome
+        raise RegraNegocio(f"{nome} não é elegível aos requisitos de competência abertos do projeto: "
+                           "informe a justificativa do gestor para confirmar a alocação")
+    return justificativa.strip()
+
+
+def confirmar_alocacao(db: Session, projeto: Projeto, aloc: Alocacao, justificativa_competencia: str | None = None
+                       ) -> Alocacao:
     exigir_editavel(projeto)
     if aloc.status != "RASCUNHO":
         raise RegraNegocio("Só alocação em rascunho pode ser confirmada")
+    justificada = _exigir_competencia(db, projeto, aloc, justificativa_competencia)
     for c in conflitos_alocacao(db, aloc, projeto.coligada_id):
         if c["conflito"]:
             nome = db.get(Funcionario, aloc.funcionario_id).nome
             raise RegraNegocio(f"Conflito de alocação: {nome} na semana de {c['semana']:%d/%m/%Y} teria "
                                f"{q(c['outras_alocacoes'] + c['horas'])} h (capacidade {c['capacidade']} h)")
     aloc.status = "CONFIRMADA"
-    evento(db, projeto.id, "ALOCACAO", aloc.id, "Confirmada", f"{aloc.papel}: {q(aloc.horas_previstas)} h")
+    evento(db, projeto.id, "ALOCACAO", aloc.id, "Confirmada", f"{aloc.papel}: {q(aloc.horas_previstas)} h"
+           + (f" — sem elegibilidade de competência, justificado: {justificada}" if justificada else ""))
     db.flush()
     return aloc
 

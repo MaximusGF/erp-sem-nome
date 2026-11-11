@@ -20,7 +20,7 @@ from app.modules.projetos.models import (
     ImportacaoProjeto, Marco, Medicao, Mudanca, Projeto, Risco,
 )
 from app.modules.projetos.schemas import (
-    AceiteIn, AlocacaoIn, ApontamentoIn, AtingirMarcoIn, AtividadeIn, ConsumoIn, DespesaIn, EncerramentoIn, EntregaIn,
+    AceiteIn, AlocacaoIn, ApontamentoIn, AtingirMarcoIn, AtividadeIn, ConfirmarAlocacaoIn, ConsumoIn, DespesaIn, EncerramentoIn, EntregaIn,
     FaturarIn, ImportacaoIn, MarcoIn, MedicaoIn, MotivoIn, MudancaIn, ParametrosIn, ProgressoIn, ProjetoIn,
     RequisicaoCompraIn, RiscoIn,
 )
@@ -451,9 +451,10 @@ def alterar_alocacao(id: int, dados: AlocacaoIn, ctx: Contexto = Depends(perm(AL
 
 
 @router.post("/alocacoes/{id}/confirmar")
-def confirmar_alocacao(id: int, ctx: Contexto = Depends(perm(ALOC, "confirmar")), db: Session = Depends(get_db)):
+def confirmar_alocacao(id: int, dados: ConfirmarAlocacaoIn | None = None,
+                       ctx: Contexto = Depends(perm(ALOC, "confirmar")), db: Session = Depends(get_db)):
     a, p = _doc(db, Alocacao, id, ctx, "Alocação")
-    prj.confirmar_alocacao(db, p, a)
+    prj.confirmar_alocacao(db, p, a, dados.justificativa_competencia if dados else None)
     db.commit()
     return _out_alocacao(db, a, p)
 
