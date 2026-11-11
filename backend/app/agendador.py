@@ -175,6 +175,18 @@ def _portal_pagamentos(db: Session) -> str:
             f"nas NFs, {r['erros']} erro(s)")
 
 
+# claude-2 — V10 pacote A: rotinas de suprimento (idempotentes pelos próprios dados)
+def _v10a_scorecards_mensais(db: Session) -> str:
+    from app.modules.compras import rotinas_v10
+    r = rotinas_v10.scorecards_mensais(db)
+    return f"scorecards de fornecedor {r['periodo']}: {r['criados']} calculado(s), {r['existentes']} já existente(s)"
+
+
+def _v10a_reavaliar_fornecedores(db: Session) -> str:
+    from app.modules.compras import rotinas_v10
+    return f"reavaliação de fornecedores: {rotinas_v10.reavaliar_fornecedores(db)['reavaliacoes']} aberta(s)"
+
+
 ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     "escalonar_workflow": ("Escalonar etapas de aprovação vencidas", _escalonar_workflow),
     "avisar_atrasos": ("Avisar aprovadores de prazos vencidos", _avisar_atrasos),
@@ -206,6 +218,11 @@ ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     # claude-1 — fechamento
     "portal_pagamentos": ("Confirmar pagamentos do checkout do portal e compensar as NFs faturadas",
                           _portal_pagamentos),
+    # claude-2 — V10 pacote A
+    "v10a_scorecards_mensais": ("Calcular o scorecard do mês anterior de cada fornecedor habilitado (AUT-020)",
+                                _v10a_scorecards_mensais),
+    "v10a_reavaliar_fornecedores": ("Abrir reavaliação de fornecedor com homologação perto do vencimento (F05)",
+                                    _v10a_reavaliar_fornecedores),
 }
 
 

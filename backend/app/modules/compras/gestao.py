@@ -136,6 +136,9 @@ def mudar_situacao_homologacao(db: Session, h: HomologacaoCategoria, situacao: s
 
 # ---- Avaliação de fornecedores (ERP-0053) ---------------------------------------------
 
+DIAS_RESPOSTA = 2  # V10 AUT-020: prazo para o fornecedor responder (confirmar ou recusar) a OC
+
+
 def apurar_metricas(db: Session, coligada_id: int, fornecedor_id: int, inicio: date, fim: date) -> dict:
     filiais = [f.id for f in db.scalars(select(Filial).where(Filial.coligada_id == coligada_id))]
     ocs = {o.id: o for o in db.scalars(select(OrdemCompra).where(
@@ -167,7 +170,13 @@ def apurar_metricas(db: Session, coligada_id: int, fornecedor_id: int, inicio: d
             proprio = base.total_com_ipi(ultimas[fornecedor_id])
             if proprio > 0:
                 razoes.append(menor / proprio * 100)
+    # V10 AUT-020: resposta do fornecedor = OCs emitidas no período respondidas (confirmadas/recusadas) em até
+    # DIAS_RESPOSTA dias ÷ OCs emitidas no período que já tiveram resposta; sem resposta no período não avalia
+    respondidas = [o for o in ocs.values() if inicio <= o.data_emissao <= fim and o.confirmada_em is not None]
+    rapidas = sum(1 for o in respondidas if (o.confirmada_em.date() - o.data_emissao).days <= DIAS_RESPOSTA)
     return {
+        "ocs_respondidas": len(respondidas),
+        "resposta": q(Decimal(rapidas) / len(respondidas) * 100) if respondidas else None,
         "recebimentos": len(recs),
         "entrega_no_prazo": q(Decimal(no_prazo) / len(recs) * 100) if recs else None,
         "qualidade": q(aceita / entregue * 100) if entregue else None,
