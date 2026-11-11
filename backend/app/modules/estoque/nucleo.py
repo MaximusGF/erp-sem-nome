@@ -114,6 +114,23 @@ def quantidade_reservada(db: Session, produto_id: int, local_id: int, *, movimen
                 if r.id not in reservas and (r.movimento_id is None or r.movimento_id not in movimentos)), ZERO)
 
 
+def quantidade_reservada_comercial(db: Session, produto_id: int, local_id: int, *, movimentos: set[int] | None = None,
+                                   clientes: set[int] | None = None, hoje: date | None = None) -> Decimal:
+    """Reserva comercial vigente (crm_reservas ATIVA e não vencida) que segura o saldo do local (V10 AUT-025).
+
+    Não conta as reservas do próprio documento: as de origem PEDIDO cujo pedido está em `movimentos` e as do
+    cliente do documento (`clientes`) — a nota do cliente consome o que foi reservado para ele."""
+    from app.modules.comercial.models import Reserva as ReservaComercial
+    hoje = hoje or date.today()
+    movimentos, clientes = movimentos or set(), clientes or set()
+    linhas = db.execute(select(ReservaComercial.quantidade, ReservaComercial.origem, ReservaComercial.origem_id,
+                               ReservaComercial.cliente_id).where(
+        ReservaComercial.produto_id == produto_id, ReservaComercial.local_id == local_id,
+        ReservaComercial.estado == "ATIVA", ReservaComercial.validade >= hoje)).all()
+    return sum((qtd for qtd, origem, origem_id, cliente_id in linhas
+                if not (origem == "PEDIDO" and origem_id in movimentos) and cliente_id not in clientes), ZERO)
+
+
 def consumir_reservas(db: Session, produto_id: int, local_id: int, quantidade: Decimal, *,
                       movimentos: set[int] | None = None, reservas: set[int] | None = None) -> None:
     """A saída do próprio documento consome a reserva dele (total ou parcial)."""
