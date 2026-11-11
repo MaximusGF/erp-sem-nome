@@ -59,6 +59,12 @@ def _entregar_outbox(db: Session) -> str:
     return f"outbox: {r}"
 
 
+def _reacoes_internas(db: Session) -> str:  # claude-2 — V10
+    from app.modules.integracoes import reacoes
+    r = reacoes.processar_reacoes(db)
+    return f"reações internas: {r['OK']} ok, {r['IGNORADO']} ignorada(s), {r['ERRO']} com erro"
+
+
 def _expirar_pix(db: Session) -> str:
     from app.modules.cobranca.models import ATIVA, CobrancaPix
     expiradas = 0
@@ -173,6 +179,9 @@ ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     "escalonar_workflow": ("Escalonar etapas de aprovação vencidas", _escalonar_workflow),
     "avisar_atrasos": ("Avisar aprovadores de prazos vencidos", _avisar_atrasos),
     "entregar_outbox": ("Entregar eventos e webhooks pendentes", _entregar_outbox),
+    # claude-2 — V10: reações internas aos eventos e rotinas que só rodavam no clique
+    "reacoes_internas": ("Executar as reações internas aos eventos (lead no CRM, tarefas, recálculos)",
+                         _reacoes_internas),
     "expirar_pix": ("Expirar cobranças Pix vencidas", _expirar_pix),
     "regua_cobranca": ("Executar a régua de cobrança do dia", _regua_cobranca),
     "coletar_retornos": ("Coletar retornos bancários nas pastas/SFTP", _coletar_retornos),
