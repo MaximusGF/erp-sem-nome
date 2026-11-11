@@ -249,3 +249,10 @@ As compras compartilhadas não criaram coluna em tabela existente: o recebimento
 - A NF de devolução é informada (número/chave); a emissão fica no módulo Fiscal.
 - Importação: preços (`PRECOS`), fornecedores (`FORNECEDORES`) e histórico de pedidos (`COMPRAS_HISTORICO`)
   entram pela central de importações; pedidos antigos ficam só para consulta, não viram OC.
+
+## V10 — pacote A (suprimento)
+
+- **Confirmação da OC (AUT-018):** parâmetro `horas_sla_confirmacao` por coligada (padrão 48 h; `GET/PUT /api/compras/parametros-confirmacao`). A rotina `v10a_cobrar_confirmacoes` cobra, no máximo uma vez por dia, a OC emitida sem resposta do fornecedor (follow-up COBRANCA, aviso ao comprador e mensagem no portal). O fornecedor propõe nova data pelo portal (`POST /portal-fornecedor/pedidos/{id}/propor-data`) e a OC só muda quando o comprador aceita (`POST /compras/ordens/{id}/propostas-data/{pid}/decidir`); a recusa exige motivo. Código: `modules/compras/confirmacao_v10.py`.
+- **Reprogramação (AUT-009/F13):** reprogramar a OC recalcula as promessas em proposta e avisa donos e solicitante.
+- **Fornecedor (AUT-020/F05):** scorecard mensal automático, indicador de resposta e reavaliação periódica.
+- **Requisição:** coluna `origem` (ex.: `SUGESTAO:12,13`) para o rastreio inverso da reposição (AUT-016).

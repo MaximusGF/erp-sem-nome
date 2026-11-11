@@ -192,6 +192,13 @@ def _v10a_cobrar_confirmacoes(db: Session) -> str:
     return f"confirmação de OC: {confirmacao_v10.cobrar_confirmacoes(db)['cobradas']} cobrança(s)"
 
 
+def _v10a_reposicao_diaria(db: Session) -> str:
+    from app.modules.estoque import reposicao_v10
+    r = reposicao_v10.reposicao_diaria(db)
+    return "reposição automática: já rodou hoje" if r["ja_rodou"] else (
+        f"reposição automática: {r['requisicoes']} requisição(ões), {r['acima_do_teto']} sugestão(ões) acima do teto")
+
+
 ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     "escalonar_workflow": ("Escalonar etapas de aprovação vencidas", _escalonar_workflow),
     "avisar_atrasos": ("Avisar aprovadores de prazos vencidos", _avisar_atrasos),
@@ -230,6 +237,8 @@ ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
                                     _v10a_reavaliar_fornecedores),
     "v10a_cobrar_confirmacoes": ("Cobrar a confirmação de OC vencida no SLA (follow-up, comprador e portal) (AUT-018)",
                                  _v10a_cobrar_confirmacoes),
+    "v10a_reposicao_diaria": ("Calcular a reposição e gerar requisição de compra dentro do teto (AUT-016)",
+                              _v10a_reposicao_diaria),
 }
 
 

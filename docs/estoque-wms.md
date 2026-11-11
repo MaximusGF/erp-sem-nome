@@ -111,3 +111,8 @@ consumo; tolerância do inventário; dias de alerta de validade; dias padrão da
   - **Custo médio:** o retorno volta pelo custo da remessa, que pode diferir do custo médio do local `CSG-TERC`
     quando há várias remessas.
 - MRP (necessidade por estrutura de produto) fica em Produção e MRP.
+
+## V10 — pacote A (suprimento)
+
+- **Reserva comercial (AUT-025):** a reserva entra no disponível e reservar trava o saldo.
+- **Reposição automática (AUT-016):** `GET/PUT /api/estoque/reposicao/automatica` liga a rotina `v10a_reposicao_diaria` por filial com teto de valor. Uma vez por dia ela calcula a reposição e gera uma requisição de compra em RASCUNHO com o que cabe no teto; o excedente fica PENDENTE com o motivo, para decisão manual. Nunca emite OC. Código: `modules/estoque/reposicao_v10.py`.

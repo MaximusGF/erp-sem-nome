@@ -233,6 +233,8 @@ api.include_router(cep_publico)  # CEP consultado pelo servidor (a CSP do site n
 from app.modules.compras import confirmacao_v10 as v10a_confirmacao  # noqa: E402
 api.include_router(v10a_confirmacao.router)
 api.include_router(v10a_confirmacao.portal)
+from app.modules.estoque import reposicao_v10 as v10a_reposicao  # noqa: E402
+api.include_router(v10a_reposicao.router)
 
 
 @api.get("/health", tags=["Core"])
