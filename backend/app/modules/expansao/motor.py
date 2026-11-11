@@ -359,7 +359,7 @@ def executar(db: Session, ctx, e: Entidade, r: RegistroExpansao, acao: str, vers
         n_ev = db.scalar(select(func.count()).select_from(EventoExpansao).where(EventoExpansao.registro_id == r.id)) or 0
         publicar_evento(db, t.evento, f"exp_{e.tipo}", r.id, n_ev + 1, coligada_id=r.coligada_id, filial_id=r.filial_id,
                         ator=f"usuario:{ctx.usuario.id}", dados={"numero": r.numero, "tipo": e.tipo, "estado": r.estado})
-        if t.evento == "qualified_lead_created":  # claude-2 — V10 pacote C: o lead aparece no CRM na hora
+        if t.evento in ("qualified_lead_created", "showroom_visit_registered"):  # claude-2 — V10 pacote C: o lead aparece no CRM na hora
             from app.modules.integracoes.reacoes import processar_agora
             processar_agora(db, t.evento)
     db.flush()

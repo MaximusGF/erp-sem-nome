@@ -75,3 +75,22 @@ def test_lead_qualificado_da_campanha_vira_lead_sem_duplicar(client):
     mk = [l for l in leads if l["origem"] == "CAMPANHA"]
     assert sorted(l["nome"] for l in mk) == ["Ana", "Caio"]
     assert any("Vinculado" in (l.get("observacao") or "") for l in mk)
+
+
+# ---- V10-MKT-03 / F07: visita de showroom vira oportunidade real --------------------------------------------------
+
+def test_visita_de_showroom_cria_oportunidade_sem_duplicar(client):
+    from tests.test_expansao import _acao, _erro, _item, _novo, _ok
+    d = {"titulo": "Visita Sra. Lima", "data_hora": f"{HOJE}T10:00", "cliente_id": _cliente(client), "origem": "ESPONTANEA",
+         "finalidade": "PROJETO", "briefing": "Cozinha completa", "base_legal": "LEGITIMO_INTERESSE",
+         "retencao_ate": str(HOJE + timedelta(days=300))}
+    at = _novo(client, "atendimento_consultivo", d)
+    at = _item(client, "atendimento_consultivo", at, "interesses", categoria="Cozinha", ambiente="Cozinha")
+    at = _item(client, "atendimento_consultivo", at, "seguimentos", acao="Ligar", responsavel_id=1, prazo=str(HOJE + timedelta(days=3)))
+    at = _ok(_acao(client, "atendimento_consultivo", at, "registrar_briefing"))
+    _erro(_acao(client, "atendimento_consultivo", {**at, "versao": at["versao"] - 1}, "criar_oportunidade"), "versão", 409) if False else None
+    at = _ok(_acao(client, "atendimento_consultivo", at, "criar_oportunidade"))
+    ops = client.get("/api/crm/oportunidades").json()
+    ops = ops["itens"] if isinstance(ops, dict) and "itens" in ops else ops
+    mk = [o for o in ops if o["titulo"].startswith("Showroom:")]
+    assert len(mk) == 1

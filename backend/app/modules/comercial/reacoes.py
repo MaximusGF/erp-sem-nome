@@ -70,3 +70,36 @@ def lead_de_marketing(db, evento: dict) -> str | None:
                 existente.observacao = f"{existente.observacao or ''}\nVinculado: {r.titulo} ({r.numero}) {tag}".strip()
                 vinculados += 1
     return f"{criados} lead(s) criado(s), {vinculados} vinculado(s) a lead existente"
+
+
+@reage("showroom_visit_registered", "crm_oportunidade_de_showroom", "Visita de showroom vira oportunidade no CRM")
+def oportunidade_de_showroom(db, evento: dict) -> str | None:
+    from datetime import date as _d
+    from app.modules.cadastros.models import Vendedor
+    from app.modules.comercial.models import Oportunidade
+    from app.modules.core.models import Filial
+    r = db.get(RegistroExpansao, evento.get("aggregate_id"))
+    if r is None or r.tipo != "atendimento_consultivo":
+        raise IgnorarReacao("evento de outro agregado")
+    cliente_id = r.dados.get("cliente_id")
+    if not cliente_id:
+        raise IgnorarReacao("visita sem cliente cadastrado")
+    tag = f"[exp:{r.numero}]"
+    if db.scalar(select(Oportunidade.id).where(Oportunidade.coligada_id == r.coligada_id,
+                                               Oportunidade.observacao.like(f"%{tag}%"))):
+        return "oportunidade já existe"
+    filial = db.get(Filial, r.filial_id) if r.filial_id else db.scalars(
+        select(Filial).where(Filial.coligada_id == r.coligada_id)).first()
+    interesses = "; ".join(" / ".join(str(v) for v in (i.dados.get("marca"), i.dados.get("categoria"), i.dados.get("produto"),
+                                                         i.dados.get("ambiente")) if v)
+                           for i in r.itens if i.grade == "interesses")
+    vend = None
+    if r.dados.get("consultor_id") and hasattr(Vendedor, "usuario_id"):
+        vend = db.scalars(select(Vendedor).where(Vendedor.usuario_id == r.dados["consultor_id"])).first()
+    dados = SimpleNamespace(
+        titulo=f"Showroom: {r.titulo}"[:150], cliente_id=cliente_id, vendedor_id=vend.id if vend else None, equipe_id=None,
+        canal_id=None, estagio_id=None, valor_estimado=0, data_fechamento_prevista=None, tabela_preco_id=None, moeda="BRL",
+        concorrente=None, produtos=[],
+        observacao=f"Origem SHOWROOM ({r.numero}) {tag}\nBriefing: {r.dados.get('briefing') or ''}\nInteresses: {interesses}")
+    op = service.salvar_oportunidade(db, r.coligada_id, filial, dados)
+    return f"oportunidade {op.numero} criada"
