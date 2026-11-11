@@ -187,6 +187,11 @@ def _v10a_reavaliar_fornecedores(db: Session) -> str:
     return f"reavaliação de fornecedores: {rotinas_v10.reavaliar_fornecedores(db)['reavaliacoes']} aberta(s)"
 
 
+def _v10a_cobrar_confirmacoes(db: Session) -> str:
+    from app.modules.compras import confirmacao_v10
+    return f"confirmação de OC: {confirmacao_v10.cobrar_confirmacoes(db)['cobradas']} cobrança(s)"
+
+
 ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     "escalonar_workflow": ("Escalonar etapas de aprovação vencidas", _escalonar_workflow),
     "avisar_atrasos": ("Avisar aprovadores de prazos vencidos", _avisar_atrasos),
@@ -223,6 +228,8 @@ ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
                                 _v10a_scorecards_mensais),
     "v10a_reavaliar_fornecedores": ("Abrir reavaliação de fornecedor com homologação perto do vencimento (F05)",
                                     _v10a_reavaliar_fornecedores),
+    "v10a_cobrar_confirmacoes": ("Cobrar a confirmação de OC vencida no SLA (follow-up, comprador e portal) (AUT-018)",
+                                 _v10a_cobrar_confirmacoes),
 }
 
 
