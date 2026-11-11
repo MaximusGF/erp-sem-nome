@@ -107,6 +107,9 @@ def registrar_followup(db: Session, oc: OrdemCompra, dados, usuario_id: int) -> 
     base.evento(db, "OC", oc.id, f"Follow-up: {dados.tipo}", dados.ocorrencia, filial_id=oc.filial_id,
                 requisicao_id=oc.requisicao_id, usuario_id=usuario_id)
     db.flush()
+    if dados.tipo == "REPROGRAMACAO":  # V10 AUT-009/F13: promessas em proposta e avisos já nesta requisição
+        from app.modules.integracoes import reacoes
+        reacoes.processar_agora(db, "supplier_eta_changed")
     return f
 
 
