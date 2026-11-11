@@ -40,3 +40,38 @@ def test_aceitar_e_converter_recusam_preco_adulterado(client):
         db.commit()
     r = client.post(f"{API}/orcamentos/{o['id']}/aceitar")
     assert r.status_code == 422 and "vigente" in r.json()["detail"]
+
+
+# ---- AUT-006: lead qualificado de campanha/evento vira lead no CRM -----------------------------------------------
+
+def test_lead_qualificado_da_campanha_vira_lead_sem_duplicar(client):
+    from tests.test_expansao import X, _acao, _erro, _item, _novo, _ok
+    from tests.test_qualidade import _segundo  # noqa: F401
+    seg = _novo(client, "segmento", {"titulo": "Arq", "criterios": "Arquitetos ativos em Manaus", "base_legal": "CONSENTIMENTO",
+                                     "canais_permitidos": ["EMAIL"]})
+    seg = _ok(_acao(client, "segmento", seg, "simular", tamanho_estimado=100, com_consentimento=60))
+    seg = _ok(_acao(client, "segmento", seg, "ativar"))
+    camp = _novo(client, "campanha", {"codigo": "C9", "titulo": "Lançamento", "objetivo": "Gerar visitas ao showroom",
+                                      "marca": "Bontempo", "segmento_id": seg["id"], "inicio": str(HOJE),
+                                      "fim": str(HOJE + timedelta(days=30))})
+    mat = _novo(client, "material_marca", {"titulo": "Arte", "marca": "Bontempo", "tipo_peca": "ARTE"})
+    png = ("arte.png", b"\x89PNG\r\n\x1a\narte", "image/png")
+    assert client.post(f"{X}/material_marca/{mat['id']}/anexos", files={"arquivo": png}).status_code == 201
+    from tests.test_qualidade import _segundo
+    _, h2 = _segundo(client, "marketing3@erp.local")
+    mat = _ok(client.get(f"{X}/material_marca/{mat['id']}"))
+    mat = _ok(_acao(client, "material_marca", mat, "revisar"))
+    mat = _ok(_acao(client, "material_marca", mat, "aprovar", h=h2))
+    camp = _item(client, "campanha", camp, "canais", canal="EMAIL", material_id=mat["id"])
+    camp = _ok(_acao(client, "campanha", camp, "revisar"))
+    camp = _ok(_acao(client, "campanha", camp, "publicar"))
+    for nome, contato in (("Ana", "ana@x.com"), ("Ana Dup", "ana@x.com"), ("Caio", "11999990000")):
+        camp = _item(client, "campanha", camp, "leads", nome=nome, contato=contato, origem="FORMULARIO",
+                     consentimento=True, base_legal="CONSENTIMENTO", status="QUALIFICADO")
+    camp = _ok(_acao(client, "campanha", camp, "executar"))
+    camp = _ok(_acao(client, "campanha", camp, "encaminhar_leads"))
+    leads = client.get("/api/crm/leads").json()
+    leads = leads["itens"] if isinstance(leads, dict) and "itens" in leads else leads
+    mk = [l for l in leads if l["origem"] == "CAMPANHA"]
+    assert sorted(l["nome"] for l in mk) == ["Ana", "Caio"]
+    assert any("Vinculado" in (l.get("observacao") or "") for l in mk)

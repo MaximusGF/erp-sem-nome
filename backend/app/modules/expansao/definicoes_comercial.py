@@ -246,7 +246,7 @@ registrar(Entidade(
     grades=[Grade("convidados", "Convidados", [Campo("nome", "Nome", obrigatorio=True), Campo("email", "E-mail"),
                                                Campo("consentimento", "Consentimento", "bool"), Campo("base_legal", "Base legal", "opcao", opcoes=BASES)]),
             Grade("presencas", "Presenças", [Campo("nome", "Nome", obrigatorio=True), Campo("presente", "Presente", "bool"),
-                                             Campo("interesse", "Interesse"), Campo("consentimento_contato", "Consente contato comercial", "bool"),
+                                             Campo("interesse", "Interesse"), Campo("email", "E-mail"), Campo("telefone", "Telefone"), Campo("consentimento_contato", "Consente contato comercial", "bool"),
                                              Campo("converter", "Converter em lead", "bool")], editavel_em=("INSCRICOES_ABERTAS", "REALIZADO"))],
     transicoes=[
         Transicao("montar", "Montar evento", ("PLANEJAMENTO",), "EM_PREPARACAO"),
