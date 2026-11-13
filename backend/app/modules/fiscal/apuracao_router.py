@@ -538,3 +538,10 @@ def registrar_entrega(id: int, dados: EntregaIn, ctx: Contexto = Depends(perm(OB
                                      dados.observacao, db.info.get("usuario_id"))
     db.commit()
     return _linha(e)
+
+
+# claude-2 — V10 AUT-056: ordem de compra sugerida para o XML recebido (associação sugerida, não escrituração)
+@router.get("/entradas-xml/{id}/sugestao-oc")
+def sugestao_oc(id: int, ctx: Contexto = Depends(perm(ENTRADAS, "consultar")), db: Session = Depends(get_db)):
+    from app.modules.fiscal import dfe_rotina
+    return dfe_rotina.sugerir_oc(db, _entrada(db, id, ctx))

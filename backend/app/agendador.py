@@ -186,6 +186,11 @@ def _nfe_retentativas(db: Session) -> str:
     return rotinas_v10_e2.nfe_retentativas(db)
 
 
+def _dfe_distribuicao(db: Session) -> str:
+    from app import rotinas_v10_e2
+    return rotinas_v10_e2.dfe_distribuicao(db)
+
+
 ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     "escalonar_workflow": ("Escalonar etapas de aprovação vencidas", _escalonar_workflow),
     "avisar_atrasos": ("Avisar aprovadores de prazos vencidos", _avisar_atrasos),
@@ -222,6 +227,7 @@ ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
                                      _tarefas_fechamento_atrasadas),
     "nfe_retentativas": ("Avaliar quais rejeições transitórias da NF-e já podem ser reenviadas (backoff e limite)",
                          _nfe_retentativas),
+    "dfe_distribuicao": ("Consultar a distribuição DF-e por filial (respeitando o intervalo do NSU)", _dfe_distribuicao),
 }
 
 
