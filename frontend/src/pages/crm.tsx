@@ -48,16 +48,16 @@ const Eventos = ({ eventos }: { eventos: any[] }) => eventos?.length ? <>
     <tbody>{eventos.map(e => <tr key={e.id}><td>{dataBR(e.data)} {String(e.data).slice(11, 16)}</td><td>{e.acao}</td><td>{e.de ?? '—'}</td><td>{e.para ?? '—'}</td><td>{e.motivo ?? ''}</td></tr>)}</tbody></table></div>
 </> : null
 
-type ItemProduto = { produto_id: number | null; quantidade: number; desconto_percentual: number; preco?: number | null }
+type ItemProduto = { configuracao_id?: number | null; produto_id: number | null; quantidade: number; desconto_percentual: number; preco?: number | null }
 function GradeProdutos({ itens, setItens, produtos, rotuloPreco = 'Preço (vazio = tabela)' }: { itens: ItemProduto[]; setItens: (i: ItemProduto[]) => void; produtos: any[]; rotuloPreco?: string }) {
   const set = (i: number, k: string, v: any) => setItens(itens.map((x, j) => j === i ? { ...x, [k]: v } : x))
   return <>
     <div className="tabela"><table>
       <thead><tr><th>Produto</th><th className="num">Quantidade</th><th className="num">{rotuloPreco}</th><th className="num">Desconto %</th><th></th></tr></thead>
       <tbody>{itens.map((it, i) => <tr key={i}>
-        <td><Sel itens={produtos} value={it.produto_id} vazio="Produto…" onChange={v => set(i, 'produto_id', v)} /></td>
-        <td><input type="number" style={{ width: 90 }} value={it.quantidade} onChange={e => set(i, 'quantidade', e.target.value)} /></td>
-        <td><input type="number" step="0.01" style={{ width: 100 }} value={it.preco ?? ''} onChange={e => set(i, 'preco', e.target.value === '' ? null : e.target.value)} /></td>
+        <td>{it.configuracao_id ? <span>Item configurado nº {it.configuracao_id} <span className="muted">(preço congelado)</span></span> : <Sel itens={produtos} value={it.produto_id} vazio="Produto…" onChange={v => set(i, 'produto_id', v)} />}</td>
+        <td><input type="number" style={{ width: 90 }} value={it.configuracao_id ? 1 : it.quantidade} disabled={!!it.configuracao_id} onChange={e => set(i, 'quantidade', e.target.value)} /></td>
+        <td><input type="number" step="0.01" style={{ width: 100 }} value={it.preco ?? ''} disabled={!!it.configuracao_id} onChange={e => set(i, 'preco', e.target.value === '' ? null : e.target.value)} /></td>
         <td><input type="number" step="0.01" style={{ width: 80 }} value={it.desconto_percentual} onChange={e => set(i, 'desconto_percentual', e.target.value)} /></td>
         <td><button className="pequeno" onClick={() => setItens(itens.filter((_, j) => j !== i))}>×</button></td></tr>)}</tbody>
     </table></div>
@@ -327,7 +327,7 @@ export function Orcamentos() {
   const abrir = (id: number) => api(`${B}/orcamentos/${id}`).then(setDet).catch(e => setErro(e.message))
   const novo = { cliente_id: null, vendedor_id: null, canal_id: null, tabela_preco_id: null, condicao_pagamento_id: null, data_operacao: hoje(), validade: hoje(15), moeda: 'BRL', valor_frete: 0, observacao: '', itens: [{ produto_id: null, quantidade: 1, desconto_percentual: 0, preco: null }] }
   const salvar = () => tentar(() => api(form.id ? `${B}/orcamentos/${form.id}` : `${B}/orcamentos`, {
-    method: form.id ? 'PUT' : 'POST', body: { ...form, itens: form.itens.map((i: any) => ({ produto_id: i.produto_id, quantidade: i.quantidade, desconto_percentual: i.desconto_percentual, preco_tabela: nulo(i.preco) })) },
+    method: form.id ? 'PUT' : 'POST', body: { ...form, itens: form.itens.map((i: any) => ({ produto_id: i.produto_id, quantidade: i.quantidade, desconto_percentual: i.desconto_percentual, preco_tabela: nulo(i.preco), ...(i.configuracao_id ? { configuracao_id: i.configuracao_id } : {}) })) },
   }), setErro, () => { setForm(null); carregar() })
   const acao = async (caminho: string, body?: any, pergunta?: string) => {
     if (pergunta && !(await confirmar(pergunta))) return

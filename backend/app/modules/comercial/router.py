@@ -521,6 +521,12 @@ def ficha_arquiteto(parceiro_id: int, ctx: Contexto = Depends(perm(CAR, "consult
 @router.put("/arquitetos/{parceiro_id}/ficha")
 def salvar_ficha_arquiteto(parceiro_id: int, dados: s.FichaArquitetoIn, ctx: Contexto = Depends(perm(CAR, "alterar")),
                            db: Session = Depends(get_db)):
+    if not _ve_preferencias(db, ctx, parceiro_id):
+        # quem não é da carteira não lê nem grava preferências; só mexe no próximo contato
+        if dados.preferencias is not None:
+            raise HTTPException(403, "As preferências do arquiteto só podem ser alteradas por quem atende a carteira dele")
+        atual = service.ficha_arquiteto(db, ctx.coligada.id, parceiro_id, True)
+        dados = dados.model_copy(update={"preferencias": atual["preferencias"], "autoriza_dados": atual["autoriza_dados"]})
     service.salvar_ficha_arquiteto(db, ctx.coligada.id, parceiro_id, dados)
     db.commit()
     return service.ficha_arquiteto(db, ctx.coligada.id, parceiro_id, _ve_preferencias(db, ctx, parceiro_id))

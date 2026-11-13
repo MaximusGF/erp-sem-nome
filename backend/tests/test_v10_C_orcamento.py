@@ -223,3 +223,41 @@ def test_ficha_do_arquiteto_visita_preferencias_e_proximo_contato(client):
         db.query(FichaArquiteto).update({"proximo_contato": HOJE - timedelta(days=2)})
         db.commit()
     assert "vencido" in client.get(f"{API}/arquitetos/{arq}/ficha").json()["avisos"][0]
+
+
+def test_editar_rascunho_preserva_item_configurado(client):
+    """O front reenvia configuracao_id ao salvar; o item não volta a ser recalculado como produto comum."""
+    _politica(client)
+    client, r, esc = _config_fechada(client)
+    I = "/api/inteligencia"
+    c = client.post(f"{I}/configurador/configuracoes", json={"regra_id": r["id"], "escolhas": esc}).json()
+    c = client.post(f"{I}/configurador/configuracoes/{c['id']}/fechar").json()
+    o = client.post(f"{API}/orcamentos", json=_corpo(client, 0)).json()
+    o = client.post(f"{API}/orcamentos/{o['id']}/levar-configuracao", json={"configuracao_id": c["id"]}).json()
+    corpo = {k: o[k] for k in ("cliente_id", "vendedor_id", "condicao_pagamento_id", "validade")}
+    corpo["itens"] = [{"produto_id": i["produto_id"], "quantidade": i["quantidade"], "desconto_percentual": i["desconto_percentual"],
+                       "preco_tabela": i["preco_tabela"], **({"configuracao_id": i["configuracao_id"]} if i["configuracao_id"] else {})}
+                      for i in o["itens"]]
+    r2 = client.put(f"{API}/orcamentos/{o['id']}", json=corpo)
+    assert r2.status_code == 200, r2.text
+    cfg = [i for i in r2.json()["itens"] if i["configuracao_id"]]
+    assert len(cfg) == 1 and cfg[0]["hash_configuracao"] == c["hash_snapshot"] and float(cfg[0]["preco_unitario"]) == float(c["preco"])
+
+
+def test_ficha_do_arquiteto_preferencias_so_para_quem_e_da_carteira(client):
+    from tests.test_escopo_registro import _perfil, _usuario
+    meu = client.post("/api/cadastros/vendedores", json={"nome": "Ana Vendas", "email": "ana@erp.local"}).json()
+    arq = _cliente(client)
+    assert client.post(f"{API}/carteira", json={"vendedor_id": _vendedor(client), "cliente_id": arq}).status_code in (201, 422)
+    assert client.put(f"{API}/arquitetos/{arq}/ficha", json={"preferencias": "Linho claro", "autoriza_dados": True}).status_code == 200
+    perfil = _perfil(client, "COMERCIAL", "ARQV", [{"recurso": "CRM_CARTEIRA", "acoes": ["consultar", "alterar"]}])
+    _, h = _usuario(client, "ana@erp.local", {"COMERCIAL": perfil})
+    assert client.post("/api/seguranca/escopos", json={"recurso": "CLIENTES", "campo": "vendedor_id", "perfil_id": perfil,
+                                                       "proprio_usuario": True}).status_code == 201
+    f = client.get(f"{API}/arquitetos/{arq}/ficha", headers=h)
+    assert f.status_code == 200, f.text
+    assert f.json()["preferencias"] is None and f.json()["preferencias_ocultas"] is True
+    assert client.put(f"{API}/arquitetos/{arq}/ficha", headers=h, json={"preferencias": "Outra"}).status_code == 403
+    ok = client.put(f"{API}/arquitetos/{arq}/ficha", headers=h, json={"proximo_contato": str(HOJE + timedelta(days=5))})
+    assert ok.status_code == 200 and ok.json()["preferencias"] is None
+    assert client.get(f"{API}/arquitetos/{arq}/ficha").json()["preferencias"] == "Linho claro"
