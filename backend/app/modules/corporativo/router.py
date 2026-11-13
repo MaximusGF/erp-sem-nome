@@ -695,9 +695,10 @@ def visualizar_politica(id: int, ctx: Contexto = Depends(get_ctx), db: Session =
 
 @router.post("/politicas/{id}/ciencia")
 def dar_ciencia(id: int, ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
-    c = service.registrar_ciencia(db, _politica(db, id), ctx.usuario.id)
+    c = service.registrar_ciencia(db, _politica(db, id), ctx.usuario.id, ctx.coligada.id,
+                                  ctx.filiais_ids[0] if ctx.filiais_ids else None)
     db.commit()
-    return {"versao_id": c.versao_id, "em": c.em}
+    return {"versao_id": c.versao_id, "em": c.em, "documento_id": c.documento_id}
 
 
 # ---- organograma e hierarquia de chefias (ERP-0005) -----------------------------------------------

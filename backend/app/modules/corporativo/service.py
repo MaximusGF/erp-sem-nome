@@ -518,7 +518,8 @@ def registrar_visualizacao(db: Session, p: Politica, usuario_id: int) -> Visuali
     return x
 
 
-def registrar_ciencia(db: Session, p: Politica, usuario_id: int) -> CienciaPolitica:
+def registrar_ciencia(db: Session, p: Politica, usuario_id: int, coligada_id: int | None = None,
+                      filial_id: int | None = None) -> CienciaPolitica:
     v = versao_vigente(p)
     if v is None or p.estado != "VIGENTE":
         raise RegraNegocio("Política sem versão vigente")
@@ -531,6 +532,21 @@ def registrar_ciencia(db: Session, p: Politica, usuario_id: int) -> CienciaPolit
         c = CienciaPolitica(versao_id=v.id, usuario_id=usuario_id)
         db.add(c)
         db.flush()
+    if c.documento_id is None and coligada_id and filial_id:  # V10 F25: a ciência também fica no DMS (prova com hash)
+        from hashlib import sha256
+        from app.modules.core.models import Usuario
+        from app.modules.documentos import service as dms
+        u = db.get(Usuario, usuario_id)
+        corpo = (f"CIÊNCIA DE POLÍTICA\nPolítica: {p.codigo} - {p.titulo}\nRevisão: {v.revisao}\n"
+                 f"Hash do texto: {sha256((v.texto or '').encode()).hexdigest()}\n"
+                 f"Colaborador: {u.nome if u else usuario_id} (usuário {usuario_id})\n"
+                 f"Data/hora: {c.em:%d/%m/%Y %H:%M:%S}\n").encode("utf-8")
+        doc = dms.registrar_do_sistema(
+            db, coligada_id=coligada_id, filial_id=filial_id, proprietario_id=usuario_id,
+            titulo=f"Ciência da política {p.codigo} rev. {v.revisao}", tipo="CIENCIA_POLITICA", area="Compliance",
+            nome_arquivo=f"ciencia_{p.codigo}_rev{v.revisao}_u{usuario_id}.txt", conteudo=corpo,
+            motivo="Ciência registrada pelo colaborador", tags=f"politica,{p.codigo}")
+        c.documento_id = doc.id
     from app.modules.workflow.notificacoes import resolver_origem
     resolver_origem(db, "POLITICA", v.id, usuario_id)  # V10 MEU-T11: aviso encerrado com a ciência
     return c

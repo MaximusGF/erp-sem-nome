@@ -39,3 +39,17 @@ def test_publico_por_perfil_limita_quem_recebe_pendencia(client):
     assert client.get(f"/api/corporativo/politicas/{p['id']}/ciencias").json()["pendentes"] == []
     assert not [n for n in client.get("/api/workflow/notificacoes", headers=aprovador).json()["itens"]
                 if "POL-V10B" in n["titulo"] or "Política POL-V10B" in n["titulo"]]
+
+
+def test_ciencia_tambem_fica_no_dms(client):
+    uid, aprovador = _outro(client)
+    p = _publicar(client, aprovador, "POL-V10C", aprovador_id=uid)
+    url = f"/api/corporativo/politicas/{p['id']}"
+    assert client.post(f"{url}/ciencia").status_code == 422  # sem leitura: nada vai ao DMS
+    client.post(f"{url}/visualizar")
+    r = client.post(f"{url}/ciencia")
+    assert r.status_code == 200 and r.json()["documento_id"]
+    doc = client.get(f"/api/documentos/{r.json()['documento_id']}")
+    assert doc.status_code == 200, doc.text
+    assert doc.json()["tipo"] == "CIENCIA_POLITICA" and doc.json()["estado"] == "PUBLICADO"
+    assert client.post(f"{url}/ciencia").json()["documento_id"] == r.json()["documento_id"]  # idempotente

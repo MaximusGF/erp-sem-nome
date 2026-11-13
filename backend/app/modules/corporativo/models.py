@@ -220,6 +220,7 @@ class CienciaPolitica(Base):
     versao_id: Mapped[int] = mapped_column(ForeignKey("corp_politica_versoes.id", ondelete="CASCADE"), index=True)
     usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
     em: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    documento_id: Mapped[int | None] = mapped_column(ForeignKey("doc_documentos.id"))  # V10 F25: registro no DMS
 
 
 class VisualizacaoPolitica(Base):
