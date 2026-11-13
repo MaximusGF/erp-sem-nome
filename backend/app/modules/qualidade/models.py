@@ -221,6 +221,9 @@ class Capa(Timestamped, Base):
     verificado_por: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
     verificado_em: Mapped[date | None]
     motivo_cancelamento: Mapped[str | None] = mapped_column(String(300))
+    # claude-2 — V10 pacote B (AUT-081): quando a eficácia pode ser verificada e a última cobrança enviada
+    data_verificacao_prevista: Mapped[date | None]
+    ultima_cobranca_eficacia: Mapped[date | None]
 
     acoes: Mapped[list["AcaoCapa"]] = relationship(cascade="all, delete-orphan", lazy="selectin",
                                                    order_by="AcaoCapa.id")

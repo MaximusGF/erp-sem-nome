@@ -894,6 +894,8 @@ def concluir_acao(db: Session, capa: Capa, acao_id: int, evidencia: str, usuario
         date.today()
     if all(a.status == "CONCLUIDA" for a in capa.acoes):
         capa.status = "EM_VERIFICACAO"
+        from app.modules.qualidade import eficacia_v10  # claude-2 — V10-AUT-081
+        eficacia_v10.agendar_verificacao(db, capa)
     evento(db, "CAPA", capa.id, "Ação concluída", acao.descricao, usuario_id)
     db.flush()
     return capa
