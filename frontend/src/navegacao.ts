@@ -115,7 +115,8 @@ export const AREAS: Area[] = [
         ['/logistica/romaneios', 'Romaneio de carga', 'LOG_TRANSPORTES'], ['/logistica/rastreamento', 'Rastreamento de cargas', 'LOG_TRANSPORTES'],
         ['/logistica/consolidacao', 'Consolidação de cargas', 'LOG_TRANSPORTES'], ['/logistica/containers', 'Containers', 'LOG_CONTAINERS'],
         ['/logistica/ocorrencias', 'Ocorrências de transporte', 'LOG_ENTREGAS'], ['/logistica/comprovantes', 'Comprovantes de entrega', 'LOG_ENTREGAS'],
-        ['/logistica/custos', 'Fretes e custos', 'LOG_CUSTOS'], ['/logistica/indicadores', 'Indicadores de entrega', 'LOG_INDICADORES']] },
+        ['/logistica/custos', 'Fretes e custos', 'LOG_CUSTOS'], ['/logistica/indicadores', 'Indicadores de entrega', 'LOG_INDICADORES'],
+        ['/logistica/agenda', 'Agenda de entrega', 'LOG_AGENDA']] },  // claude-2 — V10 pacote A2
     ],
   },
   {
@@ -238,7 +239,8 @@ export const AREAS: Area[] = [
         ['/patrimonio/inventarios', 'Inventário patrimonial', 'PAT_INVENTARIO'], ['/patrimonio/ajustes', 'Ajustes e reavaliações', 'PAT_AJUSTES'],
         ['/patrimonio/baixas', 'Baixa e alienação', 'PAT_BAIXAS'], ['/patrimonio/manutencoes', 'Manutenção do patrimônio', 'PAT_MANUTENCAO'],
         ['/patrimonio/seguros', 'Seguros', 'PAT_SEGUROS'], ['/patrimonio/relatorios', 'Relatórios', 'PAT_RELATORIOS'],
-        ['/patrimonio/grupos', 'Grupos patrimoniais', 'PAT_GRUPOS'], ['/patrimonio/parametros', 'Parâmetros e importação', 'PAT_PARAMETROS']] },
+        ['/patrimonio/grupos', 'Grupos patrimoniais', 'PAT_GRUPOS'], ['/patrimonio/parametros', 'Parâmetros e importação', 'PAT_PARAMETROS'],
+        ['/patrimonio/leitura', 'Leitura de etiqueta (QR)', 'PAT_INVENTARIO']] },  // claude-2 — V10 pacote A2
     ],
   },
   {

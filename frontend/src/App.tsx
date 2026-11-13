@@ -35,6 +35,8 @@ const { Kardex, Saldos } = modulo(() => import('./pages/estoque'))
 const Wms = modulo(() => import('./pages/estoque_wms')) // claude-2
 const { Consignacoes } = modulo(() => import('./pages/estoque_consignacao')) // claude-1 — fechamento
 const { TransportadorasRotas } = modulo(() => import('./pages/logistica_rotas')) // claude-1 — fechamento
+const { AgendaEntrega } = modulo(() => import('./pages/logistica_agenda')) // claude-2 — V10 pacote A2
+const { LeituraQR } = modulo(() => import('./pages/patrimonio_qr')) // claude-2 — V10 pacote A2
 const { RetencaoAuditoria } = modulo(() => import('./pages/implantacao')) // claude-1 — produção
 const Eng = modulo(() => import('./pages/engenharia')) // engenharia Bontempo
 const EngOp = modulo(() => import('./pages/engenharia_operacao'))
@@ -173,6 +175,7 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/estoque/conferencias', <Wms.ConferenciasFisicas />], ['/estoque/separacao', <Wms.Separacoes />], ['/estoque/expedicao', <Wms.Expedicoes />],
   ['/estoque/consignacoes', <Consignacoes />],  // claude-1 — fechamento
   ['/logistica/rotas', <TransportadorasRotas />],  // claude-1 — fechamento
+  ['/logistica/agenda', <AgendaEntrega />], ['/patrimonio/leitura', <LeituraQR />],  // claude-2 — V10 pacote A2
   ['/seguranca/escopos', <EscoposRegistro />],  // claude-1 — fechamento
   ['/estoque/transferencias-filiais', <Wms.TransferenciasFiliais />], ['/estoque/inventarios', <Wms.Inventarios />],
   ['/estoque/ajustes', <Wms.AjustesInventario />], ['/estoque/lotes', <Wms.Lotes />], ['/estoque/series', <Wms.NumerosSerie />],

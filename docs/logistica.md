@@ -140,3 +140,24 @@ Tabelas novas: `log_transportadoras`, `log_rotas`. Colunas novas (anuláveis) em
     contratação.
   - O trânsito das expedições usa a previsão da rota; sem rota, a previsão fica vazia.
   - A ordem de transporte da logística ainda não tem campo de rota.
+
+## V10 (pacote A2)
+
+**Aviso de embarque vira carga do container (V10-LOG-01).** No portal do fornecedor, o aviso de embarque aceita
+`container_codigo` (ISO 6346), `container_tipo`, `booking` e `previsao_estimada`. O sistema cria ou associa o container
+da logística e lança a carga do pedido (uma vez por aviso, peso rateado pelo saldo; recusa peso acima da capacidade,
+container de outro fornecedor ou booking desconhecido). A ETA passa a ter **fonte** (`ARMADOR`, `TRANSPORTADORA`, `GPS`,
+`AVISO_FORNECEDOR`, `MANUAL`, `ESTIMADA`) e **confiança**; sem fonte ou `ESTIMADA`, a tela e a API mostram "estimada".
+Mudou a ETA do container (aviso ou `PUT /logistica/containers/{id}` com `eta_fonte`): o evento `container_eta_changed`
+reprograma a data prometida das OCs do container (com follow-up) e avisa Compras e quem consulta Promessas, apontando
+as promessas que ficaram antes da nova ETA. Dev: `logistica/service.py` (`atualizar_eta_container`,
+`associar_aviso_container`), reações em `logistica/reacoes.py` e `compras/reacoes.py`. Falta contratar: API de
+armador/transportadora ou rastreador GPS para eventos automáticos.
+
+**Agenda de entrega (V10-LOG-02).** Menu Logística > Agenda de entrega (`LOG_AGENDA`; `logistica/agenda.py`, tabelas
+`log_agenda_equipes` e `log_agendamentos`). Fluxo: cadastrar equipe (jornada, tamanho do slot, kg por dia) -> o pedido
+liberado recebe propostas de slot pela capacidade e ocupação -> reservar (recusa slot ocupado, capacidade do dia e obra
+não apta no checklist da engenharia) -> o cliente confirma (informando quem recebe) ou pede outra janela, pelo portal
+(Agenda de entrega) ou registrado por telefone/e-mail -> só entrega confirmada entra no roteiro, como parada com a janela
+do slot; a aptidão é rechecada na inclusão. API: `/api/logistica/agenda`, `/api/portal-cliente/agenda-entregas`.
+
