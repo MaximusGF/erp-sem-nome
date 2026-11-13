@@ -349,6 +349,8 @@ def _concluir_assinatura(db: Session, c: Contrato, data: date) -> None:
     _mudar(db, c, "VIGENTE", "ASSINAR", f"Assinaturas concluídas em {data:%d/%m/%Y}; contrato vigente")
     from app.modules.integracoes import fluxos
     fluxos.f16_contrato_vigente(db, c)
+    from app.modules.contratos import obrigacoes_modelo  # claude-2 — V10 AUT-085
+    obrigacoes_modelo.gerar_rascunhos(db, c)
 
 
 def registrar_assinatura(db: Session, c: Contrato, signatario_id: int, hash_conferido: str, evidencia: str,
