@@ -902,3 +902,10 @@ dl.ficha:not(:has(> div)) dt { margin: 0; }
   border: 2px solid var(--olive-100); border-top-color: var(--olive); border-radius: 50%; animation: of-gira .9s linear infinite; }
 @keyframes of-gira { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .of-finalizando h2::after { animation: none; } }
+
+/* claude-2 — V10 pacote A: leitura de código (leitor USB, câmera) */
+.leitor-codigo { margin: 12px 0; }
+.leitor-codigo label { display: flex; flex-direction: column; gap: 4px; font-size: var(--tam-pequeno); color: var(--muted); font-weight: 500; }
+.leitor-codigo input { font-size: 18px; }
+.leitor-codigo .botoes { justify-content: flex-start; margin-top: 8px; }
+.leitor-video { width: 100%; max-width: 480px; border-radius: 8px; border: 1px solid var(--borda-campo); margin-top: 8px; }

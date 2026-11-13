@@ -33,6 +33,8 @@ const { MonitorNFe, Inutilizacoes } = modulo(() => import('./pages/nfe'))
 const TabelasPreco = lazy(() => import('./pages/TabelasPreco'))
 const { Kardex, Saldos } = modulo(() => import('./pages/estoque'))
 const Wms = modulo(() => import('./pages/estoque_wms')) // claude-2
+const EstV10 = modulo(() => import('./pages/estoque_v10')) // claude-2 — V10 pacote A
+const CmpV10 = modulo(() => import('./pages/compras_v10')) // claude-2 — V10 pacote A
 const { Consignacoes } = modulo(() => import('./pages/estoque_consignacao')) // claude-1 — fechamento
 const { TransportadorasRotas } = modulo(() => import('./pages/logistica_rotas')) // claude-1 — fechamento
 const { RetencaoAuditoria } = modulo(() => import('./pages/implantacao')) // claude-1 — produção
@@ -173,6 +175,10 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/estoque/conferencias', <Wms.ConferenciasFisicas />], ['/estoque/separacao', <Wms.Separacoes />], ['/estoque/expedicao', <Wms.Expedicoes />],
   ['/estoque/consignacoes', <Consignacoes />],  // claude-1 — fechamento
   ['/logistica/rotas', <TransportadorasRotas />],  // claude-1 — fechamento
+  // claude-2 — V10 pacote A
+  ['/estoque/agenda-doca', <EstV10.AgendaDoca />], ['/estoque/recebimento-bipagem', <EstV10.RecebimentoBipagem />], ['/estoque/ondas', <EstV10.Ondas />],
+  ['/estoque/reposicao-automatica', <EstV10.ReposicaoAutomatica />], ['/estoque/inventario-ciclico', <EstV10.InventarioCiclico />],
+  ['/compras/remessas', <CmpV10.RemessasOc />], ['/compras/recebimentos-provisorios', <CmpV10.RecebimentosProvisorios />],
   ['/seguranca/escopos', <EscoposRegistro />],  // claude-1 — fechamento
   ['/estoque/transferencias-filiais', <Wms.TransferenciasFiliais />], ['/estoque/inventarios', <Wms.Inventarios />],
   ['/estoque/ajustes', <Wms.AjustesInventario />], ['/estoque/lotes', <Wms.Lotes />], ['/estoque/series', <Wms.NumerosSerie />],

@@ -91,6 +91,9 @@ export const AREAS: Area[] = [
         ['/compras/desenvolvimento-fornecedores', 'Desenvolvimento de fornecedores (convite, scorecard, bloqueio)', 'CMP_DESENV_FORNECEDOR'], ['/compras/homologacao', 'Homologação de fornecedores', 'CMP_HOMOLOGACAO'], ['/compras/avaliacao', 'Avaliação de fornecedores', 'CMP_AVALIACAO'],
         ['/compras/p2p', 'Visão P2P', 'CMP_COTACOES'], ['/compras/savings', 'Savings e resultados', 'CMP_SAVINGS'],
         ['/compras/categorias', 'Categorias de compra', 'CMP_CATEGORIAS'], ['/compras/alcadas', 'Alçadas de aprovação', 'CMP_ALCADAS']] },
+      // claude-2 — V10 pacote A
+      { nome: 'Prazos e recebimento sem nota', telas: [['/compras/remessas', 'Remessas e previsão de entrega', 'CMP_ORDENS'],
+        ['/compras/recebimentos-provisorios', 'Recebimentos provisórios (sem nota)', 'CMP_RECEBIMENTOS']] },
     ],
   },
   {
@@ -109,6 +112,10 @@ export const AREAS: Area[] = [
         ['/estoque/qualidade', 'Qualidade de recebimento', 'EST_QUALIDADE'], ['/estoque/locais', 'Locais de estoque', 'EST_LOCAIS']] },
       { nome: 'Inventário e reposição', telas: [['/estoque/inventarios', 'Inventário', 'EST_INVENTARIO'], ['/estoque/ajustes', 'Ajuste de inventário', 'EST_AJUSTES'],
         ['/estoque/reposicao', 'Reposição', 'EST_REPOSICAO'], ['/estoque/parametros', 'Parâmetros do estoque', 'EST_PARAMETROS']] },
+      // claude-2 — V10 pacote A
+      { nome: 'Recebimento e rotinas automáticas', telas: [['/estoque/agenda-doca', 'Agenda de doca', 'EST_ENTRADAS'],
+        ['/estoque/recebimento-bipagem', 'Recebimento com leitura de código', 'EST_CONFERENCIAS'], ['/estoque/ondas', 'Ondas de separação', 'EST_SEPARACAO'],
+        ['/estoque/reposicao-automatica', 'Reposição automática', 'EST_REPOSICAO'], ['/estoque/inventario-ciclico', 'Inventário cíclico', 'EST_INVENTARIO']] },
       { nome: 'Logística e transporte', telas: [['/logistica/painel', 'Painel logístico', 'LOG_INDICADORES'],
         ['/logistica/rotas', 'Transportadoras, rotas e trânsito', 'LOG_ROTAS'], ['/logistica/fretes', 'Contratação de frete', 'LOG_FRETES'],
         ['/logistica/ordens', 'Ordens de transporte', 'LOG_TRANSPORTES'], ['/logistica/roteirizacao', 'Roteirização', 'LOG_TRANSPORTES'],
