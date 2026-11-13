@@ -207,3 +207,7 @@ gerente faz tudo e libera. Perfis já existentes recebem os recursos novos sem p
 - `engenharia/impacto.py::analisar/propagar` (só leitura em produção/compras; escreve só a pendência na formalização) →
   `GET /engenharia/desenvolvimentos/{id}/impacto`.
 - Testes: `backend/tests/test_v10_B2_engenharia.py`.
+
+### Visita sem sinal (AUT-033, service worker)
+Para o usuário: depois de abrir a visita uma vez com rede, o aplicativo da visita (`/engenharia/visitas/<id>`) abre mesmo sem sinal. Uma faixa no topo mostra "Sem sinal", "Sincronizando" ou "Sincronizado", com o número de medidas ainda no aparelho. As medidas continuam sendo guardadas na fila local e enviadas sozinhas, sem duplicar, quando a rede volta; conflito de versão continua pedindo revisão.
+Para o dev: `frontend/public/sw-visitas.js` (escopo `/engenharia/visitas/`, cabeçalho `Service-Worker-Allowed` no nginx e no vite) guarda só index.html e `/assets/` em `erp-visitas-shell-<VERSAO>` e apaga as versões antigas ao ativar; nunca toca `/api/` nem escrita. Os dados da visita e o `/auth/me` ficam em instantâneo no localStorage (`erp_offline:*`), preso ao token e apagado em `sair()`. Registro e indicador em `frontend/src/offline_sw.ts`. Teste: `node --test tests/offline_visitas.test.mjs` em `frontend/`.

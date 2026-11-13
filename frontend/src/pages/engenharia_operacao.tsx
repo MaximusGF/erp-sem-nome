@@ -1,4 +1,5 @@
-import { guardarMedida, lerFila, reenviarComVersao, sincronizar, type RegistroFila } from '../offline_visitas' // claude-2 — V10 B2 (AUT-033)
+import { estadoSinal, guardarInstantaneo, lerInstantaneo, registrarSwVisitas, rotuloSinal, semRede } from '../offline_sw' // claude-2 — V10 B2 (AUT-033)
+import { guardarMedida, todasAsFilas, lerFila, reenviarComVersao, sincronizar, type RegistroFila } from '../offline_visitas' // claude-2 — V10 B2 (AUT-033)
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, baixar, brl, dataBR, hoje } from '../api'
@@ -217,7 +218,12 @@ export function VisitaEngenharia() {
   const { id } = useParams()
   const [s, setS] = useState<any>(null)
   const [amb, setAmb] = useState<number | null>(null)
-  const carregar = useCallback(() => { api(`${E}/solicitacoes/${id}`).then(setS).catch(() => undefined) }, [id])
+  // claude-2 — V10 B2 (AUT-033): sem rede, abre a visita do instantâneo deste login; o service worker só guarda o casco do app
+  const carregar = useCallback(() => {
+    api(`${E}/solicitacoes/${id}`).then((v: any) => { guardarInstantaneo(`visita:${id}`, v); setS(v) })
+      .catch(e => { if (semRede(e)) { const v = lerInstantaneo(`visita:${id}`); if (v) setS(v) } })
+  }, [id])
+  useEffect(() => { registrarSwVisitas() }, [])
   useEffect(() => { carregar() }, [carregar])
   const { erro, ok, acao } = useAcao(carregar)
   if (!s) return erro ? <div className="erro">{erro}</div> : <div className="carregando">Carregando…</div>
@@ -225,6 +231,7 @@ export function VisitaEngenharia() {
   return (
     <>
       <div className="topo"><h1>{s.numero} — {rotuloCodigo(s.etapa)} · {s.cliente}</h1><Situacao s={s.estado} /></div>
+      <IndicadorSinal solicitacao={s.id} />
       <Avisos erro={erro} ok={ok} />
       <div className="card"><div className="grade-dados">
         <div><div className="rotulo">Contrato</div><Link to={`${E}/contratos/${s.contrato_id}`}>{s.contrato}</Link> {s.contrato_dados.numero_contrato ?? ''}</div>
@@ -247,6 +254,37 @@ export function VisitaEngenharia() {
         <li key={r.id}>{dataBR(r.de)} → {dataBR(r.para)} {r.hora} · {r.categoria}: {r.motivo} ({rotuloCodigo(r.situacao)})</li>)}</ul></>}
     </>
   )
+}
+
+// claude-2 — V10 pacote B2 (AUT-033): indicador "sem sinal / sincronizando / sincronizado" da visita; com rede, envia
+// sozinho o que estiver na fila de qualquer ambiente da visita (o envio é idempotente, então repetir não duplica)
+function IndicadorSinal({ solicitacao }: { solicitacao: number }) {
+  const [online, setOnline] = useState(navigator.onLine)
+  const [pend, setPend] = useState({ n: 0, conflito: 0 })
+  const ocupado = useRef(false)
+  const ciclo = useCallback(async () => {
+    const regs = (await todasAsFilas().catch(() => [])).filter(r => r.solicitacao === solicitacao && r.medidas.length > 0)
+    if (navigator.onLine && !ocupado.current) {
+      ocupado.current = true
+      try { for (const r of regs.filter(x => !x.conflito)) await sincronizar(r.solicitacao, r.ambiente) } finally { ocupado.current = false }
+    }
+    const rest = (await todasAsFilas().catch(() => [])).filter(r => r.solicitacao === solicitacao && r.medidas.length > 0)
+    setPend({ n: rest.reduce((t, r) => t + r.medidas.length, 0), conflito: rest.filter(r => r.conflito).length })
+  }, [solicitacao])
+  useEffect(() => {
+    const sobe = () => { setOnline(true); ciclo() }
+    const cai = () => setOnline(false)
+    window.addEventListener('online', sobe); window.addEventListener('offline', cai)
+    ciclo()
+    const t = window.setInterval(ciclo, 4000)
+    return () => { window.removeEventListener('online', sobe); window.removeEventListener('offline', cai); window.clearInterval(t) }
+  }, [ciclo])
+  const est = estadoSinal(online, pend.n)
+  const classe = est === 'SEM_SINAL' ? 'erro' : est === 'SINCRONIZANDO' ? 'aviso' : 'ok'
+  return <div className={`${classe} sinal-visita`} role="status" aria-live="polite">
+    <strong>{rotuloSinal[est]}</strong>
+    {pend.n > 0 && ` — ${pend.n} medida(s) no aparelho${pend.conflito ? `, ${pend.conflito} ambiente(s) em conflito` : ''}`}
+    {est === 'SEM_SINAL' && ' — você pode continuar medindo; o envio é automático quando a rede voltar.'}</div>
 }
 
 // claude-2 — V10 pacote B2 (AUT-033): medidas por parede/vão guardadas no aparelho e enviadas quando houver rede

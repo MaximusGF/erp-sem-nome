@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react'
+import { ESCOPO_SW, guardarInstantaneo, lerInstantaneo, semRede } from './offline_sw' // claude-2 — V10 B2 (AUT-033)
 import { api, getColigada, sair, setColigada, setFilial } from './api'
 
 export type Me = {
@@ -24,7 +25,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [me, setMe] = useState<Me | null>(null)
   const [erro, setErro] = useState('')
 
-  const carregar = () => api<Me>('/auth/me').then(setMe).catch(e => setErro(e.message))
+  // claude-2 — V10 B2 (AUT-033): sem rede, na tela da visita, usa o /auth/me do mesmo login guardado no aparelho
+  const carregar = () => api<Me>('/auth/me').then(m => { guardarInstantaneo('me', m); setMe(m) }).catch(e => {
+    const guardado = semRede(e) && window.location.pathname.startsWith(ESCOPO_SW) ? lerInstantaneo<Me>('me') : null
+    if (guardado) setMe(guardado); else setErro(e.message)
+  })
   useEffect(() => { carregar() }, [])
 
   if (erro) return <div className="login"><div className="card"><div className="erro">{erro}</div>
