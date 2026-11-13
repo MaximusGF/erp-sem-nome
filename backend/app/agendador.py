@@ -175,6 +175,32 @@ def _portal_pagamentos(db: Session) -> str:
             f"nas NFs, {r['erros']} erro(s)")
 
 
+# claude-2 — V10 pacote B: rotinas da fábrica e da obra
+def _b_eficacia_capa(db: Session) -> str:
+    from app.modules.qualidade import eficacia_v10
+    return eficacia_v10.cobrar_eficacia_vencida(db)
+
+
+def _ja_rodou_hoje(db: Session, rotina: str) -> bool:
+    hoje = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    return db.scalar(select(ExecucaoRotina.id).where(ExecucaoRotina.rotina == rotina, ExecucaoRotina.sucesso.is_(True),
+                                                     ExecucaoRotina.inicio >= hoje).limit(1)) is not None
+
+
+def _b_reincidencia(db: Session) -> str:
+    if _ja_rodou_hoje(db, "detectar_reincidencia"):
+        return "já executada hoje"
+    from app.modules.qualidade import reincidencia_v10
+    r = reincidencia_v10.detectar(db)
+    return (f"{r['ncs_abertas']} NC(s) de investigação, {r['ncs_atualizadas']} atualizada(s), "
+            f"{r['ncs_fornecedor']} de fornecimento, {r['capas_reabertas']} CAPA(s) reaberta(s)")
+
+
+def _b_incidentes_manutencao(db: Session) -> str:
+    from app.modules.manutencao import gatilhos_v10
+    return f"{len(gatilhos_v10.gerar_por_incidentes(db))} OS preditiva(s) por incidentes"
+
+
 ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     "escalonar_workflow": ("Escalonar etapas de aprovação vencidas", _escalonar_workflow),
     "avisar_atrasos": ("Avisar aprovadores de prazos vencidos", _avisar_atrasos),
@@ -206,6 +232,12 @@ ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     # claude-1 — fechamento
     "portal_pagamentos": ("Confirmar pagamentos do checkout do portal e compensar as NFs faturadas",
                           _portal_pagamentos),
+    # claude-2 — V10 pacote B
+    "detectar_reincidencia": ("Agrupar chamados reincidentes por produto, abrir NC e reabrir CAPA após recorrência",
+                              _b_reincidencia),
+    "manutencao_incidentes": ("Abrir OS preditiva para equipamento com paradas por falha repetidas",
+                              _b_incidentes_manutencao),
+    "cobrar_eficacia_capa": ("Cobrar a verificação de eficácia das CAPAs cuja data prevista venceu", _b_eficacia_capa),
 }
 
 
