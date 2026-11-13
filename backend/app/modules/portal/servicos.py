@@ -488,6 +488,15 @@ def prefill(ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
         return base
     f = db.get(Funcionario, v.funcionario_id)
     base.update(departamento=f.departamento.descricao, cargo=f.cargo.descricao, matricula=f.matricula)
+    # V10 MEU-T08: gestor (organograma) e centro de custo do departamento do colaborador
+    from app.modules.corporativo.service import gestor_da_area
+    from app.modules.contabil.models import CentroCusto
+    g = gestor_da_area(db, ctx.coligada.id, funcionario_id=f.id)
+    base["gestor"] = g.get("nome") if g else None
+    base["gestor_usuario_id"] = g.get("usuario_id") if g else None
+    cc = db.get(CentroCusto, f.departamento.centro_custo_id) if f.departamento.centro_custo_id else None
+    base["centro_custo"] = f"{cc.codigo} - {cc.descricao}" if cc else None
+    base["centro_custo_id"] = cc.id if cc else None
     return base
 
 

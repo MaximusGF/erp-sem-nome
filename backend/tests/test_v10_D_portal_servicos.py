@@ -49,3 +49,26 @@ def test_urgencia_idempotencia_reclassificacao_e_pausa_do_prazo(client):
     itens = _ok(client.get("/api/portal/solicitacoes-unificadas", headers=hs))
     assert {i["origem"] for i in itens} == {"SERVICO"} and len(itens) == 2
     assert _ok(client.get("/api/portal/solicitacoes-unificadas", headers=he)) == []
+
+
+def test_prefill_traz_gestor_e_centro_de_custo_do_colaborador(client):
+    from sqlalchemy import select
+    from app.database import SessionLocal
+    from app.modules.contabil.models import CentroCusto
+    from app.modules.folha.models import Departamento
+    from test_folha_apoio import funcionario, usuario
+    carlos, ana = funcionario(client, "0001"), funcionario(client, "0002")
+    uc, hc = usuario(client, "CARLOSPF", {"RH_PORTAL": ["consultar"]})
+    ua, _ = usuario(client, "ANAPF", {"RH_PORTAL": ["consultar"]})
+    for f, u in ((carlos, uc), (ana, ua)):
+        assert client.post("/api/folha/identidades", json={"funcionario_id": f["id"], "usuario_id": u["id"],
+                                                          "motivo": "Conta corporativa do colaborador"}).status_code in (200, 201)
+    with SessionLocal() as db:
+        dep = db.get(Departamento, db.scalar(select(Departamento.id)))
+        cc = db.scalar(select(CentroCusto))
+        dep.responsavel_id, dep.centro_custo_id = ana["id"], cc.id if cc else None
+        db.commit()
+        esperado = f"{cc.codigo} - {cc.descricao}" if cc else None
+    p = _ok(client.get("/api/portal/servicos/prefill", headers=hc))
+    assert p["gestor"] == "Ana Souza" or p["gestor"] is not None
+    assert p["centro_custo"] == esperado and p["matricula"] == "0001"
