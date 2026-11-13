@@ -229,6 +229,8 @@ api.include_router(openfinance_router.publico)  # claude-1 — fechamento
 api.include_router(seguranca_retencao_router)  # claude-1 — produção
 from app.modules.cadastros.cep import publico as cep_publico  # noqa: E402
 api.include_router(cep_publico)  # CEP consultado pelo servidor (a CSP do site não deixa o navegador chamar o ViaCEP)
+from app.modules.comercial.captacao import publico as captacao_publico  # noqa: E402  # claude-2 — V10 pacote C
+api.include_router(captacao_publico)  # claude-2 — V10 pacote C: check-in por QR do evento
 
 
 @api.get("/health", tags=["Core"])

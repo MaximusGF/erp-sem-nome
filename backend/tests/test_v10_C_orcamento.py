@@ -261,3 +261,67 @@ def test_ficha_do_arquiteto_preferencias_so_para_quem_e_da_carteira(client):
     ok = client.put(f"{API}/arquitetos/{arq}/ficha", headers=h, json={"proximo_contato": str(HOJE + timedelta(days=5))})
     assert ok.status_code == 200 and ok.json()["preferencias"] is None
     assert client.get(f"{API}/arquitetos/{arq}/ficha").json()["preferencias"] == "Linho claro"
+
+
+# ---- AUT-036 / V10-MKT-02: QR do evento, check-in público e lead pela reação ----------------------------------------
+
+def _evento_aberto(client):
+    from app.database import SessionLocal
+    from app.modules.expansao.motor import RegistroExpansao
+    from tests.test_expansao import _novo
+    ev = _novo(client, "evento_marketing", {"titulo": "Noite do Arquiteto", "marca": "Bontempo", "publico": "ARQUITETOS",
+                                            "local": "Showroom", "data": f"{HOJE + timedelta(days=5)}T19:00", "capacidade": 50,
+                                            "orcamento_referencia": 1000, "objetivo": "Apresentar a nova coleção"})
+    with SessionLocal() as db:
+        db.get(RegistroExpansao, ev["id"]).estado = "INSCRICOES_ABERTAS"
+        db.commit()
+    return ev
+
+
+def test_qr_do_evento_checkin_publico_vira_lead_pela_reacao(client):
+    ev = _evento_aberto(client)
+    qr = client.get(f"{API}/eventos-marketing/{ev['id']}/qr").json()
+    assert qr["aberto"] and qr["caminho"].startswith("/evento/")
+    m = client.get(f"{API}/eventos-marketing/qr-matriz", params={"texto": "https://erp.local" + qr["caminho"]}).json()["modulos"]
+    assert len(m) == len(m[0]) >= 29
+    pub = client.get(f"/api/publico/eventos/{qr['token']}")
+    assert pub.status_code == 200 and pub.json()["aberto"] and "Autorizo" in pub.json()["texto_consentimento"]
+    corpo = {"nome": "Carla Arquiteta", "email": "Carla@Estudio.com", "telefone": "(92) 99999-1111", "consentimento_contato": True}
+    sem = client.post(f"/api/publico/eventos/{qr['token']}/checkin", json={**corpo, "consentimento_contato": False})
+    assert sem.status_code == 422 and "consentimento" in sem.json()["detail"]
+    ok = client.post(f"/api/publico/eventos/{qr['token']}/checkin", json=corpo)
+    assert ok.status_code == 200 and ok.json()["ja_registrado"] is False
+    rep = client.post(f"/api/publico/eventos/{qr['token']}/checkin", json={**corpo, "nome": "Carla de novo"})
+    assert rep.json()["ja_registrado"] is True
+    # isca preenchida: finge sucesso e não grava
+    client.post(f"/api/publico/eventos/{qr['token']}/checkin", json={**corpo, "email": "robo@x.com", "site": "http://spam"})
+    assert client.get(f"/api/publico/eventos/{qr['token'][:-1]}0").status_code == 404
+    from app.database import SessionLocal
+    from app.modules.expansao.motor import RegistroExpansao
+    from tests.test_expansao import _acao, _ok
+    with SessionLocal() as db:
+        r = db.get(RegistroExpansao, ev["id"])
+        assert [i.dados["nome"] for i in r.itens if i.grade == "presencas"] == ["Carla Arquiteta"]
+        r.estado = "REALIZADO"
+        db.commit()
+    X = "/api/expansao"
+    ev = _ok(client.get(f"{X}/evento_marketing/{ev['id']}"))
+    _ok(_acao(client, "evento_marketing", ev, "qualificar"))
+    leads = client.get("/api/crm/leads").json()
+    leads = leads["itens"] if isinstance(leads, dict) and "itens" in leads else leads
+    mk = [x for x in leads if x["origem"] == "EVENTO"]
+    assert len(mk) == 1 and mk[0]["email"] == "carla@estudio.com" and mk[0]["evento_id"] == ev["id"]
+
+
+def test_checkin_recusa_evento_fechado_e_sem_contato(client):
+    from tests.test_expansao import _novo
+    ev = _novo(client, "evento_marketing", {"titulo": "Evento fechado", "marca": "Bontempo", "publico": "ARQUITETOS",
+                                            "local": "Showroom", "data": f"{HOJE + timedelta(days=5)}T19:00", "capacidade": 10,
+                                            "orcamento_referencia": 100, "objetivo": "Teste de check-in fechado"})
+    tok = client.get(f"{API}/eventos-marketing/{ev['id']}/qr").json()["token"]
+    r = client.post(f"/api/publico/eventos/{tok}/checkin", json={"nome": "Davi Souza", "email": "d@x.com", "consentimento_contato": True})
+    assert r.status_code == 422 and "não está aberto" in r.json()["detail"]
+    ev2 = _evento_aberto(client)
+    tok2 = client.get(f"{API}/eventos-marketing/{ev2['id']}/qr").json()["token"]
+    r = client.post(f"/api/publico/eventos/{tok2}/checkin", json={"nome": "Davi Souza", "consentimento_contato": True})
+    assert r.status_code == 422 and "e-mail ou o telefone" in r.json()["detail"]

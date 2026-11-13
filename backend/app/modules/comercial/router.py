@@ -1248,3 +1248,32 @@ def relatorio(tipo: str, de: date | None = None, ate: date | None = None,
 
 
 _ = Decimal  # tipos usados nas anotações dos schemas
+
+# claude-2 — V10 pacote C: QR do evento (AUT-036, V10-MKT-02)
+@router.get("/eventos-marketing")
+def eventos_com_qr(ctx: Contexto = Depends(perm(LEA, "consultar")), db: Session = Depends(get_db)):
+    from app.modules.expansao.motor import RegistroExpansao
+    return [{"id": r.id, "numero": r.numero, "titulo": r.titulo, "estado": r.estado}
+            for r in db.scalars(select(RegistroExpansao).where(RegistroExpansao.coligada_id == ctx.coligada.id,
+                                                              RegistroExpansao.tipo == "evento_marketing")
+                                .order_by(RegistroExpansao.id.desc()).limit(100))]
+
+
+@router.get("/eventos-marketing/qr-matriz")
+def matriz_do_qr(texto: str = Query(max_length=300), ctx: Contexto = Depends(perm(LEA, "consultar"))):
+    from app.modules.comercial import captacao
+    return {"modulos": captacao.matriz_qr(texto)}
+
+
+@router.get("/eventos-marketing/{registro_id}/qr")
+def qr_do_evento(registro_id: int, ctx: Contexto = Depends(perm(LEA, "consultar")), db: Session = Depends(get_db)):
+    """Token que abre o check-in público (o front monta o endereço com a origem do site e desenha o QR)."""
+    from app.modules.comercial import captacao
+    from app.modules.expansao.motor import RegistroExpansao
+    r = db.get(RegistroExpansao, registro_id)
+    if r is None or r.tipo != "evento_marketing" or r.coligada_id != ctx.coligada.id:
+        raise HTTPException(404, "Evento não encontrado")
+    token = captacao.token_do_evento(r.id)
+    return {"titulo": r.titulo, "estado": r.estado, "token": token, "caminho": f"/evento/{token}",
+            "aberto": r.estado == "INSCRICOES_ABERTAS"}
+

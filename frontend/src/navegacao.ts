@@ -38,7 +38,8 @@ export const AREAS: Area[] = [
         ['/comercial/formalizacoes', 'Formalização de vendas', 'CML_FORMALIZACOES'], ['/comercial/dossies', 'Dossiês de projeto', 'CML_DOSSIES'],
         ['/comercial/orcamentos', 'Orçamentos Salesforce/Focco', 'CML_FORMALIZACOES'], ['/comercial/marcas', 'Marcas e fluxos', 'CML_ESTRUTURA']] },
       { nome: 'Funil e carteira', telas: [['/crm/leads', 'Leads', 'CRM_LEADS'], ['/crm/oportunidades', 'Oportunidades (kanban)', 'CRM_OPORTUNIDADES'],
-        ['/crm/carteira', 'Carteira de clientes', 'CRM_CARTEIRA'], ['/crm/orcamentos', 'Orçamentos de venda', 'CRM_ORCAMENTOS'],
+        ['/crm/carteira', 'Carteira de clientes', 'CRM_CARTEIRA'], ['/crm/arquitetos', 'Ficha do arquiteto', 'CRM_CARTEIRA'], ['/crm/qr-evento', 'QR do evento (check-in)', 'CRM_LEADS'], // claude-2 — V10 pacote C
+         ['/crm/orcamentos', 'Orçamentos de venda', 'CRM_ORCAMENTOS'],
         ['/crm/metas', 'Metas de vendas', 'CRM_METAS'], ['/crm/equipes', 'Equipes e canais', 'CRM_EQUIPES'], ['/crm/revops', 'Revenue operations', 'CRM_REVOPS']] },
       { nome: 'Preço e margem', telas: [['/vendas/tabelas', 'Tabelas de preço', 'COM_TABELAS'], ['/crm/politicas-desconto', 'Política de descontos', 'CRM_DESCONTOS'],
         ['/crm/simulador', 'Simulador de margem', 'CRM_SIMULADOR'], ['/crm/catalogo-b2b', 'Catálogo B2B', 'CRM_CATALOGO']] },
