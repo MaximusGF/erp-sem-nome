@@ -175,6 +175,13 @@ def _portal_pagamentos(db: Session) -> str:
             f"nas NFs, {r['erros']} erro(s)")
 
 
+# claude-2 — V10 pacote D2
+def _d2_apurar_ponto(db: Session) -> str:
+    from app.modules.folha import v10_ponto
+    r = v10_ponto.apurar_importadas(db)
+    return f"ponto: {r['apuracoes']} apuração(ões), {r['avisos']} aviso(s) ao colaborador"
+
+
 ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     "escalonar_workflow": ("Escalonar etapas de aprovação vencidas", _escalonar_workflow),
     "avisar_atrasos": ("Avisar aprovadores de prazos vencidos", _avisar_atrasos),
@@ -206,6 +213,9 @@ ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     # claude-1 — fechamento
     "portal_pagamentos": ("Confirmar pagamentos do checkout do portal e compensar as NFs faturadas",
                           _portal_pagamentos),
+    # claude-2 — V10 pacote D2
+    "d2_apurar_ponto": ("Apurar o ponto após a importação do AFD e avisar o colaborador das divergências",
+                        _d2_apurar_ponto),
 }
 
 

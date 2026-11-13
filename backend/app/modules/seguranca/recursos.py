@@ -551,3 +551,5 @@ RECURSOS["INT_PROMESSAS"] = ("INTELIGENCIA", "Promessa de entrega ATP/CTP", ("co
 RECURSOS["INT_MINERACAO"] = ("INTELIGENCIA", "Mineração de processos", ("consultar",))
 RECURSOS["INT_CONFIGURADOR"] = ("INTELIGENCIA", "Configurador técnico multimarcas", ("consultar", "incluir", "regras", "custo"))
 RECURSOS["INT_PASSAPORTE"] = ("INTELIGENCIA", "Passaporte digital do produto", ("consultar", "incluir"))
+# claude-2 — V10 pacote D2
+RECURSOS["RH_REGISTRADOR"] = ("RH", "Registradores de ponto (REP) autorizados por filial", ("consultar", "incluir", "alterar"))

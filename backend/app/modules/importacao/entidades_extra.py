@@ -555,8 +555,14 @@ def _validar_marcacao(ctx: Ctx, linha: dict) -> dict:
         raise LinhaInvalida(f"data_hora: '{bruto}' inválida (use dd/mm/aaaa hh:mm)")
     if quando > datetime.now():
         raise LinhaInvalida("data_hora: marcação no futuro")
+    nsr, rep = texto(linha, "nsr", False, 9), texto(linha, "rep", False, 17)
+    if nsr and rep:  # claude-2 — V10 D2: NSR repetido do mesmo REP com outra marcação é recusado
+        from app.modules.importacao.extra_models import MarcacaoPonto
+        outra = ctx.db.scalar(select(MarcacaoPonto).where(MarcacaoPonto.rep == rep, MarcacaoPonto.nsr == nsr))
+        if outra is not None and (outra.funcionario_id != funcionario.id or outra.data_hora != quando):
+            raise LinhaInvalida(f"nsr: {nsr} já importado do REP {rep} para outra marcação")
     return {"filial_id": filial_id, "funcionario_id": funcionario.id, "data_hora": quando,
-            "nsr": texto(linha, "nsr", False, 9), "rep": texto(linha, "rep", False, 17),
+            "nsr": nsr, "rep": rep,
             "origem": "AFD" if linha.get("_afd") else "CSV",
             "codigo_externo": f"{funcionario.id}@{quando:%Y%m%d%H%M%S}"}
 
