@@ -62,7 +62,7 @@ def test_aut001_apura_apos_importacao_e_avisa_uma_vez_sem_tocar_a_marcacao(clien
         depois = [(m.id, m.data_hora, m.nsr, m.rep) for m in db.scalars(select(MarcacaoPonto).order_by(MarcacaoPonto.id))]
         assert antes == depois  # marcação original intacta
     # colaborador vê o próprio espelho com os avisos; outro usuário vinculado não vê o dele
-    esp = client.get(f"/api/folha/portal/espelho?ano={COMP.year}&mes={COMP.month}", headers=cab).json()
+    esp = client.get(f"/api/folha/portal/espelho-apurado?ano={COMP.year}&mes={COMP.month}", headers=cab).json()
     assert esp["funcionario_id"] == carlos["id"] and len(esp["avisos"]) == n_avisos
     # a rotina existe no agendador
     assert executar("d2_apurar_ponto")["sucesso"] is not False
@@ -70,9 +70,9 @@ def test_aut001_apura_apos_importacao_e_avisa_uma_vez_sem_tocar_a_marcacao(clien
 
 def test_aut001_espelho_exige_vinculo_e_permissao(client):
     u, cab = usuario(client, "SEMVINCULO", {"RH_PORTAL": ["consultar"]})
-    assert client.get("/api/folha/portal/espelho", headers=cab).status_code == 422
+    assert client.get("/api/folha/portal/espelho-apurado", headers=cab).status_code == 422
     u2, cab2 = usuario(client, "SEMPERM", {"RH_PONTO": ["consultar"]})
-    assert client.get("/api/folha/portal/espelho", headers=cab2).status_code == 403
+    assert client.get("/api/folha/portal/espelho-apurado", headers=cab2).status_code == 403
 
 
 def test_registrador_rep_nsr_pendencias_e_rejeicao(client):
