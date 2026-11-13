@@ -809,3 +809,40 @@ def remover_variante(id: int, variante_produto_id: int, ctx: Contexto = Depends(
     mestres.remover_variante(db, _produto_ficha(db, id).id, variante_produto_id)
     db.commit()
     return mestres.ficha_produto(db, id)
+
+
+# claude-2 — V10 AUT-078: modelo de ficha por grupo e liberação para venda
+class ItemTemplateIn(BaseModel):
+    nome: str = Field(min_length=1, max_length=80)
+    obrigatorio: bool = True
+    unidade: str | None = Field(default=None, max_length=20)
+    dominio: list[str] = Field(default_factory=list, max_length=50)
+
+
+@router.get("/grupos-estoque/{id}/template-ficha")
+def obter_template_ficha(id: int, ctx: Contexto = Depends(perm(PROD, "consultar")), db: Session = Depends(get_db)):
+    from app.modules.cadastros import ficha_template
+    return [ficha_template.saida(t) for t in ficha_template.template_do_grupo(db, id)]
+
+
+@router.put("/grupos-estoque/{id}/template-ficha")
+def salvar_template_ficha(id: int, itens: list[ItemTemplateIn], ctx: Contexto = Depends(perm(PROD, "alterar")),
+                          db: Session = Depends(get_db)):
+    from app.modules.cadastros import ficha_template
+    r = ficha_template.salvar_template(db, id, [i.model_dump() for i in itens])
+    db.commit()
+    return r
+
+
+@router.get("/produtos/{id}/ficha-status")
+def ficha_status(id: int, ctx: Contexto = Depends(perm(PROD, "consultar")), db: Session = Depends(get_db)):
+    from app.modules.cadastros import ficha_template
+    return ficha_template.status(db, _produto_ficha(db, id))
+
+
+@router.post("/produtos/{id}/liberar-venda")
+def liberar_venda(id: int, ctx: Contexto = Depends(perm(PROD, "alterar")), db: Session = Depends(get_db)):
+    from app.modules.cadastros import ficha_template
+    r = ficha_template.liberar_venda(db, _produto_ficha(db, id))
+    db.commit()
+    return r
