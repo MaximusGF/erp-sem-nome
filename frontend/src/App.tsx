@@ -115,6 +115,7 @@ const Crm = modulo(() => import('./pages/crm')) // claude-1 — comercial
 const Bi = modulo(() => import('./pages/bi')) // claude-1 — BI
 // claude-1 — portais
 const Ptl = modulo(() => import('./pages/portais'))
+const V10E = modulo(() => import('./pages/v10_pacote_e')) // claude-2 — V10 pacote E
 const PortalCliente = lazy(() => import('./pages/portal_cliente'))
 const PortalFornecedor = lazy(() => import('./pages/portal_fornecedor'))
 
@@ -346,6 +347,8 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/administracao/retencao-auditoria', <RetencaoAuditoria />],  // claude-1 — produção
   ['/administracao/retencao-auditoria', <RetencaoAuditoria />],  // claude-1 — produção
   ['/config/coligadas', <Seg.Coligadas />], ['/config/filiais', <C.Filiais />], ['/config/tipos-movimento', <C.TiposMovimento />],
+  // claude-2 — V10 pacote E
+  ['/documentos/classificacao', <V10E.ClassificacaoDocumentos />], ['/integracoes/incidentes', <V10E.IncidentesIntegracao />], ['/p/:codigo', <V10E.AbrirPorQr />],
 ]
 
 /** Telas internas: exige login; a casca (menu, barra e usuário) fica montada enquanto se navega entre as telas. */

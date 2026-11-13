@@ -328,6 +328,23 @@ def criar_regra(dados: RegraIn, ctx: Contexto = Depends(perm(DOC, "incluir")), d
     return {"id": r.id}
 
 
+@router.get("/documentos-v10/regras-classificacao")
+def listar_regras(ctx: Contexto = Depends(perm(DOC, "consultar")), db: Session = Depends(get_db)):
+    return [{c.name: getattr(r, c.name) for c in r.__table__.columns}
+            for r in db.scalars(select(RegraClassificacao).where(RegraClassificacao.coligada_id == ctx.coligada.id)
+                                .order_by(RegraClassificacao.id))]
+
+
+@router.put("/documentos-v10/regras-classificacao/{id}/ativa")
+def ativar_regra(id: int, valor: bool, ctx: Contexto = Depends(perm(DOC, "alterar")), db: Session = Depends(get_db)):
+    r = db.get(RegraClassificacao, id)
+    if r is None or r.coligada_id != ctx.coligada.id:
+        raise HTTPException(404, "Regra não encontrada")
+    r.ativa = valor
+    db.commit()
+    return {"id": r.id, "ativa": r.ativa}
+
+
 @router.get("/documentos-v10/a-classificar")
 def fila_a_classificar(ctx: Contexto = Depends(perm(DOC, "consultar")), db: Session = Depends(get_db)):
     return [{"id": d.id, "titulo": d.titulo, "tipo": d.tipo, "tipo_sugerido": d.tipo_sugerido}

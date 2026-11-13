@@ -689,7 +689,8 @@ def notificacoes_alerta(alerta_id: int | None = None, ctx: Contexto = Depends(pe
         stmt = stmt.where(NotificacaoAlertaBI.alerta_id == alerta_id)
     return [{"id": n.id, "alerta_id": n.alerta_id, "evento": ev, "data": n.data, "indicador": n.indicador,
              "valor_observado": float(n.valor_observado), "valor_limite": float(n.valor_limite), "status": n.status,
-             "escalonado": n.escalonado, "destinatarios": n.destinatarios, "reconhecido_em": n.reconhecido_em}
+             "escalonado": n.escalonado, "destinatarios": n.destinatarios, "reconhecido_em": n.reconhecido_em,
+             "falso_positivo": n.falso_positivo}
             for n, ev in db.execute(stmt.order_by(NotificacaoAlertaBI.id.desc()).limit(500))]
 
 

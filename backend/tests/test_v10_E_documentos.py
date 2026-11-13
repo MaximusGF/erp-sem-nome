@@ -121,3 +121,13 @@ def test_dossie_lista_lancamentos_e_os_sem_comprovante(client):
     item = next(i for i in d2["itens"] if i["lancamento_id"] == lid)
     assert item["documentos"] and item["sem_comprovante"] is False
     assert client.get("/api/contabil/fechamento/2026-13/dossie").status_code == 422
+
+
+def test_regras_de_classificacao_listam_e_desativam(client):
+    r = client.post("/api/documentos-v10/regras-classificacao", json={"padrao_nome": "BOLETO", "tipo_sugerido": "Financeiro"})
+    assert r.status_code == 201
+    regras = client.get("/api/documentos-v10/regras-classificacao").json()
+    assert any(x["id"] == r.json()["id"] and x["ativa"] for x in regras)
+    assert client.put(f"/api/documentos-v10/regras-classificacao/{r.json()['id']}/ativa?valor=false").json()["ativa"] is False
+    assert client.put("/api/documentos-v10/regras-classificacao/999999/ativa?valor=false").status_code == 404
+    assert client.post("/api/documentos-v10/sugestao", json={"nome": "BOLETO_1.pdf"}).json()["a_classificar"] is True
