@@ -1,8 +1,8 @@
 """Devolução com reposição na OC: tarefa com prazo e aviso do impacto (V10 pacote A — V10-CPR-05).
 
 Ao autorizar a devolução com tratamento REPOSICAO: registra follow-up com prazo na OC e avisa quem pediu o material
-(solicitante da requisição), quem emitiu a OC e o dono de cada promessa de entrega aberta do mesmo produto/local —
-a promessa ao cliente não muda sozinha (o recálculo acontece quando a reposição reabre o saldo na expedição).
+(solicitante da requisição), quem emitiu a OC e o dono de cada promessa de entrega aberta do mesmo produto/local (aviso feito pelo recálculo) —
+a estimativa (ATP) das promessas afetadas é recalculada na hora; a data prometida ao cliente não muda sozinha.
 """
 from datetime import datetime, timedelta
 
@@ -31,16 +31,17 @@ def avisar_reposicao(db: Session, dev, oc, itens_oc: dict, itens_rec: dict) -> d
     if req is not None:
         destinatarios.add(req.solicitante_id)
     promessas = []
-    if oc.local_id and produtos:
-        promessas = list(db.scalars(select(PromessaEntrega).where(
-            PromessaEntrega.produto_id.in_(produtos), PromessaEntrega.local_id == oc.local_id,
-            PromessaEntrega.data_prometida.is_not(None))))
-        destinatarios |= {p.criado_por_id for p in promessas}
+    if oc.local_id and produtos:  # recalcula o ATP das promessas afetadas (mesmo recálculo do AUT-009/F13)
+        from app.modules.inteligencia.reacoes import recalcular_por_produtos
+        promessas, _ = recalcular_por_produtos(
+            db, produtos, oc.local_id,
+            f"Devolução {dev.numero} da OC {oc.numero} será reposta pelo fornecedor até {prazo:%d/%m/%Y}",
+            f"reposicao-dev:{dev.id}")
     for uid in filter(None, destinatarios):
         notificacoes.notificar(
             db, uid, "COMPRAS", f"Reposição na OC {oc.numero}",
             f"A devolução {dev.numero} será reposta pelo fornecedor (prazo {prazo:%d/%m/%Y}). "
-            f"{len(promessas)} promessa(s) de entrega ligadas aos itens podem atrasar: revise-as.",
+            f"{len(promessas)} promessa(s) de entrega ligadas aos itens foram recalculadas: revise-as.",
             "/compras/devolucoes", f"reposicao-dev:{dev.id}")
     db.flush()
     return {"prazo": prazo, "promessas_afetadas": [p.id for p in promessas], "avisados": len(destinatarios)}
