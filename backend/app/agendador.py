@@ -192,6 +192,12 @@ def _v10a_cobrar_confirmacoes(db: Session) -> str:
     return f"confirmação de OC: {confirmacao_v10.cobrar_confirmacoes(db)['cobradas']} cobrança(s)"
 
 
+def _v10a_inventario_ciclico(db: Session) -> str:
+    from app.modules.estoque import inventario_ciclico_v10
+    r = inventario_ciclico_v10.rotina_semanal(db)
+    return "inventário cíclico: já rodou nesta semana" if r["ja_rodou"] else f"inventário cíclico: {r['inventarios']} criado(s)"
+
+
 def _v10a_reposicao_diaria(db: Session) -> str:
     from app.modules.estoque import reposicao_v10
     r = reposicao_v10.reposicao_diaria(db)
@@ -239,6 +245,8 @@ ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
                                  _v10a_cobrar_confirmacoes),
     "v10a_reposicao_diaria": ("Calcular a reposição e gerar requisição de compra dentro do teto (AUT-016)",
                               _v10a_reposicao_diaria),
+    "v10a_inventario_ciclico": ("Criar o inventário cíclico semanal pelos itens de maior risco (AUT-023)",
+                                _v10a_inventario_ciclico),
 }
 
 
