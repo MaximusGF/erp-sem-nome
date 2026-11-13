@@ -574,6 +574,15 @@ def agenda(etapa: str = Query(..., pattern="^(VISTORIA|MEDICAO)$"), inicio: date
     return [_solicitacao_dict(db, s) for s in visitas.agenda(db, ctx.coligada.id, etapa, inicio, fim)]
 
 
+# claude-2 — V10 pacote B2 (AUT-032)
+@router.get("/contratos/{id}/janelas")
+def janelas(id: int, etapa: str = Query("VISTORIA", pattern="^(VISTORIA|MEDICAO)$"), dias: int = Query(21, ge=1, le=60),
+            ctx: Contexto = Depends(perm("ENG_SOLICITACOES", "incluir")), db: Session = Depends(get_db)):
+    regras.contrato_visivel(db, ctx, id)
+    return {"etapa": etapa, "janelas": visitas.janelas_livres(db, ctx.coligada.id, ctx.filial.id if ctx.filial else None,
+                                                              etapa, dias)}
+
+
 @router.get("/equipe")
 def equipe(dia: date | None = None, ctx: Contexto = Depends(perm("ENG_AGENDA", "consultar")),
            db: Session = Depends(get_db)):

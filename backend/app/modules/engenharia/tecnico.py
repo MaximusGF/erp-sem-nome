@@ -248,6 +248,10 @@ def nova_revisao(db: Session, ctx, d: DesenvolvimentoTecnico, versao: int | None
     db.flush()
     regras.evento(db, d.contrato_id, ctx, "REVISAO", n.id, "MUDANCA_APOS_ACEITE" if apos_aceite else "NOVA_REVISAO",
                   f"R{anterior.numero} → R{n.numero}: {n.motivo}")
+    if apos_aceite:  # claude-2 — V10 pacote B2 (AUT-034): cruza com OPs/OCs/reservas e avisa fábrica e Compras
+        from app.modules.engenharia import impacto
+        impacto.propagar(db, ctx, db.get(ContratoEngenharia, d.contrato_id), db.get(AmbienteEngenharia, d.ambiente_id),
+                         n.numero, n.motivo)
     return d
 
 
