@@ -67,3 +67,11 @@ def conciliacao_automatica(db: Session) -> str:
         f, a = conciliar_automatico(db, conta, ate - timedelta(days=30), ate)
         feitos, ambiguas = feitos + f, ambiguas + a
     return f"conciliação: {feitos} linha(s) conciliada(s) (candidato único), {ambiguas} ambígua(s) na fila"
+
+
+def assinaturas_prazos(db: Session) -> str:
+    if ja_rodou_hoje(db, "assinaturas_prazos"):
+        return "já executada hoje"
+    from app.modules.documentos import v10
+    r = v10.rotina_prazos(db)
+    return f"assinaturas: {r['expirados']} envelope(s) expirado(s), {r['lembretes']} lembrete(s)"

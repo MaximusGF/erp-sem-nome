@@ -215,6 +215,8 @@ ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
                               lambda db: __import__("app.rotinas_v10_e", fromlist=["x"]).vencimentos_contratos(db)),
     "provisoes_mensais": ("Preparar o lote aberto de provisões e apropriações do mês para conferência",
                           lambda db: __import__("app.rotinas_v10_e", fromlist=["x"]).provisoes_mensais(db)),
+    "assinaturas_prazos": ("Lembrar assinaturas que vencem em até 2 dias e expirar envelopes vencidos (diária)",
+                           lambda db: __import__("app.rotinas_v10_e", fromlist=["x"]).assinaturas_prazos(db)),
     "conciliacao_automatica": ("Conciliar sozinha as linhas do extrato com candidato único",
                                lambda db: __import__("app.rotinas_v10_e", fromlist=["x"]).conciliacao_automatica(db)),
 }
