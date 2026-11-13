@@ -61,3 +61,33 @@ def test_dias_uteis_pula_fim_de_semana():
     from app.modules.tesouraria.cobrador import dias_uteis_entre
     assert dias_uteis_entre(date(2026, 11, 6), date(2026, 11, 9)) == 1
     assert dias_uteis_entre(date(2026, 11, 6), date(2026, 11, 6)) == 0
+
+
+def test_aut047_comprovante_do_celular_sugere_prestacao_e_titulo_e_so_o_humano_vincula(client):
+    from tests.test_financeiro_gestao import _adiantamento_pago, _fornecedor, _titulo
+    adto = _adiantamento_pago(client, 1000)
+    p = client.post("/api/financeiro/prestacoes", json={"adiantamento_id": adto["id"]}).json()
+    forn = client.get("/api/cadastros/parceiros?eh_fornecedor=true").json()[0]
+    t = _titulo(client, valor=250, numero="CP-E2")  # título a pagar do fornecedor padrão do teste
+    cnpj = next(x["cpf_cnpj"] for x in client.get("/api/cadastros/parceiros").json() if x["id"] == client.get(
+        f"/api/financeiro/titulos/{t['id']}").json()["parceiro_id"])
+    arq = {"arquivo": ("recibo.jpg", b"\xff\xd8\xff\xe0FAKEJPEG", "image/jpeg")}
+    form = {"valor": "250", "data": str(HOJE), "cnpj": cnpj, "descricao": "Táxi cliente"}
+    r = client.post("/api/financeiro/comprovantes", files=arq, data=form)
+    assert r.status_code == 201, r.text
+    c = r.json()
+    tipos = {(s["tipo"], s["id"]) for s in c["sugestoes"]}
+    assert ("PRESTACAO", p["id"]) in tipos and ("TITULO", t["id"]) in tipos
+    assert c["sugestoes"][0]["tipo"] == "TITULO"  # CNPJ e valor batem: maior pontuação
+    # nada foi lançado sozinho
+    assert client.get(f"/api/financeiro/prestacoes/{p['id']}").json()["itens"] == []
+    # duplicado e tipo inválido são recusados
+    assert client.post("/api/financeiro/comprovantes", files=arq, data=form).status_code == 422
+    assert client.post("/api/financeiro/comprovantes", files={"arquivo": ("x.exe", b"abc", "application/x-msdownload")},
+                       data=form).status_code == 422
+    v = client.post(f"/api/financeiro/comprovantes/{c['id']}/vincular", json={"prestacao_id": p["id"], "categoria": "TRANSPORTE"})
+    assert v.status_code == 200 and v.json()["estado"] == "VINCULADO", v.text
+    itens = client.get(f"/api/financeiro/prestacoes/{p['id']}").json()["itens"]
+    assert len(itens) == 1 and itens[0]["comprovante"] == f"comprovante-recebido:{c['id']}"
+    assert client.post(f"/api/financeiro/comprovantes/{c['id']}/vincular", json={"prestacao_id": p["id"]}).status_code == 422
+    assert forn
