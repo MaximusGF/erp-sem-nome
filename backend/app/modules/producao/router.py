@@ -1046,3 +1046,110 @@ def reabrir_ordem(id: int, dados: MotivoIn, ctx: Contexto = Depends(perm(ENC, "r
                               ctx.usuario.id)
     db.commit()
     return _encerramento_out(db, e, True)
+
+
+# ==== claude-2 — V10 pacote B: terminal do posto e sequência (AUT-027 / AUT-028 / V10-PROD-02) =================
+
+from decimal import Decimal as _Dec  # noqa: E402
+from typing import Literal  # noqa: E402
+from pydantic import BaseModel as _BM, Field as _F  # noqa: E402
+from app.modules.producao import posto_v10, sequencia_v10  # noqa: E402
+
+
+class PostoIniciarIn(_BM):
+    operacao_id: int
+    operador: str = _F(min_length=2, max_length=80)
+
+
+class PostoPausarIn(_BM):
+    motivo: Literal["SETUP", "MANUTENCAO", "QUEBRA", "FALTA_MATERIAL", "FALTA_OPERADOR", "QUALIDADE", "ENERGIA", "OUTROS"]
+
+
+class PostoConcluirIn(_BM):
+    quantidade_boa: _Dec = _F(default=_Dec(0), ge=0)
+    quantidade_refugo: _Dec = _F(default=_Dec(0), ge=0)
+    justificativa_perda: str | None = _F(default=None, max_length=255)
+    finaliza_operacao: bool = False
+    chave: str | None = _F(default=None, max_length=60)  # identifica o toque (duplo clique não duplica)
+
+
+class ImpedimentoIn(_BM):
+    operacao_id: int
+    tipo: Literal["MATERIAL", "FERRAMENTA", "PROJETO", "EQUIPAMENTO", "OUTRO"]
+    descricao: str = _F(min_length=5, max_length=255)
+
+
+@router.get("/posto/fila")
+def posto_fila(centro_trabalho_id: int | None = None, ctx: Contexto = Depends(perm(APT, "consultar")),
+               db: Session = Depends(get_db)):
+    return posto_v10.fila(db, ctx.exigir_filial().id, centro_trabalho_id)
+
+
+@router.get("/posto/qr/{codigo}")
+def posto_qr(codigo: str, ctx: Contexto = Depends(perm(APT, "consultar")), db: Session = Depends(get_db)):
+    op = posto_v10.por_qr(db, ctx.exigir_filial().id, codigo)
+    return [x for x in posto_v10.fila(db, op.filial_id) if x["ordem_id"] == op.id]
+
+
+@router.post("/posto/iniciar", status_code=201)
+def posto_iniciar(dados: PostoIniciarIn, ctx: Contexto = Depends(perm(APT, "incluir")), db: Session = Depends(get_db)):
+    s = posto_v10.iniciar(db, ctx.exigir_filial(), dados.operacao_id, dados.operador, ctx.usuario.id)
+    db.commit()
+    return _col(s)
+
+
+@router.post("/posto/{id}/pausar")
+def posto_pausar(id: int, dados: PostoPausarIn, ctx: Contexto = Depends(perm(APT, "incluir")),
+                 db: Session = Depends(get_db)):
+    s = posto_v10.pausar(db, ctx.exigir_filial(), id, dados.motivo, ctx.usuario.id)
+    db.commit()
+    return _col(s)
+
+
+@router.post("/posto/{id}/retomar")
+def posto_retomar(id: int, ctx: Contexto = Depends(perm(APT, "incluir")), db: Session = Depends(get_db)):
+    s = posto_v10.retomar(db, ctx.exigir_filial(), id, ctx.usuario.id)
+    db.commit()
+    return _col(s)
+
+
+@router.post("/posto/{id}/concluir")
+def posto_concluir(id: int, dados: PostoConcluirIn, ctx: Contexto = Depends(perm(APT, "incluir")),
+                   db: Session = Depends(get_db)):
+    s = posto_v10.concluir(db, ctx.exigir_filial(), id, dados, ctx.usuario.id)
+    db.commit()
+    return _col(s)
+
+
+@router.post("/posto/{id}/cancelar")
+def posto_cancelar(id: int, ctx: Contexto = Depends(perm(APT, "incluir")), db: Session = Depends(get_db)):
+    s = posto_v10.cancelar(db, ctx.exigir_filial(), id, ctx.usuario.id)
+    db.commit()
+    return _col(s)
+
+
+@router.post("/impedimentos", status_code=201)
+def abrir_impedimento(dados: ImpedimentoIn, ctx: Contexto = Depends(perm(APT, "incluir")), db: Session = Depends(get_db)):
+    i = sequencia_v10.abrir_impedimento(db, ctx.exigir_filial(), dados, ctx.usuario.id)
+    db.commit()
+    return _col(i)
+
+
+@router.post("/impedimentos/{id}/resolver")
+def resolver_impedimento(id: int, ctx: Contexto = Depends(perm(APT, "incluir")), db: Session = Depends(get_db)):
+    i = sequencia_v10.resolver_impedimento(db, ctx.exigir_filial(), id, ctx.usuario.id)
+    db.commit()
+    return _col(i)
+
+
+@router.get("/centros-trabalho/{id}/sequencia")
+def propor_sequencia(id: int, ctx: Contexto = Depends(perm(CENTROS, "consultar")), db: Session = Depends(get_db)):
+    """Proposta de ordem de produção do centro: prazo, agrupamento por setup e material disponível."""
+    return sequencia_v10.propor(db, ctx.exigir_filial(), id)
+
+
+@router.post("/centros-trabalho/{id}/sequencia/aceitar", status_code=201)
+def aceitar_sequencia(id: int, ctx: Contexto = Depends(perm(CENTROS, "alterar")), db: Session = Depends(get_db)):
+    s = sequencia_v10.aceitar(db, ctx.exigir_filial(), id, ctx.usuario.id)
+    db.commit()
+    return _col(s)

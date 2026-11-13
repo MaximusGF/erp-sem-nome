@@ -11,7 +11,7 @@ Saldo, reserva, lote e custo médio ficam no estoque (`estoque.service`); aqui s
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import DateTime, ForeignKey, Numeric, String, Text, UniqueConstraint
+from sqlalchemy import DateTime, ForeignKey, JSON, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base, Timestamped
@@ -631,3 +631,48 @@ class EventoProducao(Base):
     descricao: Mapped[str] = mapped_column(String(500))
     usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
     data_hora: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, index=True)
+
+
+# claude-2 — V10 pacote B (AUT-028 / V10-PROD-02): terminal do posto — iniciar/pausar/concluir com hora do servidor
+class SessaoPosto(Timestamped, Base):
+    __tablename__ = "prd_posto_sessoes"
+
+    filial_id: Mapped[int] = mapped_column(ForeignKey("filiais.id"), index=True)
+    ordem_id: Mapped[int] = mapped_column(ForeignKey("prd_ordens.id"), index=True)
+    operacao_id: Mapped[int] = mapped_column(ForeignKey("prd_ordem_operacoes.id"), index=True)
+    centro_trabalho_id: Mapped[int] = mapped_column(ForeignKey("prd_centros_trabalho.id"), index=True)
+    operador: Mapped[str] = mapped_column(String(80))
+    usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    inicio: Mapped[datetime] = mapped_column(DateTime)  # carimbo do servidor
+    fim: Mapped[datetime | None] = mapped_column(DateTime)
+    status: Mapped[str] = mapped_column(String(12), default="EM_ANDAMENTO", index=True)
+    # EM_ANDAMENTO | PAUSADA | CONCLUIDA | CANCELADA
+    parada_id: Mapped[int | None] = mapped_column(ForeignKey("prd_paradas.id"))  # pausa em curso
+    minutos_pausa: Mapped[int] = mapped_column(default=0)
+    apontamento_id: Mapped[int | None] = mapped_column(ForeignKey("prd_apontamentos.id"))
+    chave_conclusao: Mapped[str | None] = mapped_column(String(60), unique=True)  # idempotência do duplo clique
+
+
+# claude-2 — V10 pacote B (AUT-027): impedimento registrado pelo operador na operação
+class ImpedimentoOperacao(Timestamped, Base):
+    __tablename__ = "prd_impedimentos"
+
+    filial_id: Mapped[int] = mapped_column(ForeignKey("filiais.id"), index=True)
+    operacao_id: Mapped[int] = mapped_column(ForeignKey("prd_ordem_operacoes.id"), index=True)
+    ordem_id: Mapped[int] = mapped_column(ForeignKey("prd_ordens.id"), index=True)
+    tipo: Mapped[str] = mapped_column(String(16))  # MATERIAL | FERRAMENTA | PROJETO | EQUIPAMENTO | OUTRO
+    descricao: Mapped[str] = mapped_column(String(255))
+    aberto_por: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    resolvido_em: Mapped[datetime | None] = mapped_column(DateTime)
+    resolvido_por: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+
+
+# claude-2 — V10 pacote B (AUT-027): sequência de produção aceita pelo planejador para um centro
+class SequenciaCentro(Timestamped, Base):
+    __tablename__ = "prd_sequencias"
+
+    filial_id: Mapped[int] = mapped_column(ForeignKey("filiais.id"), index=True)
+    centro_trabalho_id: Mapped[int] = mapped_column(ForeignKey("prd_centros_trabalho.id"), index=True)
+    status: Mapped[str] = mapped_column(String(10), default="ACEITA", index=True)  # ACEITA | SUBSTITUIDA
+    itens: Mapped[list] = mapped_column(JSON, default=list)  # [{ordem, operacao, posicao, inicio, fim, motivo}]
+    aceita_por: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
