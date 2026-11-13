@@ -67,6 +67,7 @@ class CatalogoIn(BaseModel):
     retem_inss: bool = False
     checklist_id: int | None = None
     ativo: bool = True
+    exige_previsita: bool = False  # claude-2 — V10-SER-02
     componentes: list[ComponenteIn] = []
 
 
@@ -127,6 +128,7 @@ class ChamadoIn(BaseModel):
     prioridade: Prioridade = "MEDIA"
     politica_id: int | None = None
     aberto_em: datetime | None = None
+    motivo_codigo: str | None = Field(default=None, max_length=30)  # claude-2 — V10 AUT-011
 
 
 class MoverIn(BaseModel):
@@ -287,6 +289,7 @@ class TecnicoIn(BaseModel):
     deslocamento_padrao_min: int = Field(default=30, ge=0, le=600)
     atende_fim_semana: bool = False
     ativo: bool = True
+    local_id: int | None = None  # claude-2 — V10-SER-04: local de estoque do técnico (veículo/kit)
 
 
 class VisitaIn(BaseModel):
@@ -443,8 +446,9 @@ def _chamado_out(db: Session, c: Chamado, completo: bool = False) -> dict:
 
 def _triagem_out(db: Session, t: Triagem) -> dict:
     c = db.get(Chamado, t.chamado_id)
+    from app.modules.servicos import v10  # claude-2 — V10-SER-01: histórico do item na triagem
     return _out(t, pecas=json.loads(t.pecas or "[]"), chamado_numero=c.numero, cliente=_parceiro_nome(db, c.cliente_id),
-                criterios=[_out(x) for x in t.criterios])
+                criterios=[_out(x) for x in t.criterios], historico_item=v10.historico_do_item(db, c))
 
 
 def _orcamento_out(db: Session, o: OrcamentoServico) -> dict:
@@ -1065,7 +1069,14 @@ def obter_tecnico(id: int, ctx: Contexto = Depends(perm(AGE, "consultar")), db: 
 
 def _gravar_tecnico(db: Session, t: Tecnico, dados: TecnicoIn, ctx: Contexto) -> None:
     for k, v in dados.model_dump().items():
+        if k == "local_id" and k not in dados.model_fields_set:
+            continue  # claude-2 — V10-SER-04: quem não informa o local não apaga o já cadastrado
         setattr(t, k, v)
+    if t.local_id:
+        from app.modules.estoque.models import LocalEstoque
+        loc = db.get(LocalEstoque, t.local_id)
+        if loc is None or loc.filial_id not in [x.id for x in ctx.filiais_permitidas]:
+            raise RegraNegocio("Local de estoque do técnico não encontrado nas suas filiais")
     t.regiao_ufs = ",".join(x.strip().upper() for x in t.regiao_ufs.split(",") if x.strip())
     t.habilidades = ",".join(x.strip().upper() for x in t.habilidades.split(",") if x.strip())
     if t.funcionario_id:
@@ -1309,3 +1320,258 @@ def abrir_pelo_portal(cliente_id: int, dados: PortalChamadoIn, ctx: Contexto = D
     db.commit()
     return {"id": c.id, "codigo": c.numero, "assunto": c.assunto, "status": c.estado,
             "prazo_resposta": c.prazo_resposta, "prazo_resolucao": c.prazo_resolucao}
+
+
+# claude-2 — V10 pacote C2: motivos, sugestões, busca por série, histórico do item e indicador de reincidência
+@router.get("/motivos")
+def motivos_chamado(ctx: Contexto = Depends(perm(CHA, "consultar"))):
+    from app.modules.servicos import v10
+    return [{"codigo": k, "descricao": v} for k, v in v10.MOTIVOS.items()]
+
+
+@router.get("/sugestoes-solucao")
+def sugestoes_solucao(produto_id: int, motivo_codigo: str | None = None, ctx: Contexto = Depends(perm(CHA, "consultar")),
+                      db: Session = Depends(get_db)):
+    from app.modules.servicos import v10
+    return v10.sugestoes_solucao(db, ctx.coligada.id, produto_id, motivo_codigo)
+
+
+@router.get("/series/{serie}")
+def buscar_serie(serie: str, ctx: Contexto = Depends(perm(CHA, "consultar")), db: Session = Depends(get_db)):
+    from app.modules.servicos import v10
+    return v10.buscar_serie(db, ctx.coligada.id, serie)
+
+
+@router.get("/chamados/{id}/historico-item")
+def historico_item(id: int, ctx: Contexto = Depends(perm(CHA, "consultar")), db: Session = Depends(get_db)):
+    from app.modules.servicos import v10
+    return v10.historico_do_item(db, _chamado(db, id, ctx))
+
+
+@router.get("/indicadores/reincidencia")
+def indicador_reincidencia(dias: int = 180, ctx: Contexto = Depends(perm(CHA, "consultar")), db: Session = Depends(get_db)):
+    from app.modules.servicos import v10
+    return v10.indicador_reincidencia(db, ctx.coligada.id, dias)
+
+
+# claude-2 — V10 pacote C2: pré-visita, agenda sugerida, kit, relatório, pesquisa, fila offline e tarefas da liberação técnica
+class RespostaPrevisitaIn(BaseModel):
+    criterio: str
+    resposta: Literal["SIM", "NAO", "NA"]
+    evidencia: str | None = Field(default=None, max_length=300)
+
+
+class PrevisitaIn(BaseModel):
+    respostas: list[RespostaPrevisitaIn]
+
+
+class SubstituirPecaIn(BaseModel):
+    produto_id: int
+    substituto_id: int
+    quantidade: Decimal = Field(gt=0)
+    motivo: str = Field(min_length=5, max_length=200)
+
+
+class RespostaPesquisaIn(BaseModel):
+    nota: int = Field(ge=1, le=5)
+    comentario: str | None = Field(default=None, max_length=500)
+
+
+class RelatorioIn(BaseModel):
+    texto: str = Field(min_length=20, max_length=8000)
+
+
+class VozIn(BaseModel):
+    audio_base64: str = Field(min_length=4)
+
+
+class AcaoOfflineIn(BaseModel):
+    chave: str = Field(min_length=8, max_length=80)
+    tipo: Literal["ENTRADA", "SAIDA", "PAUSAR", "RETOMAR", "CONSUMIR"]
+    dados: dict = {}
+
+
+def _previsita_out(v) -> dict:
+    return {"id": v.id, "versao": v.versao, "respostas": v.respostas, "resultado": v.resultado, "pendencias": v.pendencias,
+            "registrado_por": v.registrado_por, "criado_em": v.criado_em}
+
+
+@router.get("/previsita/criterios")
+def criterios_previsita(ctx: Contexto = Depends(perm(OS, "consultar"))):
+    from app.modules.servicos import v10_os
+    return v10_os.CRITERIOS_PREVISITA
+
+
+@router.get("/ordens/{id}/previsita")
+def listar_previsitas(id: int, ctx: Contexto = Depends(perm(OS, "consultar")), db: Session = Depends(get_db)):
+    from app.modules.servicos import v10_os
+    return [_previsita_out(v) for v in v10_os.previsitas(db, _ordem(db, id, ctx))]
+
+
+@router.post("/ordens/{id}/previsita", status_code=201)
+def registrar_previsita(id: int, dados: PrevisitaIn, ctx: Contexto = Depends(perm(OS, "alterar")), db: Session = Depends(get_db)):
+    from app.modules.servicos import v10_os
+    v = v10_os.registrar_previsita(db, _ordem(db, id, ctx), [r.model_dump() for r in dados.respostas], ctx.usuario.nome)
+    db.commit()
+    return _previsita_out(v)
+
+
+@router.get("/ordens/{id}/sugestoes-agenda")
+def sugestoes_agenda(id: int, dias: int = 7, ctx: Contexto = Depends(perm(OS, "consultar")), db: Session = Depends(get_db)):
+    from app.modules.servicos import v10_os
+    return v10_os.sugestoes_agenda(db, _ordem(db, id, ctx), min(max(dias, 1), 30))
+
+
+@router.post("/ordens/{id}/reservar-kit")
+def reservar_kit(id: int, ctx: Contexto = Depends(perm(OS, "alterar")), db: Session = Depends(get_db)):
+    from app.modules.servicos import v10_os
+    r = v10_os.reservar_kit(db, _ordem(db, id, ctx), ctx.usuario.id)
+    db.commit()
+    return r
+
+
+@router.get("/ordens/{id}/kit")
+def conciliacao_kit(id: int, ctx: Contexto = Depends(perm(OS, "consultar")), db: Session = Depends(get_db)):
+    from app.modules.servicos import v10_os
+    return v10_os.conciliacao_kit(db, _ordem(db, id, ctx))
+
+
+@router.post("/ordens/{id}/kit/retirar")
+def retirar_kit(id: int, ctx: Contexto = Depends(perm(OS, "executar")), db: Session = Depends(get_db)):
+    from app.modules.servicos import v10_os
+    o = _ordem(db, id, ctx)
+    v10_os.retirar_kit(db, o)
+    db.commit()
+    return v10_os.conciliacao_kit(db, o)
+
+
+@router.post("/ordens/{id}/kit/devolver")
+def devolver_kit(id: int, ctx: Contexto = Depends(perm(OS, "executar")), db: Session = Depends(get_db)):
+    from app.modules.servicos import v10_os
+    o = _ordem(db, id, ctx)
+    v10_os.devolver_kit(db, o)
+    db.commit()
+    return v10_os.conciliacao_kit(db, o)
+
+
+@router.post("/ordens/{id}/substituir-peca")
+def substituir_peca(id: int, dados: SubstituirPecaIn, ctx: Contexto = Depends(perm(OS, "alterar")), db: Session = Depends(get_db)):
+    from app.modules.servicos import v10_os
+    o = _ordem(db, id, ctx)
+    v10_os.substituir_peca(db, o, dados.produto_id, dados.substituto_id, dados.quantidade, dados.motivo)
+    db.commit()
+    return v10_os.conciliacao_kit(db, o)
+
+
+def _pesquisa_out(p) -> dict:
+    return {"id": p.id, "os_id": p.os_id, "chamado_id": p.chamado_id, "cliente_id": p.cliente_id, "estado": p.estado,
+            "nota": p.nota, "comentario": p.comentario, "criada_em": p.criada_em, "respondida_em": p.respondida_em}
+
+
+@router.get("/pesquisas-satisfacao")
+def listar_pesquisas(estado: str | None = None, ctx: Contexto = Depends(perm(OS, "consultar")), db: Session = Depends(get_db)):
+    from app.modules.servicos.models import PesquisaSatisfacao
+    st = select(PesquisaSatisfacao).where(PesquisaSatisfacao.coligada_id == ctx.coligada.id)
+    if estado:
+        st = st.where(PesquisaSatisfacao.estado == estado)
+    return [_pesquisa_out(p) for p in db.scalars(st.order_by(PesquisaSatisfacao.id.desc()).limit(300))]
+
+
+@router.post("/pesquisas-satisfacao/{id}/responder")
+def responder_pesquisa(id: int, dados: RespostaPesquisaIn, ctx: Contexto = Depends(perm(OS, "aprovar")), db: Session = Depends(get_db)):
+    from app.modules.servicos import v10_os
+    from app.modules.servicos.models import PesquisaSatisfacao
+    p = db.get(PesquisaSatisfacao, id)
+    if p is None or p.coligada_id != ctx.coligada.id:
+        raise HTTPException(404, "Pesquisa não encontrada")
+    v10_os.responder_pesquisa(db, p, dados.nota, dados.comentario)
+    db.commit()
+    return _pesquisa_out(p)
+
+
+@router.get("/ordens/{id}/relatorio")
+def obter_relatorio(id: int, ctx: Contexto = Depends(perm(OS, "consultar")), db: Session = Depends(get_db)):
+    from app.modules.servicos import v10_os
+    o = _ordem(db, id, ctx)
+    versoes = v10_os.relatorios(db, o)
+    return {"rascunho": v10_os.montar_rascunho(db, o), "exige_revisao": True,
+            "versoes": [{"versao": r.versao, "origem": r.origem, "texto": r.texto, "revisado_por": r.revisado_por,
+                         "criado_em": r.criado_em} for r in versoes]}
+
+
+@router.post("/ordens/{id}/relatorio", status_code=201)
+def revisar_relatorio(id: int, dados: RelatorioIn, ctx: Contexto = Depends(perm(OS, "executar")), db: Session = Depends(get_db)):
+    from app.modules.servicos import v10_os
+    r = v10_os.salvar_relatorio(db, _ordem(db, id, ctx), dados.texto, "REVISADO", ctx.usuario.nome)
+    db.commit()
+    return {"versao": r.versao, "origem": r.origem, "criado_em": r.criado_em}
+
+
+@router.post("/ordens/{id}/relatorio/voz")
+def relatorio_por_voz(id: int, dados: VozIn, ctx: Contexto = Depends(perm(OS, "executar")), db: Session = Depends(get_db)):
+    """Transcrição SIMULADA (o provedor de fala não está contratado): devolve texto para o técnico revisar; não grava."""
+    import base64
+    from app.modules.servicos import v10_os
+    _ordem(db, id, ctx)
+    try:
+        audio = base64.b64decode(dados.audio_base64, validate=True)
+    except ValueError:
+        raise RegraNegocio("Áudio inválido (base64)")
+    return {"texto": v10_os.TranscritorSimulado().transcrever(audio), "simulado": True, "exige_revisao": True}
+
+
+@router.get("/ordens/{id}/relatorio.pdf")
+def relatorio_pdf(id: int, ctx: Contexto = Depends(perm(OS, "consultar")), db: Session = Depends(get_db)):
+    from app.modules.servicos import v10_os
+    o = _ordem(db, id, ctx)
+    return Response(v10_os.relatorio_pdf(db, o), media_type="application/pdf",
+                    headers={"Content-Disposition": f'inline; filename="os-{o.numero}-relatorio.pdf"'})
+
+
+@router.post("/ordens/{id}/acoes-offline")
+def acao_offline(id: int, dados: AcaoOfflineIn, ctx: Contexto = Depends(perm(OS, "executar")), db: Session = Depends(get_db)):
+    """Reenvio da fila offline do técnico: a mesma `chave` nunca repete o efeito (SER-03)."""
+    from app.modules.servicos import campo, v10_os
+    o = _ordem(db, id, ctx)
+
+    def executar():
+        d = dados.dados
+        if dados.tipo == "ENTRADA":
+            campo.registrar_entrada(db, ctx, o, campo.EntradaIn(**d))
+        elif dados.tipo == "SAIDA":
+            campo.registrar_saida(db, ctx, o, d.get("ocorrencia"))
+        elif dados.tipo == "PAUSAR":
+            campo.pausar(db, ctx, o, d.get("motivo", ""))
+        elif dados.tipo == "RETOMAR":
+            campo.retomar(db, ctx, o)
+        else:
+            service.consumir(db, o, [{"produto_id": int(d["produto_id"]), "quantidade": Decimal(str(d["quantidade"]))}])
+
+    r = v10_os.registrar_acao_offline(db, dados.chave, o.id, dados.tipo, executar)
+    db.commit()
+    return r
+
+
+@router.get("/tarefas-liberacao")
+def tarefas_liberacao(estado: str | None = None, setor: str | None = None, ctx: Contexto = Depends(perm(OS, "consultar")),
+                      db: Session = Depends(get_db)):
+    from app.modules.servicos.models import TarefaLiberacao
+    st = select(TarefaLiberacao).where(TarefaLiberacao.coligada_id == ctx.coligada.id)
+    if estado:
+        st = st.where(TarefaLiberacao.estado == estado)
+    if setor:
+        st = st.where(TarefaLiberacao.setor == setor)
+    return [_out(t) for t in db.scalars(st.order_by(TarefaLiberacao.id.desc()).limit(300))]
+
+
+@router.post("/tarefas-liberacao/{id}/concluir")
+def concluir_tarefa_liberacao(id: int, ctx: Contexto = Depends(perm(OS, "alterar")), db: Session = Depends(get_db)):
+    from app.modules.servicos.models import TarefaLiberacao
+    t = db.get(TarefaLiberacao, id)
+    if t is None or t.coligada_id != ctx.coligada.id:
+        raise HTTPException(404, "Tarefa não encontrada")
+    if t.estado != "ABERTA":
+        raise RegraNegocio("Tarefa já concluída")
+    t.estado, t.concluida_em, t.concluida_por = "CONCLUIDA", datetime.now(), ctx.usuario.nome
+    db.commit()
+    return _out(t)

@@ -5,6 +5,7 @@ Integrações (sempre pelo serviço do outro domínio): estoque (`saida`/`entrad
 no recibo), corporativo (`nao_uteis` para o calendário do SLA e da agenda).
 """
 import json
+from types import SimpleNamespace
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
@@ -365,9 +366,12 @@ def abrir_chamado(db: Session, c: Chamado, aberto_em: datetime | None = None) ->
         raise RegraNegocio("Abertura retroativa limitada aos últimos 30 dias e não pode ser futura")
     c.aberto_em = aberto_em or momento
     validar_chamado(db, c)
+    from app.modules.servicos import v10  # claude-2 — V10 AUT-011 / SER-01: motivo e reincidência
+    v10.validar_motivo(c.motivo_codigo)
     c.numero = proximo_numero(db, c.filial_id, "SRV-CHAMADO")
     db.add(c)
     db.flush()
+    v10.marcar_reincidencia(db, c)
     calcular_prazos(db, c)
     evento(db, c, "ABERTURA", f"Chamado aberto via {c.canal}: {c.assunto}", canal=c.canal)
     db.flush()
@@ -428,6 +432,7 @@ def mover_chamado(db: Session, c: Chamado, destino: str, observacao: str | None 
         c.resolvido_em, c.resolucao = momento, observacao
     if anterior == "RESOLVIDO" and destino == "EM_ATENDIMENTO":
         c.resolvido_em = None
+        c.reaberturas = (c.reaberturas or 0) + 1  # claude-2 — V10-SER-05: entra no indicador de reincidência
         evento(db, c, "ESTADO", "Chamado reaberto")
     if destino in ("ENCERRADO", "CANCELADO"):
         c.encerrado_em = momento
@@ -857,6 +862,9 @@ def criar_os(db: Session, o: OrdemServico) -> OrdemServico:
     if o.chamado_id:
         c = db.get(Chamado, o.chamado_id)
         evento(db, c, "OS", f"OS {o.numero} ({o.tipo}) aberta")
+    if o.tipo in ("GARANTIA", "ORCAMENTO") and any(m.quantidade_prevista > 0 for m in o.materiais):
+        from app.modules.servicos import v10_os  # claude-2 — V10 AUT-013: reserva o kit e pede a falta ao Compras
+        v10_os.reservar_kit(db, o, db.info.get("usuario_id"))
     return o
 
 
@@ -864,13 +872,14 @@ def disponibilidade_materiais(db: Session, o: OrdemServico) -> list[dict]:
     from app.modules.estoque import service as estoque
     faltas = []
     for m in o.materiais:
-        necessario = m.quantidade_prevista - m.quantidade_consumida
+        from app.modules.servicos import v10_os  # claude-2 — V10 AUT-013/SER-04: a reserva e o kit da própria OS contam
+        necessario = m.quantidade_prevista - m.quantidade_consumida - (m.quantidade_kit or ZERO)
         if necessario <= 0:
             continue
         p = db.get(Produto, m.produto_id)
         if not p.controla_estoque:
             continue
-        disp = estoque.quantidade_disponivel(db, m.produto_id, o.local_id)
+        disp = estoque.quantidade_disponivel(db, m.produto_id, o.local_id) + v10_os.reservado_pela_os(db, o, m.produto_id)
         if disp < necessario:
             faltas.append({"produto": f"{p.codigo} {p.descricao}", "necessario": necessario, "disponivel": disp})
     return faltas
@@ -880,6 +889,8 @@ def agendar_os(db: Session, o: OrdemServico, tecnico_id: int, inicio: datetime, 
                deslocamento: int | None) -> Visita:
     if o.estado not in ("ABERTA", "AGENDADA"):
         raise RegraNegocio(f"OS {o.estado.lower()} não pode ser agendada")
+    from app.modules.servicos import v10_os  # claude-2 — V10-SER-02: pré-visita aprovada, quando o serviço pede
+    v10_os.exigir_previsita(db, o)
     faltas = disponibilidade_materiais(db, o)
     if faltas:
         f = faltas[0]
@@ -938,13 +949,25 @@ def consumir(db: Session, o: OrdemServico, itens: list[dict]) -> list[MaterialOS
         qtd = Decimal(str(i["quantidade"]))
         if qtd <= 0:
             raise RegraNegocio("Quantidade consumida deve ser positiva")
-        k = estoque.saida(db, produto=p, local_id=o.local_id, data=date.today(), quantidade=qtd,
-                          historico=f"OS {o.numero} — consumo em serviço")
         m = next((x for x in o.materiais if x.produto_id == p.id), None)
         if m is None:
             m = MaterialOS(produto_id=p.id, quantidade_prevista=ZERO, preco_unitario=p.preco_venda,
                            cobrar=not o.em_garantia)
             o.materiais.append(m)
+        # claude-2 — V10-SER-04: primeiro baixa o kit do técnico; o resto sai do local da OS consumindo a reserva dela
+        from app.modules.servicos import v10_os
+        no_kit = min(qtd, m.quantidade_kit or ZERO)
+        if no_kit > 0:
+            tec = db.get(Tecnico, o.tecnico_id)
+            kk = estoque.baixar(db, produto=p, local_id=tec.local_id, data=date.today(), quantidade=no_kit,
+                                historico=f"OS {o.numero} — consumo do kit do técnico")
+            m.quantidade_kit = q((m.quantidade_kit or ZERO) - no_kit, 4)
+        resto = qtd - no_kit
+        kr = estoque.baixar(db, produto=p, local_id=o.local_id, data=date.today(), quantidade=resto,
+                            reservas={r.id for r in v10_os.reservas_da_os(db, o)},
+                            historico=f"OS {o.numero} — consumo em serviço") if resto > 0 else None
+        k = SimpleNamespace(custo_unitario=((no_kit * kk.custo_unitario if no_kit > 0 else ZERO)
+                                            + (resto * kr.custo_unitario if kr else ZERO)) / qtd)
         total_ant = (m.quantidade_consumida or ZERO) * (m.custo_unitario or ZERO)
         m.quantidade_consumida = q((m.quantidade_consumida or ZERO) + qtd, 4)
         m.custo_unitario = q((total_ant + qtd * k.custo_unitario) / m.quantidade_consumida, 4)
@@ -1030,6 +1053,8 @@ def aceitar_os(db: Session, o: OrdemServico, responsavel: str, assinatura: str, 
         raise RegraNegocio("Aceite só de OS concluída")
     if not responsavel.strip() or not assinatura.strip():
         raise RegraNegocio("Aceite exige o responsável do cliente e a assinatura")
+    from app.modules.servicos import v10_os  # claude-2 — V10-SER-04/SER-05: kit conciliado e pesquisa de satisfação
+    v10_os.exigir_kit_conciliado(db, o)
     o.responsavel_cliente, o.assinatura_aceite = responsavel, assinatura
     o.pendencias_aceite, o.observacao_cliente, o.aceite_em = pendencias, observacao, agora()
     o.estado = "ENCERRADA" if o.em_garantia else "ACEITA"
@@ -1049,6 +1074,8 @@ def aceitar_os(db: Session, o: OrdemServico, responsavel: str, assinatura: str, 
                 mover_chamado(db, c, "EM_ATENDIMENTO", "Retomado para aceite")
             if c.estado in ("EM_TRIAGEM", "EM_ATENDIMENTO"):
                 mover_chamado(db, c, "RESOLVIDO", f"OS {o.numero} aceita por {responsavel}", checar_os=False)
+    v10_os.liberar_reservas(db, o, f"OS {o.numero} aceita")
+    v10_os.abrir_pesquisa(db, o)
     db.flush()
     return o
 
@@ -1068,6 +1095,10 @@ def cancelar_os(db: Session, o: OrdemServico, motivo: str) -> OrdemServico:
             m.quantidade_devolvida = m.quantidade_consumida
     for v in db.scalars(select(Visita).where(Visita.os_id == o.id, Visita.estado == "AGENDADA")):
         v.estado, v.observacao = "CANCELADA", "OS cancelada"
+    from app.modules.servicos import v10_os  # claude-2 — V10 AUT-013/SER-04: libera a reserva e devolve o kit
+    if any((m.quantidade_kit or ZERO) > 0 for m in o.materiais):
+        v10_os.devolver_kit(db, o)
+    v10_os.liberar_reservas(db, o, f"OS {o.numero} cancelada")
     o.estado, o.motivo_cancelamento = "CANCELADA", motivo
     if o.chamado_id:
         evento(db, db.get(Chamado, o.chamado_id), "OS", f"OS {o.numero} cancelada: {motivo}")
