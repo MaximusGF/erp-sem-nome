@@ -291,3 +291,19 @@ def test_f03_liberacao_tecnica_abre_tarefas_de_servicos_e_logistica_uma_vez(clie
     assert _ok(client.post(f"{API}/tarefas-liberacao/{ts[0]['id']}/concluir"))["estado"] == "CONCLUIDA"
     _erro(client.post(f"{API}/tarefas-liberacao/{ts[0]['id']}/concluir"), "já concluída")
     assert client.post(f"{API}/tarefas-liberacao/999999/concluir").status_code == 404
+
+
+def test_ser05_alerta_de_sla_ordenado_por_criticidade_e_recorrencia(client):
+    prod = _produto(client)
+    base = _ok(client.get(f"{API}/sla/painel"))["chamados"]
+    baixa = _chamado(client, produto_id=prod, numero_serie="SN-ORD", assunto="Ruído leve", prioridade="BAIXA")
+    ant = _chamado(client, produto_id=prod, numero_serie="SN-ORD", assunto="Ruído de novo", prioridade="BAIXA")
+    crit = _chamado(client, assunto="Parado", prioridade="CRITICA")
+    linhas = _ok(client.get(f"{API}/sla/painel"))["chamados"]
+    por = {c["id"]: c for c in linhas}
+    assert por[ant["id"]]["alerta"]["reincidente"] is True and por[ant["id"]]["alerta"]["recorrencia"] >= 15
+    assert por[baixa["id"]]["alerta"]["recorrencia"] == 0
+    pont = [c["alerta"]["pontuacao"] for c in linhas]
+    assert pont == sorted(pont, reverse=True)
+    assert por[crit["id"]]["alerta"]["criticidade"] > por[ant["id"]]["alerta"]["criticidade"]
+    assert len(linhas) == len(base) + 3

@@ -643,7 +643,10 @@ def painel_sla(ctx: Contexto = Depends(perm(SLA, "consultar")), db: Session = De
     linhas = [{"id": c.id, "numero": c.numero, "assunto": c.assunto, "cliente": _parceiro_nome(db, c.cliente_id),
                "prioridade": c.prioridade, "estado": c.estado, "contrato": _nome(db, PoliticaSla, c.politica_id, "contrato"),
                **service.situacao_sla(db, c)} for c in abertos]
-    linhas.sort(key=lambda x: -x["percentual_consumido"])
+    from app.modules.servicos import v10  # claude-2 — V10-SER-05: criticidade e recorrência ordenam o alerta
+    for x in linhas:
+        x["alerta"] = v10.pontuar_alerta_sla(db.get(Chamado, x["id"]), x)
+    linhas.sort(key=lambda x: (-x["alerta"]["pontuacao"], -x["percentual_consumido"]))
     return {"chamados": linhas, "violados": sum(1 for x in linhas if x["violacao_resolucao"] or x["violacao_resposta"]),
             "em_risco": sum(1 for x in linhas if 80 <= x["percentual_consumido"] < 100)}
 

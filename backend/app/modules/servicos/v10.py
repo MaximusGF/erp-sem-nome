@@ -136,3 +136,18 @@ def indicador_reincidencia(db: Session, coligada_id: int, dias: int = 180) -> di
     reinc = sum(1 for c in chamados if c.reincidente)
     return {"janela_dias": dias, "chamados": total, "reincidentes": reinc, "reabertos": sum(1 for c in chamados if c.reaberturas),
             "taxa_reincidencia": round(reinc / total, 4) if total else 0, "limite": LIMITE_REINCIDENCIA, "itens": itens[:50]}
+
+
+# ---- ordenação do alerta de SLA por criticidade e recorrência (V10-SER-05) -------------------------------------
+PESO_PRIORIDADE = {"CRITICA": 40, "ALTA": 30, "MEDIA": 20, "BAIXA": 10}
+
+
+def pontuar_alerta_sla(c: Chamado, sla: dict) -> dict:
+    """Pontuação do alerta: prioridade + violação do prazo + consumo do prazo (criticidade) e reincidência/reaberturas
+    (recorrência). Só ordena o painel; não muda prazo, escalonamento nem estado do chamado."""
+    criticidade = (PESO_PRIORIDADE.get(c.prioridade, 20) + (50 if sla["violacao_resolucao"] else 0)
+                   + (25 if sla["violacao_resposta"] else 0) + min(float(sla["percentual_consumido"]), 100) * 0.3)
+    recorrencia = (15 if c.reincidente else 0) + min(c.reaberturas, 3) * 10
+    nivel = "CRITICO" if criticidade + recorrencia >= 100 else "ALTO" if criticidade + recorrencia >= 60 else "NORMAL"
+    return {"pontuacao": round(criticidade + recorrencia, 1), "criticidade": round(criticidade, 1), "recorrencia": recorrencia,
+            "reincidente": bool(c.reincidente), "reaberturas": c.reaberturas, "nivel_alerta": nivel}
