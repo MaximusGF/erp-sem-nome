@@ -232,6 +232,10 @@ api.include_router(cep_publico)  # CEP consultado pelo servidor (a CSP do site n
 # claude-2 — V10 pacote D2
 from app.modules.folha.v10_router import router as folha_v10_d2_router  # noqa: E402
 api.include_router(folha_v10_d2_router)
+from app.modules.folha.v10_router import router_seg as folha_v10_d2_seg  # noqa: E402
+api.include_router(folha_v10_d2_seg)
+from app.modules.desenvolvimento.v10_router_d2 import router as desenvolvimento_v10_d2_router  # noqa: E402
+api.include_router(desenvolvimento_v10_d2_router)
 
 
 @api.get("/health", tags=["Core"])

@@ -182,6 +182,11 @@ def _d2_apurar_ponto(db: Session) -> str:
     return f"ponto: {r['apuracoes']} apuração(ões), {r['avisos']} aviso(s) ao colaborador"
 
 
+def _d2_pessoas_diaria(db: Session) -> str:
+    from app.modules.desenvolvimento import v10_d2
+    return v10_d2.rotina_diaria(db)
+
+
 ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     "escalonar_workflow": ("Escalonar etapas de aprovação vencidas", _escalonar_workflow),
     "avisar_atrasos": ("Avisar aprovadores de prazos vencidos", _avisar_atrasos),
@@ -216,6 +221,8 @@ ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     # claude-2 — V10 pacote D2
     "d2_apurar_ponto": ("Apurar o ponto após a importação do AFD e avisar o colaborador das divergências",
                         _d2_apurar_ponto),
+    "d2_pessoas_diaria": ("Avisar check-ins de PDI vencidos e competências/certificados a vencer, e marcar as vencidas",
+                          _d2_pessoas_diaria),
 }
 
 

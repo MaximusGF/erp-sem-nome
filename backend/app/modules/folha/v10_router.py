@@ -7,9 +7,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.modules.folha import v10_ponto as vp
+from app.modules.folha import v10_meu as vm, v10_pessoas as vpe, v10_ponto as vp
 from app.modules.folha.rh_router import serial
-from app.modules.seguranca.service import Contexto, perm
+from app.modules.seguranca.service import Contexto, get_ctx, perm
 
 router = APIRouter(prefix="/folha", tags=["RH / V10 D2"])
 
@@ -141,8 +141,158 @@ def meus_comprovantes(ctx: Contexto = Depends(perm("RH_PORTAL", "consultar")), d
         vp.TentativaPonto.usuario_id == ctx.usuario.id).order_by(vp.TentativaPonto.id.desc()).limit(50))]
 
 
-@router.get("/portal/espelho")
+@router.get("/portal/espelho-apurado")
 def meu_espelho(ano: int | None = None, mes: int | None = None,
                 ctx: Contexto = Depends(perm("RH_PORTAL", "consultar")), db: Session = Depends(get_db)):
     hoje = date.today()
     return vp.espelho_do_colaborador(db, ctx, ano or hoje.year, mes or hoje.month)
+
+
+# ---- pessoas: perfil padrão do cargo (AUT-079), perfil privilegiado (AUT-004), proposta de escala (AUT-061) ---
+
+router_seg = APIRouter(tags=["RH / V10 D2"])
+
+
+class PerfilPadraoIn(BaseModel):
+    perfil_id: int | None = None
+
+
+@router.put("/cargos/{id}/perfil-padrao")
+def definir_perfil_padrao(id: int, dados: PerfilPadraoIn, ctx: Contexto = Depends(perm("RH_REMUNERACAO", "alterar")),
+                          db: Session = Depends(get_db)):
+    """Perfil que a mudança de cargo SOLICITA (não concede) para quem passa a ocupar o cargo."""
+    from app.modules.folha.models import Cargo
+    from app.modules.seguranca.models import Perfil
+    c = db.get(Cargo, id)
+    if c is None:
+        raise HTTPException(404, "Cargo não encontrado")
+    if dados.perfil_id is not None:
+        p = db.get(Perfil, dados.perfil_id)
+        if p is None or not p.ativo:
+            raise HTTPException(422, "Perfil inexistente ou inativo")
+    c.perfil_padrao_id = dados.perfil_id
+    db.commit()
+    return {"id": c.id, "perfil_padrao_id": c.perfil_padrao_id}
+
+
+class PrivilegiadoIn(BaseModel):
+    privilegiado: bool
+
+
+@router_seg.put("/perfis/{id}/privilegiado")
+def marcar_privilegiado(id: int, dados: PrivilegiadoIn, ctx: Contexto = Depends(perm("SEG_PERFIS", "alterar")),
+                        db: Session = Depends(get_db)):
+    """Perfil privilegiado nunca é concedido direto na admissão: vira solicitação aprovada por outras pessoas."""
+    from app.modules.seguranca.models import Perfil
+    p = db.get(Perfil, id)
+    if p is None:
+        raise HTTPException(404, "Perfil não encontrado")
+    p.privilegiado = dados.privilegiado
+    db.commit()
+    return {"id": p.id, "privilegiado": p.privilegiado}
+
+
+class PropostaEscalaIn(BaseModel):
+    escala_id: int
+    departamento_id: int
+    inicio: date
+    fim: date
+    competencia_id: int | None = None
+    nivel_minimo: int = Field(default=1, ge=1, le=5)
+    quantidade: int | None = Field(default=None, ge=1, le=1000)
+
+
+@router.post("/propostas-escala", status_code=201)
+def propor_escala(dados: PropostaEscalaIn, ctx: Contexto = Depends(perm("RH_ESCALAS", "incluir")),
+                  db: Session = Depends(get_db)):
+    from app.common import RegraNegocio
+    try:
+        p = vpe.propor_escala(db, ctx, dados)
+    except RegraNegocio as e:
+        raise HTTPException(422, str(e))
+    db.commit()
+    return serial(p)
+
+
+@router.get("/propostas-escala")
+def listar_propostas(ctx: Contexto = Depends(perm("RH_ESCALAS", "consultar")), db: Session = Depends(get_db)):
+    return [serial(p) for p in db.scalars(select(vpe.PropostaEscala).where(
+        vpe.PropostaEscala.filial_id.in_(ctx.filiais_ids)).order_by(vpe.PropostaEscala.id.desc()))]
+
+
+class DecisaoPropostaIn(BaseModel):
+    aprovar: bool
+    observacao: str | None = Field(default=None, max_length=300)
+
+
+@router.post("/propostas-escala/{id}/decidir")
+def decidir_proposta(id: int, dados: DecisaoPropostaIn, ctx: Contexto = Depends(perm("RH_ESCALAS", "alterar")),
+                     db: Session = Depends(get_db)):
+    from app.common import RegraNegocio
+    p = db.get(vpe.PropostaEscala, id)
+    if p is None or p.filial_id not in ctx.filiais_ids:
+        raise HTTPException(404, "Proposta não encontrada")
+    try:
+        p = vpe.decidir_proposta(db, ctx, p, dados.aprovar, dados.observacao)
+    except RegraNegocio as e:
+        raise HTTPException(422, str(e))
+    db.commit()
+    return serial(p)
+
+
+# ---- Meu espaço: início, jornada, documentos, perfil e acessos (MEU-T01, MEU-T06, V10-MEU-07, MEU-T12) ------
+
+@router.get("/meu-espaco")
+def meu_espaco(ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
+    return vm.inicio(db, ctx)
+
+
+@router.get("/portal/jornada")
+def minha_jornada(ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
+    return vm.jornada(db, ctx)
+
+
+@router.get("/portal/ferias/conflito")
+def conflito_de_ferias(inicio: date, dias: int, ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
+    """Aviso (não bloqueio) de colegas do mesmo departamento ausentes no período que o colaborador pretende pedir."""
+    return vm.conflito_ferias(db, ctx, inicio, dias)
+
+
+@router.get("/portal/documentos")
+def meus_documentos(ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
+    return vm.documentos(db, ctx)
+
+
+@router.post("/portal/comunicados/{id}/ciencia", status_code=201)
+def ciencia_comunicado(id: int, ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
+    c = vm.dar_ciencia_comunicado(db, ctx, id)
+    db.commit()
+    return {"comunicado_id": c.comunicado_id, "em": c.em}
+
+
+@router.get("/portal/perfil")
+def meu_perfil(ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
+    return vm.perfil_e_acessos(db, ctx)
+
+
+class IdiomaIn(BaseModel):
+    idioma: str = Field(max_length=5)
+
+
+@router.put("/portal/perfil/idioma")
+def meu_idioma(dados: IdiomaIn, ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
+    i = vm.definir_idioma(db, ctx, dados.idioma)
+    db.commit()
+    return {"idioma": i}
+
+
+class MeuAcessoIn(BaseModel):
+    perfil_id: int
+    justificativa: str = Field(min_length=10, max_length=1000)
+
+
+@router.post("/portal/perfil/solicitar-acesso", status_code=201)
+def solicitar_meu_acesso(dados: MeuAcessoIn, ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
+    s = vm.solicitar_acesso(db, ctx, dados.perfil_id, dados.justificativa)
+    db.commit()
+    return {"id": s.id, "numero": s.numero, "status": s.status, "gestor_aprovador_id": s.gestor_aprovador_id}
