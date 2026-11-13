@@ -227,6 +227,7 @@ def registrar_do_sistema(db, *, coligada_id, filial_id, proprietario_id, titulo,
     Nasce PUBLICADO e RESTRITO ao proprietário (e a quem tiver acesso concedido); o conteúdo da versão 1 é imutável.
     Sem commit: quem chama confirma na mesma transação."""
     hoje = date.today()
+    ator_id = ator_id or proprietario_id
     doc = Documento(coligada_id=coligada_id, filial_id=filial_id, proprietario_id=proprietario_id, titulo=titulo[:180],
                     tipo=tipo, area=area, tags=tags[:255], classificacao="RESTRITO",
                     reter_ate=hoje.replace(year=hoje.year + reter_anos), base_retencao=base_retencao[:255])
