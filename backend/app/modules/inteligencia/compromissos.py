@@ -241,8 +241,12 @@ def simular(db: Session, dossie_id: int, tipo_mudanca: str, alteracoes: list, pr
 
 # ---- riscos -------------------------------------------------------------------------------------------------
 
-def detectar_riscos(db: Session, coligada_id: int) -> int:
-    """Compromissos atrasados ou reprogramados além do baseline viram risco de PRAZO (uma vez por compromisso)."""
+def detectar_riscos(db: Session, coligada_id: int, antecedencia_dias: int = 0, notificar: bool = False) -> int:
+    """Compromissos atrasados ou reprogramados além do baseline viram risco de PRAZO (uma vez por compromisso).
+
+    V10 AUT-010: com `antecedencia_dias` > 0 também entra o sinal "vence em N dias" (aviso antes do prazo) e, com
+    `notificar`, o executor do compromisso e o responsável comercial do dossiê recebem o aviso no sino do ERP.
+    """
     agora, novos = datetime.now(), 0
     for c in db.scalars(select(Compromisso).where(Compromisso.coligada_id == coligada_id, Compromisso.status.in_(ABERTOS))):
         sinais, sev = [], None
@@ -250,6 +254,9 @@ def detectar_riscos(db: Session, coligada_id: int) -> int:
             dias = (agora - c.prazo_vigente).days
             sinais.append({"sinal": "prazo_vencido", "dias": dias})
             sev = "CRITICA" if dias > 15 or c.criticidade == "CRITICA" else "ALTA"
+        elif antecedencia_dias > 0 and c.prazo_vigente and c.prazo_vigente <= agora + timedelta(days=antecedencia_dias):
+            sinais.append({"sinal": "vence_em_breve", "dias": max(0, (c.prazo_vigente - agora).days)})
+            sev = "MEDIA" if c.criticidade in ("ALTA", "CRITICA") else "BAIXA"
         if c.baselinado and c.prazo_original and c.prazo_vigente and c.prazo_vigente > c.prazo_original:
             sinais.append({"sinal": "deslize_sobre_baseline", "dias": (c.prazo_vigente - c.prazo_original).days})
             sev = sev or "MEDIA"
@@ -265,8 +272,21 @@ def detectar_riscos(db: Session, coligada_id: int) -> int:
                             chave_deteccao=chave, categoria="PRAZO", sinais=sinais, severidade=sev, impacto={"prazo": c.descricao[:120]},
                             confianca="ALTA" if c.prazo_vigente else "DESCONHECIDA", detectado_em=agora, acoes=[], status="ABERTO"))
         novos += 1
+        if notificar:
+            _avisar_responsaveis(db, c, sinais)
     db.flush()
     return novos
+
+
+def _avisar_responsaveis(db: Session, c: Compromisso, sinais: list) -> None:
+    from app.modules.formalizacao.models import DossieProjeto
+    from app.modules.workflow.notificacoes import notificar
+    dossie = db.get(DossieProjeto, c.dossie_id)
+    destinatarios = {c.executor_id, dossie.responsavel_comercial_id if dossie else None} - {None}
+    motivo = ", ".join(s["sinal"].replace("_", " ") for s in sinais)
+    for uid in destinatarios:
+        notificar(db, uid, "RISCO", "Risco de prazo em compromisso", f"{c.descricao[:200]} — {motivo}.",
+                  link="/inteligencia", chave=f"risco-prazo:{c.id}")
 
 
 def agir_risco(db: Session, r: RiscoNegocio, acao: str, d, usuario: str) -> None:

@@ -297,6 +297,7 @@ class PromessaIn(BaseModel):
 
 class AprovarPromessaIn(BaseModel):
     data_prometida: date | None = None
+    motivo: str | None = Field(default=None, max_length=300)  # claude-2 — V10-COM-06: vai no aviso ao cliente
 
 
 def _prom_out(p: PromessaEntrega) -> dict:
@@ -345,7 +346,7 @@ def aprovar_promessa(id: int, dados: AprovarPromessaIn, ctx: Contexto = Depends(
     p = db.get(PromessaEntrega, id)
     if p is None or p.coligada_id != ctx.coligada.id:
         raise HTTPException(404, "Promessa não encontrada")
-    prm.aprovar(db, p, dados.data_prometida, ctx.usuario.id)
+    prm.aprovar(db, p, dados.data_prometida, ctx.usuario.id, dados.motivo)
     db.commit()
     return _prom_out(p)
 
@@ -515,3 +516,27 @@ def passaporte_publico(token: str, db: Session = Depends(get_db)):
     if p is None:
         raise HTTPException(404, "Passaporte não encontrado")
     return cfg.vista_passaporte(db, p, "PUBLICO")
+
+
+# claude-2 — V10 pacote C2: avisos de mudança de prazo e versões da promessa
+@router.get("/promessas/{id}/versoes")
+def versoes_promessa(id: int, ctx: Contexto = Depends(perm(PROM, "consultar")), db: Session = Depends(get_db)):
+    from app.modules.inteligencia.models import PromessaVersao
+    p = db.get(PromessaEntrega, id)
+    if p is None or p.coligada_id != ctx.coligada.id:
+        raise HTTPException(404, "Promessa não encontrada")
+    return [{"versao": v.versao, "data_estimada": v.data_estimada, "data_prometida": v.data_prometida, "motivo": v.motivo, "criado_em": v.criado_em}
+            for v in db.scalars(select(PromessaVersao).where(PromessaVersao.promessa_id == id).order_by(PromessaVersao.id))]
+
+
+@router.get("/comunicados-prazo")
+def comunicados_prazo(estado: str | None = None, ctx: Contexto = Depends(perm(PROM, "consultar")), db: Session = Depends(get_db)):
+    """Avisos de mudança de prazo ao cliente; `estado=PENDENTE` mostra os sem ciência."""
+    from app.modules.inteligencia.models import ComunicadoPrazo
+    st = select(ComunicadoPrazo).where(ComunicadoPrazo.coligada_id == ctx.coligada.id)
+    if estado:
+        st = st.where(ComunicadoPrazo.estado == estado)
+    return [{"id": c.id, "promessa_id": c.promessa_id, "versao_promessa": c.versao_promessa, "cliente_id": c.cliente_id,
+             "data_anterior": c.data_anterior, "data_nova": c.data_nova, "origem": c.origem, "motivo": c.motivo, "canais": c.canais,
+             "estado": c.estado, "ciencia_em": c.ciencia_em, "ciencia_versao": c.ciencia_versao, "resposta": c.resposta}
+            for c in db.scalars(st.order_by(ComunicadoPrazo.id.desc()).limit(300))]

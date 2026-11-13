@@ -105,7 +105,7 @@ def calcular(db: Session, p: PromessaEntrega) -> None:
     p.atualizado_em = datetime.now()
 
 
-def aprovar(db: Session, p: PromessaEntrega, data_prometida: date | None, usuario_id: int) -> None:
+def aprovar(db: Session, p: PromessaEntrega, data_prometida: date | None, usuario_id: int, motivo: str | None = None) -> None:
     if datetime.now() - p.atualizado_em > VALIDADE_CALCULO:
         raise RegraNegocio("Cálculo com mais de 24 h: recalcule antes de prometer (prazo obsoleto não é firme)")
     if p.data_estimada is None:
@@ -113,4 +113,9 @@ def aprovar(db: Session, p: PromessaEntrega, data_prometida: date | None, usuari
     alvo = data_prometida or p.data_estimada
     if alvo < p.data_estimada:
         raise RegraNegocio(f"A data prometida não pode ser anterior à estimada ({p.data_estimada:%d/%m/%Y})")
+    anterior = p.data_prometida
     p.data_prometida, p.aprovada_por_id, p.versao_promessa = alvo, usuario_id, p.versao_promessa + 1
+    # claude-2 — V10-COM-04/06: guarda a versão e avisa o cliente quando um prazo já prometido mudou
+    from app.modules.inteligencia import prazos
+    prazos.registrar_versao(db, p, motivo or "Aprovação da promessa")
+    prazos.comunicar_mudanca(db, p, anterior, motivo or "Revisão da promessa de entrega", "Promessa de entrega")

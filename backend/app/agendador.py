@@ -175,6 +175,17 @@ def _portal_pagamentos(db: Session) -> str:
             f"nas NFs, {r['erros']} erro(s)")
 
 
+# claude-2 — V10 pacote C2
+def _detectar_riscos(db: Session) -> str:
+    from app.modules.inteligencia import prazos
+    return prazos.rotina_riscos(db)
+
+
+def _recalcular_promessas(db: Session) -> str:
+    from app.modules.inteligencia import prazos
+    return prazos.rotina_promessas(db)
+
+
 ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     "escalonar_workflow": ("Escalonar etapas de aprovação vencidas", _escalonar_workflow),
     "avisar_atrasos": ("Avisar aprovadores de prazos vencidos", _avisar_atrasos),
@@ -206,6 +217,11 @@ ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     # claude-1 — fechamento
     "portal_pagamentos": ("Confirmar pagamentos do checkout do portal e compensar as NFs faturadas",
                           _portal_pagamentos),
+    # claude-2 — V10 pacote C2
+    "detectar_riscos": ("Detectar riscos de prazo dos compromissos (inclusive os que vencem em 3 dias) e avisar os donos",
+                        _detectar_riscos),
+    "recalcular_promessas": ("Recalcular as promessas de entrega aprovadas e abrir risco quando a OC atrasa",
+                             _recalcular_promessas),
 }
 
 
