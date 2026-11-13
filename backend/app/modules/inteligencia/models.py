@@ -159,6 +159,8 @@ class RegraConfigurador(Base):
     desperdicio_percentual: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=0)
     embalagem_m2: Mapped[Decimal | None] = mapped_column(Numeric(10, 4))  # arredonda a quantidade técnica
     estado: Mapped[str] = mapped_column(String(9), default="RASCUNHO")  # RASCUNHO | PUBLICADA | SUBSTITUIDA
+    vigencia_inicio: Mapped[date | None] = mapped_column(Date)  # V10-COM-02: preço da regra só vale dentro da vigência
+    vigencia_fim: Mapped[date | None] = mapped_column(Date)
     publicada_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
     criada_por_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
     criada_em: Mapped[datetime] = mapped_column(DateTime)

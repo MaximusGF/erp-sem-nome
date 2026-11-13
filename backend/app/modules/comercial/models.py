@@ -273,6 +273,10 @@ class OrcamentoItem(Base):
     custo_unitario: Mapped[Decimal] = mapped_column(Numeric(15, 4), default=0)
     margem_percentual: Mapped[Decimal] = mapped_column(Numeric(7, 2), default=0)
     situacao_desconto: Mapped[str] = mapped_column(String(10), default="LIVRE")  # LIVRE | ALCADA
+    # V10-COM-02: item vindo de uma configuração FECHADA do configurador (preço e hash congelados)
+    configuracao_id: Mapped[int | None] = mapped_column(ForeignKey("int_configuracoes.id"))
+    hash_configuracao: Mapped[str | None] = mapped_column(String(64))
+    memoria_calculo: Mapped[str | None] = mapped_column(Text)
 
 
 class Simulacao(Timestamped, Base):
