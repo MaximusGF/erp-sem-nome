@@ -351,6 +351,8 @@ def aceitar_recebimento(db: Session, rec: Recebimento, usuario_id: int) -> Receb
     base.evento(db, "RECEBIMENTO", rec.id, "Aceito", f"Recebimento {rec.numero}: estoque lançado no local "
                 f"{rec.local_id}", filial_id=oc.filial_id, requisicao_id=oc.requisicao_id, usuario_id=usuario_id)
     db.flush()
+    from app.modules.compras import reacoes as reacoes_compras  # V10 F21: avisa quem pediu o material
+    reacoes_compras.publicar_aceite(db, rec, oc)
     return rec
 
 
