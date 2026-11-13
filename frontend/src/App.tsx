@@ -313,7 +313,7 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/corporativo/centros-resultado', <Corp.CentrosResultado />], ['/corporativo/moedas', <Corp.Moedas />],
   ['/corporativo/calendario', <Corp.Calendario />], ['/corporativo/sequencias', <Corp.Sequencias />], ['/corporativo/organograma', <Corp.Organograma />],
   ['/corporativo/politicas', <Corp.Politicas />], ['/corporativo/mudancas-organizacionais', <CorpMud.default />],
-  ['/meu-espaco/ponto', <MeuV10.MeuPonto />], ['/folha/ponto/justificativas', <MeuV10.JustificativasPonto />], ['/meu-espaco/caixa', <MeuV10.CaixaUnica />], ['/meu-espaco/avisos', <MeuV10.CentralAvisos />], // claude-2 — V10 pacote D
+  ['/meu-espaco/ponto', <MeuV10.MeuPonto />], ['/folha/ponto/justificativas', <MeuV10.JustificativasPonto />], ['/meu-espaco/caixa', <MeuV10.CaixaUnica />], ['/meu-espaco/avisos', <MeuV10.CentralAvisos />], ['/meu-espaco/dossie', <MeuV10.MeuDossie />], ['/folha/dossie', <MeuV10.DossieFuncionario />], // claude-2 — V10 pacote D
   ['/workflow/tarefas', <Wkf.Tarefas />], ['/workflow/processos', <Wkf.Processos />],
   ['/workflow/delegacoes', <Wkf.Delegacoes />],
   ['/workflow/fluxos', <WkfEd.EditorFluxos />], ['/workflow/formularios', <WkfEd.DesignerFormularios />],

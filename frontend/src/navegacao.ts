@@ -27,7 +27,7 @@ export const AREAS: Area[] = [
         ['/rh/meu-onboarding', 'Meu onboarding e tarefas de integração', 'PAINEL']] },
       { nome: 'Empresa e conta', telas: [['/portal/politicas', 'Políticas da empresa', 'PAINEL'], ['/seguranca/mfa', 'Meu MFA', 'PAINEL']] },
       { nome: 'Comunicação', telas: [['/chat', 'Chat interno', 'CHAT_INTERNO']] },
-      { nome: 'Caixa e avisos', telas: [['/meu-espaco/caixa', 'Minha caixa', 'PAINEL'], ['/meu-espaco/avisos', 'Avisos', 'PAINEL'], ['/meu-espaco/ponto', 'Meu ponto', 'RH_PORTAL']] }, // claude-2 — V10 pacote D
+      { nome: 'Caixa e avisos', telas: [['/meu-espaco/caixa', 'Minha caixa', 'PAINEL'], ['/meu-espaco/avisos', 'Avisos', 'PAINEL'], ['/meu-espaco/ponto', 'Meu ponto', 'RH_PORTAL'], ['/meu-espaco/dossie', 'Meu dossiê', 'RH_PORTAL']] }, // claude-2 — V10 pacote D
     ],
   },
   // ---- Operação ------------------------------------------------------------------------------------------------
@@ -270,7 +270,8 @@ export const AREAS: Area[] = [
     subs: [
       { nome: 'Colaboradores', telas: [['/folha/painel', 'Painel de RH', 'RH_PAINEL'], ['/folha/funcionarios', 'Funcionários', 'RH_FUNCIONARIOS'],
         ['/folha/movimentacoes', 'Movimentações e histórico', 'RH_MOVIMENTACOES'], ['/folha/identidades', 'Identidades e desligamento', 'RH_IDENTIDADES'],
-        ['/folha/cargos', 'Cargos e remuneração', 'RH_REMUNERACAO'], ['/folha/departamentos', 'Departamentos', 'RH_CADASTROS']] },
+        ['/folha/cargos', 'Cargos e remuneração', 'RH_REMUNERACAO'], ['/folha/departamentos', 'Departamentos', 'RH_CADASTROS'],
+        ['/folha/dossie', 'Dossiê do funcionário', 'RH_FUNCIONARIOS']] }, // claude-2 — V10 pacote D
       { nome: 'Recrutamento e admissão', telas: [['/folha/vagas', 'Requisição de vaga', 'RH_VAGAS'],
         ['/folha/recrutamento', 'Recrutamento e seleção', 'RH_RECRUTAMENTO'], ['/folha/admissoes', 'Admissão', 'RH_ADMISSOES']] },
       { nome: 'Jornada e ponto', telas: [['/folha/escalas', 'Escalas e jornadas', 'RH_ESCALAS'], ['/folha/ponto', 'Ponto eletrônico', 'RH_PONTO'],

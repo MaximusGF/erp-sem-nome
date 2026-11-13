@@ -1,6 +1,6 @@
 // claude-2 — V10 pacote D: Meu ponto (marcações, espelho e justificativas), fila do DP, caixa única e central de avisos.
 import { useCallback, useEffect, useState } from 'react'
-import { api, dataBR, hoje } from '../api'
+import { api, dataBR, getColigada, getFilial, getToken, hoje } from '../api'
 import Modal from '../components/Modal'
 import { rotuloCodigo } from '../rotulos'
 
@@ -140,6 +140,10 @@ export function CentralAvisos() {
     api<any[]>('/workflow/notificacoes/preferencias').then(setPrefs).catch(() => undefined)
   }, [sev])
   useEffect(() => { carregar() }, [carregar])
+  const abrir = async (n: any) => { // V10-MEU-08: o servidor reconfere a permissão antes de abrir
+    try { const r = await api<any>(`/workflow/notificacoes/${n.id}/abrir`, { method: 'POST' }); if (r.link) window.location.href = r.link; else carregar() }
+    catch (e: any) { setErro(e.message); carregar() }
+  }
   const lida = async (n: any) => { await api(`/workflow/notificacoes/${n.id}/lida`, { method: 'POST' }).catch(() => undefined); carregar() }
   const silenciar = async (tipo: string, silenciado: boolean) => { try { await api('/workflow/notificacoes/preferencias', { method: 'PUT', body: { tipo, silenciado, resumo: false } }); carregar() } catch (e: any) { setErro(e.message) } }
   const tipos: string[] = Array.from(new Set<string>((d?.itens ?? []).map((n: any) => n.tipo)))
@@ -154,11 +158,87 @@ export function CentralAvisos() {
         <tr key={n.id}><td><span className={`status ${n.severidade === 'CRITICA' ? 'ABERTO' : ''}`}>{rotuloCodigo(n.severidade)}</span></td>
           <td><strong>{n.titulo}</strong><div className="muted">{n.mensagem}</div></td><td>{dataBR(n.criada_em)}</td>
           <td>{n.resolvida_em ? 'Encerrado (origem resolvida)' : n.lida_em ? 'Lido' : 'Novo'}</td>
-          <td className="acoes">{n.link && <a className="pequeno" href={n.link}>Abrir</a>}{!n.lida_em && <button className="pequeno" onClick={() => lida(n)}>Marcar lido</button>}</td></tr>
+          <td className="acoes">{n.link && !n.resolvida_em && <button className="pequeno" onClick={() => abrir(n)}>Abrir</button>}{!n.lida_em && <button className="pequeno" onClick={() => lida(n)}>Marcar lido</button>}</td></tr>
       ))}</tbody>
     </table>{(d?.itens ?? []).length === 0 && <div className="vazio">Sem avisos.</div>}</div>
     <h2>Preferências</h2>
     <p className="muted">Silencie tipos de aviso que você não quer receber (avisos críticos nunca são silenciados).</p>
     <div className="botoes">{tipos.map(t => { const p = prefs.find(x => x.tipo === t); return <button key={t} className="pequeno" onClick={() => silenciar(t, !p?.silenciado)}>{rotuloCodigo(t)}: {p?.silenciado ? 'silenciado' : 'ativo'}</button> })}</div>
+  </>
+}
+
+// ---- Dossiê do funcionário (MEU-T10): o colaborador vê os próprios; o DP anexa e vê de qualquer funcionário ------------
+const CATEGORIAS_DOSSIE = [['CONTRATO', 'Contrato'], ['ASO', 'ASO'], ['DOCUMENTO_PESSOAL', 'Documento pessoal'], ['ATESTADO', 'Atestado'], ['TERMO', 'Termo'], ['CERTIFICADO', 'Certificado'], ['OUTRO', 'Outro']]
+
+async function baixarDossie(id: number, nome: string) {
+  const headers: Record<string, string> = {}
+  const token = getToken(); if (token) headers.Authorization = `Bearer ${token}`
+  const coligada = getColigada(); if (coligada) headers['X-Coligada-Id'] = coligada
+  const filial = getFilial(); if (filial) headers['X-Filial-Id'] = filial
+  const r = await fetch(`/api/folha/dossie-documentos/${id}/arquivo`, { headers })
+  if (!r.ok) throw new Error('Não foi possível baixar o documento')
+  const url = URL.createObjectURL(await r.blob()); const a = document.createElement('a'); a.href = url; a.download = nome; a.click(); URL.revokeObjectURL(url)
+}
+
+function TabelaDossie({ docs }: { docs: any[] }) {
+  const [erro, setErro] = useState('')
+  return <>
+    {erro && <div className="erro">{erro}</div>}
+    <div className="tabela"><table>
+      <thead><tr><th>Categoria</th><th>Documento</th><th>Arquivo</th><th>Enviado em</th><th></th></tr></thead>
+      <tbody>{docs.map(d => (
+        <tr key={d.id}><td>{rotuloCodigo(d.categoria)}</td><td>{d.titulo}</td><td>{d.arquivo}</td><td>{dataBR(d.enviado_em)}</td>
+          <td className="acoes"><button className="pequeno" onClick={() => baixarDossie(d.id, d.arquivo).catch(e => setErro(e.message))}>Baixar</button></td></tr>
+      ))}</tbody>
+    </table>{docs.length === 0 && <div className="vazio">Nenhum documento no dossiê.</div>}</div>
+  </>
+}
+
+export function MeuDossie() {
+  const [docs, setDocs] = useState<any[]>([])
+  const [erro, setErro] = useState('')
+  useEffect(() => { api<any>('/folha/portal/dossie').then(d => setDocs(d.documentos)).catch(e => setErro(e.message)) }, [])
+  return <>
+    <div className="topo"><h1>Meu dossiê</h1></div>
+    <p className="muted">Documentos guardados pelo Departamento Pessoal no seu nome. Só você e o DP têm acesso.</p>
+    {erro && <div className="erro">{erro}</div>}
+    <TabelaDossie docs={docs} />
+  </>
+}
+
+export function DossieFuncionario() {
+  const [funcs, setFuncs] = useState<any[]>([])
+  const [fid, setFid] = useState('')
+  const [d, setD] = useState<any | null>(null)
+  const [categoria, setCategoria] = useState('ASO')
+  const [descricao, setDescricao] = useState('')
+  const [arquivo, setArquivo] = useState<File | null>(null)
+  const [erro, setErro] = useState('')
+  useEffect(() => { api<any[]>('/folha/funcionarios').then(setFuncs).catch(e => setErro(e.message)) }, [])
+  const carregar = useCallback(() => { if (fid) api<any>(`/folha/dossie/${fid}`).then(setD).catch(e => setErro(e.message)); else setD(null) }, [fid])
+  useEffect(() => { carregar() }, [carregar])
+  const anexar = async () => {
+    if (!arquivo) { setErro('Escolha o arquivo'); return }
+    try {
+      setErro('')
+      const fd = new FormData(); fd.append('arquivo', arquivo); fd.append('categoria', categoria); fd.append('descricao', descricao)
+      await api(`/folha/dossie/${fid}/documentos`, { form: fd }); setDescricao(''); setArquivo(null); carregar()
+    } catch (e: any) { setErro(e.message) }
+  }
+  return <>
+    <div className="topo"><h1>Dossiê do funcionário</h1></div>
+    {erro && <div className="erro">{erro}</div>}
+    <div className="filtros"><label>Funcionário <select value={fid} onChange={e => setFid(e.target.value)}>
+      <option value="">Escolha...</option>{funcs.map(f => <option key={f.id} value={f.id}>{f.matricula} - {f.nome}</option>)}</select></label></div>
+    {d && <>
+      <TabelaDossie docs={d.documentos} />
+      <h2>Anexar documento</h2>
+      <div className="filtros">
+        <label>Categoria <select value={categoria} onChange={e => setCategoria(e.target.value)}>{CATEGORIAS_DOSSIE.map(([v, r]) => <option key={v} value={v}>{r}</option>)}</select></label>
+        <label>Descrição <input value={descricao} onChange={e => setDescricao(e.target.value)} /></label>
+        <label>Arquivo <input type="file" onChange={e => setArquivo(e.target.files?.[0] ?? null)} /></label>
+        <button className="primario" onClick={anexar}>Anexar ao dossiê</button>
+      </div>
+    </>}
   </>
 }

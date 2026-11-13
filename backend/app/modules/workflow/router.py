@@ -569,6 +569,35 @@ def marcar_todas(usuario: Usuario = Depends(get_current_user), db: Session = Dep
     db.commit()
 
 
+# claude-2 — V10 pacote D (MEU-T02): reivindicar tarefa atribuída a perfil
+
+def _tarefa_da_coligada(db: Session, ctx: Contexto, id: int) -> TarefaWorkflow:
+    t = db.get(TarefaWorkflow, id)
+    inst = db.get(InstanciaWorkflow, t.instancia_id) if t else None
+    if inst is None or inst.coligada_id != ctx.coligada.id:
+        raise HTTPException(404, "Tarefa não encontrada nesta coligada")
+    return t
+
+
+@router.post("/tarefas/{id}/reivindicar")
+def reivindicar_tarefa(id: int, ctx: Contexto = Depends(perm(TAR, "aprovar")), db: Session = Depends(get_db)):
+    t = _tarefa_da_coligada(db, ctx, id)
+    try:
+        service.reivindicar(db, t, ctx.usuario)
+    except service.ConflitoReivindicacao as exc:
+        db.rollback()
+        raise HTTPException(409, str(exc))
+    db.commit()
+    return {"tarefa_id": t.id, "aprovador_id": t.aprovador_id, "reivindicada_em": t.reivindicada_em}
+
+
+@router.post("/tarefas/{id}/liberar")
+def liberar_tarefa(id: int, ctx: Contexto = Depends(perm(TAR, "aprovar")), db: Session = Depends(get_db)):
+    t = service.liberar(db, _tarefa_da_coligada(db, ctx, id), ctx.usuario)
+    db.commit()
+    return {"tarefa_id": t.id, "perfil_id": t.perfil_id}
+
+
 # claude-2 — V10 pacote D: reconferência de permissão ao abrir o aviso e agrupamento por objeto (V10-MEU-08)
 
 @router.get("/notificacoes/agrupadas")

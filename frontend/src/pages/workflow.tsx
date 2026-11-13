@@ -9,6 +9,7 @@ type Tarefa = {
   documento_tipo: string; documento_id: number; documento_numero: string | null; descricao: string
   valor: number; solicitante_id: number; estado_tarefa: string; estado_instancia: string
   prazo: string | null; vencida: boolean; delegada: boolean
+  reivindicavel?: boolean; reivindicada_por_mim?: boolean // claude-2 — V10 pacote D
 }
 
 type Instancia = {
@@ -59,6 +60,9 @@ export function Tarefas() {
 
   useEffect(() => { carregar() }, [carregar])
 
+  const acaoTarefa = async (id: number, acao: 'reivindicar' | 'liberar') => { // claude-2 — V10 pacote D (MEU-T02)
+    try { setErro(''); await api(`/workflow/tarefas/${id}/${acao}`, { method: 'POST' }); carregar() } catch (e: any) { setErro(e.message); carregar() }
+  }
   const escalonar = async () => {
     try {
       setErro(''); setOk('')
@@ -106,6 +110,8 @@ export function Tarefas() {
                 <td><span className={`status ${ESTADO_CLASSE[t.estado_instancia] ?? ''}`}>{rotuloCodigo(t.estado_tarefa)}</span></td>
                 <td className="acoes">
                   <button className="pequeno" onClick={() => setAbrindo(t.instancia_id)}>Abrir</button>
+                  {t.reivindicavel && <button className="pequeno" onClick={() => acaoTarefa(t.tarefa_id, 'reivindicar')}>Reivindicar</button>}{/* claude-2 — V10 pacote D */}
+                  {t.reivindicada_por_mim && <button className="pequeno" onClick={() => acaoTarefa(t.tarefa_id, 'liberar')}>Devolver à fila</button>}
                 </td>
               </tr>
             ))}

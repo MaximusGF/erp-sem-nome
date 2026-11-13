@@ -9,7 +9,7 @@ Invariantes (Atlas → regras.json):
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.common import RegraNegocio, ZERO
@@ -387,6 +387,9 @@ def minhas_tarefas(db: Session, usuario: Usuario, coligada_id: int, somente_pend
             "versao_documento": inst.doc_versao, "prazo": tarefa.prazo, "vencida": bool(tarefa.prazo and tarefa.prazo < agora
                                                    and tarefa.estado == PENDENTE),
             "delegada": bool(tarefa.aprovador_id in delegantes and tarefa.aprovador_id != usuario.id),
+            # claude-2 — V10 pacote D (MEU-T02)
+            "reivindicavel": bool(tarefa.perfil_id and not tarefa.aprovador_id and tarefa.estado == PENDENTE),
+            "reivindicada_por_mim": tarefa.reivindicada_por_id == usuario.id,
         })
     return saida
 
@@ -405,3 +408,54 @@ def estado_do_documento(db: Session, documento_tipo: str, documento_id: int) -> 
 def aprovado(db: Session, documento_tipo: str, documento_id: int) -> bool:
     """Documento liberado: aprovado pelas alçadas ou sem alçada aplicável."""
     return estado_do_documento(db, documento_tipo, documento_id) in (APROVADA, SEM_ALCADA)
+
+
+# claude-2 — V10 pacote D (MEU-T02): reivindicar a tarefa atribuída a um perfil
+def reivindicar(db: Session, tarefa: TarefaWorkflow, usuario: Usuario) -> TarefaWorkflow:
+    """Quem tem o perfil da etapa assume a tarefa: ela deixa de aparecer para os demais do perfil. Atômico: se outra
+    pessoa reivindicou antes, a segunda tentativa é recusada (409 na rota)."""
+    inst = db.get(InstanciaWorkflow, tarefa.instancia_id)
+    if inst is None or inst.estado != EM_APROVACAO or tarefa.estado != PENDENTE:
+        raise RegraNegocio("A etapa não está pendente")
+    if tarefa.reivindicada_por_id:
+        raise ConflitoReivindicacao("Outra pessoa já reivindicou esta tarefa")
+    if tarefa.perfil_id is None:
+        raise RegraNegocio("Esta etapa não é atribuída a um perfil")
+    if not (_tem_perfil(db, usuario, tarefa.perfil_id, inst.coligada_id) or usuario.admin):
+        raise RegraNegocio("Você não tem o perfil exigido por esta etapa")
+    p = db.get(ProcessoWorkflow, inst.processo_id)
+    if p and p.segregacao_solicitante and inst.solicitante_id == usuario.id:
+        raise RegraNegocio("Segregação de funções: o solicitante não pode assumir a aprovação do próprio documento")
+    perfil = tarefa.perfil_id
+    agora = datetime.now()
+    r = db.execute(update(TarefaWorkflow).where(
+        TarefaWorkflow.id == tarefa.id, TarefaWorkflow.estado == PENDENTE, TarefaWorkflow.aprovador_id.is_(None),
+        TarefaWorkflow.perfil_id.is_not(None)).values(
+        aprovador_id=usuario.id, perfil_origem_id=perfil, perfil_id=None, reivindicada_por_id=usuario.id,
+        reivindicada_em=agora))
+    if r.rowcount != 1:
+        raise ConflitoReivindicacao("Outra pessoa já reivindicou esta tarefa")
+    db.refresh(tarefa)
+    _evento(db, inst, "REIVINDICAR", inst.estado, inst.estado, usuario.id, f"{usuario.nome} assumiu a etapa", tarefa.id)
+    notificacoes.resolver_origem(db, "TAREFA", tarefa.id)
+    db.flush()
+    return tarefa
+
+
+def liberar(db: Session, tarefa: TarefaWorkflow, usuario: Usuario) -> TarefaWorkflow:
+    """Quem reivindicou devolve a tarefa à fila do perfil."""
+    inst = db.get(InstanciaWorkflow, tarefa.instancia_id)
+    if tarefa.estado != PENDENTE or not tarefa.reivindicada_por_id or tarefa.perfil_origem_id is None:
+        raise RegraNegocio("A tarefa não está reivindicada")
+    if tarefa.reivindicada_por_id != usuario.id and not usuario.admin:
+        raise RegraNegocio("Só quem reivindicou (ou um administrador) devolve a tarefa à fila")
+    tarefa.perfil_id, tarefa.aprovador_id = tarefa.perfil_origem_id, None
+    tarefa.reivindicada_por_id = tarefa.reivindicada_em = tarefa.perfil_origem_id = None
+    _evento(db, inst, "LIBERAR", inst.estado, inst.estado, usuario.id, "Tarefa devolvida à fila do perfil", tarefa.id)
+    notificacoes.avisar_tarefa(db, tarefa, inst.coligada_id, inst.descricao)
+    db.flush()
+    return tarefa
+
+
+class ConflitoReivindicacao(RegraNegocio):
+    pass

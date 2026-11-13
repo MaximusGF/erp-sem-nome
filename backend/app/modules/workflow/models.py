@@ -111,6 +111,10 @@ class TarefaWorkflow(Base):
     por_delegacao_de_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
     comentario: Mapped[str | None] = mapped_column(String(255))
     escalonada_de_id: Mapped[int | None] = mapped_column(ForeignKey("wkf_tarefas.id"))
+    # claude-2 — V10 pacote D (MEU-T02): tarefa de perfil reivindicada por uma pessoa
+    reivindicada_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    reivindicada_em: Mapped[datetime | None] = mapped_column(DateTime)
+    perfil_origem_id: Mapped[int | None] = mapped_column(ForeignKey("perfis.id"))
 
 
 class EventoWorkflow(Base):
