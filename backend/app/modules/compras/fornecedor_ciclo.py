@@ -381,6 +381,8 @@ def _validade_homologacao(c: CicloFornecedor, exig: set[str]) -> date:
 
 
 def _efetivar(db: Session, ctx, c: CicloFornecedor, q: QualificacaoCategoria) -> None:
+    if c.estado == "PILOTO":  # V10 CPR-04
+        raise RegraNegocio("Fornecedor em piloto: conclua o piloto (com o scorecard) antes da homologação plena")
     from app.modules.compras.models_p2p import HomologacaoCategoria
     h = db.scalar(select(HomologacaoCategoria).where(HomologacaoCategoria.fornecedor_id == c.fornecedor_id,
                                                      HomologacaoCategoria.categoria_id == q.categoria_id,
@@ -500,7 +502,7 @@ def nova_regra(db: Session, coligada_id: int, dados) -> RegraScorecard:
 
 def calcular(db: Session, ctx, c: CicloFornecedor, inicio: date, fim: date) -> Scorecard:
     from app.modules.compras.gestao import apurar_metricas
-    if c.estado not in ("HABILITADO", "EM_MONITORAMENTO", "SOB_ACOMPANHAMENTO"):
+    if c.estado not in ("HABILITADO", "EM_MONITORAMENTO", "SOB_ACOMPANHAMENTO", "PILOTO"):  # PILOTO: V10 CPR-04
         raise RegraNegocio("Scorecard só para fornecedor habilitado")
     if fim < inicio or fim > date.today():
         raise RegraNegocio("Período inválido")
@@ -596,7 +598,9 @@ def publicar(db: Session, ctx, c: CicloFornecedor, sid: int, versao: int | None)
         raise RegraNegocio("Resolva a contestação antes de publicar")
     s.estado, s.publicado_em, s.publicado_por_id = "PUBLICADO", agora(), ctx.usuario.id
     r = db.get(RegraScorecard, s.regra_id)
-    if s.nota < r.limite_acompanhamento:
+    if c.estado == "PILOTO":  # V10 CPR-04: o scorecard do piloto não muda o estado; quem conclui é o piloto
+        pass
+    elif s.nota < r.limite_acompanhamento:
         c.estado = "SOB_ACOMPANHAMENTO"
     elif c.estado in ("HABILITADO",):
         c.estado = "EM_MONITORAMENTO"

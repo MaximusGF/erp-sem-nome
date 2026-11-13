@@ -235,6 +235,16 @@ api.include_router(v10a_confirmacao.router)
 api.include_router(v10a_confirmacao.portal)
 from app.modules.estoque import reposicao_v10 as v10a_reposicao  # noqa: E402
 api.include_router(v10a_reposicao.router)
+from app.modules.estoque import enderecamento_v10 as v10a_endereco  # noqa: E402
+api.include_router(v10a_endereco.router)
+from app.modules.estoque import inventario_ciclico_v10 as v10a_ciclico  # noqa: E402
+api.include_router(v10a_ciclico.router)
+from app.modules.estoque import recebimento_v10 as v10a_receb  # noqa: E402
+api.include_router(v10a_receb.router)
+from app.modules.compras import piloto_v10 as v10a_piloto  # noqa: E402
+api.include_router(v10a_piloto.router)
+from app.modules.compras import sourcing_v10 as v10a_sourcing  # noqa: E402
+api.include_router(v10a_sourcing.router)
 
 
 @api.get("/health", tags=["Core"])
