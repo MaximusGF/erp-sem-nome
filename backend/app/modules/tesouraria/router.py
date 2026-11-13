@@ -725,3 +725,32 @@ def executar_reguas(data: date | None = None, ctx: Contexto = Depends(perm(REG, 
 @router.get("/reguas/fila-manual")
 def fila_manual(ctx: Contexto = Depends(perm(REG, "consultar")), db: Session = Depends(get_db)):
     return service.fila_manual(db)
+
+
+# claude-2 — V10 pacote E (V10-FIN-04): disputa de título
+class DisputaIn(BaseModel):
+    motivo: str = Field(min_length=3, max_length=255)
+    responsavel_id: int
+
+
+class DecisaoDisputaIn(BaseModel):
+    decisao: str
+    observacao: str = Field(min_length=3, max_length=200)
+
+
+@router.post("/titulos/{id}/disputa", status_code=201)
+def abrir_disputa(id: int, dados: DisputaIn, ctx: Contexto = Depends(perm(REG, "alterar")),
+                  db: Session = Depends(get_db)):
+    from app.modules.tesouraria import disputa
+    t = disputa.abrir(db, _titulo(db, id, ctx), dados.motivo, dados.responsavel_id, ctx.usuario.id)
+    db.commit()
+    return {"id": t.id, "em_disputa": t.em_disputa, "desde": t.disputa_desde}
+
+
+@router.post("/titulos/{id}/disputa/decidir")
+def decidir_disputa(id: int, dados: DecisaoDisputaIn, ctx: Contexto = Depends(perm(REG, "alterar")),
+                    db: Session = Depends(get_db)):
+    from app.modules.tesouraria import disputa
+    t = disputa.decidir(db, _titulo(db, id, ctx), dados.decisao, dados.observacao, ctx.usuario.id)
+    db.commit()
+    return {"id": t.id, "em_disputa": t.em_disputa}
