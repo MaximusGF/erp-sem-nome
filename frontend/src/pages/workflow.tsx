@@ -47,6 +47,8 @@ const prazoBR = (v: string | null) => (v ? new Date(v).toLocaleString('pt-BR') :
 export function Tarefas() {
   const [tarefas, setTarefas] = useState<Tarefa[]>([])
   const [painel, setPainel] = useState<any>(null)
+  // claude-2 — V10 pacote E: pendências de outros módulos e tarefas avulsas (alerta do BI, formalização, PDI…)
+  const [caixa, setCaixa] = useState<{ origem: string; tipo: string; ref: string; titulo: string; link: string | null; prazo: string | null; vencida: boolean; pendencia_id?: number }[]>([])
   const [todas, setTodas] = useState(false)
   const [abrindo, setAbrindo] = useState<number | null>(null)
   const [erro, setErro] = useState('')
@@ -55,6 +57,7 @@ export function Tarefas() {
   const carregar = useCallback(() => {
     api<Tarefa[]>(`/workflow/tarefas?todas=${todas}`).then(setTarefas).catch(e => setErro(e.message))
     api('/workflow/painel').then(setPainel).catch(() => undefined)
+    api<{ itens: any[] }>('/workflow/caixa').then(c => setCaixa(c.itens.filter(i => i.tipo !== 'APROVACAO'))).catch(() => undefined)
   }, [todas])
 
   useEffect(() => { carregar() }, [carregar])
@@ -113,6 +116,34 @@ export function Tarefas() {
         </table>
         {tarefas.length === 0 && <div className="vazio">Nada aguardando você.</div>}
       </div>
+      {caixa.length > 0 && (
+        <>
+          <h2>Outras pendências</h2>
+          <div className="tabela">
+            <table>
+              <thead><tr><th>Origem</th><th>Pendência</th><th>Prazo</th><th></th></tr></thead>
+              <tbody>
+                {caixa.map(i => (
+                  <tr key={i.ref} className={i.vencida ? 'vencido' : undefined}>
+                    <td>{rotuloCodigo(i.origem.toUpperCase())}</td>
+                    <td>{i.titulo}</td>
+                    <td>{prazoBR(i.prazo)}</td>
+                    <td className="acoes">
+                      {i.link && <a className="pequeno" href={i.link}>Abrir</a>}
+                      {i.pendencia_id && (
+                        <button className="pequeno" onClick={async () => {
+                          try { await api(`/workflow/pendencias/${i.pendencia_id}/concluir`, { method: 'POST', body: {} }); carregar() }
+                          catch (e: any) { setErro(e.message) }
+                        }}>Concluir</button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
       {abrindo && <DetalheInstancia id={abrindo} fechar={() => setAbrindo(null)} aoDecidir={carregar} />}
     </>
   )

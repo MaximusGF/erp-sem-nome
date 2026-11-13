@@ -274,6 +274,11 @@ class Notificacao(Base):
     lida_em: Mapped[datetime | None] = mapped_column(DateTime)
     email_enviado: Mapped[bool] = mapped_column(default=False)
     chave: Mapped[str | None] = mapped_column(String(80), index=True)  # evita repetir o mesmo aviso
+    # claude-2 — V10 pacote E (MEU-T11): severidade, origem e resolução do aviso
+    severidade: Mapped[str] = mapped_column(String(8), default="INFO")  # INFO | ATENCAO | CRITICO
+    origem_tipo: Mapped[str | None] = mapped_column(String(30), index=True)
+    origem_id: Mapped[int | None] = mapped_column(index=True)
+    resolvida_em: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 class ExecucaoRotina(Base):

@@ -39,8 +39,13 @@ def _email(usuario: Usuario, titulo: str, mensagem: str) -> bool:
 
 
 def notificar(db: Session, usuario_id: int, tipo: str, titulo: str, mensagem: str, link: str | None = None,
-              chave: str | None = None) -> Notificacao | None:
-    """Cria o aviso; com `chave`, não repete o mesmo aviso não lido para o mesmo usuário."""
+              chave: str | None = None, severidade: str = "INFO", origem_tipo: str | None = None,
+              origem_id: int | None = None) -> Notificacao | None:
+    """Cria o aviso; com `chave`, não repete o mesmo aviso não lido para o mesmo usuário.
+    claude-2 — V10: tipo silenciado pelo usuário não gera aviso (preferência); severidade e origem opcionais."""
+    from app.modules.workflow.caixa import tipo_silenciado
+    if tipo_silenciado(db, usuario_id, tipo, "SISTEMA"):
+        return None
     if chave and db.scalar(select(Notificacao.id).where(Notificacao.usuario_id == usuario_id,
                                                         Notificacao.chave == chave, Notificacao.lida_em.is_(None))):
         return None
@@ -48,9 +53,10 @@ def notificar(db: Session, usuario_id: int, tipo: str, titulo: str, mensagem: st
     if usuario is None or not usuario.ativo:
         return None
     n = Notificacao(usuario_id=usuario_id, tipo=tipo, titulo=titulo[:150], mensagem=mensagem[:500], link=link,
-                    criada_em=datetime.now(), chave=chave)
+                    criada_em=datetime.now(), chave=chave,
+                    severidade=severidade, origem_tipo=origem_tipo, origem_id=origem_id)
     db.add(n)
-    n.email_enviado = _email(usuario, titulo, mensagem)
+    n.email_enviado = (not tipo_silenciado(db, usuario_id, tipo, "EMAIL")) and _email(usuario, titulo, mensagem)
     db.flush()
     return n
 

@@ -227,6 +227,12 @@ api.include_router(seguranca_escopo_router)  # claude-1 — fechamento
 api.include_router(openfinance_router.router)  # claude-1 — fechamento
 api.include_router(openfinance_router.publico)  # claude-1 — fechamento
 api.include_router(seguranca_retencao_router)  # claude-1 — produção
+from app.modules.workflow.caixa import router as workflow_caixa_router  # noqa: E402  # claude-2 — V10 pacote E
+api.include_router(workflow_caixa_router)  # claude-2 — V10 pacote E
+from app.modules.documentos.v10 import router as documentos_v10_router  # noqa: E402  # claude-2 — V10 pacote E
+api.include_router(documentos_v10_router)  # claude-2 — V10 pacote E
+from app.modules.integracoes.incidentes import router as integracoes_incidentes_router  # noqa: E402  # claude-2 — V10 pacote E
+api.include_router(integracoes_incidentes_router)  # claude-2 — V10 pacote E
 from app.modules.cadastros.cep import publico as cep_publico  # noqa: E402
 api.include_router(cep_publico)  # CEP consultado pelo servidor (a CSP do site não deixa o navegador chamar o ViaCEP)
 
