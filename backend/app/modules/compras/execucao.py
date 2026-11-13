@@ -731,6 +731,11 @@ def autorizar_devolucao(db: Session, dev: Devolucao, autorizacao: str, usuario_i
     base.evento(db, "DEVOLUCAO", dev.id, "Autorizada", f"RMA {dev.autorizacao_fornecedor}", filial_id=dev.filial_id,
                 usuario_id=usuario_id)
     db.flush()
+    if dev.tratamento == "REPOSICAO":  # V10 CPR-05: tarefa com prazo e aviso do impacto
+        from app.modules.compras import devolucao_v10
+        oc = db.get(OrdemCompra, dev.ordem_id)
+        devolucao_v10.avisar_reposicao(db, dev, oc, {i.id: i for i in oc.itens},
+                                       {i.id: i for i in db.get(Recebimento, dev.recebimento_id).itens})
     return dev
 
 
