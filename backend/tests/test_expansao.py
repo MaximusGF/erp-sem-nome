@@ -163,6 +163,8 @@ def test_inovacao_piloto_rollback_melhoria_posterior_e_licao_anonima(client):
                                    "participantes": 20, "plano_rollback": "Desligar a agenda e voltar ao telefone"})
     _erro(_acao(client, "piloto", pil, "autorizar", h=h2), "consentimento")
     pil = _ok(client.put(f"{X}/piloto/{pil['id']}", json={"versao": pil["versao"], "dados": {**pil["dados"], "consentimento_participantes": True}}))
+    _erro(_acao(client, "piloto", pil, "autorizar", h=h2), "matriz de riscos")  # V10 F10
+    pil = _item(client, "piloto", pil, "riscos", risco="Cliente desiste", probabilidade=2, impacto=2, mitigacao="Voltar ao telefone")
     _erro(_acao(client, "piloto", pil, "autorizar"), "não o autoriza")
     pil = _ok(_acao(client, "piloto", pil, "autorizar", h=h2))
     mel = _novo(client, "melhoria", {"titulo": "Fila do caixa", "problema": "Fila longa no sábado", "acao": "Segundo caixa no sábado",
