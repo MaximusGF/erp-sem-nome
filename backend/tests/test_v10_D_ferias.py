@@ -15,6 +15,7 @@ def test_aprovacao_de_ferias_programa_e_avisa_sobreposicao(client):
     client.post("/api/folha/identidades", json={"funcionario_id": carlos["id"], "usuario_id": u["id"],
                                                 "motivo": "Conta corporativa do colaborador"})
     inicio = date.today() + timedelta(days=60)
+    inicio += timedelta(days=(7 - inicio.weekday()) % 7 + 7)  # uma segunda-feira (CLT art. 134 §3º)
     assert _pedido(client, cab, inicio, 3).status_code == 422  # mínimo 5 dias
     s = _pedido(client, cab, inicio, 10).json()
     r = client.post(f"/api/folha/solicitacoes/{s['id']}/atender", json={"aprovar": False, "resposta": "Período de pico"})

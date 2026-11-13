@@ -27,6 +27,7 @@ export const AREAS: Area[] = [
         ['/rh/meu-onboarding', 'Meu onboarding e tarefas de integração', 'PAINEL']] },
       { nome: 'Empresa e conta', telas: [['/portal/politicas', 'Políticas da empresa', 'PAINEL'], ['/seguranca/mfa', 'Meu MFA', 'PAINEL']] },
       { nome: 'Comunicação', telas: [['/chat', 'Chat interno', 'CHAT_INTERNO']] },
+      { nome: 'Caixa e avisos', telas: [['/meu-espaco/caixa', 'Minha caixa', 'PAINEL'], ['/meu-espaco/avisos', 'Avisos', 'PAINEL'], ['/meu-espaco/ponto', 'Meu ponto', 'RH_PORTAL']] }, // claude-2 — V10 pacote D
     ],
   },
   // ---- Operação ------------------------------------------------------------------------------------------------

@@ -75,6 +75,7 @@ const Certificados = lazy(() => import('./pages/Certificados'))
 const Seg = modulo(() => import('./pages/seguranca'))
 const At = modulo(() => import('./pages/atlas'))
 const Wkf = modulo(() => import('./pages/workflow'))
+const MeuV10 = modulo(() => import('./pages/meu_espaco_v10')) // claude-2 — V10 pacote D
 const WkfEd = modulo(() => import('./pages/workflow_editor'))
 const Int = modulo(() => import('./pages/integracoes'))
 const IntA = modulo(() => import('./pages/integracoes_avancada')) // lane A
@@ -312,6 +313,7 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/corporativo/centros-resultado', <Corp.CentrosResultado />], ['/corporativo/moedas', <Corp.Moedas />],
   ['/corporativo/calendario', <Corp.Calendario />], ['/corporativo/sequencias', <Corp.Sequencias />], ['/corporativo/organograma', <Corp.Organograma />],
   ['/corporativo/politicas', <Corp.Politicas />], ['/corporativo/mudancas-organizacionais', <CorpMud.default />],
+  ['/meu-espaco/ponto', <MeuV10.MeuPonto />], ['/folha/ponto/justificativas', <MeuV10.JustificativasPonto />], ['/meu-espaco/caixa', <MeuV10.CaixaUnica />], ['/meu-espaco/avisos', <MeuV10.CentralAvisos />], // claude-2 — V10 pacote D
   ['/workflow/tarefas', <Wkf.Tarefas />], ['/workflow/processos', <Wkf.Processos />],
   ['/workflow/delegacoes', <Wkf.Delegacoes />],
   ['/workflow/fluxos', <WkfEd.EditorFluxos />], ['/workflow/formularios', <WkfEd.DesignerFormularios />],
