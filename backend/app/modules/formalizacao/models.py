@@ -191,6 +191,9 @@ class Formalizacao(Timestamped, Base):
     origem: Mapped[str] = mapped_column(String(12), default="MANUAL")
     orcamento_externo_id: Mapped[int | None] = mapped_column(ForeignKey("cml_orcamentos_externos.id"))
     origem_externa_id: Mapped[str | None] = mapped_column(String(80), index=True)
+    # V10 AUT-008: orçamento interno (CRM) aceito que originou a formalização, com o hash da versão travada
+    orcamento_crm_id: Mapped[int | None] = mapped_column(ForeignKey("crm_orcamentos.id"), index=True)
+    hash_orcamento: Mapped[str | None] = mapped_column(String(64))
     # condições comerciais
     tabela_preco_id: Mapped[int | None] = mapped_column(ForeignKey("tabelas_preco.id"))
     condicao_pagamento_id: Mapped[int | None] = mapped_column(ForeignKey("condicoes_pagamento.id"))

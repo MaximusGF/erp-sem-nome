@@ -178,6 +178,7 @@ def _lead_out(db: Session, lead: Lead, completo: bool = False) -> dict:
     if completo:
         extra["atividades"] = [_out(a) for a in service.atividades(db, "LEAD", lead.id)]
         extra["eventos"] = service.eventos(db, "LEAD", lead.id)
+    extra["avisos"] = service.avisos_do_lead(db, lead)
     return _out(lead, **extra)
 
 
@@ -193,6 +194,13 @@ def listar_leads(estado: str | None = None, vendedor_id: int | None = None, q: s
     if q:
         stmt = stmt.where(or_(Lead.nome.ilike(f"%{q}%"), Lead.empresa.ilike(f"%{q}%"), Lead.email.ilike(f"%{q}%")))
     return [_lead_out(db, x) for x in pag.aplicar(db, stmt.order_by(Lead.id.desc()))]
+
+
+@router.get("/leads/sugestao-cliente")
+def sugestao_cliente(email: str | None = None, telefone: str | None = None, documento: str | None = None,
+                     ctx: Contexto = Depends(perm(LEA, "consultar")), db: Session = Depends(get_db)):
+    """V10-COM-01: cliente já cadastrado (e vendedor da carteira) para o contato que chegou."""
+    return service.sugerir_cliente(db, ctx.coligada.id, email, telefone, documento)
 
 
 @router.get("/leads/{id}")
@@ -486,6 +494,61 @@ router.post("/orcamentos/{id}/enviar", name="enviar_orcamento")(_acao_orcamento(
 router.post("/orcamentos/{id}/aceitar", name="aceitar_orcamento")(_acao_orcamento("aceitar", "alterar"))
 router.post("/orcamentos/{id}/nova-versao", name="nova_versao_orcamento", status_code=201)(
     _acao_orcamento("nova-versao", "incluir"))
+
+
+@router.post("/orcamentos/{id}/levar-configuracao", status_code=201)
+def levar_configuracao(id: int, dados: s.LevarConfiguracaoIn, ctx: Contexto = Depends(perm(ORC, "alterar")),
+                       db: Session = Depends(get_db)):
+    """V10-COM-02: configuração FECHADA do configurador vira item do orçamento em rascunho."""
+    o = service.levar_configuracao(db, _obter(db, Orcamento, id, ctx), dados.configuracao_id)
+    return _confirmar(db, _orcamento_out(db, o, completo=True))
+
+
+def _ve_preferencias(db: Session, ctx: Contexto, parceiro_id: int) -> bool:
+    clausula = escopo.condicao(db, ctx, "CLIENTES", {"vendedor_id": Carteira.vendedor_id})
+    if clausula is None:
+        return True
+    return db.scalars(select(Carteira).where(Carteira.coligada_id == ctx.coligada.id, Carteira.cliente_id == parceiro_id,
+                                             Carteira.fim.is_(None), clausula)).first() is not None
+
+
+@router.get("/arquitetos/{parceiro_id}/ficha")
+def ficha_arquiteto(parceiro_id: int, ctx: Contexto = Depends(perm(CAR, "consultar")), db: Session = Depends(get_db)):
+    """V10-COM-05: ficha de relacionamento do arquiteto (obras, visitas, preferências, próximo contato)."""
+    return service.ficha_arquiteto(db, ctx.coligada.id, parceiro_id, _ve_preferencias(db, ctx, parceiro_id))
+
+
+@router.put("/arquitetos/{parceiro_id}/ficha")
+def salvar_ficha_arquiteto(parceiro_id: int, dados: s.FichaArquitetoIn, ctx: Contexto = Depends(perm(CAR, "alterar")),
+                           db: Session = Depends(get_db)):
+    service.salvar_ficha_arquiteto(db, ctx.coligada.id, parceiro_id, dados)
+    db.commit()
+    return service.ficha_arquiteto(db, ctx.coligada.id, parceiro_id, _ve_preferencias(db, ctx, parceiro_id))
+
+
+@router.post("/arquitetos/{parceiro_id}/visitas", status_code=201)
+def visita_arquiteto(parceiro_id: int, dados: s.AtividadeIn, ctx: Contexto = Depends(perm(CAR, "alterar")),
+                     db: Session = Depends(get_db)):
+    return _confirmar(db, _out(service.visita_ao_arquiteto(db, ctx.coligada.id, parceiro_id, dados.model_copy(update={"tipo": "VISITA"}))))
+
+
+class FormalizarIn(BaseModel):
+    marca_id: int | None = None
+    loja_id: int | None = None
+
+
+@router.post("/orcamentos/{id}/formalizar", status_code=201)
+def formalizar_orcamento(id: int, dados: FormalizarIn, ctx: Contexto = Depends(perm(ORC, "alterar")),
+                         db: Session = Depends(get_db)):
+    """V10 AUT-008: orçamento ACEITO vira rascunho da Central de Formalizações (versão travada por hash)."""
+    from app.modules.formalizacao import do_crm
+    ctx.exigir("CML_FORMALIZACOES", "incluir")
+    o = _obter(db, Orcamento, id, ctx)
+    f = do_crm.formalizar_orcamento(db, o, coligada_id=ctx.coligada.id, filial=ctx.exigir_filial(),
+                                    usuario_id=ctx.usuario.id, marca_id=dados.marca_id, loja_id=dados.loja_id)
+    db.commit()
+    return {"formalizacao_id": f.id, "numero": f.numero, "versao": f.versao, "estado": f.estado,
+            "hash_orcamento": f.hash_orcamento, "valor_liquido": f.valor_liquido}
 
 
 @router.post("/orcamentos/{id}/aprovar")

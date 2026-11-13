@@ -75,6 +75,8 @@ def test_lead_qualificado_da_campanha_vira_lead_sem_duplicar(client):
     mk = [l for l in leads if l["origem"] == "CAMPANHA"]
     assert sorted(l["nome"] for l in mk) == ["Ana", "Caio"]
     assert any("Vinculado" in (l.get("observacao") or "") for l in mk)
+    # MKT-02: lead guarda a campanha de origem; F06: já nasce com consultor distribuído
+    assert all(l["campanha_id"] == camp["id"] and l["evento_id"] is None and l["vendedor_id"] for l in mk)
 
 
 # ---- V10-MKT-03 / F07: visita de showroom vira oportunidade real --------------------------------------------------
@@ -94,3 +96,130 @@ def test_visita_de_showroom_cria_oportunidade_sem_duplicar(client):
     ops = ops["itens"] if isinstance(ops, dict) and "itens" in ops else ops
     mk = [o for o in ops if o["titulo"].startswith("Showroom:")]
     assert len(mk) == 1
+
+
+def test_visita_de_showroom_sem_cliente_cadastrado_nao_cria_oportunidade(client):
+    from tests.test_expansao import _acao, _erro, _item, _novo, _ok
+    d = {"titulo": "Visita sem cadastro", "visitante": "Sra. Souza", "data_hora": f"{HOJE}T11:00", "origem": "ESPONTANEA", "finalidade": "PROJETO",
+         "briefing": "Quarto", "base_legal": "LEGITIMO_INTERESSE", "retencao_ate": str(HOJE + timedelta(days=300))}
+    at = _novo(client, "atendimento_consultivo", d)
+    at = _item(client, "atendimento_consultivo", at, "interesses", categoria="Quarto", ambiente="Quarto")
+    at = _item(client, "atendimento_consultivo", at, "seguimentos", acao="Ligar", responsavel_id=1, prazo=str(HOJE + timedelta(days=3)))
+    at = _ok(_acao(client, "atendimento_consultivo", at, "registrar_briefing"))
+    _erro(_acao(client, "atendimento_consultivo", at, "criar_oportunidade"), "Cadastre o cliente", 422)
+
+
+# ---- V10-COM-02: configuração fechada vira item do orçamento --------------------------------------------------------
+
+def _config_fechada(client, extra_regra=None):
+    from tests.test_comercial_crm import _politica  # noqa: F401
+    from tests.test_qualidade import _segundo
+    I = "/api/inteligencia"
+    _, h2 = _segundo(client, "cfg-v10c@erp.local")
+    produto = _produto(client)
+    regra = {"familia": "PERSIANA", "modelos": [{"produto_id": produto, "colecoes": ["ROLO"]}],
+             "dimensoes": {"largura": {"min": 400, "max": 3000}, "altura": {"min": 400, "max": 3200}, "unidade": "mm", "tolerancia_mm": 5},
+             "acabamentos": {"ROLO": ["BLACKOUT"]}, "acionamentos": ["MANUAL"], "acessorios": [],
+             "preco_m2": 180, "custo_m2": 90, "desperdicio_percentual": 5, **(extra_regra or {})}
+    r = client.post(f"{I}/configurador/regras", json=regra).json()
+    assert client.post(f"{I}/configurador/regras/{r['id']}/publicar", headers=h2).status_code == 200
+    esc = {"produto_base_id": produto, "colecao": "ROLO", "acabamento": "BLACKOUT", "acionamento": "MANUAL",
+           "medidas": {"largura": 1500, "altura": 2000, "fonte": "medicao_tecnica"}, "acessorios": [], "quantidade": 2}
+    return client, r, esc
+
+
+def test_configuracao_fechada_vira_item_do_orcamento(client):
+    _politica(client)
+    client, r, esc = _config_fechada(client)
+    I = "/api/inteligencia"
+    c = client.post(f"{I}/configurador/configuracoes", json={"regra_id": r["id"], "escolhas": esc}).json()
+    o = client.post(f"{API}/orcamentos", json=_corpo(client, 0)).json()
+    # configuração ainda aberta: recusa
+    assert client.post(f"{API}/orcamentos/{o['id']}/levar-configuracao", json={"configuracao_id": c["id"]}).status_code == 422
+    c = client.post(f"{I}/configurador/configuracoes/{c['id']}/fechar").json()
+    r2 = client.post(f"{API}/orcamentos/{o['id']}/levar-configuracao", json={"configuracao_id": c["id"]})
+    assert r2.status_code == 201, r2.text
+    it = [i for i in r2.json()["itens"] if i["configuracao_id"]][0]
+    assert float(it["preco_unitario"]) == float(c["preco"]) and it["hash_configuracao"] == c["hash_snapshot"]
+    assert client.post(f"{API}/orcamentos/{o['id']}/levar-configuracao", json={"configuracao_id": c["id"]}).status_code == 422
+    # enviar e aceitar não recusam o preço congelado
+    assert client.post(f"{API}/orcamentos/{o['id']}/enviar").status_code == 200
+    assert client.post(f"{API}/orcamentos/{o['id']}/aceitar").status_code == 200
+
+
+def test_regra_fora_da_vigencia_recusa_calculo(client):
+    client, r, esc = _config_fechada(client, {"vigencia_fim": str(HOJE - timedelta(days=1))})
+    resp = client.post("/api/inteligencia/configurador/configuracoes", json={"regra_id": r["id"], "escolhas": esc})
+    assert resp.status_code == 422 and "vigência" in resp.json()["detail"]
+
+
+# ---- AUT-008: formalizar a partir do orçamento aceito ---------------------------------------------------------------
+
+def test_formalizar_orcamento_aceito_sem_duplicar(client):
+    _politica(client)
+    from tests.test_formalizacao import _marca
+    marca = _marca(client, "BONTEMPO")["id"]
+    o = client.post(f"{API}/orcamentos", json=_corpo(client, 3)).json()
+    # ainda rascunho: 422
+    assert client.post(f"{API}/orcamentos/{o['id']}/formalizar", json={"marca_id": marca}).status_code == 422
+    client.post(f"{API}/orcamentos/{o['id']}/enviar")
+    client.post(f"{API}/orcamentos/{o['id']}/aceitar")
+    r = client.post(f"{API}/orcamentos/{o['id']}/formalizar", json={"marca_id": marca})
+    assert r.status_code == 201, r.text
+    f = r.json()
+    assert f["estado"] == "RASCUNHO" and len(f["hash_orcamento"]) == 64 and float(f["valor_liquido"]) == float(o["valor_total"])
+    dup = client.post(f"{API}/orcamentos/{o['id']}/formalizar", json={"marca_id": marca})
+    assert dup.status_code == 422 and "já gerou" in dup.json()["detail"]
+
+
+# ---- V10-COM-01: contato novo reconhece o cliente existente --------------------------------------------------------
+
+def test_lead_sugere_cliente_e_vendedor_da_carteira_e_avisa_conflito(client):
+    cli, vend = _cliente(client), _vendedor(client)
+    p = client.get(f"/api/cadastros/parceiros/{cli}").json()
+    assert client.post(f"{API}/carteira", json={"vendedor_id": vend, "cliente_id": cli}).status_code == 201
+    s = client.get(f"{API}/leads/sugestao-cliente", params={"documento": p["cpf_cnpj"]}).json()
+    assert s["cliente"]["id"] == cli and s["vendedor_carteira"]["id"] == vend
+    r = client.post(f"{API}/leads", json={"nome": "Contato Alfa", "documento": p["cpf_cnpj"], "email": "alfa.contato@exemplo.com", "origem": "SITE"})
+    assert r.status_code == 201, r.text
+    assert r.json()["cliente_id"] == cli and r.json()["vendedor_id"] == vend and r.json()["avisos"] == []
+    assert client.get(f"{API}/leads/sugestao-cliente", params={"email": "ninguem@nada.com"}).json()["cliente"] is None
+
+
+def test_optout_lgpd_impede_atividade_de_contato(client):
+    from app.database import SessionLocal
+    from app.modules.lgpd.models import Consentimento
+    from tests.test_lgpd import _tratamento
+    t = _tratamento(client)
+    lead = client.post(f"{API}/leads", json={"nome": "Sem contato", "email": "optout@exemplo.com", "origem": "SITE"}).json()
+    with SessionLocal() as db:
+        db.add(Consentimento(coligada_id=1, tratamento_id=t["id"], titular_identificado="optout@exemplo.com", finalidade="x",
+                             versao_aviso="1", meio_captura="site", estado="REVOGADO"))
+        db.commit()
+    r = client.post(f"{API}/leads/{lead['id']}/atividades", json={"tipo": "EMAIL", "assunto": "Oferta nova"})
+    assert r.status_code == 422 and "consentimento" in r.json()["detail"]
+    assert client.post(f"{API}/leads/{lead['id']}/atividades", json={"tipo": "TAREFA", "assunto": "Revisar dados"}).status_code == 201
+
+
+# ---- V10-COM-05: ficha do arquiteto ----------------------------------------------------------------------------------
+
+def test_ficha_do_arquiteto_visita_preferencias_e_proximo_contato(client):
+    arq = _cliente(client)
+    v = {"tipo": "VISITA", "assunto": "Apresentar coleção", "data_prevista": str(HOJE)}
+    assert client.post(f"{API}/arquitetos/{arq}/visitas", json=v).status_code == 201
+    dup = client.post(f"{API}/arquitetos/{arq}/visitas", json=v)
+    assert dup.status_code == 422 and "Já existe uma visita" in dup.json()["detail"]
+    # preferência sem autorização do parceiro: recusa
+    assert client.put(f"{API}/arquitetos/{arq}/ficha", json={"preferencias": "Linho claro"}).status_code == 422
+    assert client.put(f"{API}/arquitetos/{arq}/ficha", json={"proximo_contato": str(HOJE - timedelta(days=1))}).status_code == 422
+    r = client.put(f"{API}/arquitetos/{arq}/ficha", json={"preferencias": "Linho claro", "autoriza_dados": True,
+                                                         "proximo_contato": str(HOJE + timedelta(days=15))})
+    assert r.status_code == 200, r.text
+    f = client.get(f"{API}/arquitetos/{arq}/ficha").json()
+    assert f["preferencias"] == "Linho claro" and len(f["visitas"]) == 1 and f["avisos"] == []
+    from app.database import SessionLocal
+    from app.modules.comercial.models import FichaArquiteto
+    with SessionLocal() as db:
+        db.query(FichaArquiteto).update({"proximo_contato": HOJE - timedelta(days=2)})
+        db.commit()
+    assert "vencido" in client.get(f"{API}/arquitetos/{arq}/ficha").json()["avisos"][0]

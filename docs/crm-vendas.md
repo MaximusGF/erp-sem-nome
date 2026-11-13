@@ -98,3 +98,15 @@ Ações que criam ou faturam documentos também exigem `MOV_VENDA` (incluir, fat
 8. **Catálogo B2B sem portal.** Vitrine e pedido são feitos pelo usuário interno em nome do cliente; o acesso do
    próprio cliente vem com o Portal do cliente.
 9. **Previsão** do RevOps é o pipeline ponderado pela probabilidade do estágio; não há modelo estatístico.
+
+## V10 (pacote C)
+
+**Para o usuário**
+- **Preço de tabela sempre do servidor (AUT-007).** O preço enviado no orçamento é ignorado; ao aceitar e ao converter o sistema confere o preço vigente e a alçada. Preço mudou: gere nova versão.
+- **Configuração do configurador no orçamento (V10-COM-02).** No orçamento em rascunho, "Levar configuração" traz a configuração FECHADA como item (quantidade 1, preço e custo da regra, hash do snapshot e memória de cálculo). Alterar a regra depois não muda o orçamento. Regra com vigência (`vigencia_inicio`/`vigencia_fim`) recusa o cálculo fora do prazo.
+- **Formalizar (AUT-008).** Orçamento ACEITO ganha "Formalizar": cria o rascunho na Central de Formalizações com os itens e preços da versão aceita, travada por hash. A mesma versão não formaliza duas vezes; versão nova exige nova formalização. Alçadas e conferência da Central continuam valendo.
+- **Contato novo (V10-COM-01).** Ao salvar o lead sem cliente, o sistema procura o parceiro por documento, e-mail ou telefone, vincula o cliente e usa o vendedor da carteira vigente. Vendedor diferente do da carteira gera `avisos` no lead. Titular com consentimento LGPD revogado não recebe atividade de LIGACAO/EMAIL/WHATSAPP. `GET /crm/leads/sugestao-cliente`.
+- **Ficha do arquiteto (V10-COM-05).** `GET/PUT /crm/arquitetos/{parceiro}/ficha` (obras, visitas, preferências, próximo contato; aviso quando vencido) e `POST /crm/arquitetos/{parceiro}/visitas` (visita repetida no mesmo dia é recusada). Preferências só com autorização do parceiro e só visíveis a quem tem o parceiro na carteira.
+- **Lead de marketing (AUT-006/036, F06/F07).** Lead qualificado de campanha/evento vira lead no CRM com `campanha_id`/`evento_id` e consultor distribuído (menos leads abertos); visita de showroom com cliente vira oportunidade.
+
+**Para dev**: reações em `comercial/reacoes.py`; `formalizacao/do_crm.py`; `service.sugerir_cliente/distribuir_lead/ficha_arquiteto`; colunas novas declaradas nos modelos (`crm_orcamento_itens.configuracao_id/hash_configuracao/memoria_calculo`, `crm_leads.campanha_id/evento_id`, `cml_formalizacoes.orcamento_crm_id/hash_orcamento`, `int_regras_configurador.vigencia_*`); tabela nova `crm_fichas_arquiteto`. Testes: `tests/test_v10_C_orcamento.py`.

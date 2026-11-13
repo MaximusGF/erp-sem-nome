@@ -275,6 +275,12 @@ def salvar_lead(db: Session, coligada_id: int, filial_id: int | None, dados, lea
     vendedor(db, dados.vendedor_id, coligada_id)
     if dados.cliente_id:
         cliente(db, dados.cliente_id, coligada_id)
+    if not dados.cliente_id:  # V10-COM-01: sugere o cliente já cadastrado e o vendedor da carteira vigente
+        sug = sugerir_cliente(db, coligada_id, email, telefone, documento)
+        if sug["cliente"]:
+            dados = dados.model_copy(update={"cliente_id": sug["cliente"]["id"]})
+            if not dados.vendedor_id and sug["vendedor_carteira"]:
+                dados = dados.model_copy(update={"vendedor_id": sug["vendedor_carteira"]["id"]})
     novo = lead is None
     if novo:
         lead = Lead(coligada_id=coligada_id, filial_id=filial_id, estado="NOVO",
@@ -292,6 +298,65 @@ def salvar_lead(db: Session, coligada_id: int, filial_id: int | None, dados, lea
     return lead
 
 
+def distribuir_lead(db: Session, coligada_id: int) -> int | None:
+    """V10 F06: consultor com menos leads abertos (empate: o de menor id) recebe o lead que chegou sem dono."""
+    vendedores = list(db.scalars(select(Vendedor).where(Vendedor.ativo.is_(True),
+                                                        (Vendedor.coligada_id == coligada_id) | Vendedor.coligada_id.is_(None))
+                                 .order_by(Vendedor.id)))
+    if not vendedores:
+        return None
+    carga = dict(db.execute(select(Lead.vendedor_id, func.count()).where(
+        Lead.coligada_id == coligada_id, Lead.estado.in_(LEAD_ABERTOS), Lead.vendedor_id.is_not(None))
+        .group_by(Lead.vendedor_id)).all())
+    return min(vendedores, key=lambda v: (carga.get(v.id, 0), v.id)).id
+
+
+def sugerir_cliente(db: Session, coligada_id: int, email: str | None = None, telefone: str | None = None,
+                    documento: str | None = None) -> dict:
+    """V10-COM-01: procura o parceiro já cadastrado por documento, e-mail ou telefone e traz o vendedor da carteira vigente."""
+    doc = so_digitos(documento) or None
+    mail = (email or "").strip().lower() or None
+    tel = so_digitos(telefone) or None
+    achado, motivo = None, None
+    if doc:
+        achado, motivo = db.scalars(select(Parceiro).where(Parceiro.cpf_cnpj == doc)).first(), "documento"
+    if achado is None and mail:
+        achado, motivo = db.scalars(select(Parceiro).where(func.lower(Parceiro.email) == mail)).first(), "e-mail"
+    if achado is None and tel and len(tel) >= 8:
+        achado = next((p for p in db.scalars(select(Parceiro).where(Parceiro.telefone.is_not(None)))
+                       if so_digitos(p.telefone) == tel), None)
+        motivo = "telefone"
+    if achado is None:
+        return {"cliente": None, "vendedor_carteira": None}
+    cart = db.scalars(select(Carteira).where(Carteira.coligada_id == coligada_id, Carteira.cliente_id == achado.id,
+                                             Carteira.fim.is_(None))).first()
+    vend = db.get(Vendedor, cart.vendedor_id) if cart else None
+    return {"cliente": {"id": achado.id, "nome": achado.nome, "encontrado_por": motivo},
+            "vendedor_carteira": {"id": vend.id, "nome": vend.nome} if vend else None}
+
+
+def contato_bloqueado_por_optout(db: Session, coligada_id: int, lead: Lead) -> bool:
+    """V10-COM-01: titular que revogou o consentimento (LGPD) não recebe atividade de contato."""
+    from app.modules.lgpd.models import Consentimento
+    chaves = {c.lower() for c in (lead.email, lead.documento, lead.telefone) if c}
+    if not chaves:
+        return False
+    revogados = db.scalars(select(Consentimento).where(Consentimento.coligada_id == coligada_id,
+                                                       Consentimento.estado == "REVOGADO")).all()
+    return any(c.titular_identificado.strip().lower() in chaves for c in revogados)
+
+
+def avisos_do_lead(db: Session, lead: Lead) -> list[str]:
+    """Avisos não bloqueantes: vendedor do lead diferente do dono da carteira do cliente."""
+    avisos = []
+    if lead.cliente_id and lead.vendedor_id:
+        cart = db.scalars(select(Carteira).where(Carteira.coligada_id == lead.coligada_id,
+                                                 Carteira.cliente_id == lead.cliente_id, Carteira.fim.is_(None))).first()
+        if cart and cart.vendedor_id != lead.vendedor_id:
+            avisos.append("O vendedor do lead não é o da carteira deste cliente: confirme a atribuição")
+    return avisos
+
+
 def registrar_atividade(db: Session, coligada_id: int, entidade: str, entidade_id: int, dados) -> Atividade:
     if dados.data_realizada and not (dados.resultado or "").strip():
         raise RegraNegocio("Atividade realizada exige o resultado do contato")
@@ -301,6 +366,9 @@ def registrar_atividade(db: Session, coligada_id: int, entidade: str, entidade_i
     justif = (getattr(dados, "justificativa_sobreposicao", None) or "").strip()
     if (ini is None) != (fim is None) or (ini and fim <= ini):
         raise RegraNegocio("Informe início e fim do horário (fim depois do início)")
+    if entidade == "LEAD" and dados.tipo in ("LIGACAO", "EMAIL", "WHATSAPP") and contato_bloqueado_por_optout(
+            db, coligada_id, db.get(Lead, entidade_id)):
+        raise RegraNegocio("O titular revogou o consentimento (LGPD): contato por este canal está bloqueado")
     dono = usuario_id(db)
     if ini and not dados.data_realizada and dono:
         choque = db.scalars(select(Atividade).where(
@@ -340,6 +408,54 @@ def concluir_atividade(db: Session, a: Atividade, dados) -> Atividade:
 def atividades(db: Session, entidade: str, entidade_id: int) -> list[Atividade]:
     return list(db.scalars(select(Atividade).where(Atividade.entidade == entidade, Atividade.entidade_id == entidade_id)
                            .order_by(Atividade.data_prevista, Atividade.id)))
+
+
+def visita_ao_arquiteto(db: Session, coligada_id: int, parceiro_id: int, dados) -> Atividade:
+    """V10-COM-05: visita ao arquiteto; a mesma visita no mesmo dia é recusada."""
+    cliente(db, parceiro_id, coligada_id)
+    dup = db.scalars(select(Atividade).where(
+        Atividade.coligada_id == coligada_id, Atividade.entidade == "PARCEIRO", Atividade.entidade_id == parceiro_id,
+        Atividade.tipo == "VISITA", Atividade.data_prevista == dados.data_prevista,
+        Atividade.estado != "CANCELADA")).first()
+    if dup:
+        raise RegraNegocio(f"Já existe uma visita a este arquiteto em {dados.data_prevista:%d/%m/%Y} ({dup.assunto})")
+    return registrar_atividade(db, coligada_id, "PARCEIRO", parceiro_id, dados)
+
+
+def ficha_arquiteto(db: Session, coligada_id: int, parceiro_id: int, ver_preferencias: bool) -> dict:
+    from app.modules.comercial.models import FichaArquiteto
+    from app.modules.formalizacao.models import DossieProjeto
+    p = cliente(db, parceiro_id, coligada_id)
+    f = db.scalars(select(FichaArquiteto).where(FichaArquiteto.coligada_id == coligada_id,
+                                                FichaArquiteto.parceiro_id == parceiro_id)).first()
+    obras = [{"id": d.id, "codigo": d.codigo, "nome_projeto": d.nome_projeto}
+             for d in db.scalars(select(DossieProjeto).where(DossieProjeto.arquiteto_id == parceiro_id)
+                                 .order_by(DossieProjeto.id.desc()))]
+    avisos = []
+    if f and f.proximo_contato and f.proximo_contato < date.today():
+        avisos.append(f"Próximo contato vencido em {f.proximo_contato:%d/%m/%Y}")
+    return {"parceiro_id": p.id, "nome": p.nome, "obras": obras,
+            "visitas": [{"id": a.id, "assunto": a.assunto, "data_prevista": a.data_prevista, "estado": a.estado,
+                         "resultado": a.resultado} for a in atividades(db, "PARCEIRO", parceiro_id)],
+            "proximo_contato": f.proximo_contato if f else None, "autoriza_dados": f.autoriza_dados if f else False,
+            "preferencias": (f.preferencias if f and ver_preferencias else None),
+            "preferencias_ocultas": bool(f and f.preferencias and not ver_preferencias), "avisos": avisos}
+
+
+def salvar_ficha_arquiteto(db: Session, coligada_id: int, parceiro_id: int, dados) -> None:
+    from app.modules.comercial.models import FichaArquiteto
+    cliente(db, parceiro_id, coligada_id)
+    if dados.preferencias and not dados.autoriza_dados:
+        raise RegraNegocio("Guardar preferências do parceiro exige a autorização dele (autoriza_dados)")
+    if dados.proximo_contato and dados.proximo_contato < date.today():
+        raise RegraNegocio("O próximo contato não pode ser no passado")
+    f = db.scalars(select(FichaArquiteto).where(FichaArquiteto.coligada_id == coligada_id,
+                                                FichaArquiteto.parceiro_id == parceiro_id)).first()
+    if f is None:
+        f = FichaArquiteto(coligada_id=coligada_id, parceiro_id=parceiro_id)
+        db.add(f)
+    f.preferencias, f.proximo_contato, f.autoriza_dados = dados.preferencias, dados.proximo_contato, dados.autoriza_dados
+    db.flush()
 
 
 def qualificar(db: Session, lead: Lead) -> Lead:
@@ -694,6 +810,35 @@ def pode_aprovar(db: Session, coligada_id: int, usuario, nivel: int) -> bool:
 
 # ---- orçamento interno com versões ----------------------------------------------------------------------------
 
+def _configuracao_fechada(db: Session, configuracao_id: int, coligada_id: int, n: int):
+    from app.modules.inteligencia.models import ConfiguracaoProduto
+    c = db.get(ConfiguracaoProduto, configuracao_id)
+    if c is None or c.coligada_id != coligada_id:
+        raise RegraNegocio(f"Item {n}: configuração não encontrada")
+    if c.estado != "FECHADA" or not c.hash_snapshot:
+        raise RegraNegocio(f"Item {n}: feche a configuração (snapshot) antes de levá-la ao orçamento")
+    if not c.preco or not c.produto_base_id:
+        raise RegraNegocio(f"Item {n}: a configuração não tem preço ou modelo base")
+    return c
+
+
+def levar_configuracao(db: Session, o: Orcamento, configuracao_id: int) -> Orcamento:
+    """V10-COM-02: a configuração fechada vira item do orçamento (preço e hash congelados), sem redigitação."""
+    from app.modules.comercial.schemas import ItemOrcamentoIn
+    if o.estado != "RASCUNHO":
+        raise RegraNegocio(f"Orçamento {o.estado.lower()} não pode ser alterado: gere uma nova versão")
+    if any(i.configuracao_id == configuracao_id for i in o.itens):
+        raise RegraNegocio("Esta configuração já está no orçamento")
+    _configuracao_fechada(db, configuracao_id, o.coligada_id, len(o.itens) + 1)
+    itens = [ItemOrcamentoIn(produto_id=i.produto_id, quantidade=i.quantidade, desconto_percentual=i.desconto_percentual,
+                             configuracao_id=i.configuracao_id) for i in o.itens]
+    itens.append(ItemOrcamentoIn(produto_id=1, quantidade=Decimal(1), configuracao_id=configuracao_id))
+    _calcular_orcamento(db, o, itens)
+    evento(db, o.coligada_id, "ORCAMENTO", o.id, "ITEM_CONFIGURADO", o.estado, o.estado, f"Configuração {configuracao_id}")
+    db.flush()
+    return o
+
+
 def _calcular_orcamento(db: Session, o: Orcamento, itens: list) -> None:
     vend = vendedor(db, o.vendedor_id, o.coligada_id)
     o.itens.clear()
@@ -701,14 +846,21 @@ def _calcular_orcamento(db: Session, o: Orcamento, itens: list) -> None:
     bruto = liquido = custo_total = ZERO
     maior_desconto, nivel, motivos = ZERO, 0, []
     for n, d in enumerate(itens, start=1):
-        p = produto(db, d.produto_id, o.coligada_id, n)
-        # V10 AUT-007: o preço de tabela vem sempre do backend; o enviado pelo cliente é ignorado
-        preco_tab = preco_tabela(db, p, o.tabela_preco_id, o.data_operacao)
+        cfg_item = None
+        if d.configuracao_id:
+            cfg_item = _configuracao_fechada(db, d.configuracao_id, o.coligada_id, n)
+            p = produto(db, cfg_item.produto_base_id, o.coligada_id, n)
+            preco_tab = cfg_item.preco  # V10-COM-02: preço congelado da configuração, não o da tabela
+            d = d.model_copy(update={"quantidade": Decimal(1)})
+        else:
+            p = produto(db, d.produto_id, o.coligada_id, n)
+            # V10 AUT-007: o preço de tabela vem sempre do backend; o enviado pelo cliente é ignorado
+            preco_tab = preco_tabela(db, p, o.tabela_preco_id, o.data_operacao)
         if preco_tab <= 0:
             raise RegraNegocio(f"Item {n}: {p.codigo} sem preço de tabela")
         preco = q(preco_tab * (CEM - d.desconto_percentual) / CEM, 4)
         total = q(d.quantidade * preco)
-        custo = p.custo or ZERO
+        custo = (cfg_item.custo if cfg_item is not None and cfg_item.custo is not None else p.custo) or ZERO
         margem = q((preco - custo) / preco * CEM) if preco else ZERO
         av = avaliar_desconto(db, o.coligada_id, p, d.desconto_percentual, margem, o.canal_id, vend, o.data_operacao)
         if av["situacao"] == "BLOQUEADO":
@@ -719,7 +871,10 @@ def _calcular_orcamento(db: Session, o: Orcamento, itens: list) -> None:
         maior_desconto = max(maior_desconto, d.desconto_percentual)
         o.itens.append(OrcamentoItem(item=n, produto_id=p.id, quantidade=d.quantidade, preco_tabela=preco_tab,
                                      desconto_percentual=d.desconto_percentual, preco_unitario=preco, valor_total=total,
-                                     custo_unitario=custo, margem_percentual=margem, situacao_desconto=av["situacao"]))
+                                     custo_unitario=custo, margem_percentual=margem, situacao_desconto=av["situacao"],
+                                     configuracao_id=cfg_item.id if cfg_item else None,
+                                     hash_configuracao=cfg_item.hash_snapshot if cfg_item else None,
+                                     memoria_calculo=cfg_item.memoria_calculo if cfg_item else None))
         bruto += q(d.quantidade * preco_tab)
         liquido += total
         custo_total += q(d.quantidade * custo)
@@ -806,7 +961,7 @@ def _revalidar_precos(db: Session, o: Orcamento) -> None:
     vend = vendedor(db, o.vendedor_id, o.coligada_id)
     for i in o.itens:
         p = db.get(Produto, i.produto_id)
-        vigente = preco_tabela(db, p, o.tabela_preco_id, o.data_operacao)
+        vigente = i.preco_tabela if i.configuracao_id else preco_tabela(db, p, o.tabela_preco_id, o.data_operacao)
         if q(vigente, 4) != q(i.preco_tabela, 4):
             raise RegraNegocio(f"Item {i.item}: o preço de tabela do orçamento ({i.preco_tabela}) difere do vigente "
                                f"({vigente}); gere uma nova versão")
@@ -860,7 +1015,8 @@ def nova_versao(db: Session, o: Orcamento) -> Orcamento:
     db.flush()
     _calcular_orcamento(db, nova, [ItemOrcamentoIn(produto_id=i.produto_id, quantidade=i.quantidade,
                                                    preco_tabela=i.preco_tabela,
-                                                   desconto_percentual=i.desconto_percentual) for i in o.itens])
+                                                   desconto_percentual=i.desconto_percentual,
+                                                   configuracao_id=i.configuracao_id) for i in o.itens])
     _mudar(db, o, "SUBSTITUIDO", "NOVA_VERSAO", f"Substituído pela versão {nova.versao}")
     evento(db, o.coligada_id, "ORCAMENTO", nova.id, "CRIAR", None, "RASCUNHO", f"Versão {nova.versao} da {o.versao}")
     if nova.oportunidade_id:

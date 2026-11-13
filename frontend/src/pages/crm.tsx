@@ -373,7 +373,8 @@ export function Orcamentos() {
       <div className="cards"><Kpi rotulo="Situação" valor={det.estado} /><Kpi rotulo="Total" valor={brl(det.valor_total)} /><Kpi rotulo="Margem" valor={`${num(det.margem_percentual, 1)}%`} alerta={det.margem_percentual < 0} /><Kpi rotulo="Alçada" valor={det.nivel_alcada ? `nível ${det.nivel_alcada}` : 'livre'} /></div>
       {det.motivo && <div className="aviso">{det.motivo}</div>}
       <div className="botoes">
-        {det.estado === 'RASCUNHO' && <><button className="pequeno" onClick={() => setForm({ ...det, itens: det.itens.map((i: any) => ({ produto_id: i.produto_id, quantidade: i.quantidade, desconto_percentual: i.desconto_percentual, preco: i.preco_tabela })) })}>Editar</button>
+        {det.estado === 'RASCUNHO' && <><button className="pequeno" onClick={() => setForm({ ...det, itens: det.itens.map((i: any) => ({ produto_id: i.produto_id, quantidade: i.quantidade, desconto_percentual: i.desconto_percentual, preco: i.preco_tabela, configuracao_id: i.configuracao_id })) })}>Editar</button>
+          <button className="pequeno" onClick={async () => { const c = await pedir('Id da configuração FECHADA do configurador (IJP Intelligence)'); if (c) acao('levar-configuracao', { configuracao_id: Number(c) }) }}>Levar configuração</button>
           <button className="pequeno primario" onClick={() => acao('enviar')}>Enviar ao cliente</button></>}
         {det.estado === 'EM_APROVACAO' && <><button className="pequeno primario" onClick={() => acao('aprovar', {}, 'Aprovar o desconto deste orçamento?')}>Aprovar desconto</button>
           <button className="pequeno" onClick={() => comMotivo('reprovar', 'Motivo da reprovação')}>Reprovar</button></>}
@@ -381,6 +382,7 @@ export function Orcamentos() {
           <button className="pequeno" onClick={() => comMotivo('recusar', 'Motivo da recusa')}>Cliente recusou</button></>}
         {['EM_APROVACAO', 'ENVIADO', 'RECUSADO'].includes(det.estado) && <button className="pequeno" onClick={() => acao('nova-versao', {}, 'Gerar nova versão? A atual fica substituída.')}>Nova versão</button>}
         {det.estado === 'ACEITO' && <button className="pequeno primario" onClick={() => acao('converter', {}, 'Gerar o pedido de venda?')}>Converter em pedido</button>}
+        {det.estado === 'ACEITO' && <button className="pequeno" onClick={async () => { const m = await pedir('Id da marca (deixe vazio se houver uma só)'); acao('formalizar', m ? { marca_id: Number(m) } : {}, 'Criar o rascunho na Central de Formalizações com esta versão?') }}>Formalizar</button>}
         {['RASCUNHO', 'EM_APROVACAO', 'ENVIADO', 'ACEITO'].includes(det.estado) && <button className="pequeno" onClick={async () => { const l = await pedir('Id do local de estoque para reservar'); if (l) tentar(() => api(`${B}/orcamentos/${det.id}/reservar`, { body: { local_id: Number(l) } }), setErro, () => abrir(det.id)) }}>Reservar estoque</button>}
         {!['CONVERTIDO', 'CANCELADO', 'SUBSTITUIDO'].includes(det.estado) && <button className="pequeno perigo" onClick={() => comMotivo('cancelar', 'Motivo do cancelamento')}>Cancelar</button>}
       </div>

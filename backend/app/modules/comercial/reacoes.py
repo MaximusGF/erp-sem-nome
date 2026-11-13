@@ -58,7 +58,9 @@ def lead_de_marketing(db, evento: dict) -> str | None:
             valor_estimado=0, moeda="BRL", data_operacao=__import__("datetime").date.today(),
             observacao=f"Origem: {r.titulo} ({r.numero}) {tag}")
         try:
-            service.salvar_lead(db, r.coligada_id, r.filial_id, dados)
+            dados.vendedor_id = service.distribuir_lead(db, r.coligada_id)
+            lead = service.salvar_lead(db, r.coligada_id, r.filial_id, dados)
+            lead.campanha_id, lead.evento_id = (r.id if r.tipo == "campanha" else None), (r.id if r.tipo == "evento_marketing" else None)
             criados += 1
         except RegraNegocio as e:
             if "Já existe o lead" not in str(e):
