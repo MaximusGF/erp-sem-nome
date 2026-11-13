@@ -569,6 +569,68 @@ def marcar_todas(usuario: Usuario = Depends(get_current_user), db: Session = Dep
     db.commit()
 
 
+# claude-2 — V10 pacote D: reconferência de permissão ao abrir o aviso e agrupamento por objeto (V10-MEU-08)
+
+@router.get("/notificacoes/agrupadas")
+def notificacoes_agrupadas(nao_lidas: bool = False, limite: int = Query(100, ge=1, le=1000),
+                           usuario: Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Avisos do mesmo objeto (origem_tipo + origem_id) viram um só item, com contagem e o aviso mais recente."""
+    grupos: dict[tuple, dict] = {}
+    for n in notificacoes.minhas(db, usuario.id, nao_lidas, limite):
+        chave = (n.origem_tipo, n.origem_id) if n.origem_tipo and n.origem_id else ("AVISO", n.id)
+        g = grupos.get(chave)
+        if g is None:
+            grupos[chave] = {"origem_tipo": n.origem_tipo, "origem_id": n.origem_id, "titulo": n.titulo,
+                             "mensagem": n.mensagem, "link": n.link, "severidade": n.severidade,
+                             "ultima_em": n.criada_em, "quantidade": 1, "nao_lidas": int(n.lida_em is None),
+                             "resolvida": n.resolvida_em is not None, "ids": [n.id]}
+        else:
+            g["quantidade"] += 1
+            g["nao_lidas"] += int(n.lida_em is None)
+            g["ids"].append(n.id)
+            g["resolvida"] = g["resolvida"] and n.resolvida_em is not None
+            if n.severidade == "CRITICA":
+                g["severidade"] = "CRITICA"
+    return {"itens": list(grupos.values())}
+
+
+@router.post("/notificacoes/{id}/abrir")
+def abrir_notificacao(id: int, usuario: Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Confere de novo se o usuário ainda pode agir sobre o objeto do aviso (a permissão pode ter mudado desde o envio);
+    se não puder, o aviso é encerrado e a abertura é recusada (403). Devolve o link e marca como lido."""
+    n = db.get(Notificacao, id)
+    if n is None or n.usuario_id != usuario.id:
+        raise HTTPException(404, "Notificação não encontrada")
+    motivo = None
+    if n.origem_tipo == "TAREFA" and n.origem_id:
+        t = db.get(TarefaWorkflow, n.origem_id)
+        inst = db.get(InstanciaWorkflow, t.instancia_id) if t else None
+        if t is None or inst is None:
+            motivo = "A etapa não existe mais"
+        elif t.estado != "PENDENTE":
+            motivo = "A etapa já foi decidida ou cancelada"
+        else:
+            ok, porque, _ = service.pode_decidir(db, t, inst, usuario)
+            motivo = None if ok else porque
+    elif n.origem_tipo == "POLITICA" and n.origem_id:
+        from app.modules.corporativo.models import Politica, VersaoPolitica
+        from app.modules.corporativo.service import no_publico
+        v = db.get(VersaoPolitica, n.origem_id)
+        p = db.get(Politica, v.politica_id) if v else None
+        if p is None or p.estado != "VIGENTE" or v.estado != "APROVADA":
+            motivo = "A política não está mais vigente nesta versão"
+        elif not no_publico(db, p, usuario.id):
+            motivo = "Você não faz mais parte do público desta política"
+    if motivo:
+        n.resolvida_em = n.resolvida_em or datetime.now()
+        n.lida_em = n.lida_em or datetime.now()
+        db.commit()
+        raise HTTPException(403, f"{motivo}. O aviso foi encerrado.")
+    n.lida_em = n.lida_em or datetime.now()
+    db.commit()
+    return {"id": n.id, "link": n.link, "origem_tipo": n.origem_tipo, "origem_id": n.origem_id}
+
+
 # ---- Rotinas agendadas (ERP-0352) ------------------------------------------------------------
 
 @router.get("/rotinas")

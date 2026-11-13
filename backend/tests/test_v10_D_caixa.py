@@ -62,3 +62,39 @@ def test_preferencia_silencia_tipo_mas_nao_critico(client):
     itens = client.get("/api/workflow/notificacoes").json()["itens"]
     assert [n["titulo"] for n in itens if n["tipo"] == "TESTE_V10"] == ["Crítico"]
     assert client.get("/api/workflow/notificacoes/preferencias").json()[0]["silenciado"] is True
+
+
+def test_aviso_reconfere_permissao_ao_abrir_e_agrupa_por_objeto(client):
+    from datetime import datetime
+    from sqlalchemy import select
+    from app.database import SessionLocal
+    from app.modules.workflow.models import Notificacao
+    uid, outro = _outro(client)
+    p = client.post("/api/corporativo/politicas", json={"codigo": "POL-AGR", "tipo": "COMPLIANCE", "titulo": "Conduta",
+                                                        "aprovador_id": uid}).json()
+    base = f"/api/corporativo/politicas/{p['id']}/versoes"
+    client.post(base, json={"alteracao": "Inicial", "texto": "Texto da política de conduta."})
+    client.post(f"{base}/1/enviar")
+    assert client.post(f"{base}/1/decidir", json={"aprovar": True}, headers=outro).status_code == 200
+    av = [n for n in client.get("/api/workflow/notificacoes", headers=outro).json()["itens"] if n["tipo"] == "POLITICA"][0]
+    # outro aviso do mesmo objeto: agrupa em um item só
+    with SessionLocal() as db:
+        db.add(Notificacao(usuario_id=uid, tipo="POLITICA", titulo="Lembrete", mensagem="Leia a política",
+                           criada_em=datetime.now(), severidade="AVISO", origem_tipo="POLITICA", origem_id=av["origem_id"]))
+        db.commit()
+    g = [x for x in client.get("/api/workflow/notificacoes/agrupadas", headers=outro).json()["itens"]
+         if x["origem_tipo"] == "POLITICA"]
+    assert len(g) == 1 and g[0]["quantidade"] == 2
+    # permissão ok: abre e marca como lido
+    r = client.post(f"/api/workflow/notificacoes/{av['id']}/abrir", headers=outro)
+    assert r.status_code == 200 and r.json()["origem_id"] == av["origem_id"]
+    # a política deixa de estar vigente: abrir é recusado (403) e o aviso é encerrado
+    client.post(f"/api/corporativo/politicas/{p['id']}/revogar")
+    with SessionLocal() as db:
+        from app.modules.corporativo.models import Politica
+        pol = db.get(Politica, p["id"])
+        pol.estado = "REVOGADA"
+        db.commit()
+    r = client.post(f"/api/workflow/notificacoes/{av['id']}/abrir", headers=outro)
+    assert r.status_code == 403
+    assert client.post("/api/workflow/notificacoes/999999/abrir", headers=outro).status_code == 404
