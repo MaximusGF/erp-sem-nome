@@ -254,7 +254,7 @@ def painel_executivo(db: Session, ctx: Contexto, ini: date, fim: date, modulo: s
         raise RegraNegocio(f"Módulo inválido: {modulo}")
     a_ini, a_fim = periodo_anterior(ini, fim)
     esc = escopo(ctx)
-    modulos = []
+    modulos, falhas = [], []
     for nome, codigos in EXECUTIVO.items():
         if modulo and nome != modulo:
             continue
@@ -263,8 +263,12 @@ def painel_executivo(db: Session, ctx: Contexto, ini: date, fim: date, modulo: s
             m = mt.METRICAS[codigo]
             if not pode_metrica(ctx, m):
                 continue
-            atual = m.valor(db, esc, ini, fim)
-            anterior = None if m.posicao else m.valor(db, esc, a_ini, a_fim)
+            try:  # claude-2 — V10-BI-02: indicador que falha não derruba o painel; marca a fonte como parcial
+                atual = m.valor(db, esc, ini, fim)
+                anterior = None if m.posicao else m.valor(db, esc, a_ini, a_fim)
+            except Exception:  # noqa: BLE001
+                falhas.append(codigo)
+                continue
             variacao = q((atual - anterior) * 100 / abs(anterior)) if anterior else None
             itens.append({"codigo": codigo, "nome": m.nome, "unidade": m.unidade, "valor": _f(atual),
                           "anterior": _f(anterior), "variacao_percentual": _f(variacao), "posicao": m.posicao,
@@ -274,12 +278,21 @@ def painel_executivo(db: Session, ctx: Contexto, ini: date, fim: date, modulo: s
     serie_fat = None
     if modulo in (None, "VENDAS") and pode_metrica(ctx, mt.METRICAS["FATURAMENTO"]):
         hoje = date.today()
-        serie_fat = [{"competencia": p["competencia"], "valor": _f(p["valor"])} for p in mt.serie_mensal(
-            db, "FATURAMENTO", esc, mt.competencias(hoje.year, hoje.month, 12))]
+        try:
+            serie_fat = [{"competencia": p["competencia"], "valor": _f(p["valor"])} for p in mt.serie_mensal(
+                db, "FATURAMENTO", esc, mt.competencias(hoje.year, hoje.month, 12))]
+        except Exception:  # noqa: BLE001 — claude-2 V10-BI-02: série fora do ar = fonte parcial
+            falhas.append("FATURAMENTO_SERIE")
+    try:  # claude-2 — V10-BI-02: falha nos indicadores com meta também só marca a fonte como parcial
+        indicadores = desvios(db, ctx, ini, fim, somente_painel=True)
+    except Exception:  # noqa: BLE001
+        indicadores = []
+        falhas.append("INDICADORES")
     return {"inicio": ini, "fim": fim, "anterior": {"inicio": a_ini, "fim": a_fim}, "atualizado_em": datetime.now(),
             "coligada": ctx.coligada.nome_fantasia or ctx.coligada.razao_social,
             "filiais": ctx.filiais_ids, "modulos": modulos,
-            "indicadores": desvios(db, ctx, ini, fim, somente_painel=True), "serie_faturamento": serie_fat}
+            "indicadores": indicadores, "serie_faturamento": serie_fat,
+            "fonte_parcial": bool(falhas), "falhas": falhas}
 
 
 # ---- aging gerencial -------------------------------------------------------------------------------------------
