@@ -272,3 +272,7 @@ recusa de regra (422):
 - **Dashboards:** a grade é por posição e largura; não há arrastar e soltar. O compartilhamento por perfil usa
   ids de perfis.
 - **Auditoria:** regras fixas no código. Não há editor de regras novas pela tela.
+
+## V10
+
+Pacote E. O painel executivo, abaixo de 480 px, entra em modo compacto (só indicadores, sem gráfico; V10-BI-02). Em Alertas gerenciais, cada notificação ganha "Falso positivo" (pede o motivo, encerra o alerta e a tarefa ligada) e um aviso lista os alertas com falsos positivos repetidos como candidatos a revisão do limite. A rota `GET /bi/alertas/notificacoes` passou a devolver `falso_positivo`.

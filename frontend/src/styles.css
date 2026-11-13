@@ -902,3 +902,11 @@ dl.ficha:not(:has(> div)) dt { margin: 0; }
   border: 2px solid var(--olive-100); border-top-color: var(--olive); border-radius: 50%; animation: of-gira .9s linear infinite; }
 @keyframes of-gira { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .of-finalizando h2::after { animation: none; } }
+
+/* claude-2 — V10 pacote E: painel executivo compacto (V10-BI-02) e faixa de procedimento vigente (V10-DOC-04) */
+@media screen and (max-width: 479px) {
+  .bi-modulo .cards { grid-template-columns: 1fr; }
+  .bi-compacto-filtros { flex-direction: column; align-items: stretch; }
+  .bi-compacto-filtros label, .bi-compacto-filtros select, .bi-compacto-filtros input { width: 100%; }
+}
+.procedimento-vigente { margin-bottom: 10px; }

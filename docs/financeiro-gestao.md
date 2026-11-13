@@ -99,3 +99,7 @@ Permissões: `FIN_PROGRAMACAO`, `FIN_COBRANCA`, `FIN_RECORRENTES`, `FIN_EMPRESTI
   processo, outro usuário com `FIN_APROVACOES/aprovar` aprova.
 - Quem pede nunca aprova o próprio pedido.
 - A operação roda na execução exatamente como foi pedida, com as validações do momento.
+
+## V10
+
+Pacote E. Título em disputa sai da régua e fica sem juros e multa até a decisão; a fila manual de cobrança é ordenada por prioridade (V10-FIN-04, AUT-048). Conciliação bancária automática só aceita candidato único (AUT-046). Código: `tesouraria/disputa.py`, `bancario/conciliacao.py`.
