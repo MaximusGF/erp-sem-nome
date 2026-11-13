@@ -52,12 +52,17 @@ def apos_inspecao(db: Session, insp: InspecaoProcesso, op: OrdemProducao, fora: 
                 descricao=(f"Inspeção {insp.numero} reprovada na OP {op.numero} ({insp.ponto_controle})"
                            + (f": fora de especificação em {', '.join(fora)}" if fora else ""))[:1000])
             qua.evento(db, "NC", nc.id, "Origem", f"Inspeção em processo {insp.numero}", usuario_id)
+        from app.modules.producao import amostragem_v10
+        amostragem_v10.bloquear_lotes(db, op, insp, usuario_id)
         if suspender(op):
             from app.modules.producao.service import evento
             evento(db, "ORDEM", op.id, "Suspensa", f"Inspeção {insp.numero} reprovada: NC aberta", filial_id=op.filial_id,
                    usuario_id=usuario_id)
     elif insp.resultado == "APROVADO":
         liberar(db, op, insp.operacao_id)
+        from app.modules.producao import amostragem_v10
+        if op.status != "SUSPENSA":
+            amostragem_v10.liberar_lotes(db, op, usuario_id)
     db.flush()
 
 

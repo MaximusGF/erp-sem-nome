@@ -196,6 +196,7 @@ class ApontamentoIn(BaseModel):
     justificativa_perda: str | None = Field(default=None, max_length=255)
     finaliza_operacao: bool = False
     observacao: str | None = Field(default=None, max_length=500)
+    numero_serie: str | None = Field(default=None, max_length=60)  # claude-2 — V10-PROD-03
     consumos: list[ConsumoIn] = Field(default_factory=list)
 
 

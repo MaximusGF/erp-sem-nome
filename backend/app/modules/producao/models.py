@@ -378,6 +378,8 @@ class Apontamento(Timestamped, Base):
     status: Mapped[str] = mapped_column(String(10), default="ATIVO", index=True)  # ATIVO | ESTORNADO
     motivo_estorno: Mapped[str | None] = mapped_column(String(255))
     observacao: Mapped[str | None] = mapped_column(String(500))
+    # claude-2 — V10 pacote B (V10-PROD-03): série da unidade apontada; única por produto entre apontamentos ativos
+    numero_serie: Mapped[str | None] = mapped_column(String(60), index=True)
 
     consumos: Mapped[list["ApontamentoConsumo"]] = relationship(cascade="all, delete-orphan", lazy="selectin",
                                                                 order_by="ApontamentoConsumo.id")
@@ -676,3 +678,16 @@ class SequenciaCentro(Timestamped, Base):
     status: Mapped[str] = mapped_column(String(10), default="ACEITA", index=True)  # ACEITA | SUBSTITUIDA
     itens: Mapped[list] = mapped_column(JSON, default=list)  # [{ordem, operacao, posicao, inicio, fim, motivo}]
     aceita_por: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+
+
+# claude-2 — V10 pacote B (AUT-029): plano de amostragem da inspeção em processo por produto e criticidade
+class PlanoAmostragem(Timestamped, Base):
+    __tablename__ = "prd_planos_amostragem"
+    __table_args__ = (UniqueConstraint("coligada_id", "produto_id", name="uq_prd_plano_amostragem"),)
+
+    coligada_id: Mapped[int] = mapped_column(ForeignKey("coligadas.id"), index=True)
+    produto_id: Mapped[int] = mapped_column(ForeignKey("produtos.id"), index=True)
+    criticidade: Mapped[str] = mapped_column(String(8), default="MEDIA")  # BAIXA | MEDIA | ALTA | CRITICA
+    percentual: Mapped[Decimal] = mapped_column(Numeric(7, 2), default=10)  # % da quantidade da OP a inspecionar
+    minimo_amostra: Mapped[int] = mapped_column(default=1)
+    ativo: Mapped[bool] = mapped_column(default=True)

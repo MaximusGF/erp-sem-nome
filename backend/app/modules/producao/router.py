@@ -1153,3 +1153,32 @@ def aceitar_sequencia(id: int, ctx: Contexto = Depends(perm(CENTROS, "alterar"))
     s = sequencia_v10.aceitar(db, ctx.exigir_filial(), id, ctx.usuario.id)
     db.commit()
     return _col(s)
+
+
+# claude-2 — V10 pacote B (AUT-029): plano de amostragem por produto/criticidade
+from app.modules.producao import amostragem_v10  # noqa: E402
+from app.modules.producao.models import PlanoAmostragem  # noqa: E402
+
+
+class PlanoAmostragemIn(_BM):
+    produto_id: int
+    criticidade: Literal["BAIXA", "MEDIA", "ALTA", "CRITICA"] = "MEDIA"
+    percentual: _Dec | None = _F(default=None, gt=0, le=100)  # vazio = padrão da criticidade
+    minimo_amostra: int = _F(default=1, ge=1, le=100000)
+    ativo: bool = True
+
+
+@router.get("/planos-amostragem")
+def listar_planos_amostragem(ctx: Contexto = Depends(perm(INSP, "consultar")), db: Session = Depends(get_db)):
+    coligada = ctx.exigir_filial().coligada_id
+    nomes = _Nomes(db)
+    return [_col(p, produto=nomes.produto(p.produto_id)) for p in db.scalars(
+        select(PlanoAmostragem).where(PlanoAmostragem.coligada_id == coligada).order_by(PlanoAmostragem.id))]
+
+
+@router.put("/planos-amostragem")
+def salvar_plano_amostragem(dados: PlanoAmostragemIn, ctx: Contexto = Depends(perm(INSP, "alterar")),
+                            db: Session = Depends(get_db)):
+    p = amostragem_v10.salvar_plano(db, ctx.exigir_filial().coligada_id, dados)
+    db.commit()
+    return _col(p)

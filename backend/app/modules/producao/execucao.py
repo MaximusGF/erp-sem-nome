@@ -414,13 +414,16 @@ def registrar_apontamento(db: Session, filial: Filial, dados, usuario_id: int) -
     param = parametros(db, filial.coligada_id)
     if ultima and op.quantidade_apontada + dados.quantidade_boa > op.quantidade * (1 + Decimal(param.tolerancia_producao) / CEM):
         raise RegraNegocio(f"Quantidade boa acima da OP além da tolerância de {fmt(param.tolerancia_producao, 2)}%")
+    from app.modules.producao import amostragem_v10  # claude-2 — V10-PROD-03
+    serie = amostragem_v10.validar_serie(db, op, dados.numero_serie)
     ap = Apontamento(filial_id=filial.id, ordem_id=op.id, operacao_id=operacao.id if operacao else None,
                      centro_trabalho_id=centro.id, operador=dados.operador, data_inicio=dados.data_inicio,
                      data_fim=dados.data_fim, horas=horas,
                      horas_maquina=dados.horas_maquina if dados.horas_maquina is not None else horas,
                      quantidade_boa=dados.quantidade_boa, quantidade_refugo=dados.quantidade_refugo,
                      parada_minutos=dados.parada_minutos, justificativa_perda=dados.justificativa_perda,
-                     finaliza_operacao=dados.finaliza_operacao, observacao=dados.observacao, status="ATIVO")
+                     finaliza_operacao=dados.finaliza_operacao, observacao=dados.observacao, status="ATIVO",
+                     numero_serie=serie)
     ap.custo_mao_obra = q(horas * Decimal(centro.custo_hora))
     ap.custo_indireto = q(Decimal(ap.horas_maquina) * Decimal(centro.custo_indireto_hora))
     db.add(ap)
@@ -602,6 +605,8 @@ def salvar_inspecao(db: Session, filial: Filial, dados, usuario_id: int,
         insp = InspecaoProcesso(filial_id=filial.id, numero=proximo_numero(db, filial.id, "PRD-INS"),
                                 resultado="PENDENTE")
         db.add(insp)
+    from app.modules.producao import amostragem_v10 as _am  # claude-2 — V10 AUT-029
+    _am.exigir_amostra(db, op, dados.amostra)
     for campo in ("ordem_id", "operacao_id", "ponto_controle", "amostra", "parametro_medido", "limite_especificacao",
                   "inspetor", "evidencia", "observacao"):
         setattr(insp, campo, getattr(dados, campo))

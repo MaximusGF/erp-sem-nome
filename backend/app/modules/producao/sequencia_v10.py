@@ -94,7 +94,7 @@ def propor(db: Session, filial: Filial, centro_id: int, hoje: date | None = None
             motivo = "OP suspensa por inspeção reprovada"
         elif not _material_ok(db, op):
             motivo = "Material não disponível (reserva incompleta)"
-        linhas.append({"op": op, "o": o, "motivo": motivo})
+        linhas.append({"op": op, "o": o, "motivo": motivo, "imp": imp.id if imp is not None else None})
     prazo_grupo: dict[int, date] = {}
     for l in linhas:
         if l["motivo"] is None:
@@ -115,7 +115,8 @@ def propor(db: Session, filial: Filial, centro_id: int, hoje: date | None = None
                       "sequencia": o.sequencia, "produto_id": op.produto_id, "prazo": op.data_fim_prevista.isoformat(),
                       "horas": round(float(horas), 2), "inicio": inicio.date().isoformat() if l["motivo"] is None else None,
                       "fim": fim.date().isoformat() if l["motivo"] is None else None, "motivo": l["motivo"],
-                      "setup_agrupado": l["motivo"] is None and anterior == op.produto_id and pos > 1})
+                      "setup_agrupado": l["motivo"] is None and anterior == op.produto_id and pos > 1,
+                      "impedimento_id": l["imp"]})
     return {"centro_id": c.id, "centro": c.codigo, "itens": itens}
 
 
