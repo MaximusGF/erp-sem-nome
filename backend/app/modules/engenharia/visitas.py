@@ -419,7 +419,8 @@ def salvar_rascunho(db: Session, ctx, s: SolicitacaoVisita, ambiente_id: int, da
 
 
 def anexar(db: Session, ctx, s: SolicitacaoVisita, ambiente_id: int, tipo: str, item_id: int | None, nome: str,
-           mime: str, conteudo: bytes) -> ArquivoExecucao:
+           mime: str, conteudo: bytes,
+           medida_chave: str | None = None) -> ArquivoExecucao:
     _pode_executar(ctx, s)
     if s.estado != EM_EXECUCAO:
         raise RegraNegocio("Inicie a visita antes de anexar evidências")
@@ -450,7 +451,7 @@ def anexar(db: Session, ctx, s: SolicitacaoVisita, ambiente_id: int, tipo: str, 
         raise RegraNegocio("Arquivo vazio")
     arq = ArquivoExecucao(execucao_id=e.id, tipo=tipo, item_id=item_id, nome=nome[:200], mime=(mime or "")[:80],
                           tamanho=len(conteudo), sha256=hashlib.sha256(conteudo).hexdigest(), conteudo=conteudo,
-                          enviado_em=regras.agora())
+                          enviado_em=regras.agora(), medida_chave=(medida_chave or None) and medida_chave[:40])
     e.arquivos.append(arq)
     db.flush()
     return arq

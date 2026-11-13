@@ -11,7 +11,7 @@ from app.database import get_db
 from app.modules.cadastros.models import Parceiro
 from app.modules.core.models import Usuario
 from app.modules.engenharia import contratos as ctr
-from app.modules.engenharia import indicadores, pasta, regras, visitas
+from app.modules.engenharia import indicadores, offline, pasta, regras, visitas
 from app.modules.engenharia.models import (
     AGUARDANDO_GERENTE, AGUARDANDO_LIDER, CATEGORIAS_ALTERACAO, CATEGORIAS_DOCUMENTO, CATEGORIAS_REAGENDAMENTO,
     CONFIRMADA, EM_EXECUCAO, ETAPAS_DESVIO, REAGENDADA, SOLICITACAO_ATIVA, TIPOS_DESVIO, AlteracaoProjeto,
@@ -139,8 +139,10 @@ def _execucao_dict(e: ExecucaoAmbiente) -> dict:
             "acesso_observacao": e.acesso_observacao, "finalizado_em": e.finalizado_em,
             "itens": [{"item_id": i.item_id, "resposta": i.resposta, "observacao": i.observacao,
                        "motivo_reprovacao": i.motivo_reprovacao} for i in e.itens],
-            "medidas": [{"item_id": m.item_id, "titulo": m.titulo, "valor_mm": m.valor_mm} for m in e.medidas],
-            "arquivos": [{"id": f.id, "tipo": f.tipo, "item_id": f.item_id, "nome": f.nome, "tamanho": f.tamanho}
+            "medidas": [{"item_id": m.item_id, "titulo": m.titulo, "valor_mm": m.valor_mm, "chave": m.chave, "parede": m.parede}
+                        for m in e.medidas],
+            "arquivos": [{"id": f.id, "tipo": f.tipo, "item_id": f.item_id, "nome": f.nome, "tamanho": f.tamanho,
+                          "medida_chave": f.medida_chave}
                          for f in e.arquivos]}
 
 
@@ -521,15 +523,26 @@ def salvar_execucao(id: int, ambiente_id: int, dados: ExecucaoIn,
     return _execucao_dict(e)
 
 
+# claude-2 — V10 pacote B2 (AUT-033): sincronização do que foi medido sem sinal
+@router.post("/solicitacoes/{id}/ambientes/{ambiente_id}/sincronizar")
+def sincronizar_offline(id: int, ambiente_id: int, dados: offline.SincronizacaoIn,
+                        ctx: Contexto = Depends(perm("ENG_EXECUCAO", "executar")), db: Session = Depends(get_db)):
+    s = _solicitacao(db, ctx, id)
+    resp = offline.sincronizar(db, ctx, s, ambiente_id, dados)
+    db.commit()
+    return {"duplicado": resp["duplicado"], "medidas_aplicadas": resp["medidas_aplicadas"],
+            "execucao": _execucao_dict(visitas.execucao(db, s, ambiente_id, criar=False))}
+
+
 @router.post("/solicitacoes/{id}/ambientes/{ambiente_id}/arquivos", status_code=201)
 async def anexar_evidencia(id: int, ambiente_id: int, tipo: str = Form(...), item_id: int | None = Form(None),
-                           arquivo: UploadFile = File(...), ctx: Contexto = Depends(perm("ENG_EXECUCAO", "executar")),
+                           arquivo: UploadFile = File(...), medida_chave: str | None = Form(None), ctx: Contexto = Depends(perm("ENG_EXECUCAO", "executar")),
                            db: Session = Depends(get_db)):
     s = _solicitacao(db, ctx, id)
     try:
         conteudo = await arquivo.read(ctr.LIMITE_VIDEO + 1)
         visitas.anexar(db, ctx, s, ambiente_id, tipo, item_id, arquivo.filename or "arquivo",
-                       arquivo.content_type or "", conteudo)
+                       arquivo.content_type or "", conteudo, medida_chave=medida_chave)
     finally:
         await arquivo.close()
     db.commit()

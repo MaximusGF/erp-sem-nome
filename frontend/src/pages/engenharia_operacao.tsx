@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { guardarMedida, lerFila, reenviarComVersao, sincronizar, type RegistroFila } from '../offline_visitas' // claude-2 — V10 B2 (AUT-033)
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, baixar, brl, dataBR, hoje } from '../api'
 import Modal from '../components/Modal'
@@ -248,6 +249,57 @@ export function VisitaEngenharia() {
   )
 }
 
+// claude-2 — V10 pacote B2 (AUT-033): medidas por parede/vão guardadas no aparelho e enviadas quando houver rede
+function MedidasOffline({ s, a, versao, acao }: { s: any; a: any; versao: number; acao: any }) {
+  const [reg, setReg] = useState<RegistroFila | undefined>()
+  const [novo, setNovo] = useState({ parede: '', titulo: '', valor_mm: '' })
+  const [msg, setMsg] = useState('')
+  const [online, setOnline] = useState(navigator.onLine)
+  const acaoRef = useRef(acao)
+  acaoRef.current = acao
+  const ler = useCallback(() => { lerFila(s.id, a.id).then(setReg).catch(() => undefined) }, [s.id, a.id])
+  const enviar = useCallback(async () => {
+    const r = await sincronizar(s.id, a.id)
+    setMsg(r.resultado === 'ENVIADO' || r.resultado === 'DUPLICADO' ? 'Medidas enviadas.' : r.resultado === 'SEM_REDE' ? 'Sem rede: as medidas continuam guardadas no aparelho.'
+      : r.resultado === 'CONFLITO' ? `Conflito: ${r.mensagem ?? 'a execução mudou no servidor'}` : r.resultado === 'ERRO' ? `Não enviou: ${r.mensagem}` : '')
+    ler()
+    if (r.resultado === 'ENVIADO' || r.resultado === 'DUPLICADO') acaoRef.current(`${E}/solicitacoes/${s.id}`, { method: 'GET' }, 'Medidas enviadas')
+  }, [s.id, a.id, ler])
+  useEffect(() => {
+    ler()
+    const sobe = () => { setOnline(true); enviar() }
+    const cai = () => setOnline(false)
+    window.addEventListener('online', sobe); window.addEventListener('offline', cai)
+    return () => { window.removeEventListener('online', sobe); window.removeEventListener('offline', cai) }
+  }, [ler, enviar])
+  const guardar = async () => {
+    if (!novo.titulo.trim() || novo.valor_mm === '' || Number(novo.valor_mm) < 0) { setMsg('Informe o título e o valor em mm.'); return }
+    setReg(await guardarMedida(s.id, a.id, reg?.versao_base ?? versao, { parede: novo.parede || null, titulo: novo.titulo.trim().slice(0, 80), valor_mm: Number(novo.valor_mm) }))
+    setNovo({ parede: '', titulo: '', valor_mm: '' })
+    if (navigator.onLine) enviar(); else setMsg('Guardada no aparelho; será enviada quando voltar a rede.')
+  }
+  return (
+    <div className="card">
+      <h3>Medidas por parede ou vão {online ? '' : '(sem rede)'}</h3>
+      <p className="muted">Ficam guardadas no aparelho e são enviadas sozinhas quando houver rede; reenviar não duplica.</p>
+      <div className="filtros">
+        <input placeholder="Parede ou vão (A, B, porta…)" maxLength={40} value={novo.parede} onChange={e => setNovo({ ...novo, parede: e.target.value })} />
+        <input placeholder="Título" maxLength={80} value={novo.titulo} onChange={e => setNovo({ ...novo, titulo: e.target.value })} />
+        <input type="number" min={0} placeholder="mm" value={novo.valor_mm} onChange={e => setNovo({ ...novo, valor_mm: e.target.value })} />
+        <button className="pequeno primario" onClick={guardar}>Guardar medida</button>
+      </div>
+      {reg && reg.medidas.length > 0 && <>
+        <p><strong>{reg.medidas.length}</strong> medida(s) aguardando envio{reg.conflito ? ' — em conflito' : ''}.</p>
+        <div className="botoes" style={{ justifyContent: 'flex-start' }}>
+          {reg.conflito
+            ? <button className="pequeno" onClick={async () => { await reenviarComVersao(s.id, a.id, versao); await enviar() }}>Revisei: reenviar com a versão atual</button>
+            : <button className="pequeno" onClick={enviar}>Enviar agora</button>}
+        </div></>}
+      {msg && <p className="muted">{msg}</p>}
+    </div>
+  )
+}
+
 function RegistroAmbiente({ s, det, acao }: { s: any; det: any; acao: any }) {
   const a = det.ambiente
   const e0 = det.execucao
@@ -304,6 +356,7 @@ function RegistroAmbiente({ s, det, acao }: { s: any; det: any; acao: any }) {
           {!bloq && <button className="pequeno perigo" onClick={() => setF({ ...f, medidas: f.medidas.filter((_: any, j: number) => j !== k) })}>Remover</button>}
         </div>))}
       {!bloq && f.medidas.length < 30 && <button className="pequeno" onClick={() => setF({ ...f, medidas: [...f.medidas, { item_id: null, titulo: '', valor_mm: '' }] })}>Adicionar medida</button>}
+      {!bloq && <MedidasOffline s={s} a={a} versao={e0?.versao ?? 1} acao={acao} />}
       <h3>Acesso ao imóvel</h3>
       <div className="form">
         <label className="span1">Tipo<select disabled={bloq} value={f.acesso_tipo} onChange={e => setF({ ...f, acesso_tipo: e.target.value })}>
