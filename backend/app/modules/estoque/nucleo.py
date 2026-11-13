@@ -315,6 +315,12 @@ def validar_capacidade(db: Session, endereco: Endereco, produto_id: int, quantid
         raise RegraNegocio(f"Endereço {endereco.codigo} inativo")
     if endereco.bloqueado:
         raise RegraNegocio(f"Endereço {endereco.codigo} bloqueado: {endereco.motivo_bloqueio or 'sem motivo'}")
+    classes = {c.strip().upper() for c in (endereco.classes_permitidas or "").split(",") if c.strip()}
+    if classes:  # V10 AUT-022: compatibilidade de classe de armazenagem
+        classe = (controles(db, produto_id).classe_armazenagem or "").upper()
+        if classe not in classes:
+            raise RegraNegocio(f"Endereço {endereco.codigo} só aceita classe {', '.join(sorted(classes))}; "
+                               f"o produto é {classe or 'sem classe de armazenagem'}")
     if endereco.estrategia_putaway == "FIXO" and endereco.produto_fixo_id not in (None, produto_id):
         raise RegraNegocio(f"Endereço {endereco.codigo} é fixo de outro produto")
     if endereco.estrategia_putaway == "MESMO_PRODUTO" and db.scalar(select(Posicao.id).where(
@@ -337,6 +343,7 @@ def sugerir_endereco(db: Session, local_id: int, produto_id: int, quantidade: De
     """Putaway: quarentena → endereço de quarentena; senão fixo do produto → mesmo produto → livre com capacidade."""
     enderecos = list(db.scalars(select(Endereco).where(Endereco.local_id == local_id, Endereco.ativo.is_(True),
                                                        Endereco.bloqueado.is_(False)).order_by(Endereco.codigo)))
+    enderecos.sort(key=lambda e: (e.sequencia_rota is None, e.sequencia_rota or 0))  # V10 EST-02: ordem da rota
     if quarentena:
         alvo = [e for e in enderecos if e.tipo == "QUARENTENA"]
     else:
