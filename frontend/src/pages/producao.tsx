@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { api, brl, dataBR, hoje, num } from '../api'
 import { useAuth } from '../auth'
 import Modal from '../components/Modal'
+import { ProcedimentoVigente } from '../components/ProcedimentoVigente'
 import { Eventos, Grade, Sel, Situacao, n, pedirMotivo, tentar, useCad, useLista } from './estoque_wms'
 import { confirmar, pedirTexto } from '../components/Dialogo'
 
@@ -526,6 +527,7 @@ export function ApontamentosProducao() {
         <tbody>{lista.map(a => <tr key={a.id} className={`clicavel${sel?.id === a.id ? ' selecionada' : ''}`} onClick={() => abrir(a.id)}><td>{a.ordem_numero}</td><td>{a.centro_trabalho}</td><td>{a.operador}</td><td>{dh(a.data_inicio)}</td><td>{dh(a.data_fim)}</td><td className="num">{num(a.horas, 2)}</td><td className="num">{num(a.quantidade_boa, 2)}</td><td className="num">{num(a.quantidade_refugo, 2)}</td><td className="num">{brl(a.custo_mao_obra)}</td><td className="num">{brl(a.custo_indireto)}</td><td><Situacao s={a.status} /></td></tr>)}</tbody></table>
         {lista.length === 0 && <div className="vazio">Nenhum apontamento.</div>}</div>
       {sel && <>
+        <ProcedimentoVigente entidade="ORDEM_PRODUCAO" entidadeId={sel.ordem_id} />
         <h2>Apontamento · OP {sel.ordem_numero} · {sel.centro_trabalho}{sel.justificativa_perda && ` · perda: ${sel.justificativa_perda}`}{sel.motivo_estorno && ` · ${sel.motivo_estorno}`}</h2>
         {sel.status === 'ATIVO' && <div className="botoes">
           {pode('PRD_APONTAMENTOS', 'alterar') && <button onClick={() => setForm({ id: sel.id, operador: sel.operador, justificativa_perda: sel.justificativa_perda ?? '', observacao: sel.observacao ?? '' })}>Alterar</button>}
@@ -537,6 +539,7 @@ export function ApontamentosProducao() {
       </>}
       {form && <Modal largo titulo={form.id ? 'Alterar apontamento' : 'Novo apontamento'} onFechar={() => setForm(null)}>
         {erro && <div className="erro">{erro}</div>}
+        {!form.id && <ProcedimentoVigente entidade="ORDEM_PRODUCAO" entidadeId={form.ordem_id} />}
         {form.id ? <div className="form">
           <label className="span2">Operador<input value={form.operador} onChange={e => setForm({ ...form, operador: e.target.value })} /></label>
           <label className="span2">Justificativa da perda<input value={form.justificativa_perda} onChange={e => setForm({ ...form, justificativa_perda: e.target.value })} /></label>

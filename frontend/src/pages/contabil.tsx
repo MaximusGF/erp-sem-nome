@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useState } from 'react'
 import { api, brl, dataBR, hoje, MESES } from '../api'
 import DrillConta from '../components/DrillConta'
 import Modal from '../components/Modal'
+import { ComprovantesLancamento } from '../components/ProcedimentoVigente'
 import { confirmar } from '../components/Dialogo'
 
 const inicioAno = () => `${hoje().slice(0, 4)}-01-01`
@@ -84,6 +85,7 @@ export function Lancamentos() {
               <td className="acoes">{!l.estornado && ['MANUAL', 'APURACAO'].includes(l.origem) &&
                 <button className="pequeno perigo" onClick={e => { e.stopPropagation(); estornar(l.id) }}>Estornar</button>}</td>
             </tr>
+            {aberto === l.id && <tr className="sub"><td /><td colSpan={5}><ComprovantesLancamento lancamentoId={l.id} data={l.data} /></td></tr>}
             {aberto === l.id && l.partidas.map((p: any) => (
               <tr key={`p${p.id}`} className="sub"><td /><td>{p.tipo}</td><td colSpan={2}>{p.conta_codigo} - {p.conta_descricao}{p.historico && p.historico !== l.historico ? ` · ${p.historico}` : ''}</td>
                 <td className="num">{brl(p.valor)}</td><td /></tr>

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, brl, dataBR, hoje, num } from '../api'
 import Modal from '../components/Modal'
+import { ProcedimentoVigente } from '../components/ProcedimentoVigente'
 import { confirmar as confirmarDialogo, pedirTexto } from '../components/Dialogo'
 import { rotuloCodigo } from '../rotulos'
 
@@ -496,6 +497,7 @@ export function OrdensServico() {
       </table>{lista.length === 0 && <div className="vazio">Nenhuma OS.</div>}</div>}
 
       {det && <Modal titulo={`OS ${det.numero} — ${det.cliente}`} onFechar={() => setDet(null)} largo>
+        <ProcedimentoVigente entidade="OS_SERVICO" entidadeId={det.id} />
         <p>{det.descricao_escopo}</p>
         <p className="muted">{det.endereco} · técnico {det.tecnico ?? '—'} · {dataHora(det.agendamento_inicio)} a {dataHora(det.agendamento_fim)}{det.em_garantia ? ' · em garantia (sem cobrança)' : ''}</p>
         {det.faltas_material.length > 0 && <div className="alerta">Material indisponível: {det.faltas_material.map((f: any) => `${f.produto} (precisa ${f.necessario}, há ${f.disponivel})`).join('; ')}</div>}

@@ -77,3 +77,7 @@ custo e o equilíbrio débito = crédito.
 `POST /api/coligadas/{id}/filiais`, só para administrador, cadastra filial em qualquer coligada, inclusive a
 primeira. Antes não era possível, porque o contexto exige uma filial existente e o cadastro genérico de
 filial grava na coligada do contexto.
+
+## V10
+
+Pacote E. Provisões do mês passam a ser geradas por rotina agendada, só em lote ABERTO (AUT-053). Em Lançamentos, o lançamento aberto mostra os comprovantes ligados e permite ligar um documento (AUT-054); o dossiê da competência aponta lançamentos sem comprovante.
