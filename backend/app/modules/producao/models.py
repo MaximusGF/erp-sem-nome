@@ -230,6 +230,10 @@ class MrpRecomendacao(Base):
     data_liberacao: Mapped[date]
     lead_time_dias: Mapped[int] = mapped_column(default=0)
     atrasada: Mapped[bool] = mapped_column(default=False)  # liberação antes da data base
+    # claude-2 — V10 pacote B (AUT-026): versão da ficha usada e aviso de sobrecarga do centro de trabalho
+    ficha_id: Mapped[int | None] = mapped_column(ForeignKey("prd_fichas.id"))
+    ficha_versao: Mapped[int | None]
+    aviso_capacidade: Mapped[str | None] = mapped_column(String(250))
     status: Mapped[str] = mapped_column(String(10), default="SUGERIDA")
     # SUGERIDA | SEM_ACAO | CONVERTIDA | DESCARTADA
     ordem_id: Mapped[int | None] = mapped_column(ForeignKey("prd_ordens.id"))
@@ -258,6 +262,9 @@ class OrdemProducao(Timestamped, Base):
     mrp_id: Mapped[int | None] = mapped_column(ForeignKey("prd_mrp.id"))
     reserva_id: Mapped[int | None] = mapped_column(ForeignKey("est_reservas.id"))  # reserva dos componentes
     status: Mapped[str] = mapped_column(String(12), default=OP_PLANEJADA, index=True)
+    # claude-2 — V10 pacote B: suspensão por inspeção reprovada (AUT-029) e vínculo opcional com projeto (F22)
+    status_antes_suspensao: Mapped[str | None] = mapped_column(String(12))
+    projeto_id: Mapped[int | None] = mapped_column(ForeignKey("prj_projetos.id"), index=True)
     quantidade_apontada: Mapped[Decimal] = mapped_column(Numeric(15, 4), default=0)  # boa na última operação
     quantidade_produzida: Mapped[Decimal] = mapped_column(Numeric(15, 4), default=0)  # entrada no estoque
     quantidade_refugo: Mapped[Decimal] = mapped_column(Numeric(15, 4), default=0)

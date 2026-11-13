@@ -127,6 +127,7 @@ class MrpIn(BaseModel):
     considerar_mps: bool = True
     considerar_ordens: bool = True
     considerar_compras: bool = True
+    considerar_formalizacoes: bool = False  # claude-2 — V10 pacote B: formalizações liberadas (encomenda) como demanda
     observacao: str | None = None
     demandas: list[DemandaIn] = Field(default_factory=list)
 
@@ -151,6 +152,7 @@ class OrdemIn(BaseModel):
     centro_custo_id: int | None = None
     prioridade: Literal["BAIXA", "NORMAL", "ALTA", "URGENTE"] = "NORMAL"
     observacao: str | None = None
+    projeto_id: int | None = None  # claude-2 — V10 pacote B (F22): projeto/obra que a OP atende
 
 
 class LiberarIn(BaseModel):
