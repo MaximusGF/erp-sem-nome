@@ -175,6 +175,12 @@ def _portal_pagamentos(db: Session) -> str:
             f"nas NFs, {r['erros']} erro(s)")
 
 
+# claude-2 — V10 pacote A2
+def _patrimonio_manutencao_vencida(db: Session) -> str:
+    from app.modules.patrimonio import qr
+    return qr.avisar_manutencoes_vencidas(db)
+
+
 ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     "escalonar_workflow": ("Escalonar etapas de aprovação vencidas", _escalonar_workflow),
     "avisar_atrasos": ("Avisar aprovadores de prazos vencidos", _avisar_atrasos),
@@ -206,6 +212,9 @@ ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     # claude-1 — fechamento
     "portal_pagamentos": ("Confirmar pagamentos do checkout do portal e compensar as NFs faturadas",
                           _portal_pagamentos),
+    # claude-2 — V10 pacote A2
+    "patrimonio_manutencao_vencida": ("Avisar o responsável de bem com manutenção vencida sem retorno",
+                                      _patrimonio_manutencao_vencida),
 }
 
 
