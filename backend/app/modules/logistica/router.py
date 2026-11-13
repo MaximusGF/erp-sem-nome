@@ -211,6 +211,7 @@ class ContainerIn(BaseModel):
     capacidade_m3: Decimal | None = Field(default=None, gt=0)
     etd: date
     eta: date
+    eta_fonte: Literal["ARMADOR", "TRANSPORTADORA", "GPS", "MANUAL", "ESTIMADA"] | None = None  # V10-LOG-01
 
 
 class CargaIn(BaseModel):
@@ -424,7 +425,7 @@ def _romaneio_out(db: Session, r: Romaneio) -> dict:
 
 
 def _container_out(db: Session, c: Container) -> dict:
-    return {**_linha(c), **service.ocupacao(c), "fornecedor": _nome(db, c.fornecedor_id),
+    return {**_linha(c), **service.ocupacao(c), **service.eta_info(c.eta_fonte), "fornecedor": _nome(db, c.fornecedor_id),
             "cargas": [_linha(x) for x in c.cargas]}
 
 
@@ -864,7 +865,7 @@ def listar_containers(status: str | None = None, ctx: Contexto = Depends(perm(CO
 
 def _aplicar_container(db: Session, c: Container, dados: ContainerIn, ctx: Contexto) -> None:
     service._parceiro(db, dados.fornecedor_id, ctx.coligada.id, "Fornecedor")
-    for k, v in dados.model_dump().items():
+    for k, v in dados.model_dump(exclude={"eta_fonte"}).items():
         setattr(c, k, v)
     service.validar_container(c)
 
@@ -891,9 +892,15 @@ def alterar_container(id: int, dados: ContainerIn, ctx: Contexto = Depends(perm(
         raise RegraNegocio(f"Container {c.status.lower()} não é alterado")
     if c.status != "PLANEJADO" and (dados.codigo.upper() != c.codigo or dados.tipo != c.tipo):
         raise RegraNegocio("Depois do embarque só datas, navio e portos mudam")
+    eta_antes = c.eta
     _aplicar_container(db, c, dados, ctx)
     if service.ocupacao(c)["peso_carregado"] > c.capacidade_kg:
         raise RegraNegocio("Capacidade menor que o peso já carregado")
+    if dados.eta != eta_antes or dados.eta_fonte:  # V10-LOG-01: ETA com fonte; avisa Compras e Comercial
+        nova, c.eta = c.eta, eta_antes
+        service.atualizar_eta_container(db, c, nova, dados.eta_fonte or "MANUAL")
+        from app.modules.integracoes import reacoes
+        reacoes.processar_agora(db, "container_eta_changed")
     db.commit()
     return _container_out(db, c)
 

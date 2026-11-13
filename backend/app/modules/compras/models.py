@@ -194,6 +194,9 @@ class OrdemCompra(Timestamped, Base):
     valor_ipi: Mapped[Decimal] = mapped_column(Numeric(15, 2), default=0)
     motivo_encerramento: Mapped[str | None] = mapped_column(String(255))
     titulo_na_emissao: Mapped[bool] = mapped_column(default=False)  # título gerado na emissão (sem três vias)
+    # V10-LOG-01: fonte da data prometida vinda do transporte (AVISO_FORNECEDOR | ARMADOR | ... | ESTIMADA)
+    eta_fonte: Mapped[str | None] = mapped_column(String(20))
+    eta_atualizada_em: Mapped[datetime | None]
 
     itens: Mapped[list["OrdemCompraItem"]] = relationship(
         cascade="all, delete-orphan", order_by="OrdemCompraItem.item", lazy="selectin")

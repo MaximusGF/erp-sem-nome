@@ -7,7 +7,7 @@ leitura filtrada pelo parceiro da conta externa.
 """
 import hashlib
 import json
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from types import SimpleNamespace
 
@@ -278,7 +278,7 @@ def visao_oc(db: Session, o: OrdemCompra, detalhe: bool = True) -> dict:
     local = db.get(LocalEstoque, o.local_id) if o.local_id else None
     d = {"id": o.id, "numero_oc": o.numero, "data_emissao": o.data_emissao, "valor_total": o.valor_total,
          "moeda": o.moeda, "status": o.status, "status_confirmacao": o.confirmacao,
-         "data_entrega_prevista": o.data_prometida, "empresa": filial.razao_social if filial else None,
+         "data_entrega_prevista": o.data_prometida, "eta_fonte": o.eta_fonte, "eta_estimada": o.eta_fonte in (None, "ESTIMADA"), "empresa": filial.razao_social if filial else None,
          "pode_confirmar": o.status == "EMITIDA" and o.confirmacao == "PENDENTE",
          "pode_avisar_embarque": o.status in OC_ABERTAS and o.confirmacao == "CONFIRMADA"}
     if detalhe:
@@ -337,7 +337,8 @@ def avisar_embarque(db: Session, ctx: ContextoPortal, o: OrdemCompra, dados) -> 
                       data_expedicao=dados.data_expedicao, previsao_chegada=dados.previsao_chegada,
                       transportadora=dados.transportadora, chave_cte=dados.chave_cte, volumes=dados.volumes,
                       peso_bruto=dados.peso_bruto, numero_rastreio=dados.numero_rastreio, chave_nfe=dados.chave_nfe,
-                      nota_xml=dados.nota_xml, status="ENVIADO")
+                      nota_xml=dados.nota_xml, status="ENVIADO", container_codigo=(dados.container_codigo or "").upper() or None,
+                      booking=dados.booking, previsao_estimada=dados.previsao_estimada)
     for v in dados.itens_volume:
         a.itens_volume.append(VolumeAviso(identificador=v.identificador, peso=v.peso, dimensoes=v.dimensoes,
                                           conteudo=v.conteudo))
@@ -350,6 +351,13 @@ def avisar_embarque(db: Session, ctx: ContextoPortal, o: OrdemCompra, dados) -> 
         tipo="REPROGRAMACAO" if reprograma else "CONTATO", ocorrencia=texto[:500],
         nova_previsao=dados.previsao_chegada if reprograma else None, escalonado_para=None), None)
     db.flush()
+    # V10-LOG-01: container/booking -> carga do container (uma vez) e ETA com fonte para Compras e Comercial
+    from app.modules.logistica import service as logistica
+    fonte = "ESTIMADA" if dados.previsao_estimada else "AVISO_FORNECEDOR"
+    o.eta_fonte, o.eta_atualizada_em = fonte, datetime.now()
+    logistica.associar_aviso_container(db, a, o, tipo=getattr(dados, "container_tipo", None))
+    from app.modules.integracoes import reacoes
+    reacoes.processar_agora(db, "container_eta_changed")
     return a
 
 
@@ -357,6 +365,7 @@ def visao_aviso(a: AvisoEmbarque) -> dict:
     return {"id": a.id, "data_expedicao": a.data_expedicao, "previsao_chegada": a.previsao_chegada,
             "transportadora": a.transportadora, "ct_e": a.chave_cte, "volumes": a.volumes, "peso_bruto": a.peso_bruto,
             "numero_rastreio": a.numero_rastreio, "nota_fiscal": a.chave_nfe, "status": a.status,
+            "container": a.container_codigo, "booking": a.booking, "previsao_estimada": a.previsao_estimada,
             "itens_volume": [{"id": v.identificador, "peso": v.peso, "dimensoes": v.dimensoes, "conteudo": v.conteudo}
                              for v in a.itens_volume]}
 
