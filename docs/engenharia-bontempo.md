@@ -182,3 +182,11 @@ gerente faz tudo e libera. Perfis já existentes recebem os recursos novos sem p
 | 16-11 Aceite | Com arquivo, o aceite técnico aprovado da **última versão** (por quem não é o responsável pela entrega, confirmando o hash) é exigido antes do aceite do cliente. Permissão `PRJ_ACEITE_TECNICO`. |
 | 16-10 Mudança após aceite | Mudança aprovada gera nova revisão da entrega aceita (versão seguinte, em rascunho); a aceita fica no histórico; a mesma mudança não gera duas revisões. |
 | 16-01 Projeto 360 | Vários contratos (um principal; aditivos, fornecimento, subcontrato) e várias empresas com papel e vigência. |
+
+## V10 — pacote B
+
+- **Contrato a partir do dossiê** (AUT-031 / V10-PROJ-01): formalização liberada abre o contrato de engenharia (cliente,
+  arquiteto, endereço, ambientes copiados do comercial), sem duplicar; `POST /api/engenharia/contratos/do-dossie` é a ação
+  manual e recusa segundo contrato do mesmo dossiê (`engenharia/formalizacao_v10.py`, `engenharia/reacoes.py`).
+- ECO publicada gera nova versão (rascunho) da ficha técnica e lista as OPs abertas na versão anterior (F08).
+- Teste: `test_v10_B_engenharia_do_dossie.py`.

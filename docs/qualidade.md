@@ -88,3 +88,12 @@ cancelar), `QUA_HOMOLOGACAO` (avaliar, suspender), `QUA_CALIBRACAO` (efetivar, b
   na gestão documental.
 - Não há geração de título financeiro para custo de reclamação ou devolução: o custo é registrado e entra no
   indicador de custo da não qualidade.
+
+## V10 — pacote B
+
+- Inspeção de produção reprovada abre 1 NC (origem processo, uma por inspeção) e bloqueia o lote da OP (AUT-029).
+- Ao concluir as ações da CAPA, grava `data_verificacao_prevista` (14 dias se grave, 1 dia nos demais), avisa os
+  verificadores elegíveis; a rotina `cobrar_eficacia_capa` cobra uma vez por dia (AUT-081).
+- Rotina diária `detectar_reincidencia`: 3 chamados do mesmo produto em 30 dias abrem 1 NC (a 4ª entra na mesma), NC de
+  fornecimento quando há fornecedor, e chamado após CAPA eficaz reabre a CAPA (AUT-015, F11, F29).
+- Dev: `qualidade/eficacia_v10.py`, `qualidade/reincidencia_v10.py`; testes `test_v10_B_eficacia_capa.py`, `test_v10_B_reincidencia.py`.

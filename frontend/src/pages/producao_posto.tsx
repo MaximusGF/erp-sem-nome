@@ -1,4 +1,5 @@
 // Terminal do posto de trabalho (claude-2 — V10 pacote B: AUT-028 / V10-PROD-02)
+// AUT-027: abaixo da fila, a sequência proposta do centro (aceite) e o impedimento da operação informado pelo operador.
 // Fila das operações liberadas do centro, leitura/digitação do QR da OP e botões iniciar, pausar, retomar e concluir.
 // As horas são gravadas pelo servidor; a conclusão leva uma chave por toque, então o duplo clique não duplica.
 import { useEffect, useState } from 'react'
@@ -6,6 +7,7 @@ import { api } from '../api'
 import { useAuth } from '../auth'
 import { Situacao, tentar } from './estoque_wms'
 
+const TIPOS_IMPEDIMENTO = ['MATERIAL', 'FERRAMENTA', 'PROJETO', 'EQUIPAMENTO', 'OUTRO']
 const MOTIVOS = ['SETUP', 'MANUTENCAO', 'QUEBRA', 'FALTA_MATERIAL', 'FALTA_OPERADOR', 'QUALIDADE', 'ENERGIA', 'OUTROS']
 
 export function PostoProducao() {
@@ -18,6 +20,9 @@ export function PostoProducao() {
   const [erro, setErro] = useState('')
   const [concluindo, setConcluindo] = useState<any>(null)
   const [motivo, setMotivo] = useState('FALTA_MATERIAL')
+  const [seq, setSeq] = useState<any>(null)
+  const [imp, setImp] = useState({ operacao_id: '', tipo: 'MATERIAL', descricao: '' })
+  const [aviso, setAviso] = useState('')
 
   const carregar = () => api(`/producao/posto/fila${centro ? `?centro_trabalho_id=${centro}` : ''}`).then(setFila).catch(e => setErro(e.message))
   useEffect(() => { api('/producao/centros').then(setCentros).catch(() => undefined) }, [])
@@ -34,9 +39,16 @@ export function PostoProducao() {
     justificativa_perda: concluindo.justificativa || null, finaliza_operacao: !!concluindo.finaliza, chave: concluindo.chave,
   })
 
+  const propor = () => tentar(() => api(`/producao/centros-trabalho/${centro}/sequencia`), setErro, setSeq)
+  const aceitar = () => tentar(() => api(`/producao/centros-trabalho/${centro}/sequencia/aceitar`, { method: 'POST', body: {} }), setErro, () => { setAviso('Sequência aceita e publicada'); propor() })
+  const informarImpedimento = () => tentar(() => api('/producao/impedimentos', { method: 'POST', body: { operacao_id: Number(imp.operacao_id), tipo: imp.tipo, descricao: imp.descricao.trim() } }), setErro,
+    () => { setAviso('Impedimento informado'); setImp({ ...imp, descricao: '' }); carregar(); propor() })
+  const resolver = (id: number) => tentar(() => api(`/producao/impedimentos/${id}/resolver`, { method: 'POST', body: {} }), setErro, () => { setAviso('Impedimento resolvido'); carregar(); propor() })
+
   return <div>
     <div className="topo"><h1>Posto de trabalho</h1></div>
     {erro && <div className="erro">{erro}</div>}
+    {aviso && <div className="ok">{aviso}</div>}
     <div className="filtros">
       <label>Centro de trabalho<select value={centro} onChange={e => setCentro(e.target.value)}><option value="">Todos</option>{centros.map(c => <option key={c.id} value={c.id}>{c.codigo} - {c.descricao}</option>)}</select></label>
       <label>Operador<input value={operador} onChange={e => setOperador(e.target.value)} placeholder="Nome" /></label>
@@ -70,5 +82,28 @@ export function PostoProducao() {
       </div>
       <div className="botoes"><button onClick={() => setConcluindo(null)}>Cancelar</button><button className="primario" onClick={concluir}>Confirmar quantidade</button></div>
     </div>}
+    <div className="cartao">
+      <h3>Sequência do posto</h3>
+      {!centro ? <p>Escolha um centro de trabalho para ver a sequência proposta.</p> : <>
+        <div className="botoes">
+          <button onClick={propor}>Propor sequência</button>
+          {seq?.itens?.length > 0 && pode('PRD_CENTROS', 'alterar') && <button className="primario" onClick={aceitar}>Aceitar sequência</button>}
+        </div>
+        {seq && <div className="tabela-rolavel"><table>
+          <thead><tr><th>#</th><th>OP</th><th>Etapa</th><th>Prazo</th><th>Horas</th><th>Início</th><th>Observação</th><th></th></tr></thead>
+          <tbody>{seq.itens.map((i: any) => <tr key={i.operacao_id}>
+            <td>{i.posicao}</td><td>{i.ordem_numero}</td><td>{i.sequencia}</td><td>{i.prazo}</td><td>{i.horas}</td><td>{i.inicio ?? '—'}</td>
+            <td>{i.motivo ? `Fim da fila: ${i.motivo}` : i.setup_agrupado ? 'Setup agrupado' : ''}</td>
+            <td>{i.impedimento_id && pode('PRD_APONTAMENTOS', 'incluir') && <button onClick={() => resolver(i.impedimento_id)}>Resolver impedimento</button>}</td></tr>)}
+            {!seq.itens.length && <tr><td colSpan={8}>Nenhuma operação aberta neste centro.</td></tr>}</tbody>
+        </table></div>}
+        {pode('PRD_APONTAMENTOS', 'incluir') && <div className="filtros">
+          <label>Operação impedida<select value={imp.operacao_id} onChange={e => setImp({ ...imp, operacao_id: e.target.value })}><option value="">Escolha</option>{fila.map(l => <option key={l.operacao_id} value={l.operacao_id}>{l.ordem_numero} · etapa {l.sequencia}</option>)}</select></label>
+          <label>Tipo<select value={imp.tipo} onChange={e => setImp({ ...imp, tipo: e.target.value })}>{TIPOS_IMPEDIMENTO.map(t => <option key={t} value={t}>{t}</option>)}</select></label>
+          <label>O que impede<input value={imp.descricao} onChange={e => setImp({ ...imp, descricao: e.target.value })} placeholder="Descreva (mín. 5 letras)" /></label>
+          <button onClick={informarImpedimento} disabled={!imp.operacao_id || imp.descricao.trim().length < 5}>Informar impedimento</button>
+        </div>}
+      </>}
+    </div>
   </div>
 }
