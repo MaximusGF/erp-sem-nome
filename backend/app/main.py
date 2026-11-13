@@ -49,6 +49,7 @@ from app.modules.folha.router import router as folha_router
 from app.modules.folha.dp_router import router as folha_dp_router  # lane B — RH
 from app.modules.folha.ponto_router import router as folha_ponto_router  # lane B — RH
 from app.modules.folha.portal_ponto import router as v10d_portal_ponto_router  # claude-2 — V10 pacote D
+from app.modules.folha.dossie import router as v10d_dossie_router  # claude-2 — V10 pacote D
 from app.modules.folha.rh_router import router as folha_rh_router  # lane B — RH
 from app.modules.formalizacao.router import router as formalizacao_router
 from app.modules.engenharia.router import router as engenharia_router
@@ -214,7 +215,7 @@ for r in (seguranca_router, core_router, mestres_router, cadastros_router, movim
           bi_router,  # claude-1 — BI
           portal_cliente.publico, portal_cliente.router, portal_cliente.interno,  # claude-1 — portais
           portal_fornecedor.publico, portal_fornecedor.router, portal_fornecedor.interno,  # claude-1 — portais
-          v10d_portal_ponto_router):  # claude-2 — V10 pacote D
+          v10d_portal_ponto_router, v10d_dossie_router):  # claude-2 — V10 pacote D
     api.include_router(r)
 api.include_router(estoque_wms_router)  # claude-2 — estoque e WMS
 api.include_router(qualidade_router)  # claude-2 — qualidade
