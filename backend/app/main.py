@@ -252,6 +252,10 @@ from app.modules.estoque import tonalidade_v10 as v10a_tom  # noqa: E402
 api.include_router(v10a_tom.router)
 from app.modules.estoque import ondas_v10 as v10a_ondas  # noqa: E402
 api.include_router(v10a_ondas.router)
+from app.modules.estoque import doca_v10 as v10a_doca  # noqa: E402
+api.include_router(v10a_doca.router)
+from app.modules.compras import provisorio_v10 as v10a_provisorio  # noqa: E402
+api.include_router(v10a_provisorio.router)
 
 
 @api.get("/health", tags=["Core"])

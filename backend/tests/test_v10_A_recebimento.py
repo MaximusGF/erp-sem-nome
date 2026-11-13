@@ -49,3 +49,43 @@ def test_aceite_de_recebimento_publica_um_evento_e_avisa_solicitante(client):
     with SessionLocal() as db:
         evs = db.scalars(select(EventoSaida).where(EventoSaida.tipo == "stock.receipt.accepted")).all()
         assert len(evs) == 1
+
+
+def _janela(h1, h2, dia=3):
+    from datetime import datetime, timedelta
+    base = (datetime.now() + timedelta(days=dia)).replace(minute=0, second=0, microsecond=0, hour=0)
+    return {"inicio": (base + timedelta(hours=h1)).isoformat(), "fim": (base + timedelta(hours=h2)).isoformat()}
+
+
+def test_agenda_de_doca_recusa_conflito_e_libera_ao_cancelar(client):
+    from tests.test_compras_p2p import _oc_simples
+    produto = _produto(client, "1001")
+    _, oc = _oc_simples(client, produto, 10)
+    a = _ok(client.post("/api/estoque/agenda-doca", json={"doca": "d1", "ordem_id": oc["id"], **_janela(8, 10)}), 201)
+    assert a["doca"] == "D1" and a["oc"] and a["fornecedor"] and a["status"] == "AGENDADA"
+    _erro(client.post("/api/estoque/agenda-doca", json={"doca": "D1", "ordem_id": oc["id"], **_janela(9, 11)}),
+          "já reservada")
+    _ok(client.post("/api/estoque/agenda-doca", json={"doca": "D2", "ordem_id": oc["id"], **_janela(9, 11)}), 201)
+    _ok(client.post("/api/estoque/agenda-doca", json={"doca": "D1", "ordem_id": oc["id"], **_janela(10, 11)}), 201)  # encosta
+    _erro(client.post("/api/estoque/agenda-doca", json={"doca": "D3", **_janela(11, 9)}), "fim da janela")
+    _erro(client.post("/api/estoque/agenda-doca", json={"doca": "D3", **_janela(9, 10)}), "OC ou o fornecedor")
+    _ok(client.post(f"/api/estoque/agenda-doca/{a['id']}/cancelar"))
+    _ok(client.post("/api/estoque/agenda-doca", json={"doca": "D1", "ordem_id": oc["id"], **_janela(8, 9)}), 201)
+    _erro(client.post(f"/api/estoque/agenda-doca/{a['id']}/chegada"), "cancelada")
+
+
+def test_recebimento_provisorio_bloqueia_a_entrada_ate_a_nota(client):
+    from tests.test_compras_p2p import _oc_simples
+    produto = _produto(client, "1001")
+    _, oc = _oc_simples(client, produto, 10)
+    item = oc["itens"][0]
+    rec = _ok(client.post("/api/compras/recebimentos", json={"ordem_id": oc["id"], "itens": [{
+        "oc_item_id": item["id"], "quantidade_entregue": 10, "quantidade_aceita": 10}]}), 201)
+    p = _ok(client.post(f"/api/compras/recebimentos/{rec['id']}/provisorio", json={"motivo": "Nota ainda não chegou"}))
+    assert p["aguardando_nota"]
+    assert [x["id"] for x in _ok(client.get("/api/compras/recebimentos-provisorios"))] == [rec["id"]]
+    _erro(client.post(f"/api/compras/recebimentos/{rec['id']}/aceitar"), "provisório")
+    _ok(client.post(f"/api/compras/recebimentos/{rec['id']}/nota", json={"nota_fiscal": "9001"}))
+    assert _ok(client.get("/api/compras/recebimentos-provisorios")) == []
+    assert _ok(client.post(f"/api/compras/recebimentos/{rec['id']}/aceitar"))["status"] == "ACEITO"
+    _erro(client.post(f"/api/compras/recebimentos/{rec['id']}/provisorio", json={"motivo": "Tarde demais"}), "aceito")

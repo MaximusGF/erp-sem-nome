@@ -311,6 +311,8 @@ def aceitar_recebimento(db: Session, rec: Recebimento, usuario_id: int) -> Receb
         raise RegraNegocio("Recebimento já aceito: o estoque não é lançado duas vezes")
     if rec.status != "EM_CONFERENCIA":
         raise RegraNegocio(f"Recebimento {rec.status.lower()} não pode ser aceito")
+    from app.modules.compras import provisorio_v10  # V10 AUT-021: provisório sem nota não entra no estoque
+    provisorio_v10.exigir_nota(db, rec)
     oc = db.get(OrdemCompra, rec.ordem_id)
     if oc.status not in OC_ABERTAS:
         raise RegraNegocio(f"OC {oc.status.lower()} não aceita recebimento")
