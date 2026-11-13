@@ -177,6 +177,9 @@ class TarefaAgendada(Timestamped, Base):
     retry_policy: Mapped[str] = mapped_column(String(12), default="NENHUMA")  # NENHUMA | 1X | 3X
     habilitado: Mapped[bool] = mapped_column(default=True)
     responsavel_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    # claude-2 — V10 AUT-075: tempo padrão manual por item e linha de base mensal informada pelo gestor
+    minutos_padrao_item: Mapped[float | None]
+    linha_base_minutos_mes: Mapped[int | None]
 
 
 class TratativaExecucao(Timestamped, Base):

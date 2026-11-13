@@ -287,3 +287,7 @@ class ExecucaoRotina(Base):
     sucesso: Mapped[bool] = mapped_column(default=False)
     origem: Mapped[str] = mapped_column(String(10), default="AGENDA")  # AGENDA | MANUAL
     resultado: Mapped[str | None] = mapped_column(Text)
+    # claude-2 — V10 AUT-075: medida de eficácia estruturada
+    itens_processados: Mapped[int | None]
+    excecoes: Mapped[int | None]
+    minutos_poupados: Mapped[float | None]

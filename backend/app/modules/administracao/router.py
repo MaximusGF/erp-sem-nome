@@ -1205,3 +1205,25 @@ def buscar_logs(correlation_id: str | None = None, usuario: str | None = None, r
         return _csv(linhas, ["data_hora", "fonte", "usuario", "metodo", "rota", "status", "duracao_ms",
                              "correlation_id", "detalhe"], "logs")
     return linhas
+
+
+# claude-2 — V10 AUT-075: eficácia das rotinas (itens, exceções, minutos poupados, linha de base)
+class MedidaRotinaIn(BaseModel):
+    minutos_padrao_item: float = Field(ge=0, le=1440)
+    linha_base_minutos_mes: int | None = Field(default=None, ge=0)
+
+
+@router.get("/rotinas/eficacia")
+def eficacia_rotinas_painel(dias: int = Query(30, ge=1, le=365), ctx: Contexto = Depends(perm("ADM_OPERACAO", "consultar")),
+                            db: Session = Depends(get_db)):
+    from app import eficacia_rotinas
+    return eficacia_rotinas.painel(db, dias)
+
+
+@router.put("/rotinas/{nome}/medida")
+def configurar_medida_rotina(nome: str, dados: MedidaRotinaIn, ctx: Contexto = Depends(perm("ADM_OPERACAO", "alterar")),
+                             db: Session = Depends(get_db)):
+    from app import eficacia_rotinas
+    r = eficacia_rotinas.configurar(db, nome, dados.minutos_padrao_item, dados.linha_base_minutos_mes)
+    db.commit()
+    return r

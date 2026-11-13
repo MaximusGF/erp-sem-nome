@@ -240,15 +240,19 @@ def executar(nome: str, origem: str = "AGENDA") -> dict:
         execucao = ExecucaoRotina(rotina=nome, inicio=datetime.now(), origem=origem)
         db.add(execucao)
         db.commit()
+        from app import eficacia_rotinas  # claude-2 — V10 AUT-075
+        eficacia_rotinas.iniciar()
         try:
             resultado = ROTINAS[nome][1](db)
             db.commit()
             execucao = db.get(ExecucaoRotina, execucao.id)
             execucao.sucesso, execucao.resultado = True, resultado
+            eficacia_rotinas.registrar(db, execucao, nome, resultado, False)
         except Exception as exc:  # noqa: BLE001 — a rodada registra qualquer falha e segue para a próxima rotina
             db.rollback()
             execucao = db.get(ExecucaoRotina, execucao.id)
             execucao.sucesso, execucao.resultado = False, f"{type(exc).__name__}: {exc}"[:2000]
+            eficacia_rotinas.registrar(db, execucao, nome, None, True)  # claude-2 — V10 AUT-075
             log.exception("Rotina %s falhou", nome)
         execucao.fim = datetime.now()
         db.commit()
