@@ -53,6 +53,29 @@ export async function sincronizar(): Promise<{ enviadas: number; recusadas: numb
   return { enviadas, recusadas, restantes: (await pendentes()).length }
 }
 
+export type ResultadoAcao = { estado: 'OK' | 'ERRO' | 'FILA'; detalhe?: string }
+
+const semRede = (e: unknown) => !navigator.onLine || e instanceof TypeError
+
+/** Toda ação do técnico passa por aqui: vai ao servidor com chave única; sem rede, fica na fila com a MESMA chave
+ *  (se a resposta se perder depois do envio, o reenvio devolve o resultado anterior sem repetir o efeito). */
+export async function executarAcao(osId: number, tipo: AcaoOffline['tipo'], dados: Record<string, unknown>): Promise<ResultadoAcao> {
+  const chave = novaChave()
+  if (navigator.onLine) {
+    try {
+      const r = await api<{ estado: string; detalhe?: string }>(`/servicos/ordens/${osId}/acoes-offline`, { body: { chave, tipo, dados } })
+      return r.estado === 'OK' ? { estado: 'OK' } : { estado: 'ERRO', detalhe: r.detalhe ?? 'Recusada pelo servidor' }
+    } catch (e) { if (!semRede(e)) throw e }
+  }
+  await tx('readwrite', s => s.put({ chave, osId, tipo, dados, criadaEm: new Date().toISOString() } as AcaoOffline))
+  return { estado: 'FILA' }
+}
+
+export type SituacaoSinal = 'SEM_SINAL' | 'SINCRONIZANDO' | 'SINCRONIZADO'
+/** Regra do indicador: sem rede = sem sinal; com rede e fila não vazia (ou envio em curso) = sincronizando; senão sincronizado. */
+export const situacaoSinal = (online: boolean, pendentes: number, enviando: boolean): SituacaoSinal =>
+  !online ? 'SEM_SINAL' : (enviando || pendentes > 0) ? 'SINCRONIZANDO' : 'SINCRONIZADO'
+
 /** Service worker só para a tela de campo: guarda a casca do app para abrir sem rede. */
 export function registrarSwCampo() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw-campo.js', { scope: '/servicos/campo' }).catch(() => undefined)
