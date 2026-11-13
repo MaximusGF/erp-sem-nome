@@ -53,3 +53,13 @@ def avisar_recebimento(db: Session, evento: dict) -> str | None:
         f"O recebimento {dados.get('recebimento')} da OC {oc.numero} (requisição {req.numero} - {req.titulo}) foi "
         "aceito e o estoque foi lançado.", "/compras/recebimentos", f"receb:{evento.get('aggregate_id')}")
     return f"solicitante {req.solicitante_id} avisado" if n else "aviso já pendente"
+
+
+@reage("supplier_shipment_notice", "compras_remessa_do_aviso")
+def remessa_do_aviso(db: Session, evento: dict) -> str | None:
+    """V10-CPR-03: o aviso de embarque do fornecedor cria a remessa da OC (ETA firme da transportadora)."""
+    from app.modules.compras.remessas_v10 import remessas_do_aviso
+    n = remessas_do_aviso(db, (evento.get("data") or {}).get("aviso_id"))
+    if not n:
+        raise IgnorarReacao("Aviso sem saldo a remeter, ou remessa já criada")
+    return f"{n} remessa(s) criada(s) pelo aviso"

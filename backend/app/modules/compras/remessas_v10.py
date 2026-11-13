@@ -186,3 +186,38 @@ def remessa_portal(id: int, dados: RemessaIn, ctx=Depends(_portal_dep()), db: Se
                       f"Portal ({ctx.conta.email})")
     db.commit()
     return resumo(db, oc)
+
+
+# ---- aviso de embarque (ASN) cria a remessa sozinho (V10-CPR-03) --------------------------------
+
+def publicar_aviso(db: Session, oc: OrdemCompra, aviso) -> None:
+    """Publica `supplier_shipment_notice`; a reação `compras_remessa_do_aviso` cria as remessas (idempotente)."""
+    from app.modules.core.models import Filial
+    from app.modules.integracoes import fluxos, reacoes
+    col = db.get(Filial, oc.filial_id).coligada_id
+    fluxos._publicar(db, "supplier_shipment_notice", "shipment_notice", aviso.id, 1, col, oc.filial_id,
+                     dados={"oc": oc.numero, "ordem_id": oc.id, "aviso_id": aviso.id,
+                            "previsao": aviso.previsao_chegada.isoformat()})
+    reacoes.processar_agora(db, "supplier_shipment_notice")
+
+
+def remessas_do_aviso(db: Session, aviso_id: int) -> int:
+    """Uma remessa por linha com saldo ainda não coberto por remessas; nada é criado se o aviso já gerou remessa."""
+    from app.modules.portal_fornecedor.models import AvisoEmbarque
+    a = db.get(AvisoEmbarque, aviso_id)
+    oc = db.get(OrdemCompra, a.ordem_id) if a else None
+    if a is None or oc is None or a.status != "ENVIADO":
+        return 0
+    if db.scalar(select(RemessaOC.id).where(RemessaOC.aviso_id == a.id)):
+        return 0
+    n = 0
+    for i in oc.itens:
+        conf = db.scalar(select(LinhaOC.quantidade_confirmada).where(LinhaOC.oc_item_id == i.id))
+        limite = min(conf if conf is not None else i.quantidade, i.saldo_pendente)
+        ja = db.scalar(select(func.coalesce(func.sum(RemessaOC.quantidade), 0)).where(RemessaOC.oc_item_id == i.id)) or 0
+        resta = limite - ja
+        if resta > 0:
+            registrar_remessa(db, oc, i.id, resta, a.previsao_chegada, "TRANSPORTADORA",
+                              f"Aviso de embarque {a.id} ({a.transportadora})", aviso_id=a.id)
+            n += 1
+    return n
