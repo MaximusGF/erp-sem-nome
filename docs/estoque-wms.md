@@ -116,3 +116,11 @@ consumo; tolerância do inventário; dias de alerta de validade; dias padrão da
 
 - **Reserva comercial (AUT-025):** a reserva entra no disponível e reservar trava o saldo.
 - **Reposição automática (AUT-016):** `GET/PUT /api/estoque/reposicao/automatica` liga a rotina `v10a_reposicao_diaria` por filial com teto de valor. Uma vez por dia ela calcula a reposição e gera uma requisição de compra em RASCUNHO com o que cabe no teto; o excedente fica PENDENTE com o motivo, para decisão manual. Nunca emite OC. Código: `modules/estoque/reposicao_v10.py`.
+- **Endereçamento e leitura (V10-EST-02, AUT-022):** classe de armazenagem do produto x classes do endereço, sequência de rota e confirmação por leitura na movimentação dirigida (`/estoque/movimentacao-dirigida`).
+- **Inventário cíclico (AUT-023, V10-EST-03):** plano semanal por risco (`/estoque/inventarios/ciclico/*`) e conferência dos movimentos feitos após o congelamento. Tela: Estoque > Inventário cíclico.
+- **Tonalidade e amostra (V10-EST-05):** tonalidade/calibre no lote, separação num só tom, calibre divergente bloqueia o lote e amostra de showroom reserva o saldo.
+- **Ondas (AUT-024, V10-EST-04):** onda por rota, tarefas por operador com coleta por leitura e dupla conferência do volume no packing. Tela: Estoque > Ondas de separação.
+- **Recebimento por leitura (AUT-021, V10-EST-01, F21):** bipagem de GTIN/volume na conferência cega (`/estoque/conferencias/{id}/bipar`), entrada prevista pelo aviso de embarque (`/estoque/entradas-previstas`), evento `stock.receipt.accepted`. Tela: Estoque > Recebimento com leitura de código. O campo aceita leitor USB (teclado-cunha, termina com Enter) e a câmera do celular quando o navegador tem `BarcodeDetector`; sem isso, digitação. Componente `components/LeitorCodigo.tsx`.
+- **Agenda de doca (AUT-021):** `/estoque/agenda-doca`. Janela por doca para fornecedor/OC; janela sobreposta na mesma doca é recusada (422); estados AGENDADA, CHEGOU, CONCLUIDA, CANCELADA; chegada marca NO_PRAZO/ANTECIPADA/ATRASADA. Tabela `est_agenda_doca_v10`.
+- **Para dev:** módulos `estoque/*_v10.py`; telas em `frontend/src/pages/estoque_v10.tsx`.
+
