@@ -595,3 +595,11 @@ def concluir_tarefa_fechamento(id: int, dados: TarefaConclusaoIn, ctx: Contexto 
     tarefas_fechamento.concluir(db, t, dados.evidencia, ctx.usuario.id)
     db.commit()
     return tarefas_fechamento._out(t, date.today())
+
+
+# claude-2 — V10 AUT-055: decomposição da variação entre períodos (hipótese para revisão)
+@router.get("/variacao")
+def decompor_variacao(a_de: date, a_ate: date, b_de: date, b_ate: date, top: int = Query(3, ge=1, le=20),
+                      conta_id: int | None = None, ctx: Contexto = Depends(ORC), db: Session = Depends(get_db)):
+    from app.modules.contabil import variacao
+    return variacao.decompor(db, ctx.coligada.id, ctx.filiais_ids, a_de, a_ate, b_de, b_ate, top, conta_id)

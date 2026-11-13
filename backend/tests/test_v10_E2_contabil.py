@@ -56,3 +56,25 @@ def test_rotina_avisa_responsavel_da_tarefa_atrasada_uma_vez(client):
         assert avisar_atrasos(db) >= 1
         db.commit()
         assert avisar_atrasos(db) == 0
+
+
+def test_aut055_variacao_mostra_os_maiores_lancamentos_que_explicam_o_desvio(client):
+    from tests.test_contabil_gestao import _conta, _partidas
+    despesa, caixa = _conta(client, "1.1.01.001"), _conta(client, "3.1.01")
+    a_dia, b_dia = HOJE.replace(day=1) - timedelta(days=40), HOJE.replace(day=1)
+    client.post("/api/contabil/lancamentos", json={"data": str(a_dia), "historico": "Base", "partidas": _partidas(despesa, caixa, 20)})
+    for valor in (50, 20, 10):
+        r = client.post("/api/contabil/lancamentos", json={"data": str(b_dia), "historico": f"Aumento {valor}",
+                                                           "partidas": _partidas(despesa, caixa, valor)})
+        assert r.status_code == 201, r.text
+    client.post("/api/contabil/lancamentos", json={"data": str(b_dia), "historico": "Ruído", "partidas": _partidas(despesa, caixa, 1)})
+    q = (f"a_de={a_dia}&a_ate={a_dia}&b_de={b_dia}&b_ate={b_dia + timedelta(days=5)}&top=3&conta_id={despesa}")
+    r = client.get(f"/api/contabil/variacao?{q}")
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["hipotese"] is True
+    linha = d["contas"][0]
+    assert float(linha["variacao"]) == 61 and len(linha["documentos"]) == 3
+    assert sum(float(x["contribuicao"]) for x in linha["documentos"]) == 80
+    assert linha["percentual_explicado"] == round(80 / 61 * 100, 1) and float(linha["compensacoes"][0]["contribuicao"]) == -20
+    assert client.get(f"/api/contabil/variacao?a_de={b_dia}&a_ate={a_dia}&b_de={b_dia}&b_ate={b_dia}").status_code == 422
