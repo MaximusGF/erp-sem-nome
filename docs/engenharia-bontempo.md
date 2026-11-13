@@ -182,3 +182,28 @@ gerente faz tudo e libera. Perfis já existentes recebem os recursos novos sem p
 | 16-11 Aceite | Com arquivo, o aceite técnico aprovado da **última versão** (por quem não é o responsável pela entrega, confirmando o hash) é exigido antes do aceite do cliente. Permissão `PRJ_ACEITE_TECNICO`. |
 | 16-10 Mudança após aceite | Mudança aprovada gera nova revisão da entrega aceita (versão seguinte, em rascunho); a aceita fica no histórico; a mesma mudança não gera duas revisões. |
 | 16-01 Projeto 360 | Vários contratos (um principal; aditivos, fornecimento, subcontrato) e várias empresas com papel e vigência. |
+
+
+## V10 — pacote B2 (janelas, medição offline e impacto de revisão)
+
+**Para o usuário**
+- **Janelas livres (AUT-032).** Ao solicitar vistoria ou medição, a tela mostra as próximas vagas (data, hora e conferente)
+  nos dias regulares, já respeitando antecedência, capacidade e conflitos; um toque preenche data e hora. Data fora
+  do padrão continua possível, mas exige justificativa e vai à gerência.
+- **Medição sem sinal (AUT-033).** Em "Minhas visitas", cada ambiente tem "Medidas por parede ou vão": a medida é guardada
+  no aparelho (IndexedDB) e enviada sozinha quando volta a rede; reenviar não duplica. Se a execução mudou no servidor
+  enquanto o aparelho estava sem sinal, aparece "em conflito": revise e reenvie com a versão atual. Foto pode ser ligada à
+  medida (`medida_chave`). O app precisa estar aberto na visita antes de perder o sinal (ainda não há cache do app inteiro).
+- **Impacto da nova revisão (AUT-034).** Ao abrir nova revisão depois da liberação/aceite (mudança técnica), o sistema
+  lista as OPs abertas, OCs não encerradas e reservas ligadas aos produtos do cliente/formalização, abre pendência
+  PRODUCAO e COMPRAS na formalização e avisa o consultor. A revisão anterior permanece intacta. A tela de diferenças
+  mostra o impacto.
+
+**Para quem desenvolve**
+- `engenharia/visitas.py::janelas_livres` → `GET /engenharia/contratos/{id}/janelas?etapa&dias`.
+- `engenharia/offline.py` → `POST /engenharia/solicitacoes/{id}/ambientes/{amb}/sincronizar` (idempotente por
+  `chave_envio` em `eng_envios_offline`; medida por `chave`; 409 se `versao_base` diferente). Colunas novas:
+  `eng_medidas.chave/parede`, `eng_execucao_arquivos.medida_chave`. Cliente: `frontend/src/offline_visitas.ts`.
+- `engenharia/impacto.py::analisar/propagar` (só leitura em produção/compras; escreve só a pendência na formalização) →
+  `GET /engenharia/desenvolvimentos/{id}/impacto`.
+- Testes: `backend/tests/test_v10_B2_engenharia.py`.
