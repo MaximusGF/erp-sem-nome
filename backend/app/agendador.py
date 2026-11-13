@@ -201,6 +201,32 @@ def _b_incidentes_manutencao(db: Session) -> str:
     return f"{len(gatilhos_v10.gerar_por_incidentes(db))} OS preditiva(s) por incidentes"
 
 
+def _b_mrp_simulacao(db: Session) -> str:
+    """MRP noturno em modo simulação: calcula (sem converter em OP/requisição) e deixa a rodada para o planejador."""
+    if _ja_rodou_hoje(db, "mrp_simulacao"):
+        return "já executada hoje"
+    from app.common import RegraNegocio
+    from app.modules.core.models import Filial
+    from app.modules.estoque.models import LocalEstoque
+    from app.modules.producao.planejamento import calcular_mrp
+    from app.modules.producao.schemas import MrpIn
+    from app.modules.core.models import Usuario
+    uid = db.scalar(select(Usuario.id).where(Usuario.ativo.is_(True)).order_by(Usuario.admin.desc(), Usuario.id).limit(1))
+    feitos = 0
+    for f in db.scalars(select(Filial)):
+        local = db.scalar(select(LocalEstoque.id).where(LocalEstoque.filial_id == f.id).order_by(LocalEstoque.id).limit(1))
+        if local is None:
+            continue
+        try:
+            with db.begin_nested():
+                calcular_mrp(db, f, MrpIn(local_id=local, considerar_formalizacoes=True,
+                                          observacao="Simulação noturna (não converte em OP nem requisição)"), uid)
+            feitos += 1
+        except RegraNegocio:
+            continue  # sem demanda no horizonte
+    return f"{feitos} simulação(ões) de MRP"
+
+
 ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     "escalonar_workflow": ("Escalonar etapas de aprovação vencidas", _escalonar_workflow),
     "avisar_atrasos": ("Avisar aprovadores de prazos vencidos", _avisar_atrasos),
@@ -237,6 +263,8 @@ ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
                               _b_reincidencia),
     "manutencao_incidentes": ("Abrir OS preditiva para equipamento com paradas por falha repetidas",
                               _b_incidentes_manutencao),
+    "mrp_simulacao": ("Rodar o MRP em modo simulação (sem converter) para o planejador conferir de manhã",
+                      _b_mrp_simulacao),
     "cobrar_eficacia_capa": ("Cobrar a verificação de eficácia das CAPAs cuja data prevista venceu", _b_eficacia_capa),
 }
 
