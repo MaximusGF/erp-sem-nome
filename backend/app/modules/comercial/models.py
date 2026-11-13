@@ -106,6 +106,8 @@ class Lead(Timestamped, Base):
     estado: Mapped[str] = mapped_column(String(16), default="NOVO", index=True)
     motivo: Mapped[str | None] = mapped_column(String(255))
     oportunidade_id: Mapped[int | None]
+    campanha_id: Mapped[int | None] = mapped_column(index=True)  # V10-MKT-02: registro de Expansão (campanha) de origem
+    evento_id: Mapped[int | None] = mapped_column(index=True)  # V10-MKT-02: registro de Expansão (evento) de origem
     convertido_em: Mapped[datetime | None] = mapped_column(DateTime)
     observacao: Mapped[str | None] = mapped_column(Text)
 

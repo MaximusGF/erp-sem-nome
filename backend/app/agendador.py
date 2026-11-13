@@ -175,6 +175,12 @@ def _portal_pagamentos(db: Session) -> str:
             f"nas NFs, {r['erros']} erro(s)")
 
 
+# claude-2 — V10 pacote C3
+def _lembrete_visitas(db: Session) -> str:
+    from app.modules.expansao import c3
+    return f"visitas do showroom: {c3.lembrar_visitas(db)} lembrete(s) enviado(s)"
+
+
 ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     "escalonar_workflow": ("Escalonar etapas de aprovação vencidas", _escalonar_workflow),
     "avisar_atrasos": ("Avisar aprovadores de prazos vencidos", _avisar_atrasos),
@@ -206,6 +212,8 @@ ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     # claude-1 — fechamento
     "portal_pagamentos": ("Confirmar pagamentos do checkout do portal e compensar as NFs faturadas",
                           _portal_pagamentos),
+    # claude-2 — V10 pacote C3
+    "lembrete_visitas": ("Avisar consultor e recepção das visitas do showroom nas próximas horas", _lembrete_visitas),
 }
 
 

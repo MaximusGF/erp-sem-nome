@@ -88,15 +88,21 @@ registrar(Entidade(
     descricao="Construção, ensaios com evidência, aprovação ou retrabalho.",
     regra_texto="Protótipo reprovado não vai a lançamento.",
     campos=[Campo("titulo", "Protótipo", obrigatorio=True), Campo("briefing_id", "Briefing", "registro", True, ref_tipo="briefing_produto"),
-            Campo("versao_prototipo", "Versão", "inteiro", True, minimo=1), Campo("descricao", "Descrição", "textarea")],
+            Campo("versao_prototipo", "Versão", "inteiro", True, minimo=1), Campo("descricao", "Descrição", "textarea"),
+            # claude-2 — V10 pacote C3 (AUT-043): quem responde tecnicamente pela aprovação
+            Campo("responsavel_tecnico_id", "Responsável técnico", "usuario")],
     estados=("EM_CONSTRUCAO", "EM_ENSAIO", "APROVADO", "REPROVADO"), inicial="EM_CONSTRUCAO", finais=(),
     editavel_em=("EM_CONSTRUCAO",), validar=_val_prototipo,
     grades=[Grade("testes", "Ensaios", [Campo("metodo", "Método", obrigatorio=True), Campo("criterio", "Critério", obrigatorio=True),
                                         Campo("resultado", "Resultado", "opcao", True, ("PENDENTE", "APROVADO", "REPROVADO")),
-                                        Campo("evidencia", "Evidência", obrigatorio=True)], editavel_em=("EM_ENSAIO",))],
+                                        Campo("evidencia", "Evidência", obrigatorio=True)], editavel_em=("EM_ENSAIO",)),
+            Grade("materiais", "Materiais usados (produto e lote)", [Campo("produto_id", "Produto", "produto", True),
+                                                                      Campo("lote", "Lote"), Campo("quantidade", "Quantidade", "decimal", minimo=0)],
+                  editavel_em=("EM_CONSTRUCAO", "EM_ENSAIO"))],
     transicoes=[
         Transicao("ensaiar", "Iniciar ensaios", ("EM_CONSTRUCAO",), "EM_ENSAIO"),
-        Transicao("aprovar", "Aprovar", ("EM_ENSAIO",), "APROVADO", "aprovar", guarda=_g_aprovar_prototipo),
+        Transicao("aprovar", "Aprovar", ("EM_ENSAIO",), "APROVADO", "aprovar",
+                  guarda=lambda db, ctx, r, e: (_g_aprovar_prototipo(db, ctx, r, e), _c3().guarda_aprovar_prototipo(db, ctx, r, e))),
         Transicao("reprovar", "Reprovar", ("EM_ENSAIO",), "REPROVADO", "aprovar", exige_motivo=True),
         Transicao("retrabalho", "Solicitar retrabalho", ("REPROVADO", "EM_ENSAIO"), "EM_CONSTRUCAO", exige_motivo=True),
     ]))
@@ -115,6 +121,7 @@ def _g_eco_aprovar(db, ctx, r, e):
 
 def _ef_publicar_eco(db, ctx, r, e):
     r.dados = {**r.dados, "nota_pedidos": "Pedidos já contratados mantêm a versão base; mudança neles exige processo formal (aditivo)."}
+    _c3().efeito_publicar_eco(db, ctx, r, e)  # claude-2 — V10 pacote C3 (AUT-042): nova versão da ficha técnica
 
 
 registrar(Entidade(
@@ -129,7 +136,10 @@ registrar(Entidade(
     estados=("PROPOSTA", "IMPACTO_ANALISADO", "EM_DESENVOLVIMENTO", "EM_HOMOLOGACAO", "APROVADA", "PUBLICADA", "REVOGADA"),
     inicial="PROPOSTA", finais=("REVOGADA",), editavel_em=("PROPOSTA",),
     grades=[Grade("alteracoes", "Alterações", [Campo("componente", "Componente", obrigatorio=True), Campo("antes", "Antes", obrigatorio=True),
-                                               Campo("depois", "Depois", obrigatorio=True), Campo("justificativa", "Justificativa", obrigatorio=True)],
+                                               Campo("depois", "Depois", obrigatorio=True), Campo("justificativa", "Justificativa", obrigatorio=True),
+                                               # claude-2 — V10 pacote C3 (AUT-042): estrutura da alteração, para calcular o impacto e versionar a ficha
+                                               Campo("componente_id", "Componente (produto)", "produto"), Campo("novo_componente_id", "Novo componente", "produto"),
+                                               Campo("nova_quantidade", "Nova quantidade por unidade (0 remove)", "decimal", minimo=0)],
                   editavel_em=("PROPOSTA", "IMPACTO_ANALISADO", "EM_DESENVOLVIMENTO")),
             Grade("impactos", "Impactos", [Campo("pedido", "Pedidos afetados"), Campo("estoque", "Estoque afetado"),
                                            Campo("custo", "Variação de custo (R$)", "decimal"), Campo("prazo", "Variação de prazo (dias)", "inteiro")],
@@ -138,6 +148,9 @@ registrar(Entidade(
                                        Campo("resultado", "Resultado", "opcao", True, ("PENDENTE", "APROVADO", "REPROVADO")),
                                        Campo("evidencia", "Evidência", obrigatorio=True)], editavel_em=("EM_HOMOLOGACAO",))],
     transicoes=[
+        Transicao("calcular_impacto", "Calcular impacto (OPs, estoque, OCs)", ("PROPOSTA",), "PROPOSTA",
+                  guarda=lambda db, ctx, r, e: _c3().guarda_calcular_impacto(db, ctx, r, e),
+                  efeito=lambda db, ctx, r, e: _c3().efeito_calcular_impacto(db, ctx, r, e)),
         Transicao("analisar", "Analisar impacto", ("PROPOSTA",), "IMPACTO_ANALISADO", guarda=_g_eco_analise,
                   evento="engineering_change_requested"),
         Transicao("desenvolver", "Desenvolver", ("IMPACTO_ANALISADO",), "EM_DESENVOLVIMENTO", "aprovar"),

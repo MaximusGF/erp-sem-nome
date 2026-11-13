@@ -98,7 +98,7 @@ def test_showroom_agenda_sem_sobreposicao_e_amostra_indisponivel(client):
 
 
 def test_plm_eco_segregada_e_lancamento_so_com_homologacao(client):
-    _, h2 = _segundo(client, "plm2@erp.local")
+    u2, h2 = _segundo(client, "plm2@erp.local")
     prod = client.get("/api/cadastros/produtos").json()[0]["id"]
     eco = _novo(client, "eco", {"titulo": "Troca de dobradiça", "produto_id": prod, "versao_base": "R1", "motivo": "QUALIDADE",
                                 "descricao": "Dobradiça com amortecedor", "impacto": "MEDIO"})
@@ -120,10 +120,10 @@ def test_plm_eco_segregada_e_lancamento_so_com_homologacao(client):
                                              "requisitos": "Módulos de 40 cm, acabamento laca, entrega em 20 dias"})
     bri = _ok(_acao(client, "briefing_produto", bri, "validar"))
     bri = _ok(_acao(client, "briefing_produto", bri, "aprovar", h=h2))
-    prt = _novo(client, "prototipo", {"titulo": "Compacta P1", "briefing_id": bri["id"], "versao_prototipo": 1})
+    prt = _novo(client, "prototipo", {"titulo": "Compacta P1", "briefing_id": bri["id"], "versao_prototipo": 1, "responsavel_tecnico_id": u2})  # V10 AUT-043
     prt = _ok(_acao(client, "prototipo", prt, "ensaiar"))
     prt = _item(client, "prototipo", prt, "testes", metodo="Carga", criterio="50 kg por prateleira", resultado="APROVADO", evidencia="Laudo 1")
-    prt = _ok(_acao(client, "prototipo", prt, "aprovar"))
+    prt = _ok(_acao(client, "prototipo", prt, "aprovar", h=h2))
     hom = _novo(client, "homologacao_solucao", {"titulo": "Compacta", "prototipo_id": prt["id"]})
     lan = _novo(client, "lancamento", {"titulo": "Lançamento Compacta", "produto_id": prod, "homologacao_id": hom["id"], "data_lancamento": str(HOJE)})
     _erro(_acao(client, "lancamento", lan, "publicar"), "não foi liberada")

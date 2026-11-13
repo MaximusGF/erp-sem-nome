@@ -902,3 +902,9 @@ dl.ficha:not(:has(> div)) dt { margin: 0; }
   border: 2px solid var(--olive-100); border-top-color: var(--olive); border-radius: 50%; animation: of-gira .9s linear infinite; }
 @keyframes of-gira { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .of-finalizando h2::after { animation: none; } }
+
+/* claude-2 — V10 pacote C3: etiqueta com QR */
+.qr-impressao { display: grid; justify-items: center; gap: 8px; text-align: center; }
+.qr-imagem { width: min(220px, 60vw); }
+.qr-imagem svg { width: 100%; height: auto; }
+@media print { .qr-impressao { break-inside: avoid; } }
