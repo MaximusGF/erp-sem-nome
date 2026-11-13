@@ -175,6 +175,12 @@ def _portal_pagamentos(db: Session) -> str:
             f"nas NFs, {r['erros']} erro(s)")
 
 
+# claude-2 — V10 pacote E2
+def _tarefas_fechamento_atrasadas(db: Session) -> str:
+    from app import rotinas_v10_e2
+    return rotinas_v10_e2.tarefas_fechamento_atrasadas(db)
+
+
 ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     "escalonar_workflow": ("Escalonar etapas de aprovação vencidas", _escalonar_workflow),
     "avisar_atrasos": ("Avisar aprovadores de prazos vencidos", _avisar_atrasos),
@@ -206,6 +212,9 @@ ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     # claude-1 — fechamento
     "portal_pagamentos": ("Confirmar pagamentos do checkout do portal e compensar as NFs faturadas",
                           _portal_pagamentos),
+    # claude-2 — V10 pacote E2
+    "tarefas_fechamento_atrasadas": ("Avisar responsáveis por tarefas de fechamento contábil atrasadas",
+                                     _tarefas_fechamento_atrasadas),
 }
 
 
