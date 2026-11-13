@@ -4,6 +4,7 @@ import { useAuth } from '../auth'
 import Modal from '../components/Modal'
 import { Situacao } from '../components/FichaDominio'
 import { rotuloCodigo } from '../rotulos'
+import { enfileirar, pendentes, registrarSwCampo, sincronizar } from '../filaOffline' // claude-2 — V10-SER-03
 
 /** Serviços — OS em campo (despacho, visitas, pausas, validação do pós-venda) e aceite do cliente com pendências. */
 const S = '/servicos'
@@ -15,6 +16,25 @@ function useExec(depois: () => void) {
     try { setErro(''); setOk(''); const r = await fn(); setOk(msg); depois(); return r ?? true } catch (e: any) { setErro(e.message); return null }
   }
   return { erro, ok, exec }
+}
+
+// claude-2 — V10-SER-03: ações feitas sem rede ficam na fila local e são reenviadas (mesma chave = nunca duplica)
+function FilaOffline({ aoSincronizar }: { aoSincronizar: () => void }) {
+  const [n, setN] = useState(0)
+  const [msg, setMsg] = useState('')
+  const contar = useCallback(() => { pendentes().then(l => setN(l.length)).catch(() => setN(0)) }, [])
+  const enviar = useCallback(async () => {
+    const r = await sincronizar()
+    setN(r.restantes)
+    if (r.enviadas || r.recusadas) { setMsg(`${r.enviadas} ação(ões) enviada(s)${r.recusadas ? `, ${r.recusadas} recusada(s) pelo sistema (veja o motivo ao tentar de novo)` : ''}.`); aoSincronizar() }
+  }, [aoSincronizar])
+  useEffect(() => {
+    registrarSwCampo(); contar(); enviar()
+    window.addEventListener('online', enviar)
+    return () => window.removeEventListener('online', enviar)
+  }, [contar, enviar])
+  if (n === 0 && !msg) return null
+  return <div className="aviso">{n > 0 && <>Há {n} ação(ões) feita(s) sem rede aguardando envio. <button className="pequeno" onClick={enviar}>Enviar agora</button> </>}{msg}</div>
 }
 
 function usePedido() {
@@ -48,7 +68,9 @@ export function CampoServicos() {
   const aberto = d?.aceites.find((a: any) => ['SOLICITADO', 'PENDENCIAS'].includes(a.status))
   const visitaAberta = d?.visitas.some((v: any) => !v.saida)
   const entrada = () => {
-    const enviar = (corpo: any) => exec(() => api(base('/campo/entrada'), { body: corpo }), 'Entrada registrada.')
+    const enviar = (corpo: any) => navigator.onLine
+      ? exec(() => api(base('/campo/entrada'), { body: corpo }), 'Entrada registrada.')
+      : enfileirar({ osId: sel!, tipo: 'ENTRADA', dados: corpo }).then(() => exec(async () => undefined, 'Sem rede: entrada guardada no aparelho e será enviada quando voltar.'))
     if (navigator.geolocation) navigator.geolocation.getCurrentPosition(p => enviar({ latitude: p.coords.latitude, longitude: p.coords.longitude }), () => enviar({}), { timeout: 5000 })
     else enviar({})
   }
@@ -59,6 +81,7 @@ export function CampoServicos() {
       <div className="filtros"><label>OS<select value={sel ?? ''} onChange={e => setSel(Number(e.target.value) || null)}><option value="">Escolha…</option>
         {ordens.map(o => <option key={o.id} value={o.id}>OS {o.numero} — {o.cliente ?? o.cliente_nome ?? ''} ({rotuloCodigo(o.estado)})</option>)}</select></label></div>
       {erro && <div className="erro">{erro}</div>}{ok && <div className="ok">{ok}</div>}{el}
+      <FilaOffline aoSincronizar={carregar} />
       {d && <>
         <p>OS {d.numero}: <Situacao s={d.estado} /> · validação {rotuloCodigo(d.validacao)}{d.despachada_em && ` · despachada em ${new Date(d.despachada_em).toLocaleString('pt-BR')}`}
           {d.em_pausa && <strong> · em pausa</strong>}{d.reaberturas > 0 && ` · ${d.reaberturas} reabertura(s)`}</p>

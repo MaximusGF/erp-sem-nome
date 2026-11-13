@@ -28,3 +28,14 @@ consultar, incluir, alterar, aprovar e executar; perfis padrão "Expansão — g
 | 35 Inovação | Ideias, experimentos, pilotos, mudanças internas, melhoria contínua, lições | Ideia rejeitada guardada até o fim da retenção; resultado negativo registrado; piloto com rollback, consentimento e autorização de outra pessoa (pilot_validated); mudança vigente só com comunicação, treinamento com evidência e homologação; melhoria encerrada só com avaliação 7 ou mais dias depois; lição publicada fora da área só anonimizada e sem CPF, e-mail ou telefone. |
 | BPM | Redesenho de processo | Causas com evidência; o dono valida o desenho; implantação com versão e treinamento; estabilização pelo dono, com métricas depois e 14 ou mais dias de operação (process_improved). |
 | TI | Mudança e liberação | Testes OK; quem solicita não autoriza; risco alto exige janela; mudança de banco exige backup validado e restauração testada; deploy em produção com sucesso (change_deployed); reversão exige incidente. |
+
+## V10 (pacote C2): ECO e benefício das iniciativas
+
+- **ECO**: ao "Analisar impacto" sem impactos digitados, o sistema calcula pedidos de venda abertos do produto, OPs abertas
+  e saldo de estoque (marcados `origem: AUTO`); quem digitou os impactos mantém os seus. Ao **publicar**, se o produto
+  tem ficha técnica ativa nasce uma ficha nova versão em **rascunho** com a vigência da ECO (a ficha em uso não muda) e
+  Produção e Compras recebem aviso; sem ficha ativa, o registro anota que não há o que versionar. Código em
+  `expansao/v10_gestao.py`.
+- **Iniciativa**: o benefício aceita `indicador_codigo` (catálogo de indicadores do BI) e `data_medicao`; ao "Medir
+  benefício" o realizado é lido do indicador (período do mês até a data), com `fonte_realizado`. Indicador inexistente
+  ou sem valor/permissão recusa a medição; benefício sem código continua com realizado digitado.

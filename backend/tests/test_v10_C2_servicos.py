@@ -197,7 +197,7 @@ def test_ser04_kit_do_tecnico_concilia_antes_do_aceite_e_ser05_pesquisa(client):
     c = _ok(client.post(f"{API}/ordens/{o['id']}/kit/devolver"))
     assert c["conciliado"] is True and c["linhas"][0]["consumido"] == 3
     assert _saldo(client) == inicial - 3  # as 2 voltaram ao local da OS: nada se perdeu
-    _erro(client.post(f"{API}/ordens/{o['id']}/kit/devolver"), "sem saldo")
+    _erro(client.post(f"{API}/ordens/{o['id']}/kit/devolver"), "não tem saldo")
     assert _ok(client.post(f"{API}/ordens/{o['id']}/aceitar", json=aceite))["estado"] in ("ACEITA", "ENCERRADA")
     # SER-05: o aceite abre a pesquisa de satisfação
     pend = _ok(client.get(f"{API}/pesquisas-satisfacao?estado=PENDENTE"))

@@ -27,8 +27,9 @@ def calcular_impactos(db: Session, coligada_id: int, produto_id: int) -> dict:
         .join(TipoMovimento, TipoMovimento.id == Movimento.tipo_id)
         .where(MovimentoItem.produto_id == produto_id, TipoMovimento.classe == "VENDA", Movimento.status.in_((ABERTO, APROVADO)),
                MovimentoItem.quantidade > MovimentoItem.quantidade_atendida)).all()
-    ops = db.execute(select(OrdemProducao.numero, OrdemProducao.quantidade).where(
-        OrdemProducao.coligada_id == coligada_id, OrdemProducao.produto_id == produto_id, OrdemProducao.status.in_(OP_ABERTAS))).all()
+    from app.modules.core.models import Filial
+    ops = db.execute(select(OrdemProducao.numero, OrdemProducao.quantidade).join(Filial, Filial.id == OrdemProducao.filial_id).where(
+        Filial.coligada_id == coligada_id, OrdemProducao.produto_id == produto_id, OrdemProducao.status.in_(OP_ABERTAS))).all()
     saldo = db.scalar(select(func.coalesce(func.sum(SaldoEstoque.quantidade), 0)).where(SaldoEstoque.produto_id == produto_id)) or 0
     qtd_ped = sum((Decimal(str(x[1])) for x in pedidos), Decimal(0))
     qtd_op = sum((Decimal(str(x[1])) for x in ops), Decimal(0))

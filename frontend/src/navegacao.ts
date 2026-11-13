@@ -63,6 +63,8 @@ export const AREAS: Area[] = [
         ['/servicos/agenda', 'Agenda de técnicos', 'SRV_AGENDA'], ['/servicos/execucao', 'Execução e checklist', 'SRV_ORDENS'],
         ['/servicos/faturamento', 'Faturamento de serviços', 'SRV_FATURAMENTO'], ['/servicos/garantias', 'Garantias', 'SRV_GARANTIAS'],
         ['/servicos/catalogo', 'Catálogo de serviços', 'SRV_CATALOGO']] },
+      // claude-2 — V10 pacote C2
+      { nome: 'Pós-venda e planejamento', telas: [['/servicos/pos-venda', 'Satisfação, reincidência e liberação técnica', 'SRV_ORDENS']] },
       { nome: 'Contratos', telas: [['/contratos/central', 'Central de contratos', 'CTR_CONTRATOS'],
         ['/contratos/contratos', 'Cadastro e minuta', 'CTR_CONTRATOS'], ['/contratos/obrigacoes', 'Cláusulas e obrigações', 'CTR_CLAUSULAS'],
         ['/contratos/assinaturas', 'Aprovação e assinatura', 'CTR_CONTRATOS'], ['/contratos/aditivos', 'Aditivos', 'CTR_ADITIVOS'],
