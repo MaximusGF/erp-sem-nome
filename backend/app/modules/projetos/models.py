@@ -107,6 +107,10 @@ class Atividade(Timestamped, Base):
     fim_real: Mapped[date | None]
     percentual_concluido: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=0)
     status: Mapped[str] = mapped_column(String(12), default="PLANEJADA")  # PLANEJADA | EM_EXECUCAO | CONCLUIDA | CANCELADA
+    # claude-2 — V10 pacote B2 (AUT-035): documento de origem e previsão em modo estimativa
+    origem_tipo: Mapped[str | None] = mapped_column(String(30), index=True)  # ex.: ORDEM_COMPRA, ORDEM_SERVICO
+    origem_id: Mapped[int | None] = mapped_column(index=True)
+    previsao_estimada: Mapped[bool] = mapped_column(default=False)  # data movida por evento, ainda não confirmada
 
     dependencias: Mapped[list["Dependencia"]] = relationship(
         cascade="all, delete-orphan", lazy="selectin", foreign_keys="Dependencia.atividade_id",
@@ -477,3 +481,16 @@ class ImportacaoProjeto(Base):
     resultado: Mapped[str] = mapped_column(Text, default="[]")
     usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
     data_hora: Mapped[datetime] = mapped_column(index=True)
+
+
+# claude-2 — V10 pacote B2 (V10-PROJ-05): punch list do aceite com ressalva
+class EntregaRessalva(Timestamped, Base):
+    __tablename__ = "prj_entrega_ressalvas"
+
+    entrega_id: Mapped[int] = mapped_column(ForeignKey("prj_entregas.id"), index=True)
+    descricao: Mapped[str] = mapped_column(String(255))
+    responsavel_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    prazo: Mapped[date]
+    estado: Mapped[str] = mapped_column(String(12), default="ABERTA")  # ABERTA | RESOLVIDA | TRANSFERIDA
+    chamado_id: Mapped[int | None] = mapped_column(ForeignKey("srv_chamados.id"), index=True)  # destino no pós-venda
+    resolvida_em: Mapped[date | None]

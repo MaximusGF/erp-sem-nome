@@ -16,7 +16,7 @@ from app.modules.folha.models import Funcionario
 from app.modules.projetos import governanca, importacao, operacoes
 from app.modules.projetos import service as prj
 from app.modules.projetos.models import (
-    Alocacao, Apontamento, Atividade, ConsumoMaterial, Despesa, Encerramento, Entrega, EventoProjeto,
+    Alocacao, Apontamento, Atividade, ConsumoMaterial, Despesa, Encerramento, Entrega, EntregaRessalva, EventoProjeto,
     ImportacaoProjeto, Marco, Medicao, Mudanca, Projeto, Risco,
 )
 from app.modules.projetos.schemas import (
@@ -926,7 +926,9 @@ def encerrar_risco(id: int, dados: MotivoIn, ctx: Contexto = Depends(perm(RISC, 
 def _out_entrega(db: Session, e: Entrega) -> dict:
     n = _Nomes(db)
     return _col(e, "checkpoints", projeto=n.projeto(e.projeto_id), atividade=n.atividade(e.atividade_id),
-                responsavel_entrega=n.usuario(e.responsavel_entrega_id))
+                responsavel_entrega=n.usuario(e.responsavel_entrega_id),
+                ressalvas=[_col(r, responsavel=n.usuario(r.responsavel_id)) for r in db.scalars(  # claude-2 — V10 B2
+                    select(EntregaRessalva).where(EntregaRessalva.entrega_id == e.id).order_by(EntregaRessalva.id))])
 
 
 @router.get("/entregas")
@@ -980,6 +982,31 @@ def aceitar_entrega(id: int, dados: AceiteIn, ctx: Contexto = Depends(perm(ENTR,
                     db: Session = Depends(get_db)):
     e, p = _doc(db, Entrega, id, ctx, "Entrega")
     governanca.aceitar_entrega(db, p, e, dados)
+    db.commit()
+    return _out_entrega(db, e)
+
+
+# claude-2 — V10 pacote B2 (V10-PROJ-05): punch list do aceite com ressalva
+def _ressalva(db: Session, id: int, ctx: Contexto):
+    r = db.get(EntregaRessalva, id)
+    if r is None:
+        raise HTTPException(404, "Ressalva não encontrada")
+    e, p = _doc(db, Entrega, r.entrega_id, ctx, "Entrega")
+    return r, e, p
+
+
+@router.post("/entregas/ressalvas/{id}/transferir")
+def transferir_ressalva(id: int, ctx: Contexto = Depends(perm(ENTR, "aceitar")), db: Session = Depends(get_db)):
+    r, e, p = _ressalva(db, id, ctx)
+    governanca.transferir_ressalva(db, p, e, r)
+    db.commit()
+    return _out_entrega(db, e)
+
+
+@router.post("/entregas/ressalvas/{id}/resolver")
+def resolver_ressalva(id: int, ctx: Contexto = Depends(perm(ENTR, "aceitar")), db: Session = Depends(get_db)):
+    r, e, p = _ressalva(db, id, ctx)
+    governanca.resolver_ressalva(db, p, e, r)
     db.commit()
     return _out_entrega(db, e)
 
