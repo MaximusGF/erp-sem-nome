@@ -338,6 +338,7 @@ class PerfilIn(BaseModel):
 
 def _perfil_out(p: Perfil) -> dict:
     return {"id": p.id, "sistema": p.sistema, "codigo": p.codigo, "nome": p.nome, "ativo": p.ativo,
+            "privilegiado": p.privilegiado,
             "permissoes": [{"recurso": x.recurso, "acoes": [a for a in x.acoes.split(",") if a]}
                            for x in p.permissoes]}
 

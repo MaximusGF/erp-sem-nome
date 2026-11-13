@@ -378,8 +378,9 @@ def _provisionar_acesso(db: Session, ctx, a: Admissao, f: Funcionario) -> tuple[
     db.add(user)
     db.flush()
     seg.definir_senha(db, user, senha, trocar_no_proximo_login=True)
-    db.add(UsuarioAcesso(usuario_id=user.id, coligada_id=ctx.coligada.id, sistema=perfil.sistema,
-                         perfil_id=perfil.id))
+    if not perfil.privilegiado:  # claude-2 — V10 D2 (AUT-004): perfil privilegiado vira solicitação, não concessão direta
+        db.add(UsuarioAcesso(usuario_id=user.id, coligada_id=ctx.coligada.id, sistema=perfil.sistema,
+                             perfil_id=perfil.id))
     db.add(UsuarioFilial(usuario_id=user.id, filial_id=f.filial_id))
     db.add(IdentidadeFuncionario(funcionario_id=f.id, usuario_id=user.id, vinculado_por_id=ctx.usuario.id,
                                  motivo=f"Provisionamento automático na admissão {a.numero}", status="VINCULADA"))
@@ -433,8 +434,13 @@ def efetivar_admissao(db: Session, ctx, a: Admissao) -> dict:
     if acesso:
         a.usuario_id = acesso[0].id
     db.flush()
+    # claude-2 — V10 D2 (AUT-004): onboarding do cargo, trilhas obrigatórias e acesso privilegiado pendente
+    from app.modules.folha import v10_pessoas
+    from app.modules.seguranca.models import Perfil
+    perfil_a = db.get(Perfil, a.perfil_acesso_id) if a.perfil_acesso_id else None
+    pos = v10_pessoas.pos_efetivacao(db, ctx, a, f, a.usuario_id, bool(perfil_a and perfil_a.privilegiado))
     return {"admissao": a, "funcionario_id": f.id, "usuario_id": a.usuario_id,
-            "senha_provisoria": acesso[1] if acesso else None}
+            "senha_provisoria": acesso[1] if acesso else None, "pos_efetivacao": pos}
 
 
 def cancelar_admissao(db: Session, a: Admissao, motivo: str) -> Admissao:

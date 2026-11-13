@@ -15,6 +15,7 @@ class Perfil(Timestamped, Base):
     codigo: Mapped[str] = mapped_column(String(15))
     nome: Mapped[str] = mapped_column(String(80))
     ativo: Mapped[bool] = mapped_column(default=True)
+    privilegiado: Mapped[bool] = mapped_column(default=False)  # claude-2 — V10 D2 (AUT-004): exige aprovação na admissão
 
     permissoes: Mapped[list["PerfilPermissao"]] = relationship(cascade="all, delete-orphan", lazy="selectin")
 
