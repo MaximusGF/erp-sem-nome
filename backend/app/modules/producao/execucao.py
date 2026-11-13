@@ -80,6 +80,7 @@ def salvar_ordem(db: Session, filial: Filial, dados, usuario_id: int, op: OrdemP
     op.produto_id, op.quantidade, op.unidade = produto.id, dados.quantidade, ficha.unidade or produto.unidade
     op.ficha_id, op.roteiro_id = ficha.id, roteiro.id if roteiro else None
     op.planta = dados.planta or ficha.planta
+    op.projeto_id = getattr(dados, "projeto_id", None) if getattr(dados, "projeto_id", None) is not None else op.projeto_id
     op.data_inicio_prevista, op.data_fim_prevista = dados.data_inicio_prevista, dados.data_fim_prevista
     op.local_origem_id, op.local_destino_id = origem_local.id, destino.id
     op.centro_custo_id = centro_custo_valido(db, dados.centro_custo_id, coligada_id)
@@ -185,6 +186,8 @@ def concluir_ordem(db: Session, op: OrdemProducao, usuario_id: int) -> OrdemProd
     if op.quantidade_produzida <= 0:
         raise RegraNegocio("Ordem sem entrada de produto acabado: registre a entrada no estoque antes de concluir")
     op.status, op.concluida_em = OP_CONCLUIDA, datetime.now()
+    from app.modules.producao import qualidade_v10 as _q  # claude-2 — V10 F22
+    _q.publicar_op_concluida(db, op)
     evento(db, "ORDEM", op.id, "Concluída", f"Produzido {fmt(op.quantidade_produzida)} de {fmt(op.quantidade)}",
            filial_id=op.filial_id, usuario_id=usuario_id)
     db.flush()
@@ -457,6 +460,8 @@ def registrar_apontamento(db: Session, filial: Filial, dados, usuario_id: int) -
            f"{fmt(ap.quantidade_refugo)}, {fmt(horas, 2)} h" + ("; contabilizado" if lanc else ""),
            filial_id=filial.id, usuario_id=usuario_id)
     db.flush()
+    from app.modules.producao import qualidade_v10  # claude-2 — V10-PROD-03
+    qualidade_v10.refugo_acima_do_limite(db, filial, op, operacao, ap, usuario_id)
     return ap
 
 
@@ -585,7 +590,7 @@ def salvar_inspecao(db: Session, filial: Filial, dados, usuario_id: int,
     if insp is not None and insp.resultado != "PENDENTE":
         raise RegraNegocio("Inspeção com resultado registrado não pode ser alterada")
     op = ordem_da_filial(db, dados.ordem_id, filial.id)
-    if op.status not in OP_EXECUCAO:
+    if op.status not in OP_EXECUCAO + ("SUSPENSA",):
         raise RegraNegocio(f"Ordem {op.status.lower()} não aceita inspeção em processo")
     operacao = next((o for o in op.operacoes if o.id == dados.operacao_id), None)
     if operacao is None:
@@ -613,7 +618,7 @@ def registrar_inspecao(db: Session, insp: InspecaoProcesso, dados, usuario_id: i
     if insp.resultado != "PENDENTE":
         raise RegraNegocio(f"Inspeção já {insp.resultado.lower()}")
     op = db.get(OrdemProducao, insp.ordem_id)
-    if op.status not in OP_EXECUCAO:
+    if op.status not in OP_EXECUCAO + ("SUSPENSA",):
         raise RegraNegocio(f"Ordem {op.status.lower()} não aceita inspeção em processo")
     valores = {v.medicao_id: v.valor for v in dados.valores}
     ids = {m.id for m in insp.medicoes}
@@ -637,6 +642,8 @@ def registrar_inspecao(db: Session, insp: InspecaoProcesso, dados, usuario_id: i
     evento(db, "INSPECAO", insp.id, resultado.title(), "Fora de especificação: " + ", ".join(fora) if fora
            else "Todas as medições conformes", filial_id=insp.filial_id, usuario_id=usuario_id)
     db.flush()
+    from app.modules.producao import qualidade_v10  # claude-2 — V10-AUT-029
+    qualidade_v10.apos_inspecao(db, insp, op, fora, usuario_id)
     return insp
 
 
@@ -691,6 +698,8 @@ def registrar_entrada(db: Session, filial: Filial, dados, usuario_id: int) -> En
     op.quantidade_produzida += dados.quantidade
     if op.quantidade_produzida >= op.quantidade:
         op.status, op.concluida_em = OP_CONCLUIDA, datetime.now()
+        from app.modules.producao import qualidade_v10 as _q  # claude-2 — V10 F22
+        _q.publicar_op_concluida(db, op)
         evento(db, "ORDEM", op.id, "Concluída", "Quantidade da OP entregue ao estoque", filial_id=filial.id,
                usuario_id=usuario_id)
     param = parametros(db, filial.coligada_id)
