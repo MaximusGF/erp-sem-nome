@@ -115,6 +115,7 @@ const Crm = modulo(() => import('./pages/crm')) // claude-1 — comercial
 const Bi = modulo(() => import('./pages/bi')) // claude-1 — BI
 // claude-1 — portais
 const Ptl = modulo(() => import('./pages/portais'))
+const D2 = modulo(() => import('./pages/rh_v10_d2')) // claude-2 — V10 pacote D2
 const PortalCliente = lazy(() => import('./pages/portal_cliente'))
 const PortalFornecedor = lazy(() => import('./pages/portal_fornecedor'))
 
@@ -345,6 +346,9 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/administracao/extensoes', <Adm.Extensoes />],
   ['/administracao/retencao-auditoria', <RetencaoAuditoria />],  // claude-1 — produção
   ['/administracao/retencao-auditoria', <RetencaoAuditoria />],  // claude-1 — produção
+  ['/meu-espaco', <D2.MeuEspacoInicio />], ['/meu-espaco/jornada', <D2.MinhaJornada />], ['/meu-espaco/documentos', <D2.MeusDocumentos />], ['/meu-espaco/perfil', <D2.MeuPerfil />], // claude-2 — V10 pacote D2
+  ['/folha/ponto-rep', <D2.PontoRep />], ['/folha/propostas-escala', <D2.PropostasEscala />], ['/rh/lacunas-sugestoes', <D2.LacunasSugestoes />], ['/rh/calibracao-sucessao', <D2.CalibracaoSucessao />], // claude-2 — V10 pacote D2
+  ['/folha/elegibilidade-sst', <D2.ElegibilidadeSST />], ['/config/filiais-impacto', <D2.ImpactoFilial />], // claude-2 — V10 pacote D2
   ['/config/coligadas', <Seg.Coligadas />], ['/config/filiais', <C.Filiais />], ['/config/tipos-movimento', <C.TiposMovimento />],
 ]
 

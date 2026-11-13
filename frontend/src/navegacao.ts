@@ -27,6 +27,7 @@ export const AREAS: Area[] = [
         ['/rh/meu-onboarding', 'Meu onboarding e tarefas de integração', 'PAINEL']] },
       { nome: 'Empresa e conta', telas: [['/portal/politicas', 'Políticas da empresa', 'PAINEL'], ['/seguranca/mfa', 'Meu MFA', 'PAINEL']] },
       { nome: 'Comunicação', telas: [['/chat', 'Chat interno', 'CHAT_INTERNO']] },
+      { nome: 'Meu espaço (início, jornada, documentos)', telas: [['/meu-espaco', 'Início', 'PAINEL'], ['/meu-espaco/jornada', 'Minha jornada e ponto', 'RH_PORTAL'], ['/meu-espaco/documentos', 'Meus documentos', 'PAINEL'], ['/meu-espaco/perfil', 'Meu perfil e acessos', 'PAINEL']] }, // claude-2 — V10 pacote D2
     ],
   },
   // ---- Operação ------------------------------------------------------------------------------------------------
@@ -291,6 +292,7 @@ export const AREAS: Area[] = [
         ['/rh/vagas-competencias', 'Vagas: competências e LGPD', 'RH_VAGAS'], ['/folha/sst-registros', 'CAT e exposições (S-2210/S-2240)', 'RH_SST']] },
       { nome: 'Atendimento e auditoria', telas: [['/folha/atendimento', 'Atendimento do RH', 'RH_ATENDIMENTO'],
         ['/folha/auditoria', 'Auditoria trabalhista', 'RH_AUDITORIA']] },
+      { nome: 'Ponto, escala, sucessão e SST (V10)', telas: [['/folha/ponto-rep', 'Relógios de ponto (REP)', 'RH_REGISTRADOR'], ['/folha/propostas-escala', 'Propostas de escala', 'RH_ESCALAS'], ['/rh/lacunas-sugestoes', 'Lacunas e sugestões de curso', 'RH_PDI'], ['/rh/calibracao-sucessao', 'Calibração e sucessão', 'RH_CALIBRACAO'], ['/folha/elegibilidade-sst', 'Elegibilidade SST', 'RH_SST']] }, // claude-2 — V10 pacote D2
     ],
   },
   {
@@ -381,6 +383,7 @@ export const AREAS: Area[] = [
         ['/administracao/homologacao', 'Homologação', 'ADM_HOMOLOGACAO'], ['/administracao/incidentes', 'Incidentes, problemas e mudanças', 'ADM_ITSM'],
         ['/administracao/extensoes', 'Extensões e licenças', 'ADM_EXTENSOES'],
         ['/administracao/retencao-auditoria', 'Retenção da auditoria', 'SEG_RETENCAO']] },  // claude-1 — produção
+      { nome: 'Impacto de inativar filial', telas: [['/config/filiais-impacto', 'Impacto de inativar filial', 'CFG_FILIAIS']] }, // claude-2 — V10 pacote D2
     ],
   },
 ]

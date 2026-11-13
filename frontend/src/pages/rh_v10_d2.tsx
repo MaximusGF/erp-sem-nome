@@ -1,0 +1,412 @@
+// claude-2 — V10 pacote D2: Meu espaço (início, jornada, documentos, perfil), ponto via REP, proposta de escala,
+// lacunas com sugestão de curso, calibração e sucessão, elegibilidade SST e impacto de inativar filial.
+import { useCallback, useEffect, useState } from 'react'
+import { api, dataBR, hoje } from '../api'
+import { useAuth } from '../auth'
+import Modal from '../components/Modal'
+import { rotuloCodigo } from '../rotulos'
+
+const hora = (s?: string | null) => (s ? s.slice(11, 16) : '')
+
+function useCarga<T = any>(path: string | null, inicial: T) {
+  const [dados, setDados] = useState<T>(inicial)
+  const [erro, setErro] = useState('')
+  const carregar = useCallback(() => {
+    if (!path) return
+    api<T>(path).then(d => { setDados(d); setErro('') }).catch(e => setErro(e.message))
+  }, [path])
+  useEffect(() => { carregar() }, [carregar])
+  return { dados, erro, setErro, carregar }
+}
+
+const Aviso = ({ texto }: { texto: string }) => (texto ? <div className="erro">{texto}</div> : null)
+
+// ---- MEU-T01: início do Meu espaço ----------------------------------------------------------------------------------
+export function MeuEspacoInicio() {
+  const { dados: d, erro } = useCarga<any>('/folha/meu-espaco', null)
+  const [widgets, setWidgets] = useState<Record<string, boolean>>(() => {
+    try { return JSON.parse(localStorage.getItem('meu_espaco_widgets') || '{}') } catch { return {} }
+  })
+  const alternar = (k: string) => {
+    const novo = { ...widgets, [k]: !(widgets[k] ?? true) }
+    setWidgets(novo); localStorage.setItem('meu_espaco_widgets', JSON.stringify(novo))
+  }
+  const ver = (k: string) => widgets[k] ?? true
+  if (!d) return <><div className="topo"><h1>Meu espaço</h1></div><Aviso texto={erro} /></>
+  return <>
+    <div className="topo"><h1>Olá, {d.usuario.nome}</h1></div>
+    <p className="muted">{d.empresa}{d.filial ? ` · ${d.filial}` : ''}{d.colaborador ? ` · ${d.colaborador.cargo} · ${d.colaborador.departamento}` : ''}</p>
+    {d.aviso && <div className="aviso">{d.aviso}</div>}
+    <div className="filtros">
+      {[['jornada', 'Jornada'], ['tarefas', 'Tarefas'], ['avisos', 'Avisos']].map(([k, r]) =>
+        <label key={k}><input type="checkbox" checked={ver(k)} onChange={() => alternar(k)} /> {r}</label>)}
+    </div>
+    <div className="cards">
+      {ver('jornada') && <div className="card kpi"><div className="rotulo">Minha escala</div>
+        <div className="valor">{d.escala ? d.escala.codigo : '—'}</div>
+        <div className="variacao">{d.escala ? `${d.escala.descricao} · ${d.escala.carga_semanal} h/semana` : 'Sem escala vigente'}</div>
+        {d.ferias[0] && <div className="variacao">Férias: {dataBR(d.ferias[0].inicio)} a {dataBR(d.ferias[0].fim)}</div>}
+        <a href="/meu-espaco/jornada">Ver jornada e registrar ponto</a></div>}
+      {ver('tarefas') && <div className="card kpi"><div className="rotulo">Próximas tarefas</div>
+        <div className="valor">{d.tarefas.length}</div>
+        {d.tarefas.map((t: any, i: number) => <div key={i} className="variacao">{t.titulo ?? t.descricao ?? t.tipo}</div>)}
+        <a href="/workflow/tarefas">Abrir central de tarefas</a></div>}
+      {ver('avisos') && <div className="card kpi"><div className="rotulo">Avisos não lidos</div>
+        <div className="valor">{d.notificacoes.length}</div>
+        {d.notificacoes.map((n: any) => <div key={n.id} className="variacao">{n.titulo}</div>)}
+        <a href="/meu-espaco/avisos">Ver todos</a></div>}
+    </div>
+    <p><a href="/meu-espaco/documentos">Meus documentos</a> · <a href="/meu-espaco/perfil">Meu perfil e acessos</a></p>
+  </>
+}
+
+// ---- MEU-T06 + MEU-T03: jornada, ausências e registro de ponto pelo canal do REP --------------------------------------
+export function MinhaJornada() {
+  const { dados: j, erro: e1 } = useCarga<any>('/folha/portal/jornada', null)
+  const canal = useCarga<any>('/folha/ponto/rep/estado', null)
+  const comp = useCarga<any[]>('/folha/portal/ponto/comprovantes', [])
+  const [online, setOnline] = useState(navigator.onLine)
+  const [msg, setMsg] = useState('')
+  const [erro, setErro] = useState('')
+  useEffect(() => {
+    const on = () => setOnline(true), off = () => setOnline(false)
+    window.addEventListener('online', on); window.addEventListener('offline', off)
+    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off) }
+  }, [])
+  const registrar = async () => {
+    setErro(''); setMsg('')
+    try {
+      // a hora NÃO vai do navegador: o registrador informa. A chave evita duplicar com duplo clique.
+      const t: any = await api('/folha/portal/ponto/tentativas', { body: { chave: crypto.randomUUID() } })
+      setMsg(t.estado === 'CONFIRMADA' ? `Marcação confirmada às ${hora(t.confirmada_em)}.` : 'Registro enviado; aguardando confirmação do relógio.')
+      comp.carregar()
+    } catch (e: any) { setErro(e.message) }
+  }
+  const consultar = async (t: any) => {
+    try { await api(`/folha/portal/ponto/tentativas/${t.id}/consultar`, { method: 'POST' }); comp.carregar() } catch (e: any) { setErro(e.message) }
+  }
+  if (!j) return <><div className="topo"><h1>Minha jornada</h1></div><Aviso texto={e1} /></>
+  if (!j.vinculado) return <><div className="topo"><h1>Minha jornada</h1></div><div className="aviso">{j.aviso}</div></>
+  const estado = !online ? 'OFFLINE' : (canal.dados?.estado ?? '—')
+  return <>
+    <div className="topo"><h1>Minha jornada</h1></div>
+    <Aviso texto={erro || canal.erro} />
+    {j.escala ? <div className="card"><h2>{j.escala.descricao} ({j.escala.codigo})</h2>
+      <p className="muted">{j.escala.carga_semanal} h por semana · intervalo de {j.escala.intervalo_minutos} min</p>
+      <div className="tabela"><table><thead><tr><th>Dia</th><th>Entrada</th><th>Saída</th></tr></thead>
+        <tbody>{j.escala.dias.map((d: any) => <tr key={d.dia}><td>{d.dia}</td><td>{d.entrada ?? '—'}</td><td>{d.saida ?? '—'}</td></tr>)}</tbody></table></div>
+    </div> : <div className="vazio">Sem escala vigente. Fale com o RH.</div>}
+    {j.proxima_escala && <p className="muted">Troca de escala em {dataBR(j.proxima_escala.inicio)}: {j.proxima_escala.escala.descricao}</p>}
+    <h2>Ausências programadas</h2>
+    <div className="tabela"><table><thead><tr><th>Tipo</th><th>De</th><th>Até</th></tr></thead><tbody>
+      {j.ferias.map((f: any, i: number) => <tr key={`f${i}`}><td>Férias</td><td>{dataBR(f.inicio)}</td><td>{dataBR(f.fim)}</td></tr>)}
+      {j.afastamentos.map((a: any, i: number) => <tr key={`a${i}`}><td>{rotuloCodigo(a.tipo)}</td><td>{dataBR(a.inicio)}</td><td>{dataBR(a.retorno)}</td></tr>)}
+    </tbody></table>{!j.ferias.length && !j.afastamentos.length && <div className="vazio">Nenhuma ausência programada.</div>}</div>
+    <h2>Registrar ponto</h2>
+    <p className="muted">Canal do relógio de ponto: <b>{rotuloCodigo(estado)}</b>. A hora válida é a do relógio (REP), não a do seu aparelho; o comprovante só aparece depois da confirmação.</p>
+    <div className="botoes"><button className="primario" disabled={estado !== 'ONLINE'} onClick={registrar}>Registrar ponto agora</button></div>
+    {msg && <div className="ok">{msg}</div>}
+    <div className="tabela"><table><thead><tr><th>Quando</th><th>Situação</th><th>Comprovante</th><th></th></tr></thead><tbody>
+      {comp.dados.map((t: any) => <tr key={t.id}><td>{dataBR(t.criada_em)} {hora(t.criada_em)}</td><td><span className="status">{rotuloCodigo(t.estado)}</span></td>
+        <td>{t.comprovante ?? '—'}</td><td className="acoes">{t.estado !== 'CONFIRMADA' && <button className="pequeno" onClick={() => consultar(t)}>Consultar</button>}</td></tr>)}
+    </tbody></table>{!comp.dados.length && <div className="vazio">Nenhum registro pelo canal.</div>}</div>
+  </>
+}
+
+// ---- V10-MEU-07: meus documentos -----------------------------------------------------------------------------------
+export function MeusDocumentos() {
+  const { dados: d, erro, setErro, carregar } = useCarga<any>('/folha/portal/documentos', null)
+  const ciente = async (c: any) => {
+    try { await api(`/folha/portal/comunicados/${c.id}/ciencia`, { method: 'POST' }); carregar() } catch (e: any) { setErro(e.message) }
+  }
+  if (!d) return <><div className="topo"><h1>Meus documentos</h1></div><Aviso texto={erro} /></>
+  return <>
+    <div className="topo"><h1>Meus documentos</h1></div>
+    <Aviso texto={erro} />
+    <h2>Pendências</h2>
+    <div className="tabela"><table><thead><tr><th>Item</th><th>O que fazer</th></tr></thead><tbody>
+      {d.politicas_pendentes.map((p: any) => <tr key={`p${p.politica_id}`}><td>Política {p.codigo}: {p.titulo}</td><td><a href="/portal/politicas">Ler e dar ciência</a></td></tr>)}
+      {d.assinaturas.map((a: any) => <tr key={`a${a.envelope_id}`}><td>Assinatura: {a.titulo}</td><td>Até {dataBR(a.prazo)} · <a href="/documentos/assinaturas">Assinar</a></td></tr>)}
+      {d.comunicados.filter((c: any) => !c.ciente).map((c: any) => <tr key={`c${c.id}`}><td>Comunicado: {c.titulo}</td>
+        <td className="acoes"><button className="pequeno" onClick={() => ciente(c)}>Estou ciente</button></td></tr>)}
+    </tbody></table>
+      {!d.politicas_pendentes.length && !d.assinaturas.length && d.comunicados.every((c: any) => c.ciente) && <div className="vazio">Nada pendente.</div>}</div>
+    <h2>Comunicados do RH</h2>
+    {d.comunicados.map((c: any) => <div className="card" key={c.id}><b>{c.titulo}</b> <span className="muted">{dataBR(c.publicado_em)}{c.ciente ? ' · ciente' : ''}</span><p>{c.texto}</p></div>)}
+    <h2>Holerites</h2>
+    <div className="tabela"><table><thead><tr><th>Competência</th><th>Tipo</th></tr></thead><tbody>
+      {d.holerites.map((h: any) => <tr key={h.id}><td>{String(h.mes).padStart(2, '0')}/{h.ano}</td><td>{rotuloCodigo(h.tipo)}</td></tr>)}
+    </tbody></table>{!d.holerites.length && <div className="vazio">Nenhum holerite publicado.</div>}
+      <p><a href="/folha/portal">Abrir holerite no portal do colaborador</a></p></div>
+  </>
+}
+
+// ---- MEU-T12: meu perfil e acessos ---------------------------------------------------------------------------------
+export function MeuPerfil() {
+  const { dados: p, erro, setErro, carregar } = useCarga<any>('/folha/portal/perfil', null)
+  const perfis = useCarga<any[]>('/perfis', [])
+  const [form, setForm] = useState<any | null>(null)
+  const [msg, setMsg] = useState('')
+  const idioma = async (v: string) => {
+    try { await api('/folha/portal/perfil/idioma', { method: 'PUT', body: { idioma: v } }); carregar() } catch (e: any) { setErro(e.message) }
+  }
+  const pedir = async () => {
+    try {
+      const r: any = await api('/folha/portal/perfil/solicitar-acesso', { body: { perfil_id: Number(form.perfil_id), justificativa: form.justificativa } })
+      setMsg(`Pedido ${r.numero} enviado ao seu gestor. Nada é concedido até a aprovação.`); setForm(null)
+    } catch (e: any) { setErro(e.message) }
+  }
+  if (!p) return <><div className="topo"><h1>Meu perfil e acessos</h1></div><Aviso texto={erro} /></>
+  return <>
+    <div className="topo"><h1>Meu perfil e acessos</h1>
+      <div className="botoes"><button onClick={() => setForm({ perfil_id: '', justificativa: '' })}>Solicitar acesso</button></div></div>
+    <Aviso texto={erro} />{msg && <div className="ok">{msg}</div>}
+    <p className="muted">{p.usuario.nome} · {p.usuario.email}{p.colaborador ? ` · colaborador ${p.colaborador}` : ''}</p>
+    <label>Idioma <select value={p.idioma} onChange={e => idioma(e.target.value)}>{p.idiomas.map((i: string) => <option key={i}>{i}</option>)}</select></label>
+    <h2>Perfis de acesso</h2>
+    <div className="tabela"><table><thead><tr><th>Sistema</th><th>Perfil</th></tr></thead><tbody>
+      {p.acessos.map((a: any, i: number) => <tr key={i}><td>{rotuloCodigo(a.sistema)}</td><td>{a.perfil}</td></tr>)}</tbody></table></div>
+    <h2>O que posso fazer</h2>
+    <div className="tabela"><table><thead><tr><th>Recurso</th><th>Ações</th></tr></thead><tbody>
+      {Object.entries(p.permissoes).map(([r, a]: any) => <tr key={r}><td>{rotuloCodigo(r)}</td><td>{a.join(', ')}</td></tr>)}</tbody></table></div>
+    <h2>Sessões ativas</h2>
+    <div className="tabela"><table><thead><tr><th>Início</th><th>Último uso</th><th>IP</th></tr></thead><tbody>
+      {p.sessoes.map((s: any) => <tr key={s.id}><td>{dataBR(s.criada_em)} {hora(s.criada_em)}</td><td>{hora(s.ultimo_uso)}</td><td>{s.ip}</td></tr>)}</tbody></table></div>
+    <p className="muted">Segundo fator (MFA): {p.mfa.disponivel ? 'disponível' : p.mfa.motivo}. <a href="/seguranca/mfa">Abrir Meu MFA</a> · Para corrigir seus dados cadastrais, abra uma <a href="/portal">solicitação de alteração cadastral</a>.</p>
+    {form && <Modal titulo="Solicitar acesso" onFechar={() => setForm(null)}>
+      <div className="campos">
+        <label>Perfil <select value={form.perfil_id} onChange={e => setForm({ ...form, perfil_id: e.target.value })}>
+          <option value="">Escolha</option>{perfis.dados.filter((x: any) => x.ativo).map((x: any) => <option key={x.id} value={x.id}>{x.nome} ({rotuloCodigo(x.sistema)})</option>)}</select></label>
+        <label>Justificativa <textarea rows={3} value={form.justificativa} onChange={e => setForm({ ...form, justificativa: e.target.value })} /></label>
+      </div>
+      <p className="muted">Seu gestor (pelo organograma) e a Segurança decidem. Você não aprova o próprio acesso.</p>
+      <div className="botoes"><button className="primario" onClick={pedir}>Enviar pedido</button></div>
+    </Modal>}
+  </>
+}
+
+// ---- ponto via REP: registradores, pendências e apuração (DP) ---------------------------------------------------------
+export function PontoRep() {
+  const { pode } = useAuth()
+  const reg = useCarga<any[]>('/folha/ponto/registradores', [])
+  const pend = useCarga<any[]>('/folha/ponto/pendencias', [])
+  const filiais = useCarga<any[]>('/filiais', [])
+  const [form, setForm] = useState<any | null>(null)
+  const [erro, setErro] = useState('')
+  const [msg, setMsg] = useState('')
+  const salvar = async () => {
+    try {
+      await api('/folha/ponto/registradores', { body: { ...form, filial_id: Number(form.filial_id), endpoint: form.endpoint || null } })
+      setForm(null); reg.carregar()
+    } catch (e: any) { setErro(e.message) }
+  }
+  const decidir = async (p: any, aceitar: boolean) => {
+    try { await api(`/folha/ponto/pendencias/${p.id}/decidir`, { body: { aceitar } }); pend.carregar() } catch (e: any) { setErro(e.message) }
+  }
+  const apurar = async () => {
+    try { const r: any = await api('/folha/ponto/apurar-importadas', { method: 'POST' }); setMsg(`${r.apuracoes} apuração(ões) e ${r.avisos} aviso(s) ao colaborador.`) } catch (e: any) { setErro(e.message) }
+  }
+  return <>
+    <div className="topo"><h1>Relógios de ponto (REP)</h1>
+      <div className="botoes">{pode('RH_APURACAO', 'calcular') && <button onClick={apurar}>Apurar marcações recentes</button>}
+        {pode('RH_REGISTRADOR', 'incluir') && <button className="primario" onClick={() => setForm({ filial_id: '', modalidade: 'REP-C', identificador: '', endpoint: '' })}>Novo registrador</button>}</div></div>
+    <Aviso texto={erro || reg.erro} />{msg && <div className="ok">{msg}</div>}
+    <p className="muted">Só marcações de relógios cadastrados são aceitas; o NSR não se repete no mesmo relógio e a marcação original nunca é alterada. A integração online com o REP-P contratado ainda não está ligada: o canal usa um adaptador simulado.</p>
+    <div className="tabela"><table><thead><tr><th>Filial</th><th>Modalidade</th><th>Identificador</th><th>Endpoint</th><th>Ativo</th></tr></thead><tbody>
+      {reg.dados.map((r: any) => <tr key={r.id}><td>{r.filial_id}</td><td>{r.modalidade}</td><td>{r.identificador}</td><td>{r.endpoint}</td><td>{r.ativo ? 'Sim' : 'Não'}</td></tr>)}
+    </tbody></table>{!reg.dados.length && <div className="vazio">Nenhum registrador cadastrado.</div>}</div>
+    <h2>Marcações em pendência</h2>
+    <div className="tabela"><table><thead><tr><th>Funcionário</th><th>Motivo</th><th>Situação</th><th></th></tr></thead><tbody>
+      {pend.dados.map((p: any) => <tr key={p.id}><td>{p.funcionario}</td><td>{p.motivo}</td><td>{rotuloCodigo(p.estado)}</td>
+        <td className="acoes">{pode('RH_PONTO', 'aprovar') && p.estado === 'ABERTA' && <><button className="pequeno" onClick={() => decidir(p, true)}>Aceitar</button><button className="pequeno" onClick={() => decidir(p, false)}>Recusar</button></>}</td></tr>)}
+    </tbody></table>{!pend.dados.length && <div className="vazio">Nenhuma pendência.</div>}</div>
+    {form && <Modal titulo="Novo registrador de ponto" onFechar={() => setForm(null)}>
+      <div className="campos">
+        <label>Filial <select value={form.filial_id} onChange={e => setForm({ ...form, filial_id: e.target.value })}><option value="">Escolha</option>
+          {filiais.dados.map((f: any) => <option key={f.id} value={f.id}>{f.codigo} - {f.razao_social}</option>)}</select></label>
+        <label>Modalidade <select value={form.modalidade} onChange={e => setForm({ ...form, modalidade: e.target.value })}>
+          {['REP-C', 'REP-P', 'REP-A', 'SIMULADO'].map(m => <option key={m}>{m}</option>)}</select></label>
+        <label>Identificador do relógio (nº de fabricação) <input value={form.identificador} maxLength={17} onChange={e => setForm({ ...form, identificador: e.target.value })} /></label>
+        <label>Endpoint do conector (opcional) <input value={form.endpoint} onChange={e => setForm({ ...form, endpoint: e.target.value })} /></label>
+      </div>
+      <div className="botoes"><button className="primario" onClick={salvar}>Salvar</button></div>
+    </Modal>}
+  </>
+}
+
+// ---- AUT-061: proposta de escala ---------------------------------------------------------------------------------------
+export function PropostasEscala() {
+  const { pode } = useAuth()
+  const lista = useCarga<any[]>('/folha/propostas-escala', [])
+  const escalas = useCarga<any[]>('/folha/escalas', [])
+  const deps = useCarga<any[]>('/folha/departamentos', [])
+  const [form, setForm] = useState<any | null>(null)
+  const [erro, setErro] = useState('')
+  const propor = async () => {
+    try {
+      await api('/folha/propostas-escala', { body: { escala_id: Number(form.escala_id), departamento_id: Number(form.departamento_id), inicio: form.inicio, fim: form.fim,
+        quantidade: form.quantidade ? Number(form.quantidade) : null } })
+      setForm(null); lista.carregar()
+    } catch (e: any) { setErro(e.message) }
+  }
+  const decidir = async (p: any, aprovar: boolean) => {
+    try { await api(`/folha/propostas-escala/${p.id}/decidir`, { body: { aprovar } }); lista.carregar() } catch (e: any) { setErro(e.message) }
+  }
+  return <>
+    <div className="topo"><h1>Propostas de escala</h1>
+      {pode('RH_ESCALAS', 'incluir') && <div className="botoes"><button className="primario" onClick={() => setForm({ escala_id: '', departamento_id: '', inicio: hoje(7), fim: hoje(21), quantidade: '' })}>Propor escala</button></div>}</div>
+    <Aviso texto={erro || lista.erro} />
+    <p className="muted">O sistema sugere só quem está ativo, sem férias ou afastamento no período, com a competência exigida e respeitando as 11 horas de interjornada. A escala só vale quando outra pessoa aprova.</p>
+    {lista.dados.map((p: any) => <div className="card" key={p.id}>
+      <b>Proposta {p.id}</b> · {dataBR(p.inicio)} a {dataBR(p.fim)} · <span className="status">{rotuloCodigo(p.status)}</span>
+      <div className="tabela"><table><thead><tr><th>Funcionário</th><th>Proposta</th><th>Motivo</th></tr></thead><tbody>
+        {p.itens.map((i: any) => <tr key={i.funcionario_id}><td>{i.nome}</td><td>{i.escalar ? 'Escalar' : 'Não escalar'}</td><td>{i.motivo ?? ''}</td></tr>)}</tbody></table></div>
+      {p.status === 'RASCUNHO' && pode('RH_ESCALAS', 'alterar') && <div className="botoes"><button className="pequeno" onClick={() => decidir(p, true)}>Aprovar</button><button className="pequeno" onClick={() => decidir(p, false)}>Reprovar</button></div>}
+    </div>)}
+    {!lista.dados.length && <div className="vazio">Nenhuma proposta.</div>}
+    {form && <Modal titulo="Propor escala" onFechar={() => setForm(null)}>
+      <div className="campos">
+        <label>Escala <select value={form.escala_id} onChange={e => setForm({ ...form, escala_id: e.target.value })}><option value="">Escolha</option>
+          {escalas.dados.filter((x: any) => x.ativa).map((x: any) => <option key={x.id} value={x.id}>{x.codigo} - {x.descricao}</option>)}</select></label>
+        <label>Departamento <select value={form.departamento_id} onChange={e => setForm({ ...form, departamento_id: e.target.value })}><option value="">Escolha</option>
+          {deps.dados.map((x: any) => <option key={x.id} value={x.id}>{x.descricao}</option>)}</select></label>
+        <label>Início <input type="date" value={form.inicio} onChange={e => setForm({ ...form, inicio: e.target.value })} /></label>
+        <label>Fim <input type="date" value={form.fim} onChange={e => setForm({ ...form, fim: e.target.value })} /></label>
+        <label>Quantas pessoas (opcional) <input type="number" min={1} value={form.quantidade} onChange={e => setForm({ ...form, quantidade: e.target.value })} /></label>
+      </div>
+      <div className="botoes"><button className="primario" onClick={propor}>Gerar proposta</button></div>
+    </Modal>}
+  </>
+}
+
+// ---- AUT-005 / V10-PES-03: lacunas com cursos e trilhas sugeridos -----------------------------------------------------
+export function LacunasSugestoes() {
+  const lista = useCarga<any[]>('/desenvolvimento/lacunas-sugestoes', [])
+  const [erro, setErro] = useState('')
+  const [msg, setMsg] = useState('')
+  const criar = async (l: any) => {
+    try {
+      const corpo = { ...l.pdi_pre_preenchido, acoes: l.pdi_pre_preenchido.acoes }
+      const p: any = await api('/desenvolvimento/pdis', { body: corpo })
+      setMsg(`PDI ${p.numero} criado em rascunho para ${l.funcionario}.`); lista.carregar()
+    } catch (e: any) { setErro(e.message) }
+  }
+  return <>
+    <div className="topo"><h1>Lacunas e sugestões de desenvolvimento</h1></div>
+    <Aviso texto={erro || lista.erro} />{msg && <div className="ok">{msg}</div>}
+    <div className="tabela"><table><thead><tr><th>Colaborador</th><th>Competência</th><th>Nível</th><th>Sugestões</th><th></th></tr></thead><tbody>
+      {lista.dados.map((l: any, i: number) => <tr key={i}><td>{l.funcionario}<br /><span className="muted">{l.cargo}</span></td><td>{l.competencia}</td>
+        <td>{l.nivel_comprovado} de {l.nivel_esperado}</td>
+        <td>{l.sugestoes.cursos.map((c: any) => <div key={`c${c.id}`}>Curso: {c.nome} ({c.carga_horaria} h)</div>)}
+          {l.sugestoes.trilhas.map((t: any) => <div key={`t${t.id}`}>Trilha: {t.nome}</div>)}
+          {!l.sugestoes.cursos.length && !l.sugestoes.trilhas.length && <span className="muted">Nada publicado para esta competência</span>}</td>
+        <td className="acoes">{l.pdi ? <span className="status">PDI {l.pdi}</span>
+          : l.pdi_pre_preenchido ? <button className="pequeno" onClick={() => criar(l)}>Criar PDI</button> : <span className="muted">Sem ciclo aberto</span>}</td></tr>)}
+    </tbody></table>{!lista.dados.length && <div className="vazio">Nenhuma lacuna de competência.</div>}</div>
+  </>
+}
+
+// ---- V10-PES-04: calibração e sucessão ---------------------------------------------------------------------------------
+export function CalibracaoSucessao() {
+  const ciclos = useCarga<any[]>('/desenvolvimento/desempenho/ciclos', [])
+  const [ciclo, setCiclo] = useState('')
+  const painel = useCarga<any>(ciclo ? `/desenvolvimento/desempenho/ciclos/${ciclo}/calibracao` : null, null)
+  const suc = useCarga<any[]>('/desenvolvimento/sucessao', [])
+  const [form, setForm] = useState<any | null>(null)
+  const [erro, setErro] = useState('')
+  const calibrar = async () => {
+    try {
+      await api(`/desenvolvimento/desempenho/participacoes/${form.id}/calibrar`, { body: { nota: Number(form.nota), justificativa: form.justificativa } })
+      setForm(null); painel.carregar()
+    } catch (e: any) { setErro(e.message) }
+  }
+  const concluir = async (id: number) => {
+    try { await api(`/desenvolvimento/desempenho/participacoes/${id}/calibracao/concluir`, { method: 'POST' }); painel.carregar() } catch (e: any) { setErro(e.message) }
+  }
+  return <>
+    <div className="topo"><h1>Calibração e sucessão</h1></div>
+    <Aviso texto={erro || painel.erro || suc.erro} />
+    <label>Ciclo <select value={ciclo} onChange={e => setCiclo(e.target.value)}><option value="">Escolha</option>
+      {ciclos.dados.map((c: any) => <option key={c.id} value={c.id}>{c.codigo} - {c.nome}</option>)}</select></label>
+    {painel.dados && <>
+      <p className="muted">{painel.dados.calibracao ? 'Este ciclo exige calibração antes da devolutiva.' : 'Este ciclo não exige calibração.'} O gestor avaliador e o avaliado não calibram a própria nota; a nota original e a justificativa ficam guardadas.</p>
+      <div className="cards">{painel.dados.distribuicao.map((d: any) => <div className="card kpi" key={d.faixa}><div className="rotulo">{d.rotulo}</div><div className="valor">{d.quantidade}</div></div>)}</div>
+      <div className="tabela"><table><thead><tr><th>Colaborador</th><th>Situação</th><th>Nota do gestor</th><th>Nota final</th><th></th></tr></thead><tbody>
+        {painel.dados.itens.map((i: any) => <tr key={i.id}><td>{i.funcionario}</td><td>{rotuloCodigo(i.status)}</td><td>{i.nota_original ?? i.nota_final}</td><td>{i.nota_final}</td>
+          <td className="acoes">{i.status === 'CALIBRACAO' && <><button className="pequeno" onClick={() => setForm({ id: i.id, nota: i.nota_final, justificativa: '' })}>Calibrar</button>
+            <button className="pequeno" onClick={() => concluir(i.id)}>Concluir calibração</button></>}</td></tr>)}
+      </tbody></table></div></>}
+    <h2>Sucessão por posição crítica</h2>
+    <div className="tabela"><table><thead><tr><th>Posição</th><th>Sucessor</th><th>Prontidão</th><th>Horizonte</th><th>Situação</th></tr></thead><tbody>
+      {suc.dados.map((s: any) => <tr key={s.id}><td>{s.cargo}</td><td>{s.sucessor}</td><td>{s.prontidao}%</td><td>{rotuloCodigo(s.horizonte)}</td><td>{rotuloCodigo(s.status)}</td></tr>)}
+    </tbody></table>{!suc.dados.length && <div className="vazio">Nenhuma indicação de sucessor. Registre pela simulação de carreira do colaborador.</div>}</div>
+    {form && <Modal titulo="Calibrar nota" onFechar={() => setForm(null)}>
+      <div className="campos">
+        <label>Nota calibrada (1 a 5) <input type="number" step="0.1" min={1} max={5} value={form.nota} onChange={e => setForm({ ...form, nota: e.target.value })} /></label>
+        <label>Justificativa (mínimo 30 caracteres) <textarea rows={4} value={form.justificativa} onChange={e => setForm({ ...form, justificativa: e.target.value })} /></label>
+      </div>
+      <div className="botoes"><button className="primario" onClick={calibrar}>Registrar calibração</button></div>
+    </Modal>}
+  </>
+}
+
+// ---- AUT-065 / V10-PES-05: elegibilidade SST ---------------------------------------------------------------------------
+export function ElegibilidadeSST() {
+  const { pode } = useAuth()
+  const reqs = useCarga<any[]>('/folha/sst/requisitos', [])
+  const [form, setForm] = useState<any | null>(null)
+  const [consulta, setConsulta] = useState<any>({ funcionario_id: '', escopo: 'SERVICO', chave: '' })
+  const [res, setRes] = useState<any | null>(null)
+  const [erro, setErro] = useState('')
+  const salvar = async () => {
+    try { await api('/folha/sst/requisitos', { body: { ...form, norma: form.norma || null } }); setForm(null); reqs.carregar() } catch (e: any) { setErro(e.message) }
+  }
+  const consultar = async () => {
+    try { setRes(await api(`/folha/sst/elegibilidade?funcionario_id=${consulta.funcionario_id}&escopo=${consulta.escopo}&chave=${encodeURIComponent(consulta.chave)}`)); setErro('') } catch (e: any) { setErro(e.message) }
+  }
+  return <>
+    <div className="topo"><h1>Elegibilidade SST para campo e projetos</h1>
+      {pode('RH_SST', 'incluir') && <div className="botoes"><button className="primario" onClick={() => setForm({ escopo: 'SERVICO', chave: '', norma: '', exige_aso: true, exige_epi: false, descricao: '' })}>Novo requisito</button></div>}</div>
+    <Aviso texto={erro || reqs.erro} />
+    <p className="muted">Agenda, despacho e alocação de projeto só aceitam quem tem ASO apto vigente e a norma exigida válida. A resposta mostra apenas apto ou não apto e o motivo curto, nunca o laudo. A liberação de exceção é do SST, com motivo e no máximo 30 dias.</p>
+    <div className="tabela"><table><thead><tr><th>Escopo</th><th>Chave</th><th>Norma</th><th>ASO</th><th>EPI</th><th>Descrição</th></tr></thead><tbody>
+      {reqs.dados.map((r: any) => <tr key={r.id}><td>{rotuloCodigo(r.escopo)}</td><td>{r.chave}</td><td>{r.norma ?? '—'}</td><td>{r.exige_aso ? 'Sim' : 'Não'}</td><td>{r.exige_epi ? 'Sim' : 'Não'}</td><td>{r.descricao}</td></tr>)}
+    </tbody></table>{!reqs.dados.length && <div className="vazio">Nenhum requisito cadastrado: todos são considerados aptos.</div>}</div>
+    <h2>Consultar elegibilidade</h2>
+    <div className="filtros">
+      <label>Funcionário (id) <input value={consulta.funcionario_id} onChange={e => setConsulta({ ...consulta, funcionario_id: e.target.value })} /></label>
+      <label>Escopo <select value={consulta.escopo} onChange={e => setConsulta({ ...consulta, escopo: e.target.value })}>{['SERVICO', 'CATEGORIA', 'PROJETO', 'PAPEL'].map(x => <option key={x}>{x}</option>)}</select></label>
+      <label>Chave <input value={consulta.chave} onChange={e => setConsulta({ ...consulta, chave: e.target.value })} /></label>
+      <button onClick={consultar}>Consultar</button>
+    </div>
+    {res && <div className={res.apto ? 'ok' : 'erro'}>{res.apto ? (res.liberado_por_excecao ? 'Apto por liberação de exceção do SST' : 'Apto') : `Não apto: ${res.motivos.join('; ')}`}</div>}
+    {form && <Modal titulo="Novo requisito de SST" onFechar={() => setForm(null)}>
+      <div className="campos">
+        <label>Escopo <select value={form.escopo} onChange={e => setForm({ ...form, escopo: e.target.value })}>{['SERVICO', 'CATEGORIA', 'PROJETO', 'PAPEL'].map(x => <option key={x}>{x}</option>)}</select></label>
+        <label>Chave (id do serviço/projeto, categoria ou papel) <input value={form.chave} onChange={e => setForm({ ...form, chave: e.target.value })} /></label>
+        <label>Norma exigida (ex.: NR-35) <input value={form.norma} onChange={e => setForm({ ...form, norma: e.target.value })} /></label>
+        <label><input type="checkbox" checked={form.exige_aso} onChange={e => setForm({ ...form, exige_aso: e.target.checked })} /> Exige ASO apto vigente</label>
+        <label><input type="checkbox" checked={form.exige_epi} onChange={e => setForm({ ...form, exige_epi: e.target.checked })} /> Exige EPI entregue</label>
+        <label>Descrição <input value={form.descricao} onChange={e => setForm({ ...form, descricao: e.target.value })} /></label>
+      </div>
+      <div className="botoes"><button className="primario" onClick={salvar}>Salvar</button></div>
+    </Modal>}
+  </>
+}
+
+// ---- V10-CAD-04: impacto de inativar filial ------------------------------------------------------------------------------
+export function ImpactoFilial() {
+  const filiais = useCarga<any[]>('/filiais', [])
+  const [id, setId] = useState('')
+  const imp = useCarga<any>(id ? `/corporativo/filiais/${id}/impacto-inativacao` : null, null)
+  const nomes: Record<string, string> = { contratos_vigentes: 'Contratos vigentes', titulos_abertos: 'Títulos abertos', ordens_de_compra_abertas: 'Ordens de compra abertas', itens_com_saldo_em_estoque: 'Itens com saldo em estoque' }
+  return <>
+    <div className="topo"><h1>Impacto de inativar uma filial</h1></div>
+    <Aviso texto={imp.erro || filiais.erro} />
+    <label>Filial <select value={id} onChange={e => setId(e.target.value)}><option value="">Escolha</option>
+      {filiais.dados.map((f: any) => <option key={f.id} value={f.id}>{f.codigo} - {f.razao_social}</option>)}</select></label>
+    {imp.dados && <>
+      <div className="cards">{Object.entries(imp.dados.pendencias).map(([k, v]: any) => <div className={`card kpi${v ? ' alerta' : ''}`} key={k}><div className="rotulo">{nomes[k]}</div><div className="valor">{v}</div></div>)}</div>
+      <div className={imp.dados.pode_inativar ? 'ok' : 'erro'}>{imp.dados.pode_inativar ? 'Sem pendências: a filial pode ser inativada.' : 'Há pendências. A inativação exige uma mudança societária (Mudanças organizacionais) com a exceção justificada.'}</div></>}
+  </>
+}
