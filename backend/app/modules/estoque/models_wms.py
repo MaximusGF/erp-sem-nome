@@ -99,6 +99,8 @@ class Lote(Timestamped, Base):
     status: Mapped[str] = mapped_column(String(12), default="LIBERADO", index=True)
     # LIBERADO | QUARENTENA | BLOQUEADO | REJEITADO
     motivo_bloqueio: Mapped[str | None] = mapped_column(String(255))
+    tonalidade: Mapped[str | None] = mapped_column(String(20))  # V10 EST-05
+    calibre: Mapped[str | None] = mapped_column(String(20))  # V10 EST-05
 
 
 class NumeroSerie(Timestamped, Base):

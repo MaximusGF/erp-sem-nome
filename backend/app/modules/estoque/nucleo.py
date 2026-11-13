@@ -217,12 +217,34 @@ def _ordem_fefo(db: Session, p: Posicao):
             lote.data_validade if lote and lote.data_validade else date.max, p.id)
 
 
+def _mesmo_tom(db: Session, produto_id: int, livres: list, quantidade: Decimal) -> list:
+    """Produto que rastreia tonalidade: a separação sai de um único tom/calibre (o primeiro na ordem FEFO que atende);
+    lote sem tom informado não é vendido."""
+    from app.modules.cadastros.complementos_one import ComplementoProduto
+    comp = db.scalar(select(ComplementoProduto).where(ComplementoProduto.produto_id == produto_id))
+    if comp is None or not comp.rastreia_lote_tonalidade:
+        return livres
+    grupos: dict[tuple, list] = {}
+    for p in livres:
+        lote = db.get(Lote, p.lote_id) if p.lote_id else None
+        if lote is None or not lote.tonalidade or not lote.calibre:
+            continue
+        grupos.setdefault((lote.tonalidade, lote.calibre), []).append(p)
+    if not grupos:
+        return []
+    for g in grupos.values():
+        if sum((p.quantidade for p in g), ZERO) >= quantidade:
+            return g
+    return max(grupos.values(), key=lambda g: sum((p.quantidade for p in g), ZERO))
+
+
 def sugerir_fefo(db: Session, produto_id: int, local_id: int, quantidade: Decimal,
                  hoje: date | None = None) -> list[tuple[Posicao, Decimal]]:
     """Sugestão FEFO (primeiro que vence, primeiro que sai) entre as posições liberadas fora da expedição."""
     livres = [p for p in posicoes(db, produto_id, local_id) if not _bloqueada(db, p, hoje)
               and not (p.endereco_id and db.get(Endereco, p.endereco_id).tipo == "EXPEDICAO")]
     livres.sort(key=lambda p: _ordem_fefo(db, p)[1:])
+    livres = _mesmo_tom(db, produto_id, livres, quantidade)  # V10 EST-05: um só tom/calibre por pedido
     plano, restante = [], quantidade
     for p in livres:
         if restante <= 0:
