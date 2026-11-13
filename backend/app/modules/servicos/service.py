@@ -795,6 +795,9 @@ def agendar_visita(db: Session, v: Visita, filial_id: int, coligada_id: int, cat
     if v.deslocamento_min is None:
         v.deslocamento_min = t.deslocamento_padrao_min
     validar_visita(db, t, filial_id, v.inicio, v.fim, v.uf, v.deslocamento_min, categoria, v.id)
+    from app.modules.folha import v10_sst  # claude-2 — V10 D2 (AUT-065, V10-PES-05): aptidão SST do técnico
+    v10_sst.exigir_apto(db, t.funcionario_id, [v10_sst.chave_de("CATEGORIA", categoria)] if categoria else [],
+                        v.inicio.date(), t.nome)
     db.add(v)
     db.flush()
     return v
@@ -889,6 +892,11 @@ def agendar_os(db: Session, o: OrdemServico, tecnico_id: int, inicio: datetime, 
         v.estado, v.observacao = "CANCELADA", "Reagendada"
     db.flush()
     categoria = db.get(ServicoCatalogo, o.servico_id).categoria if o.servico_id else None
+    if o.servico_id:  # claude-2 — V10 D2: requisito SST do serviço específico
+        from app.modules.folha import v10_sst
+        v10_sst.exigir_apto(db, tecnico(db, tecnico_id, o.coligada_id).funcionario_id,
+                            [v10_sst.chave_de("SERVICO", o.servico_id)], inicio.date(),
+                            tecnico(db, tecnico_id, o.coligada_id).nome)
     v = Visita(tecnico_id=tecnico_id, os_id=o.id, cliente_id=o.cliente_id, endereco=o.endereco, uf=o.uf,
                inicio=inicio, fim=fim, deslocamento_min=deslocamento)
     agendar_visita(db, v, o.filial_id, o.coligada_id, categoria)

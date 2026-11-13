@@ -635,6 +635,9 @@ def salvar_alocacao(db: Session, projeto: Projeto, dados, aloc: Alocacao | None 
         raise RegraNegocio("Só alocação em rascunho pode ser alterada")
     funcionario(db, dados.funcionario_id, projeto.coligada_id)
     atividade_do_projeto(db, projeto, dados.atividade_id)
+    from app.modules.folha import v10_sst  # claude-2 — V10 D2 (AUT-065, V10-PES-05): aptidão SST na alocação
+    v10_sst.exigir_apto(db, dados.funcionario_id, [v10_sst.chave_de("PROJETO", projeto.id),
+                                                    v10_sst.chave_de("PAPEL", dados.papel)])
     semanas = [segunda(s.semana) for s in dados.semanas]
     if len(set(semanas)) != len(semanas):
         raise RegraNegocio("Semana repetida na alocação")
