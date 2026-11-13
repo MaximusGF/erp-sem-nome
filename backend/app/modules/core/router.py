@@ -56,6 +56,11 @@ def _validar_filial(db: Session, ctx: Contexto, filial: Filial) -> None:
         raise RegraNegocio("Filial deve pertencer à coligada atual")
     if filial.cnpj[:8] != coligada.cnpj[:8]:
         raise RegraNegocio("CNPJ da filial deve ter a mesma raiz (8 primeiros caracteres) da coligada")
+    # claude-2 — V10 D2 (V10-CAD-04): inativar filial com contrato/título/OC/estoque em aberto exige a mudança societária
+    from sqlalchemy import inspect as _inspect
+    if filial.id and not filial.ativa and True in _inspect(filial).attrs.ativa.history.deleted:
+        from app.modules.corporativo.v10_filial import exigir_sem_pendencias
+        exigir_sem_pendencias(db, filial)
 
 
 @router.post("/coligadas/{id}/filiais", response_model=FilialOut, status_code=201,
