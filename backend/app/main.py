@@ -245,6 +245,13 @@ from app.modules.compras import piloto_v10 as v10a_piloto  # noqa: E402
 api.include_router(v10a_piloto.router)
 from app.modules.compras import sourcing_v10 as v10a_sourcing  # noqa: E402
 api.include_router(v10a_sourcing.router)
+from app.modules.compras import remessas_v10 as v10a_remessas  # noqa: E402
+api.include_router(v10a_remessas.router)
+api.include_router(v10a_remessas.portal)
+from app.modules.estoque import tonalidade_v10 as v10a_tom  # noqa: E402
+api.include_router(v10a_tom.router)
+from app.modules.estoque import ondas_v10 as v10a_ondas  # noqa: E402
+api.include_router(v10a_ondas.router)
 
 
 @api.get("/health", tags=["Core"])
