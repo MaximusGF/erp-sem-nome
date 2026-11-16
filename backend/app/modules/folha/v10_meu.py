@@ -150,6 +150,7 @@ def documentos(db: Session, ctx) -> dict:
     from app.modules.corporativo import service as corp
     from app.modules.documentos.models import Envelope, Signatario
     from app.modules.folha import portal
+    from app.modules.folha import dossie
     u = ctx.usuario
     f = _meu_funcionario(db, u.id)
     lidos = set(db.scalars(select(CienciaComunicado.comunicado_id).where(CienciaComunicado.usuario_id == u.id)))
@@ -157,6 +158,8 @@ def documentos(db: Session, ctx) -> dict:
         Signatario.usuario_id == u.id, Signatario.estado == "PENDENTE", Envelope.estado == "EM_ASSINATURA")
         .order_by(Envelope.prazo)).all()
     return {
+        "informes_rendimentos": [d for d in (dossie.listar(db, f.id) if f else [])
+                                 if d["categoria"] == "INFORME_RENDIMENTOS" and d["estado"] == "PUBLICADO"],
         "holerites": [{"id": h.id, "tipo": h.tipo, "ano": h.ano, "mes": h.mes}
                       for h in (portal.holerites_disponiveis(db, f) if f else [])],
         "politicas_pendentes": corp.pendentes_do_usuario(db, u.id),

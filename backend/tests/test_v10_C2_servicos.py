@@ -307,3 +307,21 @@ def test_ser05_alerta_de_sla_ordenado_por_criticidade_e_recorrencia(client):
     assert pont == sorted(pont, reverse=True)
     assert por[crit["id"]]["alerta"]["criticidade"] > por[ant["id"]]["alerta"]["criticidade"]
     assert len(linhas) == len(base) + 3
+
+
+def test_aut012_ambiente_apto_vem_da_leitura_da_engenharia(client):
+    from tests.test_engenharia import E, _ambientes
+    s = _servico(client, codigo="AGE-ENG")
+    _tecnico(client, nome="Técnico Eng")
+    cli = _cliente(client)
+    c = _ok(client.post(f"{E}/contratos", json={"cliente_id": cli, "em_obra": False, "quantidade_ambientes": 2}), 201)
+    item = c["checklist"][0]["id"]
+    c = _ambientes(client, c, ("Cozinha", "Sala"), respostas=[{"item_id": item, "resposta": "NAO"}])
+    o = _os(client, servico_id=s["id"])
+    sug = _ok(client.get(f"{API}/ordens/{o['id']}/sugestoes-agenda"))
+    eng = sug["ambiente_engenharia"]
+    assert eng["contrato_id"] == c["id"] and eng["apto"] is False and sug["ambiente_apto"] is False
+    assert {a["nome"] for a in eng["ambientes"]} == {"Cozinha", "Sala"} and eng["ambientes"][0]["impedimentos"]
+    assert _ok(client.get(f"{API}/ordens/{o['id']}/sugestoes-agenda", params={"ambiente": "cozinha"}))["ambiente_engenharia"]["ambientes"][0]["nome"] == "Cozinha"
+    _erro(client.get(f"{API}/ordens/{o['id']}/sugestoes-agenda", params={"ambiente": "Varanda"}), "não existe no contrato")
+    _erro(client.get(f"{API}/ordens/{o['id']}/sugestoes-agenda", params={"contrato_id": 999999}), "não encontrado")

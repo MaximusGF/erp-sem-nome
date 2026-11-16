@@ -261,10 +261,6 @@ def _b_mrp_simulacao(db: Session) -> str:
             continue  # sem demanda no horizonte
     return f"{feitos} simulação(ões) de MRP"
 
-# claude-2 — V10 pacote C3
-def _lembrete_visitas(db: Session) -> str:
-    from app.modules.expansao import c3
-    return f"visitas do showroom: {c3.lembrar_visitas(db)} lembrete(s) enviado(s)"
 # claude-2 — V10 pacote C2
 def _detectar_riscos(db: Session) -> str:
     from app.modules.inteligencia import prazos
@@ -274,6 +270,10 @@ def _detectar_riscos(db: Session) -> str:
 def _recalcular_promessas(db: Session) -> str:
     from app.modules.inteligencia import prazos
     return prazos.rotina_promessas(db)
+# claude-2 — V10 pacote C3
+def _lembrete_visitas(db: Session) -> str:
+    from app.modules.expansao import c3
+    return f"visitas do showroom: {c3.lembrar_visitas(db)} lembrete(s) enviado(s)"
 # claude-2 — V10 pacote D2
 def _d2_apurar_ponto(db: Session) -> str:
     from app.modules.folha import v10_ponto
@@ -357,13 +357,13 @@ ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
                       _b_mrp_simulacao),
     "cobrar_eficacia_capa": ("Cobrar a verificação de eficácia das CAPAs cuja data prevista venceu", _b_eficacia_capa),
 
-    # claude-2 — V10 pacote C3
-    "lembrete_visitas": ("Avisar consultor e recepção das visitas do showroom nas próximas horas", _lembrete_visitas),
     # claude-2 — V10 pacote C2
     "detectar_riscos": ("Detectar riscos de prazo dos compromissos (inclusive os que vencem em 3 dias) e avisar os donos",
                         _detectar_riscos),
     "recalcular_promessas": ("Recalcular as promessas de entrega aprovadas e abrir risco quando a OC atrasa",
                              _recalcular_promessas),
+    # claude-2 — V10 pacote C3
+    "lembrete_visitas": ("Avisar consultor e recepção das visitas do showroom nas próximas horas", _lembrete_visitas),
     # claude-2 — V10 pacote D2
     "d2_apurar_ponto": ("Apurar o ponto após a importação do AFD e avisar o colaborador das divergências",
                         _d2_apurar_ponto),

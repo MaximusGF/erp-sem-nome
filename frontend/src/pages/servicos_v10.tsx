@@ -100,7 +100,8 @@ export function PainelOs({ os, onFechar, onMudou }: { os: any; onFechar: () => v
       <div className="botoes"><button onClick={() => exec(() => api<any>(`${B}/ordens/${id}/sugestoes-agenda`).then(setAgenda), 'Sugestões calculadas.')}>Sugerir agenda</button></div>
       {agenda && <>
         {agenda.aviso && <div className="aviso">{agenda.aviso}</div>}
-        {agenda.ambiente_apto === false && <div className="alerta">Obra/ambiente não apto na última pré-visita.</div>}
+        {agenda.ambiente_apto === false && <div className="alerta">Obra/ambiente não apto{agenda.ambiente_engenharia?.apto === false ? ' segundo a Engenharia' : ' na última pré-visita'}.</div>}
+        {agenda.ambiente_engenharia && <p className="muted">Engenharia, contrato {agenda.ambiente_engenharia.contrato}: {agenda.ambiente_engenharia.ambientes.map((a: any) => `${a.nome} (${a.apto ? 'apto' : 'não apto'})`).join(' · ')}</p>}
         <div className="tabela"><table><thead><tr><th>Técnico</th><th>Janela</th><th>Deslocamento</th><th>Habilidade</th><th>Região</th><th></th></tr></thead>
           <tbody>{agenda.propostas.map((p: any, i: number) => <tr key={i}><td>{p.tecnico}</td><td>{dataHora(p.inicio)} a {p.fim.slice(11, 16)}</td><td>{p.deslocamento_min} min</td>
             <td>{p.habilidade_exata ? 'exata' : 'geral'}</td><td>{p.mesma_regiao ? 'sim' : '—'}</td>

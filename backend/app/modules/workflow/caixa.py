@@ -30,7 +30,7 @@ from app.modules.seguranca.service import Contexto, get_ctx, perm
 ABERTA, CONCLUIDA, FALSO_POSITIVO, CANCELADA = "ABERTA", "CONCLUIDA", "FALSO_POSITIVO", "CANCELADA"
 
 
-class Pendencia(Timestamped, Base):
+class PendenciaWorkflow(Timestamped, Base):
     __tablename__ = "wkf_pendencias"
 
     coligada_id: Mapped[int] = mapped_column(ForeignKey("coligadas.id"), index=True)
@@ -46,6 +46,10 @@ class Pendencia(Timestamped, Base):
     motivo: Mapped[str | None] = mapped_column(String(255))
     encerrada_em: Mapped[datetime | None] = mapped_column(DateTime)
     encerrada_por: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+
+
+# Alias público preservado; o registro SQLAlchemy usa o nome específico do módulo.
+Pendencia = PendenciaWorkflow
 
 
 # ---- pendências avulsas ---------------------------------------------------------------------------------------

@@ -273,6 +273,8 @@ class ParticipacaoDesempenho(Timestamped, Base):
     # claude-2 — V10 D2 (V10-PES-04): nota do gestor preservada e trilha da calibração (confidencial: só o comitê vê)
     nota_original: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
     calibracoes: Mapped[list] = mapped_column(JSON, default=list)
+    potencial: Mapped[int | None]  # V10 D2: 1 baixo, 2 médio, 3 alto; informado pelo comitê
+    impedimentos: Mapped[list] = mapped_column(JSON, default=list)  # declarações de conflito por avaliador
     devolutiva: Mapped[str | None] = mapped_column(Text)
     devolutiva_em: Mapped[datetime | None]
     ciencia_em: Mapped[datetime | None]

@@ -364,6 +364,7 @@ class Apontamento(Timestamped, Base):
     operacao_id: Mapped[int | None] = mapped_column(ForeignKey("prd_ordem_operacoes.id"))
     centro_trabalho_id: Mapped[int] = mapped_column(ForeignKey("prd_centros_trabalho.id"), index=True)
     operador: Mapped[str] = mapped_column(String(80))
+    funcionario_id: Mapped[int | None] = mapped_column(ForeignKey("funcionarios.id"))  # V10 D2
     data_inicio: Mapped[datetime] = mapped_column(DateTime)
     data_fim: Mapped[datetime] = mapped_column(DateTime)
     horas: Mapped[Decimal] = mapped_column(Numeric(15, 4), default=0)  # duração líquida (mão de obra)

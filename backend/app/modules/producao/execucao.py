@@ -396,6 +396,11 @@ def registrar_apontamento(db: Session, filial: Filial, dados, usuario_id: int) -
         centro = centro_valido(db, dados.centro_trabalho_id, filial.id)
     from app.modules.producao import manutencao_v10  # claude-2 — V10-PROD-05
     manutencao_v10.exigir_centro_liberado(db, centro.id)
+    # claude-2 — V10 pacote D2 (AUT-065): aptidão do operador no dia apontado.
+    from app.modules.folha.v10_sst import exigir_usuario
+    funcionario_id = exigir_usuario(db, filial.coligada_id, usuario_id,
+        [f"CENTRO:{centro.id}", "PAPEL:OPERADOR_PRODUCAO"], dados.data_inicio.date(),
+        getattr(dados, "funcionario_id", None), filial.id)
     if dados.data_fim <= dados.data_inicio:
         raise RegraNegocio("Data fim do apontamento deve ser posterior ao início")
     horas = q(Decimal((dados.data_fim - dados.data_inicio).total_seconds()) / 3600 - Decimal(dados.parada_minutos) / 60, 4)
@@ -417,6 +422,7 @@ def registrar_apontamento(db: Session, filial: Filial, dados, usuario_id: int) -
     from app.modules.producao import amostragem_v10  # claude-2 — V10-PROD-03
     serie = amostragem_v10.validar_serie(db, op, dados.numero_serie)
     ap = Apontamento(filial_id=filial.id, ordem_id=op.id, operacao_id=operacao.id if operacao else None,
+                     funcionario_id=funcionario_id,
                      centro_trabalho_id=centro.id, operador=dados.operador, data_inicio=dados.data_inicio,
                      data_fim=dados.data_fim, horas=horas,
                      horas_maquina=dados.horas_maquina if dados.horas_maquina is not None else horas,

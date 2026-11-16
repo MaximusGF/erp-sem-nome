@@ -58,7 +58,10 @@ def test_ferias_exigem_substituto_valido(client):
     assert r.status_code == 201 and r.json()["dados"]["substituto_nome"] == ana["nome"]
 
 
-def test_etapa_do_gestor_antes_do_dp(client):
+def test_etapa_do_gestor_antes_do_dp(client, monkeypatch):
+    from app.modules.folha import v10_meu
+    monkeypatch.setattr(v10_meu, "conflito_ferias", lambda *args: {
+        "colegas_ausentes": 2, "equipe": 4, "conflito": True, "nomes": ["Dado privado"]})
     carlos, _, cab = _vincular(client, "0001", "CARLOSGES", {"RH_PORTAL": ["consultar", "incluir"]})
     ana = funcionario(client, "0002")
     dep = client.get("/api/folha/departamentos").json()[0]["id"]
@@ -76,6 +79,10 @@ def test_etapa_do_gestor_antes_do_dp(client):
     assert client.put(f"/api/folha/organograma/{dep}", json={"responsavel_id": ana["id"]}).status_code == 200
     s = _pedido(client, cab, _segunda(), 10, ana["id"]).json()
     assert s["dados"]["etapa_gestor"] == "AGUARDANDO"
+    assert s["dados"]["conflito_equipe"] == {"colegas_ausentes": 2, "equipe": 4, "conflito": True}
+    avisos = client.get("/api/workflow/notificacoes", headers=_login(client, "anagestora@teste.local")).json()["itens"]
+    assert any(n["tipo"] == "FERIAS_EQUIPE" and "2 colega" in n["mensagem"] for n in avisos)
+    assert "Dado privado" not in str(avisos)
     r = client.post(f"/api/folha/solicitacoes/{s['id']}/atender", json={"aprovar": True, "resposta": "Aprovado"})
     assert r.status_code == 422 and "gestor" in r.text.lower()
     tarefa = client.get("/api/workflow/tarefas", headers=_login(client, "anagestora@teste.local")).json()

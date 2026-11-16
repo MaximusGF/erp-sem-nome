@@ -34,3 +34,16 @@ Contagem dos 23 itens do CSV: FEITO 17, PARCIAL 6 (MEU-T06, V10-MEU-07, MEU-T12,
 `backend/app/main.py`, `backend/app/agendador.py`, `backend/app/modules/seguranca/recursos.py`, `frontend/src/App.tsx`,
 `frontend/src/navegacao.ts` (blocos "claude-2 — V10 pacote D2"); também `folha/rh_router.py` (campo `pos_efetivacao`),
 `desenvolvimento/router_extra.py` e `pessoas.py` (calibração), `core/router.py` e `corporativo/estrutura.py` (filial).
+
+## Fechamento interno na integração GPT (2026-11-16)
+
+A tabela acima preserva o estado recebido de `v10-d2`. Nesta integração:
+
+- MEU-T06: o pedido de férias verifica a sobreposição ao abrir a etapa do gestor; grava somente contagens e notifica o gestor responsável, sem divulgar os nomes de colegas.
+- V10-MEU-07: DP publica o informe no dossiê, categoria `INFORME_RENDIMENTOS`; Meus documentos lista e baixa somente os informes do próprio colaborador. O documento é fornecido pelo DP; não foi criado cálculo fiscal de informe.
+- MEU-T12: os textos do Meu perfil seguem a preferência português/inglês/espanhol. As outras telas continuam em português. MFA real continua dependente de contratação; o item permanece PARCIAL.
+- AUT-065: apontamento identifica o funcionário pelo vínculo do login ou pelo ID informado e checa ASO/NR nos requisitos do centro e do papel `OPERADOR_PRODUCAO`; o posto verifica iniciar, retomar e concluir usando a identidade de quem iniciou.
+- V10-PES-05: agenda de engenharia verifica os requisitos `CONFERENTE_MEDICAO`/`CONFERENTE_VISTORIA` antes de confirmar ou reagendar; sem vínculo, atividade com requisito SST é recusada. Nenhum laudo é retornado.
+- V10-PES-04: calibração recebe potencial de 1 a 3 e apresenta nove combinações de desempenho/potencial; avaliador e comitê podem declarar impedimento por parentesco/conflito, bloqueando avaliação e calibração por aquela pessoa. O parentesco é declarado, não inferido de cadastros.
+
+Os cinco itens internos acima foram implementados; a validação consolidada está em `integracao_GPT.md`. No agrupamento original de 23 itens, o estado passa a 22 FEITOS (incluindo os adaptadores simulados já aceitos), 1 PARCIAL (MEU-T12), 0 NÃO FEITOS. A passagem dizia um não feito, mas o relatório de origem registra zero; o comprovante oficial/REP permanece dependência externa, sem alegação de homologação.

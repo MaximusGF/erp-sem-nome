@@ -502,6 +502,8 @@ def dispensar_autoavaliacao(db: Session, ctx, p: ParticipacaoDesempenho, papeis:
 
 
 def avaliar_gestor(db: Session, ctx, p: ParticipacaoDesempenho, papeis: set[str], dados) -> ParticipacaoDesempenho:
+    from app.modules.desenvolvimento.v10_calibracao import exigir_sem_impedimento
+    exigir_sem_impedimento(p, ctx.usuario.id)
     conferir_versao(p, dados.versao)
     if "GESTOR" not in papeis:
         raise HTTPException(403, "Só o gestor designado avalia")

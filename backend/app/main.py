@@ -230,17 +230,6 @@ api.include_router(seguranca_escopo_router)  # claude-1 — fechamento
 api.include_router(openfinance_router.router)  # claude-1 — fechamento
 api.include_router(openfinance_router.publico)  # claude-1 — fechamento
 api.include_router(seguranca_retencao_router)  # claude-1 — produção
-from app.modules.logistica import agenda as logistica_agenda  # noqa: E402  # claude-2 — V10 pacote A2
-api.include_router(logistica_agenda.router)  # claude-2 — V10 pacote A2
-api.include_router(logistica_agenda.portal)  # claude-2 — V10 pacote A2
-from app.modules.patrimonio import qr as patrimonio_qr  # noqa: E402  # claude-2 — V10 pacote A2
-api.include_router(patrimonio_qr.router)  # claude-2 — V10 pacote A2
-from app.modules.workflow.caixa import router as workflow_caixa_router  # noqa: E402  # claude-2 — V10 pacote E
-api.include_router(workflow_caixa_router)  # claude-2 — V10 pacote E
-from app.modules.documentos.v10 import router as documentos_v10_router  # noqa: E402  # claude-2 — V10 pacote E
-api.include_router(documentos_v10_router)  # claude-2 — V10 pacote E
-from app.modules.integracoes.incidentes import router as integracoes_incidentes_router  # noqa: E402  # claude-2 — V10 pacote E
-api.include_router(integracoes_incidentes_router)  # claude-2 — V10 pacote E
 from app.modules.cadastros.cep import publico as cep_publico  # noqa: E402
 api.include_router(cep_publico)  # CEP consultado pelo servidor (a CSP do site não deixa o navegador chamar o ViaCEP)
 # claude-2 — V10 pacote A
@@ -270,6 +259,11 @@ from app.modules.estoque import doca_v10 as v10a_doca  # noqa: E402
 api.include_router(v10a_doca.router)
 from app.modules.compras import provisorio_v10 as v10a_provisorio  # noqa: E402
 api.include_router(v10a_provisorio.router)
+from app.modules.logistica import agenda as logistica_agenda  # noqa: E402  # claude-2 — V10 pacote A2
+api.include_router(logistica_agenda.router)  # claude-2 — V10 pacote A2
+api.include_router(logistica_agenda.portal)  # claude-2 — V10 pacote A2
+from app.modules.patrimonio import qr as patrimonio_qr  # noqa: E402  # claude-2 — V10 pacote A2
+api.include_router(patrimonio_qr.router)  # claude-2 — V10 pacote A2
 from app.modules.comercial.captacao import publico as captacao_publico  # noqa: E402  # claude-2 — V10 pacote C
 api.include_router(captacao_publico)  # claude-2 — V10 pacote C: check-in por QR do evento
 # claude-2 — V10 pacote D2
@@ -285,6 +279,12 @@ from app.modules.folha.v10_sst import router as folha_v10_sst_router  # noqa: E4
 api.include_router(folha_v10_sst_router)
 from app.modules.desenvolvimento.v10_calibracao import router as desenvolvimento_v10_cal_router  # noqa: E402
 api.include_router(desenvolvimento_v10_cal_router)
+from app.modules.workflow.caixa import router as workflow_caixa_router  # noqa: E402  # claude-2 — V10 pacote E
+api.include_router(workflow_caixa_router)  # claude-2 — V10 pacote E
+from app.modules.documentos.v10 import router as documentos_v10_router  # noqa: E402  # claude-2 — V10 pacote E
+api.include_router(documentos_v10_router)  # claude-2 — V10 pacote E
+from app.modules.integracoes.incidentes import router as integracoes_incidentes_router  # noqa: E402  # claude-2 — V10 pacote E
+api.include_router(integracoes_incidentes_router)  # claude-2 — V10 pacote E
 
 
 @api.get("/health", tags=["Core"])

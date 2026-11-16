@@ -67,6 +67,11 @@ def iniciar(db: Session, filial: Filial, operacao_id: int, operador: str, usuari
         raise RegraNegocio(f"Operação {o.sequencia} da OP {op.numero} já está em andamento no posto")
     from app.modules.producao import manutencao_v10
     manutencao_v10.exigir_centro_liberado(db, o.centro_trabalho_id)
+    # claude-2 — V10 pacote D2: checar antes de iniciar a execução no posto.
+    from app.modules.folha.v10_sst import exigir_usuario
+    exigir_usuario(db, filial.coligada_id, usuario_id,
+                   [f"CENTRO:{o.centro_trabalho_id}", "PAPEL:OPERADOR_PRODUCAO"], datetime.now().date(),
+                   filial_id=filial.id)
     s = SessaoPosto(filial_id=filial.id, ordem_id=op.id, operacao_id=o.id, centro_trabalho_id=o.centro_trabalho_id,
                     operador=operador, usuario_id=usuario_id, inicio=datetime.now(), status="EM_ANDAMENTO")
     db.add(s)
@@ -100,6 +105,10 @@ def retomar(db: Session, filial: Filial, id_: int, usuario_id: int) -> SessaoPos
     s = _sessao(db, id_, filial.id)
     if s.status != "PAUSADA":
         raise RegraNegocio("Só sessão pausada pode ser retomada")
+    from app.modules.folha.v10_sst import exigir_usuario
+    exigir_usuario(db, filial.coligada_id, s.usuario_id,
+                   [f"CENTRO:{s.centro_trabalho_id}", "PAPEL:OPERADOR_PRODUCAO"], datetime.now().date(),
+                   filial_id=filial.id)
     _fechar_pausa(db, s, usuario_id)
     s.status = "EM_ANDAMENTO"
     db.flush()
@@ -119,8 +128,14 @@ def concluir(db: Session, filial: Filial, id_: int, dados, usuario_id: int) -> S
     if s.status == "PAUSADA":
         _fechar_pausa(db, s, usuario_id)
     fim = max(datetime.now(), s.inicio + timedelta(minutes=1))
+    # A identidade é de quem iniciou a sessão, mesmo se um supervisor concluir.
+    from app.modules.folha.v10_sst import exigir_usuario
+    funcionario_id = exigir_usuario(db, filial.coligada_id, s.usuario_id,
+                   [f"CENTRO:{s.centro_trabalho_id}", "PAPEL:OPERADOR_PRODUCAO"], s.inicio.date(),
+                   filial_id=filial.id)
     ap = execucao.registrar_apontamento(db, filial, ApontamentoIn(
-        ordem_id=s.ordem_id, operacao_id=s.operacao_id, operador=s.operador, data_inicio=s.inicio, data_fim=fim,
+        ordem_id=s.ordem_id, operacao_id=s.operacao_id, operador=s.operador, funcionario_id=funcionario_id,
+        data_inicio=s.inicio, data_fim=fim,
         quantidade_boa=Decimal(dados.quantidade_boa), quantidade_refugo=Decimal(dados.quantidade_refugo),
         parada_minutos=s.minutos_pausa, justificativa_perda=dados.justificativa_perda,
         finaliza_operacao=dados.finaliza_operacao, observacao="Apontado no posto"), usuario_id)

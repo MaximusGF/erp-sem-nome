@@ -363,12 +363,12 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/administracao/extensoes', <Adm.Extensoes />],
   ['/administracao/retencao-auditoria', <RetencaoAuditoria />],  // claude-1 — produção
   ['/administracao/retencao-auditoria', <RetencaoAuditoria />],  // claude-1 — produção
+  // claude-2 — V10 pacote C2
+  ['/servicos/pos-venda', <SrvV10.PosVenda />],
   ['/meu-espaco', <D2.MeuEspacoInicio />], ['/meu-espaco/jornada', <D2.MinhaJornada />], ['/meu-espaco/documentos', <D2.MeusDocumentos />], ['/meu-espaco/perfil', <D2.MeuPerfil />], // claude-2 — V10 pacote D2
   ['/folha/ponto-rep', <D2.PontoRep />], ['/folha/propostas-escala', <D2.PropostasEscala />], ['/rh/lacunas-sugestoes', <D2.LacunasSugestoes />], ['/rh/calibracao-sucessao', <D2.CalibracaoSucessao />], // claude-2 — V10 pacote D2
   ['/folha/elegibilidade-sst', <D2.ElegibilidadeSST />], ['/config/filiais-impacto', <D2.ImpactoFilial />], // claude-2 — V10 pacote D2
   ['/config/coligadas', <Seg.Coligadas />], ['/config/filiais', <C.Filiais />], ['/config/tipos-movimento', <C.TiposMovimento />],
-  // claude-2 — V10 pacote C2
-  ['/servicos/pos-venda', <SrvV10.PosVenda />],
   // claude-2 — V10 pacote E
   ['/documentos/classificacao', <V10E.ClassificacaoDocumentos />], ['/integracoes/incidentes', <V10E.IncidentesIntegracao />], ['/p/:codigo', <V10E.AbrirPorQr />],
 ]

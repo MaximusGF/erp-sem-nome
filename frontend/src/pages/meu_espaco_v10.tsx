@@ -168,7 +168,7 @@ export function CentralAvisos() {
 }
 
 // ---- Dossiê do funcionário (MEU-T10): o colaborador vê os próprios; o DP anexa e vê de qualquer funcionário ------------
-const CATEGORIAS_DOSSIE = [['CONTRATO', 'Contrato'], ['ASO', 'ASO'], ['DOCUMENTO_PESSOAL', 'Documento pessoal'], ['ATESTADO', 'Atestado'], ['TERMO', 'Termo'], ['CERTIFICADO', 'Certificado'], ['OUTRO', 'Outro']]
+const CATEGORIAS_DOSSIE = [['CONTRATO', 'Contrato'], ['ASO', 'ASO'], ['DOCUMENTO_PESSOAL', 'Documento pessoal'], ['ATESTADO', 'Atestado'], ['TERMO', 'Termo'], ['CERTIFICADO', 'Certificado'], ['INFORME_RENDIMENTOS', 'Informe de rendimentos'], ['OUTRO', 'Outro']]
 
 async function baixarDossie(id: number, nome: string) {
   const headers: Record<string, string> = {}

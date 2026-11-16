@@ -512,7 +512,7 @@ export function ApontamentosProducao() {
   const abrir = (id: number) => api(`/producao/apontamentos/${id}`).then(setSel).catch(e => setErro(e.message))
   const salvar = () => tentar(() => api(form.id ? `/producao/apontamentos/${form.id}` : '/producao/apontamentos', { method: form.id ? 'PUT' : 'POST', body: form.id
     ? { operador: form.operador, justificativa_perda: form.justificativa_perda || null, observacao: form.observacao || null }
-    : { ordem_id: n(form.ordem_id), operacao_id: n(form.operacao_id), centro_trabalho_id: n(form.centro_trabalho_id), operador: form.operador, data_inicio: form.data_inicio, data_fim: form.data_fim, quantidade_boa: Number(form.quantidade_boa || 0),
+    : { ordem_id: n(form.ordem_id), operacao_id: n(form.operacao_id), centro_trabalho_id: n(form.centro_trabalho_id), funcionario_id: n(form.funcionario_id), operador: form.operador, data_inicio: form.data_inicio, data_fim: form.data_fim, quantidade_boa: Number(form.quantidade_boa || 0),
       quantidade_refugo: Number(form.quantidade_refugo || 0), horas_maquina: form.horas_maquina === '' ? null : Number(form.horas_maquina), parada_minutos: Number(form.parada_minutos || 0), justificativa_perda: form.justificativa_perda || null,
       finaliza_operacao: form.finaliza_operacao, observacao: form.observacao || null, consumos: form.consumos.map((c: any) => ({ componente_id: n(c.componente_id), quantidade: Number(c.quantidade), lote_id: n(c.lote_id) })) } }),
     setErro, r => { setForm(null); setSel(r); carregar(); apoio.carregarOrdens() })
@@ -550,6 +550,8 @@ export function ApontamentosProducao() {
             {op && op.operacoes.length > 0 ? <label className="span2">Etapa (operação) *<Sel itens={op.operacoes.filter((o: any) => o.status !== 'CONCLUIDA')} value={form.operacao_id} rotulo={o => `${o.sequencia} - ${o.descricao} (${o.centro_trabalho})`} onChange={v => setForm({ ...form, operacao_id: v })} /></label>
               : <label className="span2">Centro de trabalho *<Sel itens={apoio.centros} value={form.centro_trabalho_id} rotulo={apoio.rotCentro} onChange={v => setForm({ ...form, centro_trabalho_id: v })} /></label>}
             <label className="span2">Operador *<input value={form.operador} onChange={e => setForm({ ...form, operador: e.target.value })} /></label>
+            {/* claude-2 — V10 pacote D2: identidade para checagem de SST */}
+            <label>Funcionário do operador (ID, opcional se o login estiver vinculado)<input type="number" min="1" value={form.funcionario_id ?? ''} onChange={e => setForm({ ...form, funcionario_id: e.target.value })} /></label>
             <label>Início<input type="datetime-local" value={form.data_inicio} onChange={e => setForm({ ...form, data_inicio: e.target.value })} /></label>
             <label>Fim<input type="datetime-local" value={form.data_fim} onChange={e => setForm({ ...form, data_fim: e.target.value })} /></label>
             <label>Quantidade boa<input type="number" step="any" value={form.quantidade_boa} onChange={e => setForm({ ...form, quantidade_boa: e.target.value })} /></label>

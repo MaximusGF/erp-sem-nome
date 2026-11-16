@@ -23,3 +23,14 @@ Nota: o backend de V10-PROD-04/PROJ-06 (`expansao/v10_gestao.py` e as 3 pequenas
 | V10-COM-06 | FEITO | Aviso de mudança de prazo ao cliente com motivo, marcos por item no portal e ciência/concordância; e-mail só registrado como canal | `inteligencia/prazos.py`, `portal_cliente/router.py`, `portal_cliente.tsx`, `inteligencia.tsx` | `test_com06...` | 163dd39, 0947d70 |
 
 Contratação externa pendente: provedor de fala (relatório por voz), servidor de e-mail/WhatsApp para o aviso real de prazo e a pesquisa de satisfação, serviço de distância/rotas para o deslocamento.
+
+## Conferência na integração GPT (2026-11-16)
+
+A tabela anterior é o relato de origem e estava desatualizada em três pontos:
+
+- AUT-012: os quatro arquivos pendentes foram aplicados na `claude-2`, preservando o worktree de origem. A sugestão de agenda agora cruza pré-visita e aptidão dos ambientes da Engenharia, na mesma empresa e cliente, permitindo selecionar contrato/ambiente. Os 13 testes de serviços passaram.
+- V10-SER-03: o código já commitado enfileira entrada, saída, pausa, retomada e consumo pela mesma função da tela. A API testa reenvio idempotente. Não há teste de navegador para IndexedDB/service worker de Serviços: a validação de uso offline no aparelho continua pendente (PARCIAL quanto à verificação completa).
+- V10-SER-05: a pontuação e a ordenação por criticidade/recorrência já estavam implementadas e o teste correspondente passou. Não se afirma que uma NC/CAPA seja aberta automaticamente pela reincidência; esse trecho continua fora do pacote.
+- V10-PROD-04: na integração B/C2/C3, os três efeitos reaproveitam uma única nova versão de ficha. Alteração estruturada de componentes ativa a nova versão; sem essa estrutura, permanece rascunho. O aviso de C2 informa o estado efetivo.
+
+O diff dos quatro arquivos foi incorporado à entrega integrada; nada foi descartado no worktree `v10-c2`. Dependências externas permanecem como descritas acima.

@@ -18,7 +18,7 @@ from app.modules.folha.models import Funcionario
 from app.modules.folha.rh_models import ExameOcupacional, ResultadoTreinamento, Treinamento
 from app.modules.seguranca.service import Contexto, perm
 
-ESCOPOS = ("SERVICO", "CATEGORIA", "PROJETO", "PAPEL")
+ESCOPOS = ("SERVICO", "CATEGORIA", "PROJETO", "PAPEL", "CENTRO")
 
 
 class RequisitoSST(Timestamped, Base):
@@ -134,6 +134,24 @@ def exigir_apto(db: Session, funcionario_id: int | None, chaves: list[str], dia:
 
 
 # ---- rotas ---------------------------------------------------------------------------------------------
+
+def exigir_usuario(db: Session, coligada_id: int, usuario_id: int, chaves: list[str], dia: date,
+                   funcionario_id: int | None = None, filial_id: int | None = None) -> int | None:
+    """V10 D2: resolve a identidade antes da checagem, sem aceitar nome livre como prova de aptidão."""
+    from app.modules.folha.models import IdentidadeFuncionario
+    fid = funcionario_id or db.scalar(select(IdentidadeFuncionario.funcionario_id).where(
+        IdentidadeFuncionario.usuario_id == usuario_id, IdentidadeFuncionario.status == "VINCULADA"))
+    if fid is None:
+        if _requisitos(db, coligada_id, chaves):
+            raise RegraNegocio("Atividade com requisito SST exige funcionário identificado e vinculado")
+        return None
+    f = db.get(Funcionario, fid)
+    if f is None or _coligada_do(db, f) != coligada_id or (filial_id and f.filial_id != filial_id):
+        raise RegraNegocio("Funcionário fora da empresa ou filial da atividade")
+    if f.situacao != "ATIVO":
+        raise RegraNegocio("Funcionário inativo não pode executar a atividade")
+    exigir_apto(db, fid, chaves, dia)
+    return fid
 
 router = APIRouter(prefix="/folha/sst", tags=["RH / V10 D2 — elegibilidade SST"])
 

@@ -72,6 +72,9 @@ def verificar_vaga(db: Session, coligada_id: int, dia: date, hora: time, etapa: 
     u = db.get(Usuario, conferente_id)
     if u is None or not u.ativo or (conferente_id not in ativos and not u.admin):
         raise RegraNegocio("Conferente inativo ou sem permissão de executar visitas")
+    # claude-2 — V10 pacote D2 (V10-PES-05): agenda verifica SST sem expor laudos.
+    from app.modules.folha.v10_sst import exigir_usuario
+    exigir_usuario(db, coligada_id, conferente_id, [f"PAPEL:CONFERENTE_{etapa}"], dia)
     capacidade = cfg.capacidade_medicao if etapa == MEDICAO else cfg.capacidade_vistoria
     mesma_etapa, todas = _ocupacao(db, coligada_id, dia, etapa, ignorar)
     do_conferente = [s for s in mesma_etapa if s.conferente_id == conferente_id]

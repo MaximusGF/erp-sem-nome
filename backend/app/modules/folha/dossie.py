@@ -18,7 +18,7 @@ from app.modules.folha.portal import meu_funcionario
 from app.modules.folha.rh_comum import funcionario_do_escopo
 from app.modules.seguranca.service import Contexto, get_ctx, perm
 
-CATEGORIAS = ("CONTRATO", "ASO", "DOCUMENTO_PESSOAL", "ATESTADO", "TERMO", "CERTIFICADO", "OUTRO")
+CATEGORIAS = ("CONTRATO", "ASO", "DOCUMENTO_PESSOAL", "ATESTADO", "TERMO", "CERTIFICADO", "INFORME_RENDIMENTOS", "OUTRO")
 router = APIRouter(prefix="/folha", tags=["RH / Dossiê do funcionário"])
 
 

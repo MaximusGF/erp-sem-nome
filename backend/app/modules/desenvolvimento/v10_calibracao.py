@@ -15,7 +15,7 @@ from app.database import Base, Timestamped, get_db
 from app.modules.desenvolvimento import pessoas as ps
 from app.modules.desenvolvimento.models_extra import CicloDesempenho, ParticipacaoDesempenho, TrilhaCarreira
 from app.modules.folha.models import Cargo, Funcionario, IdentidadeFuncionario
-from app.modules.seguranca.service import Contexto, perm
+from app.modules.seguranca.service import Contexto, get_ctx, perm
 
 CAL = "RH_CALIBRACAO"
 SUC = "RH_SUCESSAO"
@@ -59,13 +59,22 @@ def distribuicao(db: Session, ciclo_id: int) -> list[dict]:
     return [{"faixa": k, "rotulo": r, "quantidade": sum(1 for n in notas if lo <= n < hi)} for k, r, lo, hi in FAIXAS]
 
 
-def calibrar(db: Session, ctx, p: ParticipacaoDesempenho, nota: Decimal, justificativa: str) -> ParticipacaoDesempenho:
+def exigir_sem_impedimento(p: ParticipacaoDesempenho, usuario_id: int) -> None:
+    if any(i["usuario_id"] == usuario_id for i in (p.impedimentos or [])):
+        raise RegraNegocio("Avaliador impedido por vínculo declarado; encaminhe a outro avaliador")
+
+
+def calibrar(db: Session, ctx, p: ParticipacaoDesempenho, nota: Decimal, justificativa: str,
+             potencial: int | None = None) -> ParticipacaoDesempenho:
+    exigir_sem_impedimento(p, ctx.usuario.id)
     if p.status != "CALIBRACAO":
         raise RegraNegocio("A calibração acontece depois da avaliação do gestor e antes da devolutiva")
     if len((justificativa or "").strip()) < 30:
         raise RegraNegocio("Justificativa da calibração: informe ao menos 30 caracteres")
     if not Decimal(1) <= nota <= Decimal(5):
         raise RegraNegocio("Nota calibrada de 1 a 5")
+    if potencial is not None and potencial not in (1, 2, 3):
+        raise RegraNegocio("Potencial de 1 a 3")
     if ctx.usuario.id == p.gestor_id or db.scalar(select(IdentidadeFuncionario.id).where(
             IdentidadeFuncionario.funcionario_id == p.funcionario_id, IdentidadeFuncionario.usuario_id == ctx.usuario.id,
             IdentidadeFuncionario.status == "VINCULADA")):
@@ -76,8 +85,11 @@ def calibrar(db: Session, ctx, p: ParticipacaoDesempenho, nota: Decimal, justifi
     p.calibracoes = [*(p.calibracoes or []), {"usuario_id": ctx.usuario.id, "usuario": ctx.usuario.nome,
                                               "de": float(p.nota_final), "para": float(nota),
                                               "justificativa": justificativa.strip(),
+                                              "potencial_anterior": p.potencial, "potencial": potencial,
                                               "em": datetime.now().isoformat(timespec="seconds")}]
     p.nota_final = nota
+    if potencial is not None:
+        p.potencial = potencial
     db.flush()
     return p
 
@@ -150,19 +162,28 @@ def painel_calibracao(id: int, ctx: Contexto = Depends(perm(CAL, "consultar")), 
         if p.status in ("CALIBRACAO", "DEVOLUTIVA", "CONCLUIDA"):
             f = db.get(Funcionario, p.funcionario_id)
             itens.append({"id": p.id, "funcionario": f.nome, "status": p.status, "nota_original": p.nota_original,
-                          "nota_final": p.nota_final, "calibracoes": p.calibracoes or []})
-    return {"ciclo": c.codigo, "calibracao": c.calibracao, "itens": itens, "distribuicao": distribuicao(db, id)}
+                          "nota_final": p.nota_final, "potencial": p.potencial, "calibracoes": p.calibracoes or [],
+                          "impedido": any(i["usuario_id"] == ctx.usuario.id for i in (p.impedimentos or []))})
+    caixas = [{"desempenho": desempenho, "potencial": potencial, "quantidade": 0}
+              for potencial in (1, 2, 3) for desempenho in (1, 2, 3)]
+    for it in itens:
+        if it["potencial"] and it["nota_final"] is not None:
+            faixa = 1 if it["nota_final"] < 3 else 2 if it["nota_final"] < 4 else 3
+            next(c for c in caixas if c["desempenho"] == faixa and c["potencial"] == it["potencial"])["quantidade"] += 1
+    return {"ciclo": c.codigo, "calibracao": c.calibracao, "itens": itens, "distribuicao": distribuicao(db, id),
+            "nove_caixas": caixas, "sem_potencial": sum(i["potencial"] is None for i in itens)}
 
 
 class CalibrarIn(BaseModel):
     nota: Decimal
     justificativa: str = Field(min_length=1)
+    potencial: int | None = Field(default=None, ge=1, le=3)
 
 
 @router.post("/desempenho/participacoes/{id}/calibrar")
 def calibrar_nota(id: int, dados: CalibrarIn, ctx: Contexto = Depends(perm(CAL, "calibrar")),
                   db: Session = Depends(get_db)):
-    p = calibrar(db, ctx, _participacao(db, ctx, id), dados.nota, dados.justificativa)
+    p = calibrar(db, ctx, _participacao(db, ctx, id), dados.nota, dados.justificativa, dados.potencial)
     db.commit()
     return {"id": p.id, "status": p.status, "nota_original": p.nota_original, "nota_final": p.nota_final,
             "calibracoes": p.calibracoes}
@@ -170,9 +191,30 @@ def calibrar_nota(id: int, dados: CalibrarIn, ctx: Contexto = Depends(perm(CAL, 
 
 @router.post("/desempenho/participacoes/{id}/calibracao/concluir")
 def concluir(id: int, ctx: Contexto = Depends(perm(CAL, "calibrar")), db: Session = Depends(get_db)):
-    p = concluir_calibracao(db, _participacao(db, ctx, id))
+    p = _participacao(db, ctx, id)
+    exigir_sem_impedimento(p, ctx.usuario.id)
+    p = concluir_calibracao(db, p)
     db.commit()
     return {"id": p.id, "status": p.status}
+
+
+class ImpedimentoIn(BaseModel):
+    motivo: str = Field(min_length=10, max_length=300)
+
+
+@router.post("/desempenho/participacoes/{id}/impedimento")
+def declarar_impedimento(id: int, dados: ImpedimentoIn, ctx: Contexto = Depends(get_ctx),
+                         db: Session = Depends(get_db)):
+    p = _participacao(db, ctx, id)
+    if p.gestor_id != ctx.usuario.id and not ctx.pode(CAL, "calibrar"):
+        raise HTTPException(403, "Somente o avaliador ou membro do comitê declara seu impedimento")
+    if p.status in ("CONCLUIDA", "CANCELADA"):
+        raise RegraNegocio("Avaliação encerrada")
+    if not any(i["usuario_id"] == ctx.usuario.id for i in (p.impedimentos or [])):
+        p.impedimentos = [*(p.impedimentos or []), {"usuario_id": ctx.usuario.id,
+            "motivo": dados.motivo.strip(), "em": datetime.now().isoformat(timespec="seconds")}]
+    db.commit()
+    return {"id": p.id, "impedido": True}
 
 
 class SucessaoIn(BaseModel):

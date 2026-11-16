@@ -1,7 +1,7 @@
 // claude-2 — V10 pacote D2: Meu espaço (início, jornada, documentos, perfil), ponto via REP, proposta de escala,
 // lacunas com sugestão de curso, calibração e sucessão, elegibilidade SST e impacto de inativar filial.
 import { useCallback, useEffect, useState } from 'react'
-import { api, dataBR, hoje } from '../api'
+import { api, baixar, dataBR, hoje } from '../api'
 import { useAuth } from '../auth'
 import Modal from '../components/Modal'
 import { rotuloCodigo } from '../rotulos'
@@ -138,49 +138,104 @@ export function MeusDocumentos() {
       {d.holerites.map((h: any) => <tr key={h.id}><td>{String(h.mes).padStart(2, '0')}/{h.ano}</td><td>{rotuloCodigo(h.tipo)}</td></tr>)}
     </tbody></table>{!d.holerites.length && <div className="vazio">Nenhum holerite publicado.</div>}
       <p><a href="/folha/portal">Abrir holerite no portal do colaborador</a></p></div>
+    <h2>Informes de rendimentos</h2>
+    {(d.informes_rendimentos || []).map((i: any) => <p key={i.id}>{i.titulo} · <button onClick={() => baixar(`/folha/dossie-documentos/${i.id}/arquivo`, { nome: i.arquivo }).catch(e => setErro(e.message))}>Baixar</button></p>)}
+    {!d.informes_rendimentos?.length && <p className="muted">Nenhum informe publicado pelo DP.</p>}
   </>
 }
 
 // ---- MEU-T12: meu perfil e acessos ---------------------------------------------------------------------------------
+const PERFIL_IDIOMAS: Record<string, Record<string, string>> = {
+  "en-US": {
+    "Meu perfil e acessos": "My profile and access",
+    "Solicitar acesso": "Request access",
+    "Idioma": "Language",
+    "Perfis de acesso": "Access profiles",
+    "Sistema": "System",
+    "Perfil": "Profile",
+    "O que posso fazer": "What I can do",
+    "Recurso": "Resource",
+    "Ações": "Actions",
+    "Sessões ativas": "Active sessions",
+    "Início": "Started",
+    "Último uso": "Last used",
+    "Escolha": "Choose",
+    "Justificativa": "Reason",
+    "Enviar pedido": "Send request",
+    "Seu gestor (pelo organograma) e a Segurança decidem. Você não aprova o próprio acesso.": "Your manager and Security decide. You cannot approve your own access.",
+    "Segundo fator ainda não contratado": "Second factor has not been contracted yet",
+    "Abrir Meu MFA": "Open my MFA",
+    "Segundo fator (MFA)": "Second factor (MFA)",
+    "Para corrigir seus dados cadastrais, abra uma solicitação no portal.": "To correct your personal details, open a request in the portal.",
+    "Solicitar alteração cadastral": "Request a personal data change",
+    "Pedido enviado ao seu gestor. A concessão depende de aprovação.": "Request sent to your manager. Access requires approval."
+  },
+  "es-ES": {
+    "Meu perfil e acessos": "Mi perfil y accesos",
+    "Solicitar acesso": "Solicitar acceso",
+    "Idioma": "Idioma",
+    "Perfis de acesso": "Perfiles de acceso",
+    "Sistema": "Sistema",
+    "Perfil": "Perfil",
+    "O que posso fazer": "Qué puedo hacer",
+    "Recurso": "Recurso",
+    "Ações": "Acciones",
+    "Sessões ativas": "Sesiones activas",
+    "Início": "Inicio",
+    "Último uso": "Último uso",
+    "Escolha": "Elija",
+    "Justificativa": "Justificación",
+    "Enviar pedido": "Enviar solicitud",
+    "Seu gestor (pelo organograma) e a Segurança decidem. Você não aprova o próprio acesso.": "Su responsable y Seguridad deciden. No puede aprobar su propio acceso.",
+    "Segundo fator ainda não contratado": "Segundo factor todavía no contratado",
+    "Abrir Meu MFA": "Abrir mi MFA",
+    "Segundo fator (MFA)": "Segundo factor (MFA)",
+    "Para corrigir seus dados cadastrais, abra uma solicitação no portal.": "Para corregir sus datos personales, abra una solicitud en el portal.",
+    "Solicitar alteração cadastral": "Solicitar cambio de datos",
+    "Pedido enviado ao seu gestor. A concessão depende de aprovação.": "Solicitud enviada a su responsable. El acceso requiere aprobación."
+  }
+}
+
 export function MeuPerfil() {
   const { dados: p, erro, setErro, carregar } = useCarga<any>('/folha/portal/perfil', null)
   const perfis = useCarga<any[]>('/perfis', [])
   const [form, setForm] = useState<any | null>(null)
   const [msg, setMsg] = useState('')
+  const t = (texto: string) => PERFIL_IDIOMAS[p?.idioma]?.[texto] || texto
   const idioma = async (v: string) => {
     try { await api('/folha/portal/perfil/idioma', { method: 'PUT', body: { idioma: v } }); carregar() } catch (e: any) { setErro(e.message) }
   }
   const pedir = async () => {
     try {
       const r: any = await api('/folha/portal/perfil/solicitar-acesso', { body: { perfil_id: Number(form.perfil_id), justificativa: form.justificativa } })
-      setMsg(`Pedido ${r.numero} enviado ao seu gestor. Nada é concedido até a aprovação.`); setForm(null)
+      setMsg(`${r.numero}: ${t("Pedido enviado ao seu gestor. A concessão depende de aprovação.")}`); setForm(null)
     } catch (e: any) { setErro(e.message) }
   }
-  if (!p) return <><div className="topo"><h1>Meu perfil e acessos</h1></div><Aviso texto={erro} /></>
+  if (!p) return <><div className="topo"><h1>{t('Meu perfil e acessos')}</h1></div><Aviso texto={erro} /></>
   return <>
-    <div className="topo"><h1>Meu perfil e acessos</h1>
-      <div className="botoes"><button onClick={() => setForm({ perfil_id: '', justificativa: '' })}>Solicitar acesso</button></div></div>
+    <div className="topo"><h1>{t('Meu perfil e acessos')}</h1>
+      <div className="botoes"><button onClick={() => setForm({ perfil_id: '', justificativa: '' })}>{t('Solicitar acesso')}</button></div></div>
     <Aviso texto={erro} />{msg && <div className="ok">{msg}</div>}
     <p className="muted">{p.usuario.nome} · {p.usuario.email}{p.colaborador ? ` · colaborador ${p.colaborador}` : ''}</p>
-    <label>Idioma <select value={p.idioma} onChange={e => idioma(e.target.value)}>{p.idiomas.map((i: string) => <option key={i}>{i}</option>)}</select></label>
-    <h2>Perfis de acesso</h2>
-    <div className="tabela"><table><thead><tr><th>Sistema</th><th>Perfil</th></tr></thead><tbody>
+    <label>{t('Idioma')} <select value={p.idioma} onChange={e => idioma(e.target.value)}>{p.idiomas.map((i: string) => <option key={i}>{i}</option>)}</select></label>
+    <h2>{t('Perfis de acesso')}</h2>
+    <div className="tabela"><table><thead><tr><th>{t('Sistema')}</th><th>{t('Perfil')}</th></tr></thead><tbody>
       {p.acessos.map((a: any, i: number) => <tr key={i}><td>{rotuloCodigo(a.sistema)}</td><td>{a.perfil}</td></tr>)}</tbody></table></div>
-    <h2>O que posso fazer</h2>
-    <div className="tabela"><table><thead><tr><th>Recurso</th><th>Ações</th></tr></thead><tbody>
+    <h2>{t('O que posso fazer')}</h2>
+    <div className="tabela"><table><thead><tr><th>{t('Recurso')}</th><th>{t('Ações')}</th></tr></thead><tbody>
       {Object.entries(p.permissoes).map(([r, a]: any) => <tr key={r}><td>{rotuloCodigo(r)}</td><td>{a.join(', ')}</td></tr>)}</tbody></table></div>
-    <h2>Sessões ativas</h2>
-    <div className="tabela"><table><thead><tr><th>Início</th><th>Último uso</th><th>IP</th></tr></thead><tbody>
+    <h2>{t('Sessões ativas')}</h2>
+    <div className="tabela"><table><thead><tr><th>{t('Início')}</th><th>{t('Último uso')}</th><th>IP</th></tr></thead><tbody>
       {p.sessoes.map((s: any) => <tr key={s.id}><td>{dataBR(s.criada_em)} {hora(s.criada_em)}</td><td>{hora(s.ultimo_uso)}</td><td>{s.ip}</td></tr>)}</tbody></table></div>
-    <p className="muted">Segundo fator (MFA): {p.mfa.disponivel ? 'disponível' : p.mfa.motivo}. <a href="/seguranca/mfa">Abrir Meu MFA</a> · Para corrigir seus dados cadastrais, abra uma <a href="/portal">solicitação de alteração cadastral</a>.</p>
-    {form && <Modal titulo="Solicitar acesso" onFechar={() => setForm(null)}>
+    <p className="muted">{t('Segundo fator (MFA)')}: {p.mfa.disponivel ? '✓' : t(p.mfa.motivo)}. <a href="/seguranca/mfa">{t('Abrir Meu MFA')}</a> · {t('Para corrigir seus dados cadastrais, abra uma solicitação no portal.')} <a href="/portal">{t('Solicitar alteração cadastral')}</a></p>
+    {form && <Modal titulo={t("Solicitar acesso")} onFechar={() => setForm(null)}>
       <div className="campos">
-        <label>Perfil <select value={form.perfil_id} onChange={e => setForm({ ...form, perfil_id: e.target.value })}>
-          <option value="">Escolha</option>{perfis.dados.filter((x: any) => x.ativo).map((x: any) => <option key={x.id} value={x.id}>{x.nome} ({rotuloCodigo(x.sistema)})</option>)}</select></label>
-        <label>Justificativa <textarea rows={3} value={form.justificativa} onChange={e => setForm({ ...form, justificativa: e.target.value })} /></label>
+        <label>{t('Perfil')} <select value={form.perfil_id} onChange={e => setForm({ ...form, perfil_id: e.target.value })}>
+          <option value="">{t('Escolha')}</option>{perfis.dados.filter((x: any) => x.ativo).map((x: any) => <option key={x.id} value={x.id}>{x.nome} ({rotuloCodigo(x.sistema)})</option>)}</select></label>
+        <label>{t('Justificativa')} <textarea rows={3} value={form.justificativa} onChange={e => setForm({ ...form, justificativa: e.target.value })} /></label>
       </div>
-      <p className="muted">Seu gestor (pelo organograma) e a Segurança decidem. Você não aprova o próprio acesso.</p>
-      <div className="botoes"><button className="primario" onClick={pedir}>Enviar pedido</button></div>
+      <p className="muted">{t('Seu gestor (pelo organograma) e a Segurança decidem. Você não aprova o próprio acesso.')}</p>
+      <div className="botoes"><button className="primario" onClick={pedir}>{t('Enviar pedido')}</button></div>
     </Modal>}
   </>
 }
@@ -316,7 +371,7 @@ export function CalibracaoSucessao() {
   const [erro, setErro] = useState('')
   const calibrar = async () => {
     try {
-      await api(`/desenvolvimento/desempenho/participacoes/${form.id}/calibrar`, { body: { nota: Number(form.nota), justificativa: form.justificativa } })
+      await api(`/desenvolvimento/desempenho/participacoes/${form.id}/${form.impedimento ? 'impedimento' : 'calibrar'}`, { body: form.impedimento ? { motivo: form.justificativa } : { nota: Number(form.nota), potencial: form.potencial ? Number(form.potencial) : null, justificativa: form.justificativa } })
       setForm(null); painel.carregar()
     } catch (e: any) { setErro(e.message) }
   }
@@ -331,21 +386,26 @@ export function CalibracaoSucessao() {
     {painel.dados && <>
       <p className="muted">{painel.dados.calibracao ? 'Este ciclo exige calibração antes da devolutiva.' : 'Este ciclo não exige calibração.'} O gestor avaliador e o avaliado não calibram a própria nota; a nota original e a justificativa ficam guardadas.</p>
       <div className="cards">{painel.dados.distribuicao.map((d: any) => <div className="card kpi" key={d.faixa}><div className="rotulo">{d.rotulo}</div><div className="valor">{d.quantidade}</div></div>)}</div>
+      <h2>Matriz de desempenho e potencial</h2>
+      <p className="muted">Desempenho: baixo abaixo de 3, médio de 3 a menos de 4, alto de 4 a 5. Potencial informado pelo comitê: 1 baixo, 2 médio, 3 alto. Sem potencial informado: {painel.dados.sem_potencial}.</p>
+      <div className="cards">{(painel.dados.nove_caixas || []).map((c: any) => <div className="card kpi" key={`${c.desempenho}-${c.potencial}`}><div className="rotulo">Desempenho {c.desempenho} · potencial {c.potencial}</div><div className="valor">{c.quantidade}</div></div>)}</div>
       <div className="tabela"><table><thead><tr><th>Colaborador</th><th>Situação</th><th>Nota do gestor</th><th>Nota final</th><th></th></tr></thead><tbody>
         {painel.dados.itens.map((i: any) => <tr key={i.id}><td>{i.funcionario}</td><td>{rotuloCodigo(i.status)}</td><td>{i.nota_original ?? i.nota_final}</td><td>{i.nota_final}</td>
-          <td className="acoes">{i.status === 'CALIBRACAO' && <><button className="pequeno" onClick={() => setForm({ id: i.id, nota: i.nota_final, justificativa: '' })}>Calibrar</button>
-            <button className="pequeno" onClick={() => concluir(i.id)}>Concluir calibração</button></>}</td></tr>)}
+          <td className="acoes">{i.status === 'CALIBRACAO' && <><button className="pequeno" disabled={i.impedido} onClick={() => setForm({ id: i.id, nota: i.nota_final, potencial: i.potencial ?? '', justificativa: '' })}>Calibrar</button>
+            <button className="pequeno" disabled={i.impedido} onClick={() => concluir(i.id)}>Concluir calibração</button>
+            <button className="pequeno" disabled={i.impedido} onClick={() => setForm({ id: i.id, impedimento: true, justificativa: '' })}>{i.impedido ? 'Impedido' : 'Declarar vínculo ou parentesco'}</button></>}</td></tr>)}
       </tbody></table></div></>}
     <h2>Sucessão por posição crítica</h2>
     <div className="tabela"><table><thead><tr><th>Posição</th><th>Sucessor</th><th>Prontidão</th><th>Horizonte</th><th>Situação</th></tr></thead><tbody>
       {suc.dados.map((s: any) => <tr key={s.id}><td>{s.cargo}</td><td>{s.sucessor}</td><td>{s.prontidao}%</td><td>{rotuloCodigo(s.horizonte)}</td><td>{rotuloCodigo(s.status)}</td></tr>)}
     </tbody></table>{!suc.dados.length && <div className="vazio">Nenhuma indicação de sucessor. Registre pela simulação de carreira do colaborador.</div>}</div>
-    {form && <Modal titulo="Calibrar nota" onFechar={() => setForm(null)}>
+    {form && <Modal titulo={form.impedimento ? 'Declarar impedimento' : 'Calibrar nota'} onFechar={() => setForm(null)}>
       <div className="campos">
-        <label>Nota calibrada (1 a 5) <input type="number" step="0.1" min={1} max={5} value={form.nota} onChange={e => setForm({ ...form, nota: e.target.value })} /></label>
+        {!form.impedimento && <><label>Nota calibrada (1 a 5) <input type="number" step="0.1" min={1} max={5} value={form.nota} onChange={e => setForm({ ...form, nota: e.target.value })} /></label>
+        <label>Potencial <select value={form.potencial} onChange={e => setForm({ ...form, potencial: e.target.value })}><option value="">Não informado</option><option value="1">Baixo</option><option value="2">Médio</option><option value="3">Alto</option></select></label></>}
         <label>Justificativa (mínimo 30 caracteres) <textarea rows={4} value={form.justificativa} onChange={e => setForm({ ...form, justificativa: e.target.value })} /></label>
       </div>
-      <div className="botoes"><button className="primario" onClick={calibrar}>Registrar calibração</button></div>
+      <div className="botoes"><button className="primario" onClick={calibrar}>{form.impedimento ? 'Registrar impedimento' : 'Registrar calibração'}</button></div>
     </Modal>}
   </>
 }
@@ -375,14 +435,14 @@ export function ElegibilidadeSST() {
     <h2>Consultar elegibilidade</h2>
     <div className="filtros">
       <label>Funcionário (id) <input value={consulta.funcionario_id} onChange={e => setConsulta({ ...consulta, funcionario_id: e.target.value })} /></label>
-      <label>Escopo <select value={consulta.escopo} onChange={e => setConsulta({ ...consulta, escopo: e.target.value })}>{['SERVICO', 'CATEGORIA', 'PROJETO', 'PAPEL'].map(x => <option key={x}>{x}</option>)}</select></label>
+      <label>Escopo <select value={consulta.escopo} onChange={e => setConsulta({ ...consulta, escopo: e.target.value })}>{['SERVICO', 'CATEGORIA', 'PROJETO', 'PAPEL', 'CENTRO'].map(x => <option key={x}>{x}</option>)}</select></label>
       <label>Chave <input value={consulta.chave} onChange={e => setConsulta({ ...consulta, chave: e.target.value })} /></label>
       <button onClick={consultar}>Consultar</button>
     </div>
     {res && <div className={res.apto ? 'ok' : 'erro'}>{res.apto ? (res.liberado_por_excecao ? 'Apto por liberação de exceção do SST' : 'Apto') : `Não apto: ${res.motivos.join('; ')}`}</div>}
     {form && <Modal titulo="Novo requisito de SST" onFechar={() => setForm(null)}>
       <div className="campos">
-        <label>Escopo <select value={form.escopo} onChange={e => setForm({ ...form, escopo: e.target.value })}>{['SERVICO', 'CATEGORIA', 'PROJETO', 'PAPEL'].map(x => <option key={x}>{x}</option>)}</select></label>
+        <label>Escopo <select value={form.escopo} onChange={e => setForm({ ...form, escopo: e.target.value })}>{['SERVICO', 'CATEGORIA', 'PROJETO', 'PAPEL', 'CENTRO'].map(x => <option key={x}>{x}</option>)}</select></label>
         <label>Chave (id do serviço/projeto, categoria ou papel) <input value={form.chave} onChange={e => setForm({ ...form, chave: e.target.value })} /></label>
         <label>Norma exigida (ex.: NR-35) <input value={form.norma} onChange={e => setForm({ ...form, norma: e.target.value })} /></label>
         <label><input type="checkbox" checked={form.exige_aso} onChange={e => setForm({ ...form, exige_aso: e.target.checked })} /> Exige ASO apto vigente</label>

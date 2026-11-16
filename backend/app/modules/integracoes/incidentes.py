@@ -25,7 +25,7 @@ CLASSES = ("TIMEOUT", "REJEICAO", "DUPLICIDADE", "DADO_INVALIDO", "INDISPONIBILI
 RESULTADOS = ("RECEBIDO", "NAO_RECEBIDO", "SEM_RESPOSTA")
 
 
-class Incidente(Timestamped, Base):
+class IncidenteIntegracao(Timestamped, Base):
     __tablename__ = "int_incidentes"
 
     coligada_id: Mapped[int] = mapped_column(ForeignKey("coligadas.id"), index=True)
@@ -41,6 +41,10 @@ class Incidente(Timestamped, Base):
     fechado_em: Mapped[datetime | None] = mapped_column(DateTime)
     fechado_por: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
     resolucao: Mapped[str | None] = mapped_column(String(255))
+
+
+# Alias público preservado; evita colisão com o modelo de incidente da LGPD.
+Incidente = IncidenteIntegracao
 
 
 Consultor = Callable[[Incidente], tuple[str, str]]  # devolve (RESULTADO, detalhe)

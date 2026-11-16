@@ -187,6 +187,7 @@ class ApontamentoIn(BaseModel):
     operacao_id: int | None = None
     centro_trabalho_id: int | None = None  # só para OP sem roteiro
     operador: str = Field(min_length=2, max_length=80)
+    funcionario_id: int | None = None  # claude-2 — V10 D2: identidade do operador para SST
     data_inicio: datetime
     data_fim: datetime
     quantidade_boa: Qtd = Field(default=Decimal(0), ge=0)

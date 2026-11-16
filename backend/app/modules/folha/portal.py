@@ -179,6 +179,18 @@ def _abrir_etapa_gestor(db: Session, ctx, f: Funcionario, s: SolicitacaoColabora
                     descricao=f"{s.tipo.replace('_', ' ').title()} de {f.nome}: {s.descricao}"[:200],
                     documento_numero=str(s.id))
     s.dados = {**(s.dados or {}), "etapa_gestor": "AGUARDANDO", "workflow_id": inst.id}
+    # claude-2 — V10 pacote D2 (MEU-T06): conflito da equipe acompanha o pedido do pacote D.
+    if s.tipo == "FERIAS":
+        from app.modules.folha.v10_meu import conflito_ferias
+        from app.modules.workflow.notificacoes import notificar
+        conflito = conflito_ferias(db, ctx, date.fromisoformat(s.dados["inicio"]), int(s.dados["dias"]))
+        s.dados = {**s.dados, "conflito_equipe": {k: v for k, v in conflito.items()
+                   if k in ("colegas_ausentes", "equipe", "conflito")}}
+        if conflito["colegas_ausentes"]:
+            notificar(db, g["usuario_id"], "FERIAS_EQUIPE", f"Férias de {f.nome}: sobreposição na equipe"[:150],
+                      f"Pedido de {s.dados['dias']} dias a partir de {s.dados['inicio']}. "
+                      f"Há {conflito['colegas_ausentes']} colega(s) ausente(s) no período; confira a cobertura.",
+                      "/workflow/tarefas", f"ferias-equipe:{s.id}", "AVISO", "RH_SOLICITACAO", s.id)
 
 
 def _conferir_etapa_gestor(db: Session, s: SolicitacaoColaborador, aprovar: bool, usuario_id: int) -> None:
