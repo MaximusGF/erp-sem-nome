@@ -199,3 +199,7 @@ WHERE modulo = 'FINANCEIRO' AND referencia = 'parceiros.id'
   (`GET /api/consultas-sql/{id}`), então Executar em seguida roda o SQL novo.
 - **Salvar como nova:** opcional, pede outro código.
 - Resultado e erro anteriores somem ao editar, ao salvar e ao trocar de consulta.
+
+## V10
+
+Pacote E, agendador: novas rotinas em `app/rotinas_v10_e.py` registradas em `agendador.ROTINAS` (riscos de compromissos, reposição, vencimentos de contratos, provisões, conciliação, prazos de assinatura). Cada uma confere se já rodou hoje e sai sem efeito. Novo: tela "Incidentes de integração" em Integrações (F27): timeout fica indeterminado, exige consulta ao destino (simulada até haver conector) antes de reprocessar ou fechar.

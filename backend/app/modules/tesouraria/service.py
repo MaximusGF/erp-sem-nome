@@ -990,7 +990,7 @@ def executar_reguas(db: Session, data: date) -> dict:
         etapas = db.scalars(select(EtapaRegua).where(EtapaRegua.regua_id == regua.id).order_by(EtapaRegua.dias)).all()
         st = select(Titulo).where(Titulo.tipo == RECEBER, Titulo.status.in_(PENDENTES), Titulo.adiantamento.is_(False),
                                   Titulo.saldo >= regua.valor_minimo)
-        for t in db.scalars(st):
+        for t in db.scalars(st.where(Titulo.em_disputa.is_(False))):  # claude-2 — V10: disputa sai da régua
             if regua.grupo_parceiro_id and t.parceiro.grupo_id != regua.grupo_parceiro_id:
                 continue
             for e in etapas:
@@ -1026,10 +1026,15 @@ def fila_manual(db: Session, acoes: tuple[str, ...] = ("NEGATIVACAO", "PROTESTO"
     saida = []
     for ex, e, t in db.execute(select(ExecucaoRegua, EtapaRegua, Titulo).join(EtapaRegua, EtapaRegua.id == ExecucaoRegua.etapa_id)
                                .join(Titulo, Titulo.id == ExecucaoRegua.titulo_id).where(EtapaRegua.acao.in_(acoes),
-                                                                                       Titulo.status.in_(PENDENTES))
+                                                                                       Titulo.status.in_(PENDENTES),
+                                                                                       Titulo.em_disputa.is_(False))
                                .order_by(ExecucaoRegua.data.desc())):
         saida.append({"execucao_id": ex.id, "acao": e.acao, "data": ex.data, "cliente": t.parceiro.nome,
                       "documento_cliente": t.parceiro.cpf_cnpj, "telefone": t.parceiro.telefone, "email": t.parceiro.email,
                       "titulo": f"{t.prefixo}{t.numero}/{t.parcela}", "vencimento": t.vencimento, "saldo": t.saldo,
-                      "mensagem": _mensagem(e, t, ex.data)})
+                      "mensagem": _mensagem(e, t, ex.data),
+                      # claude-2 — V10 (AUT-048): prioridade = saldo x dias de atraso
+                      "dias_atraso": max((date.today() - t.vencimento).days, 0),
+                      "score": float(t.saldo * max((date.today() - t.vencimento).days, 1))})
+    saida.sort(key=lambda i: -i["score"])
     return saida

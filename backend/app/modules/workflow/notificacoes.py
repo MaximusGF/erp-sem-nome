@@ -49,15 +49,19 @@ def notificar(db: Session, usuario_id: int, tipo: str, titulo: str, mensagem: st
     usuario = db.get(Usuario, usuario_id)
     if usuario is None or not usuario.ativo:
         return None
-    pref = db.scalar(select(PreferenciaNotificacao).where(PreferenciaNotificacao.usuario_id == usuario_id,
-                                                          PreferenciaNotificacao.tipo == tipo))
-    if pref and pref.silenciado and severidade != "CRITICA":
+    tipo = tipo.upper()
+    severidade = {"CRITICO": "CRITICA", "ATENCAO": "AVISO"}.get(severidade, severidade)
+    from app.modules.workflow.caixa import tipo_silenciado
+    if severidade != "CRITICA" and tipo_silenciado(db, usuario_id, tipo, "SISTEMA"):
         return None
+    resumo = bool(db.scalar(select(PreferenciaNotificacao.id).where(
+        PreferenciaNotificacao.usuario_id == usuario_id, PreferenciaNotificacao.tipo == tipo,
+        PreferenciaNotificacao.canal.in_(("EMAIL", "TODOS")), PreferenciaNotificacao.resumo.is_(True)).limit(1)))
     n = Notificacao(usuario_id=usuario_id, tipo=tipo, titulo=titulo[:150], mensagem=mensagem[:500], link=link,
                     criada_em=datetime.now(), chave=chave,
                     severidade=severidade, origem_tipo=origem_tipo, origem_id=origem_id)
     db.add(n)
-    n.email_enviado = False if (pref and pref.resumo) else _email(usuario, titulo, mensagem)
+    n.email_enviado = (not resumo and not tipo_silenciado(db, usuario_id, tipo, "EMAIL")) and _email(usuario, titulo, mensagem)
     db.flush()
     return n
 

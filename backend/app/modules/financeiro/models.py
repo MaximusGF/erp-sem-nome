@@ -123,6 +123,11 @@ class Titulo(Timestamped, Base):
     historico: Mapped[str | None] = mapped_column(String(200))
     data_cancelamento: Mapped[date | None]
     motivo_cancelamento: Mapped[str | None] = mapped_column(String(200))
+    # claude-2 — V10 pacote E (V10-FIN-04): título contestado fica fora da régua e sem juros/multa até a decisão
+    em_disputa: Mapped[bool] = mapped_column(default=False, server_default="false", index=True)
+    motivo_disputa: Mapped[str | None] = mapped_column(String(255))
+    responsavel_disputa_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    disputa_desde: Mapped[date | None]
 
     parceiro: Mapped[Parceiro] = relationship(lazy="joined")
     baixas: Mapped[list["Baixa"]] = relationship(back_populates="titulo", order_by="Baixa.id",

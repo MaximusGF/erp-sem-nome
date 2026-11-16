@@ -71,7 +71,8 @@ def serie_metrica(codigo: str, meses: int = 12, ctx: Contexto = Depends(perm(PAI
 def painel_executivo(inicio: date | None = None, fim: date | None = None, modulo: str | None = None,
                      ctx: Contexto = Depends(perm(PAINEL, "consultar")), db: Session = Depends(get_db)):
     ini, fim = _periodo(inicio, fim)
-    return bi.painel_executivo(db, ctx, ini, fim, modulo)
+    from app.modules.bi import cache  # claude-2 — V10-BI-02: cache por escopo do usuário, com horário do snapshot
+    return cache.painel_executivo(db, ctx, ini, fim, modulo)
 
 
 @router.get("/usuarios")
@@ -688,7 +689,8 @@ def notificacoes_alerta(alerta_id: int | None = None, ctx: Contexto = Depends(pe
         stmt = stmt.where(NotificacaoAlertaBI.alerta_id == alerta_id)
     return [{"id": n.id, "alerta_id": n.alerta_id, "evento": ev, "data": n.data, "indicador": n.indicador,
              "valor_observado": float(n.valor_observado), "valor_limite": float(n.valor_limite), "status": n.status,
-             "escalonado": n.escalonado, "destinatarios": n.destinatarios, "reconhecido_em": n.reconhecido_em}
+             "escalonado": n.escalonado, "destinatarios": n.destinatarios, "reconhecido_em": n.reconhecido_em,
+             "falso_positivo": n.falso_positivo}
             for n, ev in db.execute(stmt.order_by(NotificacaoAlertaBI.id.desc()).limit(500))]
 
 
@@ -875,3 +877,47 @@ def tratar_inconsistencia(id: int, dados: TratamentoIn, ctx: Contexto = Depends(
     intel.tratar_inconsistencia(db, ctx, i, dados.observacao)
     db.commit()
     return {"id": i.id, "tratada": i.tratada}
+
+
+# claude-2 — V10 pacote E: falso positivo, ação corretiva ligada ao alerta e revisão de limiar
+class FalsoPositivoIn(BaseModel):
+    motivo: str = Field(min_length=3, max_length=255)
+
+
+class AcaoAlertaIn(BaseModel):
+    titulo: str = Field(min_length=3, max_length=150)
+    responsavel_id: int
+    prazo_dias: int = Field(default=7, ge=1, le=90)
+
+
+def _notificacao_da_coligada(db: Session, id: int, ctx: Contexto) -> NotificacaoAlertaBI:
+    n = db.get(NotificacaoAlertaBI, id)
+    if n is None or db.get(AlertaBI, n.alerta_id).coligada_id != ctx.coligada.id:
+        raise HTTPException(404, "Notificação não encontrada")
+    return n
+
+
+@router.post("/alertas/notificacoes/{id}/falso-positivo")
+def falso_positivo(id: int, dados: FalsoPositivoIn, ctx: Contexto = Depends(perm(ALER, "reconhecer")),
+                   db: Session = Depends(get_db)):
+    n = intel.marcar_falso_positivo(db, ctx, _notificacao_da_coligada(db, id, ctx), dados.motivo)
+    db.commit()
+    return {"id": n.id, "status": n.status, "falso_positivo": n.falso_positivo}
+
+
+@router.post("/alertas/notificacoes/{id}/acao", status_code=201)
+def abrir_acao(id: int, dados: AcaoAlertaIn, ctx: Contexto = Depends(perm(ALER, "reconhecer")),
+               db: Session = Depends(get_db)):
+    """F18: ação corretiva ligada ao alerta (aparece na caixa do responsável, com prazo)."""
+    from datetime import datetime as _dt, timedelta as _td
+    from app.modules.workflow import caixa
+    n = _notificacao_da_coligada(db, id, ctx)
+    p, criada = caixa.abrir_pendencia(db, ctx.coligada.id, "ACAO_ALERTA_BI", dados.titulo, dados.responsavel_id,
+                                      _dt.now() + _td(days=dados.prazo_dias), "/bi/alertas", "bi_alerta_acao", n.id)
+    db.commit()
+    return {"pendencia_id": p.id, "criada": criada}
+
+
+@router.get("/alertas/revisao-limiar")
+def revisao_limiar(minimo: int = 3, ctx: Contexto = Depends(perm(ALER, "consultar")), db: Session = Depends(get_db)):
+    return intel.alertas_para_revisao_de_limiar(db, ctx.coligada.id, minimo)

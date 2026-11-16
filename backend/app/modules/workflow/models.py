@@ -289,11 +289,12 @@ class Notificacao(Base):
 class PreferenciaNotificacao(Base):
     """V10-MEU-08: o usuário silencia um tipo de aviso ou pede resumo; aviso CRITICO nunca é silenciado."""
     __tablename__ = "wkf_preferencias_notificacao"
-    __table_args__ = (UniqueConstraint("usuario_id", "tipo", name="uq_pref_notificacao"),)
+    __table_args__ = (UniqueConstraint("usuario_id", "tipo", "canal", name="uq_pref_notificacao"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"), index=True)
     tipo: Mapped[str] = mapped_column(String(30))
+    canal: Mapped[str] = mapped_column(String(7), default="TODOS", server_default="TODOS")
     silenciado: Mapped[bool] = mapped_column(default=False)
     resumo: Mapped[bool] = mapped_column(default=False)  # sem e-mail imediato (o aviso fica só no sino)
 

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, brl, dataBR, hoje, num } from '../api'
 import { useAuth } from '../auth'
 import Modal from '../components/Modal'
+import { ProcedimentoVigente } from '../components/ProcedimentoVigente'
 import { Abas, Kpi, Selecao, Situacao, n, tentar, useCadastrosCompras } from './compras_comum'
 import { confirmar, pedirTexto } from '../components/Dialogo'
 
@@ -191,6 +192,7 @@ export function Recebimentos() {
       </table>{lista.length === 0 && <div className="vazio">Nenhum recebimento.</div>}</div>
       {form && <Modal largo titulo={form.id ? 'Recebimento em conferência' : 'Novo recebimento'} onFechar={() => setForm(null)}>
         {erro && <div className="erro">{erro}</div>}
+        <ProcedimentoVigente entidade="ORDEM_COMPRA" entidadeId={form.ordem_id} etapa="RECEBIMENTO" />
         <Abas ativa={aba} onTrocar={setAba} abas={[['id', 'Identificação'], ['fiscal', 'Fiscal'], ['proc', 'Avaria'], ['itens', 'Conferência dos itens']]} />
         {aba === 'id' && <div className="form">
           <label className="span2">OC *{form.id ? <input disabled value={form.ordem_id} /> : <Selecao itens={ocs.map(o => ({ ...o, rotulo: `${o.numero} · ${o.fornecedor}` }))} value={form.ordem_id} rotulo={o => o.rotulo} onChange={escolherOc} />}</label>

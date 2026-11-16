@@ -142,3 +142,12 @@ basta a subida (`create_all`).
   certificado pessoal (e-CPF) do signatário.
 - O PDF gerado não é PAdES: a assinatura vai em .p7s destacado, junto do manifesto.
 - O índice textual não faz OCR: imagens e PDFs digitalizados não têm o conteúdo pesquisável.
+
+## V10
+
+Pacote E. Para o usuário:
+- **Procedimento vigente** (V10-DOC-04): nas telas de OS de serviço, apontamento de produção, OS de manutenção, equipamento e recebimento aparece a faixa "Procedimento vigente" com a versão publicada ligada àquela entidade (`/api/documentos-v10/vigente`). O botão "QR do equipamento" liga um documento publicado e gera o código; o QR abre `/p/<código>`, mostra sempre a versão em vigor, registra a ciência e aceita um aviso de "algo errado ou desatualizado".
+- **Classificação** (AUT-066): tela "Classificação de documentos" com as regras (trecho do nome, tipo de arquivo, área) e a fila "a classificar", onde uma pessoa aceita a sugestão ou define o tipo. Sem OCR nem leitura de conteúdo.
+- **Comprovantes do lançamento** (AUT-054): em Contabilidade > Lançamentos, ao abrir um lançamento, lista os documentos ligados e permite ligar outro (origem `LANCAMENTO`); o dossiê do fechamento (`/api/contabil/fechamento/{AAAA-MM}/dossie`) mostra os lançamentos sem comprovante.
+
+Para dev: `documentos/v10.py`; novas rotas `GET /documentos-v10/regras-classificacao` e `PUT .../{id}/ativa`; componentes em `frontend/src/components/ProcedimentoVigente.tsx`, telas em `frontend/src/pages/v10_pacote_e.tsx`. Testes: `tests/test_v10_E_documentos.py`.

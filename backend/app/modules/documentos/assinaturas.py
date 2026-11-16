@@ -126,6 +126,8 @@ def enviar(db, ctx, env: Envelope) -> list[dict]:
     env.estado, env.enviado_em = "EM_ASSINATURA", service.agora()
     service.evento(db, _doc(db, env), ctx.usuario.id, "ENVIADO_ASSINATURA",
                    f"Envelope #{env.id}; código {env.codigo_verificacao}; SHA-256 {env.sha256}")
+    from app.modules.documentos import v10  # claude-2 — V10 (AUT-069): o convite sai por e-mail (se houver SMTP)
+    v10.enviar_convites(db, env, links)
     return links
 
 

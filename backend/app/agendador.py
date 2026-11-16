@@ -355,6 +355,19 @@ ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
                         _d2_apurar_ponto),
     "d2_pessoas_diaria": ("Avisar check-ins de PDI vencidos e competências/certificados a vencer, e marcar as vencidas",
                           _d2_pessoas_diaria),
+    # claude-2 — V10 pacote E: rotinas prontas que só rodavam no clique (guarda diária em rotinas_v10_e)
+    "riscos_compromissos": ("Detectar compromissos atrasados ou reprogramados e abrir o risco (diária)",
+                            lambda db: __import__("app.rotinas_v10_e", fromlist=["x"]).riscos_compromissos(db)),
+    "reposicao_estoque": ("Calcular as sugestões de reposição de estoque por filial (diária)",
+                          lambda db: __import__("app.rotinas_v10_e", fromlist=["x"]).reposicao_estoque(db)),
+    "vencimentos_contratos": ("Abrir renovações e alertar vencimentos, obrigações e garantias de contratos (diária)",
+                              lambda db: __import__("app.rotinas_v10_e", fromlist=["x"]).vencimentos_contratos(db)),
+    "provisoes_mensais": ("Preparar o lote aberto de provisões e apropriações do mês para conferência",
+                          lambda db: __import__("app.rotinas_v10_e", fromlist=["x"]).provisoes_mensais(db)),
+    "assinaturas_prazos": ("Lembrar assinaturas que vencem em até 2 dias e expirar envelopes vencidos (diária)",
+                           lambda db: __import__("app.rotinas_v10_e", fromlist=["x"]).assinaturas_prazos(db)),
+    "conciliacao_automatica": ("Conciliar sozinha as linhas do extrato com candidato único",
+                               lambda db: __import__("app.rotinas_v10_e", fromlist=["x"]).conciliacao_automatica(db)),
 }
 
 

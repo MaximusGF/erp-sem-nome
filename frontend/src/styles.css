@@ -914,3 +914,10 @@ dl.ficha:not(:has(> div)) dt { margin: 0; }
 .qr-imagem { width: min(220px, 60vw); }
 .qr-imagem svg { width: 100%; height: auto; }
 @media print { .qr-impressao { break-inside: avoid; } }
+/* claude-2 — V10 pacote E: painel executivo compacto (V10-BI-02) e faixa de procedimento vigente (V10-DOC-04) */
+@media screen and (max-width: 479px) {
+  .bi-modulo .cards { grid-template-columns: 1fr; }
+  .bi-compacto-filtros { flex-direction: column; align-items: stretch; }
+  .bi-compacto-filtros label, .bi-compacto-filtros select, .bi-compacto-filtros input { width: 100%; }
+}
+.procedimento-vigente { margin-bottom: 10px; }

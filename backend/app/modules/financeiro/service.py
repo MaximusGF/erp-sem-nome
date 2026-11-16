@@ -394,7 +394,7 @@ def encargos(titulo: Titulo, data: date, valor: Decimal | None = None) -> dict:
     principal = titulo.saldo if valor is None else valor
     dias = (data - titulo.vencimento).days
     juros = multa = desconto = ZERO
-    if dias > titulo.dias_carencia:
+    if dias > titulo.dias_carencia and not titulo.em_disputa:  # claude-2 — V10: disputa suspende juros e multa
         multa = q(principal * titulo.multa_percentual / 100)
         juros = q(principal * titulo.juros_mes / 100 / 30 * dias)
     if titulo.desconto_antecipacao and titulo.data_limite_desconto and data <= titulo.data_limite_desconto:

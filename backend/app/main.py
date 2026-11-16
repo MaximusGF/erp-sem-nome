@@ -235,6 +235,12 @@ api.include_router(logistica_agenda.router)  # claude-2 — V10 pacote A2
 api.include_router(logistica_agenda.portal)  # claude-2 — V10 pacote A2
 from app.modules.patrimonio import qr as patrimonio_qr  # noqa: E402  # claude-2 — V10 pacote A2
 api.include_router(patrimonio_qr.router)  # claude-2 — V10 pacote A2
+from app.modules.workflow.caixa import router as workflow_caixa_router  # noqa: E402  # claude-2 — V10 pacote E
+api.include_router(workflow_caixa_router)  # claude-2 — V10 pacote E
+from app.modules.documentos.v10 import router as documentos_v10_router  # noqa: E402  # claude-2 — V10 pacote E
+api.include_router(documentos_v10_router)  # claude-2 — V10 pacote E
+from app.modules.integracoes.incidentes import router as integracoes_incidentes_router  # noqa: E402  # claude-2 — V10 pacote E
+api.include_router(integracoes_incidentes_router)  # claude-2 — V10 pacote E
 from app.modules.cadastros.cep import publico as cep_publico  # noqa: E402
 api.include_router(cep_publico)  # CEP consultado pelo servidor (a CSP do site não deixa o navegador chamar o ViaCEP)
 # claude-2 — V10 pacote A

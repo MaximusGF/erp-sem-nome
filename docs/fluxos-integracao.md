@@ -55,3 +55,7 @@ quem tem `bloquear` — e não é o solicitante — aprova ou recusa. Cada docum
 `backend/tests/test_fluxos_v6.py`: catálogo com os 18 fluxos, NC crítica bloqueando o encerramento (F03), local
 interditado (F14), fornecedor bloqueado só com exceção e esgotamento de usos (F05), saneamento nunca pelo nome (F17).
 Roteiro manual: fase 12.I de [roteiro-teste-manual.md](entrega/roteiro-teste-manual.md).
+
+## V10
+
+Pacote E (F27): tela "Incidentes de integração" (`/integracoes/incidentes`, permissão `INT_MONITOR`). Timeout nasce INDETERMINADO: é preciso "Consultar destino" antes de reprocessar ou fechar; se o destino já recebeu, o reenvio é bloqueado. A consulta é simulada até haver conector real (`incidentes.registrar_consultor`).

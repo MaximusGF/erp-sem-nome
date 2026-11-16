@@ -269,6 +269,8 @@ def reprocessar_operacao(id: int, ctx: Contexto = Depends(perm(MON, "reprocessar
         raise HTTPException(404, "Operação não encontrada")
     if op.estado not in ("PENDENTE", "ERRO", "REJEITADA"):
         raise RegraNegocio(f"Operação em {op.estado} não precisa de reprocessamento")
+    from app.modules.integracoes import incidentes  # claude-2 — V10 F27: timeout exige consultar o destino
+    incidentes.exigir_consulta(db, "OPERACAO", op.id)
     sistema = db.get(SistemaExterno, op.sistema_id)
     chave = db.get(ChaveApi, op.chave_id) if op.chave_id else None
     if sistema is None or chave is None:

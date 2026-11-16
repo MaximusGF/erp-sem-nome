@@ -543,7 +543,8 @@ def minhas_preferencias(usuario: Usuario = Depends(get_current_user), db: Sessio
 def salvar_preferencia(dados: PreferenciaIn, usuario: Usuario = Depends(get_current_user),
                        db: Session = Depends(get_db)):
     p = db.scalar(select(PreferenciaNotificacao).where(PreferenciaNotificacao.usuario_id == usuario.id,
-                                                       PreferenciaNotificacao.tipo == dados.tipo.upper()))
+                                                       PreferenciaNotificacao.tipo == dados.tipo.upper(),
+                                                       PreferenciaNotificacao.canal == "TODOS"))
     if p is None:
         p = PreferenciaNotificacao(usuario_id=usuario.id, tipo=dados.tipo.upper())
         db.add(p)
