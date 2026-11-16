@@ -4,11 +4,12 @@
   mesmo produto e local e avisa o dono de cada uma. A data já prometida ao cliente (`data_prometida`) nunca muda
   sozinha: o recálculo só atualiza a estimativa; quando ela passa da data prometida, o aviso pede a reprogramação.
 """
-from datetime import date
+from datetime import date, datetime, time
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.modules.inteligencia.models import Compromisso
 from app.modules.integracoes.reacoes import IgnorarReacao, reage
 
 
@@ -61,3 +62,30 @@ def recalcular_promessas(db: Session, evento: dict) -> str | None:
     if not feitas:
         raise IgnorarReacao("Nenhuma promessa aberta do produto/local da OC")
     return f"{len(feitas)} promessa(s) recalculada(s) em proposta, {atrasadas} passa(m) da data prometida"
+
+
+ABERTOS = ("PLANEJADO", "PENDENTE", "BLOQUEADO", "EM_EXECUCAO")
+
+
+@reage("supplier_eta_changed", "inteligencia_reprogramar_compromisso_por_oc", "OC reprogramada move o compromisso do dossiê")
+def oc_reprogramada(db, evento: dict) -> str | None:
+    dados = evento.get("data") or {}
+    oc_id = evento.get("aggregate_id")
+    nova = datetime.combine(datetime.fromisoformat(str(dados.get("nova"))[:10]).date(), time(23, 59))
+    comps = [c for c in db.scalars(select(Compromisso).where(
+        Compromisso.coligada_id == evento.get("company_id"), Compromisso.status.in_(ABERTOS)))
+        if (c.origem or {}).get("tipo") == "ORDEM_COMPRA" and (c.origem or {}).get("id") == oc_id]
+    if not comps:
+        raise IgnorarReacao("nenhum compromisso vinculado a esta OC")
+    movidos = 0
+    for c in comps:
+        if c.prazo_vigente is not None and c.prazo_vigente >= nova:
+            continue  # idempotente
+        anterior = c.prazo_vigente
+        c.prazo_vigente = nova
+        if not c.baselinado:
+            c.prazo_original = nova
+        c.historico = [*c.historico, {"acao": "reprogramar", "usuario": "sistema", "em": datetime.now().isoformat(timespec="seconds"),
+                                      "detalhe": f"{anterior} → {nova}: OC {dados.get('oc')} reprogramada pelo fornecedor"}]
+        movidos += 1
+    return f"{movidos} compromisso(s) reprogramado(s)"

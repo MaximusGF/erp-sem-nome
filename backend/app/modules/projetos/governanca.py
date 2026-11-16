@@ -9,8 +9,8 @@ from app.common import ZERO, RegraNegocio, q
 from app.modules.core.models import Usuario
 from app.modules.projetos import service as prj
 from app.modules.projetos.models import (
-    Alocacao, Apontamento, Atividade, Checkpoint, ConsumoMaterial, Despesa, Encerramento, Entrega, Licao, Medicao,
-    Mudanca, MudancaItem, PlanoRisco, Projeto, Risco,
+    Alocacao, Apontamento, Atividade, Checkpoint, ConsumoMaterial, Despesa, Encerramento, Entrega, EntregaRessalva, Licao,
+    Medicao, Mudanca, MudancaItem, PlanoRisco, Projeto, Risco,
 )
 
 
@@ -234,16 +234,75 @@ def aceitar_entrega(db: Session, projeto: Projeto, e: Entrega, dados) -> Entrega
     falhas = [c.criterio for c in e.checkpoints if c.resultado != "CONFORME"]
     if falhas and not dados.com_ressalva:
         raise RegraNegocio(f"Checkpoint não conforme ou pendente ({', '.join(falhas)}): aceite só com ressalva")
-    if dados.com_ressalva and not (e.pendencias or "").strip():
+    ressalvas = list(getattr(dados, "ressalvas", None) or [])  # claude-2 — V10 B2 (V10-PROJ-05)
+    if dados.com_ressalva and not ressalvas and not (e.pendencias or "").strip():
         raise RegraNegocio("Aceite com ressalva exige a descrição das pendências")
+    if ressalvas and not dados.com_ressalva:
+        raise RegraNegocio("Ressalvas só valem no aceite com ressalva")
     e.status = "ACEITA_COM_RESSALVA" if dados.com_ressalva else "ACEITA"
     e.data_aceite = dados.data or date.today()
     if e.data_aceite < e.data_entrega:
         raise RegraNegocio("Data do aceite anterior à data da entrega")
+    if dados.com_ressalva:
+        _registrar_ressalvas(db, projeto, e, ressalvas)
     prj.evento(db, projeto.id, "ENTREGA", e.id, "Aceita", f"{e.entregavel} v{e.versao} por {e.aceitador}"
                + (f" com ressalvas: {e.pendencias}" if dados.com_ressalva else ""))
     db.flush()
     return e
+
+
+def _registrar_ressalvas(db: Session, projeto: Projeto, e: Entrega, itens: list) -> None:
+    """Punch list: cada ressalva tem prazo e responsável e, ao aceitar, vira chamado no pós-venda do cliente."""
+    if not itens:  # aceite antigo só com texto livre: uma ressalva única, prazo padrão de 30 dias
+        itens = [type("R", (), {"descricao": e.pendencias.strip()[:255], "responsavel_id": None,
+                                "prazo": e.data_aceite + timedelta(days=30)})()]
+    for i in itens:
+        if i.prazo < e.data_aceite:
+            raise RegraNegocio("Prazo da ressalva anterior à data do aceite")
+        if i.responsavel_id is not None and db.get(Usuario, i.responsavel_id) is None:
+            raise RegraNegocio("Responsável da ressalva não encontrado")
+    if not (e.pendencias or "").strip():
+        e.pendencias = "; ".join(i.descricao for i in itens)
+    for i in itens:
+        r = EntregaRessalva(entrega_id=e.id, descricao=i.descricao, responsavel_id=i.responsavel_id, prazo=i.prazo)
+        db.add(r)
+        db.flush()
+        transferir_ressalva(db, projeto, e, r)
+
+
+def transferir_ressalva(db: Session, projeto: Projeto, e: Entrega, r: EntregaRessalva) -> EntregaRessalva:
+    """Abre o chamado de pós-venda da ressalva (cliente e filial do projeto). Sem cliente no projeto não há destino."""
+    if r.chamado_id:
+        return r
+    if r.estado != "ABERTA":
+        raise RegraNegocio("Só ressalva aberta pode ser transferida")
+    if not projeto.cliente_id:
+        raise RegraNegocio("O projeto não tem cliente: sem destino no pós-venda")
+    from app.modules.servicos import service as srv
+    from app.modules.servicos.models import Chamado
+    c = Chamado(coligada_id=projeto.coligada_id, filial_id=projeto.filial_id, cliente_id=projeto.cliente_id,
+                canal="PRESENCIAL", assunto=f"Ressalva do aceite — {projeto.codigo}"[:120],
+                descricao=f"Projeto {projeto.codigo} ({projeto.nome}), entrega {e.entregavel} v{e.versao}: {r.descricao}. "
+                          f"Prazo combinado: {r.prazo:%d/%m/%Y}.", prioridade="MEDIA", responsavel_id=r.responsavel_id)
+    try:
+        with db.begin_nested():
+            srv.abrir_chamado(db, c)
+    except RegraNegocio as erro:
+        prj.evento(db, projeto.id, "ENTREGA", e.id, "Ressalva sem chamado", f"{r.descricao}: {erro}")
+        return r
+    r.chamado_id = c.id
+    prj.evento(db, projeto.id, "ENTREGA", e.id, "Ressalva transferida", f"{r.descricao} → chamado {c.numero}")
+    db.flush()
+    return r
+
+
+def resolver_ressalva(db: Session, projeto: Projeto, e: Entrega, r: EntregaRessalva) -> EntregaRessalva:
+    if r.estado != "ABERTA":
+        raise RegraNegocio("Só ressalva aberta pode ser resolvida")
+    r.estado, r.resolvida_em = "RESOLVIDA", date.today()
+    prj.evento(db, projeto.id, "ENTREGA", e.id, "Ressalva resolvida", r.descricao)
+    db.flush()
+    return r
 
 
 def recusar_entrega(db: Session, projeto: Projeto, e: Entrega, motivo: str) -> Entrega:
@@ -298,6 +357,11 @@ def pendencias_bloqueantes(db: Session, projeto: Projeto) -> list[str]:
         (conta(Risco, Risco.status.in_(("ABERTO", "EM_TRATAMENTO"))), "risco(s) ou impedimento(s) em aberto"),
         (conta(Mudanca, Mudanca.status.in_(("RASCUNHO", "EM_ANALISE"))), "mudança(s) de escopo pendente(s)"),
     ]
+    # claude-2 — V10 B2 (V10-PROJ-05): ressalva do aceite aberta e sem chamado no pós-venda bloqueia o encerramento
+    sem_destino = db.scalar(select(func.count()).select_from(EntregaRessalva).join(
+        Entrega, Entrega.id == EntregaRessalva.entrega_id).where(
+        Entrega.projeto_id == projeto.id, EntregaRessalva.estado == "ABERTA", EntregaRessalva.chamado_id.is_(None)))
+    regras.append((sem_destino, "ressalva(s) do aceite sem destino no pós-venda"))
     saida = [f"{n} {texto}" for n, texto in regras if n]
     comprometido = prj.custos(db, projeto)["comprometido"]
     if comprometido > 0:

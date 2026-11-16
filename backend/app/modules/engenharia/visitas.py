@@ -419,7 +419,8 @@ def salvar_rascunho(db: Session, ctx, s: SolicitacaoVisita, ambiente_id: int, da
 
 
 def anexar(db: Session, ctx, s: SolicitacaoVisita, ambiente_id: int, tipo: str, item_id: int | None, nome: str,
-           mime: str, conteudo: bytes) -> ArquivoExecucao:
+           mime: str, conteudo: bytes,
+           medida_chave: str | None = None) -> ArquivoExecucao:
     _pode_executar(ctx, s)
     if s.estado != EM_EXECUCAO:
         raise RegraNegocio("Inicie a visita antes de anexar evidências")
@@ -450,7 +451,7 @@ def anexar(db: Session, ctx, s: SolicitacaoVisita, ambiente_id: int, tipo: str, 
         raise RegraNegocio("Arquivo vazio")
     arq = ArquivoExecucao(execucao_id=e.id, tipo=tipo, item_id=item_id, nome=nome[:200], mime=(mime or "")[:80],
                           tamanho=len(conteudo), sha256=hashlib.sha256(conteudo).hexdigest(), conteudo=conteudo,
-                          enviado_em=regras.agora())
+                          enviado_em=regras.agora(), medida_chave=(medida_chave or None) and medida_chave[:40])
     e.arquivos.append(arq)
     db.flush()
     return arq
@@ -558,4 +559,38 @@ def capacidade_da_equipe(db: Session, coligada_id: int, dia: date) -> list[dict]
                       "vistorias": sum(1 for s in minhas if s.etapa == VISTORIA),
                       "capacidade_vistoria": cfg.capacidade_vistoria,
                       "horarios": sorted(s.hora_confirmada.strftime("%H:%M") for s in minhas if s.hora_confirmada)})
+    return saida
+
+
+# ---- V10 pacote B2 (AUT-032): janelas livres --------------------------------------------------------------------------
+HORARIOS_JANELA = (time(8, 0), time(10, 0), time(14, 0), time(16, 0))
+
+
+def janelas_livres(db: Session, coligada_id: int, filial_id: int | None, etapa: str, dias: int = 14) -> list[dict]:
+    """Oferece data, hora e conferente com vaga nos próximos dias regulares (respeita antecedência mínima).
+
+    Só dias regulares aparecem; data fora do padrão continua exigindo exceção da gerência na solicitação.
+    Reaproveita verificar_vaga, então capacidade, conflito de horário e conferente ativo valem igual à solicitação.
+    """
+    cfg = regras.configuracao(db, coligada_id)
+    regulares = dias_regulares(cfg)
+    conferentes = conferentes_ativos(db, coligada_id)
+    saida, d, visto = [], date.today(), 0
+    while visto < max(1, min(dias, 60)):
+        d += timedelta(days=1)
+        visto += 1
+        if d.weekday() not in regulares:
+            continue
+        if dias_uteis_ate(db, filial_id, d) < cfg.antecedencia_dias_uteis:
+            continue
+        vagas = []
+        for u in conferentes:
+            for h in HORARIOS_JANELA:
+                try:
+                    verificar_vaga(db, coligada_id, d, h, etapa, u.id)
+                except RegraNegocio:
+                    continue
+                vagas.append({"hora": h.strftime("%H:%M"), "conferente_id": u.id, "conferente": u.nome})
+        if vagas:
+            saida.append({"data": d.isoformat(), "dia_semana": d.weekday(), "vagas": vagas})
     return saida

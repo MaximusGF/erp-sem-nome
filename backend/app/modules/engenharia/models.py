@@ -354,6 +354,8 @@ class MedidaAmbiente(Base):
     ordem: Mapped[int] = mapped_column(default=1)
     titulo: Mapped[str] = mapped_column(String(80))
     valor_mm: Mapped[Decimal] = mapped_column(Numeric(10, 1))
+    chave: Mapped[str | None] = mapped_column(String(40), index=True)  # claude-2 — V10 B2 (AUT-033): id gerado no aparelho
+    parede: Mapped[str | None] = mapped_column(String(40))  # parede, vão ou ponto medido
 
 
 class ArquivoExecucao(Base):
@@ -370,6 +372,7 @@ class ArquivoExecucao(Base):
     sha256: Mapped[str] = mapped_column(String(64))
     conteudo: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
     enviado_em: Mapped[datetime] = mapped_column(DateTime)
+    medida_chave: Mapped[str | None] = mapped_column(String(40), index=True)  # claude-2 — V10 B2 (AUT-033): foto ligada à medida
 
 
 class Desvio(Timestamped, Base):
@@ -486,3 +489,17 @@ class EventoEngenharia(Base):
     entidade_id: Mapped[int | None] = mapped_column(Integer)
     acao: Mapped[str] = mapped_column(String(40))
     detalhe: Mapped[str | None] = mapped_column(Text)
+
+
+# claude-2 — V10 pacote B2 (AUT-033): envios feitos offline já aplicados (reenvio não duplica)
+class EnvioOffline(Base):
+    __tablename__ = "eng_envios_offline"
+    __table_args__ = (UniqueConstraint("solicitacao_id", "chave_envio"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    solicitacao_id: Mapped[int] = mapped_column(ForeignKey("eng_solicitacoes.id"), index=True)
+    ambiente_id: Mapped[int] = mapped_column(ForeignKey("eng_ambientes.id"))
+    chave_envio: Mapped[str] = mapped_column(String(60))
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
+    recebido_em: Mapped[datetime] = mapped_column(DateTime)
+    medidas_aplicadas: Mapped[int] = mapped_column(default=0)

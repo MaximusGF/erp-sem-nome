@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { estadoSinal, guardarInstantaneo, lerInstantaneo, registrarSwVisitas, rotuloSinal, semRede } from '../offline_sw' // claude-2 — V10 B2 (AUT-033)
+import { guardarMedida, todasAsFilas, lerFila, reenviarComVersao, sincronizar, type RegistroFila } from '../offline_visitas' // claude-2 — V10 B2 (AUT-033)
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, baixar, brl, dataBR, hoje } from '../api'
 import Modal from '../components/Modal'
@@ -216,7 +218,12 @@ export function VisitaEngenharia() {
   const { id } = useParams()
   const [s, setS] = useState<any>(null)
   const [amb, setAmb] = useState<number | null>(null)
-  const carregar = useCallback(() => { api(`${E}/solicitacoes/${id}`).then(setS).catch(() => undefined) }, [id])
+  // claude-2 — V10 B2 (AUT-033): sem rede, abre a visita do instantâneo deste login; o service worker só guarda o casco do app
+  const carregar = useCallback(() => {
+    api(`${E}/solicitacoes/${id}`).then((v: any) => { guardarInstantaneo(`visita:${id}`, v); setS(v) })
+      .catch(e => { if (semRede(e)) { const v = lerInstantaneo(`visita:${id}`); if (v) setS(v) } })
+  }, [id])
+  useEffect(() => { registrarSwVisitas() }, [])
   useEffect(() => { carregar() }, [carregar])
   const { erro, ok, acao } = useAcao(carregar)
   if (!s) return erro ? <div className="erro">{erro}</div> : <div className="carregando">Carregando…</div>
@@ -224,6 +231,7 @@ export function VisitaEngenharia() {
   return (
     <>
       <div className="topo"><h1>{s.numero} — {rotuloCodigo(s.etapa)} · {s.cliente}</h1><Situacao s={s.estado} /></div>
+      <IndicadorSinal solicitacao={s.id} />
       <Avisos erro={erro} ok={ok} />
       <div className="card"><div className="grade-dados">
         <div><div className="rotulo">Contrato</div><Link to={`${E}/contratos/${s.contrato_id}`}>{s.contrato}</Link> {s.contrato_dados.numero_contrato ?? ''}</div>
@@ -245,6 +253,88 @@ export function VisitaEngenharia() {
       {s.historico_reagendamentos.length > 0 && <><h2>Remarcações</h2><ul>{s.historico_reagendamentos.map((r: any) =>
         <li key={r.id}>{dataBR(r.de)} → {dataBR(r.para)} {r.hora} · {r.categoria}: {r.motivo} ({rotuloCodigo(r.situacao)})</li>)}</ul></>}
     </>
+  )
+}
+
+// claude-2 — V10 pacote B2 (AUT-033): indicador "sem sinal / sincronizando / sincronizado" da visita; com rede, envia
+// sozinho o que estiver na fila de qualquer ambiente da visita (o envio é idempotente, então repetir não duplica)
+function IndicadorSinal({ solicitacao }: { solicitacao: number }) {
+  const [online, setOnline] = useState(navigator.onLine)
+  const [pend, setPend] = useState({ n: 0, conflito: 0 })
+  const ocupado = useRef(false)
+  const ciclo = useCallback(async () => {
+    const regs = (await todasAsFilas().catch(() => [])).filter(r => r.solicitacao === solicitacao && r.medidas.length > 0)
+    if (navigator.onLine && !ocupado.current) {
+      ocupado.current = true
+      try { for (const r of regs.filter(x => !x.conflito)) await sincronizar(r.solicitacao, r.ambiente) } finally { ocupado.current = false }
+    }
+    const rest = (await todasAsFilas().catch(() => [])).filter(r => r.solicitacao === solicitacao && r.medidas.length > 0)
+    setPend({ n: rest.reduce((t, r) => t + r.medidas.length, 0), conflito: rest.filter(r => r.conflito).length })
+  }, [solicitacao])
+  useEffect(() => {
+    const sobe = () => { setOnline(true); ciclo() }
+    const cai = () => setOnline(false)
+    window.addEventListener('online', sobe); window.addEventListener('offline', cai)
+    ciclo()
+    const t = window.setInterval(ciclo, 4000)
+    return () => { window.removeEventListener('online', sobe); window.removeEventListener('offline', cai); window.clearInterval(t) }
+  }, [ciclo])
+  const est = estadoSinal(online, pend.n)
+  const classe = est === 'SEM_SINAL' ? 'erro' : est === 'SINCRONIZANDO' ? 'aviso' : 'ok'
+  return <div className={`${classe} sinal-visita`} role="status" aria-live="polite">
+    <strong>{rotuloSinal[est]}</strong>
+    {pend.n > 0 && ` — ${pend.n} medida(s) no aparelho${pend.conflito ? `, ${pend.conflito} ambiente(s) em conflito` : ''}`}
+    {est === 'SEM_SINAL' && ' — você pode continuar medindo; o envio é automático quando a rede voltar.'}</div>
+}
+
+// claude-2 — V10 pacote B2 (AUT-033): medidas por parede/vão guardadas no aparelho e enviadas quando houver rede
+function MedidasOffline({ s, a, versao, acao }: { s: any; a: any; versao: number; acao: any }) {
+  const [reg, setReg] = useState<RegistroFila | undefined>()
+  const [novo, setNovo] = useState({ parede: '', titulo: '', valor_mm: '' })
+  const [msg, setMsg] = useState('')
+  const [online, setOnline] = useState(navigator.onLine)
+  const acaoRef = useRef(acao)
+  acaoRef.current = acao
+  const ler = useCallback(() => { lerFila(s.id, a.id).then(setReg).catch(() => undefined) }, [s.id, a.id])
+  const enviar = useCallback(async () => {
+    const r = await sincronizar(s.id, a.id)
+    setMsg(r.resultado === 'ENVIADO' || r.resultado === 'DUPLICADO' ? 'Medidas enviadas.' : r.resultado === 'SEM_REDE' ? 'Sem rede: as medidas continuam guardadas no aparelho.'
+      : r.resultado === 'CONFLITO' ? `Conflito: ${r.mensagem ?? 'a execução mudou no servidor'}` : r.resultado === 'ERRO' ? `Não enviou: ${r.mensagem}` : '')
+    ler()
+    if (r.resultado === 'ENVIADO' || r.resultado === 'DUPLICADO') acaoRef.current(`${E}/solicitacoes/${s.id}`, { method: 'GET' }, 'Medidas enviadas')
+  }, [s.id, a.id, ler])
+  useEffect(() => {
+    ler()
+    const sobe = () => { setOnline(true); enviar() }
+    const cai = () => setOnline(false)
+    window.addEventListener('online', sobe); window.addEventListener('offline', cai)
+    return () => { window.removeEventListener('online', sobe); window.removeEventListener('offline', cai) }
+  }, [ler, enviar])
+  const guardar = async () => {
+    if (!novo.titulo.trim() || novo.valor_mm === '' || Number(novo.valor_mm) < 0) { setMsg('Informe o título e o valor em mm.'); return }
+    setReg(await guardarMedida(s.id, a.id, reg?.versao_base ?? versao, { parede: novo.parede || null, titulo: novo.titulo.trim().slice(0, 80), valor_mm: Number(novo.valor_mm) }))
+    setNovo({ parede: '', titulo: '', valor_mm: '' })
+    if (navigator.onLine) enviar(); else setMsg('Guardada no aparelho; será enviada quando voltar a rede.')
+  }
+  return (
+    <div className="card">
+      <h3>Medidas por parede ou vão {online ? '' : '(sem rede)'}</h3>
+      <p className="muted">Ficam guardadas no aparelho e são enviadas sozinhas quando houver rede; reenviar não duplica.</p>
+      <div className="filtros">
+        <input placeholder="Parede ou vão (A, B, porta…)" maxLength={40} value={novo.parede} onChange={e => setNovo({ ...novo, parede: e.target.value })} />
+        <input placeholder="Título" maxLength={80} value={novo.titulo} onChange={e => setNovo({ ...novo, titulo: e.target.value })} />
+        <input type="number" min={0} placeholder="mm" value={novo.valor_mm} onChange={e => setNovo({ ...novo, valor_mm: e.target.value })} />
+        <button className="pequeno primario" onClick={guardar}>Guardar medida</button>
+      </div>
+      {reg && reg.medidas.length > 0 && <>
+        <p><strong>{reg.medidas.length}</strong> medida(s) aguardando envio{reg.conflito ? ' — em conflito' : ''}.</p>
+        <div className="botoes" style={{ justifyContent: 'flex-start' }}>
+          {reg.conflito
+            ? <button className="pequeno" onClick={async () => { await reenviarComVersao(s.id, a.id, versao); await enviar() }}>Revisei: reenviar com a versão atual</button>
+            : <button className="pequeno" onClick={enviar}>Enviar agora</button>}
+        </div></>}
+      {msg && <p className="muted">{msg}</p>}
+    </div>
   )
 }
 
@@ -304,6 +394,7 @@ function RegistroAmbiente({ s, det, acao }: { s: any; det: any; acao: any }) {
           {!bloq && <button className="pequeno perigo" onClick={() => setF({ ...f, medidas: f.medidas.filter((_: any, j: number) => j !== k) })}>Remover</button>}
         </div>))}
       {!bloq && f.medidas.length < 30 && <button className="pequeno" onClick={() => setF({ ...f, medidas: [...f.medidas, { item_id: null, titulo: '', valor_mm: '' }] })}>Adicionar medida</button>}
+      {!bloq && <MedidasOffline s={s} a={a} versao={e0?.versao ?? 1} acao={acao} />}
       <h3>Acesso ao imóvel</h3>
       <div className="form">
         <label className="span1">Tipo<select disabled={bloq} value={f.acesso_tipo} onChange={e => setF({ ...f, acesso_tipo: e.target.value })}>

@@ -306,6 +306,15 @@ def mudanca_apos_aceite(id: int, dados: MotivoIn, ctx: Contexto = Depends(perm("
     return _cmd(db, ctx, id, lambda d: tec.nova_revisao(db, ctx, d, dados.versao, dados.motivo, apos_aceite=True))
 
 
+# claude-2 — V10 pacote B2 (AUT-034)
+@router.get("/desenvolvimentos/{id}/impacto")
+def impacto_da_revisao(id: int, ctx: Contexto = Depends(perm("ENG_TECNICO", "consultar")), db: Session = Depends(get_db)):
+    from app.modules.engenharia import impacto
+    from app.modules.engenharia.models import ContratoEngenharia
+    d = _d(db, ctx, id)
+    return impacto.analisar(db, db.get(ContratoEngenharia, d.contrato_id), db.get(AmbienteEngenharia, d.ambiente_id))
+
+
 @router.get("/desenvolvimentos/{id}/revisoes/{numero}/diff")
 def diff_revisao(id: int, numero: int, ctx: Contexto = Depends(perm("ENG_TECNICO", "consultar")), db: Session = Depends(get_db)):
     return tec.diff(_d(db, ctx, id), numero)

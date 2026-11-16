@@ -393,12 +393,18 @@ def salvar_atividade(db: Session, projeto: Projeto, dados, atv: Atividade | None
                   "inicio_previsto", "fim_previsto"):
         setattr(atv, campo, getattr(dados, campo))
     atv.codigo = codigo
+    if getattr(dados, "origem_tipo", None):  # claude-2 — V10 B2 (AUT-035): documento de origem da atividade
+        if not getattr(dados, "origem_id", None):
+            raise RegraNegocio("Informe o número do documento de origem")
+        atv.origem_tipo, atv.origem_id = dados.origem_tipo.upper(), dados.origem_id
     atv.dependencias.clear()
     db.flush()
     atv.dependencias.extend(Dependencia(antecessora_id=d.antecessora_id, tipo=d.tipo, defasagem_dias=d.defasagem_dias)
                             for d in dados.dependencias)
     db.flush()
     # sucessoras já cadastradas continuam respeitando as novas datas
+    if inicio is not None and not novo:  # claude-2 — V10-PROJ-04: replanejar para depois empurra as sucessoras
+        propagar_atraso(db, projeto, atv, "atividade replanejada")
     if inicio is not None:
         for dep in db.scalars(select(Dependencia).where(Dependencia.antecessora_id == atv.id)):
             suc = db.get(Atividade, dep.atividade_id)
@@ -447,6 +453,8 @@ def concluir_atividade(db: Session, projeto: Projeto, atv: Atividade, data: date
     atv.status, atv.fim_real, atv.percentual_concluido = "CONCLUIDA", data, Decimal(100)
     evento(db, projeto.id, "ATIVIDADE", atv.id, "Concluída", f"{atv.codigo} em {data:%d/%m/%Y}")
     db.flush()
+    if atv.fim_previsto is not None and data > atv.fim_previsto:  # claude-2 — V10-PROJ-04: atraso empurra sucessoras
+        propagar_atraso(db, projeto, atv, f"concluída em {data:%d/%m/%Y}, previsto {atv.fim_previsto:%d/%m/%Y}")
     return atv
 
 
@@ -988,3 +996,64 @@ def portfolio(db: Session, coligada_id: int, filiais: list[int], ano: int | None
             "desvio": total("desvio"), "receita_total": total("receita"), "faturado": total("faturado"),
             "margem_projetada": total("margem_projetada"),
             "risco_alto": sum(x["riscos_altos"] for x in linhas), "atrasados": sum(1 for x in ativos if x["atrasado"])}
+
+
+# ---- claude-2 — V10 pacote B2 (V10-PROJ-04 / AUT-035): propagação de atraso às sucessoras --------------------------
+
+def _minimo_da_dependencia(dep, pred: Atividade) -> tuple[str, date]:
+    """Menor data permitida para a sucessora pela dependência, com as datas efetivas da antecessora (real se houver)."""
+    ini = pred.inicio_real or pred.inicio_previsto
+    fim = pred.fim_real or pred.fim_previsto
+    lag = timedelta(days=dep.defasagem_dias)
+    if dep.tipo == "FS":
+        return "inicio", fim + timedelta(days=1) + lag
+    if dep.tipo == "SS":
+        return "inicio", ini + lag
+    if dep.tipo == "FF":
+        return "fim", fim + lag
+    return "fim", ini + lag  # SF
+
+
+def propagar_atraso(db: Session, projeto: Projeto, atv: Atividade, motivo: str, estimativa: bool = False,
+                    avisar: bool = True) -> list[Atividade]:
+    """Empurra as sucessoras ainda planejadas para o mínimo que as dependências (FS/SS/FF/SF + defasagem) exigem.
+
+    Nunca antecipa, mantém a duração, não toca em atividade já iniciada nem na linha de base (tabela própria) e avisa
+    o gerente uma única vez por replanejamento, listando as atividades e as equipes alocadas nelas.
+    """
+    if atv.inicio_previsto is None or atv.fim_previsto is None:
+        return []
+    movidas: dict[int, Atividade] = {}
+    fila = [atv]
+    while fila:
+        atual = fila.pop(0)
+        for dep in db.scalars(select(Dependencia).where(Dependencia.antecessora_id == atual.id)):
+            suc = db.get(Atividade, dep.atividade_id)
+            if suc.status != "PLANEJADA" or suc.inicio_previsto is None or suc.fim_previsto is None:
+                continue
+            if (atual.inicio_previsto or atual.inicio_real) is None:
+                continue
+            campo, minimo = _minimo_da_dependencia(dep, atual)
+            alvo = suc.inicio_previsto if campo == "inicio" else suc.fim_previsto
+            if alvo >= minimo:
+                continue
+            dias = timedelta(days=(minimo - alvo).days)
+            suc.inicio_previsto += dias
+            suc.fim_previsto += dias
+            if estimativa:
+                suc.previsao_estimada = True
+            movidas[suc.id] = suc
+            evento(db, projeto.id, "ATIVIDADE", suc.id, "Previsão deslocada",
+                   f"{suc.codigo} +{dias.days} dia(s) por {atual.codigo}: {motivo}")
+            fila.append(suc)
+    db.flush()
+    if movidas and avisar:
+        equipes = sorted({f.nome for f in db.scalars(select(Funcionario).join(
+            Alocacao, Alocacao.funcionario_id == Funcionario.id).where(
+            Alocacao.atividade_id.in_(list(movidas)), Alocacao.status != "CANCELADA"))})
+        texto = (f"{atv.codigo}: {motivo}. Deslocadas: {', '.join(m.codigo for m in movidas.values())}"
+                 + (f". Equipe afetada: {', '.join(equipes)}" if equipes else ""))
+        from app.modules.workflow.notificacoes import notificar
+        notificar(db, projeto.gerente_id, "PROJETOS", f"{projeto.codigo}: cronograma replanejado", texto[:480],
+                  link="/projetos/cronograma")
+    return list(movidas.values())
