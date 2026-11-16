@@ -185,8 +185,9 @@ def test_nfe_de_entrada_pela_central_com_job_e_reversao(client):
     assert client.get("/api/fiscal/entradas-xml").json()["resumo"] == {"REJEITADA": 2}
 
 
-def test_conector_de_banco_legado_somente_leitura(client, tmp_path):
+def test_conector_de_banco_legado_somente_leitura(client, tmp_path, monkeypatch):
     import sqlite3
+    monkeypatch.setenv("IMPORTACAO_PERMITIR_SQLITE", "true")  # pentest PT11: SQLite só liberado explicitamente
     caminho = tmp_path / "legado.db"
     con = sqlite3.connect(caminho)
     con.execute("create table centros (cod text, nome text)")

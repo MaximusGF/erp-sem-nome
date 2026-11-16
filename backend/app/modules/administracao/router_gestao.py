@@ -194,6 +194,8 @@ def _validar_parametro(db: Session, dados: ParametroIntegracaoIn, id_atual: int 
         raise RegraNegocio("Endpoint inválido: informe a URL completa (https://...)")
     if dados.ambiente == "PRODUCAO" and not dados.endpoint.startswith("https://"):
         raise RegraNegocio("Em produção o endpoint deve usar HTTPS")
+    from app.modules.seguranca.destinos import exigir_url_permitida
+    exigir_url_permitida(dados.endpoint, "Endpoint")  # pentest PT04: sem loopback, metadados e rede interna não liberada
     if db.scalar(select(ParametroIntegracao.id).where(ParametroIntegracao.sistema == dados.sistema,
                                                       ParametroIntegracao.ambiente == dados.ambiente,
                                                       ParametroIntegracao.id != id_atual)):
@@ -256,6 +258,8 @@ def alterar_parametro(id: int, dados: ParametroIntegracaoIn,
 @router.post("/parametros-integracao/{id}/testar")
 def testar_parametro(id: int, ctx: Contexto = Depends(perm("ADM_INTEGRACAO", "testar")), db: Session = Depends(get_db)):
     p = _obter(db, ParametroIntegracao, id, "Parâmetro")
+    from app.modules.seguranca.destinos import exigir_url_permitida
+    exigir_url_permitida(p.endpoint, "Endpoint")  # de novo na hora: cadastro antigo ou DNS podem ter mudado
     inicio = datetime.now()
     try:
         cliente = httpx.Client(transport=TRANSPORTE, timeout=p.timeout) if TRANSPORTE else httpx.Client(

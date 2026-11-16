@@ -79,8 +79,11 @@ def _aplicar_conector(c: ConectorOrigem, dados: ConectorIn, novo: bool) -> None:
         raise RegraNegocio("Informe o endereço (DSN do banco ou URL da API)")
     if dados.tipo == "BANCO":
         extra.validar_consulta(dados.consulta or "")
-    elif dados.endereco and not dados.endereco.lower().startswith(("https://", "http://")):
-        raise RegraNegocio("URL da API deve ser http(s)")
+        if dados.endereco:
+            extra.validar_dsn(dados.endereco)  # pentest PT11
+    elif dados.endereco:
+        from app.modules.seguranca.destinos import exigir_url_permitida
+        exigir_url_permitida(dados.endereco, "API de origem")  # pentest PT12
     for k in ("nome", "tipo", "sistema_id", "consulta", "campo_proxima_pagina", "limite_linhas", "executar_automatico",
               "atualizar_existentes", "frequencia", "hora", "dia_semana", "ativo"):
         setattr(c, k, getattr(dados, k))
