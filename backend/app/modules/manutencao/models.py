@@ -101,6 +101,10 @@ class PlanoPreventivo(Timestamped, Base):
     # RASCUNHO | ATIVO | SUSPENSO | ENCERRADO
     motivo: Mapped[str | None] = mapped_column(String(255))
     criado_por: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    # claude-2 — V10 pacote B (AUT-030 / V10-SUP-01): gatilho por uso (horímetro, ciclos, km) além do calendário
+    gatilho_uso_intervalo: Mapped[Decimal | None] = mapped_column(Numeric(15, 2))
+    gatilho_uso_unidade: Mapped[str | None] = mapped_column(String(12))
+    leitura_ultima_os: Mapped[Decimal | None] = mapped_column(Numeric(15, 2))  # contador quando a última OS por uso nasceu
 
     tarefas: Mapped[list["TarefaPlano"]] = relationship(cascade="all, delete-orphan", lazy="selectin",
                                                         order_by="TarefaPlano.etapa")
@@ -423,3 +427,18 @@ class ItemInspecao(Base):
     # PENDENTE | CONFORME | NAO_CONFORME | NAO_APLICAVEL
     foto: Mapped[str | None] = mapped_column(String(255))
     observacao: Mapped[str | None] = mapped_column(String(255))
+
+
+# claude-2 — V10 pacote B: leitura de contador do equipamento (horímetro digitado ou importado)
+class LeituraEquipamento(Base):
+    __tablename__ = "man_leituras"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    equipamento_id: Mapped[int] = mapped_column(ForeignKey("man_equipamentos.id"), index=True)
+    data: Mapped[date]
+    valor: Mapped[Decimal] = mapped_column(Numeric(15, 2))
+    unidade: Mapped[str] = mapped_column(String(12), default="HORAS")  # HORAS | CICLOS | KM
+    origem: Mapped[str] = mapped_column(String(10), default="MANUAL")  # MANUAL | IMPORTADA
+    observacao: Mapped[str | None] = mapped_column(String(200))
+    registrado_por: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    criado_em: Mapped[datetime]

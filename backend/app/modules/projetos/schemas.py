@@ -64,6 +64,11 @@ class MotivoIn(BaseModel):
     motivo: str = Field(min_length=3, max_length=255)
 
 
+class ConfirmarAlocacaoIn(BaseModel):
+    """claude-2 — V10 pacote B (F28): justificativa do gestor quando a pessoa não é elegível ao requisito de competência."""
+    justificativa_competencia: str | None = Field(default=None, max_length=255)
+
+
 class DependenciaIn(BaseModel):
     antecessora_id: int
     tipo: Literal["FS", "SS", "FF", "SF"] = "FS"

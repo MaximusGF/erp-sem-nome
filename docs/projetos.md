@@ -96,3 +96,11 @@ reprovar) e `PRJ_IMPORTACAO` (executar).
 - O cronograma é tabular (datas, folga, caminho crítico); não há gráfico de Gantt.
 - A formalização comercial IJP (dossiês e formalizações em `/comercial/...`) continua no módulo do Claude 1 e não
   é ligada automaticamente a um projeto.
+
+## V10 — pacote B
+
+- **Alocação** (F28): confirmar exige elegibilidade ao requisito de competência aberto do projeto ou justificativa do
+  gestor; só sim/não, sem nível.
+- **OP concluída** (F22): a OP pode ter `projeto_id`; ao concluir publica `workorder.completed` e o projeto registra no
+  histórico e avisa o gerente (`projetos/reacoes.py`).
+- Dev: testes `test_v10_B_alocacao_competencia.py`, `test_v10_B_op_projeto.py`.

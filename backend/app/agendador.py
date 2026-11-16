@@ -175,6 +175,7 @@ def _portal_pagamentos(db: Session) -> str:
             f"nas NFs, {r['erros']} erro(s)")
 
 
+
 # claude-2 — V10 pacote A: rotinas de suprimento (idempotentes pelos próprios dados)
 def _v10a_scorecards_mensais(db: Session) -> str:
     from app.modules.compras import rotinas_v10
@@ -209,6 +210,58 @@ def _patrimonio_manutencao_vencida(db: Session) -> str:
     from app.modules.patrimonio import qr
     return qr.avisar_manutencoes_vencidas(db)
 
+# claude-2 — V10 pacote B: rotinas da fábrica e da obra
+def _b_eficacia_capa(db: Session) -> str:
+    from app.modules.qualidade import eficacia_v10
+    return eficacia_v10.cobrar_eficacia_vencida(db)
+
+
+def _ja_rodou_hoje(db: Session, rotina: str) -> bool:
+    hoje = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    return db.scalar(select(ExecucaoRotina.id).where(ExecucaoRotina.rotina == rotina, ExecucaoRotina.sucesso.is_(True),
+                                                     ExecucaoRotina.inicio >= hoje).limit(1)) is not None
+
+
+def _b_reincidencia(db: Session) -> str:
+    if _ja_rodou_hoje(db, "detectar_reincidencia"):
+        return "já executada hoje"
+    from app.modules.qualidade import reincidencia_v10
+    r = reincidencia_v10.detectar(db)
+    return (f"{r['ncs_abertas']} NC(s) de investigação, {r['ncs_atualizadas']} atualizada(s), "
+            f"{r['ncs_fornecedor']} de fornecimento, {r['capas_reabertas']} CAPA(s) reaberta(s)")
+
+
+def _b_incidentes_manutencao(db: Session) -> str:
+    from app.modules.manutencao import gatilhos_v10
+    return f"{len(gatilhos_v10.gerar_por_incidentes(db))} OS preditiva(s) por incidentes"
+
+
+def _b_mrp_simulacao(db: Session) -> str:
+    """MRP noturno em modo simulação: calcula (sem converter em OP/requisição) e deixa a rodada para o planejador."""
+    if _ja_rodou_hoje(db, "mrp_simulacao"):
+        return "já executada hoje"
+    from app.common import RegraNegocio
+    from app.modules.core.models import Filial
+    from app.modules.estoque.models import LocalEstoque
+    from app.modules.producao.planejamento import calcular_mrp
+    from app.modules.producao.schemas import MrpIn
+    from app.modules.core.models import Usuario
+    uid = db.scalar(select(Usuario.id).where(Usuario.ativo.is_(True)).order_by(Usuario.admin.desc(), Usuario.id).limit(1))
+    feitos = 0
+    for f in db.scalars(select(Filial)):
+        local = db.scalar(select(LocalEstoque.id).where(LocalEstoque.filial_id == f.id).order_by(LocalEstoque.id).limit(1))
+        if local is None:
+            continue
+        try:
+            with db.begin_nested():
+                calcular_mrp(db, f, MrpIn(local_id=local, considerar_formalizacoes=True,
+                                          observacao="Simulação noturna (não converte em OP nem requisição)"), uid)
+            feitos += 1
+        except RegraNegocio:
+            continue  # sem demanda no horizonte
+    return f"{feitos} simulação(ões) de MRP"
+
+
 
 ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     "escalonar_workflow": ("Escalonar etapas de aprovação vencidas", _escalonar_workflow),
@@ -241,6 +294,7 @@ ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     # claude-1 — fechamento
     "portal_pagamentos": ("Confirmar pagamentos do checkout do portal e compensar as NFs faturadas",
                           _portal_pagamentos),
+
     # claude-2 — V10 pacote A
     "v10a_scorecards_mensais": ("Calcular o scorecard do mês anterior de cada fornecedor habilitado (AUT-020)",
                                 _v10a_scorecards_mensais),
@@ -256,6 +310,16 @@ ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     # claude-2 — V10 pacote A2
     "patrimonio_manutencao_vencida": ("Avisar o responsável de bem com manutenção vencida sem retorno",
                                       _patrimonio_manutencao_vencida),
+
+    # claude-2 — V10 pacote B
+    "detectar_reincidencia": ("Agrupar chamados reincidentes por produto, abrir NC e reabrir CAPA após recorrência",
+                              _b_reincidencia),
+    "manutencao_incidentes": ("Abrir OS preditiva para equipamento com paradas por falha repetidas",
+                              _b_incidentes_manutencao),
+    "mrp_simulacao": ("Rodar o MRP em modo simulação (sem converter) para o planejador conferir de manhã",
+                      _b_mrp_simulacao),
+    "cobrar_eficacia_capa": ("Cobrar a verificação de eficácia das CAPAs cuja data prevista venceu", _b_eficacia_capa),
+
 }
 
 

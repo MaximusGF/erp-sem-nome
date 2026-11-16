@@ -437,6 +437,8 @@ def liberar_producao(id: int, ctx: Contexto = Depends(perm(FOR, "liberar")),
                      db: Session = Depends(get_db)):
     """Liberação para suprimentos/fábrica: exige liberações, assinatura, revisão, medição e entrada."""
     f = service.liberar_producao(db, _formalizacao(db, id, ctx), ctx.usuario.id)
+    from app.modules.integracoes import reacoes  # claude-2 — V10 pacote B (AUT-031): a engenharia nasce na hora
+    reacoes.processar_agora(db, "project_case_opened")
     db.commit()
     return service.acompanhamento(db, f)
 

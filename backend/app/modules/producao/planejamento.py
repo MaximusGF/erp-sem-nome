@@ -241,6 +241,12 @@ def calcular_mrp(db: Session, filial: Filial, dados, usuario_id: int, mrp: Execu
             mrp.demandas.append(MrpDemanda(produto_id=p["produto_id"], origem="PEDIDO", quantidade=p["quantidade"],
                                            data=max(p["data"], base), referencia=p["referencia"]))
 
+    if getattr(dados, "considerar_formalizacoes", False):  # claude-2 — V10 pacote B (AUT-026)
+        from app.modules.producao import mrp_v10
+        for p in mrp_v10.demanda_formalizacoes(db, filial.id, base, fim):
+            mrp.demandas.append(MrpDemanda(produto_id=p["produto_id"], origem="PEDIDO", quantidade=p["quantidade"],
+                                           data=p["data"], referencia=p["referencia"]))
+
     bruta: dict[int, list] = {}  # produto → [quantidade, data mais cedo]
 
     def somar(produto_id: int, qtd: Decimal, data: date) -> None:
@@ -316,6 +322,8 @@ def calcular_mrp(db: Session, filial: Filial, dados, usuario_id: int, mrp: Execu
         if origem == "FABRICAR" and sugerida > 0:
             explodir(produto_id, sugerida, liberacao)
     db.flush()
+    from app.modules.producao import mrp_v10  # claude-2 — V10 pacote B (AUT-026)
+    mrp_v10.completar_recomendacoes(db, coligada_id, mrp, base)
     sugeridas = [r for r in mrp.recomendacoes if r.status == "SUGERIDA"]
     evento(db, "MRP", mrp.id, "Calculado", f"MRP {mrp.numero}: {len(mrp.recomendacoes)} item(ns), "
            f"{len(sugeridas)} recomendação(ões) — {sum(1 for r in sugeridas if r.atrasada)} atrasada(s)",

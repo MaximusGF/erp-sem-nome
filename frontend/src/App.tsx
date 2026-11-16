@@ -64,6 +64,7 @@ const Qua = modulo(() => import('./pages/qualidade')) // claude-2
 const Man = modulo(() => import('./pages/manutencao')) // claude-2
 const Prj = modulo(() => import('./pages/projetos')) // claude-2
 const Prd = modulo(() => import('./pages/producao')) // claude-2
+const PrdPosto = modulo(() => import('./pages/producao_posto')) // claude-2 — V10 pacote B
 const { Apuracao, Difal, Livros, AliquotasUF } = modulo(() => import('./pages/fiscal'))
 const Titulos = lazy(() => import('./pages/Titulos'))
 const Extrato = lazy(() => import('./pages/Extrato'))
@@ -210,6 +211,7 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/producao/paradas', <Prd.ParadasProducao />], ['/producao/inspecoes', <Prd.InspecoesProcesso />], ['/producao/entradas', <Prd.EntradasProducao />],
   ['/producao/custeio', <Prd.CusteioIndustrial />], ['/producao/retrabalhos', <Prd.RetrabalhosProducao />], ['/producao/encerramento', <Prd.EncerramentoOrdens />],
   ['/producao/parametros', <Prd.ParametrosProducao />],
+  ['/producao/posto', <PrdPosto.PostoProducao />], // claude-2 — V10 pacote B
   ['/fiscal/nfe', <MonitorNFe />], ['/fiscal/inutilizacoes', <Inutilizacoes />],
   ['/fiscal/livros', <Livros />], ['/fiscal/apuracao', <Apuracao />], ['/fiscal/difal', <Difal />],
   ['/fiscal/regras', <C.RegrasFiscais />], ['/fiscal/aliquotas', <AliquotasUF />],

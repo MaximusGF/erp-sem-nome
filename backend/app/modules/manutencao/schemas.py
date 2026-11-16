@@ -68,6 +68,17 @@ class PlanoIn(BaseModel):
     checklist: str = Field(min_length=3)
     materiais_estimados: str | None = None
     tarefas: list[TarefaIn] = Field(min_length=1)
+    # claude-2 — V10 pacote B: gatilho por uso (vazio = só calendário)
+    gatilho_uso_intervalo: Decimal | None = Field(default=None, gt=0)
+    gatilho_uso_unidade: Literal["HORAS", "CICLOS", "KM"] | None = None
+
+
+class LeituraIn(BaseModel):  # claude-2 — V10 pacote B
+    data: date
+    valor: Decimal = Field(ge=0)
+    unidade: Literal["HORAS", "CICLOS", "KM"] = "HORAS"
+    origem: Literal["MANUAL", "IMPORTADA"] = "MANUAL"
+    observacao: str | None = Field(default=None, max_length=200)
 
 
 class GerarPreventivasIn(BaseModel):

@@ -18,7 +18,7 @@ from app.modules.manutencao.models import (
 from app.modules.manutencao.schemas import (
     ApontamentoIn, ChamadoAtualizarIn, ChamadoIn, ConcluirInspecaoIn, ConcluirOrdemIn, ContratoIn, EncerrarParadaIn,
     EquipamentoIn, GerarOrdemIn, GerarPreventivasIn, InspecaoIn, MedicaoIn, MotivoIn, OrdemIn, ParadaIn, ParametrosIn,
-    PecaIn, PlanoIn, ReposicaoIn, SolicitacaoIn,
+    LeituraIn, PecaIn, PlanoIn, ReposicaoIn, SolicitacaoIn,
 )
 from app.modules.patrimonio.models import Bem
 from app.modules.seguranca.service import Contexto, perm
@@ -802,3 +802,22 @@ def _registrar_rotina() -> None:
 
 
 _registrar_rotina()
+
+
+# ==== claude-2 — V10 pacote B: leituras de contador e gatilho por uso (AUT-030 / V10-SUP-01) =====================
+
+@router.get("/equipamentos/{id}/leituras")
+def listar_leituras(id: int, ctx: Contexto = Depends(perm(EQP, "consultar")), db: Session = Depends(get_db)):
+    from app.modules.manutencao.models import LeituraEquipamento
+    svc.equipamento_da_filial(db, id, ctx.filiais_ids, ativo=False)
+    return [_col(l) for l in db.scalars(select(LeituraEquipamento).where(LeituraEquipamento.equipamento_id == id)
+                                        .order_by(LeituraEquipamento.valor.desc(), LeituraEquipamento.id.desc()).limit(200))]
+
+
+@router.post("/equipamentos/{id}/leituras", status_code=201)
+def registrar_leitura(id: int, dados: LeituraIn, ctx: Contexto = Depends(perm(EQP, "alterar")),
+                      db: Session = Depends(get_db)):
+    from app.modules.manutencao import gatilhos_v10
+    l = gatilhos_v10.registrar_leitura(db, ctx.filiais_ids, id, dados, ctx.usuario.id)
+    db.commit()
+    return _col(l)

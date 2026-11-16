@@ -130,6 +130,8 @@ class ContratoEngenharia(Timestamped, Base):
     espessura_bancada: Mapped[str | None] = mapped_column(String(40))  # substitui o anexo de bancadas na completude
     observacao: Mapped[str | None] = mapped_column(Text)
     dossie_id: Mapped[int | None] = mapped_column(ForeignKey("cml_dossies.id"))  # vínculo opcional com o Comercial IJP
+    # claude-2 — V10 pacote B (AUT-031 / V10-PROJ-01): formalização que originou o contrato (fonte comercial, só leitura)
+    formalizacao_id: Mapped[int | None] = mapped_column(ForeignKey("cml_formalizacoes.id"), index=True)
     # liberação das etapas seguintes: INTEGRAL quando todos os ambientes estão aprovados; ANTECIPADA por decisão da gerência
     liberacao_etapas: Mapped[str | None] = mapped_column(String(10))
     liberacao_em: Mapped[datetime | None] = mapped_column(DateTime)
@@ -188,6 +190,8 @@ class AmbienteEngenharia(Base):
     passagem_id: Mapped[int | None]  # eng_passagens.id do lote em que foi passado
     alterado_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
     alterado_em: Mapped[datetime | None] = mapped_column(DateTime)
+    # claude-2 — V10 pacote B: ambiente do dossiê comercial (cml_ambientes) de onde este foi copiado
+    ambiente_comercial_id: Mapped[int | None] = mapped_column(ForeignKey("cml_ambientes.id"), index=True)
 
     respostas: Mapped[list["RespostaChecklist"]] = relationship(cascade="all, delete-orphan", lazy="selectin")
     eletros: Mapped[list["EletroAmbiente"]] = relationship(cascade="all, delete-orphan", lazy="selectin")

@@ -138,7 +138,8 @@ export const AREAS: Area[] = [
         ['/producao/requisicoes', 'Requisição de materiais', 'PRD_REQUISICOES'], ['/producao/apontamentos', 'Apontamento de produção', 'PRD_APONTAMENTOS'],
         ['/producao/paradas', 'Paradas e perdas', 'PRD_PARADAS'], ['/producao/inspecoes', 'Inspeção em processo', 'PRD_INSPECOES'],
         ['/producao/entradas', 'Produto acabado e entrada', 'PRD_ENTRADAS'], ['/producao/retrabalhos', 'Reprocessamento e retrabalho', 'PRD_RETRABALHO'],
-        ['/producao/custeio', 'Custeio industrial', 'PRD_CUSTEIO'], ['/producao/encerramento', 'Encerramento da OP', 'PRD_ENCERRAMENTO']] },
+        ['/producao/custeio', 'Custeio industrial', 'PRD_CUSTEIO'], ['/producao/encerramento', 'Encerramento da OP', 'PRD_ENCERRAMENTO'],
+        ['/producao/posto', 'Posto de trabalho', 'PRD_APONTAMENTOS']] }, // claude-2 — V10 pacote B
       { nome: 'Qualidade', telas: [['/qualidade/painel', 'Painel da qualidade', 'QUA_PAINEL'], ['/qualidade/planos', 'Plano de controle', 'QUA_PLANOS'],
         ['/qualidade/recebimento', 'Inspeção de recebimento', 'EST_QUALIDADE'], ['/qualidade/inspecoes', 'Inspeção em estoque', 'QUA_INSPECOES'], ['/estoque/inspecao-retorno', 'Inspeção de retorno (devoluções)', 'QUA_INSPECOES'],
         ['/qualidade/nao-conformidades', 'Não conformidades', 'QUA_NC'], ['/qualidade/quarentenas', 'Quarentena e liberação', 'QUA_QUARENTENA'],

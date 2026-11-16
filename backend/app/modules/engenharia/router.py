@@ -2,6 +2,7 @@
 from datetime import date, timedelta
 from urllib.parse import quote
 
+from pydantic import BaseModel
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -164,7 +165,7 @@ def _contrato_completo(db: Session, ctx: Contexto, c: ContratoEngenharia) -> dic
         "especificador": c.especificador, "projetista_id": c.projetista_id, "endereco_montagem": c.endereco_montagem,
         "responsavel_obra": c.responsavel_obra, "contato_obra": c.contato_obra, "reaproveitamento": c.reaproveitamento,
         "fechamento_outras_lojas": c.fechamento_outras_lojas, "espessura_bancada": c.espessura_bancada,
-        "observacao": c.observacao, "dossie_id": c.dossie_id, "quantidade_ambientes": c.quantidade_ambientes,
+        "observacao": c.observacao, "dossie_id": c.dossie_id, "formalizacao_id": c.formalizacao_id, "quantidade_ambientes": c.quantidade_ambientes,
         "completude": ctr.completude(db, c),
         "checklist": [{"id": i.id, "descricao": i.descricao} for i in itens],
         "ambientes_detalhe": [_ambiente_dict(db, a, itens) for a in c.ambientes],
@@ -307,6 +308,33 @@ def listar_contratos(q: str | None = None, situacao_pasta: str | None = None, co
 def criar_contrato(dados: ContratoIn, ctx: Contexto = Depends(perm("ENG_CONTRATOS", "incluir")),
                    db: Session = Depends(get_db)):
     c = ctr.criar_contrato(db, ctx, dados.model_dump())
+    db.commit()
+    return _contrato_completo(db, ctx, c)
+
+
+class DoDossieIn(BaseModel):  # claude-2 — V10 pacote B (V10-PROJ-01)
+    dossie_id: int
+    formalizacao_id: int | None = None
+
+
+@router.post("/contratos/do-dossie", status_code=201)
+def criar_contrato_do_dossie(dados: DoDossieIn, ctx: Contexto = Depends(perm("ENG_CONTRATOS", "incluir")),
+                             db: Session = Depends(get_db)):
+    """Cria o contrato da engenharia a partir do dossiê (cliente, arquiteto, endereço e ambientes da formalização)."""
+    from app.modules.engenharia import formalizacao_v10 as f10
+    from app.modules.formalizacao.models import DossieProjeto, Formalizacao, LIBERADA, EM_SUPRIMENTOS, REVISAO_TECNICA
+    d = db.get(DossieProjeto, dados.dossie_id)
+    if d is None:
+        raise HTTPException(404, "Dossiê não encontrado")
+    st = select(Formalizacao).where(Formalizacao.dossie_id == d.id, Formalizacao.coligada_id == ctx.coligada.id)
+    if dados.formalizacao_id:
+        st = st.where(Formalizacao.id == dados.formalizacao_id)
+    f = db.scalar(st.order_by(Formalizacao.id.desc()).limit(1))
+    if f is None:
+        raise RegraNegocio("O dossiê não tem formalização nesta empresa")
+    if f.estado not in (LIBERADA, EM_SUPRIMENTOS):
+        raise RegraNegocio("A formalização precisa estar liberada para a produção para abrir a engenharia")
+    c = f10.criar_do_dossie(db, d, f, ctx.usuario.id, ctx)
     db.commit()
     return _contrato_completo(db, ctx, c)
 

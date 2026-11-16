@@ -11,7 +11,7 @@ Saldo, reserva, lote e custo médio ficam no estoque (`estoque.service`); aqui s
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import DateTime, ForeignKey, Numeric, String, Text, UniqueConstraint
+from sqlalchemy import DateTime, ForeignKey, JSON, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base, Timestamped
@@ -230,6 +230,10 @@ class MrpRecomendacao(Base):
     data_liberacao: Mapped[date]
     lead_time_dias: Mapped[int] = mapped_column(default=0)
     atrasada: Mapped[bool] = mapped_column(default=False)  # liberação antes da data base
+    # claude-2 — V10 pacote B (AUT-026): versão da ficha usada e aviso de sobrecarga do centro de trabalho
+    ficha_id: Mapped[int | None] = mapped_column(ForeignKey("prd_fichas.id"))
+    ficha_versao: Mapped[int | None]
+    aviso_capacidade: Mapped[str | None] = mapped_column(String(250))
     status: Mapped[str] = mapped_column(String(10), default="SUGERIDA")
     # SUGERIDA | SEM_ACAO | CONVERTIDA | DESCARTADA
     ordem_id: Mapped[int | None] = mapped_column(ForeignKey("prd_ordens.id"))
@@ -258,6 +262,9 @@ class OrdemProducao(Timestamped, Base):
     mrp_id: Mapped[int | None] = mapped_column(ForeignKey("prd_mrp.id"))
     reserva_id: Mapped[int | None] = mapped_column(ForeignKey("est_reservas.id"))  # reserva dos componentes
     status: Mapped[str] = mapped_column(String(12), default=OP_PLANEJADA, index=True)
+    # claude-2 — V10 pacote B: suspensão por inspeção reprovada (AUT-029) e vínculo opcional com projeto (F22)
+    status_antes_suspensao: Mapped[str | None] = mapped_column(String(12))
+    projeto_id: Mapped[int | None] = mapped_column(ForeignKey("prj_projetos.id"), index=True)
     quantidade_apontada: Mapped[Decimal] = mapped_column(Numeric(15, 4), default=0)  # boa na última operação
     quantidade_produzida: Mapped[Decimal] = mapped_column(Numeric(15, 4), default=0)  # entrada no estoque
     quantidade_refugo: Mapped[Decimal] = mapped_column(Numeric(15, 4), default=0)
@@ -371,6 +378,8 @@ class Apontamento(Timestamped, Base):
     status: Mapped[str] = mapped_column(String(10), default="ATIVO", index=True)  # ATIVO | ESTORNADO
     motivo_estorno: Mapped[str | None] = mapped_column(String(255))
     observacao: Mapped[str | None] = mapped_column(String(500))
+    # claude-2 — V10 pacote B (V10-PROD-03): série da unidade apontada; única por produto entre apontamentos ativos
+    numero_serie: Mapped[str | None] = mapped_column(String(60), index=True)
 
     consumos: Mapped[list["ApontamentoConsumo"]] = relationship(cascade="all, delete-orphan", lazy="selectin",
                                                                 order_by="ApontamentoConsumo.id")
@@ -398,6 +407,9 @@ class Parada(Timestamped, Base):
     centro_trabalho_id: Mapped[int] = mapped_column(ForeignKey("prd_centros_trabalho.id"), index=True)
     ordem_id: Mapped[int | None] = mapped_column(ForeignKey("prd_ordens.id"))
     equipamento: Mapped[str | None] = mapped_column(String(80))
+    # claude-2 — V10 pacote B (V10-PROD-05): equipamento cadastrado na Manutenção e a solicitação aberta por falha
+    equipamento_id: Mapped[int | None] = mapped_column(ForeignKey("man_equipamentos.id"), index=True)
+    solicitacao_manutencao_id: Mapped[int | None] = mapped_column(index=True)
     inicio: Mapped[datetime] = mapped_column(DateTime)
     fim: Mapped[datetime | None] = mapped_column(DateTime)
     duracao_minutos: Mapped[int] = mapped_column(default=0)
@@ -621,3 +633,61 @@ class EventoProducao(Base):
     descricao: Mapped[str] = mapped_column(String(500))
     usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
     data_hora: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, index=True)
+
+
+# claude-2 — V10 pacote B (AUT-028 / V10-PROD-02): terminal do posto — iniciar/pausar/concluir com hora do servidor
+class SessaoPosto(Timestamped, Base):
+    __tablename__ = "prd_posto_sessoes"
+
+    filial_id: Mapped[int] = mapped_column(ForeignKey("filiais.id"), index=True)
+    ordem_id: Mapped[int] = mapped_column(ForeignKey("prd_ordens.id"), index=True)
+    operacao_id: Mapped[int] = mapped_column(ForeignKey("prd_ordem_operacoes.id"), index=True)
+    centro_trabalho_id: Mapped[int] = mapped_column(ForeignKey("prd_centros_trabalho.id"), index=True)
+    operador: Mapped[str] = mapped_column(String(80))
+    usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    inicio: Mapped[datetime] = mapped_column(DateTime)  # carimbo do servidor
+    fim: Mapped[datetime | None] = mapped_column(DateTime)
+    status: Mapped[str] = mapped_column(String(12), default="EM_ANDAMENTO", index=True)
+    # EM_ANDAMENTO | PAUSADA | CONCLUIDA | CANCELADA
+    parada_id: Mapped[int | None] = mapped_column(ForeignKey("prd_paradas.id"))  # pausa em curso
+    minutos_pausa: Mapped[int] = mapped_column(default=0)
+    apontamento_id: Mapped[int | None] = mapped_column(ForeignKey("prd_apontamentos.id"))
+    chave_conclusao: Mapped[str | None] = mapped_column(String(60), unique=True)  # idempotência do duplo clique
+
+
+# claude-2 — V10 pacote B (AUT-027): impedimento registrado pelo operador na operação
+class ImpedimentoOperacao(Timestamped, Base):
+    __tablename__ = "prd_impedimentos"
+
+    filial_id: Mapped[int] = mapped_column(ForeignKey("filiais.id"), index=True)
+    operacao_id: Mapped[int] = mapped_column(ForeignKey("prd_ordem_operacoes.id"), index=True)
+    ordem_id: Mapped[int] = mapped_column(ForeignKey("prd_ordens.id"), index=True)
+    tipo: Mapped[str] = mapped_column(String(16))  # MATERIAL | FERRAMENTA | PROJETO | EQUIPAMENTO | OUTRO
+    descricao: Mapped[str] = mapped_column(String(255))
+    aberto_por: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    resolvido_em: Mapped[datetime | None] = mapped_column(DateTime)
+    resolvido_por: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+
+
+# claude-2 — V10 pacote B (AUT-027): sequência de produção aceita pelo planejador para um centro
+class SequenciaCentro(Timestamped, Base):
+    __tablename__ = "prd_sequencias"
+
+    filial_id: Mapped[int] = mapped_column(ForeignKey("filiais.id"), index=True)
+    centro_trabalho_id: Mapped[int] = mapped_column(ForeignKey("prd_centros_trabalho.id"), index=True)
+    status: Mapped[str] = mapped_column(String(10), default="ACEITA", index=True)  # ACEITA | SUBSTITUIDA
+    itens: Mapped[list] = mapped_column(JSON, default=list)  # [{ordem, operacao, posicao, inicio, fim, motivo}]
+    aceita_por: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+
+
+# claude-2 — V10 pacote B (AUT-029): plano de amostragem da inspeção em processo por produto e criticidade
+class PlanoAmostragem(Timestamped, Base):
+    __tablename__ = "prd_planos_amostragem"
+    __table_args__ = (UniqueConstraint("coligada_id", "produto_id", name="uq_prd_plano_amostragem"),)
+
+    coligada_id: Mapped[int] = mapped_column(ForeignKey("coligadas.id"), index=True)
+    produto_id: Mapped[int] = mapped_column(ForeignKey("produtos.id"), index=True)
+    criticidade: Mapped[str] = mapped_column(String(8), default="MEDIA")  # BAIXA | MEDIA | ALTA | CRITICA
+    percentual: Mapped[Decimal] = mapped_column(Numeric(7, 2), default=10)  # % da quantidade da OP a inspecionar
+    minimo_amostra: Mapped[int] = mapped_column(default=1)
+    ativo: Mapped[bool] = mapped_column(default=True)

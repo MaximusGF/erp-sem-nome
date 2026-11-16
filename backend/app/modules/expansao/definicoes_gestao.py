@@ -110,6 +110,9 @@ def _g_eco_aprovar(db, ctx, r, e):
 
 def _ef_publicar_eco(db, ctx, r, e):
     r.dados = {**r.dados, "nota_pedidos": "Pedidos já contratados mantêm a versão base; mudança neles exige processo formal (aditivo)."}
+    # claude-2 — V10 pacote B (F08): a ECO publicada gera a nova versão da ficha e lista as OPs abertas na versão anterior
+    from app.modules.producao import eco_v10
+    r.dados = {**r.dados, **eco_v10.aplicar(db, ctx, r, e)}
 
 
 registrar(Entidade(
