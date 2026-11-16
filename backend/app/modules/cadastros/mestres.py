@@ -427,12 +427,17 @@ def salvar_ficha(db: Session, produto_id: int, atributos: list[dict]) -> None:
     nomes = [(a.get("grupo") or "", a["nome"].strip().lower()) for a in atributos]
     if len(set(nomes)) != len(nomes):
         raise RegraNegocio("Característica repetida no mesmo grupo da ficha técnica")
+    from app.modules.cadastros import ficha_template  # claude-2 — V10 AUT-078
+    produto_ficha = db.get(Produto, produto_id)
+    ficha_template.validar_valores(db, produto_ficha.grupo_id if produto_ficha else None, atributos)
     for antigo in db.scalars(select(AtributoProduto).where(AtributoProduto.produto_id == produto_id)):
         db.delete(antigo)
     db.flush()
     for ordem, a in enumerate(atributos):
         db.add(AtributoProduto(produto_id=produto_id, ordem=ordem, **a))
     db.flush()
+    if produto_ficha is not None:
+        ficha_template.reavaliar(db, produto_ficha)  # claude-2 — V10 AUT-078
 
 
 def incluir_variante(db: Session, pai_id: int, produto_id: int, atributos: dict) -> None:
@@ -457,6 +462,8 @@ def incluir_variante(db: Session, pai_id: int, produto_id: int, atributos: dict)
         raise RegraNegocio(f"As variantes deste modelo usam os atributos {', '.join(sorted(existentes[0]))}")
     if normalizado in existentes:
         raise RegraNegocio("Já existe variante com essa combinação")
+    from app.modules.cadastros import ficha_template  # claude-2 — V10 AUT-078
+    ficha_template.validar_variante(db, pai_id, normalizado)
     db.add(VarianteProduto(produto_pai_id=pai_id, produto_id=produto_id, atributos=json.dumps(normalizado, ensure_ascii=False)))
     db.flush()
 

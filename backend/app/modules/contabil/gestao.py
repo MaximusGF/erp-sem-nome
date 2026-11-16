@@ -436,6 +436,8 @@ def checklist_fechamento(db: Session, coligada_id: int, ano: int, mes: int) -> d
     balanco = contabil.balanco(db, coligada_id, ultimo_dia_mes(ano, mes))
     passo("BALANCO", "Balanço fecha (ativo = passivo + PL + resultado)", balanco["fechado"],
           f"ativo {balanco['ativo']} × {balanco['total_passivo_pl']}", "/contabil/balanco")
+    from app.modules.contabil import tarefas_fechamento  # claude-2 — V10-CONT-03: tarefas manuais obrigatórias
+    passos.extend(tarefas_fechamento.passos_obrigatorios(db, coligada_id, competencia))
     fechado = contabil.periodo_fechado(db, coligada_id, date(ano, mes, 1))
     return {"competencia": competencia, "periodo_fechado": fechado, "passos": passos,
             "pronto": all(p["ok"] for p in passos)}
@@ -451,6 +453,9 @@ def fechar_assistido(db: Session, coligada_id: int, ano: int, mes: int, forcar: 
     conc = next((p for p in chk["passos"] if p["codigo"] == "CONCILIACAO"), None)
     if conc is not None and not conc["ok"]:  # v5 11-03/11-05: conciliação é dependência obrigatória, não se força
         raise RegraNegocio(f"Conciliação pendente ({conc['detalhe']}): concilie ou justifique formalmente antes de fechar")
+    tarefas = [p for p in chk["passos"] if p["codigo"].startswith("TAREFA_") and not p["ok"]]  # claude-2 — V10-CONT-03
+    if tarefas:  # tarefa obrigatória do calendário de fechamento não se força
+        raise RegraNegocio("Tarefas obrigatórias do fechamento abertas: " + "; ".join(p["descricao"] for p in tarefas))
     reaberto = db.scalar(select(ReaberturaPeriodo.id).where(
         ReaberturaPeriodo.coligada_id == coligada_id, ReaberturaPeriodo.ano == ano, ReaberturaPeriodo.mes == mes,
         ReaberturaPeriodo.refechado_em.is_(None)))

@@ -29,6 +29,7 @@ router = APIRouter(prefix="/fiscal", tags=["Fiscal"], dependencies=[Depends(perm
     "/fiscal/simulador": "*", "/fiscal/auditoria": "FIS_LIVROS", "/fiscal/painel": "FIS_LIVROS",
     "/fiscal/regras-retencao": "FIS_RETENCOES", "/fiscal/retencoes": "FIS_RETENCOES",
     "/fiscal/sped": "FIS_SPED", "/fiscal/reinf": "FIS_SPED", "/fiscal/recebidos": "FIS_RECEBIDOS",
+    "/fiscal/fechamento": "FIS_SPED",  # claude-2 — V10 AUT-060
 }))])
 NFE = "FIS_NFE"
 
@@ -631,6 +632,9 @@ def _arquivo_sped(conteudo: str, nome: str, conferir_apenas: bool):
 @router.post("/sped/efd-icms-ipi")
 def gerar_efd_icms_ipi(dados: SpedIn, conferir: bool = False, filial: Filial = Depends(get_filial),
                        db: Session = Depends(get_db)):
+    if not conferir:  # claude-2 — V10 AUT-060: pendência crítica do período bloqueia a geração
+        from app.modules.fiscal import fechamento
+        fechamento.exigir_liberada(db, filial, dados.ano, dados.mes)
     conteudo = sped.efd_icms_ipi(db, filial, dados.ano, dados.mes, dados.cod_ver or "020",
                                  dados.contabilista.model_dump() if dados.contabilista else None)
     return _arquivo_sped(conteudo, f"EFD-ICMS-IPI-{filial.cnpj}-{dados.ano}{dados.mes:02d}.txt", conferir)
@@ -639,6 +643,9 @@ def gerar_efd_icms_ipi(dados: SpedIn, conferir: bool = False, filial: Filial = D
 @router.post("/sped/efd-contribuicoes")
 def gerar_efd_contribuicoes(dados: SpedIn, conferir: bool = False, filial: Filial = Depends(get_filial),
                             db: Session = Depends(get_db)):
+    if not conferir:  # claude-2 — V10 AUT-060
+        from app.modules.fiscal import fechamento
+        fechamento.exigir_liberada(db, filial, dados.ano, dados.mes)
     conteudo = sped.efd_contribuicoes(db, filial, dados.ano, dados.mes, dados.cod_ver or "006",
                                       dados.contabilista.model_dump() if dados.contabilista else None)
     return _arquivo_sped(conteudo, f"EFD-CONTRIBUICOES-{filial.cnpj}-{dados.ano}{dados.mes:02d}.txt", conferir)
@@ -744,3 +751,33 @@ def xml_recebido(id: int, filial: Filial = Depends(get_filial), db: Session = De
         raise RegraNegocio("Só o resumo está disponível: manifeste ciência e consulte de novo para baixar o XML")
     return Response(d.xml, media_type="application/xml",
                     headers={"Content-Disposition": f'attachment; filename="{d.chave}.xml"'})
+
+
+# claude-2 — V10 AUT-060: checklist fiscal do período e liberação da geração com motivo
+class LiberarGeracaoIn(BaseModel):
+    motivo: str = Field(min_length=10, max_length=300)
+
+
+def _ano_mes(competencia: str) -> tuple[int, int]:
+    import re
+    if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", competencia):
+        raise RegraNegocio("Competência no formato AAAA-MM")
+    return int(competencia[:4]), int(competencia[5:])
+
+
+@router.get("/fechamento/{competencia}")
+def checklist_fiscal(competencia: str, filial: Filial = Depends(get_filial), db: Session = Depends(get_db)):
+    from app.modules.fiscal import fechamento
+    return fechamento.checklist(db, filial, *_ano_mes(competencia))
+
+
+@router.post("/fechamento/{competencia}/liberar-geracao")
+def liberar_geracao_fiscal(competencia: str, dados: LiberarGeracaoIn, filial: Filial = Depends(get_filial),
+                           db: Session = Depends(get_db)):
+    from app.modules.fiscal import fechamento
+    r = fechamento.liberar_geracao(db, filial, *_ano_mes(competencia), dados.motivo, db.info.get("usuario_id"))
+    db.commit()
+    return r
+
+
+from app.modules.fiscal import fechamento as _fechamento  # noqa: E402,F401 — registra a tabela de liberações

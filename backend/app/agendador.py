@@ -284,6 +284,20 @@ def _d2_apurar_ponto(db: Session) -> str:
 def _d2_pessoas_diaria(db: Session) -> str:
     from app.modules.desenvolvimento import v10_d2
     return v10_d2.rotina_diaria(db)
+# claude-2 — V10 pacote E2
+def _tarefas_fechamento_atrasadas(db: Session) -> str:
+    from app import rotinas_v10_e2
+    return rotinas_v10_e2.tarefas_fechamento_atrasadas(db)
+
+
+def _nfe_retentativas(db: Session) -> str:
+    from app import rotinas_v10_e2
+    return rotinas_v10_e2.nfe_retentativas(db)
+
+
+def _dfe_distribuicao(db: Session) -> str:
+    from app import rotinas_v10_e2
+    return rotinas_v10_e2.dfe_distribuicao(db)
 
 
 ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
@@ -368,6 +382,12 @@ ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
                            lambda db: __import__("app.rotinas_v10_e", fromlist=["x"]).assinaturas_prazos(db)),
     "conciliacao_automatica": ("Conciliar sozinha as linhas do extrato com candidato único",
                                lambda db: __import__("app.rotinas_v10_e", fromlist=["x"]).conciliacao_automatica(db)),
+    # claude-2 — V10 pacote E2
+    "tarefas_fechamento_atrasadas": ("Avisar responsáveis por tarefas de fechamento contábil atrasadas",
+                                     _tarefas_fechamento_atrasadas),
+    "nfe_retentativas": ("Avaliar quais rejeições transitórias da NF-e já podem ser reenviadas (backoff e limite)",
+                         _nfe_retentativas),
+    "dfe_distribuicao": ("Consultar a distribuição DF-e por filial (respeitando o intervalo do NSU)", _dfe_distribuicao),
 }
 
 
@@ -380,15 +400,19 @@ def executar(nome: str, origem: str = "AGENDA") -> dict:
         execucao = ExecucaoRotina(rotina=nome, inicio=datetime.now(), origem=origem)
         db.add(execucao)
         db.commit()
+        from app import eficacia_rotinas  # claude-2 — V10 AUT-075
+        eficacia_rotinas.iniciar()
         try:
             resultado = ROTINAS[nome][1](db)
             db.commit()
             execucao = db.get(ExecucaoRotina, execucao.id)
             execucao.sucesso, execucao.resultado = True, resultado
+            eficacia_rotinas.registrar(db, execucao, nome, resultado, False)
         except Exception as exc:  # noqa: BLE001 — a rodada registra qualquer falha e segue para a próxima rotina
             db.rollback()
             execucao = db.get(ExecucaoRotina, execucao.id)
             execucao.sucesso, execucao.resultado = False, f"{type(exc).__name__}: {exc}"[:2000]
+            eficacia_rotinas.registrar(db, execucao, nome, None, True)  # claude-2 — V10 AUT-075
             log.exception("Rotina %s falhou", nome)
         execucao.fim = datetime.now()
         db.commit()

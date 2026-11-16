@@ -53,6 +53,10 @@ class ClausulaModeloIn(BaseModel):
     tipos_contrato: str | None = Field(default=None, max_length=200)
     obrigatoria: bool = False
     ativo: bool = True
+    gera_obrigacao: bool = False  # claude-2 — V10 AUT-085
+    obrigacao_prazo_dias: int | None = Field(default=None, ge=0, le=3650)
+    obrigacao_recorrencia: Literal["UNICA", "MENSAL", "TRIMESTRAL", "ANUAL"] = "UNICA"
+    obrigacao_texto: str | None = Field(default=None, max_length=500)
 
 
 class ParteIn(BaseModel):
@@ -1422,3 +1426,28 @@ def revogar_procuracao(id: int, dados: TextoIn, ctx: Contexto = Depends(perm(PRC
     p.estado, p.revogada_em, p.motivo_revogacao = "REVOGADA", date.today(), dados.motivo
     db.commit()
     return _procuracao_out(p)
+
+
+# claude-2 — V10 AUT-085: obrigações em rascunho geradas das cláusulas padrão do contrato
+@router.post("/{id}/gerar-obrigacoes", status_code=201)
+def gerar_obrigacoes(id: int, ctx: Contexto = Depends(perm(CLA, "incluir")), db: Session = Depends(get_db)):
+    from app.modules.contratos import obrigacoes_modelo
+    c = _contrato_regra(db, id, ctx)
+    novas = obrigacoes_modelo.gerar_rascunhos(db, c)
+    db.commit()
+    return [_obrigacao_out(db, o) for o in novas]
+
+
+class ConfirmarObrigacaoIn(BaseModel):
+    responsavel_id: int | None = None
+    prazo: date | None = None
+
+
+@router.post("/obrigacoes/{id}/confirmar")
+def confirmar_obrigacao(id: int, dados: ConfirmarObrigacaoIn, ctx: Contexto = Depends(perm(CLA, "alterar")),
+                        db: Session = Depends(get_db)):
+    from app.modules.contratos import obrigacoes_modelo
+    o, c = _filho(db, Obrigacao, id, ctx, "Obrigação")
+    obrigacoes_modelo.confirmar(db, c, o, dados.responsavel_id, dados.prazo)
+    db.commit()
+    return _obrigacao_out(db, o)

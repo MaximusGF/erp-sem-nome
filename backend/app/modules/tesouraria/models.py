@@ -340,3 +340,16 @@ class CronogramaEmprestimo(Base):
     juros: Mapped[Decimal] = mapped_column(Numeric(15, 2))
     valor: Mapped[Decimal] = mapped_column(Numeric(15, 2))
     titulo_id: Mapped[int | None] = mapped_column(ForeignKey("titulos.id"))
+
+
+# claude-2 — V10 pacote E2 (AUT-048): a ação manual da régua vira tarefa com responsável e prazo
+class AtribuicaoCobranca(Base):
+    __tablename__ = "tes_regua_atribuicoes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    execucao_id: Mapped[int] = mapped_column(ForeignKey("tes_regua_execucoes.id", ondelete="CASCADE"), unique=True)
+    responsavel_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"), index=True)
+    prazo: Mapped[date] = mapped_column(Date)
+    atribuida_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    concluida_em: Mapped[date | None] = mapped_column(Date)
+    resultado: Mapped[str | None] = mapped_column(String(120))

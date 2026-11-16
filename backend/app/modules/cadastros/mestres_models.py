@@ -308,3 +308,16 @@ class VarianteProduto(Base):
     produto_pai_id: Mapped[int] = mapped_column(ForeignKey("produtos.id"), index=True)
     produto_id: Mapped[int] = mapped_column(ForeignKey("produtos.id"), unique=True)
     atributos: Mapped[str] = mapped_column(String(500))  # JSON {"cor": "azul", "voltagem": "220V"}
+
+
+# claude-2 — V10 AUT-078: modelo de ficha técnica por grupo de produto
+class TemplateFichaGrupo(Base):
+    __tablename__ = "cad_template_ficha_grupo"
+    __table_args__ = (UniqueConstraint("grupo_id", "nome", name="uq_template_ficha_grupo_nome"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    grupo_id: Mapped[int] = mapped_column(ForeignKey("grupos_estoque.id", ondelete="CASCADE"), index=True)
+    nome: Mapped[str] = mapped_column(String(80))
+    obrigatorio: Mapped[bool] = mapped_column(default=True)
+    unidade: Mapped[str | None] = mapped_column(String(20))
+    dominio: Mapped[str | None] = mapped_column(String(500))  # valores permitidos separados por ";"; vazio = livre

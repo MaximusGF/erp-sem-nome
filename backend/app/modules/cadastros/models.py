@@ -87,6 +87,8 @@ class Produto(Timestamped, Base):
     controla_estoque: Mapped[bool] = mapped_column(default=True)
     estoque_minimo: Mapped[Decimal] = mapped_column(Numeric(15, 4), default=0)
     ativo: Mapped[bool] = mapped_column(default=True)
+    # claude-2 — V10 AUT-078: só false quando o grupo tem modelo de ficha e a ficha do produto está incompleta
+    liberado_venda: Mapped[bool] = mapped_column(default=True, server_default="1")
 
 
 class ProdutoFornecedor(Base):

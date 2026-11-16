@@ -31,6 +31,11 @@ class ClausulaModelo(Timestamped, Base):
     tipos_contrato: Mapped[str | None] = mapped_column(String(200))  # vazio = todos; CSV dos tipos
     obrigatoria: Mapped[bool] = mapped_column(default=False)  # entra obrigatoriamente nos tipos indicados
     ativo: Mapped[bool] = mapped_column(default=True)
+    # claude-2 — V10 AUT-085: cláusula padrão que gera obrigação em rascunho quando o contrato vigora
+    gera_obrigacao: Mapped[bool] = mapped_column(default=False, server_default="0")
+    obrigacao_prazo_dias: Mapped[int | None]  # prazo = início da vigência + N dias
+    obrigacao_recorrencia: Mapped[str] = mapped_column(String(10), default="UNICA", server_default="UNICA")
+    obrigacao_texto: Mapped[str | None] = mapped_column(String(500))
 
 
 # ---- contrato (ERP-0302/0303) --------------------------------------------------------------------

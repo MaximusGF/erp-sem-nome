@@ -71,6 +71,8 @@ def produto(db: Session, produto_id: int, coligada_id: int, n: int | None = None
     p = db.get(Produto, produto_id)
     if p is None or not p.ativo or p.coligada_id not in (None, coligada_id):
         raise RegraNegocio(f"{f'Item {n}: ' if n else ''}produto não encontrado ou inativo")
+    if not p.liberado_venda:  # claude-2 — V10 AUT-078: ficha técnica incompleta para o grupo
+        raise RegraNegocio(f"{f'Item {n}: ' if n else ''}produto {p.codigo} não liberado para venda: ficha técnica incompleta")
     return p
 
 
