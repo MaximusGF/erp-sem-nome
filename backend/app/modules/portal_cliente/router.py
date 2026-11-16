@@ -999,3 +999,37 @@ def sincronizar_pagamento(id: int, ctx: Contexto = Depends(perm(GATEWAY, "concil
     compensado = pag.valor_compensado - antes
     db.commit()
     return {**_visao_pagamento_interno(db, pag), "compensado_agora": compensado}
+
+
+# claude-2 — V10 pacote C2 (COM-06): marcos de prazo do cliente e ciência de mudança de data
+class CienciaPrazoIn(BaseModel):
+    decisao: Literal["CIENTE", "CONCORDO", "DISCORDO"]
+    resposta: str | None = Field(default=None, max_length=300)
+
+
+@router.get("/marcos")
+def marcos(ctx: ContextoPortal = Depends(CLI), db: Session = Depends(get_db)):
+    """Datas prometidas por item do cliente logado, com a origem da informação e os avisos de mudança."""
+    from app.modules.formalizacao.models import Formalizacao
+    from app.modules.inteligencia.models import ComunicadoPrazo, PromessaEntrega
+    meus = {f.id: f for f in db.scalars(select(Formalizacao).where(Formalizacao.cliente_id == ctx.parceiro.id))}
+    promessas = [p for p in db.scalars(select(PromessaEntrega).where(PromessaEntrega.data_prometida.is_not(None)))
+                 if (p.item_venda or {}).get("formalizacao_id") in meus]
+    avisos = list(db.scalars(select(ComunicadoPrazo).where(ComunicadoPrazo.cliente_id == ctx.parceiro.id).order_by(ComunicadoPrazo.id.desc())))
+    return {"marcos": [{"promessa_id": p.id, "formalizacao": meus[p.item_venda["formalizacao_id"]].numero, "produto_id": p.produto_id,
+                        "quantidade": p.quantidade, "data_prometida": p.data_prometida, "versao": p.versao_promessa,
+                        "origem": "Promessa de entrega aprovada pela empresa"} for p in promessas],
+            "avisos": [{"id": c.id, "data_anterior": c.data_anterior, "data_nova": c.data_nova, "origem": c.origem, "motivo": c.motivo,
+                        "estado": c.estado, "ciencia_em": c.ciencia_em} for c in avisos]}
+
+
+@router.post("/marcos/avisos/{id}/ciencia")
+def ciencia_prazo(id: int, dados: CienciaPrazoIn, ctx: ContextoPortal = Depends(CLI), db: Session = Depends(get_db)):
+    from app.modules.inteligencia import prazos
+    from app.modules.inteligencia.models import ComunicadoPrazo
+    c = db.get(ComunicadoPrazo, id)
+    if c is None or c.cliente_id != ctx.parceiro.id:
+        raise HTTPException(404, "Aviso não encontrado")
+    prazos.registrar_ciencia(db, c, dados.decisao, ctx.conta.nome, dados.resposta)
+    db.commit()
+    return {"id": c.id, "estado": c.estado, "ciencia_em": c.ciencia_em, "ciencia_versao": c.ciencia_versao}

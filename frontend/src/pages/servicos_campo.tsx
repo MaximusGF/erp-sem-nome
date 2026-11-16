@@ -4,6 +4,7 @@ import { useAuth } from '../auth'
 import Modal from '../components/Modal'
 import { Situacao } from '../components/FichaDominio'
 import { rotuloCodigo } from '../rotulos'
+import { executarAcao, pendentes, registrarSwCampo, sincronizar, situacaoSinal } from '../filaOffline' // claude-2 — V10-SER-03
 
 /** Serviços — OS em campo (despacho, visitas, pausas, validação do pós-venda) e aceite do cliente com pendências. */
 const S = '/servicos'
@@ -12,9 +13,40 @@ function useExec(depois: () => void) {
   const [erro, setErro] = useState('')
   const [ok, setOk] = useState('')
   const exec = async (fn: () => Promise<unknown>, msg = 'Registrado.') => {
-    try { setErro(''); setOk(''); const r = await fn(); setOk(msg); depois(); return r ?? true } catch (e: any) { setErro(e.message); return null }
+    try { setErro(''); setOk(''); const r: any = await fn(); setOk(r && typeof r === 'object' && 'mensagem' in r ? r.mensagem : msg); depois(); return r ?? true } catch (e: any) { setErro(e.message); return null }
   }
   return { erro, ok, exec }
+}
+
+// claude-2 — V10-SER-03: ações feitas sem rede ficam na fila local e são reenviadas (mesma chave = nunca duplica)
+function FilaOffline({ aoSincronizar }: { aoSincronizar: () => void }) {
+  const [n, setN] = useState(0)
+  const [msg, setMsg] = useState('')
+  const [online, setOnline] = useState(navigator.onLine)
+  const [enviando, setEnviando] = useState(false)
+  const contar = useCallback(() => { pendentes().then(l => setN(l.length)).catch(() => setN(0)) }, [])
+  const enviar = useCallback(async () => {
+    setEnviando(true)
+    try {
+      const r = await sincronizar()
+      setN(r.restantes)
+      if (r.enviadas || r.recusadas) { setMsg(`${r.enviadas} ação(ões) enviada(s)${r.recusadas ? `, ${r.recusadas} recusada(s) pelo sistema` : ''}.`); aoSincronizar() }
+    } finally { setEnviando(false) }
+  }, [aoSincronizar])
+  useEffect(() => {
+    registrarSwCampo(); contar(); enviar()
+    const ligou = () => { setOnline(true); enviar() }, caiu = () => setOnline(false)
+    const ficha = window.setInterval(contar, 4000)
+    window.addEventListener('online', ligou); window.addEventListener('offline', caiu)
+    return () => { window.removeEventListener('online', ligou); window.removeEventListener('offline', caiu); window.clearInterval(ficha) }
+  }, [contar, enviar])
+  const sit = situacaoSinal(online, n, enviando)
+  const rotulo = { SEM_SINAL: 'Sem sinal', SINCRONIZANDO: 'Sincronizando', SINCRONIZADO: 'Sincronizado' }[sit]
+  return <div className={sit === 'SINCRONIZADO' ? 'ok' : 'aviso'} role="status" data-testid="indicador-sinal">
+    <strong>{rotulo}</strong>
+    {n > 0 && <> — {n} ação(ões) guardada(s) no aparelho aguardando envio. {online && <button className="pequeno" onClick={enviar}>Enviar agora</button>}</>}
+    {msg && <> {msg}</>}
+  </div>
 }
 
 function usePedido() {
@@ -44,13 +76,20 @@ export function CampoServicos() {
   const { pedir, el } = usePedido()
   const [tar, setTar] = useState<any[] | null>(null)
   const [dec, setDec] = useState<any | null>(null)
+  const [cons, setCons] = useState<{ produto_id: string; quantidade: string } | null>(null) // claude-2 — V10-SER-03
   const base = (r: string) => `${S}/ordens/${sel}${r}`
   const aberto = d?.aceites.find((a: any) => ['SOLICITADO', 'PENDENCIAS'].includes(a.status))
   const visitaAberta = d?.visitas.some((v: any) => !v.saida)
+  // claude-2 — V10-SER-03: entrada, saída, pausa, retomada e consumo passam pela fila (chave única, reenvio idempotente)
+  const acao = (tipo: 'ENTRADA' | 'SAIDA' | 'PAUSAR' | 'RETOMAR' | 'CONSUMIR', dados: Record<string, unknown>, msg: string) =>
+    exec(async () => {
+      const r = await executarAcao(sel!, tipo, dados)
+      if (r.estado === 'ERRO') throw new Error(r.detalhe)
+      if (r.estado === 'FILA') return { mensagem: 'Sem sinal: ação guardada no aparelho; será enviada quando a rede voltar.' }
+    }, msg)
   const entrada = () => {
-    const enviar = (corpo: any) => exec(() => api(base('/campo/entrada'), { body: corpo }), 'Entrada registrada.')
-    if (navigator.geolocation) navigator.geolocation.getCurrentPosition(p => enviar({ latitude: p.coords.latitude, longitude: p.coords.longitude }), () => enviar({}), { timeout: 5000 })
-    else enviar({})
+    if (navigator.geolocation) navigator.geolocation.getCurrentPosition(p => acao('ENTRADA', { latitude: p.coords.latitude, longitude: p.coords.longitude }, 'Entrada registrada.'), () => acao('ENTRADA', {}, 'Entrada registrada.'), { timeout: 5000 })
+    else acao('ENTRADA', {}, 'Entrada registrada.')
   }
   return (
     <>
@@ -59,6 +98,7 @@ export function CampoServicos() {
       <div className="filtros"><label>OS<select value={sel ?? ''} onChange={e => setSel(Number(e.target.value) || null)}><option value="">Escolha…</option>
         {ordens.map(o => <option key={o.id} value={o.id}>OS {o.numero} — {o.cliente ?? o.cliente_nome ?? ''} ({rotuloCodigo(o.estado)})</option>)}</select></label></div>
       {erro && <div className="erro">{erro}</div>}{ok && <div className="ok">{ok}</div>}{el}
+      <FilaOffline aoSincronizar={carregar} />
       {d && <>
         <p>OS {d.numero}: <Situacao s={d.estado} /> · validação {rotuloCodigo(d.validacao)}{d.despachada_em && ` · despachada em ${new Date(d.despachada_em).toLocaleString('pt-BR')}`}
           {d.em_pausa && <strong> · em pausa</strong>}{d.reaberturas > 0 && ` · ${d.reaberturas} reabertura(s)`}</p>
@@ -66,9 +106,10 @@ export function CampoServicos() {
           {['ABERTA', 'AGENDADA'].includes(d.estado) && pode('SRV_ORDENS', 'alterar') && <button onClick={() => setTar(d.tarefas.map((t: any) => ({ atividade_id: t.atividade_id, atividade: t.atividade, habilidade: t.habilidade ?? '', tempo_previsto_min: t.tempo_previsto_min ?? 60 })))}>Tarefas e habilidades</button>}
           {d.estado === 'AGENDADA' && !d.despachada_em && <button className="primario" onClick={() => exec(() => api(base('/campo/despachar'), { body: {} }), 'Despachada.')}>Despachar</button>}
           {['AGENDADA', 'EM_EXECUCAO'].includes(d.estado) && !visitaAberta && (d.estado === 'EM_EXECUCAO' || d.despachada_em) && <button className="primario" onClick={entrada}>Registrar entrada</button>}
-          {visitaAberta && <button onClick={() => exec(() => api(base('/campo/saida'), { body: {} }), 'Saída registrada.')}>Registrar saída</button>}
-          {d.estado === 'EM_EXECUCAO' && !d.em_pausa && <button onClick={() => pedir({ titulo: 'Pausar', rotulo: 'Motivo', minimo: 10, fn: t => exec(() => api(base('/campo/pausar'), { body: { motivo: t } }), 'Pausada.') })}>Pausar</button>}
-          {d.em_pausa && <button onClick={() => exec(() => api(base('/campo/retomar'), { body: {} }), 'Retomada.')}>Retomar</button>}
+          {visitaAberta && <button onClick={() => acao('SAIDA', {}, 'Saída registrada.')}>Registrar saída</button>}
+          {d.estado === 'EM_EXECUCAO' && !d.em_pausa && <button onClick={() => pedir({ titulo: 'Pausar', rotulo: 'Motivo', minimo: 10, fn: t => acao('PAUSAR', { motivo: t }, 'Pausada.') })}>Pausar</button>}
+          {d.em_pausa && <button onClick={() => acao('RETOMAR', {}, 'Retomada.')}>Retomar</button>}
+          {d.estado === 'EM_EXECUCAO' && <button onClick={() => setCons({ produto_id: '', quantidade: '1' })}>Consumir peça</button>}
           {d.estado === 'EM_EXECUCAO' && <button className="primario" onClick={() => exec(() => api(base('/campo/concluir'), { body: {} }), 'Concluída: validação solicitada ao pós-venda.')}>Concluir</button>}
           {d.validacao === 'SOLICITADA' && pode('SRV_ORDENS', 'aprovar') && <>
             <button className="primario" onClick={() => pedir({ titulo: 'Validar serviço', rotulo: 'Parecer', minimo: 10, fn: t => exec(() => api(base('/campo/validar'), { body: { aprovado: true, parecer: t } }), 'Validado.') })}>Validar</button>
@@ -96,6 +137,13 @@ export function CampoServicos() {
           {a.status === 'PENDENCIAS' && <button onClick={() => exec(() => api(base(`/aceites/${a.id}/encerrar-pendencias`), { body: {} }), 'Pendências encerradas.')}>Encerrar pendências</button>}
         </div>)}
       </>}
+      {cons && <Modal titulo="Consumir peça" onFechar={() => setCons(null)} estreito>
+        <label>Código do produto (número)<input inputMode="numeric" value={cons.produto_id} onChange={e => setCons({ ...cons, produto_id: e.target.value })} /></label>
+        <label>Quantidade<input inputMode="decimal" value={cons.quantidade} onChange={e => setCons({ ...cons, quantidade: e.target.value })} /></label>
+        <div className="botoes"><button className="primario" disabled={!Number(cons.produto_id) || !(Number(cons.quantidade) > 0)} onClick={async () => {
+          if (await acao('CONSUMIR', { produto_id: Number(cons.produto_id), quantidade: cons.quantidade }, 'Consumo registrado.')) setCons(null)
+        }}>Registrar consumo</button></div>
+      </Modal>}
       {tar && <Modal titulo="Tarefas e habilidades" onFechar={() => setTar(null)}>
         {tar.map((t, k) => <div key={k} className="filtros"><span>{t.atividade}</span>
           <input placeholder="Habilidade (ex.: INSTALACAO)" value={t.habilidade} onChange={e => setTar(tar.map((x, j) => j === k ? { ...x, habilidade: e.target.value } : x))} />

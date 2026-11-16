@@ -45,3 +45,13 @@ consultar, incluir, alterar, aprovar e executar; perfis padrão "Expansão — g
 - Avisos usam `Notificacao.chave` como controle de idempotência (não alteram o registro, para não derrubar a versão que a tela tem aberta).
 - `crm_leads.campanha_id` e `evento_id` são declaradas no modelo (mesmas colunas do pacote C de captação): o funil depende delas.
 - Depende de contratação externa: nada (termo sem assinatura eletrônica: fica registrado como documento, sem assinatura digital de terceiros).
+## V10 (pacote C2): ECO e benefício das iniciativas
+
+- **ECO**: ao "Analisar impacto" sem impactos digitados, o sistema calcula pedidos de venda abertos do produto, OPs abertas
+  e saldo de estoque (marcados `origem: AUTO`); quem digitou os impactos mantém os seus. Ao **publicar**, se o produto
+  tem ficha técnica ativa nasce uma ficha nova versão em **rascunho** com a vigência da ECO (a ficha em uso não muda) e
+  Produção e Compras recebem aviso; sem ficha ativa, o registro anota que não há o que versionar. Código em
+  `expansao/v10_gestao.py`.
+- **Iniciativa**: o benefício aceita `indicador_codigo` (catálogo de indicadores do BI) e `data_medicao`; ao "Medir
+  benefício" o realizado é lido do indicador (período do mês até a data), com `fonte_realizado`. Indicador inexistente
+  ou sem valor/permissão recusa a medição; benefício sem código continua com realizado digitado.

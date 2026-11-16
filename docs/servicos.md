@@ -110,3 +110,57 @@ Tabelas (prefixo `srv_`): `catalogo`, `catalogo_componentes`, `checklists`, `sla
 - Retenções são sugestão parametrizada no código; não usam as regras de retenção do Fiscal (que são para pagamentos).
 - Assinatura do aceite é texto/imagem informada, sem certificado digital.
 - A verificação de SLA é sob demanda (`sla/verificar`); falta agendar a rotina no agendador.
+
+## V10 (pacote C2): assistência técnica, pós-venda e promessas
+
+Para o usuário:
+
+- **Chamado**: escolha o motivo (catálogo fixo) e use "Buscar pela série" para preencher cliente, produto e nota
+  (garantia, passaporte do produto ou chamado anterior). Abaixo aparecem as soluções que já resolveram o mesmo produto.
+  Chamado do mesmo item/série em até 90 dias nasce **reincidente**, ligado ao anterior, e a triagem mostra o histórico.
+  Reabrir um chamado resolvido conta como reabertura.
+- **Pré-visita** (OS > "Pré-visita, agenda, kit e relatório"): serviço marcado com "Exige pré-visita" só agenda com a
+  última versão aprovada (acesso, elevador, cliente presente, obra apta). "Não" exige descrever a pendência; cada
+  registro é uma versão.
+- **Agenda sugerida**: lista técnicos aptos (habilidade, região, jornada, sem conflito) e janelas livres nos próximos dias;
+  "Agendar" aplica a janela.
+- **Kit**: OS de garantia/orçamento aprovado reserva as peças sozinha (a reserva some do disponível para outras OS) e a
+  falta vira requisição de compra no Compras. Técnico com local de estoque (veículo) retira o kit; o consumo baixa do kit;
+  **o aceite recusa enquanto o kit tiver saldo** (consuma ou devolva). Troca de peça exige motivo e fica na conciliação.
+- **Relatório da OS**: rascunho montado do que já foi registrado; o técnico revisa e salva (versões) e baixa o PDF.
+  A voz hoje é simulada (provedor de fala não contratado).
+- **Campo sem rede**: a entrada fica na fila do aparelho e é reenviada quando a rede volta, sem duplicar (chave por ação).
+- **Pós-venda** (Serviços > Pós-venda e planejamento): pesquisa de satisfação (nasce no aceite; nota 1 ou 2 exige comentário
+  e vira evento no chamado), indicador de reincidência e as tarefas de planejamento abertas pela liberação técnica da
+  Engenharia (uma para Serviços e uma para Logística).
+
+Para quem desenvolve:
+
+- Código novo em `backend/app/modules/servicos/v10.py` (chamado), `v10_os.py` (OS) e `reacoes.py` (liberação técnica).
+- Tabelas novas: `srv_previsitas`, `srv_pesquisas_satisfacao`, `srv_relatorios_os`, `srv_tarefas_liberacao`,
+  `srv_acoes_offline`. Colunas novas: `srv_chamados` (motivo_codigo, reincidente, chamado_anterior_id, reaberturas),
+  `srv_catalogo.exige_previsita`, `srv_tecnicos.local_id`, `srv_ordens.requisicao_falta_id`, `srv_os_materiais`
+  (quantidade_kit, quantidade_retirada_kit, substitui_produto_id, motivo_substituicao).
+- Reserva do kit: `est_reservas` com `origem_tipo=SERVICO_OS` e `documento_id` da OS; `disponibilidade_materiais` soma a
+  reserva da própria OS; `consumir` baixa primeiro o kit e depois o local da OS consumindo a reserva; `cancelar_os`
+  devolve o kit e libera a reserva.
+- Regra de negócio alterada (pedida pelo item V10-SER-04): `aceitar_os` recusa se algum material ainda tem saldo no kit.
+- Fila offline: `frontend/src/filaOffline.ts` (IndexedDB) e `public/sw-campo.js` (escopo `/servicos/campo`); o servidor
+  executa cada `chave` uma vez em `POST /servicos/ordens/{id}/acoes-offline`.
+- Limites: transcrição de voz real, mapa/distância real para o deslocamento e envio de e-mail da pesquisa dependem de
+  contratação; hoje a pesquisa é respondida pela equipe interna e o deslocamento é o padrão do técnico.
+- A rotina de SLA continua sob demanda (não alterada aqui).
+
+### V10 (pacote C2): promessas de entrega e riscos de prazo (IJP Intelligence)
+
+- **Riscos de prazo na rotina** (`detectar_riscos`, diária): além do prazo vencido, entra o sinal "vence em 3 dias". O risco
+  nasce uma vez por compromisso (`chave_deteccao`) e o executor e o responsável comercial do dossiê recebem o aviso no sino.
+- **Promessa viva** (`recalcular_promessas`, diária): recalcula as promessas já prometidas e ainda em aberto; guarda a foto
+  de cada versão (`int_promessas_versoes`, `GET /inteligencia/promessas/{id}/versoes`); quando a nova estimativa passa da data
+  prometida (por exemplo, a OC atrasou) abre risco de SUPRIMENTO uma única vez e avisa o vendedor. A data prometida
+  nunca muda sozinha.
+- **Aviso de mudança de prazo ao cliente**: ao aprovar uma nova data prometida (com o motivo digitado na tela), se já havia
+  data, grava o comunicado (`int_comunicados_prazo`, canais PORTAL e EMAIL registrados, sem envio real de e-mail). No portal do cliente,
+  "Prazos prometidos" mostra os marcos por item com a origem da informação e pede ciência: Estou ciente, Concordo ou
+  Não concordo (esta exige comentário e avisa o vendedor). A tela da Inteligência lista os avisos e as respostas.
+- Falta contratar: servidor de e-mail/WhatsApp para o envio real do aviso.

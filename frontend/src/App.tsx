@@ -112,6 +112,7 @@ const { AuditoriaCompliance, BasesLegais, Operadores, RelatorioImpacto, Retencao
 // lane D
 const Log = modulo(() => import('./pages/logistica'))
 const Srv = modulo(() => import('./pages/servicos'))
+const SrvV10 = modulo(() => import('./pages/servicos_v10')) // claude-2 — V10 pacote C2
 const Ctr = modulo(() => import('./pages/contratos')) // claude-1
 // claude-1 — lane B: segurança e identidades e administração técnica
 const SegI = modulo(() => import('./pages/seguranca_identidades'))
@@ -359,6 +360,8 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/administracao/retencao-auditoria', <RetencaoAuditoria />],  // claude-1 — produção
   ['/administracao/retencao-auditoria', <RetencaoAuditoria />],  // claude-1 — produção
   ['/config/coligadas', <Seg.Coligadas />], ['/config/filiais', <C.Filiais />], ['/config/tipos-movimento', <C.TiposMovimento />],
+  // claude-2 — V10 pacote C2
+  ['/servicos/pos-venda', <SrvV10.PosVenda />],
 ]
 
 /** Telas internas: exige login; a casca (menu, barra e usuário) fica montada enquanto se navega entre as telas. */

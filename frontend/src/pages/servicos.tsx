@@ -4,6 +4,7 @@ import { api, brl, dataBR, hoje, num } from '../api'
 import Modal from '../components/Modal'
 import { confirmar as confirmarDialogo, pedirTexto } from '../components/Dialogo'
 import { rotuloCodigo } from '../rotulos'
+import { AssistenteChamado, HistoricoItem, PainelOs } from './servicos_v10' // claude-2 — V10 pacote C2
 
 const B = '/servicos'
 async function tentar(f: () => Promise<unknown>, setErro: (m: string) => void, depois?: () => void) {
@@ -124,6 +125,7 @@ export function CatalogoServicos() {
           <label>Alíquota ISS (%)<input type="number" step="0.01" value={form.aliquota_iss} onChange={e => setForm({ ...form, aliquota_iss: e.target.value })} /></label>
           <label className="check"><input type="checkbox" checked={form.iss_retido} onChange={e => setForm({ ...form, iss_retido: e.target.checked })} />ISS retido pelo tomador</label>
           <label className="check"><input type="checkbox" checked={form.retem_inss} onChange={e => setForm({ ...form, retem_inss: e.target.checked })} />Cessão de mão de obra (INSS 11%)</label>
+          <label className="check"><input type="checkbox" checked={!!form.exige_previsita} onChange={e => setForm({ ...form, exige_previsita: e.target.checked })} />Exige pré-visita aprovada antes de agendar</label>
         </div>
         <h3>Componentes <span className="muted">custo {brl(custo)}</span></h3>
         <div className="tabela"><table>
@@ -176,7 +178,7 @@ function FormChamado({ inicial, onFechar, onSalvo }: { inicial: any; onFechar: (
   const [erro, setErro] = useState('')
   const salvar = () => tentar(() => api(f.id ? `${B}/chamados/${f.id}` : `${B}/chamados`, {
     method: f.id ? 'PUT' : 'POST',
-    body: { ...f, produto_id: nulo(f.produto_id), servico_id: nulo(f.servico_id), nf_origem_id: nulo(f.nf_origem_id), politica_id: nulo(f.politica_id), numero_serie: nulo(f.numero_serie), foto: nulo(f.foto), contato: nulo(f.contato), aberto_em: nulo(f.aberto_em) },
+    body: { ...f, produto_id: nulo(f.produto_id), servico_id: nulo(f.servico_id), nf_origem_id: nulo(f.nf_origem_id), politica_id: nulo(f.politica_id), numero_serie: nulo(f.numero_serie), motivo_codigo: nulo(f.motivo_codigo), foto: nulo(f.foto), contato: nulo(f.contato), aberto_em: nulo(f.aberto_em) },
   }), setErro, onSalvo)
   return <Modal titulo={f.id ? `Chamado ${f.numero}` : 'Novo chamado'} onFechar={onFechar} largo>
     {erro && <div className="erro">{erro}</div>}
@@ -194,6 +196,7 @@ function FormChamado({ inicial, onFechar, onSalvo }: { inicial: any; onFechar: (
       <label>Política de SLA<Sel itens={aux('politicas')} value={f.politica_id} vazio="Automática (cliente/padrão)" onChange={v => setF({ ...f, politica_id: v })} /></label>
       {!f.id && <label>Aberto em (retroativo)<input type="datetime-local" value={f.aberto_em ?? ''} onChange={e => setF({ ...f, aberto_em: e.target.value })} /></label>}
     </div>
+    <AssistenteChamado f={f} setF={setF} />
     <h3>Fiscal · Evidências</h3>
     <div className="form">
       <label>Nota fiscal de origem (id do movimento)<input type="number" value={f.nf_origem_id ?? ''} onChange={e => setF({ ...f, nf_origem_id: e.target.value ? Number(e.target.value) : null })} /></label>
@@ -345,6 +348,7 @@ export function Triagem() {
       </table>{lista.length === 0 && <div className="vazio">Nenhuma triagem.</div>}</div>
 
       {form && <Modal titulo={form.id ? `Triagem do chamado #${form.chamado_numero}` : 'Nova triagem'} onFechar={() => setForm(null)} largo>
+        {form.historico_item && <HistoricoItem h={form.historico_item} />}
         <div className="form">
           {!form.id && <label className="span2">Chamado<Sel itens={chamados} value={form.chamado_id} vazio="Chamado aberto…" rotulo={c => `#${c.numero} ${c.assunto} — ${c.cliente}`} onChange={v => setForm({ ...form, chamado_id: v })} /></label>}
           <label>Contrato ativo<input value={form.contrato_ativo ?? ''} onChange={e => setForm({ ...form, contrato_ativo: e.target.value })} /></label>
@@ -458,6 +462,7 @@ export function OrdensServico() {
   const [det, setDet] = useState<any | null>(null)
   const [agenda, setAgenda] = useState<any | null>(null)
   const [aceite, setAceite] = useState<any | null>(null)
+  const [painelV10, setPainelV10] = useState<any | null>(null) // claude-2 — V10 pacote C2
   const [erro, setErro] = useState('')
   const carregar = useCallback(() => { api<any[]>(`${B}/ordens`).then(setLista).catch(e => setErro(e.message)) }, [])
   useEffect(carregar, [carregar])
@@ -501,6 +506,7 @@ export function OrdensServico() {
         {det.faltas_material.length > 0 && <div className="alerta">Material indisponível: {det.faltas_material.map((f: any) => `${f.produto} (precisa ${f.necessario}, há ${f.disponivel})`).join('; ')}</div>}
         {det.aceite_em && <div className="aviso">Aceite de {det.responsavel_cliente} em {dataHora(det.aceite_em)}{det.pendencias_aceite ? ` · pendências: ${det.pendencias_aceite}` : ''}</div>}
         <div className="botoes"><Acoes o={det} />
+          <button className="pequeno" onClick={() => setPainelV10(det)}>Pré-visita, agenda, kit e relatório</button>
           {['ABERTA', 'AGENDADA'].includes(det.estado) && !['GARANTIA', 'ORCAMENTO'].includes(det.tipo) && <button className="pequeno" onClick={() => setForm({ tipo: det.tipo, cliente_id: det.cliente_id, chamado_id: det.chamado_id, servico_id: det.servico_id, endereco: det.endereco, descricao_escopo: det.descricao_escopo, local_id: det.local_id, id: det.id,
             atividades: det.atividades.map((a: any) => ({ tarefa: a.tarefa, responsavel: a.responsavel, servico_id: a.servico_id, quantidade: a.quantidade, horas_previstas: a.horas_previstas, preco_unitario: a.preco_unitario })),
             materiais: det.materiais.map((m: any) => ({ produto_id: m.produto_id, quantidade_prevista: m.quantidade_prevista, preco_unitario: m.preco_unitario, cobrar: m.cobrar })) })}>Editar</button>}</div>
@@ -557,6 +563,8 @@ export function OrdensServico() {
         </div>
         <div className="botoes"><button className="primario" onClick={() => tentar(() => api(`${B}/ordens/${agenda.id}/agendar`, { body: { ...agenda, deslocamento_min: agenda.deslocamento_min === '' ? null : Number(agenda.deslocamento_min) } }), setErro, () => { const id = agenda.id; setAgenda(null); depois(id)() })}>Agendar</button></div>
       </Modal>}
+
+      {painelV10 && <PainelOs os={painelV10} onFechar={() => setPainelV10(null)} onMudou={() => { carregar(); abrir(painelV10.id) }} />}
 
       {aceite && <Modal titulo="Aceite do cliente" onFechar={() => setAceite(null)}>
         <div className="form">
@@ -626,6 +634,7 @@ export function AgendaTecnicos() {
           <label>Jornada fim<input type="time" value={form.jornada_fim} onChange={e => setForm({ ...form, jornada_fim: e.target.value })} /></label>
           <label>Deslocamento padrão (min)<input type="number" value={form.deslocamento_padrao_min} onChange={e => setForm({ ...form, deslocamento_padrao_min: Number(e.target.value) })} /></label>
           <label className="check"><input type="checkbox" checked={form.atende_fim_semana} onChange={e => setForm({ ...form, atende_fim_semana: e.target.checked })} />Atende fim de semana</label>
+          <label>Local de estoque do técnico (id, para o kit)<input type="number" value={form.local_id ?? ''} onChange={e => setForm({ ...form, local_id: e.target.value ? Number(e.target.value) : null })} /></label>
           <label className="span4">Habilidades (categorias)<input placeholder="INSTALACAO,MANUTENCAO_CORRETIVA" value={form.habilidades} onChange={e => setForm({ ...form, habilidades: e.target.value })} /></label>
           <label className="check"><input type="checkbox" checked={form.ativo} onChange={e => setForm({ ...form, ativo: e.target.checked })} />Ativo</label>
         </div>
@@ -871,8 +880,8 @@ export function SlaEscalonamento() {
       {painel && <>
         <div className="cards"><Kpi rotulo="Chamados abertos" valor={painel.chamados.length} /><Kpi rotulo="Com SLA violado" valor={painel.violados} alerta={painel.violados > 0} /><Kpi rotulo="Em risco (≥ 80%)" valor={painel.em_risco} /></div>
         <div className="tabela"><table>
-          <thead><tr><th>Chamado</th><th>Cliente</th><th>Contrato</th><th>Prioridade</th><th>1ª resposta até</th><th>Resolução até</th><th className="num">Decorrido (h úteis)</th><th className="num">Consumido</th><th>Violação</th><th>Nível</th><th></th></tr></thead>
-          <tbody>{painel.chamados.map((c: any) => <tr key={c.id} className={c.violacao_resolucao ? 'alerta' : ''}><td>#{c.numero} {c.assunto}</td><td>{c.cliente}</td><td>{c.contrato ?? '—'}</td><td><Prioridade p={c.prioridade} /></td>
+          <thead><tr><th>Alerta</th><th>Chamado</th><th>Cliente</th><th>Contrato</th><th>Prioridade</th><th>1ª resposta até</th><th>Resolução até</th><th className="num">Decorrido (h úteis)</th><th className="num">Consumido</th><th>Violação</th><th>Nível</th><th></th></tr></thead>
+          <tbody>{painel.chamados.map((c: any) => <tr key={c.id} className={c.violacao_resolucao ? 'alerta' : ''}><td title={`Criticidade ${c.alerta?.criticidade} · recorrência ${c.alerta?.recorrencia}`}>{rotuloCodigo(c.alerta?.nivel_alerta ?? 'NORMAL')}{c.alerta?.reincidente ? ' · reincidente' : ''}{c.alerta?.reaberturas ? ` · ${c.alerta.reaberturas} reabertura(s)` : ''}</td><td>#{c.numero} {c.assunto}</td><td>{c.cliente}</td><td>{c.contrato ?? '—'}</td><td><Prioridade p={c.prioridade} /></td>
             <td>{dataHora(c.prazo_resposta)}</td><td>{dataHora(c.prazo_resolucao)}</td><td className="num">{num(c.tempo_decorrido_horas, 1)}{c.pausado ? ' (pausado)' : ''}</td><td className="num">{num(c.percentual_consumido, 0)}%</td>
             <td>{[c.violacao_resposta && 'resposta', c.violacao_resolucao && 'resolução'].filter(Boolean).join(', ') || '—'}</td><td>{c.nivel_escalonamento}</td>
             <td><button className="pequeno" onClick={async () => { const r = await pedirTexto('Escalonar para (responsável)'); const m = r && (await pedirTexto('Motivo')); if (r && m) tentar(() => api(`${B}/chamados/${c.id}/escalonar`, { body: { responsavel: r, motivo: m } }), setErro, carregar) }}>Escalonar</button></td></tr>)}</tbody>

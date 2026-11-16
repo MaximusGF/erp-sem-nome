@@ -495,7 +495,7 @@ def efeito_publicar_eco(db, ctx, r, e) -> None:
     exigir(base is not None, "O produto não tem ficha técnica vigente para versionar")
     vig = date.fromisoformat(e["vigencia"][:10])
     exigir(vig > base.validade_inicio, f"A vigência deve ser depois do início da ficha atual ({base.validade_inicio:%d/%m/%Y})")
-    # A integra??o com F08 j? pode ter criado a vers?o; aplicar a altera??o nela.
+    # A integração com F08 já pode ter criado a versão; aplicar a alteração nela.
     nova = db.get(FichaTecnica, r.dados["ficha_nova_id"]) if r.dados.get("ficha_nova_id") else engenharia.nova_versao_ficha(db, base)
     nova.validade_inicio, nova.observacao = vig, f"ECO {r.numero}: {r.titulo}"[:255]
     for a in alts:

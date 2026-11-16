@@ -265,6 +265,15 @@ def _b_mrp_simulacao(db: Session) -> str:
 def _lembrete_visitas(db: Session) -> str:
     from app.modules.expansao import c3
     return f"visitas do showroom: {c3.lembrar_visitas(db)} lembrete(s) enviado(s)"
+# claude-2 — V10 pacote C2
+def _detectar_riscos(db: Session) -> str:
+    from app.modules.inteligencia import prazos
+    return prazos.rotina_riscos(db)
+
+
+def _recalcular_promessas(db: Session) -> str:
+    from app.modules.inteligencia import prazos
+    return prazos.rotina_promessas(db)
 
 
 ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
@@ -326,6 +335,11 @@ ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
 
     # claude-2 — V10 pacote C3
     "lembrete_visitas": ("Avisar consultor e recepção das visitas do showroom nas próximas horas", _lembrete_visitas),
+    # claude-2 — V10 pacote C2
+    "detectar_riscos": ("Detectar riscos de prazo dos compromissos (inclusive os que vencem em 3 dias) e avisar os donos",
+                        _detectar_riscos),
+    "recalcular_promessas": ("Recalcular as promessas de entrega aprovadas e abrir risco quando a OC atrasa",
+                             _recalcular_promessas),
 }
 
 

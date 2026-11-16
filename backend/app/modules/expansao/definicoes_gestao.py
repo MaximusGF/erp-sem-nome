@@ -110,6 +110,8 @@ registrar(Entidade(
 
 def _g_eco_analise(db, ctx, r, e):
     exigir(itens(r, "alteracoes"), "Descreva as alterações (componente, antes, depois, justificativa)")
+    from app.modules.expansao import v10_gestao  # claude-2 — V10-PROD-04: sem impactos digitados, calcula do ERP
+    v10_gestao.preencher_impactos(db, ctx, r)
     exigir(itens(r, "impactos"), "Simule os impactos (pedidos, estoque, custo, prazo)")
 
 
@@ -125,6 +127,8 @@ def _ef_publicar_eco(db, ctx, r, e):
     from app.modules.producao import eco_v10
     r.dados = {**r.dados, **eco_v10.aplicar(db, ctx, r, e)}
     _c3().efeito_publicar_eco(db, ctx, r, e)  # claude-2 — V10 pacote C3 (AUT-042): nova versão da ficha técnica
+    from app.modules.expansao import v10_gestao  # claude-2 — V10-PROD-04: rascunho da ficha nova e aviso a Produção/Compras
+    v10_gestao.criar_ficha_rascunho(db, ctx, r)
 
 
 registrar(Entidade(
@@ -224,6 +228,9 @@ def _g_entregar_iniciativa(db, ctx, r, e):
 def _g_medir_beneficio(db, ctx, r, e):
     b = itens(r, "beneficios")
     exigir(b, "Registre os benefícios (indicador, baseline e meta)")
+    from app.modules.expansao import v10_gestao  # claude-2 — V10-PROJ-06: lê o realizado do indicador do BI
+    v10_gestao.medir_beneficios_pelo_bi(db, ctx, r)
+    b = itens(r, "beneficios")
     exigir(all(x.get("realizado") is not None for x in b), "Meça o realizado de todos os benefícios: projeto entregue não comprova benefício")
 
 
@@ -243,7 +250,9 @@ registrar(Entidade(
             Grade("recursos", "Recursos", [Campo("papel", "Papel", obrigatorio=True), Campo("capacidade", "Capacidade (h)", "decimal", minimo=0),
                                            Campo("periodo", "Período")]),
             Grade("beneficios", "Benefícios", [Campo("indicador", "Indicador", obrigatorio=True), Campo("baseline", "Baseline", "decimal", True),
-                                               Campo("meta", "Meta", "decimal", True), Campo("realizado", "Realizado", "decimal")])],
+                                               Campo("meta", "Meta", "decimal", True), Campo("realizado", "Realizado", "decimal"),
+                                               Campo("indicador_codigo", "Indicador do BI (código)", ajuda="Se informado, o realizado é lido do BI ao medir"),
+                                               Campo("data_medicao", "Data da medição", "data")])],
     transicoes=[
         Transicao("avaliar", "Avaliar", ("PROPOSTA",), "EM_AVALIACAO",
                   guarda=lambda db, ctx, r, e: exigir(itens(r, "alternativas"), "Descreva ao menos uma alternativa")),
