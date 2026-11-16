@@ -239,6 +239,11 @@ class AvisoIn(BaseModel):
     chave_nfe: str | None = Field(default=None, pattern=r"^\d{44}$")
     nota_xml: str | None = Field(default=None, max_length=2_000_000)
     itens_volume: list[VolumeIn] = []
+    # V10-LOG-01: container/booking da carga (vira carga do container na logística) e previsão só estimada
+    container_codigo: str | None = Field(default=None, pattern=r"^[A-Za-z]{4}\d{7}$")
+    container_tipo: Literal["20DC", "40DC", "40HC", "20RF", "40RF"] | None = None
+    booking: str | None = Field(default=None, max_length=40)
+    previsao_estimada: bool = False
 
 
 @router.get("/pedidos")

@@ -24,7 +24,7 @@ const { api, baixar, imagem } = criarApi('cliente')
 const B = '/portal-cliente'
 const dataHora = (s?: string | null) => (s ? `${dataBR(s)} ${s.slice(11, 16)}` : '—')
 const ITENS: [string, string][] = [[B, 'Início'], [`${B}/catalogo`, 'Catálogo'], [`${B}/carrinho`, 'Carrinho'],
-  [`${B}/pedidos`, 'Meus pedidos'], [`${B}/pagamentos`, 'Pagamentos'], [`${B}/entregas`, 'Entregas'],
+  [`${B}/pedidos`, 'Meus pedidos'], [`${B}/pagamentos`, 'Pagamentos'], [`${B}/entregas`, 'Entregas'], [`${B}/agenda`, 'Agenda de entrega'],
   [`${B}/devolucoes`, 'Devoluções'], [`${B}/chamados`, 'Atendimento'], [`${B}/avaliacoes`, 'Avaliações'], [`${B}/cadastro`, 'Meu cadastro']]
 
 function useCarregar<T>(caminho: string | null, inicial: T): [T, () => void, string, (m: string) => void] {
@@ -276,6 +276,30 @@ function Pagamentos() {
   )
 }
 
+// ---- agenda de entrega (V10-LOG-02, claude-2) ----------------------------------------------
+function AgendaEntregas() {
+  const [lista, recarregar, erro, setErro] = useCarregar<any[]>('/agenda-entregas', [])
+  const [resp, setResp] = useState<any | null>(null)
+  const enviar = (a: any, body: any) => tentar(() => api(`/agenda-entregas/${a.id}/responder`, { body }), setErro, () => { setResp(null); recarregar() })
+  return (
+    <>
+      <div className="topo"><h1>Agenda de entrega</h1></div>
+      {erro && <div className="erro">{erro}</div>}
+      <div className="tabela"><table><thead><tr><th>Data</th><th>Janela</th><th>Situação</th><th>Quem recebe</th><th></th></tr></thead>
+        <tbody>{lista.map(a => <tr key={a.id}><td>{dataBR(a.data)}</td><td>{a.slot_inicio}–{a.slot_fim}</td><td>{a.status.replace(/_/g, ' ')}</td><td>{a.responsavel_recebimento ?? '—'}</td>
+          <td>{a.pode_responder && <button className="primario" onClick={() => setResp({ a, responsavel: '', janela: '' })}>Responder</button>}</td></tr>)}</tbody></table>
+        {lista.length === 0 && <div className="vazio">Nenhuma entrega agendada.</div>}</div>
+      {resp && <Modal titulo={`Entrega de ${dataBR(resp.a.data)}, ${resp.a.slot_inicio}–${resp.a.slot_fim}`} onFechar={() => setResp(null)}>
+        <div className="form">
+          <label className="span2">Quem vai receber no local<input value={resp.responsavel} onChange={e => setResp({ ...resp, responsavel: e.target.value })} /></label>
+          <label className="span2">Ou prefiro outra janela<input value={resp.janela} onChange={e => setResp({ ...resp, janela: e.target.value })} placeholder="Ex.: semana que vem, de manhã" /></label></div>
+        <div className="botoes"><button className="primario" onClick={() => enviar(resp.a, { acao: 'CONFIRMAR', responsavel_recebimento: resp.responsavel })}>Confirmar a data</button>
+          <button onClick={() => enviar(resp.a, { acao: 'OUTRA_JANELA', janela_sugerida: resp.janela })}>Pedir outra janela</button></div>
+      </Modal>}
+    </>
+  )
+}
+
 // ---- entregas (ERP-0300) --------------------------------------------------------------------
 function Entregas() {
   const [lista, recarregar, erro, setErro] = useCarregar<any[]>('/entregas', [])
@@ -521,6 +545,7 @@ export default function PortalCliente() {
       <Route path="pedidos" element={<Protegido><Pedidos /></Protegido>} />
       <Route path="pagamentos" element={<Protegido><Pagamentos /></Protegido>} />
       <Route path="entregas" element={<Protegido><Entregas /></Protegido>} />
+      <Route path="agenda" element={<Protegido><AgendaEntregas /></Protegido>} />{/* claude-2 — V10 pacote A2 */}
       <Route path="devolucoes" element={<Protegido><Devolucoes /></Protegido>} />
       <Route path="chamados" element={<Protegido><Chamados /></Protegido>} />
       <Route path="avaliacoes" element={<Protegido><Avaliacoes /></Protegido>} />

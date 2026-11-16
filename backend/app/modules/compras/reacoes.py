@@ -3,6 +3,12 @@
 - `supplier_eta_changed` (F13): avisa o solicitante da requisição de origem da OC reprogramada (Comercial,
   Projetos, Obra…) com a nova previsão — a data prometida ao cliente não muda sozinha.
 """
+from datetime import date, datetime
+from types import SimpleNamespace
+
+from app.modules.compras import execucao
+from app.modules.compras.models import OC_ABERTAS, OrdemCompra
+
 from sqlalchemy.orm import Session
 
 from app.modules.integracoes.reacoes import IgnorarReacao, reage
@@ -63,3 +69,30 @@ def remessa_do_aviso(db: Session, evento: dict) -> str | None:
     if not n:
         raise IgnorarReacao("Aviso sem saldo a remeter, ou remessa já criada")
     return f"{n} remessa(s) criada(s) pelo aviso"
+
+
+@reage("container_eta_changed", "compras_propagar_eta_container",
+       "V10-LOG-01: ETA do container mudou -> data prometida das OCs do container, com fonte da ETA")
+def propagar_eta_container(db: Session, ev: dict) -> str | None:
+    d = ev["data"]
+    nova = date.fromisoformat(d["nova"])
+    fonte = d.get("fonte")
+    ids = d.get("ordens_compra") or []
+    if not ids:
+        raise IgnorarReacao("container sem carga de pedido de compra")
+    feitas = []
+    for oc_id in ids:
+        oc = db.get(OrdemCompra, oc_id)
+        if oc is None or oc.status not in OC_ABERTAS or nova < oc.data_emissao:
+            continue
+        if oc.data_prometida == nova and oc.eta_fonte == fonte:  # idempotente
+            continue
+        if oc.data_prometida != nova:
+            execucao.registrar_followup(db, oc, SimpleNamespace(
+                tipo="REPROGRAMACAO", nova_previsao=nova, escalonado_para=None,
+                ocorrencia=(f"ETA do container {d['container']} mudou de {d['anterior']} para {d['nova']} "
+                            f"(fonte: {fonte or 'sem fonte'}{', estimada' if d.get('estimada') else ''})")[:500]), None)
+            oc.data_prometida = nova
+        oc.eta_fonte, oc.eta_atualizada_em = fonte, datetime.now()
+        feitas.append(oc.numero)
+    return f"OCs reprogramadas: {feitas}" if feitas else None

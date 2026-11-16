@@ -204,6 +204,11 @@ def _v10a_reposicao_diaria(db: Session) -> str:
     return "reposição automática: já rodou hoje" if r["ja_rodou"] else (
         f"reposição automática: {r['requisicoes']} requisição(ões), {r['acima_do_teto']} sugestão(ões) acima do teto")
 
+# claude-2 — V10 pacote A2
+def _patrimonio_manutencao_vencida(db: Session) -> str:
+    from app.modules.patrimonio import qr
+    return qr.avisar_manutencoes_vencidas(db)
+
 
 ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     "escalonar_workflow": ("Escalonar etapas de aprovação vencidas", _escalonar_workflow),
@@ -247,6 +252,10 @@ ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
                               _v10a_reposicao_diaria),
     "v10a_inventario_ciclico": ("Criar o inventário cíclico semanal pelos itens de maior risco (AUT-023)",
                                 _v10a_inventario_ciclico),
+
+    # claude-2 — V10 pacote A2
+    "patrimonio_manutencao_vencida": ("Avisar o responsável de bem com manutenção vencida sem retorno",
+                                      _patrimonio_manutencao_vencida),
 }
 
 

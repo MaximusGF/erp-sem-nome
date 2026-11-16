@@ -337,6 +337,9 @@ class Container(Timestamped, Base):
     numero_di: Mapped[str | None] = mapped_column(String(20))  # declaração de importação (DI/DUIMP)
     liberado_em: Mapped[datetime | None] = mapped_column(DateTime)
     recebido_em: Mapped[datetime | None] = mapped_column(DateTime)
+    # V10-LOG-01: de onde veio a ETA (ARMADOR | TRANSPORTADORA | GPS | AVISO_FORNECEDOR | MANUAL | ESTIMADA); vazio = sem fonte
+    eta_fonte: Mapped[str | None] = mapped_column(String(20))
+    eta_atualizada_em: Mapped[datetime | None] = mapped_column(DateTime)
 
     cargas: Mapped[list["CargaContainer"]] = relationship(cascade="all, delete-orphan", order_by="CargaContainer.id",
                                                           lazy="selectin")
@@ -353,6 +356,9 @@ class CargaContainer(Base):
     quantidade: Mapped[Decimal] = mapped_column(Numeric(15, 4))
     peso: Mapped[Decimal] = mapped_column(Numeric(15, 4))
     volume_m3: Mapped[Decimal] = mapped_column(Numeric(15, 4), default=0)
+    # V10-LOG-01: carga criada a partir do aviso de embarque do fornecedor (uma vez por aviso) e a OC do portal
+    aviso_id: Mapped[int | None] = mapped_column(index=True)
+    ordem_compra_id: Mapped[int | None] = mapped_column(ForeignKey("ordens_compra.id"), index=True)
 
 
 # ---- consolidação (ERP-0087) --------------------------------------------------------------------------
