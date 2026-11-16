@@ -4,6 +4,13 @@ from datetime import timedelta
 from test_producao import HOJE, _engenharia, _erro, _local, _ok
 
 
+def _dia_util(d):
+    # domingo/sábado têm capacidade zero; o teste não pode depender do dia em que roda
+    while d.weekday() >= 5:
+        d += timedelta(days=1)
+    return d
+
+
 def test_mrp_grava_versao_da_ficha_e_marca_sobrecarga(client):
     eng = _engenharia(client)
     local = _local(client)
@@ -22,7 +29,7 @@ def test_mrp_sem_sobrecarga_nao_marca(client):
     local = _local(client)
     mrp = _ok(client.post("/api/producao/mrp", json={
         "local_id": local, "horizonte_dias": 30, "considerar_pedidos": False, "considerar_mps": False,
-        "demandas": [{"produto_id": eng["acabado"], "quantidade": 10, "data": str(HOJE + timedelta(days=20)),
+        "demandas": [{"produto_id": eng["acabado"], "quantidade": 10, "data": str(_dia_util(HOJE + timedelta(days=20))),
                       "origem": "PREVISAO"}]}), 201)
     rec = next(r for r in mrp["recomendacoes"] if r["produto_id"] == eng["acabado"])
     assert rec["aviso_capacidade"] is None and rec["ficha_versao"]
