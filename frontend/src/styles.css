@@ -1017,3 +1017,16 @@ a.inicio-tarefas:hover { text-decoration: none; border-color: var(--olive); }
 @media (max-width: 700px) { .inicio-destaque { grid-template-columns: minmax(0, 1fr); } .inicio-busca { min-width: 0; width: 100%; } .inicio-acoes { width: 100%; } }
 /* claude-2: janela com tabela de itens precisa de largura (antes a última coluna ficava cortada a 780 px) */
 .modal:not(.estreito):not(.gaveta):has(table) { max-width: 1080px; }
+/* claude-2: tela que começa por uma escolha mostra o que acontece depois dela */
+.vazio.orientacao { max-width: 640px; margin: 8px 0 0; padding: 28px 24px; text-align: center; color: var(--muted); }
+/* tabela sem linhas e sem mensagem própria: o vazio aparece no lugar das linhas */
+table:has(> tbody:empty)::after { content: 'Nada por aqui ainda.'; display: table-caption; caption-side: bottom; padding: 22px 12px;
+  text-align: center; color: var(--muted); font-size: 13px; background: var(--surface); }
+.tabela:has(.vazio) table::after, .tabela:has(+ .vazio) table::after { content: none; }
+/* quadro (kanban) vazio: colunas com altura e aviso, em vez de pílulas achatadas */
+.kanban-coluna { min-height: 140px; }
+.kanban-coluna:not(:has(.kanban-cartao))::after { content: 'Vazio'; display: block; padding: 18px 6px; text-align: center; color: var(--placeholder);
+  font-size: 12.5px; border: 1px dashed var(--border-forte); border-radius: var(--radius-sm); }
+/* claude-2: título de seção dentro da tela com respiro em relação ao bloco anterior */
+.conteudo > h2:not(:first-child):not(.bloco-titulo), .conteudo > h3:not(:first-child) { margin-top: 26px; }
+.conteudo > h2 + .tabela, .conteudo > h3 + .tabela { margin-top: 4px; }

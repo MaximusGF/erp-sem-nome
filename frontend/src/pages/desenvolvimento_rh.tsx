@@ -591,6 +591,7 @@ export function Pessoas360() {
       <div className="filtros"><label>Colaborador<select value={fid ?? ''} onChange={e => setFid(Number(e.target.value) || null)}><option value="">Escolha…</option>
         {funcs.map(x => <option key={x.id} value={x.id}>{x.nome} ({x.matricula})</option>)}</select></label></div>
       <Avisos erro={erro || p.erro} ok={ok} />
+      {!fid && <div className="card vazio orientacao">Escolha um colaborador acima para ver vínculos, papéis, competências e histórico em uma só tela.</div>}{/* claude-2: orientação enquanto nada foi escolhido */}
       {d && <>
         <div className="cards"><Kpi rotulo="Colaborador" valor={d.funcionario.nome} /><Kpi rotulo="Cargo" valor={d.funcionario.cargo} />
           <Kpi rotulo="Admissão" valor={dataBR(d.funcionario.admissao)} /><Kpi rotulo="Situação" valor={rotuloCodigo(d.funcionario.situacao)} /></div>
