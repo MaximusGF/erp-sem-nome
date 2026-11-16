@@ -274,6 +274,16 @@ def _detectar_riscos(db: Session) -> str:
 def _recalcular_promessas(db: Session) -> str:
     from app.modules.inteligencia import prazos
     return prazos.rotina_promessas(db)
+# claude-2 — V10 pacote D2
+def _d2_apurar_ponto(db: Session) -> str:
+    from app.modules.folha import v10_ponto
+    r = v10_ponto.apurar_importadas(db)
+    return f"ponto: {r['apuracoes']} apuração(ões), {r['avisos']} aviso(s) ao colaborador"
+
+
+def _d2_pessoas_diaria(db: Session) -> str:
+    from app.modules.desenvolvimento import v10_d2
+    return v10_d2.rotina_diaria(db)
 
 
 ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
@@ -340,6 +350,11 @@ ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
                         _detectar_riscos),
     "recalcular_promessas": ("Recalcular as promessas de entrega aprovadas e abrir risco quando a OC atrasa",
                              _recalcular_promessas),
+    # claude-2 — V10 pacote D2
+    "d2_apurar_ponto": ("Apurar o ponto após a importação do AFD e avisar o colaborador das divergências",
+                        _d2_apurar_ponto),
+    "d2_pessoas_diaria": ("Avisar check-ins de PDI vencidos e competências/certificados a vencer, e marcar as vencidas",
+                          _d2_pessoas_diaria),
 }
 
 

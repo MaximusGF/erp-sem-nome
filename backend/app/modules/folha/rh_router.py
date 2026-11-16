@@ -538,7 +538,8 @@ def efetivar_admissao(id: int, ctx: Contexto = Depends(perm("RH_ADMISSOES", "efe
     r = pessoas.efetivar_admissao(db, ctx, _adm(db, id, ctx))
     db.commit()
     return {**_adm_out(db, r["admissao"]), "funcionario_id": r["funcionario_id"], "usuario_id": r["usuario_id"],
-            "senha_provisoria": r["senha_provisoria"]}
+            "senha_provisoria": r["senha_provisoria"],
+            "pos_efetivacao": r.get("pos_efetivacao")}  # claude-2 — V10 D2 (AUT-004)
 
 
 @router.post("/admissoes/{id}/cancelar")

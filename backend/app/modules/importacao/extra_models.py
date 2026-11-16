@@ -115,7 +115,9 @@ class MarcacaoPonto(Base):
     """Marcação importada do relógio (AFD da Portaria 671 ou da 1510) ou de planilha; a apuração da jornada é da
     folha."""
     __tablename__ = "imp_marcacoes_ponto"
-    __table_args__ = (UniqueConstraint("funcionario_id", "data_hora", name="uq_marcacao"),)
+    # claude-2 — V10 D2: o NSR é único por REP (MEU-T04.nsr); NULL não conflita
+    __table_args__ = (UniqueConstraint("funcionario_id", "data_hora", name="uq_marcacao"),
+                      UniqueConstraint("rep", "nsr", name="uq_marcacao_rep_nsr"))
 
     id: Mapped[int] = mapped_column(primary_key=True)
     filial_id: Mapped[int] = mapped_column(ForeignKey("filiais.id"), index=True)

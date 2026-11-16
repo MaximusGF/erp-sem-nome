@@ -178,6 +178,7 @@ def _afetados(antes: list[dict], depois: list[dict]) -> dict[int, list[str]]:
 
 def simular(db: Session, p: PropostaOrganizacional) -> dict:
     erros = []
+    pendencias_filiais: list[dict] = []  # claude-2 — V10 D2 (V10-CAD-04)
     if p.tipo == "ORGANIZACIONAL" and any(m.get("acao") not in ACOES_ORG for m in p.mudancas):
         erros.append("Proposta organizacional só muda áreas e chefias")
     if p.tipo == "SOCIETARIA":
@@ -190,6 +191,14 @@ def simular(db: Session, p: PropostaOrganizacional) -> dict:
                     erros.append(f"Mudança {i}: filial não encontrada na coligada")
                 elif m["acao"] != "INATIVAR_FILIAL" and not (m.get("valor") or "").strip():
                     erros.append(f"Mudança {i}: informe o novo valor")
+                elif m["acao"] == "INATIVAR_FILIAL":  # claude-2 — V10 D2 (V10-CAD-04): pendências da filial
+                    from app.modules.corporativo.v10_filial import pendencias_filial
+                    pend = pendencias_filial(db, f.id)
+                    pendencias_filiais.append({"mudanca": i, **pend})
+                    if not pend["pode_inativar"] and len((m.get("excecao") or "").strip()) < 15:
+                        erros.append(f"Mudança {i}: a filial {f.codigo} tem {pend['total']} pendência(s) em aberto "
+                                     "(contratos, títulos, ordens de compra, estoque); registre a exceção "
+                                     "(campo 'excecao', mínimo 15 caracteres) ou resolva antes de inativar")
     if not p.mudancas:
         erros.append("Informe ao menos uma mudança")
     antes = _foto(db, p.coligada_id)
@@ -198,7 +207,8 @@ def simular(db: Session, p: PropostaOrganizacional) -> dict:
     nomes = {u.id: u.nome for u in db.scalars(select(Usuario).where(Usuario.id.in_(list(_afetados(antes, depois)) or [0])))}
     afetados = [{"usuario_id": uid, "nome": nomes.get(uid), "motivos": m} for uid, m in sorted(_afetados(antes, depois).items())]
     return {"erros": erros, "afetados": afetados, "em": datetime.now().isoformat(timespec="seconds"),
-            "areas_antes": sum(1 for n in antes if n["ativo"]), "areas_depois": sum(1 for n in depois if n["ativo"])}
+            "areas_antes": sum(1 for n in antes if n["ativo"]), "areas_depois": sum(1 for n in depois if n["ativo"]),
+            "pendencias_filiais": pendencias_filiais}
 
 
 # ---- comandos -----------------------------------------------------------------------------------------------

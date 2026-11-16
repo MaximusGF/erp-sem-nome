@@ -140,6 +140,8 @@ def aplicar_movimento(db: Session, m, ctx):
     db.flush()
     from app.modules.folha import esocial
     esocial.alteracao_contratual(db, f, m.vigencia, m.id)
+    from app.modules.folha import v10_pessoas  # claude-2 — V10 D2 (AUT-079): acesso do novo cargo vira solicitação
+    v10_pessoas.ajustar_acesso_por_movimentacao(db, ctx, f, m)
     # Qualquer folha aberta afetada é recalculada dentro da mesma transação.
     for folha in sorted(afetadas, key=lambda x: (x.ano, x.mes, x.tipo)):
         service.calcular_folha(db, db.get(Filial, folha.filial_id), folha.ano, folha.mes,

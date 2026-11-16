@@ -99,3 +99,23 @@ rotina de padrões completa perfis já existentes sem remover nada.
 ## V10 — Caixa única e avisos (pacote D)
 
 `GET /api/workflow/caixa` reúne as tarefas do workflow e as pendências de ponto, PDI (proposto), chamados, políticas e NC num contrato só (`tipo, ref, titulo, link, prazo, versao`), sem duplicar; cada módulo expõe `pendencias_da_caixa(db, ctx)` em `<modulo>/caixa.py` e a falha de um módulo não derruba a caixa. `POST /workflow/tarefas/{id}/decidir` aceita `versao_documento` e devolve 409 se a instância guarda `doc_versao` diferente. Avisos (`wkf_notificacoes`) ganham `severidade`, `origem_tipo/origem_id` e `resolvida_em` (encerrados quando a origem é resolvida) e há preferências por tipo (`wkf_preferencias_notificacao`; críticos nunca silenciam). Telas: `/meu-espaco/caixa`, `/meu-espaco/avisos`.
+## V10 — pacote D2 (lacunas, calibração, sucessão)
+
+Para quem usa:
+
+- **Lacunas com sugestão** — `/rh/lacunas-sugestoes`: para cada lacuna, os cursos e trilhas publicados da mesma competência e o botão
+  *Criar PDI*, que cria o PDI em **rascunho** já preenchido (ciclo aberto, objetivo, indicador e ações de curso).
+  `GET /api/desenvolvimento/pdi-sugestoes?competencia_id=` devolve só as sugestões.
+- **Rotina diária** `d2_pessoas_diaria`: avisa o gestor do PDI sem check-in há mais de 30 dias, avisa colaborador (e gestor) de
+  competência/certificado a vencer em 30 dias e marca a proficiência vencida como `VENCIDA` (deixa de comprovar).
+- **Calibração** — `/rh/calibracao-sucessao`: o ciclo pode exigir calibração (`POST /desempenho/ciclos/{id}/calibracao`).
+  Depois da avaliação do gestor a avaliação fica em `CALIBRACAO`: o colaborador não vê a nota provisória; o comitê (recurso
+  `RH_CALIBRACAO`) ajusta com justificativa de 30+ caracteres, a nota original fica guardada e a devolutiva só vem depois de
+  concluir a calibração. O gestor avaliador e o avaliado não calibram. Ninguém avalia a si mesmo. Ciclo sem a opção segue como antes.
+- **Sucessão** — indicação de sucessor por cargo crítico (`RH_SUCESSAO`), só com trilha de carreira coerente e prontidão simulada;
+  "imediato" exige 100%. Não promove: a mudança de cargo continua sendo movimentação do DP.
+
+Para quem desenvolve: `desenvolvimento/v10_d2.py` (sugestões, avisos, vencimentos), `v10_calibracao.py` (calibração e
+`rh_sucessoes`), `v10_router_d2.py`. Colunas novas: `rh_ciclos_desempenho.calibracao`,
+`rh_desempenho_participacoes.nota_original/calibracoes`. Testes: `test_v10_D2_desenvolvimento.py`, `test_v10_D2_calibracao.py`.
+Pendente: 9-box (falta o eixo de potencial) e declaração de impedimento por parentesco.

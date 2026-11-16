@@ -30,6 +30,8 @@ class Cargo(Timestamped, Base):
     salario_referencia: Mapped[Decimal | None] = mapped_column(Numeric(15, 2))
     unidade_negocio: Mapped[str | None] = mapped_column(String(80))
     competencias_exigidas: Mapped[str | None] = mapped_column(Text)
+    # claude-2 — V10 D2 (AUT-079): perfil de acesso padrão do cargo, solicitado (não concedido) na mudança de cargo
+    perfil_padrao_id: Mapped[int | None] = mapped_column(ForeignKey("perfis.id"))
 
 
 class Funcionario(Timestamped, Base):

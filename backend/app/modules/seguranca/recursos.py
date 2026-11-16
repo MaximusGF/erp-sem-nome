@@ -554,3 +554,9 @@ RECURSOS["INT_PASSAPORTE"] = ("INTELIGENCIA", "Passaporte digital do produto", (
 
 # claude-2 — V10 pacote A2
 RECURSOS["LOG_AGENDA"] = ("ESTOQUE", "Agenda de entrega: slots por equipe, prontidão da obra e confirmação do cliente", CRUD + ("cancelar",))
+# claude-2 — V10 pacote D2
+RECURSOS["RH_CALIBRACAO"] = ("RH", "Calibração de notas do desempenho (comitê)", ("consultar", "calibrar"))
+RECURSOS["RH_SUCESSAO"] = ("RH", "Plano de sucessão de posições críticas", ("consultar", "incluir", "alterar"))
+RECURSOS["RH_ELEGIBILIDADE"] = ("RH", "Elegibilidade SST para campo, projeto e agenda (sim/não)", ("consultar",))
+RECURSOS["RH_SST_LIBERACAO"] = ("RH", "Liberação crítica de exceção de SST", ("consultar", "liberar"))
+RECURSOS["RH_REGISTRADOR"] = ("RH", "Registradores de ponto (REP) autorizados por filial", ("consultar", "incluir", "alterar"))

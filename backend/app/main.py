@@ -266,6 +266,19 @@ from app.modules.compras import provisorio_v10 as v10a_provisorio  # noqa: E402
 api.include_router(v10a_provisorio.router)
 from app.modules.comercial.captacao import publico as captacao_publico  # noqa: E402  # claude-2 — V10 pacote C
 api.include_router(captacao_publico)  # claude-2 — V10 pacote C: check-in por QR do evento
+# claude-2 — V10 pacote D2
+from app.modules.folha.v10_router import router as folha_v10_d2_router  # noqa: E402
+api.include_router(folha_v10_d2_router)
+from app.modules.folha.v10_router import router_seg as folha_v10_d2_seg  # noqa: E402
+api.include_router(folha_v10_d2_seg)
+from app.modules.desenvolvimento.v10_router_d2 import router as desenvolvimento_v10_d2_router  # noqa: E402
+api.include_router(desenvolvimento_v10_d2_router)
+from app.modules.corporativo.v10_filial import router as corporativo_v10_d2_router  # noqa: E402
+api.include_router(corporativo_v10_d2_router)
+from app.modules.folha.v10_sst import router as folha_v10_sst_router  # noqa: E402
+api.include_router(folha_v10_sst_router)
+from app.modules.desenvolvimento.v10_calibracao import router as desenvolvimento_v10_cal_router  # noqa: E402
+api.include_router(desenvolvimento_v10_cal_router)
 
 
 @api.get("/health", tags=["Core"])
