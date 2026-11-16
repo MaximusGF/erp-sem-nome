@@ -78,3 +78,7 @@ Esses cadastros são globais, acima da coligada.
 - abrangência, exceção bancária, expediente extra e recorrência do calendário;
 - reserva e avanço de sequência;
 - revisões de política com aprovador designado e ciência.
+
+## V10 — Política com público-alvo, aviso e leitura (F25)
+
+Política passa a ter público-alvo por unidades (empresas vinculadas) **e** perfis (`corp_politicas.perfis`, vazio = todos). Ao aprovar a revisão, o público recebe aviso no sino (severidade AVISO, encerrado quando a pessoa dá ciência). A ciência exige antes a visualização da revisão (`POST /api/corporativo/politicas/{id}/visualizar`, tabela `corp_politica_visualizacoes`); revisão nova volta a pedir visualização e ciência e preserva a prova das anteriores. Pendências e lista de "quem faltou" consideram só o público. Mudança no teste existente: `test_corporativo` chama `/visualizar` antes de `/ciencia`.

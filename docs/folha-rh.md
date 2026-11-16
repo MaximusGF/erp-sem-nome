@@ -216,3 +216,13 @@ tests/test_rh_governanca.py
 ```
 
 `tests/test_folha_apoio.py` traz os auxiliares: usuários com perfil, CPF/PIS válidos e marcações do REP.
+
+## V10 — Meu ponto, justificativas e férias do portal (pacote D)
+
+**Para o usuário.** Em Meu espaço > Caixa e avisos > *Meu ponto* o colaborador vê só as próprias marcações (com NSR e origem) e o espelho do período (máx. 62 dias), sempre somente leitura. "Informar divergência" abre a justificativa: tipo (esqueci de marcar, ausência, marcação incorreta, outros), motivo, horário que faltou e anexo (atestado/comprovante, até 5 MB, mesmas extensões do PDI). Enviada, a justificativa vira aviso no sino do DP e entra na fila *Pessoas > Jornada e ponto > Justificativas* (`/folha/ponto/justificativas`): analisar, pedir complemento, deferir ou indeferir (resposta obrigatória). Deferida com horário, gera um ajuste de marcação PENDENTE que **outra pessoa** aprova pelo fluxo atual; a marcação original do REP nunca é alterada. Com ocorrência abonável (falta, atraso, ímpar) e apuração aberta, o deferimento também abona a ocorrência. Uma segunda justificativa para a mesma ocorrência/marcação é recusada. Pedido de férias aprovado no portal cria a programação de férias (mesmo serviço do DP), confere o saldo na hora da aprovação, avisa se alguém do mesmo departamento tem férias sobrepostas e notifica o colaborador; recusa não gera nada.
+
+**Para dev.** `folha/portal_ponto.py` (modelos `rh_justificativas_ponto`, `rh_justificativa_anexos`; rotas `/folha/portal/{marcacoes,espelho,justificativas}`, `/folha/ponto/justificativas`); `folha/portal.py::_programar_ferias`; provedor da caixa em `folha/caixa.py`. REP-P/comprovante continuam DEPENDE_EXTERNO (`comprovante` é sempre nulo).
+
+## V10 — fechamento do pacote D
+- Férias e troca de escala pedidas no portal passam antes pelo gestor da área (Workflow, processo `RH_SOLICITACAO_GESTOR`); o DP só aprova depois. Férias exigem substituto ativo, sem férias no período. `TROCA_ESCALA` aplica a escala na aprovação do DP.
+- Dossiê do funcionário (`/folha/dossie`, `/folha/portal/dossie`): documentos no DMS; o colaborador vê só os próprios.

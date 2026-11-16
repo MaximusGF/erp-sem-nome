@@ -196,6 +196,7 @@ def test_politica_versionada_com_aprovador_designado_e_ciencia(client):
     minhas = client.get("/api/corporativo/minhas-politicas").json()
     assert minhas[0]["pendente"] is True and minhas[0]["tem_anexo"] is True
     assert client.get(f"/api/corporativo/politicas/{p['id']}/versoes/1/anexo").content == b"%PDF-1.4 conteudo"
+    client.post(f"/api/corporativo/politicas/{p['id']}/visualizar")
     client.post(f"/api/corporativo/politicas/{p['id']}/ciencia")
     assert client.get("/api/corporativo/minhas-politicas").json()[0]["pendente"] is False
     c = client.get(f"/api/corporativo/politicas/{p['id']}/ciencias").json()

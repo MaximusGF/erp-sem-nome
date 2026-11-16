@@ -14,6 +14,7 @@ from app.modules.core.models import SequenciaConfig, SequenciaDocumento
 from app.modules.core.service import reservas_vigentes
 from app.modules.corporativo import service
 from app.modules.corporativo.models import (
+    VisualizacaoPolitica,
     CentroResultado, CentroResultadoCusto, CentroResultadoIndicador, Cotacao, DataEspecial, ExpedienteFilial,
     GrupoEconomico, Moeda, ParticipacaoGrupo, Politica, UnidadeEmpresa, UnidadeNegocio, VersaoPolitica,
 )
@@ -529,6 +530,7 @@ class PoliticaIn(BaseModel):
     vigencia_inicial: date | None = None
     vigencia_final: date | None = None
     unidades: list[int] = []
+    perfis: list[int] = []  # V10 F25: público-alvo por perfil (vazio = todos)
     excecoes_permitidas: str | None = None
     aprovador_id: int | None = None
     exige_ciencia: bool = True
@@ -550,7 +552,8 @@ def _versao_out(v: VersaoPolitica) -> dict:
 
 def _politica_out(p: Politica) -> dict:
     vig = service.versao_vigente(p)
-    return {**_linha(p), "unidades": service.unidades_da_politica(p), "revisao_vigente": vig.revisao if vig else None,
+    return {**_linha(p), "unidades": service.unidades_da_politica(p), "perfis": json.loads(p.perfis or "[]"),
+            "revisao_vigente": vig.revisao if vig else None,
             "versoes": [_versao_out(v) for v in p.versoes]}
 
 
@@ -573,9 +576,10 @@ def listar_politicas(ctx: Contexto = Depends(perm(POL, "consultar")), db: Sessio
 def _aplicar_politica(p: Politica, dados: PoliticaIn) -> None:
     if dados.vigencia_inicial and dados.vigencia_final and dados.vigencia_final < dados.vigencia_inicial:
         raise RegraNegocio("Vigência final antes da inicial")
-    for campo, valor in dados.model_dump(exclude={"unidades"}).items():
+    for campo, valor in dados.model_dump(exclude={"unidades", "perfis"}).items():
         setattr(p, campo, valor)
     p.unidades = json.dumps(sorted(set(dados.unidades)))
+    p.perfis = json.dumps(sorted(set(dados.perfis)))
 
 
 @router.post("/politicas", status_code=201)
@@ -671,18 +675,30 @@ def minhas_politicas(ctx: Contexto = Depends(get_ctx), db: Session = Depends(get
     pendentes = {x["politica_id"] for x in service.pendentes_do_usuario(db, ctx.usuario.id)}
     saida = []
     for p in db.scalars(select(Politica).where(Politica.estado == "VIGENTE").order_by(Politica.codigo)):
+        if p.id not in pendentes and not service.no_publico(db, p, ctx.usuario.id) and not ctx.usuario.admin:
+            continue
         v = service.versao_vigente(p)
         saida.append({"id": p.id, "codigo": p.codigo, "tipo": p.tipo, "titulo": p.titulo, "revisao": v.revisao,
                       "texto": v.texto, "tem_anexo": bool(v.anexo_nome), "aprovada_em": v.aprovada_em,
-                      "pendente": p.id in pendentes and p.exige_ciencia})
+                      "pendente": p.id in pendentes and p.exige_ciencia,
+                      "visualizada": bool(db.scalar(select(VisualizacaoPolitica.id).where(
+                          VisualizacaoPolitica.versao_id == v.id, VisualizacaoPolitica.usuario_id == ctx.usuario.id)))})
     return saida
+
+
+@router.post("/politicas/{id}/visualizar")
+def visualizar_politica(id: int, ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
+    x = service.registrar_visualizacao(db, _politica(db, id), ctx.usuario.id)
+    db.commit()
+    return {"versao_id": x.versao_id, "em": x.em}
 
 
 @router.post("/politicas/{id}/ciencia")
 def dar_ciencia(id: int, ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
-    c = service.registrar_ciencia(db, _politica(db, id), ctx.usuario.id)
+    c = service.registrar_ciencia(db, _politica(db, id), ctx.usuario.id, ctx.coligada.id,
+                                  ctx.filiais_ids[0] if ctx.filiais_ids else None)
     db.commit()
-    return {"versao_id": c.versao_id, "em": c.em}
+    return {"versao_id": c.versao_id, "em": c.em, "documento_id": c.documento_id}
 
 
 # ---- organograma e hierarquia de chefias (ERP-0005) -----------------------------------------------

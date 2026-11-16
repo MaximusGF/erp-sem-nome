@@ -218,3 +218,23 @@ def conceder(db, doc, ctx, dados):
     else:
         a.papel = dados.papel
     evento(db, doc, ctx.usuario.id, "ACESSO_CONCEDIDO", f"Usuário {usuario.id}: {dados.papel}")
+
+
+def registrar_do_sistema(db, *, coligada_id, filial_id, proprietario_id, titulo, tipo, area, nome_arquivo, conteudo,
+                         motivo, reter_anos=5, base_retencao="Registro de ciência/ato do colaborador", tags="", ator_id=None):
+    """V10: grava no DMS um registro gerado por outro módulo (ciência de política, ficha do colaborador...).
+
+    Nasce PUBLICADO e RESTRITO ao proprietário (e a quem tiver acesso concedido); o conteúdo da versão 1 é imutável.
+    Sem commit: quem chama confirma na mesma transação."""
+    hoje = date.today()
+    ator_id = ator_id or proprietario_id
+    doc = Documento(coligada_id=coligada_id, filial_id=filial_id, proprietario_id=proprietario_id, titulo=titulo[:180],
+                    tipo=tipo, area=area, tags=tags[:255], classificacao="RESTRITO",
+                    reter_ate=hoje.replace(year=hoje.year + reter_anos), base_retencao=base_retencao[:255])
+    db.add(doc)
+    db.flush()
+    evento(db, doc, ator_id, "CRIADO", "Registro gerado pelo sistema")
+    adicionar_versao(db, doc, ator_id, nome_arquivo, conteudo, motivo)
+    doc.estado, doc.versao_publicada = "PUBLICADO", doc.versao_atual
+    evento(db, doc, ator_id, "PUBLICAR", "Registro do sistema (não representa assinatura eletrônica)")
+    return doc

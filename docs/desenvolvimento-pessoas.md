@@ -95,3 +95,7 @@ A ficha do PDI tem as abas Visão geral, Ações, Check-ins, Avaliações, Docum
 Permissões novas: `RH_UNIVERSIDADE`, `RH_CAPACIDADE`, `RH_CARREIRA`, `RH_ONBOARDING`, `RH_CICLO_DESEMPENHO`,
 `RH_PESSOAS360` e `RH_SST_MEDICO`. O perfil **RH — Desenvolvimento de pessoas** recebe todas (exceto SST médico) e a
 rotina de padrões completa perfis já existentes sem remover nada.
+
+## V10 — Caixa única e avisos (pacote D)
+
+`GET /api/workflow/caixa` reúne as tarefas do workflow e as pendências de ponto, PDI (proposto), chamados, políticas e NC num contrato só (`tipo, ref, titulo, link, prazo, versao`), sem duplicar; cada módulo expõe `pendencias_da_caixa(db, ctx)` em `<modulo>/caixa.py` e a falha de um módulo não derruba a caixa. `POST /workflow/tarefas/{id}/decidir` aceita `versao_documento` e devolve 409 se a instância guarda `doc_versao` diferente. Avisos (`wkf_notificacoes`) ganham `severidade`, `origem_tipo/origem_id` e `resolvida_em` (encerrados quando a origem é resolvida) e há preferências por tipo (`wkf_preferencias_notificacao`; críticos nunca silenciam). Telas: `/meu-espaco/caixa`, `/meu-espaco/avisos`.

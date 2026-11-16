@@ -49,6 +49,7 @@ class ServicoInterno(Base):
     ativo: Mapped[bool] = mapped_column(Boolean, default=True)
     versao_formulario: Mapped[int] = mapped_column(Integer, default=1)
     historico_formulario: Mapped[list] = mapped_column(JSON, default=list)  # versões anteriores dos campos
+    palavras_chave: Mapped[list] = mapped_column(JSON, default=list)  # V10 AUT-002: sinônimos para sugerir o serviço
 
 
 class ChamadoInterno(Base):
@@ -77,6 +78,11 @@ class ChamadoInterno(Base):
     historico: Mapped[list] = mapped_column(JSON, default=list)
     criado_em: Mapped[datetime] = mapped_column(DateTime)
     versao: Mapped[int] = mapped_column(Integer, default=1)
+    # V10 (V10-MEU-04, MEU-T08, MEU-T09)
+    prioridade: Mapped[str] = mapped_column(String(8), default="NORMAL")  # NORMAL | URGENTE
+    justificativa_urgencia: Mapped[str | None] = mapped_column(Text)
+    chave_idempotencia: Mapped[str | None] = mapped_column(String(64), index=True)
+    sla_restante_s: Mapped[int | None] = mapped_column(Integer)  # prazo pausado enquanto aguarda o solicitante
 
     __mapper_args__ = {"version_id_col": versao}
 
@@ -191,7 +197,7 @@ def visao(db: Session, ctx, c: ChamadoInterno, s: ServicoInterno) -> dict:
              "criada_em": p.criada_em} for p in db.scalars(select(PendenciaChamado).where(PendenciaChamado.chamado_id == c.id).order_by(PendenciaChamado.id))]
     u = db.get(Usuario, c.executor_id) if c.executor_id else None
     sol = db.get(Usuario, c.solicitante_id)
-    saida = {"id": c.id, "numero": c.numero, "servico_id": s.id, "servico": s.nome, "area": s.area, "servico_versao": c.servico_versao,
+    saida = {"prioridade": c.prioridade, "prazo_pausado": c.sla_restante_s is not None, "id": c.id, "numero": c.numero, "servico_id": s.id, "servico": s.nome, "area": s.area, "servico_versao": c.servico_versao,
              "campos": [x for x in campos if executor or not x.get("confidencial")], "titulo": c.titulo, "respostas": respostas,
              "estado": c.estado, "executor": u.nome if u else None, "executor_id": c.executor_id, "solicitante": sol.nome if sol else None,
              "solicitante_id": c.solicitante_id, "prazo": c.prazo, "atrasado": bool(c.prazo and c.prazo < datetime.now() and c.estado not in ("RESOLVIDA", "ACEITA", "CANCELADA")),
@@ -201,6 +207,11 @@ def visao(db: Session, ctx, c: ChamadoInterno, s: ServicoInterno) -> dict:
     if executor:
         saida["anotacoes_internas"] = c.anotacoes_internas
     return saida
+
+
+def _horas_sla(s: ServicoInterno, prioridade: str) -> float:
+    """Urgente pede metade do prazo do serviço (mínimo de 1 hora)."""
+    return max(1, s.sla_horas / 2) if prioridade == "URGENTE" else s.sla_horas
 
 
 def agir(db: Session, ctx, c: ChamadoInterno, s: ServicoInterno, acao: str, d) -> None:
@@ -223,7 +234,7 @@ def agir(db: Session, ctx, c: ChamadoInterno, s: ServicoInterno, acao: str, d) -
         so_solicitante()
         exige("RASCUNHO")
         c.respostas = validar_respostas(_campos_versao(s, c.servico_versao), c.respostas)
-        c.estado, c.prazo = "TRIAGEM", datetime.now() + timedelta(hours=s.sla_horas)
+        c.estado, c.prazo = "TRIAGEM", datetime.now() + timedelta(hours=_horas_sla(s, c.prioridade))
         from app.modules.integracoes.dominio import publicar_evento
         db.flush()
         publicar_evento(db, "service_request_submitted", "service_request", c.id, c.versao or 1, coligada_id=c.coligada_id,
@@ -251,6 +262,8 @@ def agir(db: Session, ctx, c: ChamadoInterno, s: ServicoInterno, acao: str, d) -
         if len((d.texto or "").strip()) < 10:
             raise RegraNegocio("Pergunta ao solicitante: 10+ caracteres")
         c.estado = "AGUARDANDO_SOLICITANTE"
+        if c.prazo:  # V10 MEU-T09: o relógio do atendimento para enquanto a bola está com o solicitante
+            c.sla_restante_s = max(0, int((c.prazo - datetime.now()).total_seconds()))
         # versão do chamado é gravada depois do commit (ver agir_chamado): a resposta só vale para ela
         db.add(PendenciaChamado(chamado_id=c.id, pergunta=d.texto.strip(), perguntado_por_id=ctx.usuario.id, versao_chamado=0,
                                 criada_em=datetime.now()))
@@ -268,6 +281,8 @@ def agir(db: Session, ctx, c: ChamadoInterno, s: ServicoInterno, acao: str, d) -
         if not db.scalar(select(PendenciaChamado.id).where(PendenciaChamado.chamado_id == c.id, PendenciaChamado.resposta.is_(None),
                                                            PendenciaChamado.id != p.id)):
             c.estado = "ATENDIMENTO" if c.executor_id else "TRIAGEM"
+            if c.sla_restante_s is not None:  # retoma de onde parou
+                c.prazo, c.sla_restante_s = datetime.now() + timedelta(seconds=c.sla_restante_s), None
     elif acao == "resolver":
         so_executor()
         exige("ATENDIMENTO")
@@ -290,6 +305,18 @@ def agir(db: Session, ctx, c: ChamadoInterno, s: ServicoInterno, acao: str, d) -
         if len((d.texto or "").strip()) < 10:
             raise RegraNegocio("Diga o que ainda não foi resolvido (10+ caracteres)")
         c.estado, c.reaberturas, c.resolvido_em = "ATENDIMENTO", c.reaberturas + 1, None
+    elif acao == "reclassificar":  # V10-MEU-04: o executor corrige a urgência; prazo recalculado e no histórico
+        so_executor()
+        exige("TRIAGEM", "ATENDIMENTO")
+        if d.prioridade not in ("NORMAL", "URGENTE"):
+            raise RegraNegocio("Prioridade deve ser NORMAL ou URGENTE")
+        if len((d.texto or "").strip()) < 10:
+            raise RegraNegocio("Justifique a reclassificação (10+ caracteres)")
+        anterior = c.prioridade
+        c.prioridade = d.prioridade
+        c.prazo = datetime.now() + timedelta(hours=_horas_sla(s, c.prioridade))
+        _hist(c, ctx, "reclassificar", f"{anterior} → {c.prioridade}: {d.texto.strip()}")
+        return
     elif acao == "cancelar":
         if not (solicitante or executor):
             raise HTTPException(403, "Sem permissão")
@@ -318,6 +345,7 @@ class ServicoIn(BaseModel):
     sla_horas: int = Field(default=48, ge=1, le=2000)
     executores: list[int] = []
     ativo: bool = True
+    palavras_chave: list[str] = []
 
 
 class ChamadoIn(BaseModel):
@@ -325,6 +353,9 @@ class ChamadoIn(BaseModel):
     titulo: str = Field(min_length=5, max_length=150)
     respostas: dict = {}
     enviar: bool = True
+    prioridade: str = "NORMAL"  # V10-MEU-04: URGENTE exige justificativa
+    justificativa_urgencia: str | None = None
+    chave_idempotencia: str | None = Field(default=None, max_length=64)  # V10 MEU-T08: mesmo POST = mesmo chamado
 
 
 class AcaoIn(BaseModel):
@@ -333,6 +364,7 @@ class AcaoIn(BaseModel):
     executor_id: int | None = None
     pendencia_id: int | None = None
     nota: int | None = None
+    prioridade: str | None = None
 
 
 def _servico_out(s: ServicoInterno, completo: bool = False) -> dict:
@@ -363,6 +395,7 @@ def _salvar_servico(db, s: ServicoInterno, dados: ServicoIn):
         s.historico_formulario = [*s.historico_formulario, {"versao": s.versao_formulario, "campos": s.campos}]
         s.versao_formulario += 1
     s.codigo, s.nome, s.area, s.descricao, s.campos = dados.codigo.strip().upper(), dados.nome.strip(), dados.area, dados.descricao.strip(), campos
+    s.palavras_chave = [k.strip().lower() for k in dados.palavras_chave if k.strip()]
     s.perfis_permitidos, s.filiais_permitidas, s.sla_horas, s.executores, s.ativo = (dados.perfis_permitidos, dados.filiais_permitidas,
                                                                                     dados.sla_horas, dados.executores, dados.ativo)
 
@@ -394,18 +427,98 @@ def abrir_chamado(dados: ChamadoIn, ctx: Contexto = Depends(get_ctx), db: Sessio
     s = db.get(ServicoInterno, dados.servico_id)
     if s is None or not servico_permitido(db, ctx, s):
         raise HTTPException(403, "Serviço não disponível para o seu perfil ou local")
+    if dados.chave_idempotencia:
+        igual = db.scalar(select(ChamadoInterno).where(ChamadoInterno.solicitante_id == ctx.usuario.id,
+                                                       ChamadoInterno.chave_idempotencia == dados.chave_idempotencia))
+        if igual is not None:
+            return visao(db, ctx, igual, db.get(ServicoInterno, igual.servico_id))
+    if dados.prioridade not in ("NORMAL", "URGENTE"):
+        raise RegraNegocio("Prioridade deve ser NORMAL ou URGENTE")
+    if dados.prioridade == "URGENTE" and len((dados.justificativa_urgencia or "").strip()) < 10:
+        raise RegraNegocio("Urgência exige justificativa (10+ caracteres)")
+    duplicado = db.scalar(select(ChamadoInterno.numero).where(
+        ChamadoInterno.solicitante_id == ctx.usuario.id, ChamadoInterno.servico_id == s.id,
+        ChamadoInterno.titulo == dados.titulo.strip(),
+        ChamadoInterno.estado.in_(("TRIAGEM", "ATENDIMENTO", "AGUARDANDO_SOLICITANTE"))))
     respostas = validar_respostas(s.campos, dados.respostas) if dados.enviar else dados.respostas
     numero = (db.scalar(select(func.max(ChamadoInterno.numero)).where(ChamadoInterno.coligada_id == ctx.coligada.id)) or 0) + 1
     c = ChamadoInterno(coligada_id=ctx.coligada.id, filial_id=ctx.filial.id if ctx.filial else None, numero=numero, servico_id=s.id,
                        servico_versao=s.versao_formulario, solicitante_id=ctx.usuario.id, titulo=dados.titulo.strip(), respostas=respostas,
-                       anotacoes_internas=[], estado="RASCUNHO", historico=[], criado_em=datetime.now())
+                       anotacoes_internas=[], estado="RASCUNHO", historico=[], criado_em=datetime.now(),
+                       prioridade=dados.prioridade, chave_idempotencia=dados.chave_idempotencia,
+                       justificativa_urgencia=(dados.justificativa_urgencia or "").strip() or None)
     _hist(c, ctx, "criar")
     db.add(c)
     db.flush()
     if dados.enviar:
         agir(db, ctx, c, s, "enviar", AcaoIn(versao=c.versao))
     db.commit()
-    return visao(db, ctx, c, s)
+    saida = visao(db, ctx, c, s)
+    if duplicado:  # MEU-T08: avisa (não bloqueia) que já existe pedido igual em andamento
+        saida["aviso_duplicado"] = f"Você já tem a solicitação {duplicado} igual em andamento"
+    return saida
+
+
+@router.get("/servicos/sugerir")
+def sugerir(texto: str, ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
+    """V10 AUT-002: top-3 do catálogo por palavra-chave; sem acerto, orienta usar OUTROS (fila de triagem)."""
+    import re
+    palavras = set(re.findall(r"\w{3,}", texto.lower()))
+    pontos = []
+    for s in db.scalars(select(ServicoInterno).where(ServicoInterno.coligada_id == ctx.coligada.id)):
+        if not servico_permitido(db, ctx, s):
+            continue
+        chaves = [k.lower() for k in (s.palavras_chave or [])]
+        alvo = f"{s.nome} {s.descricao} {' '.join(chaves)}".lower()
+        nota = sum(3 if p in chaves else 1 for p in palavras if p in alvo)
+        if nota:
+            pontos.append((nota, s))
+    pontos.sort(key=lambda x: -x[0])
+    return {"sugestoes": [{**_servico_out(s), "pontos": n} for n, s in pontos[:3]], "triagem": not pontos}
+
+
+@router.get("/servicos/prefill")
+def prefill(ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
+    """V10 AUT-002 / MEU-T08: dados do funcionário vinculado para já vir preenchido."""
+    from app.modules.folha.models import Funcionario, IdentidadeFuncionario
+    v = db.scalar(select(IdentidadeFuncionario).where(IdentidadeFuncionario.usuario_id == ctx.usuario.id,
+                                                      IdentidadeFuncionario.status == "VINCULADA"))
+    base = {"filial": (ctx.filial.nome_fantasia or ctx.filial.razao_social) if ctx.filial else None, "solicitante": ctx.usuario.nome}
+    if v is None:
+        return base
+    f = db.get(Funcionario, v.funcionario_id)
+    base.update(departamento=f.departamento.descricao, cargo=f.cargo.descricao, matricula=f.matricula)
+    # V10 MEU-T08: gestor (organograma) e centro de custo do departamento do colaborador
+    from app.modules.corporativo.service import gestor_da_area
+    from app.modules.contabil.models import CentroCusto
+    g = gestor_da_area(db, ctx.coligada.id, funcionario_id=f.id)
+    base["gestor"] = g.get("nome") if g else None
+    base["gestor_usuario_id"] = g.get("usuario_id") if g else None
+    cc = db.get(CentroCusto, f.departamento.centro_custo_id) if f.departamento.centro_custo_id else None
+    base["centro_custo"] = f"{cc.codigo} - {cc.descricao}" if cc else None
+    base["centro_custo_id"] = cc.id if cc else None
+    return base
+
+
+@router.get("/solicitacoes-unificadas")
+def unificadas(ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
+    """V10 MEU-T09: serviços internos, compras e pedidos de RH do usuário numa lista só (somente leitura)."""
+    from app.modules.folha.models import IdentidadeFuncionario
+    from app.modules.folha.rh_models import SolicitacaoColaborador
+    from app.modules.portal.models import Solicitacao
+    saida = [{"origem": "SERVICO", "id": c.id, "numero": c.numero, "titulo": c.titulo, "estado": c.estado,
+              "prazo": c.prazo, "link": "/portal/servicos"} for c in db.scalars(select(ChamadoInterno).where(
+                  ChamadoInterno.coligada_id == ctx.coligada.id, ChamadoInterno.solicitante_id == ctx.usuario.id))]
+    saida += [{"origem": "COMPRA", "id": s.id, "numero": s.numero, "titulo": s.titulo, "estado": s.estado,
+               "prazo": None, "link": "/portal"} for s in db.scalars(select(Solicitacao).where(
+                   Solicitacao.coligada_id == ctx.coligada.id, Solicitacao.solicitante_id == ctx.usuario.id))]
+    func_id = db.scalar(select(IdentidadeFuncionario.funcionario_id).where(
+        IdentidadeFuncionario.usuario_id == ctx.usuario.id, IdentidadeFuncionario.status == "VINCULADA"))
+    if func_id:
+        saida += [{"origem": "RH", "id": r.id, "numero": r.id, "titulo": f"{r.tipo.title()}: {r.descricao[:60]}",
+                   "estado": r.estado, "prazo": None, "link": "/folha/portal"} for r in db.scalars(
+                       select(SolicitacaoColaborador).where(SolicitacaoColaborador.funcionario_id == func_id))]
+    return sorted(saida, key=lambda x: (x["origem"], -x["id"]))
 
 
 @router.get("/chamados/meus")
