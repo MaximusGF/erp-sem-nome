@@ -13,7 +13,7 @@ import hashlib
 import json
 import math
 import secrets
-from datetime import datetime
+from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
 
 from fastapi import HTTPException
@@ -51,6 +51,9 @@ def validar_regra(dados) -> None:
 def configurar(db: Session, regra: RegraConfigurador, escolhas: dict) -> dict:
     from app.modules.cadastros.models import Produto
     erros = []
+    hoje = date.today()
+    if (regra.vigencia_inicio and hoje < regra.vigencia_inicio) or (regra.vigencia_fim and hoje > regra.vigencia_fim):
+        raise RegraNegocio("Preço da regra fora da vigência: peça a publicação de uma regra atualizada")
     modelo = next((m for m in regra.modelos if m.get("produto_id") == escolhas.get("produto_base_id")), None)
     prod = db.get(Produto, escolhas.get("produto_base_id")) if escolhas.get("produto_base_id") else None
     if modelo is None or prod is None or not prod.ativo:

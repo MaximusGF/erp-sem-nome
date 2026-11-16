@@ -126,7 +126,8 @@ const PortalFornecedor = lazy(() => import('./pages/portal_fornecedor'))
 const ROTAS: [string, React.ReactNode][] = [
   ['/', <Dashboard />], ['/area/:id', <Area />],
   // claude-1 — comercial
-  ['/crm/leads', <Crm.Leads />], ['/crm/oportunidades', <Crm.Oportunidades />], ['/crm/carteira', <Crm.Carteira />],
+  ['/crm/leads', <Crm.Leads />], ['/crm/oportunidades', <Crm.Oportunidades />], ['/crm/carteira', <Crm.Carteira />], ['/crm/arquitetos', <Crm.FichaArquiteto />], ['/crm/qr-evento', <Crm.QrEvento />], // claude-2 — V10 pacote C
+ 
   ['/crm/orcamentos', <Crm.Orcamentos />], ['/crm/politicas-desconto', <Crm.PoliticasDesconto />],
   ['/crm/simulador', <Crm.SimuladorMargem />], ['/crm/metas', <Crm.Metas />], ['/crm/reservas', <Crm.Reservas />],
   ['/crm/separacao', <Crm.SeparacaoVendas />], ['/crm/faturamento', <Crm.FaturamentoAgrupado />],
@@ -374,6 +375,7 @@ export default function App() {
         <Route path="/assinar/:token" element={<DocG.AssinaturaPublica />} />{/* lane B: páginas públicas */}
         <Route path="/verificar-assinatura/:codigo" element={<DocG.VerificacaoAssinatura />} />
         <Route path="/passaporte/:token" element={<Intel.PassaportePublico />} />{/* passaporte digital: página pública do QR */}
+        <Route path="/evento/:token" element={<Crm.EventoPublico />} />{/* claude-2 — V10 pacote C: check-in público do QR do evento */}
         <Route path="/sso/callback" element={<SegI.SsoCallback />} />{/* claude-1: retorno do SSO */}
         <Route path="/portal-cliente/*" element={<PortalCliente />} />{/* claude-1 — portais: acesso externo, fora do layout interno */}
         <Route path="/portal-fornecedor/*" element={<PortalFornecedor />} />

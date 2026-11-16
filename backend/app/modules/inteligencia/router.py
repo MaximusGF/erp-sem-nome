@@ -377,6 +377,8 @@ class RegraIn(BaseModel):
     custo_m2: Decimal = Decimal(0)
     desperdicio_percentual: Decimal = Decimal(0)
     embalagem_m2: Decimal | None = None
+    vigencia_inicio: date | None = None
+    vigencia_fim: date | None = None
 
 
 class ConfigIn(BaseModel):
@@ -388,6 +390,7 @@ def _regra_out(r: RegraConfigurador, ver_custo: bool) -> dict:
     d = {"id": r.id, "familia": r.familia, "versao": r.versao, "marca_id": r.marca_id, "modelos": r.modelos, "dimensoes": r.dimensoes,
          "acabamentos": r.acabamentos, "acionamentos": r.acionamentos, "preco_m2": r.preco_m2, "desperdicio_percentual": r.desperdicio_percentual,
          "embalagem_m2": r.embalagem_m2, "estado": r.estado,
+         "vigencia_inicio": r.vigencia_inicio, "vigencia_fim": r.vigencia_fim,
          "acessorios": [{k: v for k, v in a.items() if ver_custo or k != "custo"} for a in r.acessorios]}
     if ver_custo:
         d["custo_m2"] = r.custo_m2

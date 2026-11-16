@@ -182,3 +182,8 @@ O briefing já alertava, e o código reflete isso: nada foi presumido sobre a in
   - O cancelamento da formalização não cancela a OC: abre a pendência para o Compras.
   - A OC sai sem RFQ e sem as alçadas de compra, porque a aprovação vem da venda. Se o grupo quiser alçada de
     compra também aqui, a requisição pode passar a nascer em rascunho e seguir o fluxo normal.
+
+## V10 (pacote C)
+
+- **Formalizar a partir do orçamento aceito do CRM (AUT-008).** `POST /api/crm/orcamentos/{id}/formalizar` (permissões: alterar orçamento e incluir formalização) cria o rascunho da formalização (origem `CRM`, `orcamento_crm_id`, `hash_orcamento`), com dossiê próprio do orçamento, itens e preços da versão aceita, participantes e vínculo do documento. Recusa orçamento que não esteja ACEITO e versão já formalizada. A Central segue com as validações e alçadas de sempre.
+- Limite conhecido: as pendências derivadas da liberação continuam sendo tarefas (não viram requisição/reserva automática).

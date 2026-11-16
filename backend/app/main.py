@@ -261,6 +261,8 @@ from app.modules.estoque import doca_v10 as v10a_doca  # noqa: E402
 api.include_router(v10a_doca.router)
 from app.modules.compras import provisorio_v10 as v10a_provisorio  # noqa: E402
 api.include_router(v10a_provisorio.router)
+from app.modules.comercial.captacao import publico as captacao_publico  # noqa: E402  # claude-2 — V10 pacote C
+api.include_router(captacao_publico)  # claude-2 — V10 pacote C: check-in por QR do evento
 
 
 @api.get("/health", tags=["Core"])
