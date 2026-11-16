@@ -67,6 +67,7 @@ class Requisicao(Timestamped, Base):
     ordem_compra_id: Mapped[int | None]
     observacao: Mapped[str | None] = mapped_column(Text)
     motivo_reprovacao: Mapped[str | None] = mapped_column(String(255))
+    origem: Mapped[str | None] = mapped_column(String(120))  # V10 AUT-016: "SUGESTAO:12,13" | "MRP:7" (rastreio inverso)
     # classificação e responsáveis
     prioridade: Mapped[str] = mapped_column(String(10), default="MEDIA")  # BAIXA | MEDIA | ALTA | URGENTE
     tipo_necessidade: Mapped[str] = mapped_column(String(12), default="MATERIAL")  # MATERIAL | SERVICO | ATIVO

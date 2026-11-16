@@ -38,6 +38,11 @@ class CategoriaCompra(Timestamped, Base):
     tolerancia_preco: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=0)  # % aceito na nota × OC
     tolerancia_recebimento: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=0)  # % de excesso aceito
     ativo: Mapped[bool] = mapped_column(default=True)
+    # V10 CPR-01: plano da categoria
+    risco: Mapped[str | None] = mapped_column(String(6))  # BAIXO | MEDIO | ALTO
+    tipo_estrategia: Mapped[str | None] = mapped_column(String(14))  # ROTINA | ALAVANCAGEM | GARGALO | ESTRATEGICO
+    revisao_dias: Mapped[int | None] = mapped_column()
+    ultima_revisao: Mapped[date | None] = mapped_column()
 
 
 class TriagemChecklist(Base):
@@ -93,6 +98,7 @@ class Rfq(Timestamped, Base):
     adjudicada_por: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
     economia: Mapped[Decimal] = mapped_column(Numeric(15, 2), default=0)
     motivo_cancelamento: Mapped[str | None] = mapped_column(String(255))
+    criteria_version: Mapped[int] = mapped_column(default=1)  # V10 CPR-01: versão dos critérios/especificação
 
     convidados: Mapped[list["RfqConvidado"]] = relationship(cascade="all, delete-orphan", lazy="selectin",
                                                              order_by="RfqConvidado.id")

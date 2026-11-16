@@ -722,6 +722,8 @@ def fechar_expedicao(db: Session, exp: Expedicao, comprovante: str, usuario_id: 
         raise RegraNegocio(f"Expedição {exp.status.lower()} não pode ser fechada")
     if not exp.volumes:
         raise RegraNegocio("Informe ao menos um volume")
+    from app.modules.estoque import ondas_v10  # V10 EST-04: dupla conferência dos volumes vindos de onda
+    ondas_v10.exigir_conferencia(db, exp)
     sep = db.get(Separacao, exp.separacao_id)
     separado: dict[int, Decimal] = {}
     for l in sep.linhas:

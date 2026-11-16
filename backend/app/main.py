@@ -229,6 +229,33 @@ api.include_router(openfinance_router.publico)  # claude-1 — fechamento
 api.include_router(seguranca_retencao_router)  # claude-1 — produção
 from app.modules.cadastros.cep import publico as cep_publico  # noqa: E402
 api.include_router(cep_publico)  # CEP consultado pelo servidor (a CSP do site não deixa o navegador chamar o ViaCEP)
+# claude-2 — V10 pacote A
+from app.modules.compras import confirmacao_v10 as v10a_confirmacao  # noqa: E402
+api.include_router(v10a_confirmacao.router)
+api.include_router(v10a_confirmacao.portal)
+from app.modules.estoque import reposicao_v10 as v10a_reposicao  # noqa: E402
+api.include_router(v10a_reposicao.router)
+from app.modules.estoque import enderecamento_v10 as v10a_endereco  # noqa: E402
+api.include_router(v10a_endereco.router)
+from app.modules.estoque import inventario_ciclico_v10 as v10a_ciclico  # noqa: E402
+api.include_router(v10a_ciclico.router)
+from app.modules.estoque import recebimento_v10 as v10a_receb  # noqa: E402
+api.include_router(v10a_receb.router)
+from app.modules.compras import piloto_v10 as v10a_piloto  # noqa: E402
+api.include_router(v10a_piloto.router)
+from app.modules.compras import sourcing_v10 as v10a_sourcing  # noqa: E402
+api.include_router(v10a_sourcing.router)
+from app.modules.compras import remessas_v10 as v10a_remessas  # noqa: E402
+api.include_router(v10a_remessas.router)
+api.include_router(v10a_remessas.portal)
+from app.modules.estoque import tonalidade_v10 as v10a_tom  # noqa: E402
+api.include_router(v10a_tom.router)
+from app.modules.estoque import ondas_v10 as v10a_ondas  # noqa: E402
+api.include_router(v10a_ondas.router)
+from app.modules.estoque import doca_v10 as v10a_doca  # noqa: E402
+api.include_router(v10a_doca.router)
+from app.modules.compras import provisorio_v10 as v10a_provisorio  # noqa: E402
+api.include_router(v10a_provisorio.router)
 
 
 @api.get("/health", tags=["Core"])

@@ -107,6 +107,9 @@ def registrar_followup(db: Session, oc: OrdemCompra, dados, usuario_id: int) -> 
     base.evento(db, "OC", oc.id, f"Follow-up: {dados.tipo}", dados.ocorrencia, filial_id=oc.filial_id,
                 requisicao_id=oc.requisicao_id, usuario_id=usuario_id)
     db.flush()
+    if dados.tipo == "REPROGRAMACAO":  # V10 AUT-009/F13: promessas em proposta e avisos já nesta requisição
+        from app.modules.integracoes import reacoes
+        reacoes.processar_agora(db, "supplier_eta_changed")
     return f
 
 
@@ -308,6 +311,8 @@ def aceitar_recebimento(db: Session, rec: Recebimento, usuario_id: int) -> Receb
         raise RegraNegocio("Recebimento já aceito: o estoque não é lançado duas vezes")
     if rec.status != "EM_CONFERENCIA":
         raise RegraNegocio(f"Recebimento {rec.status.lower()} não pode ser aceito")
+    from app.modules.compras import provisorio_v10  # V10 AUT-021: provisório sem nota não entra no estoque
+    provisorio_v10.exigir_nota(db, rec)
     oc = db.get(OrdemCompra, rec.ordem_id)
     if oc.status not in OC_ABERTAS:
         raise RegraNegocio(f"OC {oc.status.lower()} não aceita recebimento")
@@ -348,6 +353,8 @@ def aceitar_recebimento(db: Session, rec: Recebimento, usuario_id: int) -> Receb
     base.evento(db, "RECEBIMENTO", rec.id, "Aceito", f"Recebimento {rec.numero}: estoque lançado no local "
                 f"{rec.local_id}", filial_id=oc.filial_id, requisicao_id=oc.requisicao_id, usuario_id=usuario_id)
     db.flush()
+    from app.modules.compras import reacoes as reacoes_compras  # V10 F21: avisa quem pediu o material
+    reacoes_compras.publicar_aceite(db, rec, oc)
     return rec
 
 
@@ -726,6 +733,11 @@ def autorizar_devolucao(db: Session, dev: Devolucao, autorizacao: str, usuario_i
     base.evento(db, "DEVOLUCAO", dev.id, "Autorizada", f"RMA {dev.autorizacao_fornecedor}", filial_id=dev.filial_id,
                 usuario_id=usuario_id)
     db.flush()
+    if dev.tratamento == "REPOSICAO":  # V10 CPR-05: tarefa com prazo e aviso do impacto
+        from app.modules.compras import devolucao_v10
+        oc = db.get(OrdemCompra, dev.ordem_id)
+        devolucao_v10.avisar_reposicao(db, dev, oc, {i.id: i for i in oc.itens},
+                                       {i.id: i for i in db.get(Recebimento, dev.recebimento_id).itens})
     return dev
 
 

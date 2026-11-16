@@ -54,6 +54,7 @@ class ProdutoWms(Base):
     plano_inspecao_id: Mapped[int | None] = mapped_column(ForeignKey("est_planos_inspecao.id"))
     volume_unitario: Mapped[Decimal] = mapped_column(Numeric(15, 6), default=0)  # m³ por unidade
     dias_garantia: Mapped[int] = mapped_column(default=0)
+    classe_armazenagem: Mapped[str | None] = mapped_column(String(20))  # V10 AUT-022: FRAGIL, PESADO, QUIMICO...
 
 
 class Endereco(Timestamped, Base):
@@ -77,6 +78,8 @@ class Endereco(Timestamped, Base):
     estrategia_putaway: Mapped[str] = mapped_column(String(14), default="LIVRE")  # LIVRE | FIXO | MESMO_PRODUTO
     produto_fixo_id: Mapped[int | None] = mapped_column(ForeignKey("produtos.id"))
     ativo: Mapped[bool] = mapped_column(default=True)
+    classes_permitidas: Mapped[str | None] = mapped_column(String(120))  # V10 AUT-022: "FRAGIL,PESADO"; vazio = qualquer
+    sequencia_rota: Mapped[int | None] = mapped_column()  # V10 EST-02: ordem na rota de coleta/armazenagem
 
 
 class Lote(Timestamped, Base):
@@ -96,6 +99,8 @@ class Lote(Timestamped, Base):
     status: Mapped[str] = mapped_column(String(12), default="LIBERADO", index=True)
     # LIBERADO | QUARENTENA | BLOQUEADO | REJEITADO
     motivo_bloqueio: Mapped[str | None] = mapped_column(String(255))
+    tonalidade: Mapped[str | None] = mapped_column(String(20))  # V10 EST-05
+    calibre: Mapped[str | None] = mapped_column(String(20))  # V10 EST-05
 
 
 class NumeroSerie(Timestamped, Base):

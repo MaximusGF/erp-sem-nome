@@ -491,13 +491,16 @@ def _itens_reserva(db: Session, r: Reserva, itens, coligada_id: int) -> None:
     for n, it in enumerate(itens, start=1):
         produto = produto_valido(db, it.produto_id, coligada_id, f"Item {n}: ")
         lote_id = getattr(it, "lote_id", None)
+        estoque.travar_saldo(db, produto.id, r.local_id)  # V10 AUT-025: mesma trava da reserva comercial
         if lote_id is not None:
             lote = db.get(Lote, lote_id)
             if lote is None or lote.produto_id != produto.id:
                 raise RegraNegocio(f"Item {n}: lote não é do produto")
             disponivel = _disponivel_lote(db, lote_id, r.local_id)
         else:
-            disponivel = estoque.quantidade_disponivel(db, produto.id, r.local_id)
+            disponivel = estoque.quantidade_disponivel(  # V10 AUT-025: respeita a reserva comercial de terceiros
+                db, produto.id, r.local_id, movimentos={r.movimento_id} if r.movimento_id else None,
+                clientes={r.parceiro_id} if r.parceiro_id else None)
         chave = (produto.id, lote_id)
         disponivel -= usados.get(chave, ZERO)
         reservar = it.quantidade

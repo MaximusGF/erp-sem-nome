@@ -350,6 +350,9 @@ def avisar_embarque(db: Session, ctx: ContextoPortal, o: OrdemCompra, dados) -> 
         tipo="REPROGRAMACAO" if reprograma else "CONTATO", ocorrencia=texto[:500],
         nova_previsao=dados.previsao_chegada if reprograma else None, escalonado_para=None), None)
     db.flush()
+    # claude-2 — V10 pacote A (V10-CPR-03): o aviso de embarque vira remessa da OC sozinho (reação ao evento)
+    from app.modules.compras.remessas_v10 import publicar_aviso
+    publicar_aviso(db, o, a)
     return a
 
 

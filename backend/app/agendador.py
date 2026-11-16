@@ -175,6 +175,36 @@ def _portal_pagamentos(db: Session) -> str:
             f"nas NFs, {r['erros']} erro(s)")
 
 
+# claude-2 — V10 pacote A: rotinas de suprimento (idempotentes pelos próprios dados)
+def _v10a_scorecards_mensais(db: Session) -> str:
+    from app.modules.compras import rotinas_v10
+    r = rotinas_v10.scorecards_mensais(db)
+    return f"scorecards de fornecedor {r['periodo']}: {r['criados']} calculado(s), {r['existentes']} já existente(s)"
+
+
+def _v10a_reavaliar_fornecedores(db: Session) -> str:
+    from app.modules.compras import rotinas_v10
+    return f"reavaliação de fornecedores: {rotinas_v10.reavaliar_fornecedores(db)['reavaliacoes']} aberta(s)"
+
+
+def _v10a_cobrar_confirmacoes(db: Session) -> str:
+    from app.modules.compras import confirmacao_v10
+    return f"confirmação de OC: {confirmacao_v10.cobrar_confirmacoes(db)['cobradas']} cobrança(s)"
+
+
+def _v10a_inventario_ciclico(db: Session) -> str:
+    from app.modules.estoque import inventario_ciclico_v10
+    r = inventario_ciclico_v10.rotina_semanal(db)
+    return "inventário cíclico: já rodou nesta semana" if r["ja_rodou"] else f"inventário cíclico: {r['inventarios']} criado(s)"
+
+
+def _v10a_reposicao_diaria(db: Session) -> str:
+    from app.modules.estoque import reposicao_v10
+    r = reposicao_v10.reposicao_diaria(db)
+    return "reposição automática: já rodou hoje" if r["ja_rodou"] else (
+        f"reposição automática: {r['requisicoes']} requisição(ões), {r['acima_do_teto']} sugestão(ões) acima do teto")
+
+
 ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     "escalonar_workflow": ("Escalonar etapas de aprovação vencidas", _escalonar_workflow),
     "avisar_atrasos": ("Avisar aprovadores de prazos vencidos", _avisar_atrasos),
@@ -206,6 +236,17 @@ ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     # claude-1 — fechamento
     "portal_pagamentos": ("Confirmar pagamentos do checkout do portal e compensar as NFs faturadas",
                           _portal_pagamentos),
+    # claude-2 — V10 pacote A
+    "v10a_scorecards_mensais": ("Calcular o scorecard do mês anterior de cada fornecedor habilitado (AUT-020)",
+                                _v10a_scorecards_mensais),
+    "v10a_reavaliar_fornecedores": ("Abrir reavaliação de fornecedor com homologação perto do vencimento (F05)",
+                                    _v10a_reavaliar_fornecedores),
+    "v10a_cobrar_confirmacoes": ("Cobrar a confirmação de OC vencida no SLA (follow-up, comprador e portal) (AUT-018)",
+                                 _v10a_cobrar_confirmacoes),
+    "v10a_reposicao_diaria": ("Calcular a reposição e gerar requisição de compra dentro do teto (AUT-016)",
+                              _v10a_reposicao_diaria),
+    "v10a_inventario_ciclico": ("Criar o inventário cíclico semanal pelos itens de maior risco (AUT-023)",
+                                _v10a_inventario_ciclico),
 }
 
 

@@ -114,6 +114,23 @@ def quantidade_reservada(db: Session, produto_id: int, local_id: int, *, movimen
                 if r.id not in reservas and (r.movimento_id is None or r.movimento_id not in movimentos)), ZERO)
 
 
+def quantidade_reservada_comercial(db: Session, produto_id: int, local_id: int, *, movimentos: set[int] | None = None,
+                                   clientes: set[int] | None = None, hoje: date | None = None) -> Decimal:
+    """Reserva comercial vigente (crm_reservas ATIVA e não vencida) que segura o saldo do local (V10 AUT-025).
+
+    Não conta as reservas do próprio documento: as de origem PEDIDO cujo pedido está em `movimentos` e as do
+    cliente do documento (`clientes`) — a nota do cliente consome o que foi reservado para ele."""
+    from app.modules.comercial.models import Reserva as ReservaComercial
+    hoje = hoje or date.today()
+    movimentos, clientes = movimentos or set(), clientes or set()
+    linhas = db.execute(select(ReservaComercial.quantidade, ReservaComercial.origem, ReservaComercial.origem_id,
+                               ReservaComercial.cliente_id).where(
+        ReservaComercial.produto_id == produto_id, ReservaComercial.local_id == local_id,
+        ReservaComercial.estado == "ATIVA", ReservaComercial.validade >= hoje)).all()
+    return sum((qtd for qtd, origem, origem_id, cliente_id in linhas
+                if not (origem == "PEDIDO" and origem_id in movimentos) and cliente_id not in clientes), ZERO)
+
+
 def consumir_reservas(db: Session, produto_id: int, local_id: int, quantidade: Decimal, *,
                       movimentos: set[int] | None = None, reservas: set[int] | None = None) -> None:
     """A saída do próprio documento consome a reserva dele (total ou parcial)."""
@@ -200,12 +217,34 @@ def _ordem_fefo(db: Session, p: Posicao):
             lote.data_validade if lote and lote.data_validade else date.max, p.id)
 
 
+def _mesmo_tom(db: Session, produto_id: int, livres: list, quantidade: Decimal) -> list:
+    """Produto que rastreia tonalidade: a separação sai de um único tom/calibre (o primeiro na ordem FEFO que atende);
+    lote sem tom informado não é vendido."""
+    from app.modules.cadastros.complementos_one import ComplementoProduto
+    comp = db.scalar(select(ComplementoProduto).where(ComplementoProduto.produto_id == produto_id))
+    if comp is None or not comp.rastreia_lote_tonalidade:
+        return livres
+    grupos: dict[tuple, list] = {}
+    for p in livres:
+        lote = db.get(Lote, p.lote_id) if p.lote_id else None
+        if lote is None or not lote.tonalidade or not lote.calibre:
+            continue
+        grupos.setdefault((lote.tonalidade, lote.calibre), []).append(p)
+    if not grupos:
+        return []
+    for g in grupos.values():
+        if sum((p.quantidade for p in g), ZERO) >= quantidade:
+            return g
+    return max(grupos.values(), key=lambda g: sum((p.quantidade for p in g), ZERO))
+
+
 def sugerir_fefo(db: Session, produto_id: int, local_id: int, quantidade: Decimal,
                  hoje: date | None = None) -> list[tuple[Posicao, Decimal]]:
     """Sugestão FEFO (primeiro que vence, primeiro que sai) entre as posições liberadas fora da expedição."""
     livres = [p for p in posicoes(db, produto_id, local_id) if not _bloqueada(db, p, hoje)
               and not (p.endereco_id and db.get(Endereco, p.endereco_id).tipo == "EXPEDICAO")]
     livres.sort(key=lambda p: _ordem_fefo(db, p)[1:])
+    livres = _mesmo_tom(db, produto_id, livres, quantidade)  # V10 EST-05: um só tom/calibre por pedido
     plano, restante = [], quantidade
     for p in livres:
         if restante <= 0:
@@ -298,6 +337,12 @@ def validar_capacidade(db: Session, endereco: Endereco, produto_id: int, quantid
         raise RegraNegocio(f"Endereço {endereco.codigo} inativo")
     if endereco.bloqueado:
         raise RegraNegocio(f"Endereço {endereco.codigo} bloqueado: {endereco.motivo_bloqueio or 'sem motivo'}")
+    classes = {c.strip().upper() for c in (endereco.classes_permitidas or "").split(",") if c.strip()}
+    if classes:  # V10 AUT-022: compatibilidade de classe de armazenagem
+        classe = (controles(db, produto_id).classe_armazenagem or "").upper()
+        if classe not in classes:
+            raise RegraNegocio(f"Endereço {endereco.codigo} só aceita classe {', '.join(sorted(classes))}; "
+                               f"o produto é {classe or 'sem classe de armazenagem'}")
     if endereco.estrategia_putaway == "FIXO" and endereco.produto_fixo_id not in (None, produto_id):
         raise RegraNegocio(f"Endereço {endereco.codigo} é fixo de outro produto")
     if endereco.estrategia_putaway == "MESMO_PRODUTO" and db.scalar(select(Posicao.id).where(
@@ -320,6 +365,7 @@ def sugerir_endereco(db: Session, local_id: int, produto_id: int, quantidade: De
     """Putaway: quarentena → endereço de quarentena; senão fixo do produto → mesmo produto → livre com capacidade."""
     enderecos = list(db.scalars(select(Endereco).where(Endereco.local_id == local_id, Endereco.ativo.is_(True),
                                                        Endereco.bloqueado.is_(False)).order_by(Endereco.codigo)))
+    enderecos.sort(key=lambda e: (e.sequencia_rota is None, e.sequencia_rota or 0))  # V10 EST-02: ordem da rota
     if quarentena:
         alvo = [e for e in enderecos if e.tipo == "QUARENTENA"]
     else:
