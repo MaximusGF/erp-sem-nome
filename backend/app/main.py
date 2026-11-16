@@ -285,6 +285,8 @@ from app.modules.documentos.v10 import router as documentos_v10_router  # noqa: 
 api.include_router(documentos_v10_router)  # claude-2 — V10 pacote E
 from app.modules.integracoes.incidentes import router as integracoes_incidentes_router  # noqa: E402  # claude-2 — V10 pacote E
 api.include_router(integracoes_incidentes_router)  # claude-2 — V10 pacote E
+from app.modules.seguranca.recuperacao import router as recuperacao_senha_router  # noqa: E402  claude-2 — esqueci minha senha
+api.include_router(recuperacao_senha_router)  # claude-2 — esqueci minha senha
 
 
 @api.get("/health", tags=["Core"])

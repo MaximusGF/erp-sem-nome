@@ -20,6 +20,7 @@ function modulo<T extends object>(carregar: () => Promise<T>): T {
 
 const Area = lazy(() => import('./pages/Area'))
 const Login = lazy(() => import('./pages/Login'))
+const RedefinirSenha = lazy(() => import('./pages/Login').then(m => ({ default: m.RedefinirSenha })))  // claude-2 — esqueci minha senha
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const C = modulo(() => import('./pages/cadastros'))
 const Movimentos = lazy(() => import('./pages/Movimentos'))
@@ -384,6 +385,7 @@ export default function App() {
     <Suspense fallback={<div className="carregando"><Carregando /></div>}>
       <Routes>
         <Route path="/login" element={<Login />} />
+        <Route path="/redefinir-senha" element={<RedefinirSenha />} />{/* claude-2 — esqueci minha senha (pública) */}
         <Route path="/assinar/:token" element={<DocG.AssinaturaPublica />} />{/* lane B: páginas públicas */}
         <Route path="/verificar-assinatura/:codigo" element={<DocG.VerificacaoAssinatura />} />
         <Route path="/passaporte/:token" element={<Intel.PassaportePublico />} />{/* passaporte digital: página pública do QR */}

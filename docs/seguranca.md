@@ -160,3 +160,19 @@ auditoria). Nenhuma coluna nova em tabela existente.
 - SAML: o provedor pode ser cadastrado, mas o login é só OIDC.
 - Push/WebAuthn não implementados; o MFA é TOTP.
 - Incidente de segurança com dados pessoais não abre automaticamente o incidente de privacidade (módulo LGPD).
+
+## Esqueci minha senha (claude-2, nov/2026)
+
+Na tela de login, **Esqueci minha senha** pede o e-mail da conta.
+
+- **Com e-mail configurado** (`SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` e `URL_PUBLICA` com o endereço do
+  frontend, ex.: `https://frontend-production-8ec7.up.railway.app`): a pessoa recebe um link de uso único, válido por
+  30 minutos. Ao criar a senha nova valem a política de senha e o histórico; todas as sessões são encerradas, a conta é
+  desbloqueada, os outros links deixam de valer e chega um e-mail avisando da troca. O MFA continua exigido no login.
+- **Sem e-mail configurado**: o pedido vira aviso de severidade alta para os administradores, que confirmam a
+  identidade e definem uma senha provisória em Usuários e acessos (troca obrigatória no primeiro login).
+
+Segurança: a resposta é a mesma exista ou não a conta, e o envio acontece depois da resposta (o tempo não denuncia a
+conta); o token tem 256 bits, só o SHA-256 fica no banco (`seg_senha_redefinicoes`) e ele viaja no fragmento `#` da URL
+(não vai a servidor nem em Referer); limites de 5 pedidos por IP a cada 15 minutos, 3 links por conta por hora e
+10 tokens errados por IP a cada 15 minutos. Testes: `backend/tests/test_seguranca_recuperacao.py`.

@@ -921,3 +921,6 @@ dl.ficha:not(:has(> div)) dt { margin: 0; }
   .bi-compacto-filtros label, .bi-compacto-filtros select, .bi-compacto-filtros input { width: 100%; }
 }
 .procedimento-vigente { margin-bottom: 10px; }
+/* claude-2 — esqueci minha senha: link discreto abaixo do botão de entrar */
+.login .card button.link { align-self: center; font-size: 13.5px; }
+.login .card > a { align-self: center; font-size: 13.5px; }
