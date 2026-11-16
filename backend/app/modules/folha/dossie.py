@@ -6,6 +6,7 @@ o documento ao funcionário e guarda a categoria."""
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
+from app.download_seguro import resposta_arquivo  # claude-2 — pentest PT13
 from sqlalchemy import ForeignKey, String, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
@@ -112,5 +113,4 @@ def baixar(id: int, ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_
     v = dms.conteudo_integro(dms.versao(db, doc, doc.versao_atual)), dms.versao(db, doc, doc.versao_atual)
     dms.evento(db, doc, ctx.usuario.id, "DOWNLOAD", "Dossiê do funcionário")
     db.commit()
-    return Response(v[0], media_type=v[1].mime, headers={
-        "Content-Disposition": f"attachment; filename*=UTF-8''{quote(v[1].nome)}", "X-Content-Type-Options": "nosniff"})
+    return resposta_arquivo(v[0], v[1].nome, v[1].mime, inline=False) # claude-2 — pentest PT13

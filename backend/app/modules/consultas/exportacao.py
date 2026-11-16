@@ -1,4 +1,5 @@
 """Exportação de qualquer grade/relatório para Excel (xlsx), PDF ou CSV."""
+from app.download_seguro import celula_segura, linha_segura  # claude-2 — pentest PT17
 import csv
 import io
 import unicodedata
@@ -44,15 +45,15 @@ def exportar(titulo: str, subtitulo: str | None, colunas: list[dict], linhas: li
         w = csv.writer(buf, delimiter=";")
         w.writerow([c["rotulo"] for c in colunas])
         for linha in linhas:
-            w.writerow([_valor_texto(linha.get(c["chave"]), c.get("tipo", "texto")) for c in colunas])
+            w.writerow(linha_segura([_valor_texto(linha.get(c["chave"]), c.get("tipo", "texto")) for c in colunas]))
         return buf.getvalue().encode("utf-8-sig"), f"{nome}.csv", "text/csv"
     if formato == "xlsx":
         wb = Workbook()
         ws = wb.active
         ws.title = titulo[:31] or "Relatório"
-        ws.append([titulo])
+        ws.append([celula_segura(titulo)])
         ws["A1"].font = Font(bold=True, size=13)
-        ws.append([subtitulo or ""])
+        ws.append([celula_segura(subtitulo or "")])
         ws.append([gerado])
         ws.append([])
         ws.append([c["rotulo"] for c in colunas])
@@ -63,7 +64,7 @@ def exportar(titulo: str, subtitulo: str | None, colunas: list[dict], linhas: li
             cel.fill = PatternFill("solid", fgColor="1F5EFF")
             cel.alignment = Alignment(horizontal="center")
         for linha in linhas:
-            ws.append([linha.get(c["chave"]) for c in colunas])
+            ws.append(linha_segura([linha.get(c["chave"]) for c in colunas]))
         for i, c in enumerate(colunas, start=1):
             letra = get_column_letter(i)
             fmt = {"moeda": '#,##0.00', "numero": '#,##0.##', "data": "DD/MM/YYYY"}.get(c.get("tipo", "texto"))

@@ -241,8 +241,9 @@ def imagem(id: int, imagem_id: int | None = None, ctx: ContextoPortal = Depends(
         img = service.imagem(db, ctx, id, imagem_id)
     except RegraNegocio as exc:
         raise HTTPException(404, str(exc)) from None
-    return Response(img.conteudo, media_type=img.tipo, headers={"Cache-Control": "private, max-age=600",
-                                                                "X-Content-Type-Options": "nosniff"})
+    from app.download_seguro import tipo_seguro  # claude-2 — pentest PT13
+    return Response(img.conteudo, media_type=tipo_seguro(img.tipo), headers={"Cache-Control": "private, max-age=600",
+                                                                            "X-Content-Type-Options": "nosniff"})
 
 
 # ---- carrinho e checkout (ERP-0295, ERP-0296) -----------------------------------------------------

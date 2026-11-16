@@ -7,6 +7,7 @@ from typing import Literal
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
+from app.download_seguro import resposta_arquivo  # claude-2 — pentest PT13
 from pydantic import BaseModel, Field
 from sqlalchemy import ForeignKey, LargeBinary, String, Text, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
@@ -363,5 +364,4 @@ def baixar_anexo(id: int, ctx: Contexto = Depends(get_ctx), db: Session = Depend
     if not (ctx.pode("RH_PONTO", "consultar") and j.filial_id in ctx.filiais_ids):
         if j.funcionario_id != meu_funcionario(db, ctx).id:  # sigilo: só o dono e o DP
             raise HTTPException(404, "Anexo não encontrado")
-    return Response(a.conteudo, media_type=a.tipo_mime, headers={
-        "Content-Disposition": f"attachment; filename*=UTF-8''{quote(a.nome)}", "X-Content-Type-Options": "nosniff"})
+    return resposta_arquivo(a.conteudo, a.nome, a.tipo_mime, inline=False) # claude-2 — pentest PT13

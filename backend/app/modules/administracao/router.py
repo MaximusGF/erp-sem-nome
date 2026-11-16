@@ -1,5 +1,6 @@
 """Rotas da administração técnica: saúde, ambiente, manutenção, configurações e parâmetros por filial, feature
 flags, filas, tarefas agendadas, histórico de execução, banco de dados, backup, storage e logs."""
+from app.download_seguro import linha_segura
 import csv
 import io
 import json
@@ -10,6 +11,7 @@ from decimal import Decimal
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from app.modules.seguranca.service import alcance_global as _alcance_global  # claude-2 — pentest PT08
 from fastapi.responses import Response
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import func, select
@@ -58,7 +60,7 @@ def _csv(linhas: list[dict], colunas: list[str], nome: str) -> Response:
     saida = io.StringIO()
     w = csv.DictWriter(saida, colunas, extrasaction="ignore", delimiter=";")
     w.writeheader()
-    w.writerows(linhas)
+    w.writerows(linha_segura(l) for l in linhas)  # claude-2 — pentest PT17
     return Response(saida.getvalue().encode("utf-8-sig"), media_type="text/csv",
                     headers={"Content-Disposition": f"attachment; filename={nome}.csv"})
 
@@ -143,7 +145,7 @@ def alterar_limite(id: int, dados: LimiteIn, ctx: Contexto = Depends(perm("ADM_M
     return serial(l)
 
 
-@router.get("/ambiente")
+@router.get("/ambiente", dependencies=[Depends(_alcance_global)])  # claude-2 — pentest PT08
 def ambiente(ctx: Contexto = Depends(perm("ADM_MONITOR", "consultar"))):
     return adm.info_ambiente()
 
@@ -805,7 +807,7 @@ def reexecutar(id: int, ctx: Contexto = Depends(perm("ADM_OPERACAO", "executar")
 # Monitor do banco de dados (ERP-0375)
 # ======================================================================================================
 
-@router.get("/banco")
+@router.get("/banco", dependencies=[Depends(_alcance_global)])  # claude-2 — pentest PT08
 def monitor_banco(limite_lentidao_ms: int = Query(1000, ge=50), ctx: Contexto = Depends(perm("ADM_MONITOR", "consultar")),
                   db: Session = Depends(get_db)):
     req = adm.estatisticas_requisicoes(db)
@@ -819,19 +821,19 @@ def monitor_banco(limite_lentidao_ms: int = Query(1000, ge=50), ctx: Contexto = 
             "tabelas": len(Base.metadata.tables), "requisicoes_24h": req["requisicoes"]}
 
 
-@router.get("/banco/tabelas")
+@router.get("/banco/tabelas", dependencies=[Depends(_alcance_global)])  # claude-2 — pentest PT08
 def tabelas_banco(limite: int = Query(30, le=500), ctx: Contexto = Depends(perm("ADM_MONITOR", "consultar")),
                   db: Session = Depends(get_db)):
     return adm.contagem_tabelas(db, limite)
 
 
-@router.get("/banco/lentas")
+@router.get("/banco/lentas", dependencies=[Depends(_alcance_global)])  # claude-2 — pentest PT08
 def requisicoes_lentas(limite_ms: int = Query(1000, ge=1), ctx: Contexto = Depends(perm("ADM_MONITOR", "consultar")),
                        db: Session = Depends(get_db)):
     return adm.requisicoes_lentas(db, limite_ms)
 
 
-@router.get("/banco/metricas")
+@router.get("/banco/metricas", dependencies=[Depends(_alcance_global)])  # claude-2 — pentest PT08
 def metricas_banco(metrica: str | None = None, ctx: Contexto = Depends(perm("ADM_MONITOR", "consultar")),
                    db: Session = Depends(get_db)):
     stmt = select(MetricaBanco).order_by(MetricaBanco.id.desc()).limit(500)
@@ -850,7 +852,7 @@ def coletar_banco(ctx: Contexto = Depends(perm("ADM_MONITOR", "executar")), db: 
     return [serial(m) for m in metricas]
 
 
-@router.get("/banco/dicionario")
+@router.get("/banco/dicionario", dependencies=[Depends(_alcance_global)])  # claude-2 — pentest PT08
 def dicionario(filtro: str | None = None, ctx: Contexto = Depends(perm("ADM_MONITOR", "consultar"))):
     return adm.dicionario_dados(filtro)
 
@@ -899,12 +901,12 @@ def _plano_out(db: Session, p: PlanoBackup) -> dict:
     return d
 
 
-@router.get("/backups")
+@router.get("/backups", dependencies=[Depends(_alcance_global)])  # claude-2 — pentest PT08
 def listar_planos(ctx: Contexto = Depends(perm("ADM_BACKUP", "consultar")), db: Session = Depends(get_db)):
     return [_plano_out(db, p) for p in db.scalars(select(PlanoBackup).order_by(PlanoBackup.nome))]
 
 
-@router.get("/backups/{id}")
+@router.get("/backups/{id}", dependencies=[Depends(_alcance_global)])  # claude-2 — pentest PT08
 def obter_plano(id: int, ctx: Contexto = Depends(perm("ADM_BACKUP", "consultar")), db: Session = Depends(get_db)):
     return _plano_out(db, _obter(db, PlanoBackup, id, "Plano"))
 
@@ -1152,7 +1154,7 @@ def alterar_config_log(id: int, dados: ConfigLogIn, ctx: Contexto = Depends(perm
     return serial(c, "indices")
 
 
-@router.get("/logs/busca")
+@router.get("/logs/busca", dependencies=[Depends(_alcance_global)])  # claude-2 — pentest PT08
 def buscar_logs(correlation_id: str | None = None, usuario: str | None = None, rota: str | None = None,
                 metodo: str | None = None, status_min: int | None = None, duracao_min: int | None = None,
                 de: date | None = None, ate: date | None = None, formato: Literal["json", "csv"] = "json",

@@ -55,14 +55,17 @@ AGRUPAMENTOS = ("status", "tipo", "natureza", "parceiro", "filial", "mes_vencime
                 "mes_emissao", "tipo_documento")
 
 
-def resumo(db: Session, filiais: list[int], f: dict, agrupar: str) -> dict:
+def resumo(db: Session, filiais: list[int], f: dict, agrupar: str, clausula=None) -> dict:
     """Totais por grupo (para gráficos e relatórios)."""
     if agrupar not in AGRUPAMENTOS:
         raise RegraNegocio(f"Agrupamento inválido; use: {', '.join(AGRUPAMENTOS)}")
     naturezas = {n.id: f"{n.codigo} - {n.descricao}" for n in db.scalars(select(NaturezaFinanceira))}
     tipos_doc = {t.id: t.descricao for t in db.scalars(select(TipoDocumento))}
     grupos: dict[str, dict[str, Decimal]] = defaultdict(lambda: defaultdict(lambda: ZERO))
-    for t in db.scalars(filtrar_titulos(db, filiais, f)).unique():
+    stmt = filtrar_titulos(db, filiais, f)
+    if clausula is not None:  # claude-2 — pentest PT05: o escopo por registro vale antes de agregar
+        stmt = stmt.where(clausula)
+    for t in db.scalars(stmt).unique():
         chave = {
             "status": t.status, "tipo": t.tipo, "natureza": naturezas.get(t.natureza_id, "(sem natureza)"),
             "parceiro": t.parceiro.nome, "filial": str(t.filial_id),

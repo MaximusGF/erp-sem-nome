@@ -4,6 +4,7 @@ from decimal import Decimal
 from typing import Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
+from app.download_seguro import resposta_arquivo  # claude-2 — pentest PT13
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
@@ -202,7 +203,8 @@ def resumo_titulos(agrupar: str = "status", tipo: str | None = None, status: str
                    db: Session = Depends(get_db)):
     f = _filtros(tipo=tipo, status=status, vencimento_de=vencimento_de, vencimento_ate=vencimento_ate,
                  baixa_de=baixa_de, baixa_ate=baixa_ate, emissao_de=emissao_de, emissao_ate=emissao_ate)
-    return consultas.resumo(db, ctx.filiais_ids, f, agrupar)
+    return consultas.resumo(db, ctx.filiais_ids, f, agrupar,
+                            escopo.condicao(db, ctx, "TITULOS", ESCOPO_TITULOS))  # claude-2 — pentest PT05
 
 
 @router.post("/titulos/importar")
@@ -600,8 +602,7 @@ def baixar_anexo(id: int, ctx: Contexto = Depends(perm(TIT)), db: Session = Depe
     if a is None:
         raise HTTPException(404, "Anexo não encontrado")
     _titulo(db, a.titulo_id, ctx)
-    return Response(a.conteudo, media_type=a.conteudo_tipo or "application/octet-stream",
-                    headers={"Content-Disposition": f'inline; filename="{a.nome}"'})
+    return resposta_arquivo(a.conteudo, a.nome, a.conteudo_tipo) # claude-2 — pentest PT13
 
 
 @router.delete("/titulos/anexos/{id}", status_code=204)

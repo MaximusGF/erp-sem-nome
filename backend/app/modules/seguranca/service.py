@@ -249,3 +249,56 @@ def registrar_falha_login(db: Session, usuario: Usuario) -> None:
 def esta_bloqueado(usuario: Usuario) -> bool:
     return bool(usuario.bloqueado_ate and usuario.bloqueado_ate > agora())
 
+
+
+# ---- claude-2 — pentest PT01/PT02/PT07: quem pode administrar outro usuário ------------------------------------
+
+def coligadas_do_usuario(db: Session, usuario_id: int) -> set[int]:
+    from app.modules.seguranca.identidades_models import AcessoTemporario
+    fixas = set(db.scalars(select(UsuarioAcesso.coligada_id).where(UsuarioAcesso.usuario_id == usuario_id)))
+    momento = agora()
+    return fixas | set(db.scalars(select(AcessoTemporario.coligada_id).where(
+        AcessoTemporario.usuario_id == usuario_id, AcessoTemporario.status == "ATIVO",
+        AcessoTemporario.inicio <= momento, AcessoTemporario.fim > momento)))
+
+
+def pode_administrar(db: Session, executor: Usuario, alvo: Usuario | None, acao: str = "alterar",
+                     recurso: str = "SEG_USUARIOS") -> bool:
+    """O executor só administra quem está inteiramente dentro do seu alcance: administrador geral só por outro
+    administrador; demais usuários só se, em TODAS as coligadas do alvo, o executor tiver `acao` em `recurso`.
+    Antes a checagem era só a permissão na coligada atual, e um gestor da empresa A trocava a senha, desbloqueava e
+    derrubava sessões de usuários (inclusive do administrador) da empresa B."""
+    if alvo is None:
+        return False
+    if executor.admin or alvo.id == executor.id:
+        return True
+    if alvo.admin:
+        return False
+    for coligada_id in coligadas_do_usuario(db, alvo.id):
+        perms, _ = permissoes(db, executor, coligada_id)
+        if acao not in perms.get(recurso, set()):
+            return False
+    return True
+
+
+def exigir_administravel(db: Session, executor: Usuario, alvo_id: int, acao: str = "alterar",
+                         recurso: str = "SEG_USUARIOS") -> Usuario:
+    alvo = db.get(Usuario, alvo_id)
+    if not pode_administrar(db, executor, alvo, acao, recurso):
+        raise HTTPException(404, "Usuário não encontrado")  # não revela a existência fora do alcance
+    return alvo
+
+
+def exigir_alcance_global(db: Session, ctx: Contexto) -> None:
+    """claude-2 — pentest PT08: telas técnicas globais (auditoria, logs, banco, backups, dispositivos, SSO) mostram
+    dados de todas as empresas; só o administrador geral ou quem tem acesso a todas as coligadas ativas as vê."""
+    if ctx.usuario.admin:
+        return
+    ativas = set(db.scalars(select(Coligada.id).where(Coligada.ativa)))
+    if not ativas <= {c.id for c in coligadas_permitidas(db, ctx.usuario)}:
+        raise HTTPException(403, "Tela técnica global: exige acesso a todas as empresas do grupo")
+
+
+def alcance_global(ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)) -> Contexto:
+    exigir_alcance_global(db, ctx)
+    return ctx

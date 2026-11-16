@@ -4,6 +4,7 @@ from urllib.parse import quote
 
 from pydantic import BaseModel
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
+from app.download_seguro import resposta_arquivo  # claude-2 — pentest PT13
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -440,8 +441,7 @@ def baixar_documento(id: int, ctx: Contexto = Depends(perm("ENG_DOCUMENTOS", "co
                      db: Session = Depends(get_db)):
     d = _get(db, DocumentoEngenharia, id, "Documento")
     regras.contrato_visivel(db, ctx, d.contrato_id)
-    return Response(d.conteudo, media_type=d.tipo or "application/octet-stream", headers={
-        "Content-Disposition": f"inline; filename*=UTF-8''{quote(d.nome)}", "X-Content-Type-Options": "nosniff"})
+    return resposta_arquivo(d.conteudo, d.nome, d.tipo) # claude-2 — pentest PT13
 
 
 @router.delete("/documentos/{id}")
@@ -583,8 +583,7 @@ def baixar_evidencia(id: int, ctx: Contexto = Depends(perm("ENG_CONTRATOS", "con
     e = db.get(ExecucaoAmbiente, f.execucao_id)
     s = db.get(SolicitacaoVisita, e.solicitacao_id)
     regras.contrato_visivel(db, ctx, s.contrato_id)
-    return Response(f.conteudo, media_type=f.mime or "application/octet-stream", headers={
-        "Content-Disposition": f"inline; filename*=UTF-8''{quote(f.nome)}", "X-Content-Type-Options": "nosniff"})
+    return resposta_arquivo(f.conteudo, f.nome, f.mime) # claude-2 — pentest PT13
 
 
 @router.delete("/arquivos/{id}")

@@ -1,4 +1,5 @@
 """Rotas de segurança e identidades (Atlas ERP-0358 a ERP-0368)."""
+from app.download_seguro import linha_segura
 import csv
 import io
 import secrets
@@ -7,6 +8,7 @@ from decimal import Decimal
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from app.modules.seguranca.service import alcance_global as _alcance_global  # claude-2 — pentest PT08
 from fastapi.responses import Response
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
@@ -326,7 +328,7 @@ def historico_concessoes(usuario_id: int | None = None, origem: str | None = Non
                    "temporario_ate", "autor", "motivo"]
         w = csv.DictWriter(saida, colunas, extrasaction="ignore", delimiter=";")
         w.writeheader()
-        w.writerows(linhas)
+        w.writerows(linha_segura(l) for l in linhas)  # claude-2 — pentest PT17
         return Response(saida.getvalue().encode("utf-8-sig"), media_type="text/csv",
                         headers={"Content-Disposition": "attachment; filename=historico_concessoes.csv"})
     return linhas
@@ -681,7 +683,7 @@ def inativar_provedor(id: int, ctx: Contexto = Depends(perm("SEG_SSO", "ativar")
     return _provedor_out(db, p)
 
 
-@router.get("/seguranca/sso/vinculos")
+@router.get("/seguranca/sso/vinculos", dependencies=[Depends(_alcance_global)])  # claude-2 — pentest PT08
 def listar_vinculos(ctx: Contexto = Depends(perm("SEG_SSO", "consultar")), db: Session = Depends(get_db)):
     nomes = _nomes(db)
     return [{**serial(v), "usuario": nomes.get(v.usuario_id)}
@@ -925,11 +927,18 @@ def historico_sessoes(usuario_id: int | None = None, limit: int = Query(300, le=
     return saida
 
 
+def _sessao_administravel(db, ctx, s) -> bool:
+    """claude-2 — pentest PT07: sessão de usuário fora do alcance do executor não aparece nem é revogada."""
+    from app.modules.core.models import Usuario as _U
+    from app.modules.seguranca import service as _seg
+    return _seg.pode_administrar(db, ctx.usuario, db.get(_U, s.usuario_id), "consultar", "SEG_DISPOSITIVOS")
+
+
 @router.get("/seguranca/sessoes/{id}/eventos")
 def eventos_sessao(id: int, ctx: Contexto = Depends(perm("SEG_DISPOSITIVOS", "consultar")),
                    db: Session = Depends(get_db)):
     s = db.get(Sessao, id)
-    if s is None:
+    if s is None or not _sessao_administravel(db, ctx, s):  # claude-2 — pentest PT07
         raise HTTPException(404, "Sessão não encontrada")
     det = db.scalars(select(SessaoDetalhe).where(SessaoDetalhe.sessao_id == id)).first()
     eventos = [{"tipo": "LOGIN", "data": s.criada_em, "ip_truncado": aut.ip_truncado(s.ip),
@@ -950,7 +959,7 @@ def eventos_sessao(id: int, ctx: Contexto = Depends(perm("SEG_DISPOSITIVOS", "co
 def revogar_sessao(id: int, dados: MotivoIn, ctx: Contexto = Depends(perm("SEG_DISPOSITIVOS", "excluir")),
                    db: Session = Depends(get_db)):
     s = db.get(Sessao, id)
-    if s is None:
+    if s is None or not _sessao_administravel(db, ctx, s):  # claude-2 — pentest PT07
         raise HTTPException(404, "Sessão não encontrada")
     if s.revogada:
         raise RegraNegocio("Sessão já revogada")
@@ -959,7 +968,7 @@ def revogar_sessao(id: int, dados: MotivoIn, ctx: Contexto = Depends(perm("SEG_D
     return {"id": s.id, "revogada": True}
 
 
-@router.get("/seguranca/dispositivos")
+@router.get("/seguranca/dispositivos", dependencies=[Depends(_alcance_global)])  # claude-2 — pentest PT08
 def listar_dispositivos(usuario_id: int | None = None, ctx: Contexto = Depends(perm("SEG_DISPOSITIVOS", "consultar")),
                         db: Session = Depends(get_db)):
     nomes, momento = _nomes(db), agora()
@@ -1175,7 +1184,7 @@ def _log_out(e: LogImutavel, nomes: dict) -> dict:
     return d
 
 
-@router.get("/seguranca/logs-imutaveis/verificacao")
+@router.get("/seguranca/logs-imutaveis/verificacao", dependencies=[Depends(_alcance_global)])  # claude-2 — pentest PT08
 def verificar_logs(ctx: Contexto = Depends(perm("SEG_LOGS", "verificar")), db: Session = Depends(get_db)):
     return gov.verificar_cadeia(db)
 
@@ -1187,7 +1196,7 @@ def selar_logs(ctx: Contexto = Depends(perm("SEG_LOGS", "selar")), db: Session =
     return r
 
 
-@router.get("/seguranca/logs-imutaveis")
+@router.get("/seguranca/logs-imutaveis", dependencies=[Depends(_alcance_global)])  # claude-2 — pentest PT08
 def listar_logs(entidade: str | None = None, registro_id: str | None = None, tipo_evento: str | None = None,
                 de: date | None = None, ate: date | None = None, limit: int = Query(300, le=5000),
                 ctx: Contexto = Depends(perm("SEG_LOGS", "consultar")), db: Session = Depends(get_db)):
@@ -1206,7 +1215,7 @@ def listar_logs(entidade: str | None = None, registro_id: str | None = None, tip
     return [_log_out(e, nomes) for e in db.scalars(stmt)]
 
 
-@router.get("/seguranca/logs-imutaveis/{id}")
+@router.get("/seguranca/logs-imutaveis/{id}", dependencies=[Depends(_alcance_global)])  # claude-2 — pentest PT08
 def obter_log(id: int, ctx: Contexto = Depends(perm("SEG_LOGS", "consultar")), db: Session = Depends(get_db)):
     e = db.get(LogImutavel, id)
     if e is None:

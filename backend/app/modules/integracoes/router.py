@@ -303,7 +303,11 @@ def listar_eventos(estado: str | None = None, limit: int = Query(200, le=2000),
     stmt = select(EventoSaida)
     if estado:
         stmt = stmt.where(EventoSaida.estado == estado)
-    return db.scalars(stmt.order_by(EventoSaida.id.desc()).limit(limit)).all()
+    eventos = db.scalars(stmt.order_by(EventoSaida.id.desc()).limit(limit)).all()
+    if ctx.usuario.admin:
+        return eventos
+    # claude-2 — pentest PT19: o outbox é de todas as empresas; o conteúdo (títulos, valores) só para o administrador
+    return [{**{c.name: getattr(e, c.name) for c in e.__table__.columns}, "payload": "{}"} for e in eventos]
 
 
 @router.post("/eventos/entregar")

@@ -5,6 +5,7 @@ from decimal import Decimal
 from typing import Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
+from app.download_seguro import resposta_arquivo  # claude-2 — pentest PT13
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -54,8 +55,7 @@ async def _ler(arquivo: UploadFile, imagem: bool = False) -> bytes:
 def _baixar(conteudo: bytes | None, nome: str | None, tipo: str | None) -> Response:
     if not conteudo:
         raise HTTPException(404, "Sem arquivo")
-    return Response(conteudo, media_type=tipo or "application/octet-stream",
-                    headers={"Content-Disposition": f'inline; filename="{nome or "arquivo"}"'})
+    return resposta_arquivo(conteudo, nome, tipo) # claude-2 — pentest PT13
 
 
 # ---- fornecedor (ERP-0013) ----------------------------------------------------------------------

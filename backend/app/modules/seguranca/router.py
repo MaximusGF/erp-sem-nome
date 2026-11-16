@@ -2,6 +2,7 @@ import re
 from datetime import date, datetime
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
+from app.modules.seguranca.service import alcance_global as _alcance_global  # claude-2 — pentest PT08
 from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import func, select
@@ -30,6 +31,16 @@ class Orm(BaseModel):
 
 # ---- Autenticação -----------------------------------------------------------------
 
+_HASH_SIMULADO: list[str] = []
+
+
+def _hash_simulado() -> str:
+    if not _HASH_SIMULADO:
+        from app.security import hash_password
+        _HASH_SIMULADO.append(hash_password("senha-inexistente-para-tempo-constante"))
+    return _HASH_SIMULADO[0]
+
+
 @router.post("/auth/login")
 def login(request: Request, form: OAuth2PasswordRequestForm = Depends(), codigo_mfa: str | None = Form(default=None),
           db: Session = Depends(get_db)):
@@ -49,6 +60,7 @@ def login(request: Request, form: OAuth2PasswordRequestForm = Depends(), codigo_
 
     # mensagem única: não revela se o usuário existe nem o motivo exato
     if user is None or not user.ativo or seg.esta_bloqueado(user):
+        verify_password(form.password, _hash_simulado())  # claude-2 — pentest PT16: mesmo tempo, exista ou não
         registrar(401, "usuário inexistente, inativo ou bloqueado")
         raise HTTPException(401, MSG_LOGIN)
     if not verify_password(form.password, user.senha_hash):
@@ -219,6 +231,8 @@ def atualizar_usuario(id: int, dados: UsuarioIn, ctx: seg.Contexto = Depends(seg
     user = db.get(Usuario, id)
     if user is None:
         raise HTTPException(404, "Usuário não encontrado")
+    if not user.admin:  # claude-2 — pentest PT01: só quem administra todas as coligadas do alvo
+        seg.exigir_administravel(db, ctx.usuario, id, "alterar")
     if (dados.admin != user.admin or user.admin) and not ctx.usuario.admin:
         raise HTTPException(403, "Somente o administrador altera administradores")
     if user.id == ctx.usuario.id and (not dados.ativo or not dados.admin and user.admin):
@@ -237,10 +251,9 @@ def atualizar_usuario(id: int, dados: UsuarioIn, ctx: seg.Contexto = Depends(seg
 
 
 @router.post("/usuarios/{id}/desbloquear", response_model=UsuarioOut)
-def desbloquear(id: int, _: seg.Contexto = Depends(seg.perm("SEG_USUARIOS", "alterar")), db: Session = Depends(get_db)):
-    user = db.get(Usuario, id)
-    if user is None:
-        raise HTTPException(404, "Usuário não encontrado")
+def desbloquear(id: int, ctx: seg.Contexto = Depends(seg.perm("SEG_USUARIOS", "alterar")),
+                db: Session = Depends(get_db)):
+    user = seg.exigir_administravel(db, ctx.usuario, id, "alterar")  # claude-2 — pentest PT07
     user.bloqueado_ate, user.tentativas_falhas = None, 0
     db.commit()
     return user
@@ -259,7 +272,8 @@ class AcessosIn(BaseModel):
 
 
 @router.get("/usuarios/{id}/acessos")
-def obter_acessos(id: int, _: seg.Contexto = Depends(seg.perm("SEG_USUARIOS")), db: Session = Depends(get_db)):
+def obter_acessos(id: int, ctx: seg.Contexto = Depends(seg.perm("SEG_USUARIOS")), db: Session = Depends(get_db)):
+    seg.exigir_administravel(db, ctx.usuario, id, "consultar")  # claude-2 — pentest PT07
     return {
         "acessos": [{"coligada_id": a.coligada_id, "sistema": a.sistema, "perfil_id": a.perfil_id,
                      "supervisor": a.supervisor}
@@ -272,9 +286,9 @@ def obter_acessos(id: int, _: seg.Contexto = Depends(seg.perm("SEG_USUARIOS")), 
 def salvar_acessos(id: int, dados: AcessosIn, ctx: seg.Contexto = Depends(seg.perm("SEG_USUARIOS", "alterar")),
                    db: Session = Depends(get_db)):
     """Supervisor só altera acessos dos sistemas e coligadas em que é supervisor."""
-    alvo = db.get(Usuario, id)
-    if alvo is None:
-        raise HTTPException(404, "Usuário não encontrado")
+    alvo = seg.exigir_administravel(db, ctx.usuario, id, "alterar")  # claude-2 — pentest PT01/PT02
+    if alvo.id == ctx.usuario.id and not ctx.usuario.admin:
+        raise HTTPException(403, "Você não pode alterar os próprios acessos: peça a outro gestor")
     atuais = list(db.scalars(select(UsuarioAcesso).where(UsuarioAcesso.usuario_id == id)))
     novos = {(a.coligada_id, a.sistema): a for a in dados.acessos}
     tocados = {(a.coligada_id, a.sistema) for a in atuais} | set(novos)
@@ -315,6 +329,15 @@ def salvar_acessos(id: int, dados: AcessosIn, ctx: seg.Contexto = Depends(seg.pe
         filial = db.get(Filial, f_id)
         if filial is None or filial.coligada_id not in coligadas_ok:
             raise RegraNegocio("Filial fora das coligadas liberadas ao usuário")
+    if not ctx.usuario.admin:  # claude-2 — pentest PT02: gestor restrito a filiais não concede além das dele
+        for coligada_id in coligadas_ok:
+            minhas = {f.id for f in seg.filiais_permitidas(db, ctx.usuario, coligada_id)}
+            todas = set(db.scalars(select(Filial.id).where(Filial.coligada_id == coligada_id, Filial.ativa)))
+            if minhas == todas:
+                continue
+            concedidas = {f for f in dados.filiais if f in todas} or todas  # lista vazia = todas as filiais
+            if not concedidas <= minhas:
+                raise HTTPException(403, "Você só pode conceder as filiais a que você mesmo tem acesso")
     db.execute(UsuarioFilial.__table__.delete().where(UsuarioFilial.usuario_id == id))
     db.add_all(UsuarioFilial(usuario_id=id, filial_id=f) for f in set(dados.filiais))
     db.commit()
@@ -439,7 +462,7 @@ def salvar_politica(dados: PoliticaIn, _: Usuario = Depends(require_admin), db: 
 
 
 @router.get("/seguranca/sessoes")
-def sessoes(_: seg.Contexto = Depends(seg.perm("SEG_SESSOES")), db: Session = Depends(get_db)):
+def sessoes(ctx: seg.Contexto = Depends(seg.perm("SEG_SESSOES")), db: Session = Depends(get_db)):
     agora_ = agora()
     from app.modules.seguranca.autenticacao import ip_truncado
     from app.modules.seguranca.identidades_models import Dispositivo, SessaoDetalhe
@@ -452,20 +475,22 @@ def sessoes(_: seg.Contexto = Depends(seg.perm("SEG_SESSOES")), db: Session = De
              "dispositivo": d.descricao if d else None, "dispositivo_id": d.id if d else None,
              "local_aproximado": det.local_aproximado if det else ip_truncado(s.ip),
              "metodo": det.metodo if det else "SENHA", "token_id_hash": det.token_id_hash if det else None}
-            for s, u, det, d in linhas]
+            for s, u, det, d in linhas
+            if seg.pode_administrar(db, ctx.usuario, u, "consultar", "SEG_SESSOES")]  # claude-2 — pentest PT07
 
 
 @router.delete("/seguranca/sessoes/{id}", status_code=204)
-def derrubar_sessao(id: int, _: seg.Contexto = Depends(seg.perm("SEG_SESSOES")), db: Session = Depends(get_db)):
+def derrubar_sessao(id: int, ctx: seg.Contexto = Depends(seg.perm("SEG_SESSOES")), db: Session = Depends(get_db)):
     s = db.get(Sessao, id)
-    if s is None:
+    if s is None or not seg.pode_administrar(db, ctx.usuario, db.get(Usuario, s.usuario_id), "excluir",
+                                             "SEG_SESSOES"):  # claude-2 — pentest PT07
         raise HTTPException(404, "Sessão não encontrada")
     from app.modules.seguranca.autenticacao import revogar_sessao
     revogar_sessao(db, s, db.info.get("usuario_id"), "encerrada pelo administrador")
     db.commit()
 
 
-@router.get("/seguranca/auditoria")
+@router.get("/seguranca/auditoria", dependencies=[Depends(_alcance_global)])  # claude-2 — pentest PT08
 def auditoria(de: datetime | None = None, ate: datetime | None = None, usuario: str | None = None,
               metodo: str | None = None, pag: Pagina = Depends(pagina),
               _: seg.Contexto = Depends(seg.perm("SEG_AUDITORIA")), db: Session = Depends(get_db)):
@@ -482,7 +507,7 @@ def auditoria(de: datetime | None = None, ate: datetime | None = None, usuario: 
              "status": a.status, "duracao_ms": a.duracao_ms, "detalhe": a.detalhe} for a in pag.aplicar(db, stmt)]
 
 
-@router.get("/seguranca/alteracoes")
+@router.get("/seguranca/alteracoes", dependencies=[Depends(_alcance_global)])  # claude-2 — pentest PT08
 def alteracoes(tabela: str | None = None, registro_id: str | None = None, pag: Pagina = Depends(pagina),
                _: seg.Contexto = Depends(seg.perm("SEG_AUDITORIA")), db: Session = Depends(get_db)):
     stmt = select(AuditoriaAlteracao).order_by(AuditoriaAlteracao.id.desc())
@@ -494,4 +519,3 @@ def alteracoes(tabela: str | None = None, registro_id: str | None = None, pag: P
     return [{"data_hora": a.data_hora, "usuario": usuarios.get(a.usuario_id), "tabela": a.tabela,
              "registro_id": a.registro_id, "operacao": a.operacao, "campo": a.campo,
              "antes": a.valor_anterior, "depois": a.valor_novo} for a in pag.aplicar(db, stmt)]
-

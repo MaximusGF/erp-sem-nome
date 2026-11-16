@@ -64,7 +64,9 @@ def registrar_consultor(integracao: str, fn: Consultor) -> None:
 def abrir(db: Session, coligada_id: int, integracao: str, origem_tipo: str, origem_id: int, descricao: str = "",
           classificacao: str = "OUTRO", timeout: bool = False) -> tuple[Incidente, bool]:
     """Idempotente: um incidente não fechado por origem. Timeout nasce INDETERMINADO (bloqueia reprocessar)."""
-    ja = db.scalar(select(Incidente).where(Incidente.origem_tipo == origem_tipo, Incidente.origem_id == origem_id,
+    # claude-2 — pentest PT03: a chave inclui empresa e integração; antes, outra empresa recebia o incidente alheio
+    ja = db.scalar(select(Incidente).where(Incidente.coligada_id == coligada_id, Incidente.integracao == integracao,
+                                           Incidente.origem_tipo == origem_tipo, Incidente.origem_id == origem_id,
                                            Incidente.estado != FECHADO))
     if ja:
         return ja, False
