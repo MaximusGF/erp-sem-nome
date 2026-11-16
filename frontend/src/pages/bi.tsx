@@ -51,8 +51,8 @@ function Destinatarios({ usuarios, value, onChange }: { usuarios: any[]; value: 
 // ---- gráficos -------------------------------------------------------------------------------------------------
 
 type Serie = { nome: string; cor: string; valores: (number | null)[]; tracejada?: boolean }
-const COR1 = 'var(--bi-serie-1, #2a78d6)'
-const COR2 = 'var(--bi-serie-2, #eb6834)'
+const COR1 = 'var(--bi-serie-1, #8A7418)'  // claude-2: paleta da marca validada (dataviz)
+const COR2 = 'var(--bi-serie-2, #1A73A6)'
 
 function escala(valores: number[]) {
   const max = Math.max(0, ...valores), min = Math.min(0, ...valores)
@@ -61,13 +61,14 @@ function escala(valores: number[]) {
 }
 
 /** Colunas (uma série) com linha de meta opcional; dica com o valor exato ao passar o mouse. */
-export function Colunas({ rotulos, valores, unidade, meta, altura = 200 }: { rotulos: string[]; valores: (number | null)[]; unidade?: string; meta?: number | null; altura?: number }) {
-  const W = 640, H = altura, esq = 56, base = H - 24, topo = 10
+export function Colunas({ rotulos, valores, unidade, meta, altura = 260 }: { rotulos: string[]; valores: (number | null)[]; unidade?: string; meta?: number | null; altura?: number }) {
+  const W = 960, H = altura, esq = 64, base = H - 26, topo = 12
   const vs = valores.map(v => v ?? 0)
   const { max, min, marcas } = escala([...vs, meta ?? 0])
   const y = (v: number) => base - ((v - min) / (max - min)) * (base - topo)
   const larg = (W - esq - 8) / Math.max(1, vs.length)
   const barra = Math.min(36, larg * 0.6)
+  if (!vs.some(v => v !== 0)) return <div className="vazio grafico-vazio">Sem movimento no período.</div>  // claude-2
   return <svg className="bi-grafico" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Gráfico de colunas">
     {marcas.map((m, i) => <g key={i}><line x1={esq} x2={W - 4} y1={y(m)} y2={y(m)} stroke="var(--bi-grade, #e6e3da)" /><text x={esq - 6} y={y(m) + 4} textAnchor="end">{compacto(m)}</text></g>)}
     {vs.map((v, i) => {
@@ -85,7 +86,7 @@ export function Colunas({ rotulos, valores, unidade, meta, altura = 200 }: { rot
 
 /** Linhas com marcadores, faixa de intervalo opcional e legenda a partir de duas séries. */
 export function Linhas({ rotulos, series, faixa, unidade }: { rotulos: string[]; series: Serie[]; faixa?: ({ inf: number; sup: number } | null)[]; unidade?: string }) {
-  const W = 640, H = 220, esq = 56, base = H - 24, topo = 10
+  const W = 960, H = 280, esq = 64, base = H - 26, topo = 12
   const todos = [...series.flatMap(s => s.valores.filter((v): v is number => v !== null)), ...(faixa ?? []).flatMap(f => f ? [f.inf, f.sup] : [])]
   const { max, min, marcas } = escala(todos)
   const y = (v: number) => base - ((v - min) / (max - min)) * (base - topo)
@@ -93,6 +94,7 @@ export function Linhas({ rotulos, series, faixa, unidade }: { rotulos: string[];
   const x = (i: number) => esq + 8 + i * passo
   const [foco, setFoco] = useState<number | null>(null)
   const faixaPts = (faixa ?? []).map((f, i) => f ? { i, ...f } : null).filter(Boolean) as { i: number; inf: number; sup: number }[]
+  if (!todos.some(v => v !== 0)) return <div className="vazio grafico-vazio">Sem movimento no período.</div>  // claude-2
   return <>
     {series.length > 1 && <div className="bi-legenda">{series.map(s => <span key={s.nome}><i style={{ background: s.cor }} />{s.nome}</span>)}
       {faixaPts.length > 0 && <span><i style={{ background: 'var(--bi-faixa)', height: 10 }} />Intervalo de confiança</span>}</div>}
