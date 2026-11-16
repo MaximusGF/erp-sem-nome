@@ -1420,9 +1420,9 @@ def registrar_previsita(id: int, dados: PrevisitaIn, ctx: Contexto = Depends(per
 
 
 @router.get("/ordens/{id}/sugestoes-agenda")
-def sugestoes_agenda(id: int, dias: int = 7, ctx: Contexto = Depends(perm(OS, "consultar")), db: Session = Depends(get_db)):
+def sugestoes_agenda(id: int, dias: int = 7, contrato_id: int | None = None, ambiente: str | None = None, ctx: Contexto = Depends(perm(OS, "consultar")), db: Session = Depends(get_db)):
     from app.modules.servicos import v10_os
-    return v10_os.sugestoes_agenda(db, _ordem(db, id, ctx), min(max(dias, 1), 30))
+    return v10_os.sugestoes_agenda(db, _ordem(db, id, ctx), min(max(dias, 1), 30), contrato_id=contrato_id, ambiente=ambiente)
 
 
 @router.post("/ordens/{id}/reservar-kit")

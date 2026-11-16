@@ -76,7 +76,36 @@ def exigir_previsita(db: Session, o: OrdemServico) -> None:
 
 # ---- sugestão de agenda (AUT-012 / SER-02) --------------------------------------------------------------------
 
-def sugestoes_agenda(db: Session, o: OrdemServico, dias: int = 7, limite: int = 10) -> dict:
+def ambiente_engenharia(db: Session, o: OrdemServico, contrato_id: int | None = None, ambiente: str | None = None) -> dict | None:
+    """AUT-012: só leitura do ambiente na Engenharia (aptidão e impedimentos do checklist). O contrato vem do parâmetro ou,
+    sem ele, do único contrato do cliente da OS; com vários contratos e sem escolha, nada é inferido."""
+    from app.modules.engenharia.models import ContratoEngenharia
+    if contrato_id:
+        c = db.get(ContratoEngenharia, contrato_id)
+        if c is None or c.coligada_id != o.coligada_id or c.cliente_id != o.cliente_id:
+            raise RegraNegocio("Contrato da Engenharia não encontrado para o cliente desta OS")
+    else:
+        cs = list(db.scalars(select(ContratoEngenharia).where(ContratoEngenharia.coligada_id == o.coligada_id,
+                                                              ContratoEngenharia.cliente_id == o.cliente_id).limit(2)))
+        if len(cs) != 1:
+            return None
+        c = cs[0]
+    from app.modules.engenharia.models import AmbienteEngenharia
+    ambs = list(db.scalars(select(AmbienteEngenharia).where(AmbienteEngenharia.contrato_id == c.id).order_by(AmbienteEngenharia.ordem)))
+    if ambiente:
+        ambs = [a for a in ambs if a.nome.strip().lower() == ambiente.strip().lower()]
+        if not ambs:
+            raise RegraNegocio(f"Ambiente '{ambiente}' não existe no contrato {c.numero_contrato or c.numero_cadastro}")
+    if not ambs:
+        return None
+    return {"contrato_id": c.id, "contrato": c.numero_contrato or c.numero_cadastro,
+            "apto": all(a.apto and not a.precisa_revisao for a in ambs),
+            "ambientes": [{"nome": a.nome, "apto": a.apto, "situacao": a.situacao, "precisa_revisao": a.precisa_revisao,
+                           "impedimentos": a.impedimentos} for a in ambs]}
+
+
+def sugestoes_agenda(db: Session, o: OrdemServico, dias: int = 7, limite: int = 10, contrato_id: int | None = None,
+                     ambiente: str | None = None) -> dict:
     from app.modules.servicos import service as svc
     if o.estado not in ("ABERTA", "AGENDADA"):
         raise RegraNegocio(f"OS {o.estado.lower()} não é agendada")
@@ -84,6 +113,7 @@ def sugestoes_agenda(db: Session, o: OrdemServico, dias: int = 7, limite: int = 
     duracao = timedelta(minutes=int(horas * 60))
     categoria = db.get(ServicoCatalogo, o.servico_id).categoria if o.servico_id else None
     pv = previsita_vigente(db, o)
+    eng = ambiente_engenharia(db, o, contrato_id, ambiente)
     propostas = []
     for t in db.scalars(select(Tecnico).where(Tecnico.coligada_id == o.coligada_id, Tecnico.ativo.is_(True)).order_by(Tecnico.nome)):
         hab = [x.strip() for x in t.habilidades.split(",") if x.strip()]
@@ -107,7 +137,10 @@ def sugestoes_agenda(db: Session, o: OrdemServico, dias: int = 7, limite: int = 
                 break  # a primeira janela viável de cada técnico por dia basta
     propostas.sort(key=lambda p: (not p["habilidade_exata"], not p["mesma_regiao"], p["inicio"], p["deslocamento_min"]))
     return {"os_id": o.id, "duracao_min": int(duracao.total_seconds() // 60), "categoria": categoria,
-            "ambiente_apto": None if pv is None else pv.resultado == "APROVADA",
+            # apto só se a pré-visita aprovou E a Engenharia (quando há contrato) não aponta impedimento
+            "ambiente_apto": None if (pv is None and eng is None) else all(x for x in (None if pv is None else pv.resultado == "APROVADA",
+                                                                                      None if eng is None else eng["apto"]) if x is not None),
+            "ambiente_engenharia": eng,
             "previsita_versao": pv.versao if pv else None,
             "aviso": None if pv else "Sem pré-visita registrada: prontidão da obra não confirmada",
             "propostas": propostas[:limite]}
