@@ -11,6 +11,11 @@ PLM, PMO, INO, BPM, TI = "EXP_PLM", "EXP_PMO", "EXP_INOVACAO", "EXP_BPM", "EXP_T
 PRIORIDADES = ("BAIXA", "MEDIA", "ALTA", "CRITICA")
 
 
+def _c3():
+    from app.modules.expansao import c3  # claude-2 — V10 pacote C3 (import tardio: c3 usa o motor e as definições)
+    return c3
+
+
 def _tipo(db, rid, tipo, rot):
     r = ref(db, rid)
     exigir(r is not None and r.tipo == tipo, f"{rot}: registro inválido")
@@ -83,15 +88,21 @@ registrar(Entidade(
     descricao="Construção, ensaios com evidência, aprovação ou retrabalho.",
     regra_texto="Protótipo reprovado não vai a lançamento.",
     campos=[Campo("titulo", "Protótipo", obrigatorio=True), Campo("briefing_id", "Briefing", "registro", True, ref_tipo="briefing_produto"),
-            Campo("versao_prototipo", "Versão", "inteiro", True, minimo=1), Campo("descricao", "Descrição", "textarea")],
+            Campo("versao_prototipo", "Versão", "inteiro", True, minimo=1), Campo("descricao", "Descrição", "textarea"),
+            # claude-2 — V10 pacote C3 (AUT-043): quem responde tecnicamente pela aprovação
+            Campo("responsavel_tecnico_id", "Responsável técnico", "usuario")],
     estados=("EM_CONSTRUCAO", "EM_ENSAIO", "APROVADO", "REPROVADO"), inicial="EM_CONSTRUCAO", finais=(),
     editavel_em=("EM_CONSTRUCAO",), validar=_val_prototipo,
     grades=[Grade("testes", "Ensaios", [Campo("metodo", "Método", obrigatorio=True), Campo("criterio", "Critério", obrigatorio=True),
                                         Campo("resultado", "Resultado", "opcao", True, ("PENDENTE", "APROVADO", "REPROVADO")),
-                                        Campo("evidencia", "Evidência", obrigatorio=True)], editavel_em=("EM_ENSAIO",))],
+                                        Campo("evidencia", "Evidência", obrigatorio=True)], editavel_em=("EM_ENSAIO",)),
+            Grade("materiais", "Materiais usados (produto e lote)", [Campo("produto_id", "Produto", "produto", True),
+                                                                      Campo("lote", "Lote"), Campo("quantidade", "Quantidade", "decimal", minimo=0)],
+                  editavel_em=("EM_CONSTRUCAO", "EM_ENSAIO"))],
     transicoes=[
         Transicao("ensaiar", "Iniciar ensaios", ("EM_CONSTRUCAO",), "EM_ENSAIO"),
-        Transicao("aprovar", "Aprovar", ("EM_ENSAIO",), "APROVADO", "aprovar", guarda=_g_aprovar_prototipo),
+        Transicao("aprovar", "Aprovar", ("EM_ENSAIO",), "APROVADO", "aprovar",
+                  guarda=lambda db, ctx, r, e: (_g_aprovar_prototipo(db, ctx, r, e), _c3().guarda_aprovar_prototipo(db, ctx, r, e))),
         Transicao("reprovar", "Reprovar", ("EM_ENSAIO",), "REPROVADO", "aprovar", exige_motivo=True),
         Transicao("retrabalho", "Solicitar retrabalho", ("REPROVADO", "EM_ENSAIO"), "EM_CONSTRUCAO", exige_motivo=True),
     ]))
@@ -113,6 +124,7 @@ def _ef_publicar_eco(db, ctx, r, e):
     # claude-2 — V10 pacote B (F08): a ECO publicada gera a nova versão da ficha e lista as OPs abertas na versão anterior
     from app.modules.producao import eco_v10
     r.dados = {**r.dados, **eco_v10.aplicar(db, ctx, r, e)}
+    _c3().efeito_publicar_eco(db, ctx, r, e)  # claude-2 — V10 pacote C3 (AUT-042): nova versão da ficha técnica
 
 
 registrar(Entidade(
@@ -127,7 +139,10 @@ registrar(Entidade(
     estados=("PROPOSTA", "IMPACTO_ANALISADO", "EM_DESENVOLVIMENTO", "EM_HOMOLOGACAO", "APROVADA", "PUBLICADA", "REVOGADA"),
     inicial="PROPOSTA", finais=("REVOGADA",), editavel_em=("PROPOSTA",),
     grades=[Grade("alteracoes", "Alterações", [Campo("componente", "Componente", obrigatorio=True), Campo("antes", "Antes", obrigatorio=True),
-                                               Campo("depois", "Depois", obrigatorio=True), Campo("justificativa", "Justificativa", obrigatorio=True)],
+                                               Campo("depois", "Depois", obrigatorio=True), Campo("justificativa", "Justificativa", obrigatorio=True),
+                                               # claude-2 — V10 pacote C3 (AUT-042): estrutura da alteração, para calcular o impacto e versionar a ficha
+                                               Campo("componente_id", "Componente (produto)", "produto"), Campo("novo_componente_id", "Novo componente", "produto"),
+                                               Campo("nova_quantidade", "Nova quantidade por unidade (0 remove)", "decimal", minimo=0)],
                   editavel_em=("PROPOSTA", "IMPACTO_ANALISADO", "EM_DESENVOLVIMENTO")),
             Grade("impactos", "Impactos", [Campo("pedido", "Pedidos afetados"), Campo("estoque", "Estoque afetado"),
                                            Campo("custo", "Variação de custo (R$)", "decimal"), Campo("prazo", "Variação de prazo (dias)", "inteiro")],
@@ -136,6 +151,9 @@ registrar(Entidade(
                                        Campo("resultado", "Resultado", "opcao", True, ("PENDENTE", "APROVADO", "REPROVADO")),
                                        Campo("evidencia", "Evidência", obrigatorio=True)], editavel_em=("EM_HOMOLOGACAO",))],
     transicoes=[
+        Transicao("calcular_impacto", "Calcular impacto (OPs, estoque, OCs)", ("PROPOSTA",), "PROPOSTA",
+                  guarda=lambda db, ctx, r, e: _c3().guarda_calcular_impacto(db, ctx, r, e),
+                  efeito=lambda db, ctx, r, e: _c3().efeito_calcular_impacto(db, ctx, r, e)),
         Transicao("analisar", "Analisar impacto", ("PROPOSTA",), "IMPACTO_ANALISADO", guarda=_g_eco_analise,
                   evento="engineering_change_requested"),
         Transicao("desenvolver", "Desenvolver", ("IMPACTO_ANALISADO",), "EM_DESENVOLVIMENTO", "aprovar"),
@@ -349,12 +367,17 @@ registrar(Entidade(
     descricao="Submissão, triagem e seleção; rejeitadas ficam guardadas conforme a política de retenção.",
     regra_texto="Não apagar ideias rejeitadas sem política de retenção.",
     campos=[Campo("titulo", "Ideia", obrigatorio=True, minimo=5), Campo("problema", "Problema", "textarea", True, minimo=10),
-            Campo("proposta", "Proposta", "textarea", True, minimo=10), Campo("area", "Área")],
+            Campo("proposta", "Proposta", "textarea", True, minimo=10), Campo("area", "Área"),
+            # claude-2 — V10 pacote C3 (AUT-041): triagem com hipótese, esforço, custo e evidência
+            Campo("hipotese", "Hipótese", "textarea", minimo=10), Campo("esforco", "Esforço", "opcao", opcoes=("P", "M", "G")),
+            Campo("custo_estimado", "Custo estimado (R$)", "decimal", minimo=0), Campo("evidencia", "Evidência", "textarea")],
     estados=("SUBMETIDA", "EM_TRIAGEM", "SELECIONADA", "REJEITADA", "ARQUIVADA"), inicial="SUBMETIDA", finais=("ARQUIVADA",),
     editavel_em=("SUBMETIDA",),
     transicoes=[
         Transicao("triagem", "Iniciar triagem", ("SUBMETIDA",), "EM_TRIAGEM"),
-        Transicao("selecionar", "Selecionar", ("EM_TRIAGEM",), "SELECIONADA", "aprovar"),
+        Transicao("selecionar", "Selecionar", ("EM_TRIAGEM",), "SELECIONADA", "aprovar",
+                  guarda=lambda db, ctx, r, e: _c3().guarda_selecionar_ideia(db, ctx, r, e),
+                  efeito=lambda db, ctx, r, e: _c3().efeito_selecionar_ideia(db, ctx, r, e)),
         Transicao("rejeitar", "Rejeitar", ("EM_TRIAGEM",), "REJEITADA", "aprovar", exige_motivo=True,
                   campos=[Campo("reter_ate", "Reter até", "data", True)]),
         Transicao("arquivar", "Arquivar (fim da retenção)", ("REJEITADA",), "ARQUIVADA", "aprovar",
@@ -368,6 +391,14 @@ def _g_decidir_exp(db, ctx, r, e):
     exigir(itens(r, "grupos"), "Registre os grupos/métodos e resultados medidos")
 
 
+def _g_executar_experimento(db, ctx, r, e):
+    # claude-2 — V10 pacote C3 (AUT-044)
+    exigir((r.dados.get("criterio_parada") or "").strip(), "Defina o critério de parada antes de executar")
+    if r.dados.get("envolve_pessoas"):
+        exigir((r.dados.get("avaliacao_risco_lgpd") or "").strip(),
+               "Experimento com pessoas exige a avaliação de risco e privacidade (LGPD) antes de executar")
+
+
 registrar(Entidade(
     tipo="experimento", dominio=INO, nome="Experimento", prefixo="EXE",
     descricao="Hipótese com métrica de sucesso e baseline; resultado (inclusive negativo) registrado.",
@@ -376,7 +407,11 @@ registrar(Entidade(
             Campo("problema", "Problema", "textarea", True, minimo=10), Campo("hipotese", "Hipótese", "textarea", True, minimo=10),
             Campo("metrica_sucesso", "Métrica de sucesso", obrigatorio=True), Campo("baseline", "Baseline", obrigatorio=True),
             Campo("limite_risco", "Limite de risco", "opcao", True, ("BAIXO", "MEDIO", "ALTO")),
-            Campo("inicio", "Início", "data", True), Campo("fim", "Fim", "data", True)],
+            Campo("inicio", "Início", "data", True), Campo("fim", "Fim", "data", True),
+            # claude-2 — V10 pacote C3 (AUT-044): quando parar e privacidade quando envolve pessoas
+            Campo("criterio_parada", "Critério de parada", "textarea", minimo=10),
+            Campo("envolve_pessoas", "Envolve pessoas (clientes, colaboradores)", "bool"),
+            Campo("avaliacao_risco_lgpd", "Avaliação de risco e privacidade (LGPD)", "textarea", minimo=10)],
     estados=("PLANEJADO", "EM_EXECUCAO", "EM_ANALISE", "DECIDIDO"), inicial="PLANEJADO", finais=("DECIDIDO",),
     editavel_em=("PLANEJADO",), validar=lambda db, ctx, r, d, n: periodo_valido(d),
     grades=[Grade("grupos", "Grupos e resultados", [Campo("grupo", "Grupo", obrigatorio=True), Campo("metodo", "Método", obrigatorio=True),
@@ -384,7 +419,8 @@ registrar(Entidade(
             Grade("hipoteses", "Critérios da hipótese", [Campo("criterio", "Critério", obrigatorio=True), Campo("evidencia", "Evidência"),
                                                          Campo("decisao", "Decisão", "opcao", opcoes=("CONFIRMADA", "REFUTADA", "INCONCLUSIVA"))])],
     transicoes=[
-        Transicao("executar", "Executar", ("PLANEJADO",), "EM_EXECUCAO", "executar", evento="innovation_experiment_requested"),
+        Transicao("executar", "Executar", ("PLANEJADO",), "EM_EXECUCAO", "executar", evento="innovation_experiment_requested",
+                  guarda=lambda db, ctx, r, e: _g_executar_experimento(db, ctx, r, e)),
         Transicao("analisar", "Analisar", ("EM_EXECUCAO",), "EM_ANALISE", "executar"),
         Transicao("decidir", "Decidir", ("EM_ANALISE",), "DECIDIDO", "aprovar", guarda=_g_decidir_exp,
                   campos=[Campo("resultado", "Resultado", "opcao", True, ("POSITIVO", "NEGATIVO", "INCONCLUSIVO")),
@@ -396,6 +432,13 @@ def _g_autorizar_piloto(db, ctx, r, e):
     exigir((r.dados.get("plano_rollback") or "").strip(), "Piloto exige plano de rollback")
     exigir(r.dados.get("consentimento_participantes"), "Registre o consentimento dos participantes")
     exigir(ctx.usuario.id != r.responsavel_id, "O responsável pelo piloto não o autoriza")
+    # claude-2 — V10 pacote C3 (F10, V10-MKT-05): matriz de risco e dados reais
+    riscos = itens(r, "riscos")
+    exigir(riscos, "Preencha a matriz de riscos do piloto (risco, probabilidade, impacto e mitigação) antes de autorizar")
+    exigir(all(x.get("mitigacao") for x in riscos), "Todo risco da matriz precisa de mitigação")
+    if r.dados.get("dados_reais"):
+        exigir((r.dados.get("autorizacao_dados") or "").strip(),
+               "Piloto com dados reais exige a autorização do dono dos dados (registre quem autorizou)")
 
 
 registrar(Entidade(
@@ -405,7 +448,12 @@ registrar(Entidade(
     campos=[Campo("titulo", "Piloto", obrigatorio=True), Campo("experimento_id", "Experimento", "registro", True, ref_tipo="experimento"),
             Campo("area", "Área", obrigatorio=True), Campo("escopo", "Escopo", "textarea", True, minimo=10),
             Campo("participantes", "Participantes", "inteiro", True, minimo=1), Campo("consentimento_participantes", "Consentimento registrado", "bool"),
-            Campo("plano_rollback", "Plano de rollback", "textarea", True, minimo=10)],
+            Campo("plano_rollback", "Plano de rollback", "textarea", True, minimo=10),
+            Campo("dados_reais", "Usa dados reais", "bool"), Campo("autorizacao_dados", "Autorização do dono dos dados")],
+    grades=[Grade("riscos", "Matriz de riscos", [Campo("risco", "Risco", obrigatorio=True),
+                                                  Campo("probabilidade", "Probabilidade (1–5)", "inteiro", True, minimo=1, maximo=5),
+                                                  Campo("impacto", "Impacto (1–5)", "inteiro", True, minimo=1, maximo=5),
+                                                  Campo("mitigacao", "Mitigação", obrigatorio=True)], editavel_em=("PLANEJADO",))],
     estados=("PLANEJADO", "AUTORIZADO", "EM_EXECUCAO", "PAUSADO", "EM_AVALIACAO", "VALIDADO", "REJEITADO"), inicial="PLANEJADO",
     finais=("VALIDADO", "REJEITADO"), editavel_em=("PLANEJADO",),
     transicoes=[
@@ -415,7 +463,12 @@ registrar(Entidade(
         Transicao("retomar", "Retomar", ("PAUSADO",), "EM_EXECUCAO", "executar"),
         Transicao("encerrar", "Encerrar e avaliar", ("EM_EXECUCAO", "PAUSADO"), "EM_AVALIACAO", "executar",
                   campos=[Campo("resultado_medido", "Resultado medido", "textarea", True, minimo=10)]),
-        Transicao("validar", "Validar", ("EM_AVALIACAO",), "VALIDADO", "aprovar", evento="pilot_validated"),
+        Transicao("validar", "Validar", ("EM_AVALIACAO",), "VALIDADO", "aprovar", evento="pilot_validated",
+                  campos=[Campo("metrica_impacto", "Métrica de impacto", obrigatorio=True),
+                          Campo("baseline_metrica", "Baseline da métrica", "decimal", True),
+                          Campo("resultado_metrica", "Resultado medido no piloto", "decimal", True),
+                          Campo("dono_operacional_id", "Dono operacional da implantação", "usuario", True)],
+                  efeito=lambda db, ctx, r, e: _c3().efeito_validar_piloto(db, ctx, r, e)),
         Transicao("rejeitar", "Rejeitar (executar rollback)", ("EM_AVALIACAO",), "REJEITADO", "aprovar", exige_motivo=True,
                   campos=[Campo("rollback_executado", "Rollback executado", "bool", True)],
                   guarda=lambda db, ctx, r, e: exigir(e.get("rollback_executado"), "Confirme a execução do rollback")),
@@ -427,7 +480,10 @@ registrar(Entidade(
     descricao="Planejar → comunicar → treinar → homologar → vigente.",
     regra_texto="Mudança não vira vigente sem comunicação, treinamento concluído e homologação.",
     campos=[Campo("titulo", "Mudança", obrigatorio=True), Campo("processo", "Processo afetado", obrigatorio=True),
-            Campo("publico", "Público", obrigatorio=True), Campo("data_vigencia", "Vigência", "data", True)],
+            Campo("publico", "Público", obrigatorio=True), Campo("data_vigencia", "Vigência", "data", True),
+            # claude-2 — V10 pacote C3 (AUT-045): origem no piloto validado e aceite do dono operacional
+            Campo("piloto_id", "Piloto de origem", "registro", ref_tipo="piloto"),
+            Campo("dono_operacional_id", "Dono operacional", "usuario")],
     estados=("PLANEJADA", "COMUNICADA", "EM_TREINAMENTO", "HOMOLOGADA", "VIGENTE", "CANCELADA"), inicial="PLANEJADA",
     finais=("VIGENTE", "CANCELADA"), editavel_em=("PLANEJADA",),
     grades=[Grade("comunicacoes", "Comunicações", [Campo("canal", "Canal", obrigatorio=True), Campo("data", "Data", "data", True),
@@ -442,8 +498,14 @@ registrar(Entidade(
                   guarda=lambda db, ctx, r, e: (exigir(itens(r, "treinamentos"), "Registre os treinamentos"),
                                                 exigir(all(t.get("concluido") and t.get("evidencia") for t in itens(r, "treinamentos")),
                                                        "Treinamentos precisam estar concluídos com evidência"))),
+        Transicao("aceitar_transicao", "Aceitar a transição (dono operacional)", ("HOMOLOGADA",), "HOMOLOGADA", "executar",
+                  guarda=lambda db, ctx, r, e: (exigir(r.dados.get("dono_operacional_id"), "Mudança sem dono operacional nomeado"),
+                                                exigir(ctx.usuario.id == r.dados.get("dono_operacional_id"),
+                                                       "Só o dono operacional aceita a transição"))),
         Transicao("tornar_vigente", "Tornar vigente", ("HOMOLOGADA",), "VIGENTE", "aprovar",
-                  guarda=lambda db, ctx, r, e: exigir(r.dados["data_vigencia"] <= date.today().isoformat(), "Ainda antes da data de vigência")),
+                  guarda=lambda db, ctx, r, e: (exigir(r.dados["data_vigencia"] <= date.today().isoformat(), "Ainda antes da data de vigência"),
+                                                exigir(not r.dados.get("dono_operacional_id") or r.dados.get("_aceitar_transicao_em"),
+                                                       "O dono operacional ainda não aceitou a transição"))),
         Transicao("cancelar", "Cancelar", ("PLANEJADA", "COMUNICADA", "EM_TREINAMENTO"), "CANCELADA", exige_motivo=True, perigo=True),
     ]))
 
@@ -453,6 +515,7 @@ def _g_verificar_melhoria(db, ctx, r, e):
     exigir(impl, "Melhoria sem data de implantação")
     exigir(e["data_avaliacao"] >= (datetime.fromisoformat(impl).date() + timedelta(days=7)).isoformat(),
            "Avaliação posterior: no mínimo 7 dias depois da implantação")
+    _c3().guarda_verificar_melhoria(db, ctx, r, e)  # claude-2 — V10 pacote C3 (V10-BI-04)
 
 
 registrar(Entidade(
@@ -461,14 +524,16 @@ registrar(Entidade(
     regra_texto="Não encerrar melhoria sem avaliação posterior.",
     campos=[Campo("titulo", "Melhoria", obrigatorio=True), Campo("problema", "Problema", "textarea", True, minimo=10),
             Campo("acao", "Ação", "textarea", True, minimo=10), Campo("indicador", "Indicador", obrigatorio=True),
-            Campo("baseline", "Baseline", "decimal", True), Campo("meta", "Meta", "decimal", True)],
+            Campo("baseline", "Baseline", "decimal", True), Campo("meta", "Meta", "decimal", True),
+            Campo("indicador_codigo", "Indicador do catálogo do BI (código)", ajuda="Quando informado, o resultado é lido do BI")],
     estados=("PROPOSTA", "IMPLANTADA", "ENCERRADA", "INEFICAZ"), inicial="PROPOSTA", finais=("ENCERRADA",), editavel_em=("PROPOSTA",),
+    validar=lambda db, ctx, r, d, n: _c3().validar_melhoria(db, ctx, d),  # claude-2 — V10 pacote C3 (V10-BI-04)
     transicoes=[
         Transicao("implantar", "Implantar", ("PROPOSTA", "INEFICAZ"), "IMPLANTADA", "executar"),
         Transicao("verificar_eficaz", "Verificar: eficaz", ("IMPLANTADA",), "ENCERRADA", "aprovar", guarda=_g_verificar_melhoria,
-                  campos=[Campo("data_avaliacao", "Data da avaliação", "data", True), Campo("resultado", "Resultado medido", "decimal", True)]),
+                  campos=[Campo("data_avaliacao", "Data da avaliação", "data", True), Campo("resultado", "Resultado medido", "decimal")]),
         Transicao("verificar_ineficaz", "Verificar: ineficaz", ("IMPLANTADA",), "INEFICAZ", "aprovar", guarda=_g_verificar_melhoria,
-                  campos=[Campo("data_avaliacao", "Data da avaliação", "data", True), Campo("resultado", "Resultado medido", "decimal", True)],
+                  campos=[Campo("data_avaliacao", "Data da avaliação", "data", True), Campo("resultado", "Resultado medido", "decimal")],
                   exige_motivo=True),
     ]))
 

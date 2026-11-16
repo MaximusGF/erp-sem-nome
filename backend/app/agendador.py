@@ -261,6 +261,10 @@ def _b_mrp_simulacao(db: Session) -> str:
             continue  # sem demanda no horizonte
     return f"{feitos} simulação(ões) de MRP"
 
+# claude-2 — V10 pacote C3
+def _lembrete_visitas(db: Session) -> str:
+    from app.modules.expansao import c3
+    return f"visitas do showroom: {c3.lembrar_visitas(db)} lembrete(s) enviado(s)"
 
 
 ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
@@ -320,6 +324,8 @@ ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
                       _b_mrp_simulacao),
     "cobrar_eficacia_capa": ("Cobrar a verificação de eficácia das CAPAs cuja data prevista venceu", _b_eficacia_capa),
 
+    # claude-2 — V10 pacote C3
+    "lembrete_visitas": ("Avisar consultor e recepção das visitas do showroom nas próximas horas", _lembrete_visitas),
 }
 
 
