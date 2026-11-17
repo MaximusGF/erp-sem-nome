@@ -924,3 +924,24 @@ dl.ficha:not(:has(> div)) dt { margin: 0; }
 /* claude-2 — esqueci minha senha: link discreto abaixo do botão de entrar */
 .login .card button.link { align-self: center; font-size: 13.5px; }
 .login .card > a { align-self: center; font-size: 13.5px; }
+
+/* claude-2 — fluxo de caixa diário: grade categorias × empresas, conversa do dia ao lado */
+.fluxo-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+.fluxo-principal { min-width: 0; display: grid; gap: 4px; }
+.fluxo-principal > h2 { margin-top: 18px; }
+.fluxo-grade td { vertical-align: middle; }
+.fluxo-celula { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 1px; min-height: 0; padding: 5px 9px;
+  border: 1px solid var(--border); background: var(--surface); font-variant-numeric: tabular-nums; font-weight: 600; }
+.fluxo-celula small { font-size: 11px; font-weight: 400; color: var(--muted); }
+.fluxo-celula.paga { background: var(--success-bg); border-color: var(--success-borda); color: var(--success); }
+.fluxo-celula.atrasada { border-color: var(--danger); box-shadow: inset 3px 0 0 var(--danger); }
+.fluxo-conversa { position: sticky; top: 76px; display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - 100px); }
+.fluxo-mensagens { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; min-height: 120px; }
+.fluxo-msg { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 7px 9px; white-space: pre-wrap;
+  overflow-wrap: anywhere; font-size: 13.5px; background: var(--off-white); }
+.fluxo-enviar { display: grid; gap: 6px; }
+.fluxo-enviar textarea { width: 100%; resize: vertical; }
+.fluxo-item { display: grid; gap: 6px; margin-bottom: 10px; }
+.fluxo-item-topo { display: flex; justify-content: space-between; gap: 10px; font-variant-numeric: tabular-nums; }
+.fluxo-item .botoes { margin-top: 4px; justify-content: flex-start; }
+@media (max-width: 1100px) { .fluxo-layout { grid-template-columns: minmax(0, 1fr); } .fluxo-conversa { position: static; max-height: none; } }

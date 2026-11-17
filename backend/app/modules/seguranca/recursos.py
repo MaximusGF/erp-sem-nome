@@ -560,3 +560,7 @@ RECURSOS["RH_SUCESSAO"] = ("RH", "Plano de sucessão de posições críticas", (
 RECURSOS["RH_ELEGIBILIDADE"] = ("RH", "Elegibilidade SST para campo, projeto e agenda (sim/não)", ("consultar",))
 RECURSOS["RH_SST_LIBERACAO"] = ("RH", "Liberação crítica de exceção de SST", ("consultar", "liberar"))
 RECURSOS["RH_REGISTRADOR"] = ("RH", "Registradores de ponto (REP) autorizados por filial", ("consultar", "incluir", "alterar"))
+
+# claude-2 — fluxo de caixa diário: 'aprovar' é do diretor financeiro (autoriza, paga, transfere e fecha o dia)
+RECURSOS["FIN_FLUXO_DIARIO"] = ("FINANCEIRO", "Fluxo de caixa diário (mesa do diretor financeiro e conversa do dia)",
+                                ("consultar", "incluir", "alterar", "aprovar"))
