@@ -25,7 +25,7 @@ from app.modules.ponto_facial import jornada
 from app.modules.ponto_facial import service as svc
 from app.modules.ponto_facial.models import BiometriaFacial, TentativaFacial, Totem
 
-MARGEM = 0.06            # o segundo rosto mais parecido precisa estar ao menos isso mais longe (sem dúvida de quem é)
+MARGEM = 0.10            # o segundo rosto mais parecido precisa estar ao menos isso mais longe (sem dúvida de quem é)
 JANELA_REPETIDA = timedelta(minutes=2)  # a mesma pessoa de novo logo em seguida não gera outra batida
 
 
@@ -97,7 +97,8 @@ def identificar(db: Session, filial_id: int, media: list[float]) -> tuple[Biomet
     """Rosto mais parecido entre os cadastrados ativos da filial, a distância dele e a do segundo mais parecido."""
     melhor, d1, d2 = None, 9.0, 9.0
     for b in db.scalars(select(BiometriaFacial).join(Funcionario, Funcionario.id == BiometriaFacial.funcionario_id).where(
-            BiometriaFacial.estado == "ATIVA", Funcionario.filial_id == filial_id, Funcionario.situacao == "ATIVO")):
+            BiometriaFacial.estado == "ATIVA", BiometriaFacial.versao_modelo == svc.VERSAO_MODELO,
+            Funcionario.filial_id == filial_id, Funcionario.situacao == "ATIVO")):
         modelo = json.loads(decifrar(b.modelo))
         if not modelo.get("media"):
             continue

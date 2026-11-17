@@ -1,6 +1,6 @@
-// claude-2 — Ponto facial (piloto): cadastro do rosto, prova de vida por movimentos sorteados pelo servidor e marcação
-// pelo canal do relógio (REP). O reconhecimento roda no navegador (face-api, modelos em /ponto-facial); o servidor
-// confere o desafio, a coerência dos quadros e a distância até o rosto cadastrado.
+// claude-2 — Ponto facial (piloto): cadastro do rosto no perfil e batida no tablet da empresa, pelo canal do relógio (REP).
+// O aparelho só filma ~3 segundos guiados (de frente → vira para o lado sorteado → volta) e envia as fotos; o servidor
+// reconhece com OpenCV (YuNet + SFace). Nada de modelo é baixado no aparelho: a batida leva poucos segundos.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, dataBR, getColigada, getFilial, getToken, hoje } from '../api'
 import Modal from '../components/Modal'
@@ -22,54 +22,10 @@ const Resultado = ({ r }: { r: string }) => {
 const similaridade = (t: any) => (t.distancia == null ? '—'
   : `${t.distancia.toFixed(2).replace('.', ',')} (limite ${Number(t.limiar).toFixed(2).replace('.', ',')})`)
 
-// ---- motor facial (carregado só nesta tela) ---------------------------------------------------------------------------
-declare global { interface Window { faceapi?: any } }
-let motor: Promise<any> | null = null
-function carregarMotor(): Promise<any> {
-  if (motor) return motor
-  motor = new Promise<any>((ok, falha) => {
-    if (window.faceapi) return ok(window.faceapi)
-    const s = document.createElement('script')
-    s.src = '/ponto-facial/face-api.js'
-    s.onload = () => (window.faceapi ? ok(window.faceapi) : falha(new Error('Reconhecimento facial indisponível')))
-    s.onerror = () => falha(new Error('Não foi possível carregar o reconhecimento facial'))
-    document.head.appendChild(s)
-  }).then(async (fa: any) => {
-    const t0 = performance.now()
-    // aceleração gráfica (WebGL); se o aparelho não responder em 15 s, segue no processador (mais lento, mas funciona)
-    const gpu = await Promise.race([fa.tf.setBackend('webgl').catch(() => false), new Promise(r => setTimeout(() => r(false), 15_000))])
-    if (!gpu) await fa.tf.setBackend('cpu')
-    await fa.tf.ready()
-    console.info(`[ponto facial] motor ${fa.tf.getBackend()} em ${Math.round(performance.now() - t0)} ms`)
-    const base = '/ponto-facial/modelos'
-    await Promise.all([fa.nets.ssdMobilenetv1.loadFromUri(base), fa.nets.faceLandmark68Net.loadFromUri(base),
-      fa.nets.faceRecognitionNet.loadFromUri(base)])
-    console.info(`[ponto facial] modelos carregados em ${Math.round(performance.now() - t0)} ms`)
-    return fa
-  })
-  motor.catch(() => { motor = null })
-  return motor
-}
-
-/** Giro do rosto: deslocamento do nariz em relação ao meio dos olhos, em distâncias entre os olhos.
- * Na imagem crua da câmera (sem espelhar), positivo = a pessoa virou para a ESQUERDA dela. */
-function giroDoRosto(marcos: any): number {
-  const p = marcos.positions
-  const centro = (a: number, b: number) => {
-    let x = 0, y = 0
-    for (let i = a; i <= b; i++) { x += p[i].x; y += p[i].y }
-    return { x: x / (b - a + 1), y: y / (b - a + 1) }
-  }
-  const e1 = centro(36, 41), e2 = centro(42, 47)
-  const dist = Math.hypot(e2.x - e1.x, e2.y - e1.y) || 1
-  return (p[30].x - (e1.x + e2.x) / 2) / dist
-}
-
 const INSTRUCAO: Record<string, string> = {
-  FRENTE: 'Olhe de frente para a câmera', ESQUERDA: 'Vire o rosto devagar para a sua ESQUERDA ←',
-  DIREITA: 'Vire o rosto devagar para a sua DIREITA →', VOLTA: 'Volte a olhar de frente', ENVIANDO: 'Conferindo…',
+  FRENTE: 'Olhe para a câmera', ESQUERDA: 'Vire o rosto para a sua ESQUERDA ←',
+  DIREITA: 'Vire o rosto para a sua DIREITA →', VOLTA: 'Volte de frente', ENVIANDO: 'Conferindo…',
 }
-const FRONTAL = 0.12
 
 type Resposta = { resultado: string; mensagem: string; distancia?: number; limiar?: number; ponto?: any; [k: string]: any }
 
@@ -83,118 +39,71 @@ async function doTablet(codigo: string, caminho: string, corpo?: unknown) {
   return dados
 }
 
+// ---- câmera compartilhada: no tablet fica aberta entre uma batida e outra (a próxima pessoa não espera abrir) ------------
+let camera: MediaStream | null = null
+let abrindo: Promise<MediaStream> | null = null
+let emUso = 0
+function abrirCamera(): Promise<MediaStream> {
+  emUso++
+  if (camera && camera.getVideoTracks().some(t => t.readyState === 'live')) return Promise.resolve(camera)
+  if (!abrindo) {
+    abrindo = navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false })
+      .then(s => { camera = s; return s }).finally(() => { abrindo = null })
+  }
+  return abrindo
+}
+function soltarCamera(manter: boolean) {
+  emUso = Math.max(0, emUso - 1)
+  if (manter) return
+  setTimeout(() => { if (emUso === 0 && camera) { camera.getTracks().forEach(t => t.stop()); camera = null } }, 400)
+}
+
 function Captura({ finalidade, aceite, tipo, tablet, onFim }: { finalidade: 'CADASTRO' | 'MARCACAO'; aceite?: boolean; tipo?: string
-  tablet?: string  // código do tablet da empresa: identifica quem é, sem login
+  tablet?: string  // código do tablet da empresa: identifica quem é, sem login; a câmera fica aberta para a próxima pessoa
   onFim: (r: Resposta | null, erro?: string) => void }) {
   const video = useRef<HTMLVideoElement>(null)
-  const [fase, setFase] = useState('PREPARANDO')
-  const [giro, setGiro] = useState(0)
+  const [etapa, setEtapa] = useState('PREPARANDO')
   const [dica, setDica] = useState('Abrindo a câmera…')
-  const [restante, setRestante] = useState(120)
-  const [passo, setPasso] = useState(0)
-  const [total, setTotal] = useState(0)
 
   useEffect(() => {
     const vivo = { current: true }  // por execução do efeito (o modo estrito do React roda o efeito duas vezes)
-    let fluxo: MediaStream | null = null
     const espera = (ms: number) => new Promise(r => setTimeout(r, ms))
     const sair = (r: Resposta | null, erro?: string) => { if (vivo.current) { vivo.current = false; onFim(r, erro) } }
+    const limite = <T,>(p: Promise<T>, ms: number, msg: string) =>
+      Promise.race([p, new Promise<T>((_, falha) => setTimeout(() => falha(new Error(msg)), ms))])
     ;(async () => {
       try {
         if (!window.isSecureContext) throw new Error('A câmera só abre em endereço seguro (https:// ou localhost). No celular, use o endereço https do ambiente de teste.')
         if (!navigator.mediaDevices?.getUserMedia) throw new Error('Este navegador não dá acesso à câmera')
-        // câmera e motor em paralelo, cada um com a sua mensagem e o seu limite de tempo (a tela nunca fica parada sem dizer o porquê)
-        let camOk = false, motorOk = false
-        const situacao = () => { if (vivo.current) setDica(!camOk
-          ? 'Aguardando a câmera. Se o navegador perguntar, toque em PERMITIR (o aviso pode estar no ícone de câmera da barra de endereço).'
-          : !motorOk ? 'Câmera aberta. Carregando o reconhecimento facial (na primeira vez pode levar até 1 minuto)…' : 'Preparando…') }
-        const limite = <T,>(p: Promise<T>, ms: number, msg: string) =>
-          Promise.race([p, new Promise<T>((_, falha) => setTimeout(() => falha(new Error(msg)), ms))])
-        const cam = navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false })
-          .then(async s => {
-            if (!vivo.current) { s.getTracks().forEach(t => t.stop()); return }
-            fluxo = s
-            if (video.current) { video.current.srcObject = s; await video.current.play().catch(() => undefined) }
-            camOk = true; situacao()
-          })
-        const mot = carregarMotor().then(fa => { motorOk = true; situacao(); return fa })
-        situacao()
-        const [fa] = await Promise.all([
-          limite(mot, 120_000, 'O reconhecimento facial não terminou de carregar em 2 minutos. Recarregue a página (Ctrl+F5) e tente de novo; se repetir, use outro navegador (Chrome ou Edge).'),
-          limite(cam, 60_000, 'A câmera não abriu. Confira se o navegador tem permissão para a câmera (ícone na barra de endereço) e se nenhum outro programa (Teams, Zoom, outra aba) está usando a câmera.')])
+        // câmera e desafio ao mesmo tempo
+        const [s, d] = await Promise.all([
+          limite(abrirCamera(), 45_000, 'A câmera não abriu. Confira a permissão da câmera (ícone na barra de endereço) e se outro programa não está usando a câmera.'),
+          tablet ? doTablet(tablet, '/totem/desafio') : api<any>(`${F}/desafios`, { body: { finalidade } })])
         if (!vivo.current) return
-        // aquece o modelo antes de pedir o desafio: a 1ª detecção compila os shaders e pode levar alguns segundos
-        setDica('Preparando o reconhecimento (só na primeira vez demora)…')
-        const opcoes = new fa.SsdMobilenetv1Options({ minConfidence: 0.6 })
-        await limite(fa.detectSingleFace(video.current!, opcoes).withFaceLandmarks().withFaceDescriptor(), 90_000,
-          'O aparelho demorou demais para processar a imagem. Feche outras abas e tente de novo.')
+        const v = video.current!
+        if (v.srcObject !== s) v.srcObject = s
+        await v.play().catch(() => undefined)
+        for (let i = 0; i < 40 && !v.videoWidth; i++) await espera(50)
+        const canvas = document.createElement('canvas')
+        const foto = () => {
+          canvas.width = 480; canvas.height = Math.round(480 * (v.videoHeight || 360) / (v.videoWidth || 480))
+          canvas.getContext('2d')!.drawImage(v, 0, 0, canvas.width, canvas.height)
+          return canvas.toDataURL('image/jpeg', 0.75)
+        }
+        const quadros: string[] = []
+        // ~2,6 s: de frente, vira para o lado sorteado, volta (foto parada não gira)
+        setEtapa('FRENTE'); setDica(INSTRUCAO.FRENTE)
+        await espera(350)
+        for (let i = 0; i < (d.quadros_frente ?? 3); i++) { if (!vivo.current) return; quadros.push(foto()); await espera(170) }
+        setEtapa(d.acao); setDica(INSTRUCAO[d.acao])
+        await espera(450)
+        for (let i = 0; i < 4; i++) { if (!vivo.current) return; quadros.push(foto()); await espera(220) }
+        setEtapa('VOLTA'); setDica(INSTRUCAO.VOLTA)
+        await espera(300)
+        quadros.push(foto())
         if (!vivo.current) return
-        const d: any = tablet ? await doTablet(tablet, '/totem/desafio') : await api(`${F}/desafios`, { body: { finalidade } })
-        const prazo = Date.now() + 110_000
-        const etapas = ['FRENTE', ...d.acoes, 'VOLTA']
-        setTotal(etapas.length)
-        const descritores: number[][] = []
-        const giros: number[][] = []  // o rosto virado também é conferido: tem de ser a mesma pessoa de frente
-        const passos: { acao: string; giro: number }[] = []
-        const inicio = finalidade === 'CADASTRO' ? 2 : 1
-        let foto = ''
-        let expirou = false
-        const instantaneo = () => {
-          const v = video.current!, c = document.createElement('canvas')
-          c.width = 240; c.height = Math.round(240 * v.videoHeight / v.videoWidth)
-          c.getContext('2d')!.drawImage(v, 0, 0, c.width, c.height)
-          return c.toDataURL('image/jpeg', 0.7)
-        }
-        etapas: for (let e = 0; e < etapas.length; e++) {
-          const etapa = etapas[e]
-          setFase(etapa); setPasso(e); setDica(INSTRUCAO[etapa])
-          let seguidos = 0, pico = 0
-          const alvo = etapa === 'FRENTE' ? inicio : etapa === 'VOLTA' ? d.amostras - inicio : 0
-          let capturados = 0
-          for (;;) {
-            if (!vivo.current) return
-            if (Date.now() > prazo) {
-              if (finalidade === 'CADASTRO') throw new Error('O tempo acabou (2 minutos). Comece de novo.')
-              expirou = true; foto = foto || instantaneo(); break etapas  // a tentativa fica registrada para o RH
-            }
-            setRestante(Math.max(0, Math.round((prazo - Date.now()) / 1000)))
-            const v = video.current!
-            const frontal = etapa === 'FRENTE' || etapa === 'VOLTA'
-            const det = await fa.detectSingleFace(v, opcoes).withFaceLandmarks().withFaceDescriptor()
-            if (!det) {
-              setDica(frontal ? 'Não encontrei o rosto. Fique de frente, com luz no rosto.' : 'Não estou vendo o rosto: vire um pouco menos.')
-              seguidos = 0; await espera(60); continue
-            }
-            if (det.detection.box.width < v.videoWidth * 0.18) { setDica('Aproxime o rosto da câmera'); seguidos = 0; await espera(60); continue }
-            const g = giroDoRosto(det.landmarks)
-            setGiro(g)
-            if (frontal) {
-              if (Math.abs(g) < FRONTAL) {
-                seguidos++
-                setDica(INSTRUCAO[etapa])
-                if (seguidos >= 2) {
-                  descritores.push(Array.from(det.descriptor as Float32Array))
-                  capturados++
-                  if (etapa === 'VOLTA' && !foto) foto = instantaneo()
-                  if (capturados >= alvo) break
-                  await espera(150)
-                }
-              } else { seguidos = 0; setDica(INSTRUCAO[etapa]) }
-            } else {
-              const certo = etapa === 'ESQUERDA' ? g >= d.giro_minimo : g <= -d.giro_minimo
-              if (Math.abs(g) > Math.abs(pico) && (etapa === 'ESQUERDA' ? g > 0 : g < 0)) pico = g
-              seguidos = certo ? seguidos + 1 : 0
-              if (seguidos >= 2) {
-                passos.push({ acao: etapa, giro: Number(pico.toFixed(3)) })
-                giros.push(Array.from(det.descriptor as Float32Array))
-                break
-              }
-            }
-            await espera(40)
-          }
-        }
-        setFase('ENVIANDO'); setDica(expirou ? 'O tempo acabou. Registrando a tentativa…' : INSTRUCAO.ENVIANDO)
-        const corpo: any = { nonce: d.nonce, descritores, descritores_giro: giros, passos, foto }
+        setEtapa('ENVIANDO'); setDica(INSTRUCAO.ENVIANDO)
+        const corpo: any = { nonce: d.nonce, quadros }
         if (finalidade === 'CADASTRO') corpo.aceite_termo = !!aceite
         if (finalidade === 'MARCACAO' && tipo) corpo.tipo_batida = tipo
         const r: Resposta = tablet ? await doTablet(tablet, '/totem/marcar', corpo)
@@ -205,19 +114,19 @@ function Captura({ finalidade, aceite, tipo, tablet, onFim }: { finalidade: 'CAD
         sair(null, msg || 'Falha na captura')
       }
     })()
-    return () => { vivo.current = false; fluxo?.getTracks().forEach(t => t.stop()) }
+    return () => { vivo.current = false; soltarCamera(!!tablet) }
   }, [finalidade, aceite, tipo, tablet, onFim])
 
-  const seta = fase === 'ESQUERDA' ? 'facial-guia esquerda' : fase === 'DIREITA' ? 'facial-guia direita' : 'facial-guia'
+  const passos = ['FRENTE', 'GIRO', 'VOLTA']
+  const atual = etapa === 'FRENTE' ? 0 : etapa === 'ESQUERDA' || etapa === 'DIREITA' ? 1 : etapa === 'VOLTA' ? 2 : etapa === 'ENVIANDO' ? 3 : -1
+  const seta = etapa === 'ESQUERDA' ? 'facial-guia esquerda' : etapa === 'DIREITA' ? 'facial-guia direita' : 'facial-guia'
   return <div className="facial-captura">
     <div className="facial-video">
       <video ref={video} playsInline muted />
       <div className={seta} />
     </div>
     <p className="facial-instrucao">{dica}</p>
-    {total > 0 && <div className="facial-passos">{Array.from({ length: total }, (_, i) =>
-      <span key={i} className={i < passo ? 'feito' : i === passo ? 'atual' : ''} />)}</div>}
-    <p className="muted facial-medida">Tempo: {restante}s · giro medido: {giro.toFixed(2)}</p>
+    <div className="facial-passos">{passos.map((p, i) => <span key={p} className={i < atual ? 'feito' : i === atual ? 'atual' : ''} />)}</div>
   </div>
 }
 

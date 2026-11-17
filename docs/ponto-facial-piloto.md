@@ -26,18 +26,23 @@ Situação: **piloto local**, desligado por padrão (`PONTO_FACIAL_ATIVO=false`)
 
 ## 2. Como funciona o piloto
 
-1. O colaborador (usuário vinculado a um funcionário) aceita o termo e cadastra o rosto: olha de frente, vira para os
-   lados na ordem pedida, volta de frente. São enviados 5 vetores de frente + 1 por movimento + uma miniatura.
-2. Para bater o ponto, repete com 3 vetores. O servidor confere desafio, ordem e intensidade dos movimentos, coerência
-   entre os quadros (mesma pessoa de frente e virada), reenvio do mesmo vetor e distância até o cadastro.
-3. Aprovado, registra pelo canal do REP (`folha.v10_ponto.registrar_marcacao`): hora e NSR do registrador.
+1. O servidor sorteia para qual lado virar o rosto (desafio de uso único, 2 min).
+2. O aparelho filma ~2,6 s guiados — de frente, vira para o lado sorteado, volta — e envia ~8 fotos JPEG pequenas
+   (cadastro: 10). Nenhum reconhecimento roda no aparelho.
+3. O servidor analisa com **OpenCV**: exige ao menos 2 fotos de frente (cadastro: 3), uma foto virada para o lado certo
+   depois delas (foto parada não gira), o mesmo rosto em todas (inclusive a virada), recusa reenvio das mesmas fotos e
+   compara com o cadastro (perfil) ou identifica entre os cadastrados da filial (tablet).
+4. Aprovado, registra pelo canal do REP (`folha.v10_ponto.registrar_marcacao`): hora e NSR do registrador.
 
-Reconhecimento no navegador: face-api 1.7.15 (MIT), detector SSD MobileNet, 68 pontos e vetor de 128 números; os modelos
-(14 MB) ficam em `frontend/public/ponto-facial` e só carregam nessa tela.
+**Reconhecimento (servidor, `backend/app/modules/ponto_facial/visao.py`):** OpenCV (`opencv-python-headless`) com os
+modelos do OpenCV Zoo em `ponto_facial/modelos`: YuNet 2023mar (detecção + 5 pontos, MIT, 0,2 MB) e SFace 2021dec int8
+(vetor de 128 números, Apache-2.0, 9,9 MB). ~30–70 ms por foto. Distância = 1 − cosseno; limite 0,55
+(`PONTO_FACIAL_LIMIAR`), folga de 0,10 para o segundo mais parecido no tablet. Nas fotos de teste: mesma pessoa
+0,07–0,44; pessoas diferentes 0,82–1,14. Cadastros feitos com o motor anterior (face-api, no navegador) pedem novo
+cadastro.
 
-**Limite conhecido:** o vetor é calculado no navegador. Quem dominar o navegador e tiver o vetor de outra pessoa pode
-forjar o envio; um vídeo da pessoa virando o rosto na ordem certa também pode passar. Para uso oficial, a conferência vai
-para o servidor ou para o equipamento homologado.
+**Limite conhecido:** prova de vida por giro de cabeça barra foto parada, não um vídeo da pessoa virando para o lado
+certo. Para uso oficial: prova de vida certificada (equipamento homologado ou serviço contratado).
 
 ## 2.1 Jornada: 4 batidas, almoço por área e reajuste
 

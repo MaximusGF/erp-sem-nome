@@ -3,7 +3,7 @@ from datetime import date
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -18,18 +18,17 @@ class DesafioIn(BaseModel):
     finalidade: Literal["CADASTRO", "MARCACAO"]
 
 
-class Passo(BaseModel):
-    acao: str = Field(max_length=10)
-    giro: float
-
-
 class CapturaIn(BaseModel):
     nonce: str = Field(max_length=64)
-    descritores: list[list[float]] = Field(max_length=10)
-    descritores_giro: list[list[float]] = Field(default_factory=list, max_length=4)  # um por movimento
-    passos: list[Passo] = Field(max_length=6)
-    foto: str | None = Field(default=None, max_length=350_000)
+    quadros: list[str] = Field(min_length=3, max_length=12)  # fotos JPEG em base64 (~3 s de câmera)
     tipo_batida: Literal["ENTRADA", "SAIDA_ALMOCO", "VOLTA_ALMOCO", "SAIDA"] | None = None  # vazio: a próxima do dia
+
+    @field_validator("quadros")
+    @classmethod
+    def _tamanho(cls, v):
+        if any(len(q) > 350_000 for q in v):
+            raise ValueError("cada foto deve ter até 250 KB")
+        return v
 
 
 class CadastroIn(CapturaIn):
@@ -46,8 +45,6 @@ def _extra(request: Request) -> dict:
 
 
 def _captura(dados: CapturaIn):
-    """O serviço lê os passos como dicionários (a mesma forma que chega do navegador)."""
-    dados.passos = [p.model_dump() for p in dados.passos]  # type: ignore[assignment]
     return dados
 
 

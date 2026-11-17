@@ -1,28 +1,60 @@
-"""Ponto facial (claude-2) — piloto: cadastro do rosto, prova de vida por desafio e marcação pelo canal do REP.
-Os vetores do rosto aqui são sintéticos (pessoa A e pessoa B); a câmera e os modelos ficam no navegador."""
+"""Ponto facial (claude-2) — piloto: cadastro do rosto, prova de vida (um giro sorteado), tablet que reconhece quem é,
+4 batidas, almoço por área e reajuste gestor → RH.
+
+O aparelho envia fotos; o servidor analisa com OpenCV (visao.py). Nos testes de regra, `visao.analisar` é trocado por um
+simulador: cada "foto" diz de quem é o rosto e para onde está virado. O OpenCV de verdade é testado à parte."""
 import base64
+import json
+import math
 import random
 
 import pytest
 
+from app.modules.ponto_facial import visao
 from test_folha_apoio import funcionario
 from test_v10_D2_ponto import _registrador, _vincular
 
 P = "/api/folha/ponto-facial"
-FOTO = "data:image/jpeg;base64," + base64.b64encode(b"\xff\xd8\xff\xe0" + b"0" * 200).decode()
 
 
 def _pessoa(semente):
     r = random.Random(semente)
-    return [r.uniform(-0.15, 0.15) for _ in range(128)]
-
-
-def _quadros(base, n, semente):
-    r = random.Random(semente)
-    return [[x + r.uniform(-0.02, 0.02) for x in base] for _ in range(n)]
+    v = [r.uniform(-0.15, 0.15) for _ in range(128)]
+    n = math.sqrt(sum(x * x for x in v))
+    return [x / n for x in v]
 
 
 A, B = _pessoa(1), _pessoa(2)
+PESSOAS = {"A": A, "B": B, "GEMEA": [x + 0.004 for x in A], "ESTRANHO": [-x for x in A]}
+
+
+def _simulado(jpeg: bytes):
+    d = json.loads(jpeg[3:].decode())
+    if d.get("p") is None:
+        return None
+    r = random.Random(d["n"])
+    v = [x + r.uniform(-0.01, 0.01) for x in PESSOAS[d["p"]]]
+    n = math.sqrt(sum(x * x for x in v))
+    return visao.Analise(giro=d["g"], vetor=[x / n for x in v], largura=0.4, rostos=1, confianca=0.95)
+
+
+@pytest.fixture(autouse=True)
+def opencv_simulado(monkeypatch):
+    monkeypatch.setattr(visao, "analisar", _simulado)
+
+
+def _foto(pessoa, giro, n):
+    return "data:image/jpeg;base64," + base64.b64encode(
+        b"\xff\xd8\xff" + json.dumps({"p": pessoa, "g": giro, "n": str(n)}).encode()).decode()
+
+
+def _quadros(d, pessoa="A", semente=0, frente=3, quem_vira=None, giro=0.35, lado=None):
+    """~3 s de câmera: olha de frente, vira para o lado pedido, volta."""
+    lado = lado or d["acao"]
+    g = giro if lado == "ESQUERDA" else -giro
+    return ([_foto(pessoa, 0.02, f"{semente}-f{i}") for i in range(frente)]
+            + [_foto(quem_vira or pessoa, g, f"{semente}-g")]
+            + [_foto(pessoa, -0.03, f"{semente}-v")])
 
 
 @pytest.fixture
@@ -43,22 +75,18 @@ def _desafio(client, h, finalidade):
     return r.json()
 
 
-def _passos(d, giro=0.3):
-    return [{"acao": a, "giro": giro if a == "ESQUERDA" else -giro} for a in d["acoes"]]
-
-
-def _cadastrar(client, h, rosto=A, semente=10):
+def _cadastrar(client, h, pessoa="A", semente=10):
     d = _desafio(client, h, "CADASTRO")
-    return client.post(f"{P}/cadastro", headers=h, json={"nonce": d["nonce"], "descritores": _quadros(rosto, 5, semente),
-                                                        "passos": _passos(d), "foto": FOTO, "aceite_termo": True,
-                                                        "descritores_giro": _quadros(rosto, 2, semente + 1)})
+    return client.post(f"{P}/cadastro", headers=h, json={"nonce": d["nonce"], "aceite_termo": True,
+                                                        "quadros": _quadros(d, pessoa, semente, frente=5)})
 
 
-def _marcar(client, h, rosto=A, semente=20):
+def _marcar(client, h, pessoa="A", semente=20, tipo=None, **kw):
     d = _desafio(client, h, "MARCACAO")
-    return client.post(f"{P}/marcar", headers=h, json={"nonce": d["nonce"], "descritores": _quadros(rosto, 3, semente),
-                                                       "passos": _passos(d), "foto": FOTO,
-                                                       "descritores_giro": _quadros(rosto, 2, semente + 1)})
+    corpo = {"nonce": d["nonce"], "quadros": _quadros(d, pessoa, semente, **kw)}
+    if tipo:
+        corpo["tipo_batida"] = tipo
+    return client.post(f"{P}/marcar", headers=h, json=corpo)
 
 
 def _colaborador(client, codigo, matricula):
@@ -78,23 +106,20 @@ def test_meu_rosto_bate_o_ponto_e_o_de_outra_pessoa_nao(client, piloto):
     _registrador(client, f["filial_id"], "SIMFACE000000001")
     meu = client.get(f"{P}/meu", headers=h).json()
     assert meu["vinculado"] and not meu["cadastrado"] and meu["pode_cadastrar"] and "LGPD" in meu["termo"]
-    sem_termo = _desafio(client, h, "CADASTRO")
-    r = client.post(f"{P}/cadastro", headers=h, json={"nonce": sem_termo["nonce"], "descritores": _quadros(A, 5, 1),
-                                                      "passos": _passos(sem_termo)})
+    d = _desafio(client, h, "CADASTRO")
+    assert d["acao"] in ("ESQUERDA", "DIREITA") and d["quadros_frente"] == 5
+    r = client.post(f"{P}/cadastro", headers=h, json={"nonce": d["nonce"], "quadros": _quadros(d, "A", 1, frente=5)})
     assert r.status_code == 422 and "termo" in r.text
     r = _cadastrar(client, h)
     assert r.status_code == 200 and r.json()["resultado"] == "CADASTRADA", r.text
-    # o próprio rosto: aprovado e registrado pelo REP (hora do registrador, comprovante)
     ok = _marcar(client, h)
     assert ok.status_code == 200, ok.text
     assert ok.json()["resultado"] == "APROVADA" and ok.json()["ponto"]["estado"] == "CONFIRMADA"
     assert ok.json()["ponto"]["comprovante_ref"] and ok.json()["distancia"] < ok.json()["limiar"]
-    # rosto de outra pessoa na mesma conta: recusado, sem marcação
-    outro = _marcar(client, h, rosto=B, semente=30)
+    outro = _marcar(client, h, pessoa="B", semente=30)
     assert outro.json()["resultado"] == "ROSTO_DIFERENTE" and "ponto" not in outro.json()
     assert outro.json()["distancia"] > outro.json()["limiar"]
     assert len(client.get("/api/folha/portal/ponto/comprovantes", headers=h).json()) == 1
-    # o RH vê as tentativas (com a miniatura de quem tentou); o colaborador não acessa a gestão
     ts = client.get(f"{P}/tentativas").json()
     assert {t["resultado"] for t in ts} >= {"CADASTRADA", "APROVADA", "ROSTO_DIFERENTE"}
     recusa = next(t for t in ts if t["resultado"] == "ROSTO_DIFERENTE")
@@ -108,63 +133,51 @@ def test_prova_de_vida_desafio_e_reenvio(client, piloto):
     f, h = _colaborador(client, "FACEB", "0001")
     _registrador(client, f["filial_id"], "SIMFACE000000002")
     assert _cadastrar(client, h).json()["resultado"] == "CADASTRADA"
-
-    def tentar(passos=None, descritores=None, nonce=None, giro=None):
-        d = _desafio(client, h, "MARCACAO")
-        corpo = {"nonce": nonce or d["nonce"], "descritores": descritores or _quadros(A, 3, random.random()),
-                 "passos": _passos(d) if passos is None else passos(d), "foto": FOTO,
-                 "descritores_giro": giro or _quadros(A, 2, random.random())}
-        return d, client.post(f"{P}/marcar", headers=h, json=corpo).json()
-
-    # ordem invertida e rosto parado (foto) não passam
-    _d, r = tentar(passos=lambda d: list(reversed(_passos(d))))
-    assert r["resultado"] == "SEM_PROVA_DE_VIDA"
-    _d, r = tentar(passos=lambda d: _passos(d, giro=0.05))
-    assert r["resultado"] == "SEM_PROVA_DE_VIDA"
-    # rosto trocado no meio da captura
-    _d, r = tentar(descritores=_quadros(A, 2, 5) + _quadros(B, 1, 6))
-    assert r["resultado"] == "CAPTURA_INCONSISTENTE"
+    # foto parada (não gira) e giro para o lado errado não passam
+    contrario = {"ESQUERDA": "DIREITA", "DIREITA": "ESQUERDA"}
+    assert _marcar(client, h, semente=40, giro=0.05).json()["resultado"] == "SEM_PROVA_DE_VIDA"
+    d = _desafio(client, h, "MARCACAO")
+    r = client.post(f"{P}/marcar", headers=h, json={"nonce": d["nonce"],
+                                                    "quadros": _quadros(d, "A", 41, lado=contrario[d["acao"]])})
+    assert r.json()["resultado"] == "SEM_PROVA_DE_VIDA" and "lado pedido" in r.json()["mensagem"]
+    # sem rosto de frente suficiente
+    d = _desafio(client, h, "MARCACAO")
+    sem = [_foto(None, 0, "x1"), _foto(None, 0, "x2"), _foto("A", 0.4, "x3")]
+    assert client.post(f"{P}/marcar", headers=h, json={"nonce": d["nonce"], "quadros": sem}).json()["resultado"] == \
+        "SEM_PROVA_DE_VIDA"
     # foto da pessoa de frente e outra cabeça virando: recusado
-    _d, r = tentar(giro=_quadros(B, 2, 7))
+    r = _marcar(client, h, semente=42, quem_vira="B").json()
     assert r["resultado"] == "CAPTURA_INCONSISTENTE" and "virou" in r["mensagem"]
-    # sem os vetores dos movimentos: recusado
-    sem = _desafio(client, h, "MARCACAO")
-    r = client.post(f"{P}/marcar", headers=h, json={"nonce": sem["nonce"], "descritores": _quadros(A, 3, 8),
-                                                    "passos": _passos(sem), "foto": FOTO})
-    assert r.status_code == 422
-    # desafio de uso único
-    d, r = tentar(descritores=_quadros(A, 3, 77))
-    assert r["resultado"] == "APROVADA"
-    # tempo esgotado no meio dos movimentos (ex.: foto na frente da câmera): registrado para o RH, sem ponto
-    _d, r = tentar(passos=lambda d: _passos(d)[:1], descritores=_quadros(A, 1, 4), giro=_quadros(A, 1, 5))
-    assert r["resultado"] == "SEM_PROVA_DE_VIDA"
-    usado = client.post(f"{P}/marcar", headers=h, json={"nonce": d["nonce"], "descritores": _quadros(A, 3, 78),
-                                                        "passos": _passos(d), "foto": FOTO,
-                                                        "descritores_giro": _quadros(A, 2, 79)}).json()
-    assert usado["resultado"] == "DESAFIO_INVALIDO"
-    # mesmo vetor reenviado com desafio novo: recusado
-    _d, r = tentar(descritores=_quadros(A, 3, 77))
-    assert r["resultado"] == "REPETIDA"
+    # aprovado; o mesmo desafio e as mesmas fotos não servem de novo
+    d = _desafio(client, h, "MARCACAO")
+    fotos = _quadros(d, "A", 77)
+    assert client.post(f"{P}/marcar", headers=h, json={"nonce": d["nonce"], "quadros": fotos}).json()["resultado"] == "APROVADA"
+    assert client.post(f"{P}/marcar", headers=h, json={"nonce": d["nonce"], "quadros": _quadros(d, "A", 78)}).json()[
+        "resultado"] == "DESAFIO_INVALIDO"
+    d2 = _desafio(client, h, "MARCACAO")
+    assert client.post(f"{P}/marcar", headers=h, json={"nonce": d2["nonce"], "quadros": fotos}).json()["resultado"] == "REPETIDA"
+    # fotos que não são JPEG, ou poucas fotos: recusado na entrada
+    d3 = _desafio(client, h, "MARCACAO")
+    png = "data:image/png;base64," + base64.b64encode(b"\x89PNG" + b"0" * 50).decode()
+    assert client.post(f"{P}/marcar", headers=h, json={"nonce": d3["nonce"], "quadros": [png] * 3}).status_code == 422
+    assert client.post(f"{P}/marcar", headers=h, json={"nonce": d3["nonce"], "quadros": fotos[:2]}).status_code == 422
     # desafio de outro usuário não serve
-    g, h2 = _colaborador(client, "FACEC", "0002")
-    d2 = _desafio(client, h2, "CADASTRO")
-    alheio = client.post(f"{P}/marcar", headers=h, json={"nonce": d2["nonce"], "descritores": _quadros(A, 3, 90),
-                                                         "passos": _passos(d2), "foto": FOTO,
-                                                         "descritores_giro": _quadros(A, 2, 91)}).json()
-    assert alheio["resultado"] == "DESAFIO_INVALIDO"
+    _g, h2 = _colaborador(client, "FACEC", "0002")
+    alheio = _desafio(client, h2, "CADASTRO")
+    r = client.post(f"{P}/marcar", headers=h, json={"nonce": alheio["nonce"], "quadros": _quadros(alheio, "A", 90)})
+    assert r.json()["resultado"] == "DESAFIO_INVALIDO"
 
 
 def test_recadastro_so_com_rh_e_bloqueio_por_tentativas(client, piloto):
     f, h = _colaborador(client, "FACED", "0001")
     _registrador(client, f["filial_id"], "SIMFACE000000003")
     assert _cadastrar(client, h).json()["resultado"] == "CADASTRADA"
-    # quem estiver com a sessão não troca o rosto
     assert client.post(f"{P}/desafios", json={"finalidade": "CADASTRO"}, headers=h).status_code == 422
     # o colaborador NÃO exclui a própria biometria: pede ao RH (LGPD), e quem exclui é o RH
     assert client.delete(f"{P}/meu", headers=h).status_code == 405
     r = client.post(f"{P}/meu/pedir-exclusao", headers=h, json={"motivo": "Não quero mais usar o rosto"})
     assert r.status_code == 200, r.text
-    assert client.get(f"{P}/meu", headers=h).json()["cadastrado"] is True  # continua ativo até o RH decidir
+    assert client.get(f"{P}/meu", headers=h).json()["cadastrado"] is True
     avisos = client.get("/api/workflow/notificacoes").json()["itens"]
     assert any("exclusão da biometria" in a["titulo"] for a in avisos)
     bio = next(b for b in client.get(f"{P}/biometrias").json() if b["funcionario_id"] == f["id"])
@@ -176,11 +189,26 @@ def test_recadastro_so_com_rh_e_bloqueio_por_tentativas(client, piloto):
     assert client.post(f"{P}/biometrias/{bio['id']}/revogar", json={"motivo": "Novo cadastro autorizado",
                                                                     "liberar_recadastro": True}).status_code == 200
     assert _cadastrar(client, h, semente=11).json()["resultado"] == "CADASTRADA"
-    # 5 recusas seguidas bloqueiam por 15 minutos
     for i in range(5):
-        assert _marcar(client, h, rosto=B, semente=100 + i).json()["resultado"] == "ROSTO_DIFERENTE"
+        assert _marcar(client, h, pessoa="B", semente=100 + i).json()["resultado"] == "ROSTO_DIFERENTE"
     r = client.post(f"{P}/desafios", json={"finalidade": "MARCACAO"}, headers=h)
     assert r.status_code == 422 and "15 minutos" in r.text
+
+
+def test_cadastro_do_motor_anterior_pede_novo_cadastro(client, piloto):
+    from app.database import SessionLocal
+    from app.modules.ponto_facial.models import BiometriaFacial
+    f, h = _colaborador(client, "FACEVELHO", "0001")
+    assert _cadastrar(client, h).json()["resultado"] == "CADASTRADA"
+    with SessionLocal() as db:
+        b = db.query(BiometriaFacial).filter_by(funcionario_id=f["id"]).one()
+        b.versao_modelo = "face-api 1.7.15 / recognition-128"
+        db.commit()
+    meu = client.get(f"{P}/meu", headers=h).json()
+    assert meu["cadastrado"] is False and meu["pode_cadastrar"] is True
+    assert _cadastrar(client, h, semente=12).json()["resultado"] == "CADASTRADA"
+    estados = sorted(b["estado"] for b in client.get(f"{P}/biometrias").json() if b["funcionario_id"] == f["id"])
+    assert estados == ["ATIVA", "REVOGADA"]
 
 
 def test_biometria_nao_entra_em_consulta_sql(client):
@@ -193,16 +221,10 @@ def test_biometria_nao_entra_em_consulta_sql(client):
         assert r.status_code in (403, 422), r.text
 
 
-
 # ---- jornada: 4 batidas, tempo de almoço por área/cargo, reajuste gestor → RH, indicadores -----------------------
 
 def _bater(client, h, semente, tipo=None):
-    d = _desafio(client, h, "MARCACAO")
-    corpo = {"nonce": d["nonce"], "descritores": _quadros(A, 3, semente), "passos": _passos(d), "foto": FOTO,
-             "descritores_giro": _quadros(A, 2, semente + 500)}
-    if tipo:
-        corpo["tipo_batida"] = tipo
-    r = client.post(f"{P}/marcar", headers=h, json=corpo)
+    r = _marcar(client, h, semente=semente, tipo=tipo)
     assert r.status_code == 200 and r.json()["resultado"] == "APROVADA", r.text
     return r.json()
 
@@ -225,31 +247,28 @@ def test_quatro_batidas_e_almoco_pela_regra_da_area(client, piloto):
     assert _cadastrar(client, h).json()["resultado"] == "CADASTRADA"
     hoje = client.get(f"{P}/meu", headers=h).json()["hoje"]
     assert [b["tipo"] for b in hoje["batidas"]] == ["ENTRADA", "SAIDA_ALMOCO", "VOLTA_ALMOCO", "SAIDA"]
-    assert hoje["proxima"] == "ENTRADA" and hoje["intervalo"]["minutos"] == 60  # padrão CLT sem regra
-    # o gestor da área propõe 15 min para o cargo (ex.: estagiário) e o RH aprova
+    assert hoje["proxima"] == "ENTRADA" and hoje["intervalo"]["minutos"] == 60
     hg = _gestor_da_area(client, f)
     corpo = {"departamento_id": f["departamento_id"], "cargo_id": f["cargo_id"], "minutos": 15,
              "motivo": "Estagiários da área: almoço de 15 minutos"}
-    assert client.post(f"{P}/regras", headers=h, json=corpo).status_code == 422  # colaborador não propõe
+    assert client.post(f"{P}/regras", headers=h, json=corpo).status_code == 422
     r = client.post(f"{P}/regras", headers=hg, json=corpo)
     assert r.status_code == 201 and r.json()["estado"] == "PENDENTE", r.text
-    assert client.get(f"{P}/meu", headers=h).json()["hoje"]["intervalo"]["minutos"] == 60  # só vale aprovada
+    assert client.get(f"{P}/meu", headers=h).json()["hoje"]["intervalo"]["minutos"] == 60
     assert client.post(f"{P}/regras/{r.json()['id']}/decidir", headers=hg,
-                       json={"aprovar": True, "parecer": "ok gestor"}).status_code == 403  # gestor não aprova
+                       json={"aprovar": True, "parecer": "ok gestor"}).status_code == 403
     ok = client.post(f"{P}/regras/{r.json()['id']}/decidir", json={"aprovar": True, "parecer": "Aprovado pelo RH"})
     assert ok.status_code == 200 and ok.json()["estado"] == "APROVADA", ok.text
     assert client.get(f"{P}/meu", headers=h).json()["hoje"]["intervalo"]["minutos"] == 15
-    # as 4 batidas na ordem; a volta do almoço antes do tempo é registrada e avisada
     assert _bater(client, h, 200)["tipo_batida"] == "ENTRADA"
     assert _bater(client, h, 210)["tipo_batida"] == "SAIDA_ALMOCO"
     volta = _bater(client, h, 220)
     assert volta["tipo_batida"] == "VOLTA_ALMOCO" and volta["intervalo_previsto"] == 15 and volta["aviso"]
     assert _bater(client, h, 230)["tipo_batida"] == "SAIDA"
-    assert _bater(client, h, 240)["tipo_batida"] == "EXTRA"  # a marcação nunca é impedida
+    assert _bater(client, h, 240)["tipo_batida"] == "EXTRA"
     hoje = client.get(f"{P}/meu", headers=h).json()["hoje"]
     assert all(b["origem"] == "ROSTO" for b in hoje["batidas"]) and hoje["proxima"] == "EXTRA"
-    ind = client.get(f"{P}/indicadores").json()
-    area = next(i for i in ind if i["departamento_id"] == f["departamento_id"])
+    area = next(i for i in client.get(f"{P}/indicadores").json() if i["departamento_id"] == f["departamento_id"])
     assert area["batidas"] == 5 and area["intervalos_curtos"] == 1
 
 
@@ -265,17 +284,14 @@ def test_batida_esquecida_vai_ao_gestor_e_depois_ao_rh(client, piloto):
     r = client.post("/api/folha/portal/justificativas", headers=h, json=pedido)
     assert r.status_code == 201 and r.json()["estado"] == "COM_GESTOR", r.text
     j = r.json()
-    # não duplica a mesma batida; outra batida do mesmo dia é outro pedido
     assert client.post("/api/folha/portal/justificativas", headers=h, json=pedido).status_code == 422
     futuro = {**pedido, "data": str(date.today()), "tipo_batida": "SAIDA",
               "hora_marcacao": (datetime.now() + timedelta(hours=2)).isoformat(timespec="seconds")}
     assert client.post("/api/folha/portal/justificativas", headers=h, json=futuro).status_code == 422
-    # aparece no dia como pedido pendente, com o "+" já usado
     dia = next(d for d in client.get(f"{P}/meu", headers=h).json()["dias"] if d["data"] == str(ontem))
     entrada = dia["batidas"][0]
     assert entrada["origem"] == "REAJUSTE" and entrada["estado"] == "COM_GESTOR" and not entrada["pode_pedir"]
     assert dia["batidas"][1]["pode_pedir"]
-    # o DP ainda não vê; o gestor vê, e precisa dar parecer
     assert all(x["id"] != j["id"] for x in client.get("/api/folha/ponto/justificativas").json()
                if x["estado"] == "ENVIADA")
     fila = client.get("/api/folha/ponto/minha-area/justificativas", headers=hg).json()
@@ -287,7 +303,6 @@ def test_batida_esquecida_vai_ao_gestor_e_depois_ao_rh(client, piloto):
     ok = client.post(f"/api/folha/ponto/minha-area/justificativas/{j['id']}/decidir", headers=hg,
                      json={"aprovar": True, "parecer": "Confirmo, estava na loja às 8h"})
     assert ok.status_code == 200 and ok.json()["estado"] == "ENVIADA", ok.text
-    # agora o RH decide; deferido vira ajuste PENDENTE de ENTRADA (a marcação original não é tocada)
     rh = client.post(f"/api/folha/ponto/justificativas/{j['id']}/decidir",
                      json={"acao": "DEFERIR", "resposta": "Deferido com o parecer do gestor"})
     assert rh.status_code == 200 and rh.json()["estado"] == "DEFERIDA", rh.text
@@ -296,7 +311,6 @@ def test_batida_esquecida_vai_ao_gestor_e_depois_ao_rh(client, piloto):
     with SessionLocal() as db:
         aj = db.get(MarcacaoAjuste, rh.json()["ajuste_id"])
         assert aj.status == "PENDENTE" and aj.tipo == "ENTRADA" and aj.data_hora.hour == 8
-    # gestor recusa outro pedido: encerra sem ir ao RH
     p2 = client.post("/api/folha/portal/justificativas", headers=h, json={
         **pedido, "tipo_batida": "SAIDA", "hora_marcacao": f"{ontem}T18:00:00", "motivo": "Saí sem bater o ponto"}).json()
     nao = client.post(f"/api/folha/ponto/minha-area/justificativas/{p2['id']}/decidir", headers=hg,
@@ -307,38 +321,25 @@ def test_batida_esquecida_vai_ao_gestor_e_depois_ao_rh(client, piloto):
     assert ind["deferidos_rh"] == 1 and ind["taxa_esquecimento"] > 0
 
 
-
 # ---- tablet da empresa: identifica quem é (1:N) e registra a próxima batida --------------------------------------------
 
-def _cadastrar_com(client, h, rosto, semente):
-    d = _desafio(client, h, "CADASTRO")
-    r = client.post(f"{P}/cadastro", headers=h, json={"nonce": d["nonce"], "descritores": _quadros(rosto, 5, semente),
-                                                      "passos": _passos(d), "foto": FOTO, "aceite_termo": True,
-                                                      "descritores_giro": _quadros(rosto, 2, semente + 1)})
-    assert r.json()["resultado"] == "CADASTRADA", r.text
-
-
-def _no_tablet(client, codigo, rosto, semente):
+def _no_tablet(client, codigo, pessoa, semente):
     ht = {"X-Totem-Token": codigo, "Authorization": ""}
     d = client.post(f"{P}/totem/desafio", headers=ht)
     assert d.status_code == 201, d.text
     d = d.json()
-    return client.post(f"{P}/totem/marcar", headers=ht, json={
-        "nonce": d["nonce"], "descritores": _quadros(rosto, 3, semente), "passos": _passos(d), "foto": FOTO,
-        "descritores_giro": _quadros(rosto, 2, semente + 1)})
+    return client.post(f"{P}/totem/marcar", headers=ht, json={"nonce": d["nonce"], "quadros": _quadros(d, pessoa, semente)})
 
 
 def test_tablet_reconhece_quem_e_e_registra_a_batida(client, tablet):
     carlos, hc = _colaborador(client, "TABCARLOS", "0001")
     ana, ha = _colaborador(client, "TABANA", "0002")
     _registrador(client, carlos["filial_id"], "SIMFACE000000020")
-    _cadastrar_com(client, hc, A, 10)
-    _cadastrar_com(client, ha, B, 20)
-    # no perfil não se bate o ponto: só no tablet
+    assert _cadastrar(client, hc, "A", 10).json()["resultado"] == "CADASTRADA"
+    assert _cadastrar(client, ha, "B", 20).json()["resultado"] == "CADASTRADA"
     r = client.post(f"{P}/desafios", headers=hc, json={"finalidade": "MARCACAO"})
     assert r.status_code == 422 and "tablet" in r.text
     assert client.get(f"{P}/meu", headers=hc).json()["pessoal"] is False
-    # o RH autoriza o tablet; sem o código (ou com código errado) nada responde
     t = client.post(f"{P}/totens", json={"nome": "Recepção", "filial_id": carlos["filial_id"]})
     assert t.status_code == 201 and t.json()["codigo"].startswith("tablet-"), t.text
     codigo = t.json()["codigo"]
@@ -348,29 +349,22 @@ def test_tablet_reconhece_quem_e_e_registra_a_batida(client, tablet):
         assert client.post(f"{P}/totem/desafio", headers=cab).status_code == 401
     assert client.post(f"{P}/totens", headers=hc, json={"nome": "X", "filial_id": carlos["filial_id"]}).status_code == 403
     assert client.get(f"{P}/totem/estado", headers={"X-Totem-Token": codigo, "Authorization": ""}).json()["nome"] == "Recepção"
-    # Carlos chega: o tablet diz quem é e registra a entrada em nome dele
-    r = _no_tablet(client, codigo, A, 100).json()
+    r = _no_tablet(client, codigo, "A", 100).json()
     assert r["resultado"] == "APROVADA" and r["nome"] == "Carlos Pereira" and r["tipo_batida"] == "ENTRADA", r
     assert r["batidas"][0]["hora"] and r["nsr"]
-    # tocou de novo logo em seguida: não duplica
-    de_novo = _no_tablet(client, codigo, A, 110).json()
+    de_novo = _no_tablet(client, codigo, "A", 110).json()
     assert de_novo["resultado"] == "JA_REGISTRADA" and de_novo["nome"] == "Carlos Pereira"
-    # Ana: outra pessoa, outra batida
-    r = _no_tablet(client, codigo, B, 120).json()
+    r = _no_tablet(client, codigo, "B", 120).json()
     assert r["resultado"] == "APROVADA" and r["nome"] == "Ana Souza" and r["tipo_batida"] == "ENTRADA"
-    # rosto que não está cadastrado: nada registrado, o RH vê a miniatura
-    estranho = [x * -1 for x in A]
-    r = _no_tablet(client, codigo, estranho, 130).json()
+    r = _no_tablet(client, codigo, "ESTRANHO", 130).json()
     assert r["resultado"] == "NAO_RECONHECIDO" and "nome" not in r
     ts = client.get(f"{P}/tentativas").json()
     nr = next(x for x in ts if x["resultado"] == "NAO_RECONHECIDO")
     assert nr["funcionario"] == "Rosto não reconhecido" and nr["pelo_tablet"]
     assert client.get(f"{P}/tentativas/{nr['id']}/foto").status_code == 200
-    # Minha jornada e ponto: o comprovante mostra a batida e que veio do tablet
     comp = client.get("/api/folha/portal/ponto/comprovantes", headers=hc).json()
     assert len(comp) == 1 and comp[0]["tipo_batida"] == "ENTRADA" and comp[0]["origem"] == "TABLET"
     assert client.get(f"{P}/meu", headers=hc).json()["hoje"]["batidas"][0]["origem"] == "ROSTO"
-    # tablet desativado pelo RH deixa de funcionar
     assert client.post(f"{P}/totens/{t.json()['id']}/desativar").status_code == 200
     assert client.post(f"{P}/totem/desafio", headers={"X-Totem-Token": codigo, "Authorization": ""}).status_code == 401
 
@@ -379,10 +373,21 @@ def test_tablet_nao_escolhe_entre_dois_rostos_muito_parecidos(client, tablet):
     carlos, hc = _colaborador(client, "TABGEM1", "0001")
     ana, ha = _colaborador(client, "TABGEM2", "0002")
     _registrador(client, carlos["filial_id"], "SIMFACE000000021")
-    gemea = [x + 0.004 for x in A]
-    _cadastrar_com(client, hc, A, 30)
-    _cadastrar_com(client, ha, gemea, 40)
+    assert _cadastrar(client, hc, "A", 30).json()["resultado"] == "CADASTRADA"
+    assert _cadastrar(client, ha, "GEMEA", 40).json()["resultado"] == "CADASTRADA"
     codigo = client.post(f"{P}/totens", json={"nome": "Loja", "filial_id": carlos["filial_id"]}).json()["codigo"]
-    r = _no_tablet(client, codigo, A, 200).json()
+    r = _no_tablet(client, codigo, "A", 200).json()
     assert r["resultado"] == "AMBIGUO" and "nome" not in r
     assert client.get("/api/folha/portal/ponto/comprovantes", headers=hc).json() == []
+
+
+# ---- OpenCV de verdade (só onde está instalado) ---------------------------------------------------------------------
+
+def test_opencv_de_verdade_carrega_e_nao_ve_rosto_em_imagem_vazia(monkeypatch):
+    cv2 = pytest.importorskip("cv2")
+    np = pytest.importorskip("numpy")
+    monkeypatch.undo()  # usa o visao.analisar real
+    assert visao.disponivel()
+    ok, jpg = cv2.imencode(".jpg", np.full((360, 480, 3), 200, np.uint8))
+    assert ok and visao.analisar(jpg.tobytes()) is None
+    assert visao.analisar(b"\xff\xd8\xffnao-e-imagem") is None

@@ -21,3 +21,6 @@ pymysql>=1.1
 # fuso horário (zoneinfo): no Windows não há base de fusos do sistema
 tzdata>=2024.1
 opentelemetry-api>=1.45.2  # claude-2 — pentest: CVE na 1.45.1 (dependencia indireta)
+# claude-2 — ponto facial: reconhecimento no servidor (YuNet + SFace)
+opencv-python-headless>=4.10
+numpy>=1.26
