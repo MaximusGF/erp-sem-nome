@@ -27,22 +27,30 @@ Situação: **piloto local**, desligado por padrão (`PONTO_FACIAL_ATIVO=false`)
 ## 2. Como funciona o piloto
 
 1. O servidor sorteia para qual lado virar o rosto (desafio de uso único, 2 min).
-2. O aparelho filma ~2,6 s guiados — de frente, vira para o lado sorteado, volta — e envia ~8 fotos JPEG pequenas
-   (cadastro: 10). Nenhum reconhecimento roda no aparelho.
-3. O servidor analisa com **OpenCV**: exige ao menos 2 fotos de frente (cadastro: 3), uma foto virada para o lado certo
-   depois delas (foto parada não gira), o mesmo rosto em todas (inclusive a virada), recusa reenvio das mesmas fotos e
+2. No aparelho, o **MediaPipe** (detector BlazeFace, ~5 ms por quadro, `frontend/public/ponto-facial/mediapipe`, ~9,8 MB
+   carregados uma vez; no tablet, já na tela inicial) só **guia** e fotografa na hora certa: de frente → virou de fato
+   para o lado pedido → voltou. Se não carregar em 2,5 s, a captura segue por tempo (~2,6 s). Ele não decide nada.
+3. O servidor analisa as fotos com **OpenCV**: ao menos 2 fotos de frente (cadastro: 3), uma foto que **mudou** para o
+   lado pedido em relação ao "de frente" da própria pessoa (giro relativo ≥ 0,20 — cada rosto e câmera têm um zero
+   diferente; foto parada ou girada como papel não muda), o mesmo rosto em todas (inclusive a virada), **prova de vida
+   passiva MiniFASNet** nas fotos de frente (foto impressa/tela = nota baixa), recusa reenvio das mesmas fotos e
    compara com o cadastro (perfil) ou identifica entre os cadastrados da filial (tablet).
 4. Aprovado, registra pelo canal do REP (`folha.v10_ponto.registrar_marcacao`): hora e NSR do registrador.
 
-**Reconhecimento (servidor, `backend/app/modules/ponto_facial/visao.py`):** OpenCV (`opencv-python-headless`) com os
-modelos do OpenCV Zoo em `ponto_facial/modelos`: YuNet 2023mar (detecção + 5 pontos, MIT, 0,2 MB) e SFace 2021dec int8
-(vetor de 128 números, Apache-2.0, 9,9 MB). ~30–70 ms por foto. Distância = 1 − cosseno; limite 0,55
-(`PONTO_FACIAL_LIMIAR`), folga de 0,10 para o segundo mais parecido no tablet. Nas fotos de teste: mesma pessoa
-0,07–0,44; pessoas diferentes 0,82–1,14. Cadastros feitos com o motor anterior (face-api, no navegador) pedem novo
-cadastro.
+**Modelos no servidor (`backend/app/modules/ponto_facial/modelos`, ver LEIA-ME.txt):** YuNet 2023mar (detecção, MIT),
+SFace 2021dec int8 (vetor de 128 números, Apache-2.0), MiniFASNet V2 + V1SE (prova de vida passiva, pesos
+Silent-Face-Anti-Spoofing Apache-2.0, ONNX do UniFace conferido por SHA-256). ~30–70 ms por foto.
+Distância = 1 − cosseno; limite 0,55 (`PONTO_FACIAL_LIMIAR`); folga de 0,10 para o segundo mais parecido no tablet.
+Prova de vida passiva: média dos dois modelos ≥ 0,5 (`PONTO_FACIAL_VIVACIDADE_MIN`); `PONTO_FACIAL_ANTIFRAUDE=OBSERVAR`
+só registra a nota (calibração), o padrão BLOQUEAR recusa. Nas fotos de teste: mesma pessoa 0,07–0,44; pessoas
+diferentes 0,82–1,14. Cadastros feitos com o motor anterior (face-api) pedem novo cadastro.
 
-**Limite conhecido:** prova de vida por giro de cabeça barra foto parada, não um vídeo da pessoa virando para o lado
-certo. Para uso oficial: prova de vida certificada (equipamento homologado ou serviço contratado).
+**Medido (teste automatizado, câmera simulada):** cadastro 4,5 s e batida no tablet ~4 s do toque ao nome na tela,
+incluindo a espera do vídeo de teste virar.
+
+**Limite conhecido:** a prova de vida passiva reduz, mas não elimina, fraude com tela de alta qualidade; antes do uso
+oficial: validação antifraude com rostos e aparelhos reais, revisão das licenças pelo jurídico, LGPD (RIPD) e a
+conformidade do REP-P.
 
 ## 2.1 Jornada: 4 batidas, almoço por área e reajuste
 

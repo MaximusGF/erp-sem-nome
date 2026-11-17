@@ -35,7 +35,8 @@ def _simulado(jpeg: bytes):
     r = random.Random(d["n"])
     v = [x + r.uniform(-0.01, 0.01) for x in PESSOAS[d["p"]]]
     n = math.sqrt(sum(x * x for x in v))
-    return visao.Analise(giro=d["g"], vetor=[x / n for x in v], largura=0.4, rostos=1, confianca=0.95)
+    return visao.Analise(giro=d["g"], vetor=[x / n for x in v], largura=0.4, rostos=1, confianca=0.95,
+                         real=d.get("r", 0.95) if abs(d["g"]) < 0.15 else None)
 
 
 @pytest.fixture(autouse=True)
@@ -43,18 +44,18 @@ def opencv_simulado(monkeypatch):
     monkeypatch.setattr(visao, "analisar", _simulado)
 
 
-def _foto(pessoa, giro, n):
+def _foto(pessoa, giro, n, real=0.95):
     return "data:image/jpeg;base64," + base64.b64encode(
-        b"\xff\xd8\xff" + json.dumps({"p": pessoa, "g": giro, "n": str(n)}).encode()).decode()
+        b"\xff\xd8\xff" + json.dumps({"p": pessoa, "g": giro, "n": str(n), "r": real}).encode()).decode()
 
 
-def _quadros(d, pessoa="A", semente=0, frente=3, quem_vira=None, giro=0.35, lado=None):
-    """~3 s de câmera: olha de frente, vira para o lado pedido, volta."""
+def _quadros(d, pessoa="A", semente=0, frente=3, quem_vira=None, giro=0.35, lado=None, real=0.95):
+    """~3 s de câmera: olha de frente, vira para o lado pedido, volta. `real`: nota do MiniFASNet nas fotos de frente."""
     lado = lado or d["acao"]
     g = giro if lado == "ESQUERDA" else -giro
-    return ([_foto(pessoa, 0.02, f"{semente}-f{i}") for i in range(frente)]
+    return ([_foto(pessoa, 0.02, f"{semente}-f{i}", real) for i in range(frente)]
             + [_foto(quem_vira or pessoa, g, f"{semente}-g")]
-            + [_foto(pessoa, -0.03, f"{semente}-v")])
+            + [_foto(pessoa, -0.03, f"{semente}-v", real)])
 
 
 @pytest.fixture
@@ -381,6 +382,22 @@ def test_tablet_nao_escolhe_entre_dois_rostos_muito_parecidos(client, tablet):
     assert client.get("/api/folha/portal/ponto/comprovantes", headers=hc).json() == []
 
 
+def test_foto_ou_tela_e_recusada_pela_prova_de_vida_passiva(client, piloto, monkeypatch):
+    f, h = _colaborador(client, "FACEFAS", "0001")
+    _registrador(client, f["filial_id"], "SIMFACE000000030")
+    assert _cadastrar(client, h).json()["resultado"] == "CADASTRADA"
+    # rosto exibido no celular de outra pessoa / foto impressa: o MiniFASNet dá nota baixa
+    r = _marcar(client, h, semente=300, real=0.12).json()
+    assert r["resultado"] == "SEM_PROVA_DE_VIDA" and "foto ou tela" in r["mensagem"]
+    t = next(x for x in client.get(f"{P}/tentativas").json() if x["resultado"] == "SEM_PROVA_DE_VIDA")
+    assert t["vivacidade"] == 0.12
+    assert _marcar(client, h, semente=301).json()["resultado"] == "APROVADA"
+    # modo de calibração: não barra, só registra a nota (para ajustar o corte com os rostos reais da empresa)
+    monkeypatch.setenv("PONTO_FACIAL_ANTIFRAUDE", "OBSERVAR")
+    assert _marcar(client, h, semente=302, real=0.12, tipo="SAIDA").json()["resultado"] == "APROVADA"
+    assert client.get(f"{P}/tentativas").json()[0]["vivacidade"] == 0.12
+
+
 # ---- OpenCV de verdade (só onde está instalado) ---------------------------------------------------------------------
 
 def test_opencv_de_verdade_carrega_e_nao_ve_rosto_em_imagem_vazia(monkeypatch):
@@ -391,3 +408,8 @@ def test_opencv_de_verdade_carrega_e_nao_ve_rosto_em_imagem_vazia(monkeypatch):
     ok, jpg = cv2.imencode(".jpg", np.full((360, 480, 3), 200, np.uint8))
     assert ok and visao.analisar(jpg.tobytes()) is None
     assert visao.analisar(b"\xff\xd8\xffnao-e-imagem") is None
+    # a prova de vida passiva (MiniFASNet) carrega e devolve uma probabilidade
+    _det, _rec, fas = visao._carregar()
+    assert len(fas) == 2
+    nota = visao._real(np.full((360, 480, 3), 128, np.uint8), (180, 100, 120, 150), fas)
+    assert 0.0 <= nota <= 1.0

@@ -73,6 +73,7 @@ class TentativaFacial(Timestamped, Base):
     ip: Mapped[str | None] = mapped_column(String(64))
     aparelho: Mapped[str | None] = mapped_column(String(200))
     tipo_batida: Mapped[str | None] = mapped_column(String(14))  # ENTRADA | SAIDA_ALMOCO | VOLTA_ALMOCO | SAIDA | EXTRA
+    vivacidade: Mapped[float | None] = mapped_column(Float)  # prova de vida passiva (MiniFASNet): 0 = foto/tela, 1 = real
     intervalo_real: Mapped[int | None]       # minutos de almoço de fato (na volta do almoço)
     intervalo_previsto: Mapped[int | None]   # minutos da regra vigente
 

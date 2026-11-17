@@ -42,11 +42,25 @@ TERMO = (
 )
 ACOES = ("ESQUERDA", "DIREITA")
 VALIDADE_DESAFIO = timedelta(minutes=2)
-GIRO_MINIMO = 0.20          # deslocamento do nariz em relação ao meio dos olhos, em distâncias entre os olhos
-FRONTAL = 0.15              # até isso conta como "de frente"
+GIRO_MINIMO = 0.20          # quanto o rosto precisa MUDAR para o lado pedido, em relação à posição de frente da própria
+#                             pessoa (nariz x meio dos olhos, em distâncias entre os olhos). Relativo: cada rosto e cada
+#                             câmera têm um "zero" diferente; foto parada ou girada como papel não muda nada.
+FRONTAL = 0.22              # até isso (absoluto) conta como "de frente"
 COERENCIA_MAXIMA = 0.40     # distância (1 - cosseno) entre as fotos de frente da MESMA captura (troca de rosto = recusa)
 COERENCIA_GIRO = 0.60       # rosto virado x rosto de frente: mesma pessoa (foto de frente + cabeça de outro = recusa)
 QUADROS_MAXIMO = 12
+
+
+def antifraude_modo() -> str:
+    """BLOQUEAR (padrão): foto/tela é recusada. OBSERVAR: só registra a nota, para calibrar sem barrar ninguém."""
+    return "OBSERVAR" if os.getenv("PONTO_FACIAL_ANTIFRAUDE", "").strip().upper() == "OBSERVAR" else "BLOQUEAR"
+
+
+def vivacidade_minima() -> float:
+    try:
+        return min(max(float(os.getenv("PONTO_FACIAL_VIVACIDADE_MIN", "0.5")), 0.1), 0.95)
+    except ValueError:
+        return 0.5
 QUADRO_MAXIMO = 250_000
 FALHAS_PARA_BLOQUEIO = 5
 JANELA_BLOQUEIO = timedelta(minutes=15)
@@ -219,7 +233,8 @@ def _registrar(db: Session, ctx, f: Funcionario | None, d: DesafioFacial | None,
                         finalidade=finalidade, resultado=resultado, mensagem=mensagem, foto=foto,
                         ip=extra.get("ip"), aparelho=(extra.get("aparelho") or "")[:200] or None,
                         distancia=extra.get("distancia"), limiar=extra.get("limiar"),
-                        assinatura=extra.get("assinatura"), tipo_batida=extra.get("tipo_batida"))
+                        assinatura=extra.get("assinatura"), tipo_batida=extra.get("tipo_batida"),
+                        vivacidade=extra.get("vivacidade"))
     db.add(t)
     db.flush()
     return t
@@ -249,8 +264,9 @@ def _conferir_captura(db: Session, ctx, finalidade: str, dados, extra: dict):
                                             "Não consegui ver o rosto de frente. Fique de frente, com luz no rosto, "
                                             "e tente de novo", extra, foto)
     lado = d.acoes.split(",")[0]
-    virou = [i for i, a in enumerate(analises) if a and i > frente[0] and
-             (a.giro >= GIRO_MINIMO if lado == "ESQUERDA" else a.giro <= -GIRO_MINIMO)]
+    sinal = 1 if lado == "ESQUERDA" else -1
+    base = sum(analises[i].giro for i in frente) / len(frente)  # o "de frente" desta pessoa nesta câmera
+    virou = [i for i, a in enumerate(analises) if a and i > frente[0] and sinal * (a.giro - base) >= GIRO_MINIMO]
     if not virou:
         return f, d, None, foto, _registrar(db, ctx, f, d, finalidade, "SEM_PROVA_DE_VIDA",
                                             "O rosto não virou para o lado pedido (foto parada não passa). "
@@ -260,6 +276,13 @@ def _conferir_captura(db: Session, ctx, finalidade: str, dados, extra: dict):
     if pior > COERENCIA_MAXIMA:
         return f, d, None, foto, _registrar(db, ctx, f, d, finalidade, "CAPTURA_INCONSISTENTE",
                                             "As fotos não parecem ser do mesmo rosto: comece de novo", extra, foto)
+    notas = [analises[i].real for i in frente if analises[i].real is not None]
+    if notas:
+        extra["vivacidade"] = round(sum(notas) / len(notas), 3)
+        if antifraude_modo() == "BLOQUEAR" and extra["vivacidade"] < vivacidade_minima():
+            return f, d, None, foto, _registrar(db, ctx, f, d, finalidade, "SEM_PROVA_DE_VIDA",
+                                                "Parece foto ou tela, não um rosto ao vivo. Olhe direto para a câmera, "
+                                                "com luz no rosto, e tente de novo", extra, foto)
     media = _media(vs)
     if min(_dist(analises[i].vetor, media) for i in virou) > COERENCIA_GIRO:
         return f, d, None, foto, _registrar(db, ctx, f, d, finalidade, "CAPTURA_INCONSISTENTE",
@@ -382,7 +405,8 @@ def tentativa_out(db: Session, t: TentativaFacial, com_distancia: bool = True) -
             "mensagem": t.mensagem, "distancia": t.distancia if com_distancia else None, "limiar": t.limiar,
             "tem_foto": t.foto is not None, "tentativa_ponto_id": t.tentativa_ponto_id, "ip": t.ip,
             "aparelho": t.aparelho, "funcionario_id": t.funcionario_id, "tipo_batida": t.tipo_batida,
-            "intervalo_real": t.intervalo_real, "intervalo_previsto": t.intervalo_previsto}
+            "intervalo_real": t.intervalo_real, "intervalo_previsto": t.intervalo_previsto,
+            "vivacidade": t.vivacidade}
 
 
 def tentativas(db: Session, ctx, funcionario_id: int | None = None) -> list[dict]:

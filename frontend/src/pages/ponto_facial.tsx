@@ -1,6 +1,6 @@
 // claude-2 — Ponto facial (piloto): cadastro do rosto no perfil e batida no tablet da empresa, pelo canal do relógio (REP).
-// O aparelho só filma ~3 segundos guiados (de frente → vira para o lado sorteado → volta) e envia as fotos; o servidor
-// reconhece com OpenCV (YuNet + SFace). Nada de modelo é baixado no aparelho: a batida leva poucos segundos.
+// No aparelho, o MediaPipe (detector leve, ~5 ms por quadro) só GUIA a pessoa e fotografa na hora certa: de frente →
+// vira para o lado sorteado → volta. O servidor decide tudo com OpenCV (YuNet + SFace + MiniFASNet).
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, dataBR, getColigada, getFilial, getToken, hoje } from '../api'
 import Modal from '../components/Modal'
@@ -58,12 +58,42 @@ function soltarCamera(manter: boolean) {
   setTimeout(() => { if (emUso === 0 && camera) { camera.getTracks().forEach(t => t.stop()); camera = null } }, 400)
 }
 
+// ---- MediaPipe: detector de rosto no aparelho (carregado uma vez; no tablet, já na tela inicial) ----------------------
+const MP = '/ponto-facial/mediapipe'
+let detector: Promise<any> | null = null
+export function carregarDetector(): Promise<any> {
+  if (!detector) {
+    detector = (async () => {
+      const mp: any = await import(/* @vite-ignore */ `${MP}/vision_bundle.mjs`)
+      const arquivos = await mp.FilesetResolver.forVisionTasks(`${MP}/wasm`)
+      return mp.FaceDetector.createFromOptions(arquivos, {
+        baseOptions: { modelAssetPath: `${MP}/blaze_face_short_range.tflite`, delegate: 'CPU' },
+        runningMode: 'VIDEO', minDetectionConfidence: 0.6 })
+    })()
+    detector.catch(() => { detector = null })
+  }
+  return detector
+}
+
+/** Rosto principal do quadro: giro (+ = virou para a ESQUERDA da pessoa, imagem crua) e largura relativa. */
+function lerRosto(det: any, v: HTMLVideoElement): { giro: number; largura: number } | null {
+  const r = det.detectForVideo(v, performance.now())
+  const faces = (r?.detections ?? []).filter((f: any) => f.keypoints?.length >= 3)
+  if (!faces.length) return null
+  const f = faces.reduce((a: any, b: any) => ((b.boundingBox?.width ?? 0) > (a.boundingBox?.width ?? 0) ? b : a))
+  const W = v.videoWidth || 1, H = v.videoHeight || 1
+  const [o1, o2, nariz] = f.keypoints
+  const olhos = Math.hypot((o2.x - o1.x) * W, (o2.y - o1.y) * H) || 1
+  return { giro: ((nariz.x - (o1.x + o2.x) / 2) * W) / olhos, largura: (f.boundingBox?.width ?? 0) / W }
+}
+
 function Captura({ finalidade, aceite, tipo, tablet, onFim }: { finalidade: 'CADASTRO' | 'MARCACAO'; aceite?: boolean; tipo?: string
   tablet?: string  // código do tablet da empresa: identifica quem é, sem login; a câmera fica aberta para a próxima pessoa
   onFim: (r: Resposta | null, erro?: string) => void }) {
   const video = useRef<HTMLVideoElement>(null)
   const [etapa, setEtapa] = useState('PREPARANDO')
   const [dica, setDica] = useState('Abrindo a câmera…')
+  const [medida, setMedida] = useState('')
 
   useEffect(() => {
     const vivo = { current: true }  // por execução do efeito (o modo estrito do React roda o efeito duas vezes)
@@ -91,16 +121,56 @@ function Captura({ finalidade, aceite, tipo, tablet, onFim }: { finalidade: 'CAD
           return canvas.toDataURL('image/jpeg', 0.75)
         }
         const quadros: string[] = []
-        // ~2,6 s: de frente, vira para o lado sorteado, volta (foto parada não gira)
-        setEtapa('FRENTE'); setDica(INSTRUCAO.FRENTE)
-        await espera(350)
-        for (let i = 0; i < (d.quadros_frente ?? 3); i++) { if (!vivo.current) return; quadros.push(foto()); await espera(170) }
-        setEtapa(d.acao); setDica(INSTRUCAO[d.acao])
-        await espera(450)
-        for (let i = 0; i < 4; i++) { if (!vivo.current) return; quadros.push(foto()); await espera(220) }
-        setEtapa('VOLTA'); setDica(INSTRUCAO.VOLTA)
-        await espera(300)
-        quadros.push(foto())
+        const nFrente = d.quadros_frente ?? 3
+        const det = await Promise.race([carregarDetector().catch(() => null), espera(2500).then(() => null)])
+        if (det) {
+          // guiado pelo MediaPipe: fotografa quando o rosto está de frente, quando virou de fato e quando voltou.
+          // O giro é medido em relação ao "de frente" da própria pessoa (cada rosto e câmera têm um zero diferente).
+          const FRENTE = 0.35, VIROU = 0.30, VOLTOU = 0.15, fim = performance.now() + 15_000
+          const sinal = d.acao === 'ESQUERDA' ? 1 : -1
+          let fase = 'FRENTE', ultima = 0, viradas = 0, base = 0
+          const bases: number[] = []
+          setEtapa('FRENTE'); setDica(INSTRUCAO.FRENTE)
+          while (vivo.current && performance.now() < fim) {
+            await espera(40)
+            const r = lerRosto(det, v)
+            if (!r) { setDica(fase === 'FRENTE' || fase === 'VOLTA' ? 'Não encontrei o rosto: olhe para a câmera, com luz no rosto' : 'Vire um pouco menos'); continue }
+            const rel = fase === 'FRENTE' ? r.giro : r.giro - base
+            setMedida(`${fase === 'FRENTE' ? 'giro' : 'virada'} ${rel >= 0 ? '+' : ''}${rel.toFixed(2)}`)
+            if (r.largura < 0.16) { setDica('Aproxime o rosto da câmera'); continue }
+            const agora = performance.now()
+            if (fase === 'FRENTE') {
+              setDica(INSTRUCAO.FRENTE)
+              if (Math.abs(r.giro) < FRENTE && agora - ultima > 130) {
+                quadros.push(foto()); ultima = agora; bases.push(r.giro)
+                if (quadros.length >= nFrente) {
+                  base = bases.reduce((a, b) => a + b, 0) / bases.length
+                  fase = d.acao; setEtapa(d.acao); setDica(INSTRUCAO[d.acao])
+                }
+              }
+            } else if (fase === d.acao) {
+              setDica(INSTRUCAO[d.acao])
+              const certo = sinal * (r.giro - base) >= VIROU
+              if (certo && agora - ultima > 90) {
+                quadros.push(foto()); ultima = agora; viradas++
+                if (viradas >= 2) { fase = 'VOLTA'; setEtapa('VOLTA'); setDica(INSTRUCAO.VOLTA) }
+              }
+            } else if (Math.abs(r.giro - base) < VOLTOU) { quadros.push(foto()); break }
+          }
+          if (!vivo.current) return
+          if (quadros.length < 3) throw new Error('Não consegui ver o rosto. Fique de frente para a câmera, com luz no rosto, e tente de novo.')
+        } else {
+          // sem o detector (aparelho antigo ou ainda carregando): ~2,6 s por tempo
+          setEtapa('FRENTE'); setDica(INSTRUCAO.FRENTE)
+          await espera(350)
+          for (let i = 0; i < nFrente; i++) { if (!vivo.current) return; quadros.push(foto()); await espera(170) }
+          setEtapa(d.acao); setDica(INSTRUCAO[d.acao])
+          await espera(450)
+          for (let i = 0; i < 4; i++) { if (!vivo.current) return; quadros.push(foto()); await espera(220) }
+          setEtapa('VOLTA'); setDica(INSTRUCAO.VOLTA)
+          await espera(300)
+          quadros.push(foto())
+        }
         if (!vivo.current) return
         setEtapa('ENVIANDO'); setDica(INSTRUCAO.ENVIANDO)
         const corpo: any = { nonce: d.nonce, quadros }
@@ -127,6 +197,7 @@ function Captura({ finalidade, aceite, tipo, tablet, onFim }: { finalidade: 'CAD
     </div>
     <p className="facial-instrucao">{dica}</p>
     <div className="facial-passos">{passos.map((p, i) => <span key={p} className={i < atual ? 'feito' : i === atual ? 'atual' : ''} />)}</div>
+    {medida && <p className="muted facial-medida">{medida}</p>}
   </div>
 }
 
@@ -202,7 +273,7 @@ export function MeuPontoFacial() {
     api(`${F}/meu`).then(d => { setM(d); setErro(''); setTipo(d.hoje?.proxima && d.hoje.proxima !== 'EXTRA' ? d.hoje.proxima : '') })
       .catch(e => setErro(e.message))
   }, [])
-  useEffect(() => { carregar() }, [carregar])
+  useEffect(() => { carregar(); carregarDetector().catch(() => undefined) }, [carregar])
   const fim = useCallback((r: any, e?: string) => {
     setCaptura(null); setResposta(r); setErro(e ?? ''); carregar()
   }, [carregar])
@@ -542,6 +613,7 @@ export function TotemPonto() {
   const [res, setRes] = useState<any>(null)
   const [agora, setAgora] = useState(new Date())
   useEffect(() => { const i = setInterval(() => setAgora(new Date()), 1000); return () => clearInterval(i) }, [])
+  useEffect(() => { if (codigo) carregarDetector().catch(() => undefined) }, [codigo])  // pronto antes do 1º toque
   useEffect(() => {
     if (!codigo) return
     doTablet(codigo, '/totem/estado').then(d => { setInfo(d); setErro('') }).catch((e: any) => {
