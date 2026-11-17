@@ -208,6 +208,7 @@ export const AREAS: Area[] = [
         ['/financeiro/recorrentes', 'Pagamentos recorrentes', 'FIN_RECORRENTES'], ['/financeiro/prestacoes', 'Prestação de contas', 'FIN_PRESTACAO'],
         ['/financeiro/emprestimos', 'Empréstimos e financiamentos', 'FIN_EMPRESTIMOS']] },
       { nome: 'Caixa e bancos', telas: [['/financeiro/caixa', 'Caixa e tesouraria', 'FIN_EXTRATO'],
+        ['/financeiro/fluxo-diario', 'Fluxo de caixa diário', 'FIN_FLUXO_DIARIO'], // claude-2 — fluxo de caixa diário
         ['/financeiro/programacao', 'Programação de pagamentos', 'FIN_PROGRAMACAO'], ['/financeiro/extrato', 'Extrato de caixa', 'FIN_EXTRATO'],
         ['/financeiro/fluxo', 'Fluxo de caixa', 'FIN_FLUXO'], ['/financeiro/contas', 'Contas bancárias', 'FIN_CONTAS'],
         ['/bancario/pagamentos', 'Fábrica de pagamentos', 'BAN_PAGAMENTOS'], ['/bancario/retornos', 'Retornos e conciliação', 'BAN_PAGAMENTOS'],

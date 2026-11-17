@@ -21,6 +21,7 @@ function modulo<T extends object>(carregar: () => Promise<T>): T {
 const Area = lazy(() => import('./pages/Area'))
 const Login = lazy(() => import('./pages/Login'))
 const RedefinirSenha = lazy(() => import('./pages/Login').then(m => ({ default: m.RedefinirSenha })))  // claude-2 — esqueci minha senha
+const FluxoDiario = lazy(() => import('./pages/fluxo_diario'))  // claude-2 — fluxo de caixa diário
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const C = modulo(() => import('./pages/cadastros'))
 const Movimentos = lazy(() => import('./pages/Movimentos'))
@@ -129,6 +130,7 @@ const PortalCliente = lazy(() => import('./pages/portal_cliente'))
 const PortalFornecedor = lazy(() => import('./pages/portal_fornecedor'))
 
 const ROTAS: [string, React.ReactNode][] = [
+  ['/financeiro/fluxo-diario', <FluxoDiario />],  // claude-2 — fluxo de caixa diário
   ['/', <Dashboard />], ['/area/:id', <Area />],
   // claude-1 — comercial
   ['/crm/leads', <Crm.Leads />], ['/crm/oportunidades', <Crm.Oportunidades />], ['/crm/carteira', <Crm.Carteira />], ['/crm/arquitetos', <Crm.FichaArquiteto />], ['/crm/qr-evento', <Crm.QrEvento />], // claude-2 — V10 pacote C
