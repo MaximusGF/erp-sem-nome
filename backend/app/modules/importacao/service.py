@@ -54,20 +54,30 @@ def ler(nome: str, conteudo: bytes, separador: str | None = None, codificacao: s
         linhas = [dict(zip(cabecalho, linha)) for linha in bruto[linha_cabecalho:]
                   if any(v not in (None, "") for v in linha)]
         return "XLSX", linhas
-    texto = conteudo.decode(codificacao, errors="replace")
+    # claude-2: exportações do TOTVS e de planilhas antigas vêm em Windows-1252 e com quebra de linha \r ou \r\n;
+    # antes o leitor quebrava (erro 500) e o separador informado alterava o csv.excel global do Python.
+    try:
+        texto = conteudo.decode(codificacao)
+    except UnicodeDecodeError:
+        texto = conteudo.decode("cp1252", errors="replace")
+    texto = texto.lstrip("\ufeff")
     if not texto.strip():
         return "CSV", []
     if separador:
-        dialeto = csv.excel
-        dialeto.delimiter = separador
+        class dialeto(csv.excel):  # noqa: N801 — cópia local, nunca o csv.excel compartilhado
+            delimiter = separador
     else:
         try:
             dialeto = csv.Sniffer().sniff(texto.splitlines()[0], delimiters=";,\t|")
         except csv.Error:
             dialeto = csv.excel
-    leitor = csv.DictReader(io.StringIO(texto), dialect=dialeto)
-    return "CSV", [{(k or "").strip().lower(): v for k, v in linha.items()}
-                   for linha in leitor if any((v or "").strip() for v in linha.values() if v is not None)]
+    try:
+        leitor = csv.DictReader(io.StringIO(texto, newline=""), dialect=dialeto)
+        return "CSV", [{(k or "").strip().lower(): v for k, v in linha.items()}
+                       for linha in leitor if any((v or "").strip() for v in linha.values() if v is not None)]
+    except csv.Error as exc:
+        raise RegraNegocio(f"Não foi possível ler o CSV ({exc}). Salve de novo como \"CSV (separado por "
+                           "ponto e vírgula)\" ou envie em Excel (.xlsx)") from None
 
 
 def _ler_zip(conteudo: bytes) -> list[dict]:
