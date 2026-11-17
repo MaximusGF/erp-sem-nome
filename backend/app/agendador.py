@@ -217,6 +217,7 @@ def _b_eficacia_capa(db: Session) -> str:
 
 
 def _ja_rodou_hoje(db: Session, rotina: str) -> bool:
+    from app.modules.workflow.models import ExecucaoRotina  # claude-2: faltava (NameError nas rotinas diárias)
     hoje = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
     return db.scalar(select(ExecucaoRotina.id).where(ExecucaoRotina.rotina == rotina, ExecucaoRotina.sucesso.is_(True),
                                                      ExecucaoRotina.inicio >= hoje).limit(1)) is not None
