@@ -31,6 +31,8 @@ FUNCOES_PROIBIDAS = ("pg_sleep", "pg_read_file", "pg_read_binary_file", "pg_ls_d
 TABELAS_PROTEGIDAS = ("usuarios", "sessoes", "senha_historico", "certificados_digitais", "chaves_api",
                       "politica_senha", "usuario_acessos", "usuario_filiais", "integracoes", "auditoria",
                       "auditoria_alteracoes")
+# claude-2: conversas do chat interno são privadas de quem participa; não entram em consulta SQL
+TABELAS_PROTEGIDAS = TABELAS_PROTEGIDAS + ("chat_conversas", "chat_participantes", "chat_mensagens")
 # claude-1 — dicionário: colunas com segredo (senha, hash de login, token, chave cifrada). A tabela que tiver uma
 # delas também fica protegida — `SELECT *` não pode devolver segredo — e não aparece no dicionário de dados.
 COLUNA_SENSIVEL = re.compile(
