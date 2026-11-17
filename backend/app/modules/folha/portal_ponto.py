@@ -24,7 +24,9 @@ from app.modules.importacao.extra_models import MarcacaoPonto
 from app.modules.seguranca.service import Contexto, get_ctx, perm
 
 TIPOS = ("ESQUECIMENTO", "AUSENCIA", "INCONSISTENCIA", "OUTROS")
-ATIVAS = ("RASCUNHO", "ENVIADA", "EM_ANALISE", "COMPLEMENTACAO", "DEFERIDA")
+ATIVAS = ("RASCUNHO", "COM_GESTOR", "ENVIADA", "EM_ANALISE", "COMPLEMENTACAO", "DEFERIDA")
+TIPOS_BATIDA = ("ENTRADA", "SAIDA_ALMOCO", "VOLTA_ALMOCO", "SAIDA")  # claude-2 — ponto facial
+SENTIDO_BATIDA = {"ENTRADA": "ENTRADA", "SAIDA_ALMOCO": "SAIDA", "VOLTA_ALMOCO": "ENTRADA", "SAIDA": "SAIDA"}
 LIMITE_ANEXO = 5 * 1024 * 1024
 MAX_DIAS = 62
 
@@ -46,6 +48,11 @@ class JustificativaPonto(Timestamped, Base):
     decisor_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
     decidido_em: Mapped[datetime | None]
     ajuste_id: Mapped[int | None] = mapped_column(ForeignKey("rh_marcacoes.id"))
+    # claude-2 — ponto facial: qual das 4 batidas faltou e o parecer do gestor da área (antes do DP)
+    tipo_batida: Mapped[str | None] = mapped_column(String(14))  # ENTRADA | SAIDA_ALMOCO | VOLTA_ALMOCO | SAIDA
+    gestor_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    gestor_parecer: Mapped[str | None] = mapped_column(Text)
+    gestor_decidido_em: Mapped[datetime | None]
 
 
 class JustificativaAnexo(Base):
@@ -108,7 +115,8 @@ def out(db: Session, j: JustificativaPonto) -> dict:
     return d
 
 
-def _duplicada(db: Session, f: Funcionario, tipo: str, dia: date, ocorrencia_id, marcacao_id, ignorar=0) -> bool:
+def _duplicada(db: Session, f: Funcionario, tipo: str, dia: date, ocorrencia_id, marcacao_id, ignorar=0,
+               tipo_batida: str | None = None) -> bool:
     st = select(JustificativaPonto.id).where(JustificativaPonto.funcionario_id == f.id,
                                              JustificativaPonto.estado.in_(ATIVAS), JustificativaPonto.id != ignorar)
     if ocorrencia_id:
@@ -117,6 +125,8 @@ def _duplicada(db: Session, f: Funcionario, tipo: str, dia: date, ocorrencia_id,
         st = st.where(JustificativaPonto.marcacao_importada_id == marcacao_id)
     else:
         st = st.where(JustificativaPonto.data == dia, JustificativaPonto.tipo == tipo)
+        if tipo_batida:  # claude-2 — esquecimentos de batidas diferentes no mesmo dia são pedidos distintos
+            st = st.where(JustificativaPonto.tipo_batida == tipo_batida)
     return db.scalar(st) is not None
 
 
@@ -141,12 +151,17 @@ def criar(db: Session, ctx, dados) -> JustificativaPonto:
             raise HTTPException(404, "Marcação não encontrada")
     if dados.hora_marcacao and dados.hora_marcacao.date() != dia:
         raise RegraNegocio("O horário informado deve ser do mesmo dia justificado")
-    if _duplicada(db, f, dados.tipo, dia, dados.ocorrencia_id, dados.marcacao_importada_id):
+    tipo_batida = getattr(dados, "tipo_batida", None)
+    if tipo_batida and dados.tipo != "ESQUECIMENTO":
+        raise RegraNegocio("O tipo da batida só se informa em esquecimento")
+    if tipo_batida and dados.hora_marcacao and dados.hora_marcacao > datetime.now():
+        raise RegraNegocio("Não se pede reajuste de horário futuro")
+    if _duplicada(db, f, dados.tipo, dia, dados.ocorrencia_id, dados.marcacao_importada_id, tipo_batida=tipo_batida):
         raise RegraNegocio("Já existe justificativa em andamento para esta ocorrência/marcação")
     j = JustificativaPonto(filial_id=f.filial_id, funcionario_id=f.id, solicitante_id=ctx.usuario.id, tipo=dados.tipo,
                            data=dia, hora_marcacao=dados.hora_marcacao, ocorrencia_id=dados.ocorrencia_id,
                            marcacao_importada_id=dados.marcacao_importada_id, motivo=(dados.motivo or "").strip(),
-                           estado="RASCUNHO")
+                           estado="RASCUNHO", tipo_batida=tipo_batida)
     db.add(j)
     db.flush()
     if dados.enviar:
@@ -203,14 +218,86 @@ def enviar(db: Session, ctx, j: JustificativaPonto) -> JustificativaPonto:
     motivo_valido(j.motivo, "Motivo")
     if j.tipo == "ESQUECIMENTO" and j.hora_marcacao is None:
         raise RegraNegocio("Esquecimento: informe o horário da marcação que faltou")
-    j.estado = "ENVIADA"
-    _avisar_dp(db, ctx, j, db.get(Funcionario, j.funcionario_id))
+    f = db.get(Funcionario, j.funcionario_id)
+    gestor = gestor_da_area(db, f, excluir=j.solicitante_id)  # claude-2 — o gestor da área decide antes do DP
+    if gestor:
+        j.estado, j.gestor_id = "COM_GESTOR", gestor
+        from app.modules.workflow.notificacoes import notificar
+        quando = f" às {j.hora_marcacao:%H:%M}" if j.hora_marcacao else ""
+        notificar(db, gestor, "PONTO", f"Reajuste de ponto para aprovar: {f.nome}"[:150],
+                  f"{rotulo_batida(j)} em {j.data:%d/%m/%Y}{quando}. Motivo: {j.motivo}"[:300],
+                  "/folha/ponto-facial/minha-area", f"justificativa-gestor:{j.id}", "INFO", "JUSTIFICATIVA_GESTOR", j.id)
+    else:
+        j.estado = "ENVIADA"
+        _avisar_dp(db, ctx, j, f)
+    db.flush()
+    return j
+
+
+# ---- claude-2 — gestor da área (ponto facial): aprova o reajuste com parecer antes de ir ao DP --------------------
+
+ROTULO_BATIDA = {"ENTRADA": "Entrada", "SAIDA_ALMOCO": "Saída para o almoço", "VOLTA_ALMOCO": "Volta do almoço",
+                 "SAIDA": "Saída"}
+
+
+def rotulo_batida(j: JustificativaPonto) -> str:
+    return ROTULO_BATIDA.get(j.tipo_batida or "", j.tipo.title())
+
+
+def _usuario_do_funcionario(db: Session, funcionario_id: int | None) -> int | None:
+    if not funcionario_id:
+        return None
+    return db.scalar(select(IdentidadeFuncionario.usuario_id).where(
+        IdentidadeFuncionario.funcionario_id == funcionario_id, IdentidadeFuncionario.status == "VINCULADA"))
+
+
+def gestor_da_area(db: Session, f: Funcionario, excluir: int | None = None) -> int | None:
+    """Usuário do responsável pelo departamento do funcionário. Se o próprio funcionário é o responsável, sobe para o
+    departamento-pai. Sem responsável com usuário vinculado, o pedido segue direto para o DP (como antes)."""
+    from app.modules.folha.models import Departamento
+    dep = db.get(Departamento, f.departamento_id)
+    vistos = set()
+    while dep is not None and dep.id not in vistos:
+        vistos.add(dep.id)
+        if dep.responsavel_id and dep.responsavel_id != f.id:
+            u = _usuario_do_funcionario(db, dep.responsavel_id)
+            return u if u and u != excluir else None
+        dep = db.get(Departamento, dep.pai_id) if dep.pai_id else None
+    return None
+
+
+def departamentos_geridos(db: Session, usuario_id: int) -> list[int]:
+    from app.modules.folha.models import Departamento
+    fids = list(db.scalars(select(IdentidadeFuncionario.funcionario_id).where(
+        IdentidadeFuncionario.usuario_id == usuario_id, IdentidadeFuncionario.status == "VINCULADA")))
+    if not fids:
+        return []
+    return list(db.scalars(select(Departamento.id).where(Departamento.responsavel_id.in_(fids))))
+
+
+def decidir_gestor(db: Session, ctx, j: JustificativaPonto, aprovar: bool, parecer: str | None) -> JustificativaPonto:
+    if j.estado != "COM_GESTOR" or j.gestor_id != ctx.usuario.id:
+        raise RegraNegocio("Este pedido não está aguardando a sua aprovação")
+    j.gestor_parecer = motivo_valido(parecer, "Parecer do gestor", 5)
+    j.gestor_decidido_em = datetime.now()
+    from app.modules.workflow.notificacoes import notificar, resolver_origem
+    resolver_origem(db, "JUSTIFICATIVA_GESTOR", j.id)
+    if aprovar:
+        j.estado = "ENVIADA"
+        _avisar_dp(db, ctx, j, db.get(Funcionario, j.funcionario_id))
+        notificar(db, j.solicitante_id, "PONTO", "Reajuste de ponto aprovado pelo gestor",
+                  f"{rotulo_batida(j)} em {j.data:%d/%m/%Y}: seguiu para o RH. {j.gestor_parecer}"[:300],
+                  "/meu-espaco/ponto-facial")
+    else:
+        j.estado, j.resposta, j.decisor_id, j.decidido_em = "INDEFERIDA", j.gestor_parecer, ctx.usuario.id, datetime.now()
+        notificar(db, j.solicitante_id, "PONTO", "Reajuste de ponto recusado pelo gestor",
+                  f"{rotulo_batida(j)} em {j.data:%d/%m/%Y}. {j.gestor_parecer}"[:300], "/meu-espaco/ponto-facial")
     db.flush()
     return j
 
 
 def cancelar(db: Session, j: JustificativaPonto) -> JustificativaPonto:
-    if j.estado not in ("RASCUNHO", "ENVIADA", "COMPLEMENTACAO"):
+    if j.estado not in ("RASCUNHO", "COM_GESTOR", "ENVIADA", "COMPLEMENTACAO"):
         raise RegraNegocio("Justificativa em análise ou já decidida não pode ser cancelada")
     j.estado = "CANCELADA"
     db.flush()
@@ -239,7 +326,7 @@ def decidir(db: Session, ctx, j: JustificativaPonto, acao: str, resposta: str | 
             ponto._competencia_aberta(db, f, j.hora_marcacao.date())
             aj = MarcacaoAjuste(filial_id=f.filial_id, funcionario_id=f.id, solicitante_id=j.solicitante_id,
                                 status="PENDENTE", operacao="INCLUSAO", data_hora=j.hora_marcacao.replace(second=0),
-                                tipo="ENTRADA", origem="MANUAL",
+                                tipo=SENTIDO_BATIDA.get(j.tipo_batida or "", "ENTRADA"), origem="MANUAL",
                                 justificativa=f"Justificativa do colaborador #{j.id}: {j.motivo}"[:2000])
             db.add(aj)
             db.flush()
@@ -272,6 +359,7 @@ class JustificativaIn(BaseModel):
     ocorrencia_id: int | None = None
     marcacao_importada_id: int | None = None
     enviar: bool = False
+    tipo_batida: Literal["ENTRADA", "SAIDA_ALMOCO", "VOLTA_ALMOCO", "SAIDA"] | None = None  # claude-2 — ponto facial
 
 
 class DecisaoIn(BaseModel):
@@ -351,6 +439,29 @@ def dp_decidir(id: int, dados: DecisaoIn, ctx: Contexto = Depends(perm("RH_PONTO
     if j is None or j.filial_id not in ctx.filiais_ids:
         raise HTTPException(404, "Justificativa não encontrada")
     decidir(db, ctx, j, dados.acao, dados.resposta)
+    db.commit()
+    return out(db, j)
+
+
+# claude-2 — gestor da área: pedidos de reajuste aguardando o parecer dele
+class ParecerGestorIn(BaseModel):
+    aprovar: bool
+    parecer: str = Field(min_length=5, max_length=2000)
+
+
+@router.get("/ponto/minha-area/justificativas")
+def gestor_justificativas(ctx: Contexto = Depends(perm("RH_PORTAL", "consultar")), db: Session = Depends(get_db)):
+    return [out(db, j) for j in db.scalars(select(JustificativaPonto).where(
+        JustificativaPonto.gestor_id == ctx.usuario.id).order_by(JustificativaPonto.id.desc()).limit(200))]
+
+
+@router.post("/ponto/minha-area/justificativas/{id}/decidir")
+def gestor_decidir(id: int, dados: ParecerGestorIn, ctx: Contexto = Depends(perm("RH_PORTAL", "consultar")),
+                   db: Session = Depends(get_db)):
+    j = db.get(JustificativaPonto, id)
+    if j is None or j.gestor_id != ctx.usuario.id:
+        raise HTTPException(404, "Pedido não encontrado")
+    decidir_gestor(db, ctx, j, dados.aprovar, dados.parecer)
     db.commit()
     return out(db, j)
 

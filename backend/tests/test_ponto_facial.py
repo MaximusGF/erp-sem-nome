@@ -1,0 +1,300 @@
+"""Ponto facial (claude-2) — piloto: cadastro do rosto, prova de vida por desafio e marcação pelo canal do REP.
+Os vetores do rosto aqui são sintéticos (pessoa A e pessoa B); a câmera e os modelos ficam no navegador."""
+import base64
+import random
+
+import pytest
+
+from test_folha_apoio import funcionario
+from test_v10_D2_ponto import _registrador, _vincular
+
+P = "/api/folha/ponto-facial"
+FOTO = "data:image/jpeg;base64," + base64.b64encode(b"\xff\xd8\xff\xe0" + b"0" * 200).decode()
+
+
+def _pessoa(semente):
+    r = random.Random(semente)
+    return [r.uniform(-0.15, 0.15) for _ in range(128)]
+
+
+def _quadros(base, n, semente):
+    r = random.Random(semente)
+    return [[x + r.uniform(-0.02, 0.02) for x in base] for _ in range(n)]
+
+
+A, B = _pessoa(1), _pessoa(2)
+
+
+@pytest.fixture
+def piloto(monkeypatch):
+    monkeypatch.setenv("PONTO_FACIAL_ATIVO", "true")
+
+
+def _desafio(client, h, finalidade):
+    r = client.post(f"{P}/desafios", json={"finalidade": finalidade}, headers=h)
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def _passos(d, giro=0.3):
+    return [{"acao": a, "giro": giro if a == "ESQUERDA" else -giro} for a in d["acoes"]]
+
+
+def _cadastrar(client, h, rosto=A, semente=10):
+    d = _desafio(client, h, "CADASTRO")
+    return client.post(f"{P}/cadastro", headers=h, json={"nonce": d["nonce"], "descritores": _quadros(rosto, 5, semente),
+                                                        "passos": _passos(d), "foto": FOTO, "aceite_termo": True,
+                                                        "descritores_giro": _quadros(rosto, 2, semente + 1)})
+
+
+def _marcar(client, h, rosto=A, semente=20):
+    d = _desafio(client, h, "MARCACAO")
+    return client.post(f"{P}/marcar", headers=h, json={"nonce": d["nonce"], "descritores": _quadros(rosto, 3, semente),
+                                                       "passos": _passos(d), "foto": FOTO,
+                                                       "descritores_giro": _quadros(rosto, 2, semente + 1)})
+
+
+def _colaborador(client, codigo, matricula):
+    f = funcionario(client, matricula)
+    _u, cab = _vincular(client, f, codigo)
+    return f, cab
+
+
+def test_desligado_por_padrao(client):
+    _f, h = _colaborador(client, "FACEOFF", "0001")
+    assert client.get(f"{P}/meu", headers=h).json()["ativo"] is False
+    assert client.post(f"{P}/desafios", json={"finalidade": "CADASTRO"}, headers=h).status_code == 422
+
+
+def test_meu_rosto_bate_o_ponto_e_o_de_outra_pessoa_nao(client, piloto):
+    f, h = _colaborador(client, "FACEA", "0001")
+    _registrador(client, f["filial_id"], "SIMFACE000000001")
+    meu = client.get(f"{P}/meu", headers=h).json()
+    assert meu["vinculado"] and not meu["cadastrado"] and meu["pode_cadastrar"] and "LGPD" in meu["termo"]
+    sem_termo = _desafio(client, h, "CADASTRO")
+    r = client.post(f"{P}/cadastro", headers=h, json={"nonce": sem_termo["nonce"], "descritores": _quadros(A, 5, 1),
+                                                      "passos": _passos(sem_termo)})
+    assert r.status_code == 422 and "termo" in r.text
+    r = _cadastrar(client, h)
+    assert r.status_code == 200 and r.json()["resultado"] == "CADASTRADA", r.text
+    # o próprio rosto: aprovado e registrado pelo REP (hora do registrador, comprovante)
+    ok = _marcar(client, h)
+    assert ok.status_code == 200, ok.text
+    assert ok.json()["resultado"] == "APROVADA" and ok.json()["ponto"]["estado"] == "CONFIRMADA"
+    assert ok.json()["ponto"]["comprovante_ref"] and ok.json()["distancia"] < ok.json()["limiar"]
+    # rosto de outra pessoa na mesma conta: recusado, sem marcação
+    outro = _marcar(client, h, rosto=B, semente=30)
+    assert outro.json()["resultado"] == "ROSTO_DIFERENTE" and "ponto" not in outro.json()
+    assert outro.json()["distancia"] > outro.json()["limiar"]
+    assert len(client.get("/api/folha/portal/ponto/comprovantes", headers=h).json()) == 1
+    # o RH vê as tentativas (com a miniatura de quem tentou); o colaborador não acessa a gestão
+    ts = client.get(f"{P}/tentativas").json()
+    assert {t["resultado"] for t in ts} >= {"CADASTRADA", "APROVADA", "ROSTO_DIFERENTE"}
+    recusa = next(t for t in ts if t["resultado"] == "ROSTO_DIFERENTE")
+    foto = client.get(f"{P}/tentativas/{recusa['id']}/foto")
+    assert foto.status_code == 200 and foto.headers["content-type"] == "image/jpeg"
+    assert client.get(f"{P}/tentativas", headers=h).status_code == 403
+    assert client.get(f"{P}/biometrias").json()[0]["estado"] == "ATIVA"
+
+
+def test_prova_de_vida_desafio_e_reenvio(client, piloto):
+    f, h = _colaborador(client, "FACEB", "0001")
+    _registrador(client, f["filial_id"], "SIMFACE000000002")
+    assert _cadastrar(client, h).json()["resultado"] == "CADASTRADA"
+
+    def tentar(passos=None, descritores=None, nonce=None, giro=None):
+        d = _desafio(client, h, "MARCACAO")
+        corpo = {"nonce": nonce or d["nonce"], "descritores": descritores or _quadros(A, 3, random.random()),
+                 "passos": _passos(d) if passos is None else passos(d), "foto": FOTO,
+                 "descritores_giro": giro or _quadros(A, 2, random.random())}
+        return d, client.post(f"{P}/marcar", headers=h, json=corpo).json()
+
+    # ordem invertida e rosto parado (foto) não passam
+    _d, r = tentar(passos=lambda d: list(reversed(_passos(d))))
+    assert r["resultado"] == "SEM_PROVA_DE_VIDA"
+    _d, r = tentar(passos=lambda d: _passos(d, giro=0.05))
+    assert r["resultado"] == "SEM_PROVA_DE_VIDA"
+    # rosto trocado no meio da captura
+    _d, r = tentar(descritores=_quadros(A, 2, 5) + _quadros(B, 1, 6))
+    assert r["resultado"] == "CAPTURA_INCONSISTENTE"
+    # foto da pessoa de frente e outra cabeça virando: recusado
+    _d, r = tentar(giro=_quadros(B, 2, 7))
+    assert r["resultado"] == "CAPTURA_INCONSISTENTE" and "virou" in r["mensagem"]
+    # sem os vetores dos movimentos: recusado
+    sem = _desafio(client, h, "MARCACAO")
+    r = client.post(f"{P}/marcar", headers=h, json={"nonce": sem["nonce"], "descritores": _quadros(A, 3, 8),
+                                                    "passos": _passos(sem), "foto": FOTO})
+    assert r.status_code == 422
+    # desafio de uso único
+    d, r = tentar(descritores=_quadros(A, 3, 77))
+    assert r["resultado"] == "APROVADA"
+    # tempo esgotado no meio dos movimentos (ex.: foto na frente da câmera): registrado para o RH, sem ponto
+    _d, r = tentar(passos=lambda d: _passos(d)[:1], descritores=_quadros(A, 1, 4), giro=_quadros(A, 1, 5))
+    assert r["resultado"] == "SEM_PROVA_DE_VIDA"
+    usado = client.post(f"{P}/marcar", headers=h, json={"nonce": d["nonce"], "descritores": _quadros(A, 3, 78),
+                                                        "passos": _passos(d), "foto": FOTO,
+                                                        "descritores_giro": _quadros(A, 2, 79)}).json()
+    assert usado["resultado"] == "DESAFIO_INVALIDO"
+    # mesmo vetor reenviado com desafio novo: recusado
+    _d, r = tentar(descritores=_quadros(A, 3, 77))
+    assert r["resultado"] == "REPETIDA"
+    # desafio de outro usuário não serve
+    g, h2 = _colaborador(client, "FACEC", "0002")
+    d2 = _desafio(client, h2, "CADASTRO")
+    alheio = client.post(f"{P}/marcar", headers=h, json={"nonce": d2["nonce"], "descritores": _quadros(A, 3, 90),
+                                                         "passos": _passos(d2), "foto": FOTO,
+                                                         "descritores_giro": _quadros(A, 2, 91)}).json()
+    assert alheio["resultado"] == "DESAFIO_INVALIDO"
+
+
+def test_recadastro_so_com_rh_e_bloqueio_por_tentativas(client, piloto):
+    f, h = _colaborador(client, "FACED", "0001")
+    _registrador(client, f["filial_id"], "SIMFACE000000003")
+    assert _cadastrar(client, h).json()["resultado"] == "CADASTRADA"
+    # quem estiver com a sessão não troca o rosto
+    assert client.post(f"{P}/desafios", json={"finalidade": "CADASTRO"}, headers=h).status_code == 422
+    # o colaborador NÃO exclui a própria biometria: pede ao RH (LGPD), e quem exclui é o RH
+    assert client.delete(f"{P}/meu", headers=h).status_code == 405
+    r = client.post(f"{P}/meu/pedir-exclusao", headers=h, json={"motivo": "Não quero mais usar o rosto"})
+    assert r.status_code == 200, r.text
+    assert client.get(f"{P}/meu", headers=h).json()["cadastrado"] is True  # continua ativo até o RH decidir
+    avisos = client.get("/api/workflow/notificacoes").json()["itens"]
+    assert any("exclusão da biometria" in a["titulo"] for a in avisos)
+    bio = next(b for b in client.get(f"{P}/biometrias").json() if b["funcionario_id"] == f["id"])
+    assert client.post(f"{P}/biometrias/{bio['id']}/revogar", headers=h, json={"motivo": "teste"}).status_code == 403
+    assert client.post(f"{P}/biometrias/{bio['id']}/revogar", json={"motivo": "Exclusão pedida pelo colaborador",
+                                                                    "liberar_recadastro": False}).status_code == 200
+    assert client.get(f"{P}/meu", headers=h).json()["pode_cadastrar"] is False
+    assert client.post(f"{P}/desafios", json={"finalidade": "MARCACAO"}, headers=h).status_code == 422
+    assert client.post(f"{P}/biometrias/{bio['id']}/revogar", json={"motivo": "Novo cadastro autorizado",
+                                                                    "liberar_recadastro": True}).status_code == 200
+    assert _cadastrar(client, h, semente=11).json()["resultado"] == "CADASTRADA"
+    # 5 recusas seguidas bloqueiam por 15 minutos
+    for i in range(5):
+        assert _marcar(client, h, rosto=B, semente=100 + i).json()["resultado"] == "ROSTO_DIFERENTE"
+    r = client.post(f"{P}/desafios", json={"finalidade": "MARCACAO"}, headers=h)
+    assert r.status_code == 422 and "15 minutos" in r.text
+
+
+def test_biometria_nao_entra_em_consulta_sql(client):
+    from test_consultas_modulos_claude2 import _modulo_de, _previa
+    dic = client.get("/api/consultas/dicionario").json()
+    tabelas = {"rh_biometrias_faciais", "rh_ponto_facial_desafios", "rh_ponto_facial_tentativas"}
+    assert not tabelas & set(_modulo_de(dic))
+    for t in tabelas:
+        r = _previa(client, f"SELECT * FROM {t}")
+        assert r.status_code in (403, 422), r.text
+
+
+
+# ---- jornada: 4 batidas, tempo de almoço por área/cargo, reajuste gestor → RH, indicadores -----------------------
+
+def _bater(client, h, semente, tipo=None):
+    d = _desafio(client, h, "MARCACAO")
+    corpo = {"nonce": d["nonce"], "descritores": _quadros(A, 3, semente), "passos": _passos(d), "foto": FOTO,
+             "descritores_giro": _quadros(A, 2, semente + 500)}
+    if tipo:
+        corpo["tipo_batida"] = tipo
+    r = client.post(f"{P}/marcar", headers=h, json=corpo)
+    assert r.status_code == 200 and r.json()["resultado"] == "APROVADA", r.text
+    return r.json()
+
+
+def _gestor_da_area(client, f_colab):
+    """Ana (0002) vira responsável pelo departamento do Carlos (0001), com usuário vinculado."""
+    from app.database import SessionLocal
+    from app.modules.folha.models import Departamento
+    ana = funcionario(client, "0002")
+    _u, hg = _vincular(client, ana, "GESTORAREA")
+    with SessionLocal() as db:
+        db.get(Departamento, f_colab["departamento_id"]).responsavel_id = ana["id"]
+        db.commit()
+    return hg
+
+
+def test_quatro_batidas_e_almoco_pela_regra_da_area(client, piloto):
+    f, h = _colaborador(client, "FACEJOR", "0001")
+    _registrador(client, f["filial_id"], "SIMFACE000000010")
+    assert _cadastrar(client, h).json()["resultado"] == "CADASTRADA"
+    hoje = client.get(f"{P}/meu", headers=h).json()["hoje"]
+    assert [b["tipo"] for b in hoje["batidas"]] == ["ENTRADA", "SAIDA_ALMOCO", "VOLTA_ALMOCO", "SAIDA"]
+    assert hoje["proxima"] == "ENTRADA" and hoje["intervalo"]["minutos"] == 60  # padrão CLT sem regra
+    # o gestor da área propõe 15 min para o cargo (ex.: estagiário) e o RH aprova
+    hg = _gestor_da_area(client, f)
+    corpo = {"departamento_id": f["departamento_id"], "cargo_id": f["cargo_id"], "minutos": 15,
+             "motivo": "Estagiários da área: almoço de 15 minutos"}
+    assert client.post(f"{P}/regras", headers=h, json=corpo).status_code == 422  # colaborador não propõe
+    r = client.post(f"{P}/regras", headers=hg, json=corpo)
+    assert r.status_code == 201 and r.json()["estado"] == "PENDENTE", r.text
+    assert client.get(f"{P}/meu", headers=h).json()["hoje"]["intervalo"]["minutos"] == 60  # só vale aprovada
+    assert client.post(f"{P}/regras/{r.json()['id']}/decidir", headers=hg,
+                       json={"aprovar": True, "parecer": "ok gestor"}).status_code == 403  # gestor não aprova
+    ok = client.post(f"{P}/regras/{r.json()['id']}/decidir", json={"aprovar": True, "parecer": "Aprovado pelo RH"})
+    assert ok.status_code == 200 and ok.json()["estado"] == "APROVADA", ok.text
+    assert client.get(f"{P}/meu", headers=h).json()["hoje"]["intervalo"]["minutos"] == 15
+    # as 4 batidas na ordem; a volta do almoço antes do tempo é registrada e avisada
+    assert _bater(client, h, 200)["tipo_batida"] == "ENTRADA"
+    assert _bater(client, h, 210)["tipo_batida"] == "SAIDA_ALMOCO"
+    volta = _bater(client, h, 220)
+    assert volta["tipo_batida"] == "VOLTA_ALMOCO" and volta["intervalo_previsto"] == 15 and volta["aviso"]
+    assert _bater(client, h, 230)["tipo_batida"] == "SAIDA"
+    assert _bater(client, h, 240)["tipo_batida"] == "EXTRA"  # a marcação nunca é impedida
+    hoje = client.get(f"{P}/meu", headers=h).json()["hoje"]
+    assert all(b["origem"] == "ROSTO" for b in hoje["batidas"]) and hoje["proxima"] == "EXTRA"
+    ind = client.get(f"{P}/indicadores").json()
+    area = next(i for i in ind if i["departamento_id"] == f["departamento_id"])
+    assert area["batidas"] == 5 and area["intervalos_curtos"] == 1
+
+
+def test_batida_esquecida_vai_ao_gestor_e_depois_ao_rh(client, piloto):
+    from datetime import date, datetime, timedelta
+    f, h = _colaborador(client, "FACEESQ", "0001")
+    _registrador(client, f["filial_id"], "SIMFACE000000011")
+    assert _cadastrar(client, h).json()["resultado"] == "CADASTRADA"
+    hg = _gestor_da_area(client, f)
+    ontem = date.today() - timedelta(days=1)
+    pedido = {"tipo": "ESQUECIMENTO", "data": str(ontem), "tipo_batida": "ENTRADA",
+              "hora_marcacao": f"{ontem}T08:02:00", "motivo": "Esqueci de bater ao chegar", "enviar": True}
+    r = client.post("/api/folha/portal/justificativas", headers=h, json=pedido)
+    assert r.status_code == 201 and r.json()["estado"] == "COM_GESTOR", r.text
+    j = r.json()
+    # não duplica a mesma batida; outra batida do mesmo dia é outro pedido
+    assert client.post("/api/folha/portal/justificativas", headers=h, json=pedido).status_code == 422
+    futuro = {**pedido, "data": str(date.today()), "tipo_batida": "SAIDA",
+              "hora_marcacao": (datetime.now() + timedelta(hours=2)).isoformat(timespec="seconds")}
+    assert client.post("/api/folha/portal/justificativas", headers=h, json=futuro).status_code == 422
+    # aparece no dia como pedido pendente, com o "+" já usado
+    dia = next(d for d in client.get(f"{P}/meu", headers=h).json()["dias"] if d["data"] == str(ontem))
+    entrada = dia["batidas"][0]
+    assert entrada["origem"] == "REAJUSTE" and entrada["estado"] == "COM_GESTOR" and not entrada["pode_pedir"]
+    assert dia["batidas"][1]["pode_pedir"]
+    # o DP ainda não vê; o gestor vê, e precisa dar parecer
+    assert all(x["id"] != j["id"] for x in client.get("/api/folha/ponto/justificativas").json()
+               if x["estado"] == "ENVIADA")
+    fila = client.get("/api/folha/ponto/minha-area/justificativas", headers=hg).json()
+    assert [x["id"] for x in fila] == [j["id"]]
+    assert client.post(f"/api/folha/ponto/minha-area/justificativas/{j['id']}/decidir", headers=h,
+                       json={"aprovar": True, "parecer": "eu mesmo aprovo"}).status_code == 404
+    area = client.get(f"{P}/minha-area", headers=hg).json()
+    assert area["gestor"] and any(e["funcionario_id"] == f["id"] for e in area["equipe"])
+    ok = client.post(f"/api/folha/ponto/minha-area/justificativas/{j['id']}/decidir", headers=hg,
+                     json={"aprovar": True, "parecer": "Confirmo, estava na loja às 8h"})
+    assert ok.status_code == 200 and ok.json()["estado"] == "ENVIADA", ok.text
+    # agora o RH decide; deferido vira ajuste PENDENTE de ENTRADA (a marcação original não é tocada)
+    rh = client.post(f"/api/folha/ponto/justificativas/{j['id']}/decidir",
+                     json={"acao": "DEFERIR", "resposta": "Deferido com o parecer do gestor"})
+    assert rh.status_code == 200 and rh.json()["estado"] == "DEFERIDA", rh.text
+    from app.database import SessionLocal
+    from app.modules.folha.rh_models import MarcacaoAjuste
+    with SessionLocal() as db:
+        aj = db.get(MarcacaoAjuste, rh.json()["ajuste_id"])
+        assert aj.status == "PENDENTE" and aj.tipo == "ENTRADA" and aj.data_hora.hour == 8
+    # gestor recusa outro pedido: encerra sem ir ao RH
+    p2 = client.post("/api/folha/portal/justificativas", headers=h, json={
+        **pedido, "tipo_batida": "SAIDA", "hora_marcacao": f"{ontem}T18:00:00", "motivo": "Saí sem bater o ponto"}).json()
+    nao = client.post(f"/api/folha/ponto/minha-area/justificativas/{p2['id']}/decidir", headers=hg,
+                      json={"aprovar": False, "parecer": "Saiu às 17h, não às 18h"})
+    assert nao.json()["estado"] == "INDEFERIDA"
+    ind = next(i for i in client.get(f"{P}/indicadores?de={ontem}").json() if i["departamento_id"] == f["departamento_id"])
+    assert ind["reajustes"] == 2 and ind["aprovados_gestor"] == 1 and ind["recusados_gestor"] == 1
+    assert ind["deferidos_rh"] == 1 and ind["taxa_esquecimento"] > 0

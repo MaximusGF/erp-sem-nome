@@ -945,3 +945,51 @@ dl.ficha:not(:has(> div)) dt { margin: 0; }
 .fluxo-item-topo { display: flex; justify-content: space-between; gap: 10px; font-variant-numeric: tabular-nums; }
 .fluxo-item .botoes { margin-top: 4px; justify-content: flex-start; }
 @media (max-width: 1100px) { .fluxo-layout { grid-template-columns: minmax(0, 1fr); } .fluxo-conversa { position: static; max-height: none; } }
+
+/* claude-2 — ponto facial (piloto): câmera espelhada com guia oval, instrução grande e passos da prova de vida */
+.facial-cartao { max-width: 560px; }
+.facial-captura { display: grid; gap: var(--esp-3); justify-items: center; }
+.facial-video { position: relative; width: 100%; max-width: 480px; aspect-ratio: 4 / 3; border-radius: var(--radius-lg);
+  overflow: hidden; background: var(--grafite); }
+.facial-video video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.facial-guia { position: absolute; inset: 10% 32%; border: 2px solid rgba(255, 255, 255, .85); border-radius: 50%;
+  box-shadow: 0 0 0 999px rgba(26, 26, 26, .35); transition: transform var(--duracao); pointer-events: none; }
+.facial-guia.esquerda { transform: translateX(-8%); border-left-width: 6px; }
+.facial-guia.direita { transform: translateX(8%); border-right-width: 6px; }
+.facial-instrucao { font-size: 18px; font-weight: 600; text-align: center; color: var(--olive-texto); margin: 0; min-height: 2.6em; }
+.facial-passos { display: flex; gap: var(--esp-2); }
+.facial-passos span { width: 28px; height: 6px; border-radius: 3px; background: var(--areia); }
+.facial-passos span.feito { background: var(--olive); }
+.facial-passos span.atual { background: var(--olive-100); outline: 1px solid var(--olive); }
+.facial-medida { font-variant-numeric: tabular-nums; margin: 0; }
+.facial-termo { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: var(--esp-3) var(--esp-4); line-height: 1.55; }
+.facial-aceite { display: flex; gap: var(--esp-2); align-items: flex-start; margin: var(--esp-3) 0; }
+.facial-aceite input { margin-top: 3px; }
+.facial-bater { font-size: 16px; padding: 12px 22px; }
+.facial-mini { width: 72px; height: auto; border-radius: var(--radius-sm); border: 1px solid var(--border); transform: scaleX(-1); }
+@media (max-width: 600px) { .facial-video { aspect-ratio: 3 / 4; } .facial-guia { inset: 14% 18%; } } /* claude-2 — ponto facial: celular em pé */
+/* claude-2 — ponto facial: as 4 batidas do dia, "+" da batida esquecida e atalho do gestor */
+.fp-hoje { max-width: 760px; display: grid; gap: var(--esp-3); }
+.fp-hoje-topo { display: flex; justify-content: space-between; align-items: baseline; gap: var(--esp-3); flex-wrap: wrap; }
+.fp-hoje-topo h2 { margin: 0; }
+.fp-slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--esp-2); }
+.fp-slot { display: grid; gap: 4px; align-content: start; padding: var(--esp-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.fp-slot.proxima { border-color: var(--olive); background: var(--olive-50); }
+.fp-slot-rotulo { font-size: var(--tam-pequeno); color: var(--muted); }
+.fp-slot-obs { font-size: var(--tam-micro); }
+.fp-hora { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.fp-slots .fp-hora { font-size: 22px; }
+.fp-reajuste { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+.fp-falta { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); }
+.fp-mais { width: 28px; height: 28px; min-height: 0; padding: 0; border-radius: 50%; font-size: 18px; line-height: 1; font-weight: 600;
+  color: var(--olive-texto); border: 1px dashed var(--olive); background: var(--surface); }
+.fp-mais:hover:not(:disabled) { background: var(--olive-50); }
+.fp-volta { margin: 0; color: var(--olive-texto); }
+.fp-bater { display: flex; gap: var(--esp-3); align-items: end; flex-wrap: wrap; }
+.fp-bater label { display: flex; flex-direction: column; gap: 4px; font-size: var(--tam-pequeno); color: var(--muted); }
+.fp-qual { margin: 0 0 var(--esp-2); text-align: center; font-weight: 600; font-size: 16px; }
+.fp-grade td { white-space: nowrap; }
+a.card.fp-gestor, .fp-gestor { display: flex; align-items: baseline; justify-content: space-between; gap: var(--esp-3); flex-wrap: wrap; text-decoration: none; color: inherit; max-width: 760px; }
+.fp-lgpd { margin-top: var(--esp-4); }
+@media (max-width: 600px) { .fp-slots { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

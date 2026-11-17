@@ -125,12 +125,14 @@ const Bi = modulo(() => import('./pages/bi')) // claude-1 — BI
 // claude-1 — portais
 const Ptl = modulo(() => import('./pages/portais'))
 const D2 = modulo(() => import('./pages/rh_v10_d2')) // claude-2 — V10 pacote D2
+const PF = modulo(() => import('./pages/ponto_facial')) // claude-2 — ponto facial (piloto)
 const V10E = modulo(() => import('./pages/v10_pacote_e')) // claude-2 — V10 pacote E
 const PortalCliente = lazy(() => import('./pages/portal_cliente'))
 const PortalFornecedor = lazy(() => import('./pages/portal_fornecedor'))
 
 const ROTAS: [string, React.ReactNode][] = [
   ['/financeiro/fluxo-diario', <FluxoDiario />],  // claude-2 — fluxo de caixa diário
+  ['/meu-espaco/ponto-facial', <PF.MeuPontoFacial />], ['/folha/ponto-facial', <PF.GestaoPontoFacial />], ['/folha/ponto-facial/minha-area', <PF.MinhaAreaPonto />],  // claude-2 — ponto facial (piloto)
   ['/', <Dashboard />], ['/area/:id', <Area />],
   // claude-1 — comercial
   ['/crm/leads', <Crm.Leads />], ['/crm/oportunidades', <Crm.Oportunidades />], ['/crm/carteira', <Crm.Carteira />], ['/crm/arquitetos', <Crm.FichaArquiteto />], ['/crm/qr-evento', <Crm.QrEvento />], // claude-2 — V10 pacote C

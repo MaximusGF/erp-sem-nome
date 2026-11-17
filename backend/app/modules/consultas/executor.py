@@ -33,6 +33,8 @@ TABELAS_PROTEGIDAS = ("usuarios", "sessoes", "senha_historico", "certificados_di
                       "auditoria_alteracoes")
 # claude-2: conversas do chat interno são privadas de quem participa; não entram em consulta SQL
 TABELAS_PROTEGIDAS = TABELAS_PROTEGIDAS + ("chat_conversas", "chat_participantes", "chat_mensagens")
+# claude-2: biometria facial é dado sensível (LGPD art. 11): vetores, desafios e miniaturas fora da consulta SQL
+TABELAS_PROTEGIDAS = TABELAS_PROTEGIDAS + ("rh_biometrias_faciais", "rh_ponto_facial_desafios", "rh_ponto_facial_tentativas")
 # claude-1 — dicionário: colunas com segredo (senha, hash de login, token, chave cifrada). A tabela que tiver uma
 # delas também fica protegida — `SELECT *` não pode devolver segredo — e não aparece no dicionário de dados.
 COLUNA_SENSIVEL = re.compile(
