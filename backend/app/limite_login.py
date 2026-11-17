@@ -30,6 +30,8 @@ def _confiavel(ip: str | None) -> bool:
         return False
     try:
         endereco = ipaddress.ip_address(ip)
+        if isinstance(endereco, ipaddress.IPv6Address) and endereco.ipv4_mapped:  # claude-2: ::ffff:10.x (Railway)
+            endereco = endereco.ipv4_mapped
     except ValueError:
         return False
     return any(endereco in rede for rede in _redes_confiaveis())
@@ -39,6 +41,8 @@ def ip_cliente(request: Request) -> str | None:
     """IP de quem chamou. Atrás do nginx/Caddy (proxies confiáveis) vale o X-Real-IP que o nginx repassa, ou o
     último endereço não confiável do X-Forwarded-For; conexões diretas usam o endereço do socket."""
     direto = request.client.host if request.client else None
+    if direto and direto.startswith("::ffff:") and "." in direto:  # claude-2: IPv4 embutido em IPv6
+        direto = direto[7:]
     if not _confiavel(direto):
         return direto
     real = (request.headers.get("x-real-ip") or "").strip()
