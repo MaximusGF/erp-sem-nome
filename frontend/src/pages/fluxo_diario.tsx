@@ -238,34 +238,61 @@ function Avulso({ v, data, exec, onFechar }: { v: any; data: string; exec: (f: (
 }
 
 function Transferencia({ v, data, exec, onFechar }: { v: any; data: string; exec: (f: () => Promise<unknown>, m?: string) => Promise<boolean>; onFechar: () => void }) {
-  const [f, setF] = useState<any>({ conta_origem_id: '', conta_destino_id: '', valor: '', modalidade: 'CAIXA', historico: '' })
-  const de = v.contas.find((c: any) => c.id === Number(f.conta_origem_id))
-  const para = v.contas.find((c: any) => c.id === Number(f.conta_destino_id))
-  const entreEmpresas = de && para && de.coligada_id !== para.coligada_id
+  // claude-2: o tipo vem primeiro — entre contas da mesma empresa ou entre empresas do grupo (coligadas)
+  const empresas = v.empresas.filter((e: any) => e.acoes.includes('aprovar'))
+  const [f, setF] = useState<any>({ tipo: 'CONTAS', empresa_origem: empresas[0]?.id ?? '', empresa_destino: '',
+    conta_origem_id: '', conta_destino_id: '', valor: '', modalidade: 'CAIXA', historico: '' })
+  const entre = f.tipo === 'EMPRESAS'
+  const destinoEmpresa = entre ? Number(f.empresa_destino) : Number(f.empresa_origem)
+  const contasDe = (empresa: number) => v.contas.filter((c: any) => c.coligada_id === empresa)
+  const origens = contasDe(Number(f.empresa_origem))
+  const destinos = contasDe(destinoEmpresa).filter((c: any) => c.id !== Number(f.conta_origem_id))
+  const nomeEmpresa = (id: number) => v.empresas.find((e: any) => e.id === id)?.nome
+  const muda = (campos: any) => setF((x: any) => ({ ...x, ...campos }))
   const salvar = async (e: React.FormEvent) => {
     e.preventDefault()
     if (await exec(() => api(`${F}/dias/${data}/transferencias`, { body: { conta_origem_id: Number(f.conta_origem_id),
-      conta_destino_id: Number(f.conta_destino_id), valor: Number(f.valor), modalidade: entreEmpresas ? f.modalidade : null,
+      conta_destino_id: Number(f.conta_destino_id), valor: Number(f.valor), modalidade: entre ? f.modalidade : null,
       historico: f.historico || null } }), 'Transferência registrada.')) onFechar()
   }
-  const nome = (c: any) => `${c.descricao} · ${v.empresas.find((e: any) => e.id === c.coligada_id)?.nome}`
   return <Modal titulo="Transferência" onFechar={onFechar}>
-    <form onSubmit={salvar}><div className="form">
-      <label className="span2">Sai de<select required value={f.conta_origem_id} onChange={e => setF({ ...f, conta_origem_id: e.target.value })}><option value="">Escolha…</option>
-        {v.contas.map((c: any) => <option key={c.id} value={c.id}>{nome(c)}</option>)}</select></label>
-      <label className="span2">Entra em<select required value={f.conta_destino_id} onChange={e => setF({ ...f, conta_destino_id: e.target.value })}><option value="">Escolha…</option>
-        {v.contas.filter((c: any) => c.id !== Number(f.conta_origem_id)).map((c: any) => <option key={c.id} value={c.id}>{nome(c)}</option>)}</select></label>
-      <label>Valor (R$)<input type="number" min="0.01" step="0.01" required value={f.valor} onChange={e => setF({ ...f, valor: e.target.value })} /></label>
-      <label className="span3">Histórico<input value={f.historico} onChange={e => setF({ ...f, historico: e.target.value })} /></label>
-      {entreEmpresas && <fieldset className="preferencia span4"><legend>Entre empresas diferentes: o que está sendo feito?</legend>
+    <form onSubmit={salvar}>
+      <fieldset className="preferencia"><legend>Tipo de transferência</legend>
         <div className="segmentado">
-          <label className={f.modalidade === 'CAIXA' ? 'marcado' : ''}><input type="radio" name="mod" checked={f.modalidade === 'CAIXA'} onChange={() => setF({ ...f, modalidade: 'CAIXA' })} />Movimentação de caixa</label>
-          <label className={f.modalidade === 'EMPRESTIMO' ? 'marcado' : ''}><input type="radio" name="mod" checked={f.modalidade === 'EMPRESTIMO'} onChange={() => setF({ ...f, modalidade: 'EMPRESTIMO' })} />Empréstimo entre coligadas</label>
+          <label className={!entre ? 'marcado' : ''}><input type="radio" name="tipo" checked={!entre}
+            onChange={() => muda({ tipo: 'CONTAS', empresa_destino: '', conta_destino_id: '' })} />Entre contas da mesma empresa</label>
+          <label className={entre ? 'marcado' : ''}><input type="radio" name="tipo" checked={entre}
+            onChange={() => muda({ tipo: 'EMPRESAS', empresa_destino: empresas.find((e: any) => e.id !== Number(f.empresa_origem))?.id ?? '', conta_destino_id: '' })}
+            disabled={empresas.length < 2} />Entre empresas do grupo (coligadas)</label>
         </div>
-        <small>{f.modalidade === 'CAIXA' ? 'Só move o dinheiro: cada empresa lança contra a conta de transferências entre coligadas, sem dívida entre elas.'
-          : 'Além do dinheiro, nasce o a receber na empresa que empresta e o a pagar na que recebe (mútuo), eliminados na consolidação.'}</small>
-      </fieldset>}
-    </div><div className="botoes"><button type="button" onClick={onFechar}>Cancelar</button><button className="primario">Transferir</button></div></form>
+        {empresas.length < 2 && <small>Transferência entre empresas exige permissão de aprovação no fluxo diário em pelo menos duas empresas.</small>}
+      </fieldset>
+      <div className="form">
+        <label className="span2">{entre ? 'Empresa de origem' : 'Empresa'}<select required value={f.empresa_origem}
+          onChange={e => muda({ empresa_origem: e.target.value, conta_origem_id: '', ...(entre ? {} : { conta_destino_id: '' }) })}>
+          {empresas.map((e: any) => <option key={e.id} value={e.id}>{e.nome}</option>)}</select></label>
+        <label className="span2">Sai da conta<select required value={f.conta_origem_id} onChange={e => muda({ conta_origem_id: e.target.value })}>
+          <option value="">Escolha…</option>{origens.map((c: any) => <option key={c.id} value={c.id}>{c.descricao}</option>)}</select>
+          {!origens.length && <small className="muted">{nomeEmpresa(Number(f.empresa_origem))} não tem conta ativa.</small>}</label>
+        {entre && <label className="span2">Empresa de destino<select required value={f.empresa_destino}
+          onChange={e => muda({ empresa_destino: e.target.value, conta_destino_id: '' })}><option value="">Escolha…</option>
+          {empresas.filter((e: any) => e.id !== Number(f.empresa_origem)).map((e: any) => <option key={e.id} value={e.id}>{e.nome}</option>)}</select></label>}
+        <label className="span2">Entra na conta<select required value={f.conta_destino_id} onChange={e => muda({ conta_destino_id: e.target.value })}>
+          <option value="">Escolha…</option>{destinos.map((c: any) => <option key={c.id} value={c.id}>{c.descricao}</option>)}</select>
+          {destinoEmpresa > 0 && !destinos.length && <small className="muted">{nomeEmpresa(destinoEmpresa)} não tem outra conta ativa.</small>}</label>
+        <label>Valor (R$)<input type="number" min="0.01" step="0.01" required value={f.valor} onChange={e => muda({ valor: e.target.value })} /></label>
+        <label className="span3">Histórico<input value={f.historico} onChange={e => muda({ historico: e.target.value })} /></label>
+        {entre && <fieldset className="preferencia span4"><legend>O que está sendo feito?</legend>
+          <div className="segmentado">
+            <label className={f.modalidade === 'CAIXA' ? 'marcado' : ''}><input type="radio" name="mod" checked={f.modalidade === 'CAIXA'} onChange={() => muda({ modalidade: 'CAIXA' })} />Movimentação de caixa</label>
+            <label className={f.modalidade === 'EMPRESTIMO' ? 'marcado' : ''}><input type="radio" name="mod" checked={f.modalidade === 'EMPRESTIMO'} onChange={() => muda({ modalidade: 'EMPRESTIMO' })} />Empréstimo entre coligadas</label>
+          </div>
+          <small>{f.modalidade === 'CAIXA' ? 'Só move o dinheiro: cada empresa lança contra a conta de transferências entre coligadas, sem dívida entre elas.'
+            : 'Além do dinheiro, nasce o a receber na empresa que empresta e o a pagar na que recebe (mútuo), eliminados na consolidação.'}</small>
+        </fieldset>}
+      </div>
+      <div className="botoes"><button type="button" onClick={onFechar}>Cancelar</button><button className="primario">Transferir</button></div>
+    </form>
   </Modal>
 }
 
