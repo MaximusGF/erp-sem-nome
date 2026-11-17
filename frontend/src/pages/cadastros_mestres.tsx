@@ -52,6 +52,7 @@ export function Fornecedores() {
       <div className="topo"><h1>Fornecedores — homologação</h1>
         <div className="botoes" style={{ marginTop: 0 }}><SelParceiro filtro="eh_fornecedor" value={id} onChange={setId} /></div></div>
       {erro && <div className="erro">{erro}</div>}
+      {!id && <div className="card vazio orientacao">Escolha um fornecedor acima para ver a homologação, os documentos obrigatórios e o que bloqueia compras e pagamentos.</div>}{/* claude-2: orientação enquanto nada foi escolhido */}
       {vencendo.length > 0 && <div className="aviso">{vencendo.length} documento(s) de fornecedor vencido(s) ou vencendo em 30 dias:{' '}
         {vencendo.slice(0, 5).map((d: any) => `${d.fornecedor} (${d.tipo} ${dataBR(d.validade)})`).join('; ')}</div>}
       <p className="muted">Fornecedor suspenso, reprovado, com bloqueio de compra ou com documento obrigatório vencido não está apto para compra. O bloqueio de
@@ -271,6 +272,7 @@ export function ContatosEnderecos() {
       <div className="topo"><h1>Contatos e endereços</h1>
         <div className="botoes" style={{ marginTop: 0 }}><SelParceiro filtro="ativo" value={id} onChange={setId} /></div></div>
       {erro && <div className="erro">{erro}</div>}
+      {!id && <div className="card vazio orientacao">Escolha um cliente ou fornecedor acima para ver e editar os contatos por papel e os endereços de entrega e cobrança.</div>}{/* claude-2: orientação enquanto nada foi escolhido */}
       <p className="muted">Um contato principal por papel e um endereço principal por tipo. O endereço principal de faturamento passa a ser o endereço fiscal do
         parceiro (NF-e); ele não muda de UF enquanto a inscrição estadual for de outra.</p>
       {id && <>

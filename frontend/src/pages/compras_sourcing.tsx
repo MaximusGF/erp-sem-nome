@@ -416,6 +416,7 @@ export function MapaComparativo() {
       <div className="topo"><h1>Mapa comparativo</h1></div>
       <div className="filtros"><label>RFQ<Selecao itens={rfqs} value={rfqId} vazio="Selecione" rotulo={r => `${r.numero} · ${r.requisicao_titulo} (${r.status})`} onChange={v => { setRfqId(v); setMapa(null) }} /></label></div>
       {erro && <div className="erro">{erro}</div>}
+      {!rfqId && <div className="card vazio orientacao">Escolha uma solicitação de cotação (RFQ) acima para comparar as propostas dos fornecedores lado a lado.</div>}{/* claude-2: orientação enquanto nada foi escolhido */}
       {mapa && mapa.envelope_fechado && <div className="aviso">Envelope fechado: preços ocultos até a abertura autorizada (depois do prazo de resposta, ou antes com justificativa de quem aprova).
         {pode('CMP_RFQ', 'alterar') && <button className="pequeno" style={{ marginLeft: 8 }} onClick={async () => { const j = window.prompt('Justificativa (obrigatória antes do prazo)') ?? ''; tentar(() => api(`/compras/rfqs/${rfqId}/abrir-envelope`, { body: { justificativa: j } }), setErro, carregar) }}>Abrir envelope</button>}</div>}
       {mapa && !mapa.envelope_fechado && mapa.propostas.length === 0 && mapa.status === 'ENVIADA' && pode('CMP_RFQ', 'alterar') &&

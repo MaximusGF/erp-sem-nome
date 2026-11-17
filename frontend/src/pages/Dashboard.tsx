@@ -16,7 +16,32 @@ type Blocos = {
   desenvolvimento?: { rascunho: number; propostas_para_revisar: number; em_andamento: number; aguardando_avaliacao: number; atrasados: number }
 }
 
+// Uma linha de número num painel de área: rótulo à esquerda, valor à direita; zero fica discreto e o que pede
+// atenção (vencido, atrasado, abaixo do mínimo) ganha a cor de alerta — claude-2, revisão de design.
+type Linha = { rotulo: string; valor: number; dinheiro?: boolean; link: string; alerta?: boolean }
+
 const saudacao = () => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite' }
+
+function PainelArea({ titulo, icone, linhas, link }: { titulo: string; icone: string; linhas: Linha[]; link: string }) {
+  const pendencias = linhas.filter(l => l.alerta && l.valor > 0).length
+  return (
+    <section className="card painel-area" aria-label={titulo}>
+      <header>
+        <Icone nome={icone} tamanho={18} />
+        <h2>{titulo}</h2>
+        {pendencias > 0 && <span className="status alerta-contagem">{pendencias} {pendencias === 1 ? 'ponto de atenção' : 'pontos de atenção'}</span>}
+        <Link to={link} className="painel-area-link" aria-label={`Abrir ${titulo}`}>Abrir →</Link>
+      </header>
+      <ul className="lista-numeros">
+        {linhas.map(l => (
+          <li key={l.rotulo} className={l.valor === 0 ? 'zero' : l.alerta ? 'alerta' : ''}>
+            <Link to={l.link}><span>{l.rotulo}</span><strong>{l.dinheiro ? brl(l.valor) : l.valor.toLocaleString('pt-BR')}</strong></Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
 
 export default function Dashboard() {
   const { me, pode } = useAuth()
@@ -28,88 +53,88 @@ export default function Dashboard() {
   const porRota = new Map(telas.map(l => [l.tela[0], l]))
   const fav = favoritos.map(x => porRota.get(x)).filter(Boolean)
   const rec = recentes.filter(x => !favoritos.includes(x)).map(x => porRota.get(x)).filter(Boolean).slice(0, 6)
-  const kpi = (rotulo: string, valor: React.ReactNode, link: string, alerta = false) => (
-    <Link to={link} className={`card kpi${alerta ? ' alerta' : ''}`}>
-      <div className="rotulo">{rotulo}</div>
-      <div className="valor">{valor}</div>
-    </Link>
-  )
+  const tarefas = r?.voce.tarefas_pendentes ?? 0
+
+  const paineis: { titulo: string; icone: string; link: string; linhas: Linha[] }[] = []
+  if (r?.vendas || r?.compras || r?.estoque) paineis.push({ titulo: 'Comercial, compras e estoque', icone: 'comercial', link: '/area/comercial', linhas: [
+    ...(r.vendas ? [{ rotulo: 'Vendas no mês (NF-e)', valor: r.vendas.vendas_mes, dinheiro: true, link: '/vendas' },
+      { rotulo: 'Pedidos de venda pendentes', valor: r.vendas.pedidos_pendentes, link: '/vendas' }] : []),
+    ...(r.compras ? [{ rotulo: 'Compras no mês', valor: r.compras.compras_mes, dinheiro: true, link: '/compras' },
+      { rotulo: 'Pedidos de compra pendentes', valor: r.compras.pedidos_pendentes, link: '/compras' }] : []),
+    ...(r.estoque ? [{ rotulo: 'Produtos abaixo do mínimo', valor: r.estoque.produtos_abaixo_minimo, link: '/estoque/saldos', alerta: true }] : []),
+  ] })
+  if (r?.financeiro) paineis.push({ titulo: 'Financeiro', icone: 'financeiro', link: '/area/financeiro', linhas: [
+    ...(r.financeiro.saldo_bancos !== undefined ? [{ rotulo: 'Saldo em bancos', valor: r.financeiro.saldo_bancos, dinheiro: true, link: '/financeiro/contas' }] : []),
+    { rotulo: 'A receber em aberto', valor: r.financeiro.receber_aberto, dinheiro: true, link: '/financeiro/receber' },
+    { rotulo: 'A receber vencido', valor: r.financeiro.receber_vencido, dinheiro: true, link: '/financeiro/receber', alerta: true },
+    { rotulo: 'A pagar em aberto', valor: r.financeiro.pagar_aberto, dinheiro: true, link: '/financeiro/pagar' },
+    { rotulo: 'A pagar vencido', valor: r.financeiro.pagar_vencido, dinheiro: true, link: '/financeiro/pagar', alerta: true },
+  ] })
+  if (r?.pessoas) paineis.push({ titulo: 'Pessoas', icone: 'pessoas', link: '/area/pessoas', linhas: [
+    { rotulo: 'Colaboradores', valor: r.pessoas.headcount, link: '/folha/funcionarios' },
+    { rotulo: 'Admissões no mês', valor: r.pessoas.admissoes_mes, link: '/folha/admissoes' },
+    { rotulo: 'Desligamentos no mês', valor: r.pessoas.desligamentos, link: '/folha/rescisoes' },
+    { rotulo: 'Férias nos próximos 60 dias', valor: r.pessoas.ferias_previstas, link: '/folha/ferias' },
+    { rotulo: 'Afastados', valor: r.pessoas.afastamentos, link: '/folha/afastamentos' },
+    { rotulo: 'Vagas abertas', valor: r.pessoas.vagas_abertas, link: '/folha/vagas' },
+  ] })
+  if (r?.desenvolvimento) paineis.push({ titulo: 'Desenvolvimento (PDI)', icone: 'pessoas', link: '/rh/pdi', linhas: [
+    { rotulo: 'Propostas para revisar', valor: r.desenvolvimento.propostas_para_revisar, link: '/rh/pdi', alerta: true },
+    { rotulo: 'Em rascunho', valor: r.desenvolvimento.rascunho, link: '/rh/pdi' },
+    { rotulo: 'Em andamento', valor: r.desenvolvimento.em_andamento, link: '/rh/pdi' },
+    { rotulo: 'Aguardando avaliação', valor: r.desenvolvimento.aguardando_avaliacao, link: '/rh/pdi' },
+    { rotulo: 'Atrasados', valor: r.desenvolvimento.atrasados, link: '/rh/pdi', alerta: true },
+  ] })
+
   return (
     <>
-      <div className="topo">
-        <div><h1>{saudacao()}, {me.usuario.nome.split(' ')[0]}</h1><p className="muted" style={{ margin: '4px 0 0' }}>{me.coligada.nome}</p></div>
-        <button onClick={abrirBusca} className="barra-busca" aria-label="O que você quer fazer? Buscar telas e registros (Ctrl+K)"><Icone nome="busca" /><span>O que você quer fazer?</span><kbd>Ctrl K</kbd></button>
-        {pode('BI_PAINEL') && <Link to="/bi/executivo">Painel executivo completo →</Link>}
+      <div className="inicio-topo">
+        <div>
+          <p className="inicio-data">{new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+          <h1>{saudacao()}, {me.usuario.nome.split(' ')[0]}</h1>
+          <p className="muted">{me.coligada.nome}</p>
+        </div>
+        <div className="inicio-acoes">
+          <button onClick={abrirBusca} className="inicio-busca" aria-label="O que você quer fazer? Buscar telas e registros (Ctrl+K)">
+            <Icone nome="busca" /><span>O que você quer fazer?</span><kbd>Ctrl K</kbd></button>
+          {pode('BI_PAINEL') && <Link to="/bi/executivo" className="inicio-link">Painel executivo →</Link>}
+        </div>
       </div>
       {erro && <div className="erro">{erro}</div>}
-      {!r && !erro && <div className="cards" aria-busy="true">{Array.from({ length: 4 }, (_, i) => <div key={i} className="card kpi"><div className="esqueleto"><i /><i /></div></div>)}</div>}
-      {r && <>
-        <h2 className="bloco-titulo">Para você</h2>
-        <div className="cards">
-          {kpi('Tarefas e aprovações pendentes', r.voce.tarefas_pendentes, '/workflow/tarefas', r.voce.tarefas_pendentes > 0)}
-        </div>
-        {(r.vendas || r.compras || r.estoque) && <>
-          <h2 className="bloco-titulo">Comercial, compras e estoque</h2>
-          <div className="cards">
-            {r.vendas && kpi('Vendas no mês (NF-e)', brl(r.vendas.vendas_mes), '/vendas')}
-            {r.vendas && kpi('Pedidos de venda pendentes', r.vendas.pedidos_pendentes, '/vendas')}
-            {r.compras && kpi('Compras no mês', brl(r.compras.compras_mes), '/compras')}
-            {r.compras && kpi('Pedidos de compra pendentes', r.compras.pedidos_pendentes, '/compras')}
-            {r.estoque && kpi('Produtos abaixo do mínimo', r.estoque.produtos_abaixo_minimo, '/estoque/saldos', r.estoque.produtos_abaixo_minimo > 0)}
-          </div>
-        </>}
-        {r.financeiro && <>
-          <h2 className="bloco-titulo">Financeiro</h2>
-          <div className="cards">
-            {r.financeiro.saldo_bancos !== undefined && kpi('Saldo em bancos', brl(r.financeiro.saldo_bancos), '/financeiro/contas')}
-            {kpi('A receber (em aberto)', brl(r.financeiro.receber_aberto), '/financeiro/receber')}
-            {kpi('A receber vencido', brl(r.financeiro.receber_vencido), '/financeiro/receber', r.financeiro.receber_vencido > 0)}
-            {kpi('A pagar (em aberto)', brl(r.financeiro.pagar_aberto), '/financeiro/pagar')}
-            {kpi('A pagar vencido', brl(r.financeiro.pagar_vencido), '/financeiro/pagar', r.financeiro.pagar_vencido > 0)}
-          </div>
-        </>}
-        {r.pessoas && <>
-          <h2 className="bloco-titulo">Pessoas</h2>
-          <div className="cards">
-            {kpi('Colaboradores', r.pessoas.headcount, '/folha/funcionarios')}
-            {kpi('Admissões no mês', r.pessoas.admissoes_mes, '/folha/admissoes')}
-            {kpi('Desligamentos no mês', r.pessoas.desligamentos, '/folha/rescisoes')}
-            {kpi('Férias previstas (60 dias)', r.pessoas.ferias_previstas, '/folha/ferias')}
-            {kpi('Afastados', r.pessoas.afastamentos, '/folha/afastamentos')}
-            {kpi('Vagas abertas', r.pessoas.vagas_abertas, '/folha/vagas')}
-          </div>
-        </>}
-        {r.desenvolvimento && <>
-          <h2 className="bloco-titulo">Desenvolvimento (PDI)</h2>
-          <div className="cards">
-            {kpi('Propostas para revisar', r.desenvolvimento.propostas_para_revisar, '/rh/pdi', r.desenvolvimento.propostas_para_revisar > 0)}
-            {kpi('Em rascunho', r.desenvolvimento.rascunho, '/rh/pdi')}
-            {kpi('Em andamento', r.desenvolvimento.em_andamento, '/rh/pdi')}
-            {kpi('Aguardando avaliação', r.desenvolvimento.aguardando_avaliacao, '/rh/pdi')}
-            {kpi('Atrasados', r.desenvolvimento.atrasados, '/rh/pdi', r.desenvolvimento.atrasados > 0)}
-          </div>
-        </>}
-      </>}
-      <div className="bento">
+
+      <div className="inicio-destaque">
+        <Link to="/workflow/tarefas" className={`card inicio-tarefas${tarefas > 0 ? ' com-pendencia' : ''}`}>
+          <span className="rotulo">Para você</span>
+          {!r && !erro ? <div className="esqueleto"><i /><i /></div> : <>
+            <strong className="numero">{tarefas}</strong>
+            <span>{tarefas === 0 ? 'Nenhuma tarefa ou aprovação esperando por você.' : tarefas === 1 ? 'tarefa ou aprovação esperando por você' : 'tarefas e aprovações esperando por você'}</span>
+            <span className="inicio-cta">{tarefas > 0 ? 'Resolver agora →' : 'Ver minhas tarefas →'}</span>
+          </>}
+        </Link>
         <section className="card" aria-labelledby="ini-fav">
           <h2 id="ini-fav" className="bloco-titulo">Seus favoritos</h2>
           {fav.length ? <ul className="lista-links">{fav.map(l => <li key={l!.tela[0]}><Link to={l!.tela[0]}><Icone nome="estrela" tamanho={15} cheio />{l!.tela[1]}<small>{l!.area.nome}</small></Link></li>)}</ul>
-            : <p className="muted" style={{ margin: 0 }}>Marque a estrela ao lado do nome de qualquer tela para ela aparecer aqui e no menu.</p>}
+            : <p className="muted inicio-dica"><Icone nome="estrela" tamanho={15} /><span>Marque a estrela ao lado do nome de uma tela para ela ficar aqui, a um clique.</span></p>}
         </section>
         <section className="card" aria-labelledby="ini-rec">
           <h2 id="ini-rec" className="bloco-titulo">Usadas recentemente</h2>
           {rec.length ? <ul className="lista-links">{rec.map(l => <li key={l!.tela[0]}><Link to={l!.tela[0]}><Icone nome="relogio" tamanho={15} />{l!.tela[1]}<small>{l!.sub.nome}</small></Link></li>)}</ul>
-            : <p className="muted" style={{ margin: 0 }}>As telas que você abrir aparecem aqui para voltar com um clique.</p>}
+            : <p className="muted inicio-dica"><Icone nome="relogio" tamanho={15} /><span>As telas que você abrir aparecem aqui. Para achar qualquer uma, aperte <kbd>Ctrl</kbd> <kbd>K</kbd>.</span></p>}
         </section>
-        <section className="card" aria-labelledby="ini-dica">
-          <h2 id="ini-dica" className="bloco-titulo">Encontre qualquer tela</h2>
-          <p style={{ margin: '0 0 10px' }}>Aperte <kbd>Ctrl</kbd> <kbd>K</kbd> (ou <kbd>/</kbd>) e digite o que precisa: “pagar”, “nota”, “férias”, “inventário”…</p>
-          <p className="muted" style={{ margin: 0 }}>{telas.length} telas disponíveis para o seu perfil, organizadas em {areas.length} áreas.</p>
-        </section>
+      </div>
+
+      {!r && !erro && <div className="inicio-paineis" aria-busy="true">{Array.from({ length: 3 }, (_, i) => <div key={i} className="card painel-area"><div className="esqueleto"><i /><i /><i /></div></div>)}</div>}
+      {paineis.length > 0 && <>
+        <h2 className="bloco-titulo inicio-secao">Números do dia</h2>
+        <div className="inicio-paineis">{paineis.map(p => <PainelArea key={p.titulo} {...p} />)}</div>
+      </>}
+
+      <h2 className="bloco-titulo inicio-secao">Áreas do sistema <span className="contagem">{telas.length} telas no seu perfil</span></h2>
+      <div className="inicio-areas">
         {areas.filter(a => a.id !== 'meu').map(a => (
-          <Link key={a.id} to={`/area/${a.id}`} className="card area-atalho">
-            <Icone nome={a.icone} tamanho={22} />
-            <div><h2 style={{ margin: '0 0 4px', fontSize: 15 }}>{a.nome}</h2><p className="muted" style={{ margin: 0 }}>{a.resumo}</p></div>
+          <Link key={a.id} to={`/area/${a.id}`} className="inicio-area">
+            <Icone nome={a.icone} tamanho={20} />
+            <span><strong>{a.nome}</strong><small>{a.resumo}</small></span>
           </Link>
         ))}
       </div>

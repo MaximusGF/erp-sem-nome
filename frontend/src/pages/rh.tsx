@@ -1167,7 +1167,10 @@ export function PortalColaborador() {
   }
   const cancelar = async (s: any) => { if (await acaoEstado(`/folha/portal/solicitacoes/${s.id}/cancelar`, { confirmar: 'Cancelar a solicitação?' }, setErro)) carregar() }
   const ciencia = async (a: any) => { if (await acaoEstado(`/folha/portal/avaliacoes/${a.id}/ciencia`, { confirmar: 'Registrar ciência da avaliação?' }, setErro)) carregar() }
-  if (!me) return <><div className="topo"><h1>Portal do colaborador</h1></div>{erro && <div className="erro">{erro}</div>}</>
+  if (!me) return <><div className="topo"><h1>Portal do colaborador</h1></div>
+    {erro && (erro.includes('vinculado')  // claude-2: falta de vínculo não é erro do usuário; diz o que fazer
+      ? <div className="card vazio orientacao">Seu usuário ainda não está ligado a um cadastro de funcionário, por isso não há holerites, férias ou ponto para mostrar. Peça ao RH para fazer o vínculo em <strong>Identidades e desligamento</strong>.</div>
+      : <div className="erro">{erro}</div>)}</>
   const f = me.funcionario
   return <>
     <div className="topo"><h1>Olá, {f.nome.split(' ')[0]}</h1><button className="primario" onClick={() => { setErro(''); setForm({ tipo: 'FERIAS', descricao: '', inicio: hoje(30), dias: 30, data: hoje() }) }}>Nova solicitação</button></div>

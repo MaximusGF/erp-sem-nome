@@ -555,6 +555,7 @@ export function VisaoP2P() {
       <div className="topo"><h1>Visão P2P</h1></div>
       <div className="filtros"><label>Requisição<Selecao itens={reqs} value={id} vazio="Selecione" rotulo={r => `${r.numero} · ${r.titulo} (${r.status})`} onChange={setId} /></label></div>
       {erro && <div className="erro">{erro}</div>}
+      {!id && <div className="card vazio orientacao">Escolha uma requisição acima para ver o caminho completo: cotação, pedido, recebimento, nota e pagamento.</div>}{/* claude-2: orientação enquanto nada foi escolhido */}
       {dados && <>
         <p className="muted">{dados.solicitacao && <>Portal: solicitação {dados.solicitacao.numero} ({dados.solicitacao.estado}) → </>}
           Requisição {dados.requisicao.numero} ({dados.requisicao.modalidade}, {dados.requisicao.status})
