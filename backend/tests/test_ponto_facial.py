@@ -28,6 +28,13 @@ A, B = _pessoa(1), _pessoa(2)
 @pytest.fixture
 def piloto(monkeypatch):
     monkeypatch.setenv("PONTO_FACIAL_ATIVO", "true")
+    monkeypatch.setenv("PONTO_FACIAL_PESSOAL", "true")  # bater pelo próprio aparelho (no piloto real, só no tablet)
+
+
+@pytest.fixture
+def tablet(monkeypatch):
+    monkeypatch.setenv("PONTO_FACIAL_ATIVO", "true")
+    monkeypatch.delenv("PONTO_FACIAL_PESSOAL", raising=False)
 
 
 def _desafio(client, h, finalidade):
@@ -298,3 +305,84 @@ def test_batida_esquecida_vai_ao_gestor_e_depois_ao_rh(client, piloto):
     ind = next(i for i in client.get(f"{P}/indicadores?de={ontem}").json() if i["departamento_id"] == f["departamento_id"])
     assert ind["reajustes"] == 2 and ind["aprovados_gestor"] == 1 and ind["recusados_gestor"] == 1
     assert ind["deferidos_rh"] == 1 and ind["taxa_esquecimento"] > 0
+
+
+
+# ---- tablet da empresa: identifica quem é (1:N) e registra a próxima batida --------------------------------------------
+
+def _cadastrar_com(client, h, rosto, semente):
+    d = _desafio(client, h, "CADASTRO")
+    r = client.post(f"{P}/cadastro", headers=h, json={"nonce": d["nonce"], "descritores": _quadros(rosto, 5, semente),
+                                                      "passos": _passos(d), "foto": FOTO, "aceite_termo": True,
+                                                      "descritores_giro": _quadros(rosto, 2, semente + 1)})
+    assert r.json()["resultado"] == "CADASTRADA", r.text
+
+
+def _no_tablet(client, codigo, rosto, semente):
+    ht = {"X-Totem-Token": codigo, "Authorization": ""}
+    d = client.post(f"{P}/totem/desafio", headers=ht)
+    assert d.status_code == 201, d.text
+    d = d.json()
+    return client.post(f"{P}/totem/marcar", headers=ht, json={
+        "nonce": d["nonce"], "descritores": _quadros(rosto, 3, semente), "passos": _passos(d), "foto": FOTO,
+        "descritores_giro": _quadros(rosto, 2, semente + 1)})
+
+
+def test_tablet_reconhece_quem_e_e_registra_a_batida(client, tablet):
+    carlos, hc = _colaborador(client, "TABCARLOS", "0001")
+    ana, ha = _colaborador(client, "TABANA", "0002")
+    _registrador(client, carlos["filial_id"], "SIMFACE000000020")
+    _cadastrar_com(client, hc, A, 10)
+    _cadastrar_com(client, ha, B, 20)
+    # no perfil não se bate o ponto: só no tablet
+    r = client.post(f"{P}/desafios", headers=hc, json={"finalidade": "MARCACAO"})
+    assert r.status_code == 422 and "tablet" in r.text
+    assert client.get(f"{P}/meu", headers=hc).json()["pessoal"] is False
+    # o RH autoriza o tablet; sem o código (ou com código errado) nada responde
+    t = client.post(f"{P}/totens", json={"nome": "Recepção", "filial_id": carlos["filial_id"]})
+    assert t.status_code == 201 and t.json()["codigo"].startswith("tablet-"), t.text
+    codigo = t.json()["codigo"]
+    assert "codigo" not in client.get(f"{P}/totens").json()[0]
+    for cab in ({"Authorization": ""}, {"X-Totem-Token": "tablet-falso", "Authorization": ""}):
+        assert client.get(f"{P}/totem/estado", headers=cab).status_code == 401
+        assert client.post(f"{P}/totem/desafio", headers=cab).status_code == 401
+    assert client.post(f"{P}/totens", headers=hc, json={"nome": "X", "filial_id": carlos["filial_id"]}).status_code == 403
+    assert client.get(f"{P}/totem/estado", headers={"X-Totem-Token": codigo, "Authorization": ""}).json()["nome"] == "Recepção"
+    # Carlos chega: o tablet diz quem é e registra a entrada em nome dele
+    r = _no_tablet(client, codigo, A, 100).json()
+    assert r["resultado"] == "APROVADA" and r["nome"] == "Carlos Pereira" and r["tipo_batida"] == "ENTRADA", r
+    assert r["batidas"][0]["hora"] and r["nsr"]
+    # tocou de novo logo em seguida: não duplica
+    de_novo = _no_tablet(client, codigo, A, 110).json()
+    assert de_novo["resultado"] == "JA_REGISTRADA" and de_novo["nome"] == "Carlos Pereira"
+    # Ana: outra pessoa, outra batida
+    r = _no_tablet(client, codigo, B, 120).json()
+    assert r["resultado"] == "APROVADA" and r["nome"] == "Ana Souza" and r["tipo_batida"] == "ENTRADA"
+    # rosto que não está cadastrado: nada registrado, o RH vê a miniatura
+    estranho = [x * -1 for x in A]
+    r = _no_tablet(client, codigo, estranho, 130).json()
+    assert r["resultado"] == "NAO_RECONHECIDO" and "nome" not in r
+    ts = client.get(f"{P}/tentativas").json()
+    nr = next(x for x in ts if x["resultado"] == "NAO_RECONHECIDO")
+    assert nr["funcionario"] == "Rosto não reconhecido" and nr["pelo_tablet"]
+    assert client.get(f"{P}/tentativas/{nr['id']}/foto").status_code == 200
+    # Minha jornada e ponto: o comprovante mostra a batida e que veio do tablet
+    comp = client.get("/api/folha/portal/ponto/comprovantes", headers=hc).json()
+    assert len(comp) == 1 and comp[0]["tipo_batida"] == "ENTRADA" and comp[0]["origem"] == "TABLET"
+    assert client.get(f"{P}/meu", headers=hc).json()["hoje"]["batidas"][0]["origem"] == "ROSTO"
+    # tablet desativado pelo RH deixa de funcionar
+    assert client.post(f"{P}/totens/{t.json()['id']}/desativar").status_code == 200
+    assert client.post(f"{P}/totem/desafio", headers={"X-Totem-Token": codigo, "Authorization": ""}).status_code == 401
+
+
+def test_tablet_nao_escolhe_entre_dois_rostos_muito_parecidos(client, tablet):
+    carlos, hc = _colaborador(client, "TABGEM1", "0001")
+    ana, ha = _colaborador(client, "TABGEM2", "0002")
+    _registrador(client, carlos["filial_id"], "SIMFACE000000021")
+    gemea = [x + 0.004 for x in A]
+    _cadastrar_com(client, hc, A, 30)
+    _cadastrar_com(client, ha, gemea, 40)
+    codigo = client.post(f"{P}/totens", json={"nome": "Loja", "filial_id": carlos["filial_id"]}).json()["codigo"]
+    r = _no_tablet(client, codigo, A, 200).json()
+    assert r["resultado"] == "AMBIGUO" and "nome" not in r
+    assert client.get("/api/folha/portal/ponto/comprovantes", headers=hc).json() == []

@@ -26,11 +26,25 @@ class BiometriaFacial(Timestamped, Base):
     recadastro_liberado: Mapped[bool] = mapped_column(default=False)
 
 
+class Totem(Timestamped, Base):
+    """Tablet da empresa autorizado pelo RH a registrar ponto pelo rosto (sem login de pessoa). O código do tablet é
+    mostrado uma vez; aqui fica só o hash."""
+    __tablename__ = "rh_ponto_totens"
+
+    nome: Mapped[str] = mapped_column(String(60))
+    filial_id: Mapped[int] = mapped_column(ForeignKey("filiais.id"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    ativo: Mapped[bool] = mapped_column(default=True)
+    criado_por_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
+    ultimo_uso_em: Mapped[datetime | None]
+
+
 class DesafioFacial(Timestamped, Base):
     """Desafio de prova de vida emitido pelo servidor: sequência aleatória de movimentos, uso único, vale 2 minutos."""
     __tablename__ = "rh_ponto_facial_desafios"
 
-    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"), index=True)
+    usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"), index=True)  # perfil do colaborador
+    totem_id: Mapped[int | None] = mapped_column(ForeignKey("rh_ponto_totens.id"), index=True)  # ou o tablet da empresa
     nonce: Mapped[str] = mapped_column(String(64), unique=True)
     finalidade: Mapped[str] = mapped_column(String(10))  # CADASTRO | MARCACAO
     acoes: Mapped[str] = mapped_column(String(60))  # ex.: ESQUERDA,DIREITA
@@ -42,7 +56,8 @@ class TentativaFacial(Timestamped, Base):
     """Cada tentativa de cadastro ou de marcação, aprovada ou não (trilha para o RH conferir quem tentou)."""
     __tablename__ = "rh_ponto_facial_tentativas"
 
-    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"), index=True)
+    usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"), index=True)  # vazio: rosto não reconhecido
+    totem_id: Mapped[int | None] = mapped_column(ForeignKey("rh_ponto_totens.id"), index=True)
     funcionario_id: Mapped[int | None] = mapped_column(ForeignKey("funcionarios.id"), index=True)
     desafio_id: Mapped[int | None] = mapped_column(ForeignKey("rh_ponto_facial_desafios.id"))
     finalidade: Mapped[str] = mapped_column(String(10))

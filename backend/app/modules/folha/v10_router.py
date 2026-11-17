@@ -137,8 +137,18 @@ def consultar_ponto(id: int, ctx: Contexto = Depends(perm("RH_PORTAL", "incluir"
 @router.get("/portal/ponto/comprovantes")
 def meus_comprovantes(ctx: Contexto = Depends(perm("RH_PORTAL", "consultar")), db: Session = Depends(get_db)):
     """Só as tentativas do próprio usuário (e só as confirmadas pelo registrador trazem comprovante)."""
-    return [vp.tentativa_out(t) for t in db.scalars(select(vp.TentativaPonto).where(
-        vp.TentativaPonto.usuario_id == ctx.usuario.id).order_by(vp.TentativaPonto.id.desc()).limit(50))]
+    ts = list(db.scalars(select(vp.TentativaPonto).where(
+        vp.TentativaPonto.usuario_id == ctx.usuario.id).order_by(vp.TentativaPonto.id.desc()).limit(50)))
+    # claude-2 — ponto facial: qual batida foi (entrada, saída almoço...) e se veio do tablet da empresa ou do perfil
+    from app.modules.ponto_facial.models import TentativaFacial
+    faciais = {f.tentativa_ponto_id: f for f in db.scalars(select(TentativaFacial).where(
+        TentativaFacial.tentativa_ponto_id.in_([t.id for t in ts] or [0])))}
+    out = []
+    for t in ts:
+        f = faciais.get(t.id)
+        out.append({**vp.tentativa_out(t), "criada_em": t.criado_em, "tipo_batida": f.tipo_batida if f else None,
+                    "origem": ("TABLET" if f.totem_id else "ROSTO") if f else "CANAL"})
+    return out
 
 
 @router.get("/portal/espelho-apurado")

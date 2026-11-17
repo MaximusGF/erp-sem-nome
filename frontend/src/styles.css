@@ -993,3 +993,31 @@ dl.ficha:not(:has(> div)) dt { margin: 0; }
 a.card.fp-gestor, .fp-gestor { display: flex; align-items: baseline; justify-content: space-between; gap: var(--esp-3); flex-wrap: wrap; text-decoration: none; color: inherit; max-width: 760px; }
 .fp-lgpd { margin-top: var(--esp-4); }
 @media (max-width: 600px) { .fp-slots { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* claude-2 — ponto facial: tablet da empresa (tela cheia, toque grande, nome e horários) */
+.fp-codigo { font-family: var(--fonte-mono); font-size: 15px; padding: var(--esp-3); background: var(--surface-2); border: 1px dashed var(--olive);
+  border-radius: var(--radius); word-break: break-all; user-select: all; }
+.totem { min-height: 100vh; background: var(--off-white); color: var(--grafite); display: flex; flex-direction: column; align-items: center;
+  padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 24px max(16px, env(safe-area-inset-left, 0px)); }
+.totem-topo { width: 100%; max-width: 720px; display: flex; justify-content: space-between; align-items: center; color: var(--olive-texto);
+  font-size: 15px; letter-spacing: .06em; text-transform: uppercase; padding: 8px 0 16px; }
+.totem-relogio { font-size: 28px; font-weight: 600; letter-spacing: 0; font-variant-numeric: tabular-nums; color: var(--grafite); }
+.totem-caixa { width: 100%; max-width: 720px; display: grid; gap: 18px; justify-items: center; text-align: center; margin: auto 0;
+  background: var(--surface); border: 1px solid var(--areia); border-radius: 20px; padding: 32px 20px; }
+.totem-caixa h1 { margin: 0; font-size: clamp(26px, 5vw, 40px); font-weight: 500; }
+.totem-logo { width: 140px; height: auto; }
+.totem-data { margin: 0; font-size: 20px; color: var(--muted); text-transform: capitalize; }
+.totem-bater { font-size: clamp(26px, 6vw, 40px); padding: 36px 64px; border-radius: 999px; min-width: min(420px, 100%); }
+.totem-botao { font-size: 18px; padding: 14px 28px; }
+.totem-campo { width: min(460px, 100%); font-size: 16px; padding: 12px; text-align: center; font-family: var(--fonte-mono); }
+.totem-cancelar { font-size: 16px; padding: 10px 24px; }
+.totem-resultado { cursor: pointer; }
+.totem-resultado.certo { border-color: var(--success-borda); background: var(--success-bg); }
+.totem-resultado.errado { border-color: var(--danger-borda); background: var(--danger-bg); }
+.totem-batida { margin: 0; font-size: clamp(22px, 4.5vw, 32px); color: var(--olive-texto); }
+.totem-aviso { margin: 0; color: var(--warning); }
+.totem-dia { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; width: 100%; }
+.totem-dia div { display: grid; gap: 4px; padding: 12px 6px; border-radius: 12px; background: var(--surface); border: 1px solid var(--areia); }
+.totem-dia span { font-size: 13px; color: var(--muted); }
+.totem-dia b { font-size: 22px; font-variant-numeric: tabular-nums; }
+.totem .facial-video { max-width: 560px; }
+@media (max-width: 600px) { .totem-dia { grid-template-columns: repeat(2, minmax(0, 1fr)); } .totem-bater { padding: 28px 32px; } }

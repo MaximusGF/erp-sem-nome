@@ -24,7 +24,7 @@ import os
 import secrets
 from datetime import datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.common import RegraNegocio
@@ -55,6 +55,17 @@ FALHAS = ("ROSTO_DIFERENTE", "SEM_PROVA_DE_VIDA", "CAPTURA_INCONSISTENTE", "REPE
 
 def ativo() -> bool:
     return os.getenv("PONTO_FACIAL_ATIVO", "false").strip().lower() in ("1", "true", "sim", "yes")
+
+
+def pessoal_ativo() -> bool:
+    """Bater o ponto pelo próprio celular/computador. Padrão: desligado — o ponto é batido no tablet da empresa."""
+    return os.getenv("PONTO_FACIAL_PESSOAL", "false").strip().lower() in ("1", "true", "sim", "yes")
+
+
+def _dono(ctx) -> tuple[int | None, int | None]:
+    """(usuario_id, totem_id) de quem pede o desafio: o colaborador logado ou o tablet da empresa."""
+    totem = getattr(ctx, "totem", None)
+    return (None, totem.id) if totem is not None else (ctx.usuario.id, None)
 
 
 def limiar() -> float:
@@ -123,6 +134,7 @@ def meu_estado(db: Session, ctx) -> dict:
     base["dias"] = [jornada.resumo_dia(db, f, hoje - timedelta(days=n)) for n in range(1, 8)
                     if hoje - timedelta(days=n) >= f.data_admissao]
     base["gestor"] = bool(departamentos_geridos(db, ctx.usuario.id))
+    base["pessoal"] = pessoal_ativo()
     base["pendentes_gestor"] = jornada.contar_pendentes_gestor(db, ctx.usuario.id)
     return {**base, "vinculado": True, "funcionario": {"id": f.id, "nome": f.nome, "matricula": f.matricula},
             "cadastrado": b is not None, "cadastrado_em": b.criado_em if b else None,
@@ -136,13 +148,21 @@ def emitir_desafio(db: Session, ctx, finalidade: str) -> dict:
     if finalidade == "CADASTRO" and not pode_cadastrar(db, f.id):
         raise RegraNegocio("Seu rosto já está cadastrado. Para refazer, peça ao RH para liberar um novo cadastro")
     if finalidade == "MARCACAO":
+        if not pessoal_ativo():
+            raise RegraNegocio("O ponto é batido no tablet da empresa, pelo rosto. Aqui você cadastra o rosto e "
+                               "acompanha as suas batidas")
         if not biometria_ativa(db, f.id):
             raise RegraNegocio("Cadastre o seu rosto antes de bater o ponto por reconhecimento facial")
         if _bloqueado(db, ctx.usuario.id):
             raise RegraNegocio("Muitas tentativas recusadas seguidas: aguarde 15 minutos ou registre no relógio físico")
+    return _novo_desafio(db, ctx, finalidade)
+
+
+def _novo_desafio(db: Session, ctx, finalidade: str) -> dict:
     primeira = secrets.choice(ACOES)
     acoes = [primeira, next(a for a in ACOES if a != primeira)]
-    d = DesafioFacial(usuario_id=ctx.usuario.id, nonce=secrets.token_urlsafe(32), finalidade=finalidade,
+    u, tt = _dono(ctx)
+    d = DesafioFacial(usuario_id=u, totem_id=tt, nonce=secrets.token_urlsafe(32), finalidade=finalidade,
                       acoes=",".join(acoes), expira_em=_agora() + VALIDADE_DESAFIO)
     db.add(d)
     db.flush()
@@ -197,7 +217,7 @@ def _foto(dado: str | None) -> bytes | None:
 
 def _desafio_valido(db: Session, ctx, nonce: str, finalidade: str, passos: list) -> tuple[DesafioFacial | None, str | None]:
     d = db.scalar(select(DesafioFacial).where(DesafioFacial.nonce == (nonce or "")))
-    if d is None or d.usuario_id != ctx.usuario.id or d.finalidade != finalidade:
+    if d is None or (d.usuario_id, d.totem_id) != _dono(ctx) or d.finalidade != finalidade:
         return None, "Desafio não reconhecido: comece de novo"
     if d.usado_em is not None:
         return d, "Desafio já usado: comece de novo"
@@ -220,7 +240,9 @@ def _desafio_valido(db: Session, ctx, nonce: str, finalidade: str, passos: list)
 
 def _registrar(db: Session, ctx, f: Funcionario | None, d: DesafioFacial | None, finalidade: str, resultado: str,
                mensagem: str, extra: dict, foto: bytes | None = None) -> TentativaFacial:
-    t = TentativaFacial(usuario_id=ctx.usuario.id, funcionario_id=f.id if f else None, desafio_id=d.id if d else None,
+    u, tt = _dono(ctx)
+    t = TentativaFacial(usuario_id=extra.get("usuario_id", u), totem_id=tt, funcionario_id=f.id if f else None,
+                        desafio_id=d.id if d else None,
                         finalidade=finalidade, resultado=resultado, mensagem=mensagem, foto=foto,
                         ip=extra.get("ip"), aparelho=(extra.get("aparelho") or "")[:200] or None,
                         distancia=extra.get("distancia"), limiar=extra.get("limiar"),
@@ -233,7 +255,7 @@ def _registrar(db: Session, ctx, f: Funcionario | None, d: DesafioFacial | None,
 def _conferir_captura(db: Session, ctx, finalidade: str, dados, extra: dict):
     """Validações comuns ao cadastro e à marcação. Devolve (funcionario, desafio, vetores, foto, falha|None)."""
     exigir_ativo()
-    f = _funcionario(db, ctx)
+    f = None if getattr(ctx, "totem", None) is not None else _funcionario(db, ctx)  # no tablet: identificado depois
     foto = _foto(dados.foto)
     d, erro = _desafio_valido(db, ctx, dados.nonce, finalidade, dados.passos)
     if erro:
@@ -251,8 +273,7 @@ def _conferir_captura(db: Session, ctx, finalidade: str, dados, extra: dict):
                                             "O rosto que virou não é o mesmo que olhou de frente: comece de novo",
                                             extra, foto)
     extra["assinatura"] = _assinatura(media)
-    if db.scalar(select(func.count()).select_from(TentativaFacial).where(
-            TentativaFacial.usuario_id == ctx.usuario.id, TentativaFacial.assinatura == extra["assinatura"])):
+    if db.scalar(select(func.count()).select_from(TentativaFacial).where(TentativaFacial.assinatura == extra["assinatura"])):
         return f, d, None, foto, _registrar(db, ctx, f, d, finalidade, "REPETIDA",
                                             "Captura idêntica a uma anterior: reenvio recusado", extra, foto)
     return f, d, vs, foto, None
@@ -280,6 +301,8 @@ def cadastrar(db: Session, ctx, dados, extra: dict) -> dict:
 
 
 def marcar(db: Session, ctx, dados, extra: dict) -> dict:
+    if not pessoal_ativo():
+        raise RegraNegocio("O ponto é batido no tablet da empresa, pelo rosto")
     f = _funcionario(db, ctx)
     b = biometria_ativa(db, f.id)
     if b is None:
@@ -375,17 +398,24 @@ def tentativa_out(db: Session, t: TentativaFacial, com_distancia: bool = True) -
 
 
 def tentativas(db: Session, ctx, funcionario_id: int | None = None) -> list[dict]:
-    q = (select(TentativaFacial, Funcionario).join(Funcionario, Funcionario.id == TentativaFacial.funcionario_id)
-         .where(Funcionario.filial_id.in_(_filiais(ctx))))
+    from app.modules.ponto_facial.totem import totens_das_filiais
+    # inclui as tentativas do tablet sem rosto reconhecido (sem funcionário), para o RH ver quem tentou
+    q = (select(TentativaFacial, Funcionario).outerjoin(Funcionario, Funcionario.id == TentativaFacial.funcionario_id)
+         .where(or_(Funcionario.filial_id.in_(_filiais(ctx)),
+                    TentativaFacial.totem_id.in_(totens_das_filiais(db, _filiais(ctx)) or [0]))))
     if funcionario_id:
         q = q.where(TentativaFacial.funcionario_id == funcionario_id)
     rows = db.execute(q.order_by(TentativaFacial.id.desc()).limit(200)).all()
-    return [{**tentativa_out(db, t), "funcionario": f.nome, "matricula": f.matricula} for t, f in rows]
+    return [{**tentativa_out(db, t), "funcionario": f.nome if f else "Rosto não reconhecido",
+             "matricula": f.matricula if f else None, "pelo_tablet": t.totem_id is not None} for t, f in rows]
 
 
 def foto_da_tentativa(db: Session, ctx, id: int) -> bytes:
     t = db.get(TentativaFacial, id)
+    from app.modules.ponto_facial.totem import totens_das_filiais
     f = db.get(Funcionario, t.funcionario_id) if t and t.funcionario_id else None
-    if t is None or t.foto is None or f is None or f.filial_id not in _filiais(ctx):
+    visivel = (f is not None and f.filial_id in _filiais(ctx)) or (
+        t is not None and t.totem_id is not None and t.totem_id in totens_das_filiais(db, _filiais(ctx)))
+    if t is None or t.foto is None or not visivel:
         raise RegraNegocio("Miniatura não encontrada")
     return decifrar(t.foto)

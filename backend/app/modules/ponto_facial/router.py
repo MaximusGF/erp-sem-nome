@@ -2,13 +2,13 @@
 from datetime import date
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.limite_login import ip_cliente
-from app.modules.ponto_facial import jornada, service as svc
+from app.modules.ponto_facial import jornada, service as svc, totem as tot
 from app.modules.seguranca.service import Contexto, perm
 
 router = APIRouter(prefix="/folha/ponto-facial", tags=["Ponto facial (piloto)"])
@@ -172,3 +172,56 @@ def tentativas(funcionario_id: int | None = None, ctx: Contexto = Depends(perm("
 def foto(id: int, ctx: Contexto = Depends(perm("RH_PONTO", "consultar")), db: Session = Depends(get_db)):
     return Response(svc.foto_da_tentativa(db, ctx, id), media_type="image/jpeg",
                     headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
+
+
+# ---- tablet da empresa (sem login de pessoa: só o código do tablet) ---------------------------------------------------
+
+class TotemIn(BaseModel):
+    nome: str = Field(min_length=2, max_length=60)
+    filial_id: int
+
+
+def _tablet(x_totem_token: str | None = Header(default=None), db: Session = Depends(get_db)):
+    t = tot.do_codigo(db, x_totem_token)
+    if t is None:
+        raise HTTPException(401, "Tablet não autorizado: peça ao RH o código deste tablet")
+    return t
+
+
+@router.get("/totem/estado")
+def totem_estado(t=Depends(_tablet), db: Session = Depends(get_db)):
+    return tot.estado(db, t)
+
+
+@router.post("/totem/desafio", status_code=201)
+def totem_desafio(t=Depends(_tablet), db: Session = Depends(get_db)):
+    r = tot.desafio(db, t)
+    db.commit()
+    return r
+
+
+@router.post("/totem/marcar")
+def totem_marcar(dados: CapturaIn, request: Request, t=Depends(_tablet), db: Session = Depends(get_db)):
+    r = tot.marcar(db, t, _captura(dados), _extra(request))
+    db.commit()  # tentativas recusadas também ficam gravadas (com a miniatura de quem tentou)
+    return r
+
+
+@router.get("/totens")
+def totens(ctx: Contexto = Depends(perm("RH_PONTO", "consultar")), db: Session = Depends(get_db)):
+    return tot.listar(db, ctx)
+
+
+@router.post("/totens", status_code=201)
+def criar_totem(dados: TotemIn, ctx: Contexto = Depends(perm("RH_PONTO", "aprovar")), db: Session = Depends(get_db)):
+    t, codigo = tot.criar(db, ctx, dados.nome, dados.filial_id)
+    db.commit()
+    return {**tot._out(t), "codigo": codigo,
+            "aviso": "Copie o código agora: ele não aparece de novo. Abra /totem no tablet e cole o código."}
+
+
+@router.post("/totens/{id}/desativar")
+def desativar_totem(id: int, ctx: Contexto = Depends(perm("RH_PONTO", "aprovar")), db: Session = Depends(get_db)):
+    tot.desativar(db, ctx, id)
+    db.commit()
+    return {"ok": True}

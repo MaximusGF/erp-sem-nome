@@ -12,6 +12,8 @@ const RESULTADO: Record<string, [string, string]> = {
   ROSTO_DIFERENTE: ['Rosto não confere', 'CANCELADO'], SEM_PROVA_DE_VIDA: ['Sem prova de vida', 'CANCELADO'],
   CAPTURA_INCONSISTENTE: ['Rostos diferentes na captura', 'CANCELADO'], REPETIDA: ['Reenvio recusado', 'CANCELADO'],
   DESAFIO_INVALIDO: ['Desafio inválido', 'CANCELADO'], BLOQUEADA: ['Bloqueado', 'CANCELADO'],
+  NAO_RECONHECIDO: ['Rosto não reconhecido', 'CANCELADO'], AMBIGUO: ['Rostos parecidos: repetir', 'CANCELADO'],
+  JA_REGISTRADA: ['Já registrada', 'ABERTO'], SEM_VINCULO: ['Sem usuário vinculado', 'CANCELADO'],
 }
 const Resultado = ({ r }: { r: string }) => {
   const [rotulo, cls] = RESULTADO[r] ?? [r, '']
@@ -69,9 +71,20 @@ const INSTRUCAO: Record<string, string> = {
 }
 const FRONTAL = 0.12
 
-type Resposta = { resultado: string; mensagem: string; distancia?: number; limiar?: number; ponto?: any }
+type Resposta = { resultado: string; mensagem: string; distancia?: number; limiar?: number; ponto?: any; [k: string]: any }
 
-function Captura({ finalidade, aceite, tipo, onFim }: { finalidade: 'CADASTRO' | 'MARCACAO'; aceite?: boolean; tipo?: string
+/** Chamada do tablet da empresa: só o código do tablet (sem login de pessoa). */
+async function doTablet(codigo: string, caminho: string, corpo?: unknown) {
+  const res = await fetch(`/api${F}${caminho}`, { method: corpo === undefined && caminho.endsWith('estado') ? 'GET' : 'POST',
+    headers: { 'X-Totem-Token': codigo, ...(corpo !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+    body: corpo !== undefined ? JSON.stringify(corpo) : undefined })
+  const dados = await res.json().catch(() => ({}))
+  if (!res.ok) throw Object.assign(new Error(typeof dados.detail === 'string' ? dados.detail : 'Falha ao falar com o servidor'), { status: res.status })
+  return dados
+}
+
+function Captura({ finalidade, aceite, tipo, tablet, onFim }: { finalidade: 'CADASTRO' | 'MARCACAO'; aceite?: boolean; tipo?: string
+  tablet?: string  // código do tablet da empresa: identifica quem é, sem login
   onFim: (r: Resposta | null, erro?: string) => void }) {
   const video = useRef<HTMLVideoElement>(null)
   const [fase, setFase] = useState('PREPARANDO')
@@ -116,7 +129,7 @@ function Captura({ finalidade, aceite, tipo, onFim }: { finalidade: 'CADASTRO' |
         await limite(fa.detectSingleFace(video.current!, opcoes).withFaceLandmarks().withFaceDescriptor(), 90_000,
           'O aparelho demorou demais para processar a imagem. Feche outras abas e tente de novo.')
         if (!vivo.current) return
-        const d: any = await api(`${F}/desafios`, { body: { finalidade } })
+        const d: any = tablet ? await doTablet(tablet, '/totem/desafio') : await api(`${F}/desafios`, { body: { finalidade } })
         const prazo = Date.now() + 110_000
         const etapas = ['FRENTE', ...d.acoes, 'VOLTA']
         setTotal(etapas.length)
@@ -184,7 +197,8 @@ function Captura({ finalidade, aceite, tipo, onFim }: { finalidade: 'CADASTRO' |
         const corpo: any = { nonce: d.nonce, descritores, descritores_giro: giros, passos, foto }
         if (finalidade === 'CADASTRO') corpo.aceite_termo = !!aceite
         if (finalidade === 'MARCACAO' && tipo) corpo.tipo_batida = tipo
-        const r: Resposta = await api(`${F}/${finalidade === 'CADASTRO' ? 'cadastro' : 'marcar'}`, { body: corpo })
+        const r: Resposta = tablet ? await doTablet(tablet, '/totem/marcar', corpo)
+          : await api(`${F}/${finalidade === 'CADASTRO' ? 'cadastro' : 'marcar'}`, { body: corpo })
         sair(r)
       } catch (e: any) {
         const msg = e?.name === 'NotAllowedError' ? 'Permissão da câmera negada. Libere a câmera para este site e tente de novo.' : e?.message
@@ -192,7 +206,7 @@ function Captura({ finalidade, aceite, tipo, onFim }: { finalidade: 'CADASTRO' |
       }
     })()
     return () => { vivo.current = false; fluxo?.getTracks().forEach(t => t.stop()) }
-  }, [finalidade, aceite, tipo, onFim])
+  }, [finalidade, aceite, tipo, tablet, onFim])
 
   const seta = fase === 'ESQUERDA' ? 'facial-guia esquerda' : fase === 'DIREITA' ? 'facial-guia direita' : 'facial-guia'
   return <div className="facial-captura">
@@ -326,13 +340,14 @@ export function MeuPontoFacial() {
       </div>)}</div>
       {voltaPrevista && <p className="fp-volta">Volta do almoço prevista às <b>{hora(hoje.volta_prevista)}</b>.</p>}
       {m.bloqueado && <div className="aviso">Muitas tentativas recusadas seguidas. Aguarde 15 minutos ou use o relógio físico.</div>}
+      {!m.pessoal ? <p className="fp-volta">O ponto é batido no <b>tablet da empresa</b>: toque em “Bater ponto” e olhe para a câmera.</p> :
       <div className="fp-bater">
         <label>Batida<select value={tipo} onChange={e => setTipo(e.target.value)}>
           {hoje.proxima === 'EXTRA' && <option value="">Batida extra (as 4 de hoje já foram feitas)</option>}
           {['ENTRADA', 'SAIDA_ALMOCO', 'VOLTA_ALMOCO', 'SAIDA'].map(t => <option key={t} value={t}>{BATIDA[t]}{t === hoje.proxima ? ' (próxima)' : ''}</option>)}
         </select></label>
         <button className="primario facial-bater" disabled={m.bloqueado} onClick={() => { setResposta(null); setOk(''); setCaptura('MARCACAO') }}>Bater ponto com o rosto</button>
-      </div>
+      </div>}
       <p className="muted">Esqueceu uma batida? Use o <b>+</b> no horário que faltou: o pedido vai para o gestor da sua área e depois para o RH.</p>
     </div>}
 
@@ -500,7 +515,7 @@ function Miniatura({ id }: { id: number }) {
 }
 
 export function GestaoPontoFacial() {
-  const [aba, setAba] = useState<'indicadores' | 'almoco' | 'cadastros' | 'tentativas'>('indicadores')
+  const [aba, setAba] = useState<'indicadores' | 'almoco' | 'cadastros' | 'tentativas' | 'tablets'>('indicadores')
   const [bios, setBios] = useState<any[]>([])
   const [ts, setTs] = useState<any[]>([])
   const [regras, setRegras] = useState<any[]>([])
@@ -527,7 +542,7 @@ export function GestaoPontoFacial() {
     <p className="muted">Os reajustes aprovados pelos gestores chegam ao RH em <a href="/folha/ponto/justificativas">Justificativas de ponto</a>.</p>
     {erro && <div className="erro">{erro}</div>}
     <div className="abas">
-      {([['indicadores', 'Indicadores por área'], ['almoco', `Tempo de almoço${pendRegras ? ` (${pendRegras})` : ''}`], ['cadastros', 'Cadastros'], ['tentativas', 'Tentativas']] as const)
+      {([['indicadores', 'Indicadores por área'], ['almoco', `Tempo de almoço${pendRegras ? ` (${pendRegras})` : ''}`], ['cadastros', 'Cadastros'], ['tentativas', 'Tentativas'], ['tablets', 'Tablets']] as const)
         .map(([k, r]) => <button key={k} className={aba === k ? 'ativa' : ''} onClick={() => setAba(k)}>{r}</button>)}
     </div>
     {aba === 'indicadores' && <>
@@ -536,6 +551,7 @@ export function GestaoPontoFacial() {
       <Indicadores linhas={ind} />
       <p className="muted">Taxa de esquecimento = pedidos de reajuste ÷ (batidas pelo rosto + pedidos). Almoço curto = volta antes do tempo da regra.</p>
     </>}
+    {aba === 'tablets' && <Tablets setErro={setErro} />}
     {aba === 'almoco' && <RegrasAlmoco regras={regras} rh departamentos={[]} onMudou={carregar} setErro={setErro} />}
     {aba === 'cadastros' && <div className="tabela"><table><thead><tr><th>Colaborador</th><th>Situação</th><th>Cadastrado em</th><th>Observação</th><th></th></tr></thead><tbody>
       {bios.map(b => <tr key={b.id}><td>{b.funcionario} <span className="muted">({b.matricula})</span></td>
@@ -547,7 +563,7 @@ export function GestaoPontoFacial() {
           : !b.recadastro_liberado && <button className="pequeno" onClick={() => { setRevogar(b); setLiberar(true) }}>Liberar novo cadastro</button>}</td></tr>)}
     </tbody></table>{!bios.length && <div className="vazio">Nenhum rosto cadastrado ainda.</div>}</div>}
     {aba === 'tentativas' && <div className="tabela"><table><thead><tr><th>Quando</th><th>Colaborador</th><th>Batida</th><th>Resultado</th><th>Distância</th><th>Quem estava na câmera</th></tr></thead><tbody>
-      {ts.map(t => <tr key={t.id}><td>{dataBR(t.quando)} {hora(t.quando)}</td><td>{t.funcionario}</td>
+      {ts.map(t => <tr key={t.id}><td>{dataBR(t.quando)} {hora(t.quando)}{t.pelo_tablet && <div className="muted">no tablet</div>}</td><td>{t.funcionario}</td>
         <td>{t.finalidade === 'CADASTRO' ? 'Cadastro' : BATIDA[t.tipo_batida] ?? '—'}{t.intervalo_real != null && <div className="muted">almoço {t.intervalo_real} de {t.intervalo_previsto} min</div>}</td>
         <td><Resultado r={t.resultado} /><div className="muted">{t.mensagem}</div></td>
         <td>{similaridade(t)}</td><td>{t.tem_foto ? <Miniatura id={t.id} /> : '—'}</td></tr>)}
@@ -560,4 +576,105 @@ export function GestaoPontoFacial() {
         <button className="primario" disabled={motivo.trim().length < 3} onClick={confirmar}>Confirmar</button></div>
     </Modal>}
   </>
+}
+
+// ---- RH: tablets da empresa -----------------------------------------------------------------------------------------
+function Tablets({ setErro }: { setErro: (e: string) => void }) {
+  const [lista, setLista] = useState<any[]>([])
+  const [filiais, setFiliais] = useState<any[]>([])
+  const [form, setForm] = useState<any>(null)
+  const [novo, setNovo] = useState<any>(null)
+  const carregar = useCallback(() => { api(`${F}/totens`).then(setLista).catch(e => setErro(e.message)) }, [setErro])
+  useEffect(() => { carregar(); api('/filiais').then(setFiliais).catch(() => undefined) }, [carregar])
+  const criar = async () => {
+    try { setNovo(await api(`${F}/totens`, { body: { nome: form.nome, filial_id: Number(form.filial_id) } })); setForm(null); carregar() } catch (e: any) { setErro(e.message) }
+  }
+  const nomeFilial = (id: number) => { const f = filiais.find((x: any) => x.id === id); return f ? (f.nome_fantasia || f.razao_social || f.nome) : id }
+  const endereco = novo ? `${window.location.origin}/totem` : ''
+  return <>
+    <p className="muted">O tablet fica na empresa: o colaborador toca em “Bater ponto”, olha para a câmera e o sistema reconhece quem é. Cada tablet recebe um código, mostrado uma única vez.</p>
+    <div className="botoes" style={{ justifyContent: 'flex-start' }}><button onClick={() => setForm({ nome: '', filial_id: filiais[0]?.id ?? '' })}>Autorizar tablet</button></div>
+    <div className="tabela"><table><thead><tr><th>Tablet</th><th>Filial</th><th>Situação</th><th>Último uso</th><th></th></tr></thead><tbody>
+      {lista.map(t => <tr key={t.id}><td>{t.nome}</td><td>{nomeFilial(t.filial_id)}</td>
+        <td><span className={`status ${t.ativo ? 'APROVADO' : 'CANCELADO'}`}>{t.ativo ? 'Ativo' : 'Desativado'}</span></td>
+        <td>{t.ultimo_uso_em ? `${dataBR(t.ultimo_uso_em)} ${hora(t.ultimo_uso_em)}` : '—'}</td>
+        <td className="acoes">{t.ativo && <button className="pequeno perigo" onClick={async () => {
+          try { await api(`${F}/totens/${t.id}/desativar`, { method: 'POST' }); carregar() } catch (e: any) { setErro(e.message) }
+        }}>Desativar</button>}</td></tr>)}
+    </tbody></table>{!lista.length && <div className="vazio">Nenhum tablet autorizado ainda.</div>}</div>
+    {form && <Modal titulo="Autorizar tablet" onFechar={() => setForm(null)} estreito>
+      <div className="form">
+        <label>Nome do tablet<input value={form.nome} onChange={e => setForm({ ...form, nome: e.target.value })} placeholder="Ex.: Recepção da loja" /></label>
+        <label>Filial<select value={form.filial_id} onChange={e => setForm({ ...form, filial_id: e.target.value })}>
+          {filiais.map((f: any) => <option key={f.id} value={f.id}>{f.nome_fantasia || f.razao_social || f.nome}</option>)}</select></label>
+      </div>
+      <div className="botoes"><button onClick={() => setForm(null)}>Voltar</button>
+        <button className="primario" disabled={form.nome.trim().length < 2 || !form.filial_id} onClick={criar}>Autorizar</button></div>
+    </Modal>}
+    {novo && <Modal titulo={`Tablet “${novo.nome}” autorizado`} onFechar={() => setNovo(null)} estreito>
+      <p>No tablet, abra <b>{endereco}</b> e cole o código abaixo. <b>Copie agora:</b> ele não aparece de novo.</p>
+      <p className="fp-codigo">{novo.codigo}</p>
+      <div className="botoes"><button onClick={async () => { try { await navigator.clipboard.writeText(novo.codigo) } catch { /* copiar à mão */ } }}>Copiar código</button>
+        <button className="primario" onClick={() => setNovo(null)}>Pronto</button></div>
+    </Modal>}
+  </>
+}
+
+// ---- Tablet da empresa (página pública /totem): toque, rosto, nome e horários -------------------------------------------
+const CHAVE_TABLET = 'erp_tablet_ponto'
+const lerTablet = () => { try { return localStorage.getItem(CHAVE_TABLET) || '' } catch { return '' } }
+
+export function TotemPonto() {
+  const [codigo, setCodigo] = useState(lerTablet)
+  const [digitado, setDigitado] = useState('')
+  const [info, setInfo] = useState<any>(null)
+  const [erro, setErro] = useState('')
+  const [lendo, setLendo] = useState(false)
+  const [res, setRes] = useState<any>(null)
+  const [agora, setAgora] = useState(new Date())
+  useEffect(() => { const i = setInterval(() => setAgora(new Date()), 1000); return () => clearInterval(i) }, [])
+  useEffect(() => {
+    if (!codigo) return
+    doTablet(codigo, '/totem/estado').then(d => { setInfo(d); setErro('') }).catch((e: any) => {
+      if (e.status === 401) { try { localStorage.removeItem(CHAVE_TABLET) } catch { /* sem armazenamento */ } setCodigo('') }
+      setErro(e.message)
+    })
+  }, [codigo])
+  // depois de mostrar o resultado, volta sozinho para a tela inicial
+  useEffect(() => { if (!res) return; const t = setTimeout(() => setRes(null), res.resultado === 'APROVADA' || res.resultado === 'JA_REGISTRADA' ? 9000 : 6000); return () => clearTimeout(t) }, [res])
+  const fim = useCallback((r: any, e?: string) => { setLendo(false); setRes(r ?? { resultado: 'ERRO', mensagem: e || 'Não foi possível ler o rosto' }) }, [])
+
+  if (!codigo) return <div className="totem"><div className="totem-caixa">
+    <img src="/marca/logo-ijp-olive.png" alt="Grupo IJP" className="totem-logo" onError={e => { (e.target as HTMLImageElement).style.display = 'none' }} />
+    <h1>Ponto pelo rosto</h1>
+    <p>Este tablet ainda não foi autorizado. Peça ao RH o código do tablet (RH › Ponto facial › Tablets) e cole abaixo.</p>
+    {erro && <div className="erro">{erro}</div>}
+    <input className="totem-campo" value={digitado} onChange={e => setDigitado(e.target.value)} placeholder="tablet-…" />
+    <button className="primario totem-botao" disabled={digitado.trim().length < 10} onClick={() => {
+      try { localStorage.setItem(CHAVE_TABLET, digitado.trim()) } catch { /* sem armazenamento: vale só nesta aba */ }
+      setCodigo(digitado.trim())
+    }}>Autorizar este tablet</button>
+  </div></div>
+
+  const ok = res && (res.resultado === 'APROVADA' || res.resultado === 'JA_REGISTRADA')
+  return <div className="totem">
+    <div className="totem-topo"><span>{info?.nome}{info?.filial ? ` · ${info.filial}` : ''}</span>
+      <span className="totem-relogio">{agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span></div>
+    {lendo ? <div className="totem-caixa"><Captura finalidade="MARCACAO" tablet={codigo} onFim={fim} />
+      <button className="totem-cancelar" onClick={() => setLendo(false)}>Cancelar</button></div>
+    : res ? <div className={`totem-caixa totem-resultado ${ok ? 'certo' : 'errado'}`} onClick={() => setRes(null)}>
+      {res.nome && <h1>{res.nome}</h1>}
+      {ok ? <p className="totem-batida">{res.rotulo_batida}{res.hora ? <> às <b>{hora(res.hora)}</b></> : null}</p>
+        : <p className="totem-batida">{RESULTADO[res.resultado]?.[0] ?? 'Não foi possível'}</p>}
+      <p>{res.resultado === 'APROVADA' ? 'Ponto registrado.' : res.mensagem}</p>
+      {res.aviso && <p className="totem-aviso">{res.aviso}</p>}
+      {res.batidas && <div className="totem-dia">{res.batidas.map((b: any) => <div key={b.tipo}><span>{b.rotulo}</span><b>{b.hora ? hora(b.hora) : '—'}</b></div>)}</div>}
+    </div>
+    : <div className="totem-caixa">
+      <p className="totem-data">{agora.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })}</p>
+      <button className="primario totem-bater" disabled={!info?.ativo_piloto} onClick={() => { setRes(null); setLendo(true) }}>Bater ponto</button>
+      <p className="muted">Toque, olhe para a câmera e siga as setas. {info && !info.ativo_piloto && 'O piloto do ponto facial está desligado.'}</p>
+      {erro && <div className="erro">{erro}</div>}
+    </div>}
+  </div>
 }

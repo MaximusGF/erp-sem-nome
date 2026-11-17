@@ -21,6 +21,7 @@ function modulo<T extends object>(carregar: () => Promise<T>): T {
 const Area = lazy(() => import('./pages/Area'))
 const Login = lazy(() => import('./pages/Login'))
 const RedefinirSenha = lazy(() => import('./pages/Login').then(m => ({ default: m.RedefinirSenha })))  // claude-2 — esqueci minha senha
+const TotemPonto = lazy(() => import('./pages/ponto_facial').then(m => ({ default: m.TotemPonto })))  // claude-2 — tablet do ponto facial
 const FluxoDiario = lazy(() => import('./pages/fluxo_diario'))  // claude-2 — fluxo de caixa diário
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const C = modulo(() => import('./pages/cadastros'))
@@ -390,6 +391,7 @@ export default function App() {
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/redefinir-senha" element={<RedefinirSenha />} />{/* claude-2 — esqueci minha senha (pública) */}
+        <Route path="/totem" element={<TotemPonto />} />{/* claude-2 — tablet do ponto facial (sem login: código do tablet) */}
         <Route path="/assinar/:token" element={<DocG.AssinaturaPublica />} />{/* lane B: páginas públicas */}
         <Route path="/verificar-assinatura/:codigo" element={<DocG.VerificacaoAssinatura />} />
         <Route path="/passaporte/:token" element={<Intel.PassaportePublico />} />{/* passaporte digital: página pública do QR */}

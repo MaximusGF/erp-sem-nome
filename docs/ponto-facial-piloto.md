@@ -53,6 +53,19 @@ para o servidor ou para o equipamento homologado.
 - **Indicadores por área:** batidas, esquecimentos (taxa = pedidos ÷ batidas+pedidos), aprovados/recusados pelo gestor,
   aprovados pelo RH, almoço curto, rosto recusado. Gestor vê os da área em "Ponto da minha área"; RH vê todas.
 
+## 2.2 Tablet da empresa (como o ponto é batido)
+
+- O colaborador **cadastra o rosto no próprio perfil**; o ponto é batido no **tablet da empresa** (bater pelo próprio
+  aparelho fica desligado: `PONTO_FACIAL_PESSOAL=false`, padrão).
+- O RH autoriza o tablet (RH › Ponto facial › Tablets) e recebe um código, mostrado uma vez; no tablet, abrir `/totem`
+  e colar o código. Sem código válido nenhuma rota do tablet responde; tablet desativado para na hora.
+- No tablet: tocar em **Bater ponto** → prova de vida → o servidor **identifica** quem é entre os rostos ativos da
+  filial (o mais parecido abaixo do limite e com folga de 0,06 para o segundo; sem folga, pede para repetir) →
+  registra a próxima batida pelo canal do REP em nome do colaborador → mostra nome, batida, hora e os 4 horários do dia.
+- Toque repetido da mesma pessoa em menos de 2 minutos não gera outra batida. Rosto não cadastrado: nada é
+  registrado e o RH vê a miniatura em Tentativas.
+- **Minha jornada e ponto** mostra as 4 batidas do dia e os comprovantes com a batida e a origem (tablet).
+
 ## 3. API (`/api/folha/ponto-facial`)
 
 | Rota | Permissão |
@@ -62,9 +75,11 @@ para o servidor ou para o equipamento homologado.
 | `GET /biometrias`, `GET /tentativas`, `GET /tentativas/{id}/foto`, `GET /indicadores` | RH_PONTO consultar |
 | `POST /biometrias/{id}/revogar`, `POST /regras/{id}/decidir` | RH_PONTO aprovar |
 | `GET/POST /api/folha/ponto/minha-area/justificativas[/{id}/decidir]` | gestor da área (RH_PORTAL) |
+| `GET /totem/estado`, `POST /totem/desafio`, `POST /totem/marcar` | só o código do tablet (`X-Totem-Token`) |
+| `GET /totens` · `POST /totens`, `POST /totens/{id}/desativar` | RH_PONTO consultar · aprovar |
 
 Tabelas: `rh_biometrias_faciais`, `rh_ponto_facial_desafios`, `rh_ponto_facial_tentativas` (fora da consulta SQL),
-`rh_ponto_regras_intervalo`; colunas novas em `rh_justificativas_ponto` (tipo_batida, gestor_id, gestor_parecer,
+`rh_ponto_regras_intervalo`, `rh_ponto_totens` (só o hash do código); colunas novas em `rh_justificativas_ponto` (tipo_batida, gestor_id, gestor_parecer,
 gestor_decidido_em) — aditivas, aplicadas pelo `sincronizar_esquema` na subida.
 
 ## 4. Teste local
