@@ -46,7 +46,9 @@ GIRO_MINIMO = 0.20          # quanto o rosto precisa MUDAR para o lado pedido, e
 #                             pessoa (nariz x meio dos olhos, em distâncias entre os olhos). Relativo: cada rosto e cada
 #                             câmera têm um "zero" diferente; foto parada ou girada como papel não muda nada.
 FRONTAL = 0.22              # até isso (absoluto) conta como "de frente"
-COERENCIA_MAXIMA = 0.40     # distância (1 - cosseno) entre as fotos de frente da MESMA captura (troca de rosto = recusa)
+COERENCIA_MAXIMA = 0.55     # distância (1 - cosseno) entre as fotos de frente da MESMA captura (troca de rosto = recusa).
+#                             Igual ao limiar de reconhecimento: 0.40 recusava a mesma pessoa em webcam simples (foto
+#                             tremida); rostos de pessoas diferentes ficam bem acima (SFace: > 0.65)
 COERENCIA_GIRO = 0.60       # rosto virado x rosto de frente: mesma pessoa (foto de frente + cabeça de outro = recusa)
 QUADROS_MAXIMO = 12
 
@@ -277,6 +279,7 @@ def _conferir_captura(db: Session, ctx, finalidade: str, dados, extra: dict, f: 
     vs = [analises[i].vetor for i in frente]
     pior = max((_dist(a, b) for i, a in enumerate(vs) for b in vs[i + 1:]), default=0.0)
     if pior > COERENCIA_MAXIMA:
+        extra["distancia"] = round(pior, 4)  # para o RH calibrar: quanto as fotos de frente diferiram
         return f, d, None, foto, _registrar(db, ctx, f, d, finalidade, "CAPTURA_INCONSISTENTE",
                                             "As fotos não parecem ser do mesmo rosto: comece de novo", extra, foto)
     notas = [analises[i].real for i in frente if analises[i].real is not None]
@@ -287,7 +290,9 @@ def _conferir_captura(db: Session, ctx, finalidade: str, dados, extra: dict, f: 
                                                 "Parece foto ou tela, não um rosto ao vivo. Olhe direto para a câmera, "
                                                 "com luz no rosto, e tente de novo", extra, foto)
     media = _media(vs)
-    if min(_dist(analises[i].vetor, media) for i in virou) > COERENCIA_GIRO:
+    giro_dist = min(_dist(analises[i].vetor, media) for i in virou)
+    if giro_dist > COERENCIA_GIRO:
+        extra["distancia"] = round(giro_dist, 4)
         return f, d, None, foto, _registrar(db, ctx, f, d, finalidade, "CAPTURA_INCONSISTENTE",
                                             "O rosto que virou não é o mesmo que olhou de frente: comece de novo",
                                             extra, foto)
