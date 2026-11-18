@@ -291,6 +291,8 @@ from app.modules.fluxo_diario.router import router as fluxo_diario_router  # noq
 api.include_router(fluxo_diario_router)  # claude-2 — fluxo de caixa diário
 from app.modules.ponto_facial.router import router as ponto_facial_router  # noqa: E402  claude-2 — ponto facial (piloto)
 api.include_router(ponto_facial_router)  # claude-2 — ponto facial (piloto)
+from app.modules.folha.gestor_imediato import router as gestor_imediato_router  # noqa: E402  claude-2 — gestor imediato
+api.include_router(gestor_imediato_router)  # claude-2 — gestor imediato
 
 
 @api.get("/health", tags=["Core"])

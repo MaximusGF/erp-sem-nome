@@ -252,18 +252,10 @@ def _usuario_do_funcionario(db: Session, funcionario_id: int | None) -> int | No
 
 
 def gestor_da_area(db: Session, f: Funcionario, excluir: int | None = None) -> int | None:
-    """Usuário do responsável pelo departamento do funcionário. Se o próprio funcionário é o responsável, sobe para o
-    departamento-pai. Sem responsável com usuário vinculado, o pedido segue direto para o DP (como antes)."""
-    from app.modules.folha.models import Departamento
-    dep = db.get(Departamento, f.departamento_id)
-    vistos = set()
-    while dep is not None and dep.id not in vistos:
-        vistos.add(dep.id)
-        if dep.responsavel_id and dep.responsavel_id != f.id:
-            u = _usuario_do_funcionario(db, dep.responsavel_id)
-            return u if u and u != excluir else None
-        dep = db.get(Departamento, dep.pai_id) if dep.pai_id else None
-    return None
+    """Usuário de quem aprova os pedidos do colaborador: o gestor imediato; senão o responsável da área (ou da área
+    superior). Sem ninguém com usuário vinculado, o pedido segue direto para o DP (como antes)."""
+    from app.modules.folha.gestor_imediato import aprovador
+    return aprovador(db, f, excluir_usuario=excluir)["usuario_id"]
 
 
 def departamentos_geridos(db: Session, usuario_id: int) -> list[int]:

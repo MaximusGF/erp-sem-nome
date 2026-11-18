@@ -271,20 +271,30 @@ def indicadores(db: Session, filiais: list[int], de: date, ate: date, deps: list
 
 
 def minha_area(db: Session, ctx, hoje: date | None = None) -> dict:
+    """A equipe do gestor: as áreas de que ele é responsável + os colaboradores de quem é gestor imediato."""
+    from app.modules.folha.gestor_imediato import equipe_direta
     hoje = hoje or date.today()
     deps = pp.departamentos_geridos(db, ctx.usuario.id)
-    if not deps:
+    diretos = equipe_direta(db, ctx.usuario.id)
+    if not deps and not diretos:
         return {"gestor": False, "departamentos": [], "equipe": [], "indicadores": []}
+    filiais = list(ctx.filiais_ids or [])
+    pessoas = {f.id: f for f in _funcionarios(db, filiais, deps)} if deps else {}
+    for f in db.scalars(select(Funcionario).where(Funcionario.id.in_(diretos or [0]), Funcionario.situacao == "ATIVO")):
+        pessoas.setdefault(f.id, f)
     equipe = []
-    for f in _funcionarios(db, list(ctx.filiais_ids or []), deps):
+    for f in sorted(pessoas.values(), key=lambda x: x.nome):
         r = resumo_dia(db, f, hoje)
         equipe.append({"funcionario_id": f.id, "nome": f.nome, "matricula": f.matricula,
-                       "departamento_id": f.departamento_id, "batidas": r["batidas"], "intervalo": r["intervalo"]})
+                       "departamento_id": f.departamento_id, "direto": f.id in diretos,
+                       "batidas": r["batidas"], "intervalo": r["intervalo"]})
+    deps_equipe = sorted({f.departamento_id for f in pessoas.values()} | set(deps))
     return {"gestor": True,
             "departamentos": [{"id": d.id, "descricao": d.descricao} for d in
-                              db.scalars(select(Departamento).where(Departamento.id.in_(deps)))],
+                              db.scalars(select(Departamento).where(Departamento.id.in_(deps or [0])))],
+            "equipe_direta": len(diretos),
             "equipe": equipe,
-            "indicadores": indicadores(db, list(ctx.filiais_ids or []), hoje.replace(day=1), hoje, deps)}
+            "indicadores": indicadores(db, filiais, hoje.replace(day=1), hoje, deps_equipe)}
 
 
 def contar_pendentes_gestor(db: Session, usuario_id: int) -> int:

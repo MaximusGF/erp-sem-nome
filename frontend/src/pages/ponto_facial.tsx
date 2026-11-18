@@ -463,13 +463,13 @@ export function MinhaAreaPonto() {
       setDecidir(null); setParecer(''); carregar()
     } catch (e: any) { setErro(e.message) }
   }
-  const topo = <div className="topo"><h1>Ponto da minha área</h1><span className="status ABERTO">Piloto</span></div>
+  const topo = <div className="topo"><h1>Ponto da minha equipe</h1><span className="status ABERTO">Piloto</span></div>
   if (!a) return <>{topo}{erro && <div className="erro">{erro}</div>}</>
-  if (!a.gestor) return <>{topo}<div className="vazio">Você não é responsável por nenhuma área. O RH define o responsável de cada departamento.</div></>
+  if (!a.gestor) return <>{topo}<div className="vazio">Você não tem equipe: o RH define o responsável de cada área e o gestor imediato de cada colaborador (RH › Gestor imediato).</div></>
   const pendentes = pedidos.filter(p => p.estado === 'COM_GESTOR')
   return <>
     {topo}
-    <p className="muted">{a.departamentos.map((d: any) => d.descricao).join(', ')}</p>
+    <p className="muted">{[a.departamentos.map((d: any) => d.descricao).join(', '), a.equipe_direta ? `${a.equipe_direta} colaborador(es) com você como gestor imediato` : ''].filter(Boolean).join(' · ')}</p>
     {erro && <div className="erro">{erro}</div>}
     <h2>Reajustes para aprovar {pendentes.length > 0 && <span className="status ABERTO">{pendentes.length}</span>}</h2>
     <div className="tabela"><table><thead><tr><th>Colaborador</th><th>Batida</th><th>Dia e hora pedidos</th><th>Motivo</th><th></th></tr></thead><tbody>
@@ -479,12 +479,12 @@ export function MinhaAreaPonto() {
     </tbody></table>{!pendentes.length && <div className="vazio">Nenhum reajuste aguardando você.</div>}</div>
 
     <h2>Equipe hoje</h2>
-    <GradeDias dias={a.equipe.map((e: any) => ({ data: String(e.funcionario_id), rotulo: e.nome, batidas: e.batidas }))} />
+    <GradeDias dias={a.equipe.map((e: any) => ({ data: String(e.funcionario_id), rotulo: e.direto ? `${e.nome} (direto)` : e.nome, batidas: e.batidas }))} />
 
-    <h2>Tempo de almoço da área</h2>
-    <RegrasAlmoco regras={regras} rh={false} departamentos={a.departamentos} onMudou={carregar} setErro={setErro} />
+    {a.departamentos.length > 0 && <><h2>Tempo de almoço da área</h2>
+    <RegrasAlmoco regras={regras} rh={false} departamentos={a.departamentos} onMudou={carregar} setErro={setErro} /></>}
 
-    <h2>Indicadores do mês</h2>
+    <h2>Indicadores do mês (áreas da equipe)</h2>
     <Indicadores linhas={a.indicadores} />
 
     <h2>Decididos por mim</h2>
