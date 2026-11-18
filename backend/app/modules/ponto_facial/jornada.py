@@ -26,6 +26,12 @@ PEDIDO_VIVO = ("COM_GESTOR", "ENVIADA", "EM_ANALISE", "COMPLEMENTACAO", "DEFERID
 
 # ---- tempo de almoço ------------------------------------------------------------------------------------------------
 
+def cargo(db: Session, f: Funcionario | None) -> str | None:
+    """Nome do cargo do colaborador (aparece junto do nome no tablet e nas listas do ponto)."""
+    c = db.get(Cargo, f.cargo_id) if f is not None and f.cargo_id else None
+    return c.descricao if c else None
+
+
 def intervalo_previsto(db: Session, f: Funcionario, dia: date | None = None) -> dict:
     regras = list(db.scalars(select(RegraIntervalo).where(
         RegraIntervalo.estado == "APROVADA",
@@ -285,7 +291,7 @@ def minha_area(db: Session, ctx, hoje: date | None = None) -> dict:
     equipe = []
     for f in sorted(pessoas.values(), key=lambda x: x.nome):
         r = resumo_dia(db, f, hoje)
-        equipe.append({"funcionario_id": f.id, "nome": f.nome, "matricula": f.matricula,
+        equipe.append({"funcionario_id": f.id, "nome": f.nome, "matricula": f.matricula, "cargo": cargo(db, f),
                        "departamento_id": f.departamento_id, "direto": f.id in diretos,
                        "batidas": r["batidas"], "intervalo": r["intervalo"]})
     deps_equipe = sorted({f.departamento_id for f in pessoas.values()} | set(deps))

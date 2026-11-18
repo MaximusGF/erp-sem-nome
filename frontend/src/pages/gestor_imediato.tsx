@@ -7,8 +7,8 @@ import Modal from '../components/Modal'
 
 const G = '/folha/gestores'
 
-type Linha = { funcionario_id: number; nome: string; matricula: string; departamento_id: number; departamento: string | null
-  responsavel_area: string | null; gestor_imediato: null | { id: number; nome: string; desde: string; motivo: string; tem_usuario: boolean }
+type Linha = { funcionario_id: number; nome: string; matricula: string; cargo: string | null; departamento_id: number; departamento: string | null
+  responsavel_area: string | null; gestor_imediato: null | { id: number; nome: string; cargo: string | null; desde: string; motivo: string; tem_usuario: boolean }
   aprovador: string | null; aprovador_origem: string }
 
 export default function GestorImediato() {
@@ -59,12 +59,13 @@ export default function GestorImediato() {
       <label>Área<select value={area} onChange={e => setArea(e.target.value)}><option value="">Todas</option>
         {areas.map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}</select></label>
     </div>
-    <div className="tabela"><table><thead><tr><th>Colaborador</th><th>Área</th><th>Responsável da área</th><th>Gestor imediato</th><th>Quem aprova os pedidos</th><th></th></tr></thead><tbody>
+    <div className="tabela"><table><thead><tr><th>Colaborador</th><th>Cargo</th><th>Área</th><th>Responsável da área</th><th>Gestor imediato</th><th>Quem aprova os pedidos</th><th></th></tr></thead><tbody>
       {vistas.map(l => <tr key={l.funcionario_id}>
         <td>{l.nome} <span className="muted">({l.matricula})</span></td>
+        <td>{l.cargo ?? '—'}</td>
         <td>{l.departamento ?? '—'}</td>
         <td>{l.responsavel_area ?? <span className="muted">sem responsável</span>}</td>
-        <td>{l.gestor_imediato ? <>{l.gestor_imediato.nome}<div className="muted">desde {dataBR(l.gestor_imediato.desde)}{!l.gestor_imediato.tem_usuario && ' · sem usuário no ERP'}</div></> : <span className="muted">—</span>}</td>
+        <td>{l.gestor_imediato ? <>{l.gestor_imediato.nome}{l.gestor_imediato.cargo && <span className="muted"> · {l.gestor_imediato.cargo}</span>}<div className="muted">desde {dataBR(l.gestor_imediato.desde)}{!l.gestor_imediato.tem_usuario && ' · sem usuário no ERP'}</div></> : <span className="muted">—</span>}</td>
         <td>{l.aprovador ?? 'RH'}<div className="muted">{l.aprovador ? l.aprovador_origem : 'sem gestor nem responsável acima'}</div></td>
         <td className="acoes">
           <button className="pequeno" onClick={() => abrir(l)}>{l.gestor_imediato ? 'Trocar' : 'Definir'}</button>
@@ -74,11 +75,11 @@ export default function GestorImediato() {
     </tbody></table>{!vistas.length && <div className="vazio">Nenhum colaborador ativo encontrado.</div>}</div>
 
     {editar && <Modal titulo={`Gestor imediato — ${editar.nome}`} onFechar={() => setEditar(null)} estreito>
-      <p className="muted">Área: {editar.departamento ?? '—'} · responsável da área: {editar.responsavel_area ?? 'nenhum'}.</p>
+      <p className="muted">Cargo: {editar.cargo ?? '—'} · área: {editar.departamento ?? '—'} · responsável da área: {editar.responsavel_area ?? 'nenhum'}.</p>
       <div className="form">
         <label>Procurar gestor<input value={filtroGestor} onChange={e => setFiltroGestor(e.target.value)} placeholder="Nome" /></label>
         <label>Gestor imediato<select value={gestor} onChange={e => setGestor(e.target.value)}><option value="">Escolha</option>
-          {candidatos.map(c => <option key={c.funcionario_id} value={c.funcionario_id}>{c.nome} — {c.departamento ?? 'sem área'}</option>)}</select></label>
+          {candidatos.map(c => <option key={c.funcionario_id} value={c.funcionario_id}>{c.nome}{c.cargo ? ` · ${c.cargo}` : ''} — {c.departamento ?? 'sem área'}</option>)}</select></label>
         <label>Motivo<input value={motivo} onChange={e => setMotivo(e.target.value)} placeholder="Ex.: supervisora do turno da manhã" /></label>
       </div>
       <div className="botoes"><button onClick={() => setEditar(null)}>Voltar</button>

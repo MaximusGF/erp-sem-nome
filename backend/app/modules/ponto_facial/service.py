@@ -394,7 +394,8 @@ def colaboradores(db: Session, ctx, busca: str | None = None) -> list[dict]:
     for f in db.scalars(st.order_by(Funcionario.nome).limit(500)):
         dep = db.get(Departamento, f.departamento_id)
         b = ativos.get(f.id)
-        out.append({"id": f.id, "nome": f.nome, "matricula": f.matricula, "filial_id": f.filial_id,
+        from app.modules.ponto_facial.jornada import cargo
+        out.append({"id": f.id, "nome": f.nome, "matricula": f.matricula, "filial_id": f.filial_id, "cargo": cargo(db, f),
                     "departamento": dep.descricao if dep else None, "tem_rosto": b is not None,
                     "rosto_em": b.criado_em if b else None, "tem_usuario": f.id in com_usuario})
     return out

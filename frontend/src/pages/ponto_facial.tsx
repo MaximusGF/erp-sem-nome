@@ -479,7 +479,7 @@ export function MinhaAreaPonto() {
     </tbody></table>{!pendentes.length && <div className="vazio">Nenhum reajuste aguardando você.</div>}</div>
 
     <h2>Equipe hoje</h2>
-    <GradeDias dias={a.equipe.map((e: any) => ({ data: String(e.funcionario_id), rotulo: e.direto ? `${e.nome} (direto)` : e.nome, batidas: e.batidas }))} />
+    <GradeDias dias={a.equipe.map((e: any) => ({ data: String(e.funcionario_id), rotulo: `${e.nome}${e.cargo ? ` · ${e.cargo}` : ''}${e.direto ? ' (direto)' : ''}`, batidas: e.batidas }))} />
 
     {a.departamentos.length > 0 && <><h2>Tempo de almoço da área</h2>
     <RegrasAlmoco regras={regras} rh={false} departamentos={a.departamentos} onMudou={carregar} setErro={setErro} /></>}
@@ -601,8 +601,8 @@ function CadastrosRH({ bios, setErro, onMudou, onRevogar }: { bios: any[]; setEr
   return <>
     <p className="muted">O RH cadastra o rosto com o colaborador presente: ele lê o termo, autoriza, e olha para a câmera deste computador ou tablet. Não é preciso ter usuário no ERP; o colaborador precisa estar cadastrado em Funcionários, com cargo e área.</p>
     <div className="filtros"><label>Buscar colaborador<input value={busca} onChange={e => setBusca(e.target.value)} placeholder="Nome ou matrícula" /></label></div>
-    <div className="tabela"><table><thead><tr><th>Colaborador</th><th>Área</th><th>Usuário no ERP</th><th>Rosto</th><th></th></tr></thead><tbody>
-      {lista.map(c => <tr key={c.id}><td>{c.nome} <span className="muted">({c.matricula})</span></td><td>{c.departamento ?? '—'}</td>
+    <div className="tabela"><table><thead><tr><th>Colaborador</th><th>Cargo</th><th>Área</th><th>Usuário no ERP</th><th>Rosto</th><th></th></tr></thead><tbody>
+      {lista.map(c => <tr key={c.id}><td>{c.nome} <span className="muted">({c.matricula})</span></td><td>{c.cargo ?? '—'}</td><td>{c.departamento ?? '—'}</td>
         <td>{c.tem_usuario ? 'Sim' : <span className="muted">Não</span>}</td>
         <td>{c.tem_rosto ? <span className="status APROVADO">Cadastrado em {dataBR(c.rosto_em)}</span> : <span className="muted">Sem rosto</span>}</td>
         <td className="acoes">{!c.tem_rosto && <button className="pequeno" onClick={() => abrir(c)}>Cadastrar rosto</button>}</td></tr>)}
@@ -619,7 +619,7 @@ function CadastrosRH({ bios, setErro, onMudou, onRevogar }: { bios: any[]; setEr
           : !b.recadastro_liberado && <button className="pequeno" onClick={() => onRevogar(b, true)}>Liberar novo cadastro</button>}</td></tr>)}
     </tbody></table>{!bios.length && <div className="vazio">Nenhum rosto cadastrado ainda.</div>}</div>
 
-    {quem && <Modal titulo={`Cadastrar rosto — ${quem.nome}`} onFechar={() => setQuem(null)}>
+    {quem && <Modal titulo={`Cadastrar rosto — ${quem.nome}${quem.cargo ? ` (${quem.cargo})` : ''}`} onFechar={() => setQuem(null)}>
       {lendo ? <div className="facial-cartao"><Captura finalidade="CADASTRO" aceite rh={quem.id} onFim={fim} />
         <div className="botoes"><button onClick={() => setLendo(false)}>Cancelar</button></div></div>
       : resposta ? <>
@@ -733,6 +733,7 @@ export function TotemPonto() {
       <button className="totem-cancelar" onClick={() => setLendo(false)}>Cancelar</button></div>
     : res ? <div className={`totem-caixa totem-resultado ${ok ? 'certo' : 'errado'}`} onClick={() => setRes(null)}>
       {res.nome && <h1>{res.nome}</h1>}
+      {res.cargo && <p className="totem-cargo">{res.cargo}</p>}
       {ok ? <p className="totem-batida">{res.rotulo_batida}{res.hora ? <> às <b>{hora(res.hora)}</b></> : null}</p>
         : <p className="totem-batida">{RESULTADO[res.resultado]?.[0] ?? 'Não foi possível'}</p>}
       <p>{res.resultado === 'APROVADA' ? 'Ponto registrado.' : res.mensagem}</p>

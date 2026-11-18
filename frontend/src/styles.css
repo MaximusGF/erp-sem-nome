@@ -1004,6 +1004,7 @@ a.card.fp-gestor, .fp-gestor { display: flex; align-items: baseline; justify-con
 .totem-caixa { width: 100%; max-width: 720px; display: grid; gap: 18px; justify-items: center; text-align: center; margin: auto 0;
   background: var(--surface); border: 1px solid var(--areia); border-radius: 20px; padding: 32px 20px; }
 .totem-caixa h1 { margin: 0; font-size: clamp(26px, 5vw, 40px); font-weight: 500; }
+.totem-cargo { margin: -6px 0 0; font-size: clamp(15px, 2.6vw, 20px); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .totem-logo { width: 140px; height: auto; }
 .totem-data { margin: 0; font-size: 20px; color: var(--muted); text-transform: capitalize; }
 .totem-bater { font-size: clamp(26px, 6vw, 40px); padding: 36px 64px; border-radius: 999px; min-width: min(420px, 100%); }

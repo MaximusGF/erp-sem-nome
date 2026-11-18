@@ -55,6 +55,7 @@ def test_gestor_imediato_aprova_antes_do_responsavel_da_area(client):
     linha = next(x for x in client.get(G).json() if x["funcionario_id"] == carlos["id"])
     assert linha["responsavel_area"] == "Bruna Lima" and linha["gestor_imediato"] is None
     assert linha["aprovador"] == "Bruna Lima" and linha["aprovador_origem"] == "responsável da área"
+    assert linha["cargo"] == "Vendedor de comércio varejista"
 
     # o RH indica Ana como gestora imediata de Carlos: o próximo pedido vai para Ana
     r = client.put(f"{G}/{carlos['id']}", json={"gestor_id": ana["id"], "motivo": "Supervisora do turno da manhã"})
