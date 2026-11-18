@@ -120,6 +120,9 @@ def _contexto_tls(pfx_bytes: bytes, senha: str) -> ssl.SSLContext:
     from cryptography.hazmat.primitives.serialization import pkcs12
     chave, cert, cadeia = pkcs12.load_key_and_certificates(pfx_bytes, senha.encode())
     ctx = ssl.create_default_context()
+    # claude-2 — SEFAZ-AM e SVRS usam a cadeia ICP-Brasil (fora das raízes do sistema): sem isto, "self-signed certificate
+    # in certificate chain". As raízes oficiais do ITI são SOMADAS às padrão (Ambiente Nacional e Reinf usam CAs comuns).
+    ctx.load_verify_locations(cafile=str(Path(__file__).with_name("icp_brasil_raizes.pem")))  # claude-2
     with tempfile.TemporaryDirectory() as tmp:
         cert_pem = Path(tmp) / "cert.pem"
         key_pem = Path(tmp) / "key.pem"
