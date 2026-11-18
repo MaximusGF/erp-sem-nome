@@ -21,6 +21,7 @@ function modulo<T extends object>(carregar: () => Promise<T>): T {
 const Area = lazy(() => import('./pages/Area'))
 const Login = lazy(() => import('./pages/Login'))
 const RedefinirSenha = lazy(() => import('./pages/Login').then(m => ({ default: m.RedefinirSenha })))  // claude-2 — esqueci minha senha
+const TotemPonto = lazy(() => import('./pages/ponto_facial').then(m => ({ default: m.TotemPonto })))  // claude-2 — tablet do ponto facial
 const FluxoDiario = lazy(() => import('./pages/fluxo_diario'))  // claude-2 — fluxo de caixa diário
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const C = modulo(() => import('./pages/cadastros'))
@@ -125,12 +126,14 @@ const Bi = modulo(() => import('./pages/bi')) // claude-1 — BI
 // claude-1 — portais
 const Ptl = modulo(() => import('./pages/portais'))
 const D2 = modulo(() => import('./pages/rh_v10_d2')) // claude-2 — V10 pacote D2
+const PF = modulo(() => import('./pages/ponto_facial')) // claude-2 — ponto facial (piloto)
 const V10E = modulo(() => import('./pages/v10_pacote_e')) // claude-2 — V10 pacote E
 const PortalCliente = lazy(() => import('./pages/portal_cliente'))
 const PortalFornecedor = lazy(() => import('./pages/portal_fornecedor'))
 
 const ROTAS: [string, React.ReactNode][] = [
   ['/financeiro/fluxo-diario', <FluxoDiario />],  // claude-2 — fluxo de caixa diário
+  ['/meu-espaco/ponto-facial', <PF.MeuPontoFacial />], ['/folha/ponto-facial', <PF.GestaoPontoFacial />], ['/folha/ponto-facial/minha-area', <PF.MinhaAreaPonto />],  // claude-2 — ponto facial (piloto)
   ['/', <Dashboard />], ['/area/:id', <Area />],
   // claude-1 — comercial
   ['/crm/leads', <Crm.Leads />], ['/crm/oportunidades', <Crm.Oportunidades />], ['/crm/carteira', <Crm.Carteira />], ['/crm/arquitetos', <Crm.FichaArquiteto />], ['/crm/qr-evento', <Crm.QrEvento />], // claude-2 — V10 pacote C
@@ -388,6 +391,7 @@ export default function App() {
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/redefinir-senha" element={<RedefinirSenha />} />{/* claude-2 — esqueci minha senha (pública) */}
+        <Route path="/totem" element={<TotemPonto />} />{/* claude-2 — tablet do ponto facial (sem login: código do tablet) */}
         <Route path="/assinar/:token" element={<DocG.AssinaturaPublica />} />{/* lane B: páginas públicas */}
         <Route path="/verificar-assinatura/:codigo" element={<DocG.VerificacaoAssinatura />} />
         <Route path="/passaporte/:token" element={<Intel.PassaportePublico />} />{/* passaporte digital: página pública do QR */}

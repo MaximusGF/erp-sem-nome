@@ -1,0 +1,12 @@
+Modelos do ponto facial (claude-2) — usados no servidor por app/modules/ponto_facial/visao.py (OpenCV).
+
+face_detection_yunet_2023mar.onnx        YuNet — OpenCV Zoo — licença MIT (LICENSE-yunet.txt)
+face_recognition_sface_2021dec_int8.onnx SFace — OpenCV Zoo — licença Apache-2.0 (LICENSE-sface.txt)
+minifasnet_v2.onnx                       MiniFASNetV2 (recorte 2,7x, 80x80) — prova de vida passiva
+minifasnet_v1se.onnx                     MiniFASNetV1SE (recorte 4,0x, 80x80) — prova de vida passiva
+  Pesos originais: minivision-ai/Silent-Face-Anti-Spoofing — licença Apache-2.0.
+  Conversão ONNX: huggingface.co/yakhyo/uniface-weights (byte a byte, conferida por SHA-256):
+    minifasnet_v2.onnx   b32929adc2d9c34b9486f8c4c7bc97c1b69bc0ea9befefc380e4faae4e463907
+    minifasnet_v1se.onnx ebab7f90c7833fbccd46d3a555410e78d969db5438e169b6524be444862b3676
+  Entrada: BGR, sem normalização, NCHW; saída: 3 classes, índice 1 = rosto real.
+Revisar as licenças com o jurídico antes do uso oficial.

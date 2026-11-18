@@ -1,0 +1,18 @@
+{
+  "name": "ijp-ponto-tablet",
+  "private": true,
+  "version": "0.1.0",
+  "description": "claude-2 — app Android do tablet de ponto (Capacitor): a tela do tablet do ERP, falando com o sistema web",
+  "scripts": {
+    "web": "cd ../frontend && npx vite build --config vite.config.tablet.ts && node -e \"require('fs').copyFileSync('../tablet-ponto/www/tablet.html','../tablet-ponto/www/index.html')\"",
+    "sync": "npm run web && npx cap sync android",
+    "apk": "npm run sync && node -e \"require('child_process').execSync(process.platform === 'win32' ? 'gradlew.bat assembleDebug' : './gradlew assembleDebug', {cwd: 'android', stdio: 'inherit', shell: true})\""
+  },
+  "dependencies": {
+    "@capacitor/android": "8.6.0",
+    "@capacitor/core": "8.6.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.0"
+  }
+}

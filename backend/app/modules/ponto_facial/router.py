@@ -1,0 +1,224 @@
+"""Ponto facial (claude-2) — API em /api/folha/ponto-facial (piloto, ligado por PONTO_FACIAL_ATIVO)."""
+from datetime import date
+from typing import Literal
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
+from pydantic import BaseModel, Field, field_validator
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.limite_login import ip_cliente
+from app.modules.ponto_facial import jornada, service as svc, totem as tot
+from app.modules.seguranca.service import Contexto, perm
+
+router = APIRouter(prefix="/folha/ponto-facial", tags=["Ponto facial (piloto)"])
+
+
+class DesafioIn(BaseModel):
+    finalidade: Literal["CADASTRO", "MARCACAO"]
+
+
+class CapturaIn(BaseModel):
+    nonce: str = Field(max_length=64)
+    quadros: list[str] = Field(min_length=3, max_length=12)  # fotos JPEG em base64 (~3 s de câmera)
+    tipo_batida: Literal["ENTRADA", "SAIDA_ALMOCO", "VOLTA_ALMOCO", "SAIDA"] | None = None  # vazio: a próxima do dia
+
+    @field_validator("quadros")
+    @classmethod
+    def _tamanho(cls, v):
+        if any(len(q) > 350_000 for q in v):
+            raise ValueError("cada foto deve ter até 250 KB")
+        return v
+
+
+class CadastroIn(CapturaIn):
+    aceite_termo: bool = False
+
+
+class RevogarIn(BaseModel):
+    motivo: str = Field(min_length=3, max_length=300)
+    liberar_recadastro: bool = True
+
+
+def _extra(request: Request) -> dict:
+    return {"ip": ip_cliente(request), "aparelho": request.headers.get("user-agent", "")}
+
+
+def _captura(dados: CapturaIn):
+    return dados
+
+
+@router.get("/meu")
+def meu(ctx: Contexto = Depends(perm("RH_PORTAL", "consultar")), db: Session = Depends(get_db)):
+    return svc.meu_estado(db, ctx)
+
+
+@router.post("/desafios", status_code=201)
+def desafio(dados: DesafioIn, ctx: Contexto = Depends(perm("RH_PORTAL", "incluir")), db: Session = Depends(get_db)):
+    r = svc.emitir_desafio(db, ctx, dados.finalidade)
+    db.commit()
+    return r
+
+
+@router.post("/cadastro")
+def cadastrar(dados: CadastroIn, request: Request, ctx: Contexto = Depends(perm("RH_PORTAL", "incluir")),
+              db: Session = Depends(get_db)):
+    r = svc.cadastrar(db, ctx, _captura(dados), _extra(request))
+    db.commit()  # tentativas recusadas também ficam gravadas
+    return r
+
+
+@router.post("/marcar")
+def marcar(dados: CapturaIn, request: Request, ctx: Contexto = Depends(perm("RH_PORTAL", "incluir")),
+           db: Session = Depends(get_db)):
+    r = svc.marcar(db, ctx, _captura(dados), _extra(request))
+    db.commit()
+    return r
+
+
+class PedidoExclusaoIn(BaseModel):
+    motivo: str = Field(min_length=5, max_length=300)
+
+
+@router.post("/meu/pedir-exclusao")
+def pedir_exclusao(dados: PedidoExclusaoIn, ctx: Contexto = Depends(perm("RH_PORTAL", "incluir")),
+                   db: Session = Depends(get_db)):
+    """O colaborador não exclui a própria biometria: pede ao RH (LGPD art. 18), que exclui em Cadastros."""
+    svc.pedir_exclusao(db, ctx, dados.motivo)
+    db.commit()
+    return {"ok": True, "mensagem": "Pedido enviado ao RH."}
+
+
+# ---- jornada: área do gestor, tempo de almoço e indicadores ---------------------------------------------------------
+
+class RegraIn(BaseModel):
+    departamento_id: int | None = None
+    cargo_id: int | None = None
+    minutos: int = Field(ge=10, le=240)
+    motivo: str = Field(min_length=5, max_length=500)
+
+
+class DecisaoRegraIn(BaseModel):
+    aprovar: bool
+    parecer: str = Field(min_length=5, max_length=500)
+
+
+@router.get("/opcoes")
+def opcoes(ctx: Contexto = Depends(perm("RH_PORTAL", "consultar")), db: Session = Depends(get_db)):
+    from sqlalchemy import select
+    from app.modules.folha.models import Cargo, Departamento
+    return {"departamentos": [{"id": d.id, "descricao": d.descricao} for d in
+                              db.scalars(select(Departamento).order_by(Departamento.descricao))],
+            "cargos": [{"id": c.id, "descricao": c.descricao} for c in
+                       db.scalars(select(Cargo).order_by(Cargo.descricao))]}
+
+
+@router.get("/minha-area")
+def minha_area(ctx: Contexto = Depends(perm("RH_PORTAL", "consultar")), db: Session = Depends(get_db)):
+    return jornada.minha_area(db, ctx)
+
+
+@router.get("/regras")
+def regras(ctx: Contexto = Depends(perm("RH_PORTAL", "consultar")), db: Session = Depends(get_db)):
+    return jornada.regras(db, ctx)
+
+
+@router.post("/regras", status_code=201)
+def propor_regra(dados: RegraIn, ctx: Contexto = Depends(perm("RH_PORTAL", "consultar")),
+                 db: Session = Depends(get_db)):
+    r = jornada.propor_regra(db, ctx, dados.departamento_id, dados.cargo_id, dados.minutos, dados.motivo)
+    db.commit()
+    return jornada._rotulos_regra(db, r)
+
+
+@router.post("/regras/{id}/decidir")
+def decidir_regra(id: int, dados: DecisaoRegraIn, ctx: Contexto = Depends(perm("RH_PONTO", "aprovar")),
+                  db: Session = Depends(get_db)):
+    r = jornada.decidir_regra(db, ctx, id, dados.aprovar, dados.parecer)
+    db.commit()
+    return jornada._rotulos_regra(db, r)
+
+
+@router.get("/indicadores")
+def indicadores(de: date | None = None, ate: date | None = None,
+                ctx: Contexto = Depends(perm("RH_PONTO", "consultar")), db: Session = Depends(get_db)):
+    ate = ate or date.today()
+    return jornada.indicadores(db, list(ctx.filiais_ids or []), de or ate.replace(day=1), ate)
+
+
+@router.get("/biometrias")
+def biometrias(ctx: Contexto = Depends(perm("RH_PONTO", "consultar")), db: Session = Depends(get_db)):
+    return svc.biometrias(db, ctx)
+
+
+@router.post("/biometrias/{id}/revogar")
+def revogar(id: int, dados: RevogarIn, ctx: Contexto = Depends(perm("RH_PONTO", "aprovar")),
+            db: Session = Depends(get_db)):
+    svc.revogar(db, ctx, id, dados.motivo, dados.liberar_recadastro)
+    db.commit()
+    return {"ok": True}
+
+
+@router.get("/tentativas")
+def tentativas(funcionario_id: int | None = None, ctx: Contexto = Depends(perm("RH_PONTO", "consultar")),
+               db: Session = Depends(get_db)):
+    return svc.tentativas(db, ctx, funcionario_id)
+
+
+@router.get("/tentativas/{id}/foto")
+def foto(id: int, ctx: Contexto = Depends(perm("RH_PONTO", "consultar")), db: Session = Depends(get_db)):
+    return Response(svc.foto_da_tentativa(db, ctx, id), media_type="image/jpeg",
+                    headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
+
+
+# ---- tablet da empresa (sem login de pessoa: só o código do tablet) ---------------------------------------------------
+
+class TotemIn(BaseModel):
+    nome: str = Field(min_length=2, max_length=60)
+    filial_id: int
+
+
+def _tablet(x_totem_token: str | None = Header(default=None), db: Session = Depends(get_db)):
+    t = tot.do_codigo(db, x_totem_token)
+    if t is None:
+        raise HTTPException(401, "Tablet não autorizado: peça ao RH o código deste tablet")
+    return t
+
+
+@router.get("/totem/estado")
+def totem_estado(t=Depends(_tablet), db: Session = Depends(get_db)):
+    return tot.estado(db, t)
+
+
+@router.post("/totem/desafio", status_code=201)
+def totem_desafio(t=Depends(_tablet), db: Session = Depends(get_db)):
+    r = tot.desafio(db, t)
+    db.commit()
+    return r
+
+
+@router.post("/totem/marcar")
+def totem_marcar(dados: CapturaIn, request: Request, t=Depends(_tablet), db: Session = Depends(get_db)):
+    r = tot.marcar(db, t, _captura(dados), _extra(request))
+    db.commit()  # tentativas recusadas também ficam gravadas (com a miniatura de quem tentou)
+    return r
+
+
+@router.get("/totens")
+def totens(ctx: Contexto = Depends(perm("RH_PONTO", "consultar")), db: Session = Depends(get_db)):
+    return tot.listar(db, ctx)
+
+
+@router.post("/totens", status_code=201)
+def criar_totem(dados: TotemIn, ctx: Contexto = Depends(perm("RH_PONTO", "aprovar")), db: Session = Depends(get_db)):
+    t, codigo = tot.criar(db, ctx, dados.nome, dados.filial_id)
+    db.commit()
+    return {**tot._out(t), "codigo": codigo,
+            "aviso": "Copie o código agora: ele não aparece de novo. Abra /totem no tablet e cole o código."}
+
+
+@router.post("/totens/{id}/desativar")
+def desativar_totem(id: int, ctx: Contexto = Depends(perm("RH_PONTO", "aprovar")), db: Session = Depends(get_db)):
+    tot.desativar(db, ctx, id)
+    db.commit()
+    return {"ok": True}

@@ -29,6 +29,7 @@ export const AREAS: Area[] = [
       { nome: 'Comunicação', telas: [['/chat', 'Chat interno', 'CHAT_INTERNO']] },
       { nome: 'Caixa e avisos', telas: [['/meu-espaco/caixa', 'Minha caixa', 'PAINEL'], ['/meu-espaco/avisos', 'Avisos', 'PAINEL'], ['/meu-espaco/ponto', 'Meu ponto', 'RH_PORTAL'], ['/meu-espaco/dossie', 'Meu dossiê', 'RH_PORTAL']] }, // claude-2 — V10 pacote D
       { nome: 'Meu espaço (início, jornada, documentos)', telas: [['/meu-espaco', 'Início', 'PAINEL'], ['/meu-espaco/jornada', 'Minha jornada e ponto', 'RH_PORTAL'], ['/meu-espaco/documentos', 'Meus documentos', 'PAINEL'], ['/meu-espaco/perfil', 'Meu perfil e acessos', 'PAINEL']] }, // claude-2 — V10 pacote D2
+      { nome: 'Ponto facial (piloto)', telas: [['/meu-espaco/ponto-facial', 'Bater ponto com o rosto', 'RH_PORTAL'], ['/folha/ponto-facial/minha-area', 'Ponto da minha área (gestor)', 'RH_PORTAL']] }, // claude-2 — ponto facial (piloto)
     ],
   },
   // ---- Operação ------------------------------------------------------------------------------------------------
@@ -309,6 +310,7 @@ export const AREAS: Area[] = [
       { nome: 'Atendimento e auditoria', telas: [['/folha/atendimento', 'Atendimento do RH', 'RH_ATENDIMENTO'],
         ['/folha/auditoria', 'Auditoria trabalhista', 'RH_AUDITORIA']] },
       { nome: 'Ponto, escala, sucessão e SST (V10)', telas: [['/folha/ponto-rep', 'Relógios de ponto (REP)', 'RH_REGISTRADOR'], ['/folha/propostas-escala', 'Propostas de escala', 'RH_ESCALAS'], ['/rh/lacunas-sugestoes', 'Lacunas e sugestões de curso', 'RH_PDI'], ['/rh/calibracao-sucessao', 'Calibração e sucessão', 'RH_CALIBRACAO'], ['/folha/elegibilidade-sst', 'Elegibilidade SST', 'RH_SST']] }, // claude-2 — V10 pacote D2
+      { nome: 'Ponto facial (piloto)', telas: [['/folha/ponto-facial', 'Ponto facial: indicadores, almoço e cadastros', 'RH_PONTO']] }, // claude-2 — ponto facial (piloto)
     ],
   },
   {

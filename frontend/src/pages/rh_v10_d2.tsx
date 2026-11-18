@@ -7,6 +7,7 @@ import Modal from '../components/Modal'
 import { rotuloCodigo } from '../rotulos'
 
 const hora = (s?: string | null) => (s ? s.slice(11, 16) : '')
+const BATIDAS: Record<string, string> = { ENTRADA: 'Entrada', SAIDA_ALMOCO: 'Saída para o almoço', VOLTA_ALMOCO: 'Volta do almoço', SAIDA: 'Saída', EXTRA: 'Batida extra' } // claude-2 — ponto facial
 
 function useCarga<T = any>(path: string | null, inicial: T) {
   const [dados, setDados] = useState<T>(inicial)
@@ -65,6 +66,8 @@ export function MinhaJornada() {
   const { dados: j, erro: e1 } = useCarga<any>('/folha/portal/jornada', null)
   const canal = useCarga<any>('/folha/ponto/rep/estado', null)
   const comp = useCarga<any[]>('/folha/portal/ponto/comprovantes', [])
+  const facial = useCarga<any>('/folha/ponto-facial/meu', null)  // claude-2 — ponto facial: o dia pelas 4 batidas
+  const pf = facial.dados?.ativo && facial.dados?.vinculado ? facial.dados : null
   const [online, setOnline] = useState(navigator.onLine)
   const [msg, setMsg] = useState('')
   const [erro, setErro] = useState('')
@@ -102,14 +105,26 @@ export function MinhaJornada() {
       {j.ferias.map((f: any, i: number) => <tr key={`f${i}`}><td>Férias</td><td>{dataBR(f.inicio)}</td><td>{dataBR(f.fim)}</td></tr>)}
       {j.afastamentos.map((a: any, i: number) => <tr key={`a${i}`}><td>{rotuloCodigo(a.tipo)}</td><td>{dataBR(a.inicio)}</td><td>{dataBR(a.retorno)}</td></tr>)}
     </tbody></table>{!j.ferias.length && !j.afastamentos.length && <div className="vazio">Nenhuma ausência programada.</div>}</div>
+    {pf ? <>{/* claude-2 — ponto facial: o ponto é batido no tablet da empresa; aqui o colaborador acompanha o dia */}
+      <h2>Ponto de hoje</h2>
+      <p className="muted">O ponto é batido no <b>tablet da empresa</b>, pelo rosto. Almoço de {pf.hoje.intervalo.minutos} min. A hora válida é a do relógio (REP).</p>
+      <div className="fp-slots">{pf.hoje.batidas.map((b: any) => <div key={b.tipo} className={`fp-slot${b.tipo === pf.hoje.proxima ? ' proxima' : ''}`}>
+        <span className="fp-slot-rotulo">{b.rotulo}</span><span className="fp-hora">{b.hora ? hora(b.hora) : '—'}</span>
+        {b.origem === 'REAJUSTE' && <span className="muted fp-slot-obs">reajuste: {rotuloCodigo(b.estado)}</span>}</div>)}</div>
+      <p><a href="/meu-espaco/ponto-facial">{pf.cadastrado ? 'Ver meus últimos dias e pedir reajuste de batida esquecida (+)' : 'Cadastrar meu rosto para bater o ponto no tablet'}</a></p>
+    </> : <>
     <h2>Registrar ponto</h2>
     <p className="muted">Canal do relógio de ponto: <b>{rotuloCodigo(estado)}</b>. A hora válida é a do relógio (REP), não a do seu aparelho; o comprovante só aparece depois da confirmação.</p>
     <div className="botoes"><button className="primario" disabled={estado !== 'ONLINE'} onClick={registrar}>Registrar ponto agora</button></div>
+    </>}
     {msg && <div className="ok">{msg}</div>}
-    <div className="tabela"><table><thead><tr><th>Quando</th><th>Situação</th><th>Comprovante</th><th></th></tr></thead><tbody>
-      {comp.dados.map((t: any) => <tr key={t.id}><td>{dataBR(t.criada_em)} {hora(t.criada_em)}</td><td><span className="status">{rotuloCodigo(t.estado)}</span></td>
-        <td>{t.comprovante ?? '—'}</td><td className="acoes">{t.estado !== 'CONFIRMADA' && <button className="pequeno" onClick={() => consultar(t)}>Consultar</button>}</td></tr>)}
-    </tbody></table>{!comp.dados.length && <div className="vazio">Nenhum registro pelo canal.</div>}</div>
+    <h2>Comprovantes</h2>
+    <div className="tabela"><table><thead><tr><th>Quando</th><th>Batida</th><th>Situação</th><th>Comprovante</th><th></th></tr></thead><tbody>
+      {comp.dados.map((t: any) => <tr key={t.id}><td>{dataBR(t.hora_rep ?? t.criada_em)} {hora(t.hora_rep ?? t.criada_em)}</td>
+        <td>{BATIDAS[t.tipo_batida] ?? '—'}{t.origem === 'TABLET' ? <div className="muted">no tablet, pelo rosto</div> : t.origem === 'ROSTO' ? <div className="muted">pelo rosto</div> : null}</td>
+        <td><span className="status">{rotuloCodigo(t.estado)}</span></td>
+        <td>{t.comprovante_ref ?? '—'}{t.nsr && <div className="muted">NSR {t.nsr}</div>}</td><td className="acoes">{t.estado !== 'CONFIRMADA' && <button className="pequeno" onClick={() => consultar(t)}>Consultar</button>}</td></tr>)}
+    </tbody></table>{!comp.dados.length && <div className="vazio">Nenhuma batida registrada ainda.</div>}</div>
   </>
 }
 
