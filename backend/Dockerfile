@@ -12,7 +12,7 @@ RUN find /usr/local/share/ca-certificates/extra -type f ! -name '*.crt' -delete 
 # base de fusos horários do sistema (TZ) e cliente do PostgreSQL 16 (pg_dump/pg_restore do backup automático),
 # do repositório oficial PGDG, na mesma versão maior do servidor
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends tzdata curl ca-certificates \
+    && apt-get install -y --no-install-recommends tzdata curl ca-certificates libglib2.0-0 \
     && install -d /usr/share/postgresql-common/pgdg \
     && curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
         https://www.postgresql.org/media/keys/ACCC4CF8.asc \
