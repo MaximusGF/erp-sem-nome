@@ -594,6 +594,7 @@ function Tablets({ setErro }: { setErro: (e: string) => void }) {
   const endereco = novo ? `${window.location.origin}/totem` : ''
   return <>
     <p className="muted">O tablet fica na empresa: o colaborador toca em “Bater ponto”, olha para a câmera e o sistema reconhece quem é. Cada tablet recebe um código, mostrado uma única vez.</p>
+    <p><a href="/ponto-app.html" target="_blank" rel="noopener">Baixar e instalar o app IJP Ponto</a> <span className="muted">— Android (APK), iPhone/iPad e computador</span></p>
     <div className="botoes" style={{ justifyContent: 'flex-start' }}><button onClick={() => setForm({ nome: '', filial_id: filiais[0]?.id ?? '' })}>Autorizar tablet</button></div>
     <div className="tabela"><table><thead><tr><th>Tablet</th><th>Filial</th><th>Situação</th><th>Último uso</th><th></th></tr></thead><tbody>
       {lista.map(t => <tr key={t.id}><td>{t.nome}</td><td>{nomeFilial(t.filial_id)}</td>
@@ -613,7 +614,7 @@ function Tablets({ setErro }: { setErro: (e: string) => void }) {
         <button className="primario" disabled={form.nome.trim().length < 2 || !form.filial_id} onClick={criar}>Autorizar</button></div>
     </Modal>}
     {novo && <Modal titulo={`Tablet “${novo.nome}” autorizado`} onFechar={() => setNovo(null)} estreito>
-      <p>No tablet, abra <b>{endereco}</b> e cole o código abaixo. <b>Copie agora:</b> ele não aparece de novo.</p>
+      <p>No tablet, instale o app IJP Ponto (<b>{window.location.origin}/ponto-app.html</b>) ou abra <b>{endereco}</b>, e cole o código abaixo. <b>Copie agora:</b> ele não aparece de novo.</p>
       <p className="fp-codigo">{novo.codigo}</p>
       <div className="botoes"><button onClick={async () => { try { await navigator.clipboard.writeText(novo.codigo) } catch { /* copiar à mão */ } }}>Copiar código</button>
         <button className="primario" onClick={() => setNovo(null)}>Pronto</button></div>
