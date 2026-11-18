@@ -24,6 +24,7 @@ class BiometriaFacial(Timestamped, Base):
     revogada_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
     motivo_revogacao: Mapped[str | None] = mapped_column(String(300))
     recadastro_liberado: Mapped[bool] = mapped_column(default=False)
+    cadastrado_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))  # RH, quando cadastrou presencialmente
 
 
 class Totem(Timestamped, Base):

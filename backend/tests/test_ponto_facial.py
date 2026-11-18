@@ -375,11 +375,68 @@ def test_tablet_nao_escolhe_entre_dois_rostos_muito_parecidos(client, tablet):
     ana, ha = _colaborador(client, "TABGEM2", "0002")
     _registrador(client, carlos["filial_id"], "SIMFACE000000021")
     assert _cadastrar(client, hc, "A", 30).json()["resultado"] == "CADASTRADA"
-    assert _cadastrar(client, ha, "GEMEA", 40).json()["resultado"] == "CADASTRADA"
+    # o cadastro recusa o mesmo rosto para outra pessoa (cadastro trocado ou duplicado)
+    dup = _cadastrar(client, ha, "GEMEA", 40).json()
+    assert dup["resultado"] == "ROSTO_DUPLICADO" and "Carlos Pereira" in dup["mensagem"]
+    # se mesmo assim houver dois cadastros muito parecidos (gravados à parte), o tablet não chuta quem é
+    import json as _json
+    from app.database import SessionLocal
+    from app.modules.fiscal.certificados import cifrar
+    from app.modules.ponto_facial import service as svc
+    from app.modules.ponto_facial.models import BiometriaFacial
+    with SessionLocal() as db:
+        v = PESSOAS["GEMEA"]
+        n = math.sqrt(sum(x * x for x in v))
+        v = [x / n for x in v]
+        db.add(BiometriaFacial(funcionario_id=ana["id"], usuario_id=1, modelo=cifrar(_json.dumps({"media": v, "amostras": [v]}).encode()),
+                               amostras=1, versao_modelo=svc.VERSAO_MODELO, termo_versao=svc.TERMO_VERSAO,
+                               consentimento_em=svc._agora()))
+        db.commit()
     codigo = client.post(f"{P}/totens", json={"nome": "Loja", "filial_id": carlos["filial_id"]}).json()["codigo"]
     r = _no_tablet(client, codigo, "A", 200).json()
     assert r["resultado"] == "AMBIGUO" and "nome" not in r
     assert client.get("/api/folha/portal/ponto/comprovantes", headers=hc).json() == []
+
+
+def test_rh_cadastra_o_rosto_de_quem_nao_tem_usuario_e_o_tablet_registra(client, tablet):
+    from app.database import SessionLocal
+    from app.modules.folha.v10_ponto import TentativaPonto
+    ana = funcionario(client, "0002")  # sem usuário no ERP
+    _registrador(client, ana["filial_id"], "SIMFACE000000040")
+    lista = {c["id"]: c for c in client.get(f"{P}/colaboradores").json()}
+    assert lista[ana["id"]]["tem_usuario"] is False and lista[ana["id"]]["tem_rosto"] is False
+    assert any(c["nome"] == "Ana Souza" for c in client.get(f"{P}/colaboradores?busca=ana").json())
+    assert "LGPD" in client.get(f"{P}/termo").json()["termo"]
+    d = client.post(f"{P}/biometrias/desafio", json={"funcionario_id": ana["id"]})
+    assert d.status_code == 201, d.text
+    d = d.json()
+    corpo = {"funcionario_id": ana["id"], "nonce": d["nonce"], "quadros": _quadros(d, "B", 50, frente=5)}
+    r = client.post(f"{P}/biometrias/cadastrar", json=corpo)
+    assert r.status_code == 422 and "termo" in r.text
+    r = client.post(f"{P}/biometrias/cadastrar", json={**corpo, "aceite_termo": True})
+    assert r.status_code == 200 and r.json()["resultado"] == "CADASTRADA" and r.json()["nome"] == "Ana Souza", r.text
+    assert client.get(f"{P}/colaboradores").json() and \
+        next(c for c in client.get(f"{P}/colaboradores").json() if c["id"] == ana["id"])["tem_rosto"] is True
+    bio = next(b for b in client.get(f"{P}/biometrias").json() if b["funcionario_id"] == ana["id"])
+    assert bio["estado"] == "ATIVA"
+    # já tem rosto: refazer só depois de excluir
+    r = client.post(f"{P}/biometrias/desafio", json={"funcionario_id": ana["id"]})
+    assert r.status_code == 422 and "já tem rosto" in r.text
+    assert client.post(f"{P}/biometrias/desafio", json={"funcionario_id": 999999}).status_code == 422
+    # quem não é do RH não cadastra rosto de ninguém
+    carlos, hc = _colaborador(client, "TABRHC", "0001")
+    assert client.get(f"{P}/colaboradores", headers=hc).status_code == 403
+    assert client.post(f"{P}/biometrias/desafio", headers=hc, json={"funcionario_id": ana["id"]}).status_code == 403
+    # no tablet, Ana (sem usuário) bate o ponto normalmente
+    codigo = client.post(f"{P}/totens", json={"nome": "Recepção", "filial_id": ana["filial_id"]}).json()["codigo"]
+    r = _no_tablet(client, codigo, "B", 60).json()
+    assert r["resultado"] == "APROVADA" and r["nome"] == "Ana Souza" and r["tipo_batida"] == "ENTRADA", r
+    with SessionLocal() as db:
+        tp = db.query(TentativaPonto).filter_by(funcionario_id=ana["id"]).one()
+        assert tp.estado == "CONFIRMADA" and tp.nsr
+    # o mesmo rosto não pode ser cadastrado para outra pessoa
+    dup = _cadastrar(client, hc, "B", 70).json()
+    assert dup["resultado"] == "ROSTO_DUPLICADO" and "Ana Souza" in dup["mensagem"]
 
 
 def test_foto_ou_tela_e_recusada_pela_prova_de_vida_passiva(client, piloto, monkeypatch):

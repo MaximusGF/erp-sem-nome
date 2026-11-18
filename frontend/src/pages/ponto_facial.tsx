@@ -9,6 +9,7 @@ const F = '/folha/ponto-facial'
 const hora = (s?: string | null) => (s ? s.slice(11, 16) : '')
 const RESULTADO: Record<string, [string, string]> = {
   APROVADA: ['Ponto registrado', 'APROVADO'], CADASTRADA: ['Rosto cadastrado', 'APROVADO'],
+  ROSTO_DUPLICADO: ['Rosto já cadastrado para outra pessoa', 'CANCELADO'],
   ROSTO_DIFERENTE: ['Rosto não confere', 'CANCELADO'], SEM_PROVA_DE_VIDA: ['Sem prova de vida', 'CANCELADO'],
   CAPTURA_INCONSISTENTE: ['Rostos diferentes na captura', 'CANCELADO'], REPETIDA: ['Reenvio recusado', 'CANCELADO'],
   DESAFIO_INVALIDO: ['Desafio inválido', 'CANCELADO'], BLOQUEADA: ['Bloqueado', 'CANCELADO'],
@@ -108,7 +109,8 @@ function lerRosto(det: any, v: HTMLVideoElement): { giro: number; largura: numbe
   return { giro: ((nariz.x - (o1.x + o2.x) / 2) * W) / olhos, largura: (f.boundingBox?.width ?? 0) / W }
 }
 
-function Captura({ finalidade, aceite, tipo, tablet, onFim }: { finalidade: 'CADASTRO' | 'MARCACAO'; aceite?: boolean; tipo?: string
+function Captura({ finalidade, aceite, tipo, tablet, rh, onFim }: { finalidade: 'CADASTRO' | 'MARCACAO'; aceite?: boolean; tipo?: string
+  rh?: number  // cadastro presencial pelo RH: o id do colaborador que está na frente da câmera
   tablet?: string  // código do tablet da empresa: identifica quem é, sem login; a câmera fica aberta para a próxima pessoa
   onFim: (r: Resposta | null, erro?: string) => void }) {
   const video = useRef<HTMLVideoElement>(null)
@@ -129,7 +131,9 @@ function Captura({ finalidade, aceite, tipo, tablet, onFim }: { finalidade: 'CAD
         // câmera e desafio ao mesmo tempo
         const [s, d] = await Promise.all([
           limite(abrirCamera(), 45_000, 'A câmera não abriu. Confira a permissão da câmera (ícone na barra de endereço) e se outro programa não está usando a câmera.'),
-          tablet ? doTablet(tablet, '/totem/desafio') : api<any>(`${F}/desafios`, { body: { finalidade } })])
+          tablet ? doTablet(tablet, '/totem/desafio')
+            : rh ? api<any>(`${F}/biometrias/desafio`, { body: { funcionario_id: rh } })
+            : api<any>(`${F}/desafios`, { body: { finalidade } })])
         if (!vivo.current) return
         const v = video.current!
         if (v.srcObject !== s) v.srcObject = s
@@ -198,6 +202,7 @@ function Captura({ finalidade, aceite, tipo, tablet, onFim }: { finalidade: 'CAD
         if (finalidade === 'CADASTRO') corpo.aceite_termo = !!aceite
         if (finalidade === 'MARCACAO' && tipo) corpo.tipo_batida = tipo
         const r: Resposta = tablet ? await doTablet(tablet, '/totem/marcar', corpo)
+          : rh ? await api(`${F}/biometrias/cadastrar`, { body: { ...corpo, funcionario_id: rh } })
           : await api(`${F}/${finalidade === 'CADASTRO' ? 'cadastro' : 'marcar'}`, { body: corpo })
         sair(r)
       } catch (e: any) {
@@ -206,7 +211,7 @@ function Captura({ finalidade, aceite, tipo, tablet, onFim }: { finalidade: 'CAD
       }
     })()
     return () => { vivo.current = false; soltarCamera(!!tablet) }
-  }, [finalidade, aceite, tipo, tablet, onFim])
+  }, [finalidade, aceite, tipo, tablet, rh, onFim])
 
   const passos = ['FRENTE', 'GIRO', 'VOLTA']
   const atual = etapa === 'FRENTE' ? 0 : etapa === 'ESQUERDA' || etapa === 'DIREITA' ? 1 : etapa === 'VOLTA' ? 2 : etapa === 'ENVIANDO' ? 3 : -1
@@ -554,15 +559,8 @@ export function GestaoPontoFacial() {
     </>}
     {aba === 'tablets' && <Tablets setErro={setErro} />}
     {aba === 'almoco' && <RegrasAlmoco regras={regras} rh departamentos={[]} onMudou={carregar} setErro={setErro} />}
-    {aba === 'cadastros' && <div className="tabela"><table><thead><tr><th>Colaborador</th><th>Situação</th><th>Cadastrado em</th><th>Observação</th><th></th></tr></thead><tbody>
-      {bios.map(b => <tr key={b.id}><td>{b.funcionario} <span className="muted">({b.matricula})</span></td>
-        <td><span className={`status ${b.estado === 'ATIVA' ? 'APROVADO' : 'CANCELADO'}`}>{b.estado === 'ATIVA' ? 'Ativo' : 'Excluído'}</span></td>
-        <td>{dataBR(b.cadastrada_em)}</td>
-        <td>{b.motivo_revogacao ?? ''}{b.recadastro_liberado ? ' · novo cadastro liberado' : ''}</td>
-        <td className="acoes">{b.estado === 'ATIVA'
-          ? <button className="pequeno" onClick={() => { setRevogar(b); setLiberar(false) }}>Excluir biometria</button>
-          : !b.recadastro_liberado && <button className="pequeno" onClick={() => { setRevogar(b); setLiberar(true) }}>Liberar novo cadastro</button>}</td></tr>)}
-    </tbody></table>{!bios.length && <div className="vazio">Nenhum rosto cadastrado ainda.</div>}</div>}
+    {aba === 'cadastros' && <CadastrosRH bios={bios} setErro={setErro} onMudou={carregar}
+      onRevogar={(bio, lib) => { setRevogar(bio); setLiberar(lib) }} />}
     {aba === 'tentativas' && <div className="tabela"><table><thead><tr><th>Quando</th><th>Colaborador</th><th>Batida</th><th>Resultado</th><th>Distância</th><th>Quem estava na câmera</th></tr></thead><tbody>
       {ts.map(t => <tr key={t.id}><td>{dataBR(t.quando)} {hora(t.quando)}{t.pelo_tablet && <div className="muted">no tablet</div>}</td><td>{t.funcionario}</td>
         <td>{t.finalidade === 'CADASTRO' ? 'Cadastro' : BATIDA[t.tipo_batida] ?? '—'}{t.intervalo_real != null && <div className="muted">almoço {t.intervalo_real} de {t.intervalo_previsto} min</div>}</td>
@@ -575,6 +573,67 @@ export function GestaoPontoFacial() {
       <label>Motivo<input value={motivo} onChange={e => setMotivo(e.target.value)} placeholder="Ex.: pedido do colaborador, cadastro com pouca luz" /></label>
       <div className="botoes"><button onClick={() => setRevogar(null)}>Voltar</button>
         <button className="primario" disabled={motivo.trim().length < 3} onClick={confirmar}>Confirmar</button></div>
+    </Modal>}
+  </>
+}
+
+// ---- RH: cadastro presencial do rosto (o colaborador na frente da câmera; não precisa de usuário no ERP) ---------------
+function CadastrosRH({ bios, setErro, onMudou, onRevogar }: { bios: any[]; setErro: (e: string) => void; onMudou: () => void
+  onRevogar: (bio: any, liberar: boolean) => void }) {
+  const [lista, setLista] = useState<any[]>([])
+  const [busca, setBusca] = useState('')
+  const [termo, setTermo] = useState('')
+  const [quem, setQuem] = useState<any>(null)
+  const [aceite, setAceite] = useState(false)
+  const [lendo, setLendo] = useState(false)
+  const [resposta, setResposta] = useState<any>(null)
+  const carregar = useCallback(() => {
+    api(`${F}/colaboradores${busca.trim() ? `?busca=${encodeURIComponent(busca.trim())}` : ''}`).then(setLista).catch(e => setErro(e.message))
+  }, [busca, setErro])
+  useEffect(() => { const t = setTimeout(carregar, 250); return () => clearTimeout(t) }, [carregar])
+  useEffect(() => { api(`${F}/termo`).then((t: any) => setTermo(t.termo)).catch(() => undefined); carregarDetector().catch(() => undefined) }, [])
+  const fim = useCallback((r: any, e?: string) => {
+    setLendo(false); setResposta(r ?? { resultado: 'ERRO', mensagem: e || 'Não foi possível ler o rosto' })
+    if (r?.resultado === 'CADASTRADA') { carregar(); onMudou() }
+  }, [carregar, onMudou])
+  const abrir = (c: any) => { setQuem(c); setAceite(false); setLendo(false); setResposta(null) }
+  const ok = resposta?.resultado === 'CADASTRADA'
+  return <>
+    <p className="muted">O RH cadastra o rosto com o colaborador presente: ele lê o termo, autoriza, e olha para a câmera deste computador ou tablet. Não é preciso ter usuário no ERP; o colaborador precisa estar cadastrado em Funcionários, com cargo e área.</p>
+    <div className="filtros"><label>Buscar colaborador<input value={busca} onChange={e => setBusca(e.target.value)} placeholder="Nome ou matrícula" /></label></div>
+    <div className="tabela"><table><thead><tr><th>Colaborador</th><th>Área</th><th>Usuário no ERP</th><th>Rosto</th><th></th></tr></thead><tbody>
+      {lista.map(c => <tr key={c.id}><td>{c.nome} <span className="muted">({c.matricula})</span></td><td>{c.departamento ?? '—'}</td>
+        <td>{c.tem_usuario ? 'Sim' : <span className="muted">Não</span>}</td>
+        <td>{c.tem_rosto ? <span className="status APROVADO">Cadastrado em {dataBR(c.rosto_em)}</span> : <span className="muted">Sem rosto</span>}</td>
+        <td className="acoes">{!c.tem_rosto && <button className="pequeno" onClick={() => abrir(c)}>Cadastrar rosto</button>}</td></tr>)}
+    </tbody></table>{!lista.length && <div className="vazio">Nenhum colaborador ativo encontrado nas suas filiais.</div>}</div>
+
+    <h2>Histórico de cadastros</h2>
+    <div className="tabela"><table><thead><tr><th>Colaborador</th><th>Situação</th><th>Cadastrado em</th><th>Observação</th><th></th></tr></thead><tbody>
+      {bios.map(b => <tr key={b.id}><td>{b.funcionario} <span className="muted">({b.matricula})</span></td>
+        <td><span className={`status ${b.estado === 'ATIVA' ? 'APROVADO' : 'CANCELADO'}`}>{b.estado === 'ATIVA' ? 'Ativo' : 'Excluído'}</span></td>
+        <td>{dataBR(b.cadastrada_em)}</td>
+        <td>{b.motivo_revogacao ?? ''}{b.recadastro_liberado ? ' · novo cadastro liberado' : ''}</td>
+        <td className="acoes">{b.estado === 'ATIVA'
+          ? <button className="pequeno" onClick={() => onRevogar(b, false)}>Excluir biometria</button>
+          : !b.recadastro_liberado && <button className="pequeno" onClick={() => onRevogar(b, true)}>Liberar novo cadastro</button>}</td></tr>)}
+    </tbody></table>{!bios.length && <div className="vazio">Nenhum rosto cadastrado ainda.</div>}</div>
+
+    {quem && <Modal titulo={`Cadastrar rosto — ${quem.nome}`} onFechar={() => setQuem(null)}>
+      {lendo ? <div className="facial-cartao"><Captura finalidade="CADASTRO" aceite rh={quem.id} onFim={fim} />
+        <div className="botoes"><button onClick={() => setLendo(false)}>Cancelar</button></div></div>
+      : resposta ? <>
+        <div className={ok ? 'ok' : 'erro'}><b>{RESULTADO[resposta.resultado]?.[0] ?? 'Não foi possível'}.</b> {resposta.mensagem}</div>
+        <div className="botoes">{!ok && <button onClick={() => { setResposta(null); setLendo(true) }}>Tentar de novo</button>}
+          <button className="primario" onClick={() => setQuem(null)}>{ok ? 'Concluir' : 'Fechar'}</button></div>
+      </> : <>
+        <p className="muted">{quem.matricula} · {quem.departamento ?? 'sem área'}{quem.tem_usuario ? '' : ' · sem usuário no ERP (bate ponto só no tablet)'}</p>
+        <p className="facial-termo">{termo || 'Carregando o termo…'}</p>
+        <label className="facial-aceite"><input type="checkbox" checked={aceite} onChange={e => setAceite(e.target.checked)} /> {quem.nome} leu e autorizou o uso da biometria facial para o ponto (presencial)</label>
+        <p className="muted">Peça para o colaborador ficar num lugar iluminado, sem boné nem óculos escuros, olhar para a câmera e virar o rosto para o lado indicado.</p>
+        <div className="botoes"><button onClick={() => setQuem(null)}>Voltar</button>
+          <button className="primario" disabled={!aceite} onClick={() => { setResposta(null); setLendo(true) }}>Abrir a câmera</button></div>
+      </>}
     </Modal>}
   </>
 }

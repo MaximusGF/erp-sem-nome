@@ -240,10 +240,12 @@ def _registrar(db: Session, ctx, f: Funcionario | None, d: DesafioFacial | None,
     return t
 
 
-def _conferir_captura(db: Session, ctx, finalidade: str, dados, extra: dict):
-    """Validações comuns ao cadastro e à marcação. Devolve (funcionario, desafio, vetores de frente, foto, falha|None)."""
+def _conferir_captura(db: Session, ctx, finalidade: str, dados, extra: dict, f: Funcionario | None = None):
+    """Validações comuns ao cadastro e à marcação. Devolve (funcionario, desafio, vetores de frente, foto, falha|None).
+    `f`: o colaborador já escolhido (cadastro feito pelo RH); no tablet ele é identificado depois."""
     exigir_ativo()
-    f = None if getattr(ctx, "totem", None) is not None else _funcionario(db, ctx)  # no tablet: identificado depois
+    if f is None and getattr(ctx, "totem", None) is None:
+        f = _funcionario(db, ctx)
     brutos = list(dados.quadros or [])
     if not 3 <= len(brutos) <= QUADROS_MAXIMO:
         raise RegraNegocio(f"Envie de 3 a {QUADROS_MAXIMO} fotos")
@@ -300,16 +302,96 @@ def cadastrar(db: Session, ctx, dados, extra: dict) -> dict:
     f, d, vs, foto, falha = _conferir_captura(db, ctx, "CADASTRO", dados, extra)
     if falha:
         return {"resultado": falha.resultado, "mensagem": falha.mensagem}
+    return _gravar_cadastro(db, ctx, f, d, vs, foto, extra, dono=ctx.usuario.id, por_rh=False)
+
+
+def _rosto_de_outra_pessoa(db: Session, f: Funcionario, media: list[float]) -> Funcionario | None:
+    """O mesmo rosto já cadastrado para outro colaborador (cadastro trocado ou duplicado)."""
+    lim = limiar()
+    for b, outro in db.execute(select(BiometriaFacial, Funcionario).join(
+            Funcionario, Funcionario.id == BiometriaFacial.funcionario_id).where(
+            BiometriaFacial.estado == "ATIVA", BiometriaFacial.versao_modelo == VERSAO_MODELO,
+            BiometriaFacial.funcionario_id != f.id)):
+        modelo = json.loads(decifrar(b.modelo))
+        if modelo.get("media") and _dist(media, modelo["media"]) <= lim:
+            return outro
+    return None
+
+
+def _gravar_cadastro(db: Session, ctx, f: Funcionario, d, vs, foto, extra: dict, dono: int, por_rh: bool) -> dict:
+    media = _media(vs)
+    outro = _rosto_de_outra_pessoa(db, f, media)
+    if outro is not None:
+        t = _registrar(db, ctx, f, d, "CADASTRO", "ROSTO_DUPLICADO", f"Rosto já cadastrado para {outro.nome}", extra, foto)
+        return {"resultado": t.resultado,
+                "mensagem": f"Este rosto já está cadastrado para {outro.nome} (matrícula {outro.matricula}). "
+                            "Confira se o colaborador certo está na câmera; se for o caso, o RH exclui o outro cadastro."}
     for antiga in db.scalars(select(BiometriaFacial).where(BiometriaFacial.funcionario_id == f.id)):
         antiga.recadastro_liberado = False
         if antiga.estado == "ATIVA":  # cadastro do motor anterior: substituído pelo atual
             _revogar(antiga, ctx.usuario.id, "Substituído pelo cadastro no reconhecimento atual", liberar=False)
-    modelo = {"media": _media(vs), "amostras": vs}
-    db.add(BiometriaFacial(funcionario_id=f.id, usuario_id=ctx.usuario.id, modelo=cifrar(json.dumps(modelo).encode()),
+    modelo = {"media": media, "amostras": vs}
+    db.add(BiometriaFacial(funcionario_id=f.id, usuario_id=dono, modelo=cifrar(json.dumps(modelo).encode()),
                            amostras=len(vs), versao_modelo=VERSAO_MODELO, termo_versao=TERMO_VERSAO,
-                           consentimento_em=_agora()))
-    t = _registrar(db, ctx, f, d, "CADASTRO", "CADASTRADA", "Rosto cadastrado", extra, foto)
-    return {"resultado": t.resultado, "mensagem": "Rosto cadastrado. Já pode bater o ponto pelo reconhecimento facial."}
+                           consentimento_em=_agora(), cadastrado_por_id=ctx.usuario.id if por_rh else None))
+    msg = "Rosto cadastrado pelo RH" if por_rh else "Rosto cadastrado"
+    t = _registrar(db, ctx, f, d, "CADASTRO", "CADASTRADA", msg, extra, foto)
+    return {"resultado": t.resultado, "nome": f.nome,
+            "mensagem": (f"Rosto de {f.nome} cadastrado. Já pode bater o ponto no tablet." if por_rh else
+                         "Rosto cadastrado. Já pode bater o ponto pelo reconhecimento facial.")}
+
+
+# ---- cadastro presencial pelo RH (o colaborador na frente da câmera; não precisa ter usuário no ERP) -----------------
+
+def _colaborador_do_rh(db: Session, ctx, funcionario_id: int) -> Funcionario:
+    f = db.get(Funcionario, funcionario_id)
+    if f is None or f.filial_id not in _filiais(ctx):
+        raise RegraNegocio("Colaborador não encontrado nas suas filiais")
+    if f.situacao != "ATIVO":
+        raise RegraNegocio("Colaborador desligado")
+    return f
+
+
+def desafio_do_rh(db: Session, ctx, funcionario_id: int) -> dict:
+    exigir_ativo()
+    f = _colaborador_do_rh(db, ctx, funcionario_id)
+    if biometria_ativa(db, f.id):
+        raise RegraNegocio(f"{f.nome} já tem rosto cadastrado. Para refazer, exclua o cadastro atual em Cadastros")
+    return _novo_desafio(db, ctx, "CADASTRO")
+
+
+def cadastrar_pelo_rh(db: Session, ctx, funcionario_id: int, dados, extra: dict) -> dict:
+    if not dados.aceite_termo:
+        raise RegraNegocio("Confirme que o colaborador leu e autorizou o termo de uso da biometria")
+    f = _colaborador_do_rh(db, ctx, funcionario_id)
+    if biometria_ativa(db, f.id):
+        raise RegraNegocio(f"{f.nome} já tem rosto cadastrado. Para refazer, exclua o cadastro atual em Cadastros")
+    f, d, vs, foto, falha = _conferir_captura(db, ctx, "CADASTRO", dados, extra, f=f)
+    if falha:
+        return {"resultado": falha.resultado, "mensagem": falha.mensagem}
+    from app.modules.folha.portal_ponto import _usuario_do_funcionario
+    return _gravar_cadastro(db, ctx, f, d, vs, foto, extra, dono=_usuario_do_funcionario(db, f.id) or ctx.usuario.id,
+                            por_rh=True)
+
+
+def colaboradores(db: Session, ctx, busca: str | None = None) -> list[dict]:
+    """Colaboradores ativos das filiais do RH, com a situação do rosto e se têm usuário no ERP."""
+    from app.modules.folha.models import Departamento, IdentidadeFuncionario
+    st = select(Funcionario).where(Funcionario.filial_id.in_(_filiais(ctx) or [0]), Funcionario.situacao == "ATIVO")
+    if busca:
+        st = st.where(func.lower(Funcionario.nome).contains(busca.strip().lower()) | (Funcionario.matricula == busca.strip()))
+    ativos = {b.funcionario_id: b for b in db.scalars(select(BiometriaFacial).where(
+        BiometriaFacial.estado == "ATIVA", BiometriaFacial.versao_modelo == VERSAO_MODELO))}
+    com_usuario = set(db.scalars(select(IdentidadeFuncionario.funcionario_id).where(
+        IdentidadeFuncionario.status == "VINCULADA")))
+    out = []
+    for f in db.scalars(st.order_by(Funcionario.nome).limit(500)):
+        dep = db.get(Departamento, f.departamento_id)
+        b = ativos.get(f.id)
+        out.append({"id": f.id, "nome": f.nome, "matricula": f.matricula, "filial_id": f.filial_id,
+                    "departamento": dep.descricao if dep else None, "tem_rosto": b is not None,
+                    "rosto_em": b.criado_em if b else None, "tem_usuario": f.id in com_usuario})
+    return out
 
 
 def marcar(db: Session, ctx, dados, extra: dict) -> dict:

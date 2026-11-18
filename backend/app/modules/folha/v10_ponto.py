@@ -259,11 +259,13 @@ def _confirmar(db: Session, t: TentativaPonto, reg: RegistradorPonto, f: Funcion
         t.mensagem += " (registrador simulado: não compõe a jornada)"
 
 
-def registrar_marcacao(db: Session, ctx, chave: str) -> TentativaPonto:
+def registrar_marcacao(db: Session, ctx, chave: str, funcionario: Funcionario | None = None) -> TentativaPonto:
+    """`funcionario`: claude-2 — ponto facial no tablet, quando o colaborador não tem usuário no ERP (identificado pelo
+    rosto); `ctx.usuario` é então quem autorizou o tablet."""
     chave = (chave or "").strip()
     if not 8 <= len(chave) <= 64:
         raise RegraNegocio("Chave da tentativa deve ter de 8 a 64 caracteres (gere uma nova por clique do usuário)")
-    f = _funcionario_do_usuario(db, ctx)
+    f = funcionario or _funcionario_do_usuario(db, ctx)
     if f.situacao != "ATIVO":
         raise RegraNegocio("Funcionário desligado")
     t = db.scalar(select(TentativaPonto).where(TentativaPonto.usuario_id == ctx.usuario.id,

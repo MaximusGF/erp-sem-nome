@@ -127,12 +127,10 @@ def marcar(db: Session, t: Totem, dados, extra: dict) -> dict:
     if segundo - dist < MARGEM:
         svc._registrar(db, ctx, f, d, "MARCACAO", "AMBIGUO", f"Dois rostos parecidos ({dist} x {segundo})", extra, foto)
         return {"resultado": "AMBIGUO", "mensagem": "Não deu para ter certeza de quem é. Tente de novo, de frente e com luz."}
+    # colaborador sem usuário no ERP (cadastrado pelo RH) também bate ponto: o registro fica em nome de quem autorizou o
+    # tablet, com o funcionário certo; quem tem usuário continua com os comprovantes no próprio portal
     usuario_id = pp._usuario_do_funcionario(db, f.id)
     extra["usuario_id"] = usuario_id
-    if usuario_id is None:
-        svc._registrar(db, ctx, f, d, "MARCACAO", "SEM_VINCULO", "Funcionário sem usuário vinculado", extra, foto)
-        return {"resultado": "SEM_VINCULO", "nome": f.nome,
-                "mensagem": "Seu cadastro de funcionário não está vinculado a um usuário. Procure o RH."}
     agora = svc._agora()
     ultima = db.scalar(select(TentativaFacial).where(
         TentativaFacial.funcionario_id == f.id, TentativaFacial.resultado == "APROVADA",
@@ -145,7 +143,8 @@ def marcar(db: Session, t: Totem, dados, extra: dict) -> dict:
                 "batidas": jornada.resumo_dia(db, f, agora.date())["batidas"]}
     from app.modules.core.models import Usuario
     tipo = jornada.tipo_para_marcar(db, f, None, agora)
-    tp = vp.registrar_marcacao(db, SimpleNamespace(usuario=db.get(Usuario, usuario_id)), f"tablet-{d.nonce[:40]}")
+    tp = vp.registrar_marcacao(db, SimpleNamespace(usuario=db.get(Usuario, usuario_id or t.criado_por_id)),
+                               f"tablet-{d.nonce[:40]}", funcionario=f)
     real = prev = None
     if tipo == "VOLTA_ALMOCO":
         real, prev = jornada.conferir_intervalo(db, f, tp.hora_rep or agora)
