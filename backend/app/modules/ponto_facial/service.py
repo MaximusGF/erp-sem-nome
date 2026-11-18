@@ -152,7 +152,8 @@ def meu_estado(db: Session, ctx) -> dict:
     base["hoje"] = jornada.resumo_dia(db, f, hoje)
     base["dias"] = [jornada.resumo_dia(db, f, hoje - timedelta(days=n)) for n in range(1, 8)
                     if hoje - timedelta(days=n) >= f.data_admissao]
-    base["gestor"] = bool(departamentos_geridos(db, ctx.usuario.id))
+    from app.modules.folha.gestor_imediato import equipe_direta
+    base["gestor"] = bool(departamentos_geridos(db, ctx.usuario.id)) or bool(equipe_direta(db, ctx.usuario.id))
     base["pessoal"] = pessoal_ativo()
     base["pendentes_gestor"] = jornada.contar_pendentes_gestor(db, ctx.usuario.id)
     return {**base, "vinculado": True, "funcionario": {"id": f.id, "nome": f.nome, "matricula": f.matricula},
