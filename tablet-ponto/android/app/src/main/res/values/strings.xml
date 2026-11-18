@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">IJP Ponto</string>
+    <string name="title_activity_main">IJP Ponto</string>
+    <string name="package_name">br.com.grupoijp.ponto</string>
+    <string name="custom_url_scheme">br.com.grupoijp.ponto</string>
+</resources>

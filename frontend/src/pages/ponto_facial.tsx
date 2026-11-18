@@ -29,13 +29,34 @@ const INSTRUCAO: Record<string, string> = {
 
 type Resposta = { resultado: string; mensagem: string; distancia?: number; limiar?: number; ponto?: any; [k: string]: any }
 
-/** Chamada do tablet da empresa: só o código do tablet (sem login de pessoa). */
+// ---- app Android do tablet (Capacitor): a mesma tela, falando com o sistema web pelo endereço configurado --------------
+const CHAVE_SERVIDOR = 'erp_tablet_servidor'
+const SERVIDOR_PADRAO = 'https://erp-grupo-ijp.up.railway.app'
+const noApp = () => !!(window as any).Capacitor?.isNativePlatform?.()
+const lerServidor = () => { try { return localStorage.getItem(CHAVE_SERVIDOR) || '' } catch { return '' } }
+
+/** Chamada do tablet da empresa: só o código do tablet (sem login de pessoa). No app, vai pela camada nativa (sem CORS). */
 async function doTablet(codigo: string, caminho: string, corpo?: unknown) {
-  const res = await fetch(`/api${F}${caminho}`, { method: corpo === undefined && caminho.endsWith('estado') ? 'GET' : 'POST',
-    headers: { 'X-Totem-Token': codigo, ...(corpo !== undefined ? { 'Content-Type': 'application/json' } : {}) },
-    body: corpo !== undefined ? JSON.stringify(corpo) : undefined })
+  const method = corpo === undefined && caminho.endsWith('estado') ? 'GET' : 'POST'
+  const headers: Record<string, string> = { 'X-Totem-Token': codigo, ...(corpo !== undefined ? { 'Content-Type': 'application/json' } : {}) }
+  const erro = (d: any, status: number) => Object.assign(new Error(typeof d?.detail === 'string' ? d.detail : 'Falha ao falar com o servidor'), { status })
+  const http = (window as any).Capacitor?.Plugins?.CapacitorHttp
+  if (noApp() && http) {
+    const base = lerServidor().replace(/\/+$/, '')
+    let r: any
+    try {
+      r = await http.request({ url: `${base}/api${F}${caminho}`, method, headers, data: corpo, connectTimeout: 15000, readTimeout: 30000 })
+    } catch {
+      throw Object.assign(new Error(`Sem conexão com o sistema (${base}). Confira o Wi-Fi do tablet e o endereço.`), { status: 0 })
+    }
+    let dados = r.data ?? {}
+    if (typeof dados === 'string') { try { dados = JSON.parse(dados) } catch { dados = {} } }
+    if (r.status >= 400) throw erro(dados, r.status)
+    return dados
+  }
+  const res = await fetch(`/api${F}${caminho}`, { method, headers, body: corpo !== undefined ? JSON.stringify(corpo) : undefined })
   const dados = await res.json().catch(() => ({}))
-  if (!res.ok) throw Object.assign(new Error(typeof dados.detail === 'string' ? dados.detail : 'Falha ao falar com o servidor'), { status: res.status })
+  if (!res.ok) throw erro(dados, res.status)
   return dados
 }
 
@@ -64,7 +85,7 @@ let detector: Promise<any> | null = null
 export function carregarDetector(): Promise<any> {
   if (!detector) {
     detector = (async () => {
-      const mp: any = await import(/* @vite-ignore */ `${MP}/vision_bundle.mjs`)
+      const mp: any = await import(/* @vite-ignore */ `${MP}/vision_bundle.js`)  // .js: o servidor do app Android não conhece .mjs
       const arquivos = await mp.FilesetResolver.forVisionTasks(`${MP}/wasm`)
       return mp.FaceDetector.createFromOptions(arquivos, {
         baseOptions: { modelAssetPath: `${MP}/blaze_face_short_range.tflite`, delegate: 'CPU' },
@@ -605,8 +626,9 @@ const CHAVE_TABLET = 'erp_tablet_ponto'
 const lerTablet = () => { try { return localStorage.getItem(CHAVE_TABLET) || '' } catch { return '' } }
 
 export function TotemPonto() {
-  const [codigo, setCodigo] = useState(lerTablet)
+  const [codigo, setCodigo] = useState(() => (noApp() && !lerServidor() ? '' : lerTablet()))
   const [digitado, setDigitado] = useState('')
+  const [servidor, setServidor] = useState(() => lerServidor() || SERVIDOR_PADRAO)
   const [info, setInfo] = useState<any>(null)
   const [erro, setErro] = useState('')
   const [lendo, setLendo] = useState(false)
@@ -630,9 +652,15 @@ export function TotemPonto() {
     <h1>Ponto pelo rosto</h1>
     <p>Este tablet ainda não foi autorizado. Peça ao RH o código do tablet (RH › Ponto facial › Tablets) e cole abaixo.</p>
     {erro && <div className="erro">{erro}</div>}
-    <input className="totem-campo" value={digitado} onChange={e => setDigitado(e.target.value)} placeholder="tablet-…" />
-    <button className="primario totem-botao" disabled={digitado.trim().length < 10} onClick={() => {
-      try { localStorage.setItem(CHAVE_TABLET, digitado.trim()) } catch { /* sem armazenamento: vale só nesta aba */ }
+    {noApp() && <label className="totem-rotulo">Endereço do sistema
+      <input className="totem-campo" value={servidor} onChange={e => setServidor(e.target.value)} inputMode="url" autoCapitalize="none" placeholder="https://…" /></label>}
+    <label className="totem-rotulo">Código do tablet
+      <input className="totem-campo" value={digitado} onChange={e => setDigitado(e.target.value)} autoCapitalize="none" placeholder="tablet-…" /></label>
+    <button className="primario totem-botao" disabled={digitado.trim().length < 10 || (noApp() && !/^https?:\/\/\S+$/.test(servidor.trim()))} onClick={() => {
+      try {
+        if (noApp()) localStorage.setItem(CHAVE_SERVIDOR, servidor.trim().replace(/\/+$/, ''))
+        localStorage.setItem(CHAVE_TABLET, digitado.trim())
+      } catch { /* sem armazenamento: vale só nesta aba */ }
       setCodigo(digitado.trim())
     }}>Autorizar este tablet</button>
   </div></div>

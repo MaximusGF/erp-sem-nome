@@ -1021,3 +1021,6 @@ a.card.fp-gestor, .fp-gestor { display: flex; align-items: baseline; justify-con
 .totem-dia b { font-size: 22px; font-variant-numeric: tabular-nums; }
 .totem .facial-video { max-width: 560px; }
 @media (max-width: 600px) { .totem-dia { grid-template-columns: repeat(2, minmax(0, 1fr)); } .totem-bater { padding: 28px 32px; } }
+/* claude-2 — ponto facial: campos da configuração do tablet (app Android) */
+.totem-rotulo { display: grid; gap: 6px; width: min(460px, 100%); text-align: left; font-size: 14px; color: var(--muted); }
+.totem-rotulo .totem-campo { width: 100%; }
