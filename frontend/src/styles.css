@@ -1025,3 +1025,10 @@ a.card.fp-gestor, .fp-gestor { display: flex; align-items: baseline; justify-con
 /* claude-2 — ponto facial: campos da configuração do tablet (app Android) */
 .totem-rotulo { display: grid; gap: 6px; width: min(460px, 100%); text-align: left; font-size: 14px; color: var(--muted); }
 .totem-rotulo .totem-campo { width: 100%; }
+/* claude-2 — olhinho de mostrar a senha: fica sobre o fim do campo com foco; o campo ganha espaço para o texto não passar por baixo */
+input[type="password"], input[data-olho="1"] { padding-right: 38px; }
+.olho-senha { position: fixed; z-index: 10000; transform: translate(-100%, -50%); display: inline-flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; padding: 0; margin: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
+.olho-senha[hidden] { display: none; }
+input::-ms-reveal, input::-ms-clear { display: none; } /* claude-2 — sem o olho próprio do Edge: um só, igual em todo navegador */
+.olho-senha:hover { color: var(--olive-texto, var(--muted)); background: rgba(124, 117, 98, .10); }
