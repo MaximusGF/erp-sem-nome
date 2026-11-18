@@ -434,6 +434,12 @@ def test_rh_cadastra_o_rosto_de_quem_nao_tem_usuario_e_o_tablet_registra(client,
     with SessionLocal() as db:
         tp = db.query(TentativaPonto).filter_by(funcionario_id=ana["id"]).one()
         assert tp.estado == "CONFIRMADA" and tp.nsr
+    # a batida não aparece nos comprovantes de quem autorizou o tablet; quando Ana ganha usuário, ela vê a dela
+    assert client.get("/api/folha/portal/ponto/comprovantes").json() == []
+    _ua, hana = _vincular(client, ana, "ANAGANHAUSUARIO")
+    comp = client.get("/api/folha/portal/ponto/comprovantes", headers=hana).json()
+    assert len(comp) == 1 and comp[0]["tipo_batida"] == "ENTRADA" and comp[0]["origem"] == "TABLET"
+    assert client.get(f"{P}/meu", headers=hana).json()["hoje"]["batidas"][0]["origem"] == "ROSTO"
     # o mesmo rosto não pode ser cadastrado para outra pessoa
     dup = _cadastrar(client, hc, "B", 70).json()
     assert dup["resultado"] == "ROSTO_DUPLICADO" and "Ana Souza" in dup["mensagem"]

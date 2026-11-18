@@ -136,9 +136,18 @@ def consultar_ponto(id: int, ctx: Contexto = Depends(perm("RH_PORTAL", "incluir"
 
 @router.get("/portal/ponto/comprovantes")
 def meus_comprovantes(ctx: Contexto = Depends(perm("RH_PORTAL", "consultar")), db: Session = Depends(get_db)):
-    """Só as tentativas do próprio usuário (e só as confirmadas pelo registrador trazem comprovante)."""
+    """Só as batidas do próprio colaborador (e só as confirmadas pelo registrador trazem comprovante).
+    claude-2 — ponto facial: pelo FUNCIONÁRIO vinculado ao usuário, não pelo usuário que gravou: no tablet, quem não
+    tinha usuário bate em nome técnico de quem autorizou o tablet — essas batidas são do colaborador (aparecem quando
+    ele ganha usuário) e nunca na lista de quem autorizou o tablet."""
+    from app.common import RegraNegocio
+    from app.modules.folha.portal import meu_funcionario
+    try:
+        f = meu_funcionario(db, ctx)
+    except RegraNegocio:
+        return []
     ts = list(db.scalars(select(vp.TentativaPonto).where(
-        vp.TentativaPonto.usuario_id == ctx.usuario.id).order_by(vp.TentativaPonto.id.desc()).limit(50)))
+        vp.TentativaPonto.funcionario_id == f.id).order_by(vp.TentativaPonto.id.desc()).limit(50)))
     # claude-2 — ponto facial: qual batida foi (entrada, saída almoço...) e se veio do tablet da empresa ou do perfil
     from app.modules.ponto_facial.models import TentativaFacial
     faciais = {f.tentativa_ponto_id: f for f in db.scalars(select(TentativaFacial).where(
