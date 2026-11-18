@@ -222,3 +222,40 @@ def desativar_totem(id: int, ctx: Contexto = Depends(perm("RH_PONTO", "aprovar")
     tot.desativar(db, ctx, id)
     db.commit()
     return {"ok": True}
+
+
+# ---- cadastro presencial pelo RH ------------------------------------------------------------------------------------
+
+class CadastroRhIn(CadastroIn):
+    funcionario_id: int
+
+
+class DesafioRhIn(BaseModel):
+    funcionario_id: int
+
+
+@router.get("/termo")
+def termo(ctx: Contexto = Depends(perm("RH_PONTO", "consultar"))):
+    """O termo de uso da biometria, para o RH mostrar ao colaborador no cadastro presencial."""
+    return {"termo": svc.TERMO, "versao": svc.TERMO_VERSAO}
+
+
+@router.get("/colaboradores")
+def colaboradores(busca: str | None = None, ctx: Contexto = Depends(perm("RH_PONTO", "consultar")),
+                  db: Session = Depends(get_db)):
+    return svc.colaboradores(db, ctx, busca)
+
+
+@router.post("/biometrias/desafio", status_code=201)
+def desafio_rh(dados: DesafioRhIn, ctx: Contexto = Depends(perm("RH_PONTO", "incluir")), db: Session = Depends(get_db)):
+    r = svc.desafio_do_rh(db, ctx, dados.funcionario_id)
+    db.commit()
+    return r
+
+
+@router.post("/biometrias/cadastrar")
+def cadastrar_rh(dados: CadastroRhIn, request: Request, ctx: Contexto = Depends(perm("RH_PONTO", "incluir")),
+                 db: Session = Depends(get_db)):
+    r = svc.cadastrar_pelo_rh(db, ctx, dados.funcionario_id, _captura(dados), _extra(request))
+    db.commit()
+    return r
