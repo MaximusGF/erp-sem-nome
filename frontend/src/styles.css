@@ -1032,3 +1032,10 @@ input[type="password"], input[data-olho="1"] { padding-right: 38px; }
 .olho-senha[hidden] { display: none; }
 input::-ms-reveal, input::-ms-clear { display: none; } /* claude-2 — sem o olho próprio do Edge: um só, igual em todo navegador */
 .olho-senha:hover { color: var(--olive-texto, var(--muted)); background: rgba(124, 117, 98, .10); }
+/* claude-2 — campo de senha com o olhinho sempre visível (tela de entrada, troca e criação de senha) */
+.campo-senha { position: relative; display: block; width: 100%; }
+.campo-senha > input { width: 100%; padding-right: 42px; }
+.campo-senha > .campo-senha-olho { position: absolute; top: 50%; right: 4px; transform: translateY(-50%); display: inline-flex; align-items: center;
+  justify-content: center; width: 34px; height: 34px; min-height: 0; padding: 0; margin: 0; border: 0; border-radius: 6px; background: transparent;
+  color: var(--muted); cursor: pointer; box-shadow: none; }
+.campo-senha > .campo-senha-olho:hover { color: var(--olive-texto, var(--muted)); background: rgba(124, 117, 98, .10); }

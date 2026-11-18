@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, setToken } from '../api'
 import { BotoesSso, MeuMfa } from './seguranca_identidades' // claude-1: SSO e MFA
+import CampoSenha from '../campo_senha' // claude-2: olhinho de mostrar a senha
 
 export default function Login() {
   const navigate = useNavigate()
@@ -82,7 +83,7 @@ export default function Login() {
           <h1>Entrar no ERP</h1>
           {erro && <div className="erro" role="alert">{erro}</div>}
           <input type="email" placeholder="E-mail" aria-label="E-mail" autoComplete="username" autoFocus required value={email} onChange={e => setEmail(e.target.value)} />
-          <input type="password" placeholder="Senha" aria-label="Senha" autoComplete="current-password" required value={senha} onChange={e => setSenha(e.target.value)} />
+          <CampoSenha placeholder="Senha" aria-label="Senha" autoComplete="current-password" required value={senha} onChange={e => setSenha(e.target.value)} />{/* claude-2: olhinho */}
           {pedirMfa && <input inputMode="numeric" placeholder="Código MFA ou de recuperação" autoFocus value={codigoMfa} onChange={e => setCodigoMfa(e.target.value)} />}
           <button className="primario" disabled={enviando}>{enviando ? 'Entrando…' : 'Entrar'}</button>
           <button type="button" className="link login-esqueci" onClick={() => { setErro(''); setAviso(''); setEtapa('esqueci') }}>Esqueci minha senha</button>
@@ -106,8 +107,8 @@ export default function Login() {
           <h1>Troca de senha obrigatória</h1>
           <p className="muted">Defina uma nova senha para continuar.</p>
           {erro && <div className="erro">{erro}</div>}
-          <input type="password" placeholder="Nova senha" autoFocus required value={nova} onChange={e => setNova(e.target.value)} />
-          <input type="password" placeholder="Confirmar nova senha" required value={confirma} onChange={e => setConfirma(e.target.value)} />
+          <CampoSenha placeholder="Nova senha" aria-label="Nova senha" autoComplete="new-password" autoFocus required value={nova} onChange={e => setNova(e.target.value)} />{/* claude-2: olhinho */}
+          <CampoSenha placeholder="Confirmar nova senha" aria-label="Confirmar nova senha" autoComplete="new-password" required value={confirma} onChange={e => setConfirma(e.target.value)} />
           <button className="primario" disabled={enviando}>{enviando ? 'Salvando…' : 'Salvar e entrar'}</button>
         </form>
       )}
@@ -149,8 +150,8 @@ export function RedefinirSenha() {
           : <>
             <p className="muted">A senha nova segue a política da empresa e não pode repetir as últimas usadas.</p>
             {erro && <div className="erro" role="alert">{erro}</div>}
-            <input type="password" placeholder="Nova senha" aria-label="Nova senha" autoComplete="new-password" autoFocus required value={nova} onChange={e => setNova(e.target.value)} />
-            <input type="password" placeholder="Confirmar nova senha" aria-label="Confirmar nova senha" autoComplete="new-password" required value={confirma} onChange={e => setConfirma(e.target.value)} />
+            <CampoSenha placeholder="Nova senha" aria-label="Nova senha" autoComplete="new-password" autoFocus required value={nova} onChange={e => setNova(e.target.value)} />
+            <CampoSenha placeholder="Confirmar nova senha" aria-label="Confirmar nova senha" autoComplete="new-password" required value={confirma} onChange={e => setConfirma(e.target.value)} />
             <button className="primario" disabled={enviando}>{enviando ? 'Salvando…' : 'Salvar senha'}</button>
           </>}
         <Link to="/login">{pronto ? 'Entrar com a senha nova' : 'Voltar para o login'}</Link>

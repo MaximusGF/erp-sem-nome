@@ -39,7 +39,7 @@ export function iniciarOlhoSenha() {
 
   document.addEventListener('focusin', e => {
     const t = e.target
-    if (t instanceof HTMLInputElement && (t.type === 'password' || t.dataset.olho === '1')) {
+    if (t instanceof HTMLInputElement && (t.type === 'password' || t.dataset.olho === '1') && !t.closest('.campo-senha')) {
       if (alvo !== t) { soltar(); alvo = t; desenhar(); posicionar() }
     } else if (t !== botao) soltar()
   })
