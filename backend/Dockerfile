@@ -8,6 +8,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 TZ=America/Manaus
 COPY --from=certs . /usr/local/share/ca-certificates/extra/
 RUN find /usr/local/share/ca-certificates/extra -type f ! -name '*.crt' -delete && update-ca-certificates
 
+# claude-2 — ponto facial: libglib2.0-0 para o OpenCV (reconhecimento do rosto no servidor)
 # base de fusos horários do sistema (TZ) e cliente do PostgreSQL 16 (pg_dump/pg_restore do backup automático),
 # do repositório oficial PGDG, na mesma versão maior do servidor
 RUN apt-get update \
