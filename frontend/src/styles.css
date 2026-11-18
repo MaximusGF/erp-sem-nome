@@ -1131,6 +1131,7 @@ a.card.fp-gestor, .fp-gestor { display: flex; align-items: baseline; justify-con
 .totem-caixa { width: 100%; max-width: 720px; display: grid; gap: 18px; justify-items: center; text-align: center; margin: auto 0;
   background: var(--surface); border: 1px solid var(--areia); border-radius: 20px; padding: 32px 20px; }
 .totem-caixa h1 { margin: 0; font-size: clamp(26px, 5vw, 40px); font-weight: 500; }
+.totem-cargo { margin: -6px 0 0; font-size: clamp(15px, 2.6vw, 20px); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .totem-logo { width: 140px; height: auto; }
 .totem-data { margin: 0; font-size: 20px; color: var(--muted); text-transform: capitalize; }
 .totem-bater { font-size: clamp(26px, 6vw, 40px); padding: 36px 64px; border-radius: 999px; min-width: min(420px, 100%); }
@@ -1151,3 +1152,17 @@ a.card.fp-gestor, .fp-gestor { display: flex; align-items: baseline; justify-con
 /* claude-2 — ponto facial: campos da configuração do tablet (app Android) */
 .totem-rotulo { display: grid; gap: 6px; width: min(460px, 100%); text-align: left; font-size: 14px; color: var(--muted); }
 .totem-rotulo .totem-campo { width: 100%; }
+/* claude-2 — olhinho de mostrar a senha: fica sobre o fim do campo com foco; o campo ganha espaço para o texto não passar por baixo */
+input[type="password"], input[data-olho="1"] { padding-right: 38px; }
+.olho-senha { position: fixed; z-index: 10000; transform: translate(-100%, -50%); display: inline-flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; padding: 0; margin: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
+.olho-senha[hidden] { display: none; }
+input::-ms-reveal, input::-ms-clear { display: none; } /* claude-2 — sem o olho próprio do Edge: um só, igual em todo navegador */
+.olho-senha:hover { color: var(--olive-texto, var(--muted)); background: rgba(124, 117, 98, .10); }
+/* claude-2 — campo de senha com o olhinho sempre visível (tela de entrada, troca e criação de senha) */
+.campo-senha { position: relative; display: block; width: 100%; }
+.campo-senha > input { width: 100%; padding-right: 42px; }
+.campo-senha > .campo-senha-olho { position: absolute; top: 50%; right: 4px; transform: translateY(-50%); display: inline-flex; align-items: center;
+  justify-content: center; width: 34px; height: 34px; min-height: 0; padding: 0; margin: 0; border: 0; border-radius: 6px; background: transparent;
+  color: var(--muted); cursor: pointer; box-shadow: none; }
+.campo-senha > .campo-senha-olho:hover { color: var(--olive-texto, var(--muted)); background: rgba(124, 117, 98, .10); }

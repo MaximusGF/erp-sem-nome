@@ -352,6 +352,7 @@ def test_tablet_reconhece_quem_e_e_registra_a_batida(client, tablet):
     assert client.get(f"{P}/totem/estado", headers={"X-Totem-Token": codigo, "Authorization": ""}).json()["nome"] == "Recepção"
     r = _no_tablet(client, codigo, "A", 100).json()
     assert r["resultado"] == "APROVADA" and r["nome"] == "Carlos Pereira" and r["tipo_batida"] == "ENTRADA", r
+    assert r["cargo"] == "Vendedor de comércio varejista"  # o tablet mostra o cargo junto do nome
     assert r["batidas"][0]["hora"] and r["nsr"]
     de_novo = _no_tablet(client, codigo, "A", 110).json()
     assert de_novo["resultado"] == "JA_REGISTRADA" and de_novo["nome"] == "Carlos Pereira"

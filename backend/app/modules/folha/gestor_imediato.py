@@ -145,6 +145,12 @@ def equipe_direta(db: Session, usuario_id: int) -> list[int]:
         GestorImediato.gestor_id.in_(meus), GestorImediato.fim.is_(None))))
 
 
+def _cargo(db: Session, f: Funcionario | None) -> str | None:
+    from app.modules.folha.models import Cargo
+    c = db.get(Cargo, f.cargo_id) if f is not None and f.cargo_id else None
+    return c.descricao if c else None
+
+
 def lista(db: Session, ctx, busca: str | None, departamento_id: int | None) -> list[dict]:
     st = select(Funcionario).where(Funcionario.filial_id.in_(ctx.filiais_ids or [0]), Funcionario.situacao == "ATIVO")
     if departamento_id:
@@ -158,10 +164,10 @@ def lista(db: Session, ctx, busca: str | None, departamento_id: int | None) -> l
         g = atual(db, f.id)
         gf = db.get(Funcionario, g.gestor_id) if g else None
         ap = aprovador(db, f)
-        out.append({"funcionario_id": f.id, "nome": f.nome, "matricula": f.matricula,
+        out.append({"funcionario_id": f.id, "nome": f.nome, "matricula": f.matricula, "cargo": _cargo(db, f),
                     "departamento_id": f.departamento_id, "departamento": dep.descricao if dep else None,
                     "responsavel_area": resp.nome if resp else None,
-                    "gestor_imediato": {"id": gf.id, "nome": gf.nome, "desde": g.inicio, "motivo": g.motivo,
+                    "gestor_imediato": {"id": gf.id, "nome": gf.nome, "cargo": _cargo(db, gf), "desde": g.inicio, "motivo": g.motivo,
                                         "tem_usuario": bool(usuario_do_funcionario(db, gf.id))} if gf else None,
                     "aprovador": ap["funcionario"].nome if ap["funcionario"] else None, "aprovador_origem": ap["origem"]})
     return out

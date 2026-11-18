@@ -137,7 +137,7 @@ def marcar(db: Session, t: Totem, dados, extra: dict) -> dict:
         TentativaFacial.criado_em >= agora - JANELA_REPETIDA).order_by(TentativaFacial.id.desc()))
     if ultima is not None:
         svc._registrar(db, ctx, f, d, "MARCACAO", "JA_REGISTRADA", "Batida repetida em menos de 2 minutos", extra, foto)
-        return {"resultado": "JA_REGISTRADA", "nome": f.nome, "tipo_batida": ultima.tipo_batida,
+        return {"resultado": "JA_REGISTRADA", "nome": f.nome, "cargo": jornada.cargo(db, f), "tipo_batida": ultima.tipo_batida,
                 "rotulo_batida": jornada.ROTULO.get(ultima.tipo_batida or "", "Batida"),
                 "mensagem": "Você acabou de bater o ponto. Nada foi registrado de novo.",
                 "batidas": jornada.resumo_dia(db, f, agora.date())["batidas"]}
@@ -155,7 +155,7 @@ def marcar(db: Session, t: Totem, dados, extra: dict) -> dict:
     db.flush()
     aviso = (f"Almoço de {real} min; o previsto é {prev} min. A batida foi registrada."
              if real is not None and prev and real < prev else None)
-    return {"resultado": "APROVADA" if tp.estado == "CONFIRMADA" else tp.estado, "nome": f.nome,
+    return {"resultado": "APROVADA" if tp.estado == "CONFIRMADA" else tp.estado, "nome": f.nome, "cargo": jornada.cargo(db, f),
             "tipo_batida": tipo, "rotulo_batida": jornada.ROTULO.get(tipo, "Batida extra"),
             "hora": tp.hora_rep, "nsr": tp.nsr, "aviso": aviso, "mensagem": tp.mensagem,
             "batidas": jornada.resumo_dia(db, f, agora.date())["batidas"]}
