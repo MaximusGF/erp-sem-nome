@@ -55,6 +55,7 @@ export const AREAS: Area[] = [
         ['/portais/cadastros', 'Autocadastro e alterações', 'PTL_CONTAS'], ['/portais/ecommerce', 'E-commerce: configuração e pedidos', 'PTL_CLIENTE'],
         ['/portais/pagamentos', 'Pagamentos do checkout', 'PTL_PAGAMENTOS'], ['/portais/devolucoes', 'Devoluções do portal', 'PTL_CLIENTE'],
         ['/portais/avaliacoes', 'Avaliações dos clientes', 'PTL_CLIENTE'], ['/portais/fornecedores', 'Portal de fornecedores', 'PTL_FORNECEDOR']] },
+      { nome: 'Ambientes 3D (testes)', telas: [['/comercial/ambientes', 'Ambientes 3D', 'CRM_ORCAMENTOS']] }, // claude-2 — gêmeo digital, fase de testes
     ],
   },
   {

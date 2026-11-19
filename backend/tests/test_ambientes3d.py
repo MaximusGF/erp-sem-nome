@@ -1,0 +1,98 @@
+"""claude-2 — Ambientes 3D (fase de testes): exemplo fictício, calibração por medidas de trena, conferências de
+posicionamento e orçamento preliminar."""
+import pytest
+
+from app.modules.ambientes3d import geometria as g
+
+A = "/api/ambientes3d"
+
+
+def test_calibracao_ajusta_as_paredes_sem_esticar_portas_e_janelas():
+    p = {"vertices": [[0, 0], [4.82, 0], [4.82, 3.92], [0, 3.92]], "aberturas": [
+        {"id": "p", "tipo": "PORTA", "parede": 0, "inicio": 0.40, "largura": 0.88, "altura": 2.1, "peitoril": 0}]}
+    nova, rel = g.calibrar(p, {0: 4.80, 1: 4.00})  # só duas medidas: as opostas acompanham (cantos em esquadro)
+    assert [round(c, 3) for c in g.comprimentos(nova["vertices"])] == [4.8, 4.0, 4.8, 4.0]
+    assert nova["aberturas"][0]["largura"] == 0.88  # a porta não "estica" com a parede
+    assert abs(nova["aberturas"][0]["inicio"] - 0.40 * 4.80 / 4.82) < 1e-3
+    assert not g.alertas_calibracao(rel)
+    # medidas que não fecham: a diferença é repartida e avisada
+    _n, rel2 = g.calibrar(p, {0: 4.80, 1: 4.00, 2: 4.70, 3: 4.00})
+    assert any("não fecham" in a for a in g.alertas_calibracao(rel2))
+    # medida muito diferente da detectada: provavelmente anotada na parede errada
+    _n, rel3 = g.calibrar(p, {1: 4.80})
+    assert any("confira se a medida é desta parede" in a for a in g.alertas_calibracao(rel3))
+
+
+def test_conferencias_de_posicionamento():
+    planta = {"vertices": [[0, 0], [4.8, 0], [4.8, 4.0], [0, 4.0]], "aberturas": [
+        {"id": "p", "tipo": "PORTA", "parede": 0, "inicio": 0.3, "largura": 0.9, "altura": 2.1, "peitoril": 0},
+        {"id": "j", "tipo": "JANELA", "parede": 2, "inicio": 1.5, "largura": 1.5, "altura": 1.2, "peitoril": 1.0}]}
+    base = {"rotacao": 0, "forma": "CAIXA"}
+    itens = [
+        dict(base, id=1, nome="Estante encostada", x=4.6, y=2.0, rotacao=90, largura=1.8, profundidade=0.4, altura=2.0),
+        dict(base, id=2, nome="Mesa atravessando", x=4.7, y=1.0, largura=1.0, profundidade=0.6, altura=0.75),
+        dict(base, id=3, nome="Aparador na porta", x=0.75, y=0.3, largura=1.0, profundidade=0.4, altura=0.8),
+        dict(base, id=4, nome="Armário na janela", x=2.55, y=3.8, largura=1.0, profundidade=0.4, altura=2.0),
+        dict(base, id=5, nome="Sofá baixo na janela", x=1.0, y=3.5, largura=1.0, profundidade=0.4, altura=0.8),
+        dict(base, id=6, nome="Tapete", x=2.4, y=2.0, largura=2.0, profundidade=1.5, altura=0.01, forma="TAPETE"),
+        dict(base, id=7, nome="Mesa de centro", x=2.4, y=2.0, largura=1.0, profundidade=0.6, altura=0.4),
+    ]
+    tipos = {(a["tipo"], tuple(a["itens"])) for a in g.conferir(planta, itens)}
+    assert ("FORA", (2,)) in tipos and ("FORA", (1,)) not in tipos  # encostar pode, atravessar não
+    assert ("PORTA", (3,)) in tipos
+    assert ("JANELA", (4,)) in tipos and ("JANELA", (5,)) not in tipos  # abaixo do peitoril não encobre
+    assert not any(t == "SOBREPOSTO" and 6 in i for t, i in tipos)  # tapete fica embaixo da mesa
+
+
+def test_exemplo_ficticio_calibracao_e_orcamento(client):
+    r = client.post(f"{A}/exemplo")
+    assert r.status_code == 201, r.text
+    amb = r.json()
+    assert amb["ficticio"] and amb["nivel_medida"] == "VISUAL" and len(amb["itens"]) == 6
+    assert [p["comprimento"] for p in amb["paredes"]] == [4.82, 3.92, 4.82, 3.92]
+    assert amb["alertas"] == []
+    assert len(client.get(f"{A}/produtos").json()) >= 8
+    # prévia não grava; aplicar grava nova versão e sobe o nível para CALIBRADO
+    corpo = {"paredes": {"0": 4.80, "1": 4.00, "2": 4.80, "3": 4.00}, "pe_direito": 2.80,
+             "aberturas": {"porta-1": {"largura": 0.90}, "janela-1": {"largura": 1.50, "peitoril": 1.05}}}
+    previa = client.post(f"{A}/{amb['id']}/calibrar", json=corpo).json()
+    assert previa["nivel_resultante"] == "CALIBRADO" and not previa["alertas"]
+    assert client.get(f"{A}/{amb['id']}").json()["versao"] == 1
+    feito = client.post(f"{A}/{amb['id']}/calibrar", json={**corpo, "aplicar": True}).json()["ambiente"]
+    assert feito["nivel_medida"] == "CALIBRADO" and feito["versao"] == 2
+    assert [p["comprimento"] for p in feito["paredes"]] == [4.8, 4.0, 4.8, 4.0]
+    assert feito["planta"]["pe_direito"] == 2.8
+    porta = next(a for a in feito["planta"]["aberturas"] if a["id"] == "porta-1")
+    assert porta["largura"] == 0.9
+    # medidas que não fecham não são aplicadas com os cantos em esquadro
+    ruim = client.post(f"{A}/{amb['id']}/calibrar", json={"paredes": {"0": 4.80, "2": 4.60}, "aplicar": True})
+    assert ruim.status_code == 422 and "não fecham" in ruim.text
+    # mover um móvel para cima da porta gera alerta; orçamento preliminar soma os itens
+    sofa = next(i for i in feito["itens"] if i["codigo"] == "AMB-SOFA-3L")
+    mov = client.put(f"{A}/{amb['id']}/itens/{sofa['id']}", json={
+        "produto_id": sofa["produto_id"], "x": 0.75, "y": 0.5, "rotacao": 0, "acabamento": "Linho cru"}).json()
+    assert any(a["tipo"] == "PORTA" for a in mov["alertas"])
+    orc = client.get(f"{A}/{amb['id']}/orcamento").json()
+    assert orc["preliminar"] and orc["total"] == 12900 + 4800 + 3600 + 9800 + 6900 + 2400
+    # mexer na planta à mão tira a calibração
+    planta = feito["planta"]
+    r = client.put(f"{A}/{amb['id']}/planta", json={"planta": planta, "motivo": "ajuste manual"}).json()
+    assert r["nivel_medida"] == "VISUAL" and r["versao"] == 3
+    assert [v["versao"] for v in client.get(f"{A}/{amb['id']}/versoes").json()] == [3, 2, 1]
+
+
+def test_planta_invalida_e_permissao(client):
+    from test_folha_apoio import usuario
+    amb = client.post(A, json={"nome": "Cozinha teste", "tipo": "COZINHA"}).json()
+    cruzada = {"vertices": [[0, 0], [4, 4], [4, 0], [0, 4]], "pe_direito": 2.7, "aberturas": []}
+    r = client.put(f"{A}/{amb['id']}/planta", json={"planta": cruzada, "motivo": "teste"})
+    assert r.status_code == 422 and "se cruzam" in r.text
+    _u, h = usuario(client, "AMBSEM", {"RH_PORTAL": ["consultar"]})
+    assert client.get(A, headers=h).status_code == 403
+
+
+def test_exemplo_recusado_em_producao(client, monkeypatch):
+    from app.config import settings
+    monkeypatch.setattr(type(settings), "producao", property(lambda self: True))
+    r = client.post(f"{A}/exemplo")
+    assert r.status_code == 422 and "ambiente de testes" in r.text

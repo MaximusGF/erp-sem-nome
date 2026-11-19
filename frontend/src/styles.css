@@ -1042,3 +1042,41 @@ input::-ms-reveal, input::-ms-clear { display: none; } /* claude-2 — sem o olh
 /* claude-2 — módulos em uso por empresa: situação, data e botão na mesma linha, sem quebrar palavras */
 .modulo-celula { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .modulo-celula .status, .modulo-celula button, .modulo-celula .muted { white-space: nowrap; }
+/* claude-2 — Ambientes 3D (fase de testes): palco 3D à esquerda, painel (planta, calibração, materiais, produtos, orçamento) à direita */
+.amb-layout { display: grid; grid-template-columns: minmax(0, 1fr) 460px; gap: 16px; align-items: start; }
+@media (max-width: 1100px) { .amb-layout { grid-template-columns: minmax(0, 1fr); } }
+.amb-palco { position: relative; min-width: 0; }
+.amb-canvas { width: 100%; height: min(72vh, 680px); min-height: 360px; border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; background: var(--off-white); }
+.amb-canvas canvas { display: block; }
+.amb-direcional { position: absolute; left: 12px; bottom: 12px; display: grid; grid-template-columns: repeat(4, 44px); gap: 6px; align-items: center; }
+.amb-direcional button { width: 44px; height: 44px; font-size: 18px; border-radius: 50%; background: var(--surface); }
+.amb-direcional .muted { grid-column: 1 / -1; background: var(--surface); padding: 2px 8px; border-radius: var(--radius-sm); font-size: var(--tam-micro); }
+.amb-alertas { display: grid; gap: 6px; margin-top: 8px; }
+.amb-alertas .erro { cursor: pointer; margin: 0; }
+.amb-painel { min-width: 0; display: grid; gap: 12px; }
+.amb-painel h3 { margin: 8px 0 6px; font-size: var(--tam-base); }
+.amb-planta { width: 100%; height: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); touch-action: none; user-select: none; }
+.amb-piso { fill: var(--off-white); stroke: none; }
+.amb-parede { stroke: var(--grafite); stroke-width: 6; stroke-linecap: square; }
+.amb-vao { stroke: var(--surface); stroke-width: 7; }
+.amb-janela { stroke: var(--info); stroke-width: 2; }
+.amb-folha { stroke: var(--olive); stroke-width: 2; }
+.amb-giro { fill: none; stroke: var(--olive); stroke-width: 1; stroke-dasharray: 3 3; }
+.amb-cota { font-size: 11px; fill: var(--grafite); }
+.amb-num { font-size: 9px; fill: var(--muted); }
+.amb-item polygon { stroke: var(--grafite); stroke-width: 1; fill-opacity: 0.85; cursor: grab; }
+.amb-item.tapete polygon { fill-opacity: 0.35; stroke-dasharray: 3 2; }
+.amb-item text { font-size: 9px; fill: var(--grafite); pointer-events: none; }
+.amb-item.sel polygon { stroke: var(--olive); stroke-width: 3; }
+.amb-item.alerta polygon { stroke: var(--danger); stroke-width: 2.5; }
+.amb-catalogo { display: grid; gap: 8px; }
+.amb-catalogo .card { display: grid; gap: 4px; padding: 10px 12px; }
+.amb-catalogo .card button { justify-self: start; }
+.amb-sel { display: grid; gap: 8px; border-color: var(--olive); }
+.amb-amostras { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; }
+.amb-amostras button { display: flex; align-items: center; gap: 8px; text-align: left; }
+.amb-amostras button.sel { border-color: var(--olive); box-shadow: 0 0 0 2px var(--olive) inset; }
+.amb-amostras span { width: 22px; height: 22px; border-radius: 4px; border: 1px solid var(--border); flex: none; }
+.amb-cores { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.amb-cores button { width: 30px; height: 30px; min-height: 0; padding: 0; border-radius: 50%; border: 1px solid var(--border-forte); }
+.amb-cores input[type="color"] { width: 36px; height: 32px; padding: 0; border: none; background: none; }

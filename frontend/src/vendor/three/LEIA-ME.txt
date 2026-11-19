@@ -1,0 +1,2 @@
+three.js 0.169.0 (MIT, licença em LICENSE), incluída aqui porque a pasta node_modules é compartilhada entre os worktrees.
+three.module.min.js = build/three.module.min.js; OrbitControls.js = examples/jsm/controls/OrbitControls.js com o import trocado para o arquivo local.
