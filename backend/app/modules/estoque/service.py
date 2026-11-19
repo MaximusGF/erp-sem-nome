@@ -109,9 +109,27 @@ def validar_local(db: Session, local_id: int, filial_id: int) -> LocalEstoque:
     return local
 
 
+# claude-2 — módulos em uso por filial: com o estoque desligado, entrada/baixa não gravam nada e devolvem um registro
+# só em memória (não vai ao banco), com o custo informado ou o do cadastro do produto, para quem chama seguir igual.
+def _estoque_em_uso(db: Session, local_id: int | None) -> bool:
+    from app.modules.modulos_empresa import service as modulos
+    return modulos.estoque_ativo_no_local(db, local_id)
+
+
+def _sem_estoque(produto: Produto, local_id, data, tipo: str, quantidade, custo_unitario, movimento_id, item_id,
+                 historico: str) -> Kardex:
+    custo = q(custo_unitario if custo_unitario is not None else (produto.custo or ZERO), 4)
+    return Kardex(produto_id=produto.id, local_id=local_id, data=data, tipo=tipo, quantidade=quantidade,
+                  custo_unitario=custo, valor=q(quantidade * custo), saldo_quantidade=ZERO, custo_medio=custo,
+                  movimento_id=movimento_id, movimento_item_id=item_id, estorno=False, historico=(historico or "")[:200])
+# claude-2 — fim
+
+
 def entrada(db: Session, *, produto: Produto, local_id: int, data: date, quantidade: Decimal, custo_unitario: Decimal,
             historico: str, movimento_id: int | None = None, item_id: int | None = None,
             estorno: bool = False) -> Kardex:
+    if not _estoque_em_uso(db, local_id):  # claude-2 — estoque desligado na filial: nada entra no saldo
+        return _sem_estoque(produto, local_id, data, "E", quantidade, custo_unitario, movimento_id, item_id, historico)
     if not produto.controla_estoque:
         raise RegraNegocio(f"Produto {produto.codigo} não controla estoque")
     if quantidade <= 0:
@@ -166,6 +184,8 @@ def baixar(db: Session, *, produto: Produto, local_id: int, data: date, quantida
     `forcar` (ajuste de inventário aprovado): só exige o saldo físico e pode baixar posição bloqueada.
     `exata`: baixa só da posição informada; sem lote e sem endereço, baixa do saldo não endereçado.
     """
+    if not _estoque_em_uso(db, local_id):  # claude-2 — estoque desligado na filial: nada sai do saldo, nada trava
+        return _sem_estoque(produto, local_id, data, "S", quantidade, custo_unitario, movimento_id, item_id, historico)
     if not produto.controla_estoque:
         raise RegraNegocio(f"Produto {produto.codigo} não controla estoque")
     if quantidade <= 0:

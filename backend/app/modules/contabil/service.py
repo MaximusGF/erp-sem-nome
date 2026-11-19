@@ -119,11 +119,15 @@ def definir_periodo(db: Session, coligada_id: int, ano: int, mes: int, fechado: 
 # ---- Lançamentos ------------------------------------------------------------
 
 def lancar(db: Session, *, data: date, historico: str, partidas: list[PartidaDados], filial_id: int | None = None,
-           coligada_id: int | None = None, origem: str = "MANUAL", origem_id: int | None = None) -> Lancamento | None:
+           coligada_id: int | None = None, origem: str = "MANUAL", origem_id: int | None = None,
+           _estorno: bool = False) -> Lancamento | None:  # claude-2 — _estorno: o inverso de um lançamento existente
     """Valida e grava um lançamento (sem commit). Partidas zeradas são ignoradas; sem partidas, retorna None."""
     partidas = [p for p in partidas if p.valor and q(p.valor) != 0]
     if not partidas:
         return None
+    from app.modules.modulos_empresa import service as modulos  # claude-2 — módulos em uso por filial
+    if not _estorno and not modulos.lancamento_permitido(db, origem, filial_id, coligada_id):  # claude-2
+        return None  # claude-2 — contabilidade desligada: os outros módulos não lançam (o que é dela continua)
     coligada_id = _coligada(db, coligada_id, filial_id)
     exigir_periodo_aberto(db, coligada_id, data)
     if any(p.valor < 0 for p in partidas):
@@ -175,7 +179,8 @@ def estornar(db: Session, lanc: Lancamento, data: date | None = None) -> Lancame
     inverso = lancar(db, coligada_id=lanc.coligada_id, filial_id=lanc.filial_id, data=data,
                      historico=f"Estorno: {lanc.historico}", origem=lanc.origem, origem_id=lanc.origem_id,
                      partidas=[PartidaDados(p.conta_id, "C" if p.tipo == "D" else "D", p.valor, p.centro_custo_id,
-                                            p.historico) for p in lanc.partidas])
+                                            p.historico) for p in lanc.partidas],
+                     _estorno=True)  # claude-2 — desfazer o que já foi lançado vale sempre
     inverso.estorno_de_id = lanc.id
     lanc.estornado = True
     inverso.estornado = True
@@ -197,6 +202,9 @@ def possui_lancamento(db: Session, origem: str, origem_id: int) -> bool:
 def contabilizar_eventos(db: Session, *, tipo_movimento_id: int, filial_id: int, data: date,
                          valores: dict[str, Decimal], contexto: dict, origem: str, origem_id: int) -> Lancamento | None:
     """Aplica os eventos contábeis do tipo de movimento configurados para a coligada da filial."""
+    from app.modules.modulos_empresa import service as modulos  # claude-2
+    if not modulos.contabil_ativo(db, filial_id):  # claude-2 — contabilidade desligada: nem exige parâmetros
+        return None  # claude-2
     coligada_id = _coligada(db, None, filial_id)
     eventos = list(db.scalars(select(EventoContabil).where(
         EventoContabil.tipo_movimento_id == tipo_movimento_id, EventoContabil.coligada_id == coligada_id)

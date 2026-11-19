@@ -638,8 +638,8 @@ def operar_recebiveis(db: Session, *, coligada_id: int, tipo: str, contraparte_i
         if banco and custo and all(c for c, _ in contras):
             partidas = [PartidaDados(banco, "D", liquido), PartidaDados(custo, "D", q(des + tarifas))]
             partidas += [PartidaDados(c, "C", v) for c, v in contras]
-            op.lancamento_id = contabil.lancar(db, filial_id=filial_id, data=data, origem="CESSAO", origem_id=op.id,
-                                               partidas=partidas, historico=f"Cessão de recebíveis {op.id}").id
+            op.lancamento_id = getattr(contabil.lancar(db, filial_id=filial_id, data=data, origem="CESSAO", origem_id=op.id,
+                                               partidas=partidas, historico=f"Cessão de recebíveis {op.id}"), "id", None)  # claude-2 — contabilidade pode estar desligada
     else:
         fornecedores = contabil.conta_parametro(db, coligada_id, "FORNECEDORES")
         passivo = financeiro.criar_titulo(db, filial_id, TituloIn(
@@ -649,11 +649,11 @@ def operar_recebiveis(db: Session, *, coligada_id: int, tipo: str, contraparte_i
         passivo.origem, passivo.origem_id = "ANTECIPACAO", op.id
         op.titulo_passivo_id = passivo.id
         if banco and custo and fornecedores:
-            op.lancamento_id = contabil.lancar(db, filial_id=filial_id, data=data, origem="ANTECIPACAO", origem_id=op.id,
+            op.lancamento_id = getattr(contabil.lancar(db, filial_id=filial_id, data=data, origem="ANTECIPACAO", origem_id=op.id,
                                                partidas=[PartidaDados(banco, "D", liquido),
                                                          PartidaDados(custo, "D", q(des + tarifas)),
                                                          PartidaDados(fornecedores, "C", q(face))],
-                                               historico=f"Antecipação de recebíveis {op.id}").id
+                                               historico=f"Antecipação de recebíveis {op.id}"), "id", None)  # claude-2 — contabilidade pode estar desligada
     db.flush()
     return op
 
