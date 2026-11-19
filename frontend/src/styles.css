@@ -1039,3 +1039,6 @@ input::-ms-reveal, input::-ms-clear { display: none; } /* claude-2 — sem o olh
   justify-content: center; width: 34px; height: 34px; min-height: 0; padding: 0; margin: 0; border: 0; border-radius: 6px; background: transparent;
   color: var(--muted); cursor: pointer; box-shadow: none; }
 .campo-senha > .campo-senha-olho:hover { color: var(--olive-texto, var(--muted)); background: rgba(124, 117, 98, .10); }
+/* claude-2 — módulos em uso por empresa: situação, data e botão na mesma linha, sem quebrar palavras */
+.modulo-celula { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.modulo-celula .status, .modulo-celula button, .modulo-celula .muted { white-space: nowrap; }

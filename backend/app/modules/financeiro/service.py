@@ -158,6 +158,9 @@ def _aplicar_rateios(db: Session, titulo: Titulo, rateios, coligada_id: int) -> 
 def _contabilizar_provisao(db: Session, titulo: Titulo) -> None:
     if titulo.adiantamento:
         return  # adiantamento é contabilizado na baixa (contra a conta de adiantamentos)
+    from app.modules.modulos_empresa import service as modulos  # claude-2
+    if not modulos.contabil_ativo(db, titulo.filial_id):  # claude-2 — contabilidade desligada na filial
+        return  # claude-2
     coligada_id = coligada_de(db, titulo.filial_id)
     natureza = db.get(NaturezaFinanceira, titulo.natureza_id) if titulo.natureza_id else None
     if natureza is None or natureza.conta_contabil_id is None:
@@ -321,6 +324,9 @@ def gerar_titulos(db: Session, *, filial_id: int, tipo: str, prefixo: str, numer
                   natureza_id: int | None, emissao: date, total: Decimal, vencimentos: list[date],
                   origem: str, origem_id: int, historico: str) -> list[Titulo]:
     """Gera as parcelas de um documento de outro módulo (previsão de baixa = vencimento)."""
+    from app.modules.modulos_empresa import service as modulos  # claude-2 — módulos em uso por filial
+    if not modulos.ativo(db, filial_id, "FINANCEIRO"):  # claude-2 — financeiro desligado: o documento segue sem títulos
+        return []  # claude-2
     if not vencimentos:
         raise RegraNegocio("Condição de pagamento sem parcelas")
     p = parametros(db, coligada_de(db, filial_id))
@@ -447,6 +453,9 @@ def _contabilizar_baixa(db: Session, baixa: Baixa, conta: ContaBancaria) -> None
     coligada_id = coligada_de(db, titulo.filial_id)
     if conta.conta_contabil_id is None:
         return
+    from app.modules.modulos_empresa import service as modulos  # claude-2
+    if not modulos.contabil_ativo(db, titulo.filial_id):  # claude-2 — contabilidade desligada na filial
+        return  # claude-2
     banco = contabil.conta_da_coligada(db, conta.conta_contabil_id, coligada_id, "conta/caixa")
     contrapartida = _contrapartida_titulo(db, titulo, coligada_id)
     if contrapartida is None:

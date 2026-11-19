@@ -135,6 +135,8 @@ def salvar(db: Session, filial: Filial, dados: MovimentoIn, mov: Movimento | Non
 
     destino = db.get(TipoMovimento, tipo.tipo_destino_id) if tipo.tipo_destino_id else None
     precisa_condicao = tipo.efeito_financeiro != "NENHUM" or (destino and destino.efeito_financeiro != "NENHUM")
+    from app.modules.modulos_empresa import service as modulos  # claude-2 — módulos em uso por filial
+    precisa_condicao = precisa_condicao and modulos.ativo(db, filial.id, "FINANCEIRO")  # claude-2
     condicao = None
     if dados.condicao_pagamento_id:
         condicao = db.get(CondicaoPagamento, dados.condicao_pagamento_id)
@@ -166,7 +168,10 @@ def salvar(db: Session, filial: Filial, dados: MovimentoIn, mov: Movimento | Non
     estoque_tipo = tipo.efeito_estoque if tipo.efeito_estoque != "NENHUM" else (
         destino.efeito_estoque if destino else "NENHUM")
     local_id, local_destino_id = dados.local_id, None
-    if estoque_tipo != "NENHUM":
+    if estoque_tipo != "NENHUM" and not modulos.ativo(db, filial.id, "ESTOQUE"):  # claude-2 — estoque desligado:
+        if local_id:  # claude-2 — o local é opcional (só confere se informado)
+            estoque.validar_local(db, local_id, filial.id)  # claude-2
+    elif estoque_tipo != "NENHUM":
         local_id = local_id or _local_padrao(db, filial.id)
         estoque.validar_local(db, local_id, filial.id)
     if tipo.efeito_estoque == "TRANSFERENCIA":
@@ -219,6 +224,8 @@ def _montar_itens(db: Session, filial: Filial, mov: Movimento, tipo: TipoMovimen
     mov.itens.clear()
     db.flush()
     fiscal_doc = tipo.efeito_fiscal != "NENHUM"
+    from app.modules.modulos_empresa import service as modulos  # claude-2
+    usa_estoque = modulos.ativo(db, filial.id, "ESTOQUE")  # claude-2 — desligado: produto sem controle de estoque também vale
     itens, produtos = [], []
     for n, d in enumerate(dados.itens, start=1):
         produto = db.get(Produto, d.produto_id)
@@ -226,7 +233,7 @@ def _montar_itens(db: Session, filial: Filial, mov: Movimento, tipo: TipoMovimen
             raise RegraNegocio(f"Item {n}: produto não encontrado ou inativo")
         if produto.tipo == "SERVICO" and (fiscal_doc or tipo.efeito_estoque != "NENHUM"):
             raise RegraNegocio(f"Item {n}: serviço não pode compor nota de mercadoria/estoque (sujeito ao ISS)")
-        if tipo.efeito_estoque != "NENHUM" and not produto.controla_estoque:
+        if tipo.efeito_estoque != "NENHUM" and not produto.controla_estoque and usa_estoque:  # claude-2 (usa_estoque)
             raise RegraNegocio(f"Item {n}: produto {produto.codigo} não controla estoque")
         preco = d.preco_unitario if d.preco_unitario is not None else preco_sugerido(
             db, tipo, produto, dados.tabela_preco_id, dados.data_emissao)
@@ -304,6 +311,9 @@ def _aplicar_impostos_informados(item: MovimentoItem, d: ItemIn, regra: calculo.
 # ---- Aprovação e conclusão --------------------------------------------------
 
 def _verificar_credito(db: Session, mov: Movimento) -> None:
+    from app.modules.modulos_empresa import service as modulos  # claude-2 — sem financeiro, sem análise de crédito
+    if not modulos.ativo(db, mov.filial_id, "FINANCEIRO"):  # claude-2
+        return  # claude-2
     if mov.tipo.verifica_credito and mov.parceiro and mov.condicao_pagamento and not mov.condicao_pagamento.a_vista:
         financeiro.analisar_credito(db, mov.parceiro, mov.valor_total)
 
@@ -354,7 +364,9 @@ def concluir(db: Session, filial: Filial, mov: Movimento) -> Movimento:
         fiscal.exigir_periodo_aberto(db, filial.id, data_ref)
     if tipo.emite_nfe:
         _validar_para_nfe(mov, filial)
-    if not tipo.exige_aprovacao and tipo.efeito_financeiro == "RECEBER":
+    from app.modules.modulos_empresa import service as modulos  # claude-2
+    usa_estoque = modulos.ativo(db, filial.id, "ESTOQUE")  # claude-2
+    if not tipo.exige_aprovacao and tipo.efeito_financeiro == "RECEBER" and modulos.ativo(db, filial.id, "FINANCEIRO"):  # claude-2
         _verificar_credito(db, mov)
     if tipo.emite_nfe and mov.numero is None:
         mov.numero = proximo_numero(db, filial.id, f"NFE-{tipo.modelo}-{tipo.serie}")
@@ -368,6 +380,10 @@ def concluir(db: Session, filial: Filial, mov: Movimento) -> Movimento:
     custo_total = ZERO
     for it in mov.itens:
         produto = it.produto
+        if not usa_estoque and tipo.efeito_estoque != "NENHUM":  # claude-2 — estoque desligado: custo do cadastro, sem saldo
+            it.custo_unitario = q(produto.custo or ZERO, 4)  # claude-2
+            custo_total += q(it.quantidade * it.custo_unitario)  # claude-2
+            continue  # claude-2
         if tipo.efeito_estoque == "ENTRADA":
             if tipo.devolucao and it.item_origem_id:
                 custo = origem_itens[it.item_origem_id].custo_unitario
@@ -413,7 +429,7 @@ def concluir(db: Session, filial: Filial, mov: Movimento) -> Movimento:
                 parceiro_id=mov.parceiro_id, natureza_id=None, emissao=mov.data_entrada_saida, total=restante,
                 vencimentos=[mov.data_entrada_saida], origem=ORIGEM, origem_id=mov.id,
                 historico=f"Crédito de devolução {tipo.codigo} {mov.numero or ''}")
-    elif tipo.efeito_financeiro != "NENHUM":
+    elif tipo.efeito_financeiro != "NENHUM" and modulos.ativo(db, filial.id, "FINANCEIRO"):  # claude-2 (financeiro em uso)
         financeiro.gerar_titulos(
             db, filial_id=filial.id, tipo=tipo.efeito_financeiro, prefixo=(mov.serie or "")[:5],
             numero=str(mov.numero), parceiro_id=mov.parceiro_id, natureza_id=mov.natureza_id,

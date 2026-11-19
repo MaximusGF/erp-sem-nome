@@ -855,7 +855,7 @@ def concluir_ordem(db: Session, o: OrdemManutencao, dados, usuario_id: int) -> O
             total=o.valor_terceiros, vencimentos=[o.vencimento_terceiros or date.today()], origem=ORIGEM_OS,
             origem_id=o.id, historico=f"Serviço de terceiro na OS de manutenção {o.numero} — {e.codigo} "
                                       f"{o.documento_terceiros or ''}"[:200])
-        o.titulo_id = titulos[0].id
+        o.titulo_id = titulos[0].id if titulos else None  # claude-2 — financeiro pode estar desligado
     _liberar_reservas(db, o, f"Saldo não consumido na OS {o.numero}", usuario_id)
     _encerrar_paradas_da_ordem(db, o, o.concluida_em, usuario_id)
     _status_apos_manutencao(db, e, o.situacao_anterior)
@@ -1283,7 +1283,7 @@ def medir_contrato(db: Session, c: ContratoManutencao, dados, usuario_id: int) -
         parceiro_id=c.prestador_id, natureza_id=c.natureza_id or p.natureza_pagar_id, emissao=date.today(),
         total=total, vencimentos=[dados.vencimento], origem=ORIGEM_CONTRATO, origem_id=m.id,
         historico=f"Contrato de manutenção {c.numero} — competência {dados.competencia}"[:200])
-    m.titulo_id = titulos[0].id
+    m.titulo_id = titulos[0].id if titulos else None  # claude-2 — financeiro pode estar desligado
     for ch in chamados:
         ch.medicao_id = m.id
     evento(db, "CONTRATO", c.id, "Medição", f"{dados.competencia}: {total} ({len(chamados)} chamado(s), "

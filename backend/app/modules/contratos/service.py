@@ -120,7 +120,7 @@ def _gerar_titulo(db: Session, c: Contrato, tipo: str, numero: str, valor: Decim
         for x in t:
             x.centro_custo_id = c.centro_custo_id
     db.flush()
-    return t[0].id
+    return t[0].id if t else None  # claude-2 — financeiro pode estar desligado
 
 
 # ---- biblioteca de cláusulas ---------------------------------------------------------------------------

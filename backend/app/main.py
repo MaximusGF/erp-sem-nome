@@ -293,6 +293,8 @@ from app.modules.ponto_facial.router import router as ponto_facial_router  # noq
 api.include_router(ponto_facial_router)  # claude-2 — ponto facial (piloto)
 from app.modules.folha.gestor_imediato import router as gestor_imediato_router  # noqa: E402  claude-2 — gestor imediato
 api.include_router(gestor_imediato_router)  # claude-2 — gestor imediato
+from app.modules.modulos_empresa.service import router as modulos_empresa_router  # noqa: E402  claude-2 — módulos em uso
+api.include_router(modulos_empresa_router)  # claude-2 — módulos em uso por filial
 
 
 @api.get("/health", tags=["Core"])
