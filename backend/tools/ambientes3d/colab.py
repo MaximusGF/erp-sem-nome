@@ -169,6 +169,13 @@ def baixar(remoto: str, local: str) -> None:
     print(f"baixado {os.path.getsize(local) / 1e6:.1f} MB em {local}")
 
 
+def interromper() -> None:
+    """Interrompe o que o kernel estiver executando (os comandos seguintes ficam na fila atrás dele)."""
+    url, h = _conexao()
+    r = httpx.post(f"{url}/api/kernels/{_kernel(url, h)}/interrupt", headers=h, timeout=60)
+    print("kernel interrompido" if r.status_code < 400 else f"falha ao interromper ({r.status_code})")
+
+
 def desligar() -> None:
     if ESTADO.exists():
         _api("DELETE", f"v1beta/{json.loads(ESTADO.read_text())['name']}")
@@ -192,6 +199,8 @@ if __name__ == "__main__":
         enviar(a[1], a[2])
     elif a and a[0] == "baixar":
         baixar(a[1], a[2])
+    elif a and a[0] == "interromper":
+        interromper()
     elif a and a[0] == "desligar":
         desligar()
     else:
