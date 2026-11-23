@@ -1080,3 +1080,5 @@ input::-ms-reveal, input::-ms-clear { display: none; } /* claude-2 — sem o olh
 .amb-cores { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
 .amb-cores button { width: 30px; height: 30px; min-height: 0; padding: 0; border-radius: 50%; border: 1px solid var(--border-forte); }
 .amb-cores input[type="color"] { width: 36px; height: 32px; padding: 0; border: none; background: none; }
+.amb-camadas { position: absolute; top: 10px; left: 10px; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 10px; font-size: var(--tam-pequeno); max-width: calc(100% - 20px); } /* claude-2 — camadas do ambiente 3D */
+.amb-camadas label { display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; }

@@ -96,3 +96,32 @@ def test_exemplo_recusado_em_producao(client, monkeypatch):
     monkeypatch.setattr(type(settings), "producao", property(lambda self: True))
     r = client.post(f"{A}/exemplo")
     assert r.status_code == 422 and "ambiente de testes" in r.text
+
+
+def _ply(n=3) -> bytes:
+    import struct
+    campos = ["x", "y", "z", "nx", "ny", "nz", "f_dc_0", "f_dc_1", "f_dc_2", "opacity", "scale_0", "scale_1", "scale_2",
+              "rot_0", "rot_1", "rot_2", "rot_3"]
+    cab = "ply\nformat binary_little_endian 1.0\nelement vertex %d\n" % n + "".join(f"property float {c}\n" for c in campos) + "end_header\n"
+    return cab.encode() + struct.pack("<%df" % (n * len(campos)), *([0.5] * n * len(campos)))
+
+
+def test_captura_fotorrealista_envio_download_e_alinhamento(client, tmp_path, monkeypatch):
+    monkeypatch.setenv("AMBIENTES3D_DIR", str(tmp_path))
+    amb = client.post(f"{A}/exemplo").json()
+    assert amb["captura"] is None
+    ruim = client.post(f"{A}/{amb['id']}/captura", files={"arquivo": ("x.ply", b"qualquer coisa", "application/octet-stream")})
+    assert ruim.status_code == 422 and "Gaussian Splatting" in ruim.text
+    r = client.post(f"{A}/{amb['id']}/captura", data={"origem": "Colab T4 · COLMAP + gsplat", "relatorio": '{"registradas": 150}'},
+                    files={"arquivo": ("ambiente.ply", _ply(), "application/octet-stream")})
+    assert r.status_code == 201, r.text
+    cap = r.json()["captura"]
+    assert cap["relatorio"]["registradas"] == 150 and cap["alinhamento"]["rotacao"] == [180.0, 0.0, 0.0]
+    baixado = client.get(f"{A}/{amb['id']}/captura.ply")
+    assert baixado.status_code == 200 and baixado.content == _ply()
+    assert len(list(tmp_path.iterdir())) == 1  # o arquivo fica no disco, não no banco
+    al = client.put(f"{A}/{amb['id']}/captura/alinhamento", json={"escala": 1.37, "rotacao": [180, 12, 0], "posicao": [0.1, 0, 2]})
+    assert al.json()["captura"]["alinhamento"]["escala"] == 1.37
+    # uma nova captura substitui a anterior
+    client.post(f"{A}/{amb['id']}/captura", files={"arquivo": ("b.ply", _ply(5), "application/octet-stream")})
+    assert client.get(f"{A}/{amb['id']}").json()["captura"]["alinhamento"]["escala"] == 1.0

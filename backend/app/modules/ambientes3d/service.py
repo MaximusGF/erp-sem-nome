@@ -11,7 +11,8 @@ import json
 from datetime import datetime
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import ForeignKey, String, Text, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
@@ -54,6 +55,65 @@ class AmbienteVersao(Timestamped, Base):
     nivel_medida: Mapped[str] = mapped_column(String(10))
     motivo: Mapped[str] = mapped_column(String(200))
     criado_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+
+
+class Captura(Timestamped, Base):
+    """Reconstrução fotográfica (Gaussian Splatting, .ply) de um ambiente. O arquivo fica no disco (AMBIENTES3D_DIR),
+    nunca no banco; aqui ficam a origem, a qualidade medida e o alinhamento com a planta (escala, giro, posição)."""
+    __tablename__ = "amb_capturas"
+
+    ambiente_id: Mapped[int] = mapped_column(ForeignKey("amb_ambientes.id"), index=True)
+    arquivo: Mapped[str] = mapped_column(String(200))
+    tamanho: Mapped[int] = mapped_column(default=0)
+    origem: Mapped[str] = mapped_column(String(200))           # ex.: "Colab T4 · COLMAP + gsplat"
+    relatorio: Mapped[str | None] = mapped_column(Text)        # JSON: imagens, registradas, PSNR/SSIM/LPIPS, tempos
+    alinhamento: Mapped[str | None] = mapped_column(Text)      # JSON: escala, rotacao [x,y,z] graus, posicao [x,y,z]
+    ativa: Mapped[bool] = mapped_column(default=True)
+    enviado_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+
+
+ALINHAMENTO_PADRAO = {"escala": 1.0, "rotacao": [180.0, 0.0, 0.0], "posicao": [0.0, 0.0, 0.0]}  # COLMAP: y para baixo
+
+
+def pasta_capturas():
+    import os
+    from pathlib import Path
+    p = Path(os.getenv("AMBIENTES3D_DIR", str(Path(settings.backup_dir).parent / "ambientes3d")))
+    p.mkdir(parents=True, exist_ok=True)
+    return p
+
+
+def captura_ativa(db: Session, a) -> "Captura | None":
+    return db.scalar(select(Captura).where(Captura.ambiente_id == a.id, Captura.ativa).order_by(Captura.id.desc()))
+
+
+def registrar_captura(db: Session, ctx, a, origem_arquivo, nome: str, origem: str, relatorio: dict | None) -> "Captura":
+    """Grava o .ply no disco (conferindo o cabeçalho de Gaussian Splatting) e desativa a captura anterior."""
+    import shutil
+    import uuid
+    cab = origem_arquivo.read(4096)
+    if not cab.startswith(b"ply") or b"end_header" not in cab or b"f_dc_0" not in cab or b"rot_0" not in cab:
+        raise RegraNegocio("Arquivo não é uma reconstrução Gaussian Splatting (.ply com f_dc, scale e rot)")
+    destino = pasta_capturas() / f"amb{a.id}-{uuid.uuid4().hex[:12]}.ply"
+    with open(destino, "wb") as f:
+        f.write(cab)
+        shutil.copyfileobj(origem_arquivo, f, 8 * 1024 * 1024)
+    for c in db.scalars(select(Captura).where(Captura.ambiente_id == a.id, Captura.ativa)):
+        c.ativa = False
+    c = Captura(ambiente_id=a.id, arquivo=destino.name, tamanho=destino.stat().st_size, origem=origem[:200],
+                relatorio=json.dumps(relatorio, ensure_ascii=False) if relatorio else None,
+                alinhamento=json.dumps(ALINHAMENTO_PADRAO), enviado_por_id=ctx.usuario.id)
+    db.add(c)
+    db.flush()
+    return c
+
+
+def _captura_out(c) -> dict | None:
+    if c is None:
+        return None
+    return {"id": c.id, "tamanho_mb": round(c.tamanho / 1e6, 1), "origem": c.origem, "criado_em": c.criado_em,
+            "relatorio": json.loads(c.relatorio) if c.relatorio else None,
+            "alinhamento": json.loads(c.alinhamento) if c.alinhamento else ALINHAMENTO_PADRAO}
 
 
 class Produto3D(Timestamped, Base):
@@ -154,7 +214,7 @@ def detalhe(db: Session, a: Ambiente) -> dict:
             "medidas_informadas": json.loads(a.medidas_informadas) if a.medidas_informadas else None,
             "paredes": [{"parede": i, "comprimento": round(c, 3)} for i, c in enumerate(comp)],
             "area": round(geo.area(planta["vertices"]), 2), "perimetro": round(sum(comp), 2),
-            "itens": itens, "alertas": geo.conferir(planta, itens)}
+            "itens": itens, "alertas": geo.conferir(planta, itens), "captura": _captura_out(captura_ativa(db, a))}
 
 
 def _versionar(db: Session, ctx, a: Ambiente, motivo: str) -> None:
@@ -468,6 +528,42 @@ def remover_item(id: int, item_id: int, ctx: Contexto = Depends(ALTERAR), db: Se
     if it is None or it.ambiente_id != a.id:
         raise HTTPException(404, "Item não encontrado")
     db.delete(it)
+    db.commit()
+    return detalhe(db, a)
+
+
+@router.post("/{id}/captura", status_code=201)
+def enviar_captura(id: int, arquivo: UploadFile = File(...), origem: str = Form("Envio manual"), relatorio: str | None = Form(None),
+                   ctx: Contexto = Depends(ALTERAR), db: Session = Depends(get_db)):
+    a = _erro(lambda: _ambiente(db, ctx, id))
+    rel = json.loads(relatorio) if relatorio else None
+    _erro(lambda: registrar_captura(db, ctx, a, arquivo.file, arquivo.filename or "captura.ply", origem, rel))
+    db.commit()
+    return detalhe(db, a)
+
+
+@router.get("/{id}/captura.ply")
+def baixar_captura(id: int, ctx: Contexto = Depends(LER), db: Session = Depends(get_db)):
+    a = _erro(lambda: _ambiente(db, ctx, id))
+    c = captura_ativa(db, a)
+    if c is None:
+        raise HTTPException(404, "Ambiente sem captura")
+    return FileResponse(pasta_capturas() / c.arquivo, media_type="application/octet-stream", filename=f"ambiente-{a.id}.ply")
+
+
+class AlinhamentoIn(BaseModel):
+    escala: float = Field(gt=0.001, lt=1000)
+    rotacao: list[float] = Field(min_length=3, max_length=3)
+    posicao: list[float] = Field(min_length=3, max_length=3)
+
+
+@router.put("/{id}/captura/alinhamento")
+def alinhar_captura(id: int, dados: AlinhamentoIn, ctx: Contexto = Depends(ALTERAR), db: Session = Depends(get_db)):
+    a = _erro(lambda: _ambiente(db, ctx, id))
+    c = captura_ativa(db, a)
+    if c is None:
+        raise HTTPException(404, "Ambiente sem captura")
+    c.alinhamento = json.dumps(dados.model_dump())
     db.commit()
     return detalhe(db, a)
 

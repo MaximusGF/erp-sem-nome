@@ -3,6 +3,7 @@
 // interna fica sobre a linha da planta e a espessura vai para fora. Portas e janelas viram recortes exatos na parede.
 import * as THREE from '../vendor/three/three.module.min.js'
 import { OrbitControls } from '../vendor/three/OrbitControls.js'
+import * as GS from '../vendor/gaussian-splats-3d/gaussian-splats-3d.module.js'
 
 export type Abertura = { id: string; tipo: 'PORTA' | 'JANELA'; parede: number; inicio: number; largura: number; altura: number; peitoril: number }
 export type Planta = { vertices: [number, number][]; pe_direito: number; aberturas: Abertura[] }
@@ -216,6 +217,8 @@ export class Visualizador {
   renderer: any; cena: any; camera: any; orbita: any; raiz: any
   modo: 'ORBITA' | 'CAMINHAR' = 'ORBITA'
   planta: Planta | null = null; itens: Item[] = []; teto: any = null; paredes: any[] = []
+  camadas = { captura: true, arq: true, movel: true }
+  private splat: any = null; private splatUrl = ''
   aoSelecionar?: (id: number | null) => void
   private teclas = new Set<string>(); private yaw = 0; private pitch = 0; private arrastando = false; private ultimo = [0, 0]
   private pos = { x: 0, y: 0 }; private quadro = 0; private parar = false; private relogio = new THREE.Clock()
@@ -271,7 +274,7 @@ export class Visualizador {
     gp.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gp.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
     gp.computeVertexNormals()
     const mPiso = new THREE.Mesh(gp, new THREE.MeshStandardMaterial({ map: piso.tex, roughness: piso.rugosidade, side: THREE.DoubleSide }))
-    mPiso.receiveShadow = true; this.raiz.add(mPiso)
+    mPiso.receiveShadow = true; mPiso.userData.camada = 'arq'; this.raiz.add(mPiso)
     // teto (só aparece caminhando)
     const gt = gp.clone(); gt.translate(0, H, 0)
     this.teto = new THREE.Mesh(gt, new THREE.MeshStandardMaterial({ color: materiais.teto || '#FFFFFF', side: THREE.DoubleSide, roughness: 0.95 }))
@@ -284,7 +287,7 @@ export class Visualizador {
       const mat = new THREE.MeshStandardMaterial({ color: cor, roughness: 0.92 })
       const grupo = new THREE.Group()
       grupo.userData = { parede: i, cx: a[0] + ux * L / 2, cz: a[1] + uy * L / 2, nx, ny }
-      this.raiz.add(grupo); this.paredes.push(grupo)
+      grupo.userData.camada = 'arq'; this.raiz.add(grupo); this.paredes.push(grupo)
       const pecas: [number, number, number, number][] = []  // [início, fim, base, topo] ao longo da parede
       const abs = planta.aberturas.filter(o => o.parede === i).sort((p, q) => p.inicio - q.inicio)
       let cursor = -ESPESSURA  // estende nas pontas para fechar os cantos por fora
@@ -308,10 +311,11 @@ export class Visualizador {
       rod.position.set(a[0] + ux * L / 2 + nx * 0.006, 0.04, a[1] + uy * L / 2 + ny * 0.006); rod.rotation.y = Math.atan2(-uy, ux)
       grupo.add(rod)
     }
-    for (const it of itens) this.raiz.add(movel(it))
+    for (const it of itens) { const m = movel(it); m.userData.camada = 'movel'; this.raiz.add(m) }
     // luz de teto no centro do ambiente (sem ela, caminhando com o teto, a sala fica escura)
     const cx = v.reduce((s, p) => s + p[0], 0) / v.length, cz = v.reduce((s, p) => s + p[1], 0) / v.length
     const luz = new THREE.PointLight('#FFF3E0', 1.4, 0, 1.6); luz.position.set(cx, H - 0.25, cz); this.raiz.add(luz)
+    this.aplicarCamadas()
     this.selecionar(selecionado)
   }
 
@@ -344,6 +348,34 @@ export class Visualizador {
     return g
   }
 
+  aplicarCamadas() {
+    for (const o of this.raiz.children) if (o.userData.camada) o.visible = (this.camadas as any)[o.userData.camada]
+    if (this.teto) this.teto.visible = this.modo === 'CAMINHAR' && this.camadas.arq
+    if (this.splat) this.splat.visible = this.camadas.captura
+  }
+
+  /** Reconstrução fotográfica (Gaussian Splatting) na mesma cena da planta, com o alinhamento salvo no ERP. */
+  async carregarCaptura(url: string, al: { escala: number; rotacao: number[]; posicao: number[] }, progresso?: (p: number) => void) {
+    if (this.splat && this.splatUrl !== url) { this.cena.remove(this.splat); this.splat.dispose?.(); this.splat = null }
+    if (!this.splat) {
+      this.splat = new GS.DropInViewer({ gpuAcceleratedSort: false, sharedMemoryForWorkers: false, dynamicScene: false })
+      this.splatUrl = url
+      await this.splat.addSplatScene(url, { format: GS.SceneFormat.Ply, showLoadingUI: false, progressiveLoad: false,
+        onProgress: (p: number) => progresso?.(p) })
+      this.cena.add(this.splat)
+    }
+    this.alinhar(al)
+    this.aplicarCamadas()
+  }
+
+  alinhar(al: { escala: number; rotacao: number[]; posicao: number[] }) {
+    if (!this.splat) return
+    const r = al.rotacao.map(g => (g * Math.PI) / 180)
+    this.splat.rotation.set(r[0], r[1], r[2], 'YXZ')
+    this.splat.scale.setScalar(al.escala)
+    this.splat.position.set(al.posicao[0], al.posicao[1], al.posicao[2])
+  }
+
   selecionar(id: number | null) {
     if (this.selecao) { this.cena.remove(this.selecao); this.selecao = null }
     if (id == null) return
@@ -363,7 +395,7 @@ export class Visualizador {
 
   definirModo(m: 'ORBITA' | 'CAMINHAR') {
     this.modo = m
-    if (this.teto) this.teto.visible = m === 'CAMINHAR'
+    if (this.teto) this.teto.visible = m === 'CAMINHAR' && this.camadas.arq
     this.orbita.enabled = m === 'ORBITA'
     if (m === 'CAMINHAR' && this.planta) {
       // começa perto da porta (ou no centro), olhando para dentro
@@ -434,10 +466,10 @@ export class Visualizador {
       const cam = this.camera.position
       for (const g of this.paredes) {
         const d = g.userData
-        g.visible = d.nx * (cam.x - d.cx) + d.ny * (cam.z - d.cz) > -0.05
+        g.visible = this.camadas.arq && d.nx * (cam.x - d.cx) + d.ny * (cam.z - d.cz) > -0.05
       }
     }
-    if (this.modo === 'CAMINHAR') for (const g of this.paredes) g.visible = true
+    if (this.modo === 'CAMINHAR') for (const g of this.paredes) g.visible = this.camadas.arq
     if (this.selecao) this.selecao.update()
     this.renderer.render(this.cena, this.camera)
   }
@@ -447,6 +479,6 @@ export class Visualizador {
   destruir() {
     this.parar = true; cancelAnimationFrame(this.quadro)
     window.removeEventListener('keydown', this.onKey); window.removeEventListener('keyup', this.onKeyUp)
-    this.orbita.dispose(); this.renderer.dispose(); this.renderer.domElement.remove()
+    this.splat?.dispose?.(); this.orbita.dispose(); this.renderer.dispose(); this.renderer.domElement.remove()
   }
 }

@@ -2,7 +2,7 @@
 // medidas de trena, materiais, produtos colocados e orçamento preliminar). A cena é montada em ambientes3d_cena.ts.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { api, brl, dataBR } from '../api'
+import { api, brl, dataBR, getColigada, getFilial, getToken } from '../api'
 import Modal from '../components/Modal'
 import { Visualizador, PISOS, normalInterna, comprimento, type Planta, type Item, type Materiais } from './ambientes3d_cena'
 
@@ -18,7 +18,9 @@ const m2 = (n: number) => n.toFixed(2).replace('.', ',')
 type Detalhe = { id: number; nome: string; tipo: string; nivel_medida: string; versao: number; ficticio: boolean; planta: Planta
   materiais: Materiais; medidas_informadas: any; paredes: { parede: number; comprimento: number }[]; area: number; perimetro: number
   itens: (Item & { produto_id: number; codigo: string; acabamento: string | null; preco: number; quantidade: number })[]
-  alertas: { tipo: string; itens: number[]; mensagem: string }[] }
+  alertas: { tipo: string; itens: number[]; mensagem: string }[]
+  captura: null | { id: number; tamanho_mb: number; origem: string; criado_em: string; relatorio: any
+    alinhamento: { escala: number; rotacao: number[]; posicao: number[] } } }
 
 // ---- lista ------------------------------------------------------------------------------------------------------
 
@@ -118,7 +120,9 @@ export function EditorAmbiente() {
   const [amb, setAmb] = useState<Detalhe | null>(null)
   const [catalogo, setCatalogo] = useState<any[]>([])
   const [erro, setErro] = useState('')
-  const [aba, setAba] = useState<'planta' | 'calibrar' | 'materiais' | 'produtos' | 'orcamento'>('planta')
+  const [aba, setAba] = useState<'planta' | 'calibrar' | 'materiais' | 'produtos' | 'orcamento' | 'captura'>('planta')
+  const [camadas, setCamadas] = useState({ captura: true, arq: true, movel: true })
+  const [carga, setCarga] = useState<string>('')
   const [sel, setSel] = useState<number | null>(null)
   const [modo, setModo] = useState<'ORBITA' | 'CAMINHAR'>('ORBITA')
   const host = useRef<HTMLDivElement>(null)
@@ -141,6 +145,24 @@ export function EditorAmbiente() {
     if (primeira.current) { viz.current.enquadrar(); primeira.current = false }
   }, [amb])  // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { viz.current?.selecionar(sel) }, [sel])
+  // reconstrução fotográfica: baixada com a credencial do usuário e entregue ao visualizador como arquivo local
+  const capturaId = amb?.captura?.id
+  useEffect(() => {
+    if (!capturaId || !viz.current) return
+    let vivo = true
+    setCarga('Baixando a captura…')
+    const h: Record<string, string> = { Authorization: `Bearer ${getToken()}` }
+    const col = getColigada(), fil = getFilial()
+    if (col) h['X-Coligada-Id'] = col
+    if (fil) h['X-Filial-Id'] = fil
+    fetch(`/api${A}/${id}/captura.ply`, { headers: h }).then(r => { if (!r.ok) throw new Error('Não foi possível baixar a captura'); return r.blob() })
+      .then(b => { if (!vivo) return; setCarga('Montando a captura…'); return viz.current?.carregarCaptura(URL.createObjectURL(b), amb!.captura!.alinhamento, p => setCarga(`Montando a captura… ${Math.round(p)}%`)) })
+      .then(() => { if (vivo) setCarga('') })
+      .catch(e => { if (vivo) setCarga(e.message) })
+    return () => { vivo = false }
+  }, [capturaId])  // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (viz.current && amb?.captura) viz.current.alinhar(amb.captura.alinhamento) }, [amb?.captura?.alinhamento])  // eslint-disable-line react-hooks/exhaustive-deps
+  const trocarCamada = (k: 'captura' | 'arq' | 'movel') => { const c = { ...camadas, [k]: !camadas[k] }; setCamadas(c); if (viz.current) { viz.current.camadas = c; viz.current.aplicarCamadas() } }
 
   const chamar = async (fn: () => Promise<any>) => { try { const d = await fn(); if (d?.id) setAmb(d); setErro('') } catch (e: any) { setErro(e.message) } }
   const item = amb?.itens.find(i => i.id === sel) ?? null
@@ -159,6 +181,12 @@ export function EditorAmbiente() {
     <div className="amb-layout">
       <div className="amb-palco">
         <div ref={host} className="amb-canvas" />
+        <div className="amb-camadas">
+          {amb.captura && <label><input type="checkbox" checked={camadas.captura} onChange={() => trocarCamada('captura')} /> Captura real</label>}
+          <label><input type="checkbox" checked={camadas.arq} onChange={() => trocarCamada('arq')} /> Paredes e piso</label>
+          <label><input type="checkbox" checked={camadas.movel} onChange={() => trocarCamada('movel')} /> Móveis</label>
+          {carga && <span className="muted">{carga}</span>}
+        </div>
         {modo === 'CAMINHAR' && <div className="amb-direcional">
           {([['▲', 1, 0], ['◀', 0, -1], ['▶', 0, 1], ['▼', -1, 0]] as const).map(([r, f, g]) =>
             <button key={r} aria-label={r} onPointerDown={() => { const t = setInterval(() => f ? viz.current?.andar(f, 0, 1 / 30) : viz.current?.girar(g * 0.05), 33); const parar = () => { clearInterval(t); window.removeEventListener('pointerup', parar) }; window.addEventListener('pointerup', parar) }}>{r}</button>)}
@@ -166,7 +194,7 @@ export function EditorAmbiente() {
         {amb.alertas.length > 0 && <div className="amb-alertas">{amb.alertas.map((a, k) => <div key={k} className="erro" onClick={() => setSel(a.itens[0])}>{a.mensagem}</div>)}</div>}
       </div>
       <div className="amb-painel">
-        <div className="abas">{([['planta', 'Planta'], ['calibrar', 'Calibrar'], ['materiais', 'Materiais'], ['produtos', 'Produtos'], ['orcamento', 'Orçamento']] as const).map(([k, r]) =>
+        <div className="abas">{([['planta', 'Planta'], ['calibrar', 'Calibrar'], ['materiais', 'Materiais'], ['produtos', 'Produtos'], ['orcamento', 'Orçamento'], ['captura', 'Captura']] as const).map(([k, r]) =>
           <button key={k} className={aba === k ? 'ativa' : ''} onClick={() => setAba(k)}>{r}</button>)}</div>
         {aba === 'planta' && <>
           <PlantaSVG planta={amb.planta} itens={amb.itens} alertas={amb.alertas} selecionado={sel} aoSelecionar={setSel}
@@ -182,6 +210,7 @@ export function EditorAmbiente() {
           }}>Colocar no ambiente</button></div>)}
           {!catalogo.length && <div className="vazio">Nenhum produto com ficha 3D ainda.</div>}</div>}
         {aba === 'orcamento' && <Orcamento id={amb.id} versao={amb.versao + amb.itens.length} />}
+        {aba === 'captura' && <CapturaPainel amb={amb} aoMudar={d => setAmb(d)} />}
         {item && <ItemSelecionado item={item} catalogo={catalogo} aoMudar={m => salvarItem(item, m)}
           aoRemover={() => { chamar(() => api(`${A}/${id}/itens/${item.id}`, { method: 'DELETE' })); setSel(null) }} />}
       </div>
@@ -274,5 +303,47 @@ function Calibrar({ amb, aoAplicar }: { amb: Detalhe; aoAplicar: (d: Detalhe) =>
           <td className="num">{m2(r.resultado)}</td><td className="num">{r.desvio_mm != null ? `${r.desvio_mm} mm` : '—'}</td></tr>)}</tbody></table></div>
       <p className="muted">Nível depois de aplicar: <b>{NIVEL[previa.nivel_resultante]?.[0]}</b>{previa.ambiente && ' — aplicado.'}</p>
     </>}
+  </div>
+}
+
+function CapturaPainel({ amb, aoMudar }: { amb: Detalhe; aoMudar: (d: Detalhe) => void }) {
+  const c = amb.captura
+  const [al, setAl] = useState(c?.alinhamento ?? { escala: 1, rotacao: [180, 0, 0], posicao: [0, 0, 0] })
+  const [erro, setErro] = useState('')
+  const [enviando, setEnviando] = useState(false)
+  useEffect(() => { if (c) setAl(c.alinhamento) }, [c?.id])  // eslint-disable-line react-hooks/exhaustive-deps
+  const enviar = async (f: File) => {
+    setEnviando(true); setErro('')
+    try { const fd = new FormData(); fd.append('arquivo', f); fd.append('origem', 'Envio manual pela tela'); aoMudar(await api(`${A}/${amb.id}/captura`, { form: fd })) }
+    catch (e: any) { setErro(e.message) } finally { setEnviando(false) }
+  }
+  const mudar = (novo: typeof al) => { setAl(novo); aoMudar({ ...amb, captura: { ...c!, alinhamento: novo } }) }
+  const salvar = async () => { try { aoMudar(await api(`${A}/${amb.id}/captura/alinhamento`, { method: 'PUT', body: al })) } catch (e: any) { setErro(e.message) } }
+  const num = (v: number, d = 2) => Number(Number(v).toFixed(d))
+  const q = c?.relatorio?.qualidade ? (Object.values(c.relatorio.qualidade).at(-1) as any) : null
+  return <div>
+    <p className="muted">A captura real é a reconstrução fotográfica do ambiente (Gaussian Splatting). Ela fica por baixo da planta editável: alinhe-a às paredes e ao piso com os controles abaixo.</p>
+    {erro && <div className="erro">{erro}</div>}
+    <label>Enviar reconstrução (.ply)<input type="file" accept=".ply" disabled={enviando} onChange={e => { const f = e.target.files?.[0]; if (f) enviar(f) }} /></label>
+    {enviando && <p className="muted">Enviando…</p>}
+    {c ? <>
+      <div className="tabela"><table><tbody>
+        <tr><td>Origem</td><td>{c.origem}</td></tr><tr><td>Tamanho</td><td>{c.tamanho_mb} MB</td></tr><tr><td>Recebida em</td><td>{dataBR(c.criado_em)}</td></tr>
+        {c.relatorio?.registradas != null && <tr><td>Fotos com posição</td><td>{c.relatorio.registradas} de {c.relatorio.imagens}</td></tr>}
+        {c.relatorio?.gaussianas != null && <tr><td>Gaussianas</td><td>{Number(c.relatorio.gaussianas).toLocaleString('pt-BR')}</td></tr>}
+        {q && <tr><td>Qualidade em fotos fora do treino</td><td>PSNR {num(q.psnr, 1)} · SSIM {num(q.ssim, 3)} · LPIPS {num(q.lpips, 3)}</td></tr>}
+      </tbody></table></div>
+      <h3>Alinhamento com a planta</h3>
+      <div className="form">
+        <label className="span4">Escala ({num(al.escala, 3)})<input type="range" min={0.05} max={5} step={0.005} value={al.escala} onChange={e => mudar({ ...al, escala: +e.target.value })} /></label>
+        {['X (inclinar frente/trás)', 'Y (girar)', 'Z (inclinar lados)'].map((nome, i) =>
+          <label key={nome} className="span4">Rotação {nome}: {num(al.rotacao[i], 1)}°<input type="range" min={-180} max={180} step={0.5} value={al.rotacao[i]}
+            onChange={e => { const r = [...al.rotacao]; r[i] = +e.target.value; mudar({ ...al, rotacao: r }) }} /></label>)}
+        {['X', 'Y (altura)', 'Z'].map((nome, i) =>
+          <label key={nome} className="span4">Posição {nome}: {num(al.posicao[i])} m<input type="range" min={-10} max={10} step={0.01} value={al.posicao[i]}
+            onChange={e => { const p = [...al.posicao]; p[i] = +e.target.value; mudar({ ...al, posicao: p }) }} /></label>)}
+      </div>
+      <div className="botoes"><button className="primario" onClick={salvar}>Salvar alinhamento</button></div>
+    </> : <div className="vazio">Este ambiente ainda não tem captura real.</div>}
   </div>
 }
