@@ -43,8 +43,6 @@ class Ambiente3D(Timestamped, Base):
     medidas_informadas: Mapped[str | None] = mapped_column(Text)  # JSON da última calibração
     ficticio: Mapped[bool] = mapped_column(default=False)
     criado_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
-    # Studio: o ambiente pertence a uma revisão do projeto; revisão em análise ou aprovada não se altera
-    studio_revisao_id: Mapped[int | None] = mapped_column(ForeignKey("stu_revisoes.id"), index=True)
 
 
 class AmbienteVersao(Timestamped, Base):
@@ -267,43 +265,7 @@ def _ambiente(db: Session, ctx, id: int, editar: bool = False) -> Ambiente3D:
     a = db.get(Ambiente3D, id)
     if a is None or a.filial_id not in (ctx.filiais_ids or []):
         raise RegraNegocio("Ambiente não encontrado")
-    if editar and a.studio_revisao_id:
-        # ambiente de um projeto do Studio: só se altera em revisão aberta, e a edição conta na versão da revisão
-        from app.modules.studio.service import registrar_edicao_direta
-        registrar_edicao_direta(db, ctx, a.studio_revisao_id, f"Edição do ambiente {a.nome}")
     return a
-
-
-def copiar(db: Session, ctx, a: Ambiente3D, revisao_id: int | None) -> Ambiente3D:
-    """Cópia completa do ambiente (planta, materiais, móveis e a captura ativa) para outra revisão ou projeto."""
-    novo = Ambiente3D(filial_id=a.filial_id, nome=a.nome, tipo=a.tipo, parceiro_id=a.parceiro_id, nivel_medida=a.nivel_medida,
-                    planta=a.planta, materiais=a.materiais, medidas_informadas=a.medidas_informadas, ficticio=a.ficticio,
-                    criado_por_id=ctx.usuario.id, studio_revisao_id=revisao_id)
-    db.add(novo)
-    db.flush()
-    db.add(AmbienteVersao(ambiente_id=novo.id, versao=1, planta=novo.planta, materiais=novo.materiais,
-                          nivel_medida=novo.nivel_medida, motivo=f"Cópia do ambiente {a.id}", criado_por_id=ctx.usuario.id))
-    for it in db.scalars(select(ItemAmbiente).where(ItemAmbiente.ambiente_id == a.id)):
-        db.add(ItemAmbiente(ambiente_id=novo.id, produto_id=it.produto_id, x=it.x, y=it.y, rotacao=it.rotacao,
-                            acabamento=it.acabamento, cor=it.cor, quantidade=it.quantidade))
-    c = captura_ativa(db, a)
-    if c is not None:  # o arquivo é o mesmo (imutável); só o registro e o alinhamento são da cópia
-        db.add(Captura(ambiente_id=novo.id, arquivo=c.arquivo, tamanho=c.tamanho, origem=c.origem, relatorio=c.relatorio,
-                       alinhamento=c.alinhamento, ativa=True, enviado_por_id=c.enviado_por_id))
-    db.flush()
-    return novo
-
-
-def conteudo_canonico(db: Session, a: Ambiente3D) -> dict:
-    """O que define o ambiente para comparação e hash de revisão (sem ids, datas e autores)."""
-    itens = sorted(({"produto_id": it.produto_id, "x": round(it.x, 4), "y": round(it.y, 4), "rotacao": round(it.rotacao, 2),
-                     "acabamento": it.acabamento, "cor": it.cor, "quantidade": it.quantidade}
-                    for it in db.scalars(select(ItemAmbiente).where(ItemAmbiente.ambiente_id == a.id))),
-                   key=lambda d: json.dumps(d, sort_keys=True))
-    c = captura_ativa(db, a)
-    return {"nome": a.nome, "tipo": a.tipo, "nivel_medida": a.nivel_medida, "planta": json.loads(a.planta),
-            "materiais": json.loads(a.materiais), "itens": itens,
-            "captura": {"arquivo": c.arquivo, "alinhamento": json.loads(c.alinhamento) if c.alinhamento else None} if c else None}
 
 
 def _itens(db: Session, a: Ambiente3D) -> list[dict]:
@@ -330,13 +292,7 @@ def detalhe(db: Session, a: Ambiente3D) -> dict:
             "medidas_informadas": json.loads(a.medidas_informadas) if a.medidas_informadas else None,
             "paredes": [{"parede": i, "comprimento": round(c, 3)} for i, c in enumerate(comp)],
             "area": round(geo.area(planta["vertices"]), 2), "perimetro": round(sum(comp), 2),
-            "itens": itens, "alertas": geo.conferir(planta, itens), "captura": _captura_out(captura_ativa(db, a)),
-            "studio": _studio(db, a)}
-
-
-def _studio(db: Session, a: Ambiente3D) -> dict | None:
-    from app.modules.studio.service import revisao_do_ambiente
-    return revisao_do_ambiente(db, a.studio_revisao_id)
+            "itens": itens, "alertas": geo.conferir(planta, itens), "captura": _captura_out(captura_ativa(db, a))}
 
 
 def _versionar(db: Session, ctx, a: Ambiente3D, motivo: str) -> None:

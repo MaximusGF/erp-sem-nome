@@ -1,184 +1,233 @@
-"""claude-2 — Studio de projetos (Design Studio, fase F1): projeto com revisão inicial e idempotência, comandos com
-versão (409 em conflito), desfazer, fluxo da revisão (envio, decisão pelo hash, revisão filha), comparação e arquivos.
-Cenários de referência da especificação: T-001, T-002, T-003, T-004."""
+"""claude-2 — Studio de projetos: projeto privado (dono, administrador e convidados), cena em árvore e em mm, comandos
+com versão (409), repetição segura, desfazer e refazer exatos, travar, trocar de pai sem ciclo, duplicar subárvore,
+material por parte, ajuste de componente, versões salvas (sem aprovação) e arquivos.
+Cenários de referência: T-001 a T-004 da especificação mestra; T21–T23, T28 e T36 do aditivo."""
+import math
 import uuid
 
 S = "/api/studio"
-A = "/api/ambientes3d"
+SENHA = "Zx9@klmn7"
 
 
 def _projeto(client, **extra):
-    corpo = {"nome": "Apartamento Ponta Negra", "cliente_provisorio": "Cliente em prospecção", **extra}
-    r = client.post(f"{S}/projetos", json=corpo)
+    r = client.post(f"{S}/projetos", json={"nome": "Apartamento Ponta Negra", "cliente_provisorio": "Cliente em prospecção", **extra})
     assert r.status_code == 201, r.text
     return r.json()
 
 
-def _cmd(client, rev, versao, tipo, dados, cid=None):
-    return client.post(f"{S}/revisoes/{rev}/comandos",
+def _cena(client, rev):
+    return client.get(f"{S}/revisoes/{rev}/cena").json()
+
+
+def _cmd(client, rev, versao, tipo, dados, cid=None, h=None):
+    return client.post(f"{S}/revisoes/{rev}/comandos", headers=h or {},
                        json={"comando_id": cid or uuid.uuid4().hex, "tipo": tipo, "dados": dados, "versao_base": versao})
 
 
-def test_projeto_nasce_com_revisao_e_respeita_idempotencia(client):
+def _no(cena, tipo=None, nome=None):
+    return next(n for n in cena["nos"] if (tipo is None or n["tipo"] == tipo) and (nome is None or n["nome"] == nome))
+
+
+SALA = {"contorno_mm": [[0, 0], [5000, 0], [5000, 4000], [0, 4000]], "pe_direito_mm": 2700}
+
+
+def test_projeto_nasce_com_imovel_e_pavimento_e_idempotencia(client):
     p = _projeto(client)
-    assert p["codigo"].startswith("ST") and p["status"] == "ABERTO"
-    assert [r["status"] for r in p["revisoes"]] == ["RASCUNHO"] and p["revisao_atual"]["sequencia"] == 1
-    # T-002: mesma chave e mesmos dados → o mesmo projeto; dados diferentes → 409
-    corpo = {"nome": "Casa do lago", "cliente_provisorio": "Fulano"}
-    a = client.post(f"{S}/projetos", json=corpo, headers={"Idempotency-Key": "chave-casa-lago-1"}).json()
-    b = client.post(f"{S}/projetos", json=corpo, headers={"Idempotency-Key": "chave-casa-lago-1"}).json()
-    assert a["id"] == b["id"]
-    c = client.post(f"{S}/projetos", json={**corpo, "nome": "Outra casa"}, headers={"Idempotency-Key": "chave-casa-lago-1"})
-    assert c.status_code == 409
-    # sem cliente nenhum, ou filial fora do acesso (T-001): recusado e nada criado
-    antes = len(client.get(f"{S}/projetos").json())
+    assert p["codigo"].startswith("ST") and p["meu_papel"] == "DONO" and p["revisao_atual"]["status"] == "EM_EDICAO"
+    c = _cena(client, p["revisao_atual"]["id"])
+    assert sorted(n["tipo"] for n in c["nos"]) == ["IMOVEL", "PAVIMENTO"] and c["editavel"]
+    corpo = {"nome": "Casa do lago", "cliente_provisorio": "Fulano", "chave_idempotencia": "chave-casa-lago-1"}
+    a = client.post(f"{S}/projetos", json=corpo).json()
+    assert client.post(f"{S}/projetos", json=corpo).json()["id"] == a["id"]
+    assert client.post(f"{S}/projetos", json={**corpo, "nome": "Outra casa"}).status_code == 409
     assert client.post(f"{S}/projetos", json={"nome": "Sem cliente"}).status_code == 422
     assert client.post(f"{S}/projetos", json={"nome": "Outra filial", "cliente_provisorio": "X", "filial_id": 99999}).status_code == 422
-    assert len(client.get(f"{S}/projetos").json()) == antes
 
 
-def test_comandos_com_versao_conflito_idempotencia_e_desfazer(client):
+def test_cena_em_mm_comandos_conflito_desfazer_e_refazer(client):
     p = _projeto(client)
     rev = p["revisao_atual"]["id"]
-    # validar não grava nada
-    v = client.post(f"{S}/revisoes/{rev}/comandos/validar",
-                    json={"comando_id": uuid.uuid4().hex, "tipo": "ambiente.criar", "dados": {"nome": "Sala"}, "versao_base": 1})
-    assert v.status_code == 200 and v.json()["valido"]
-    assert client.get(f"{S}/projetos/{p['id']}").json()["ambientes"] == []
+    pav = _no(_cena(client, rev), "PAVIMENTO")["chave"]
+    r = _cmd(client, rev, 1, "no.criar", {"tipo": "AMBIENTE", "pai": pav, "nome": "Living", "propriedades": SALA})
+    assert r.status_code == 200, r.text
+    sala = r.json()["chave"]
+    sofa = _cmd(client, rev, 2, "no.criar", {"tipo": "OBJETO", "pai": sala, "nome": "Sofá", "modelo": "movel:SOFA",
+                                             "posicao_mm": [2500, 800, 0], "dimensoes_mm": [2200, 950, 820]}).json()["chave"]
+    # T-003: mesma versão de base em duas telas → a segunda recebe 409 e nada muda
+    assert _cmd(client, rev, 3, "no.transformar", {"chave": sofa, "posicao_mm": [2501, 800, 0]}).status_code == 200
+    conflito = _cmd(client, rev, 3, "no.transformar", {"chave": sofa, "posicao_mm": [9999, 800, 0]})
+    assert conflito.status_code == 409 and conflito.json()["detail"][0]["type"] == "VERSAO_CONFLITO"
+    # movimento fino: 0,5 mm e giro de 0,1° ficam gravados exatamente
+    ang = math.radians(0.1) / 2
+    ok = _cmd(client, rev, 4, "no.transformar", {"chave": sofa, "posicao_mm": [2501.5, 800, 0], "rotacao_q": [0, 0, math.sin(ang), math.cos(ang)]})
+    assert ok.json()["posicao_mm"] == [2501.5, 800, 0] and abs(ok.json()["rotacao_q"][2] - math.sin(ang)) < 1e-9
+    # repetir o mesmo comando devolve o mesmo resultado; dados diferentes com o mesmo id → 409
     cid = uuid.uuid4().hex
-    r1 = _cmd(client, rev, 1, "ambiente.criar", {"nome": "Sala de estar", "largura": 5, "profundidade": 4}, cid)
-    assert r1.status_code == 200 and r1.json()["versao"] == 2
-    # o mesmo comando repetido devolve o mesmo resultado, sem criar outro ambiente
-    rep = _cmd(client, rev, 1, "ambiente.criar", {"nome": "Sala de estar", "largura": 5, "profundidade": 4}, cid)
-    assert rep.json()["repetido"] and rep.json()["ambiente_id"] == r1.json()["ambiente_id"]
-    assert _cmd(client, rev, 2, "ambiente.criar", {"nome": "Outro nome"}, cid).status_code == 409
-    # T-003: duas telas com a mesma versão de base: a segunda recebe 409 e nada é gravado
-    ok = _cmd(client, rev, 2, "ambiente.criar", {"nome": "Cozinha", "tipo": "COZINHA"})
-    conflito = _cmd(client, rev, 2, "ambiente.criar", {"nome": "Varanda"})
-    assert ok.status_code == 200 and conflito.status_code == 409
-    assert conflito.json()["detail"][0]["type"] == "VERSAO_CONFLITO" and conflito.json()["detail"][0]["versao_atual"] == 3
-    nomes = sorted(a["nome"] for a in client.get(f"{S}/projetos/{p['id']}").json()["ambientes"])
-    assert nomes == ["Cozinha", "Sala de estar"]
-    # renomear e desfazer: o nome volta; desfazer de novo desfaz a criação da cozinha
-    cozinha = ok.json()["ambiente_id"]
-    assert _cmd(client, rev, 3, "ambiente.renomear", {"ambiente_id": cozinha, "nome": "Cozinha gourmet"}).json()["versao"] == 4
-    assert client.post(f"{S}/revisoes/{rev}/desfazer", json={"versao_base": 4}).json()["versao"] == 5
-    assert "Cozinha" in [a["nome"] for a in client.get(f"{S}/projetos/{p['id']}").json()["ambientes"]]
-    client.post(f"{S}/revisoes/{rev}/desfazer", json={"versao_base": 5})
-    assert [a["nome"] for a in client.get(f"{S}/projetos/{p['id']}").json()["ambientes"]] == ["Sala de estar"]
-    hist = client.get(f"{S}/revisoes/{rev}/comandos").json()
-    assert [h["tipo"] for h in hist][:2] == ["ambiente.remover", "ambiente.renomear"]
-    # dados inválidos: 422 e a versão não muda
-    assert _cmd(client, rev, 6, "ambiente.criar", {"nome": "X"}).status_code == 422
-    assert _cmd(client, rev, 6, "comando.inexistente", {}).status_code == 422
-    assert client.get(f"{S}/projetos/{p['id']}").json()["revisao_atual"]["versao_cena"] == 6
+    assert _cmd(client, rev, 5, "no.renomear", {"chave": sofa, "nome": "Sofá 3 lugares"}, cid).json()["versao"] == 6
+    assert _cmd(client, rev, 5, "no.renomear", {"chave": sofa, "nome": "Sofá 3 lugares"}, cid).json()["repetido"]
+    assert _cmd(client, rev, 6, "no.renomear", {"chave": sofa, "nome": "Outro"}, cid).status_code == 409
+    # T23: desfazer e refazer exatos
+    assert client.post(f"{S}/revisoes/{rev}/desfazer", json={"versao_base": 6}).json()["versao"] == 7
+    assert _no(_cena(client, rev), nome="Sofá")["posicao_mm"] == [2501.5, 800, 0]
+    assert client.post(f"{S}/revisoes/{rev}/desfazer", json={"versao_base": 7}).json()["versao"] == 8
+    assert _no(_cena(client, rev), nome="Sofá")["posicao_mm"] == [2501, 800, 0]
+    client.post(f"{S}/revisoes/{rev}/refazer", json={"versao_base": 8})
+    assert _no(_cena(client, rev), nome="Sofá")["posicao_mm"] == [2501.5, 800, 0]
+    client.post(f"{S}/revisoes/{rev}/refazer", json={"versao_base": 9})
+    assert _no(_cena(client, rev), nome="Sofá 3 lugares")
+    assert client.post(f"{S}/revisoes/{rev}/refazer", json={"versao_base": 10}).status_code == 422  # nada mais a refazer
+    # valores inválidos: 422 sem mudar a versão
+    for dados in ({"chave": sofa, "posicao_mm": [1, 2]}, {"chave": sofa, "rotacao_q": [0, 0, 0, 0]},
+                  {"chave": sofa, "posicao_mm": [float("1e9"), 0, 0]}):
+        assert _cmd(client, rev, 10, "no.transformar", dados).status_code == 422
+    assert _cmd(client, rev, 10, "no.criar", {"tipo": "AMBIENTE", "pai": pav, "nome": "Cruzado",
+                                             "propriedades": {"contorno_mm": [[0, 0], [1000, 1000], [1000, 0], [0, 1000]]}}).status_code == 422
+    assert _cena(client, rev)["revisao"]["versao_cena"] == 10
 
 
-def test_fluxo_da_revisao_aprovada_e_imutavel(client):
+def test_travar_reparentar_duplicar_remover_material_e_componente(client):
     p = _projeto(client)
     rev = p["revisao_atual"]["id"]
-    sala = _cmd(client, rev, 1, "ambiente.criar", {"nome": "Sala", "largura": 4, "profundidade": 3}).json()["ambiente_id"]
-    # a edição pelo editor de ambientes conta na versão da revisão
-    item = client.get(f"{A}/{sala}").json()
-    assert item["studio"]["editavel"] and item["studio"]["revisao"] == 1
-    assert client.put(f"{A}/{sala}/materiais", json={"materiais": {"piso": "PORCELANATO_CLARO", "paredes": "#EEE9E0",
-                                                                   "teto": "#FFFFFF", "paredes_cor": {}}}).status_code == 200
-    assert client.get(f"{S}/projetos/{p['id']}").json()["revisao_atual"]["versao_cena"] == 3
-    enviado = client.post(f"{S}/revisoes/{rev}/enviar").json()
-    hash_ = enviado["revisao_atual"]["hash_conteudo"]
-    assert enviado["revisao_atual"]["status"] == "EM_ANALISE" and len(hash_) == 64
-    # em análise: nem comando nem edição direta
-    assert _cmd(client, rev, 3, "ambiente.criar", {"nome": "Quarto"}).status_code == 422
-    assert client.put(f"{A}/{sala}/materiais", json={"materiais": {"piso": "MADEIRA_CLARA", "paredes": "#EEE9E0",
-                                                                   "teto": "#FFFFFF", "paredes_cor": {}}}).status_code == 422
-    # decidir sobre conteúdo diferente do que foi visto: 409
-    assert client.post(f"{S}/revisoes/{rev}/decidir", json={"decisao": "APROVAR", "hash_conteudo": "0" * 64}).status_code == 409
-    aprovado = client.post(f"{S}/revisoes/{rev}/decidir", json={"decisao": "APROVAR", "hash_conteudo": hash_}).json()
-    assert aprovado["revisao_aprovada_id"] == rev and aprovado["revisao_rascunho_id"] is None
-    # T-004: mudança depois da aprovação abre revisão filha; a aprovada não muda
-    assert client.post(f"{S}/projetos/{p['id']}/revisoes", json={"motivo": "x"}).status_code == 422
-    filho = client.post(f"{S}/projetos/{p['id']}/revisoes", json={"motivo": "Cliente pediu porcelanato"}).json()
-    nova = filho["revisao_atual"]
-    assert nova["sequencia"] == 2 and nova["revisao_pai_id"] == rev and nova["status"] == "RASCUNHO"
-    copia = filho["ambientes"][0]["id"]
-    assert copia != sala
-    client.put(f"{A}/{copia}/materiais", json={"materiais": {"piso": "MADEIRA_ESCURA", "paredes": "#EEE9E0",
-                                                             "teto": "#FFFFFF", "paredes_cor": {}}})
-    assert client.get(f"{A}/{sala}").json()["materiais"]["piso"] == "PORCELANATO_CLARO"
-    revs = {r["sequencia"]: r for r in client.get(f"{S}/projetos/{p['id']}").json()["revisoes"]}
-    assert revs[1]["status"] == "APROVADA" and revs[1]["hash_conteudo"] == hash_
-    cmp = client.get(f"{S}/revisoes/{rev}/comparar/{nova['id']}").json()
-    assert cmp["ambientes"][0]["situacao"] == "ALTERADO"
-    assert any(m["campo"] == "Material: piso" and m["depois"] == "MADEIRA_ESCURA" for m in cmp["ambientes"][0]["mudancas"])
-    # devolver exige motivo e abre outra revisão em rascunho; aprovar a 3 substitui a 1
-    h2 = client.post(f"{S}/revisoes/{nova['id']}/enviar").json()["revisao_atual"]["hash_conteudo"]
-    assert client.post(f"{S}/revisoes/{nova['id']}/decidir", json={"decisao": "DEVOLVER", "hash_conteudo": h2}).status_code == 422
-    dev = client.post(f"{S}/revisoes/{nova['id']}/decidir",
-                      json={"decisao": "DEVOLVER", "motivo": "Faltou a medida da janela", "hash_conteudo": h2}).json()
-    r3 = dev["revisao_atual"]
-    assert r3["sequencia"] == 3 and r3["status"] == "RASCUNHO"
-    h3 = client.post(f"{S}/revisoes/{r3['id']}/enviar").json()["revisao_atual"]["hash_conteudo"]
-    fim = client.post(f"{S}/revisoes/{r3['id']}/decidir", json={"decisao": "APROVAR", "hash_conteudo": h3}).json()
-    st = {r["sequencia"]: r["status"] for r in fim["revisoes"]}
-    assert st == {1: "SUBSTITUIDA", 2: "DEVOLVIDA", 3: "APROVADA"}
+    pav = _no(_cena(client, rev), "PAVIMENTO")["chave"]
+    v = 1
+
+    def c(tipo, dados):
+        nonlocal v
+        r = _cmd(client, rev, v, tipo, dados)
+        if r.status_code == 200:
+            v = r.json()["versao"]
+        return r
+    sala = c("no.criar", {"tipo": "AMBIENTE", "pai": pav, "nome": "Cozinha", "propriedades": SALA}).json()["chave"]
+    grupo = c("no.criar", {"tipo": "GRUPO", "pai": sala, "nome": "Ilha"}).json()["chave"]
+    gel = c("no.criar", {"tipo": "OBJETO", "pai": sala, "nome": "Geladeira", "modelo": "generico:geladeira",
+                         "posicao_mm": [400, 3500, 0], "dimensoes_mm": [900, 700, 1800]}).json()["chave"]
+    leite = c("no.criar", {"tipo": "OBJETO", "pai": gel, "nome": "Leite", "posicao_mm": [100, 0, 900]}).json()["chave"]
+    # travado não se mexe (destravar libera)
+    c("no.bloquear", {"chave": gel, "bloqueado": True})
+    assert c("no.transformar", {"chave": gel, "posicao_mm": [0, 0, 0]}).status_code == 422
+    c("no.bloquear", {"chave": gel, "bloqueado": False})
+    # pai não vira filho do próprio filho; tipo errado de pai é recusado
+    assert c("no.reparentar", {"chave": gel, "pai": leite}).status_code == 422
+    assert c("no.reparentar", {"chave": sala, "pai": grupo}).status_code == 422
+    assert c("no.reparentar", {"chave": gel, "pai": grupo, "posicao_mm": [10, 20, 0]}).status_code == 200
+    assert _no(_cena(client, rev), nome="Geladeira")["pai"] == grupo
+    # T22: duplicar leva a subárvore com chaves novas; o original fica intacto
+    dup = c("no.duplicar", {"chave": gel, "deslocamento_mm": [1000, 0, 0]}).json()
+    nos = _cena(client, rev)["nos"]
+    copia = next(n for n in nos if n["chave"] == dup["chave"])
+    assert copia["nome"] == "Geladeira (cópia)" and copia["posicao_mm"][0] == 1010
+    assert any(n["pai"] == dup["chave"] and n["nome"] == "Leite" for n in nos) and len(dup["chaves"]) == 2
+    # T36: material de uma instância não altera a outra
+    c("no.material", {"chave": gel, "slot": "corpo", "material": {"cor": "#202020", "metalico": 0.9, "rugosidade": 0.3}})
+    nos = {n["chave"]: n for n in _cena(client, rev)["nos"]}
+    assert nos[gel]["materiais"]["corpo"]["cor"] == "#202020" and nos[dup["chave"]]["materiais"] == {}
+    assert c("no.material", {"chave": gel, "slot": "corpo", "material": {"cor": "vermelho"}}).status_code == 422
+    # componente: só a porta esquerda gira 75° e o puxador muda de cor; desfazer volta ao estado anterior exato
+    q = [0, 0, math.sin(math.radians(75) / 2), math.cos(math.radians(75) / 2)]
+    c("componente.ajustar", {"chave": gel, "componente": "porta-esquerda", "alteracoes": {"rotacao_q": q}})
+    c("componente.ajustar", {"chave": gel, "componente": "porta-esquerda/puxador", "alteracoes": {"materiais": {"metal": {"cor": "#000000"}}}})
+    comps = _no(_cena(client, rev), nome="Geladeira")["componentes"]
+    assert set(comps) == {"porta-esquerda", "porta-esquerda/puxador"}
+    assert c("componente.ajustar", {"chave": gel, "componente": "/x", "alteracoes": {}}).status_code == 422
+    client.post(f"{S}/revisoes/{rev}/desfazer", json={"versao_base": v})
+    v += 1
+    assert set(_no(_cena(client, rev), nome="Geladeira")["componentes"]) == {"porta-esquerda"}
+    # remover leva a subárvore para a lixeira; desfazer restaura tudo
+    rem = c("no.remover", {"chave": gel}).json()
+    assert set(rem["chaves"]) == {gel, leite}
+    assert not any(n["nome"] == "Leite" and n["pai"] == gel for n in _cena(client, rev)["nos"])
+    client.post(f"{S}/revisoes/{rev}/desfazer", json={"versao_base": v})
+    assert any(n["chave"] == leite for n in _cena(client, rev)["nos"])
+    assert _cmd(client, rev, v + 1, "no.remover", {"chave": _no(_cena(client, rev), "IMOVEL")["chave"]}).status_code == 422
 
 
-def test_importar_ambiente_avulso_duplicar_e_arquivar(client):
-    avulso = client.post(f"{A}/exemplo").json()
-    assert avulso["studio"] is None
+def test_versoes_salvas_sem_aprovacao_restaurar_e_comparar(client):
     p = _projeto(client)
     rev = p["revisao_atual"]["id"]
-    assert avulso["id"] in [a["id"] for a in client.get(f"{S}/ambientes-avulsos").json()]
-    r = _cmd(client, rev, 1, "ambiente.importar", {"ambiente_id": avulso["id"]})
-    assert r.status_code == 200 and r.json()["ambiente_id"] == avulso["id"]
-    assert client.get(f"{A}/{avulso['id']}").json()["studio"]["codigo"] == p["codigo"]
-    # duplicar: projeto novo, revisão 1, cópia do conteúdo, sem aprovações
-    d = client.post(f"{S}/projetos/{p['id']}/duplicar").json()
-    assert d["nome"].startswith("Cópia de") and d["revisao_aprovada_id"] is None
-    assert len(d["ambientes"]) == 1 and d["ambientes"][0]["id"] != avulso["id"]
-    # arquivar exige motivo, some da lista padrão e bloqueia alterações
-    assert client.post(f"{S}/projetos/{d['id']}/arquivar", json={"motivo": "ok"}).status_code == 422
-    client.post(f"{S}/projetos/{d['id']}/arquivar", json={"motivo": "Cliente desistiu da reforma"})
-    assert d["id"] not in [x["id"] for x in client.get(f"{S}/projetos").json()]
-    assert d["id"] in [x["id"] for x in client.get(f"{S}/projetos", params={"arquivados": True}).json()]
-    assert _cmd(client, d["revisao_atual"]["id"], 1, "ambiente.criar", {"nome": "Quarto"}).status_code == 422
-    assert client.post(f"{S}/projetos/{d['id']}/reativar").json()["status"] == "EM_ANDAMENTO"
+    pav = _no(_cena(client, rev), "PAVIMENTO")["chave"]
+    sala = _cmd(client, rev, 1, "no.criar", {"tipo": "AMBIENTE", "pai": pav, "nome": "Suíte", "propriedades": SALA}).json()["chave"]
+    cama = _cmd(client, rev, 2, "no.criar", {"tipo": "OBJETO", "pai": sala, "nome": "Cama", "posicao_mm": [2500, 2000, 0]}).json()["chave"]
+    d = client.post(f"{S}/revisoes/{rev}/salvar-versao", json={"nome": "Primeira proposta"}).json()
+    assert [x["nome"] for x in d["versoes"]] == ["Primeira proposta"] and len(d["versoes"][0]["hash_conteudo"]) == 64
+    nova = d["revisao_atual"]["id"]
+    assert nova != rev and d["revisao_atual"]["status"] == "EM_EDICAO"
+    # versão salva não se altera; a cópia em edição mantém as mesmas chaves
+    assert _cmd(client, rev, 3, "no.renomear", {"chave": cama, "nome": "X"}).status_code == 422
+    assert _cmd(client, nova, 1, "no.transformar", {"chave": cama, "posicao_mm": [1200, 2000, 0]}).status_code == 200
+    cmp = client.get(f"{S}/revisoes/{rev}/comparar/{nova}").json()["itens"]
+    assert cmp[0]["nome"] == "Cama" and cmp[0]["mudancas"][0]["detalhe"] == "movido 1300,0 mm"
+    # restaurar a versão 1: o estado atual vira uma versão antes, nada se perde
+    d = client.post(f"{S}/revisoes/{rev}/restaurar").json()
+    nomes = [x["nome"] for x in d["versoes"]]
+    assert "Antes de restaurar a versão 1" in nomes and "Primeira proposta" in nomes
+    assert _no(_cena(client, d["revisao_atual"]["id"]), nome="Cama")["posicao_mm"] == [2500, 2000, 0]
 
 
-def test_edicao_do_cadastro_com_versao(client):
-    p = _projeto(client)
-    corpo = {"nome": "Apartamento Ponta Negra — torre 2", "cliente_provisorio": "Cliente em prospecção",
-             "local_obra": {"cidade": "Manaus", "uf": "AM"}, "versao": p["versao"]}
-    r = client.put(f"{S}/projetos/{p['id']}", json=corpo)
-    assert r.status_code == 200 and r.json()["versao"] == p["versao"] + 1 and r.json()["local_obra"]["cidade"] == "Manaus"
-    assert client.put(f"{S}/projetos/{p['id']}", json=corpo).status_code == 409  # versão velha
+def test_projeto_privado_dono_administrador_e_convidados(client):
+    """T28 do aditivo: quem não é dono, convidado ou administrador não enxerga nada."""
+    col = client.get("/api/auth/me").json()["coligada"]["id"]
+    perfil = client.post("/api/perfis", json={"sistema": "STUDIO", "codigo": "PROJ_STU", "nome": "Projetista",
+                                              "permissoes": [{"recurso": "STU_PROJETOS", "acoes": ["consultar", "incluir", "alterar", "arquivar"]},
+                                                             {"recurso": "STU_CENA", "acoes": ["consultar", "alterar"]},
+                                                             {"recurso": "STU_ARQUIVOS", "acoes": ["consultar", "incluir", "excluir"]}]})
+    assert perfil.status_code == 201, perfil.text
+    tokens = {}
+    for email in ("ana.studio@erp.local", "bruno.studio@erp.local", "carla.studio@erp.local"):
+        u = client.post("/api/usuarios", json={"nome": email.split("@")[0], "email": email, "senha": SENHA, "admin": False, "trocar_senha": False})
+        assert u.status_code == 201, u.text
+        client.put(f"/api/usuarios/{u.json()['id']}/acessos", json={"acessos": [{"coligada_id": col, "sistema": "STUDIO", "perfil_id": perfil.json()["id"]}]})
+        tokens[email] = {"id": u.json()["id"], "h": {"Authorization": "Bearer " + client.post("/api/auth/login", data={"username": email, "password": SENHA}).json()["access_token"]}}
+    ana, bruno, carla = (tokens[e] for e in ("ana.studio@erp.local", "bruno.studio@erp.local", "carla.studio@erp.local"))
+    p = client.post(f"{S}/projetos", json={"nome": "Casa da Ana", "cliente_provisorio": "Ana"}, headers=ana["h"]).json()
+    rev = p["revisao_atual"]["id"]
+    # Bruno não vê na lista, nem pelo endereço, nem a cena, nem consegue mandar comando
+    assert p["id"] not in [x["id"] for x in client.get(f"{S}/projetos", headers=bruno["h"]).json()]
+    assert client.get(f"{S}/projetos/{p['id']}", headers=bruno["h"]).status_code == 404
+    assert client.get(f"{S}/revisoes/{rev}/cena", headers=bruno["h"]).status_code == 404
+    pav = _no(_cena(client, rev), "PAVIMENTO")["chave"]  # o administrador (cliente de teste) vê
+    assert _cmd(client, rev, 1, "no.criar", {"tipo": "GRUPO", "pai": pav, "nome": "X"}, h=bruno["h"]).status_code == 404
+    # convidado para VER: vê, mas não edita; convidado para EDITAR: edita; só o dono convida
+    client.put(f"{S}/projetos/{p['id']}/participantes", json={"usuario_id": bruno["id"], "papel": "VER"}, headers=ana["h"])
+    assert client.get(f"{S}/projetos/{p['id']}", headers=bruno["h"]).json()["meu_papel"] == "VER"
+    assert _cmd(client, rev, 1, "no.criar", {"tipo": "GRUPO", "pai": pav, "nome": "X"}, h=bruno["h"]).status_code == 403
+    assert client.put(f"{S}/projetos/{p['id']}/participantes", json={"usuario_id": carla["id"], "papel": "EDITAR"}, headers=bruno["h"]).status_code == 403
+    client.put(f"{S}/projetos/{p['id']}/participantes", json={"usuario_id": carla["id"], "papel": "EDITAR"}, headers=ana["h"])
+    assert _cmd(client, rev, 1, "no.criar", {"tipo": "GRUPO", "pai": pav, "nome": "Da Carla"}, h=carla["h"]).status_code == 200
+    # o administrador também edita
+    assert _cmd(client, rev, 2, "no.criar", {"tipo": "GRUPO", "pai": pav, "nome": "Do admin"}).status_code == 200
+    # tirar o convite corta o acesso
+    client.delete(f"{S}/projetos/{p['id']}/participantes/{bruno['id']}", headers=ana["h"])
+    assert client.get(f"{S}/projetos/{p['id']}", headers=bruno["h"]).status_code == 404
 
 
-def test_arquivos_do_projeto(client, tmp_path, monkeypatch):
+def test_importar_ambiente_3d_em_mm_e_arquivos(client, tmp_path, monkeypatch):
     monkeypatch.setenv("STUDIO_ARQUIVOS_DIR", str(tmp_path))
+    amb = client.post("/api/ambientes3d/exemplo").json()
     p = _projeto(client)
-    conteudo = b"%PDF-1.4 planta de teste"
-    r = client.post(f"{S}/projetos/{p['id']}/arquivos", data={"finalidade": "PLANTA"},
-                    files={"arquivo": ("../../planta.pdf", conteudo, "application/pdf")})
-    assert r.status_code == 201, r.text
-    f = r.json()["arquivos"][0]
-    assert f["nome"] == "planta.pdf" and f["status"] == "ATIVO" and len(f["sha256"]) == 64
-    assert client.get(f"{S}/arquivos/{f['id']}/baixar").content == conteudo
-    # o mesmo conteúdo enviado de novo é guardado uma vez só no armazenamento
-    client.post(f"{S}/projetos/{p['id']}/arquivos", data={"finalidade": "PLANTA"}, files={"arquivo": ("copia.pdf", conteudo, "application/pdf")})
+    rev = p["revisao_atual"]["id"]
+    pav = _no(_cena(client, rev), "PAVIMENTO")["chave"]
+    r = client.post(f"{S}/revisoes/{rev}/importar-ambiente", json={"ambiente_id": amb["id"], "pai": pav, "versao_base": 1, "comando_id": uuid.uuid4().hex})
+    assert r.status_code == 200, r.text
+    nos = _cena(client, rev)["nos"]
+    sala = next(n for n in nos if n["tipo"] == "AMBIENTE")
+    assert sala["propriedades"]["contorno_mm"][1] == [4820.0, 0.0] and sala["propriedades"]["pe_direito_mm"] == 2770.0
+    moveis = [n for n in nos if n["pai"] == sala["chave"]]
+    assert len(moveis) == len(amb["itens"]) and all(m["dimensoes_mm"] for m in moveis)
+    assert client.get(f"{S}/projetos/{p['id']}").json()["ambientes"][0]["area_m2"] == round(4.82 * 3.92, 2)
+    client.post(f"{S}/revisoes/{rev}/desfazer", json={"versao_base": 2})
+    assert not any(n["tipo"] == "AMBIENTE" for n in _cena(client, rev)["nos"])
+    # arquivos: guardados por hash (uma vez só), baixáveis, remoção só desvincula
+    conteudo = b"%PDF-1.4 planta"
+    f = client.post(f"{S}/projetos/{p['id']}/arquivos", data={"finalidade": "PLANTA"},
+                    files={"arquivo": ("../../planta.pdf", conteudo, "application/pdf")}).json()["arquivos"][0]
+    assert f["nome"] == "planta.pdf" and client.get(f"{S}/arquivos/{f['id']}/baixar").content == conteudo
+    client.post(f"{S}/projetos/{p['id']}/arquivos", data={"finalidade": "PLANTA"}, files={"arquivo": ("b.pdf", conteudo, "application/pdf")})
     assert len([x for x in tmp_path.rglob("*") if x.is_file()]) == 1
-    assert client.post(f"{S}/projetos/{p['id']}/arquivos", data={"finalidade": "XYZ"},
-                       files={"arquivo": ("a.txt", b"x", "text/plain")}).status_code == 422
-    # remover exige motivo e só desvincula (o conteúdo fica guardado)
-    assert client.post(f"{S}/arquivos/{f['id']}/remover", json={"motivo": "x"}).status_code == 422
-    rem = client.post(f"{S}/arquivos/{f['id']}/remover", json={"motivo": "Planta antiga, substituída"}).json()
-    assert next(x for x in rem["arquivos"] if x["id"] == f["id"])["status"] == "REMOVIDO"
+    client.post(f"{S}/arquivos/{f['id']}/remover", json={"motivo": "Planta antiga"})
     assert client.get(f"{S}/arquivos/{f['id']}/baixar").status_code == 404
-    assert len([x for x in tmp_path.rglob("*") if x.is_file()]) == 1
 
 
 def test_assinatura_s3_confere_com_os_exemplos_da_aws():
-    """SigV4 do armazenamento (bucket S3 do Railway) contra os exemplos publicados pela AWS."""
     from datetime import datetime, timezone
     from urllib.parse import parse_qs, urlparse
 
@@ -186,8 +235,7 @@ def test_assinatura_s3_confere_com_os_exemplos_da_aws():
     quando = datetime(2013, 5, 24, tzinfo=timezone.utc)
     k, s = "AKIAIOSFODNN7EXAMPLE", "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
     vazio = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-    cab = {"host": "examplebucket.s3.amazonaws.com", "range": "bytes=0-9", "x-amz-content-sha256": vazio,
-           "x-amz-date": "20130524T000000Z"}
+    cab = {"host": "examplebucket.s3.amazonaws.com", "range": "bytes=0-9", "x-amz-content-sha256": vazio, "x-amz-date": "20130524T000000Z"}
     auth = assinar("GET", "examplebucket.s3.amazonaws.com", "/test.txt", cab, vazio, k, s, "us-east-1", quando)
     assert auth.endswith("Signature=f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41")
     url = url_pre_assinada("examplebucket.s3.amazonaws.com", "/test.txt", k, s, "us-east-1", quando, 86400)

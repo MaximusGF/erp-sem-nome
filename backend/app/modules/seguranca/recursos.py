@@ -567,8 +567,8 @@ RECURSOS["FIN_FLUXO_DIARIO"] = ("FINANCEIRO", "Fluxo de caixa diário (mesa do d
                                 ("consultar", "incluir", "alterar", "aprovar"))
 
 # claude-2 — Studio de projetos (Design Studio): projeto, revisões e aprovação; cena; arquivos do projeto
-RECURSOS["STU_PROJETOS"] = ("STUDIO", "Studio: projetos de interiores, revisões e aprovação",
-                            CRUD + ("enviar", "aprovar", "arquivar"))
-RECURSOS["STU_CENA"] = ("STUDIO", "Studio: edição da cena da revisão (ambientes, comandos, desfazer)", ("consultar", "alterar"))
+RECURSOS["STU_PROJETOS"] = ("STUDIO", "Studio: projetos de interiores (do dono, do administrador e dos convidados) e versões",
+                            CRUD + ("arquivar",))
+RECURSOS["STU_CENA"] = ("STUDIO", "Studio: edição da cena (mover, girar, dimensionar, materiais, desfazer e refazer)", ("consultar", "alterar"))
 RECURSOS["STU_ARQUIVOS"] = ("STUDIO", "Studio: arquivos do projeto (fotos, plantas, medições, modelos, renders)",
                             ("consultar", "incluir", "excluir"))
