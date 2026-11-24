@@ -303,6 +303,8 @@ from app.modules.studio.catalogo import router as studio_catalogo_router  # noqa
 api.include_router(studio_catalogo_router)  # claude-2 — Studio: catálogo 3D versionado
 from app.modules.studio.producao import router as studio_producao_router  # noqa: E402  claude-2 — Studio: render e engenharia
 api.include_router(studio_producao_router)  # claude-2 — Studio: render de versão congelada e engenharia (lista de corte)
+from app.modules.studio.promob import router as studio_promob_router  # noqa: E402  claude-2 — Studio: importar pacote do Promob
+api.include_router(studio_promob_router)  # claude-2 — Studio: pedido do Promob (listagem e desenhos) no projeto
 
 
 @api.get("/health", tags=["Core"])

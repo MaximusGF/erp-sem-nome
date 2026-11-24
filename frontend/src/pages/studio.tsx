@@ -140,7 +140,7 @@ export function ProjetoStudio() {
   const [p, setP] = useState<any | null>(null)
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState('')
-  const [aba, setAba] = useState<'ambientes' | 'versoes' | 'pessoas' | 'historico' | 'arquivos' | 'renders' | 'engenharia'>('ambientes')
+  const [aba, setAba] = useState<'ambientes' | 'versoes' | 'pessoas' | 'historico' | 'arquivos' | 'renders' | 'engenharia' | 'promob'>('ambientes')
   const [modal, setModal] = useState<null | 'cadastro' | 'arquivar' | { restaurar: any }>(null)
   const carregar = useCallback(() => api<any>(`${S}/projetos/${id}`).then(d => { setP(d); setErro('') }).catch(e => setErro(e.message)), [id])
   useEffect(() => { carregar() }, [carregar])
@@ -176,7 +176,7 @@ export function ProjetoStudio() {
       <p className="muted">Todas as mudanças ficam registradas e podem ser desfeitas no editor. Salve uma versão para guardar uma proposta.</p>
     </div>}
 
-    <div className="abas">{([['ambientes', 'Ambientes'], ['engenharia', 'Engenharia'], ['renders', 'Renders'], ['versoes', 'Versões'], ['pessoas', 'Pessoas'], ['historico', 'Histórico'], ['arquivos', 'Arquivos']] as const).map(([k, r]) =>
+    <div className="abas">{([['ambientes', 'Ambientes'], ['promob', 'Promob'], ['engenharia', 'Engenharia'], ['renders', 'Renders'], ['versoes', 'Versões'], ['pessoas', 'Pessoas'], ['historico', 'Histórico'], ['arquivos', 'Arquivos']] as const).map(([k, r]) =>
       <button key={k} className={aba === k ? 'ativa' : ''} onClick={() => setAba(k)}>{r}</button>)}</div>
 
     {aba === 'ambientes' && <div className="tabela"><table><thead><tr><th>Ambiente</th><th className="num">Área (m²)</th></tr></thead><tbody>
@@ -187,6 +187,7 @@ export function ProjetoStudio() {
     {aba === 'historico' && <Historico projetoId={p.id} versao={`${rev?.id}-${rev?.versao_cena}`} />}
     {aba === 'arquivos' && <Arquivos p={p} podeEnviar={edita && ativo} aoMudar={setP} />}
     {aba === 'renders' && <Renders p={p} />}
+    {aba === 'promob' && <Promob p={p} podeEnviar={edita && ativo} aoMudar={carregar} />}
     {aba === 'engenharia' && rev && <Engenharia p={p} revisaoId={rev.id} />}
 
     {modal === 'cadastro' && <CadastroProjeto projeto={p} aoFechar={() => setModal(null)} aoSalvar={setP} />}
@@ -274,6 +275,106 @@ function Pessoas({ p, gere, aoMudar }: { p: any; gere: boolean; aoMudar: (p: any
           <tr key={u.id}><td>{u.nome}</td><td className="muted">{u.email}</td><td><button className="pequeno" onClick={() => convidar(u.id, papel)}>Convidar</button></td></tr>)}
       </tbody></table></div>}
       <p className="muted">O convidado recebe um aviso no sino com o link do projeto.</p>
+    </>}
+  </>
+}
+
+const brl = (v: number | null | undefined) => v == null ? '—' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+const modeloPromob = (d: string) => /gaveteiro/i.test(d) ? 'generico:BALCAO' : /armario|balcao|arm[áa]rio|balc[ãa]o/i.test(d) ? 'generico:ARMARIO' : 'generico:CAIXA'
+
+function Promob({ p, podeEnviar, aoMudar }: { p: any; podeEnviar: boolean; aoMudar: () => void }) {
+  const [lista, setLista] = useState<any[]>([])
+  const [aberta, setAberta] = useState<any | null>(null)
+  const [erro, setErro] = useState('')
+  const [aviso, setAviso] = useState('')
+  const [enviando, setEnviando] = useState(false)
+  const [expandidos, setExpandidos] = useState<Set<string>>(new Set())
+  const carregar = () => api<any[]>(`${S}/projetos/${p.id}/promob`).then(l => { setLista(l); if (l[0] && !aberta) abrir(l[0].id) }).catch(e => setErro(e.message))
+  const abrir = (id: number) => api<any>(`${S}/promob/${id}`).then(setAberta).catch(e => setErro(e.message))
+  useEffect(() => { carregar() }, [p.id])  // eslint-disable-line react-hooks/exhaustive-deps
+  const enviar = async (f: File) => {
+    setEnviando(true)
+    try { const fd = new FormData(); fd.append('arquivo', f); const r = await api<any>(`${S}/projetos/${p.id}/promob`, { form: fd }); setAberta(r); setErro(''); await carregar() }
+    catch (e: any) { setErro(e.message) } finally { setEnviando(false) }
+  }
+  // coloca cada módulo (item com peças) na cena, alinhados; o pacote do Promob não traz onde cada um fica
+  const paraCena = async () => {
+    if (!aberta) return
+    try {
+      const rev = p.revisao_atual.id
+      let c = await api<any>(`${S}/revisoes/${rev}/cena`)
+      let v = c.revisao.versao_cena
+      const cmd = async (tipo: string, dados: any) => { const r = await api<any>(`${S}/revisoes/${rev}/comandos`, { body: { comando_id: crypto.randomUUID().replace(/-/g, ''), tipo, dados, versao_base: v } }); v = r.versao; return r }
+      const mods = aberta.dados.grupos.flat().filter((i: any) => i.filhos.length && i.largura && i.altura && i.profundidade)
+      let amb = c.nos.find((n: any) => n.tipo === 'AMBIENTE')
+      if (!amb) {
+        const pav = c.nos.find((n: any) => n.tipo === 'PAVIMENTO')
+        const largura = Math.max(3000, Math.min(15000, mods.reduce((s: number, m: any) => s + m.largura + 50, 200)))
+        const r = await cmd('no.criar', { tipo: 'AMBIENTE', pai: pav.chave, nome: aberta.ambiente || 'Importado do Promob', propriedades: { contorno_mm: [[0, 0], [largura, 0], [largura, 4000], [0, 4000]], pe_direito_mm: 2700 } })
+        amb = { chave: r.chave, propriedades: { contorno_mm: [[0, 0], [largura, 0], [largura, 4000], [0, 4000]] } }
+      }
+      const W = Math.max(...amb.propriedades.contorno_mm.map((q: number[]) => q[0]))
+      let x = 100, y = 100, linha = 0
+      for (const m of mods) {
+        if (x + m.largura > W - 100) { x = 100; y += linha + 300; linha = 0 }
+        const sup = /superior|a[ée]reo/i.test(m.descricao)
+        await cmd('no.criar', { tipo: 'OBJETO', pai: amb.chave, nome: `${m.descricao} · ${m.referencia}`.slice(0, 120), modelo: modeloPromob(m.descricao),
+          posicao_mm: [x + m.largura / 2, y + m.profundidade / 2, sup ? 1450 : 0], dimensoes_mm: [m.largura, m.profundidade, m.altura],
+          propriedades: { origem_promob: { referencia: m.referencia, guid: m.guid, listagem: aberta.id }, colisao: 'LIVRE' } })
+        x += m.largura + 50; linha = Math.max(linha, m.profundidade)
+      }
+      setAviso(`${mods.length} módulo(s) colocados na cena, alinhados: abra o editor e arraste cada um para o lugar.`); setErro(''); aoMudar()
+    } catch (e: any) { setErro(e.message) }
+  }
+  const alterna = (k: string) => setExpandidos(s => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n })
+  const Linha = ({ i, k, nivel }: { i: any; k: string; nivel: number }) => <>
+    <tr className={nivel ? 'stu-sub' : ''}>
+      <td style={{ paddingLeft: 8 + nivel * 18 }}>{i.filhos.length > 0 && <button className="stu-seta" onClick={() => alterna(k)}>{expandidos.has(k) ? '▾' : '▸'}</button>}{i.descricao}
+        {i.posicao && <span className="muted"> · pos. {i.posicao}</span>}</td>
+      <td>{i.referencia}</td><td className="num">{[i.largura, i.altura, i.profundidade].map((v: number) => v == null ? '—' : Math.round(v)).join(' × ')}</td>
+      <td className="num">{(i.quantidade ?? 0).toLocaleString('pt-BR')} {i.unidade}</td><td>{i.cor}</td><td className="num">{brl(i.preco_orcamento)}</td>
+    </tr>
+    {expandidos.has(k) && i.filhos.map((f: any, j: number) => <Linha key={`${k}.${j}`} i={f} k={`${k}.${j}`} nivel={nivel + 1} />)}
+  </>
+  const d = aberta?.dados
+  const dif = aberta && aberta.total_listagem != null && aberta.total_orcamento != null ? Math.round((aberta.total_listagem - aberta.total_orcamento) * 100) / 100 : 0
+  return <>
+    <p className="muted">Importe o pacote do Promob (.pct, .zip ou o .xml da listagem). Ele traz o pedido ao fabricante (módulos, peças, cores, ferragens e preços) e os desenhos das peças especiais; o 3D do Promob não vem no pacote.</p>
+    {erro && <div className="erro">{erro}</div>}
+    {aviso && !erro && <div className="ok" onClick={() => setAviso('')}>{aviso}</div>}
+    {podeEnviar && <div className="filtros"><label className="botao">{enviando ? 'Lendo…' : 'Importar pacote do Promob'}<input type="file" hidden accept=".pct,.zip,.xml" disabled={enviando}
+      onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) enviar(f) }} /></label>
+      {lista.length > 1 && <label>Pacote<select value={aberta?.id ?? ''} onChange={e => abrir(+e.target.value)}>{lista.map(l => <option key={l.id} value={l.id}>{l.nome_arquivo}</option>)}</select></label>}</div>}
+    {!lista.length && <div className="vazio">Nenhum pacote importado.</div>}
+    {aberta && d && <>
+      <div className="card stu-revisao">
+        <div><b>{aberta.ambiente}</b> <span className="muted">Promob {aberta.versao_promob}{aberta.numero_pedido && ` · pedido ${aberta.numero_pedido}`} · {d.contagem.modulos} módulos, {d.contagem.complementos} complementos, {d.contagem.itens} linhas</span></div>
+        <p className="muted">Total do Promob <b>{brl(aberta.total_listagem)}</b> · soma dos itens (orçamento) {brl(aberta.total_orcamento)} · preço de pedido ao fabricante {brl(aberta.total_pedido)}
+          {Math.abs(dif) >= 0.01 && <> · <b>diferença de {brl(dif)}</b> que o Promob soma fora dos itens (ex.: frete ou ajuste)</>}</p>
+        {podeEnviar && <div className="botoes"><button className="primario" onClick={paraCena}>Colocar os módulos na cena</button></div>}
+      </div>
+      <h3>Módulos e peças</h3>
+      <div className="tabela"><table><thead><tr><th>Item</th><th>Referência</th><th className="num">L × A × P (mm)</th><th className="num">Qtd</th><th>Cor</th><th className="num">Orçamento</th></tr></thead><tbody>
+        {d.grupos.flat().map((i: any, k: number) => i.filhos.length ? <Linha key={k} i={i} k={String(k)} nivel={0} /> : null)}
+      </tbody></table></div>
+      <h3>Complementos</h3>
+      <div className="tabela"><table><thead><tr><th>Item</th><th>Referência</th><th className="num">L × A × P (mm)</th><th className="num">Qtd</th><th>Cor</th><th className="num">Orçamento</th></tr></thead><tbody>
+        {d.grupos.flat().map((i: any, k: number) => !i.filhos.length ? <Linha key={k} i={i} k={String(k)} nivel={0} /> : null)}
+      </tbody></table></div>
+      {aberta.desenhos.length > 0 && <>
+        <h3>Desenhos das peças especiais</h3>
+        <div className="stu-chapas">{aberta.desenhos.map((g: any, k: number) => {
+          const [x0, y0, x1, y1] = g.caixa, m = 80, w = x1 - x0 + 2 * m, h = y1 - y0 + 2 * m
+          const Y = (y: number) => y1 + m - y  // inverte o eixo Y do DXF (y para cima)
+          return <div key={k} className="stu-chapa"><b>Peça {k + 1}</b><span className="muted">cotas: {g.cotas_principais.join(' · ')} mm</span>
+            <svg viewBox={`${x0 - m} ${0} ${w} ${h}`} role="img" aria-label={`Desenho ${k + 1}`}>
+              {g.linhas.map((l: any, j: number) => <line key={`l${j}`} x1={l.p[0]} y1={Y(l.p[1])} x2={l.p[2]} y2={Y(l.p[3])} stroke={l.c === 'Shape' ? '#1A1A1A' : '#7C7562'} strokeWidth={l.c === 'Shape' ? 4 : 2} />)}
+              {g.polilinhas.map((pl: any, j: number) => <polyline key={`p${j}`} points={pl.p.map((q: number[]) => `${q[0]},${Y(q[1])}`).join(' ')} fill="none" stroke="#1A1A1A" strokeWidth={4} />)}
+              {g.textos.map((t: any, j: number) => <text key={`t${j}`} x={t.x} y={Y(t.y)} fontSize={t.h || 60} textAnchor="middle" fill="#7C7562"
+                transform={t.a ? `rotate(${-t.a} ${t.x} ${Y(t.y)})` : undefined}>{t.t}</text>)}
+            </svg></div>
+        })}</div>
+      </>}
     </>}
   </>
 }

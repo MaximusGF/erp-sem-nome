@@ -240,9 +240,13 @@ def plano_de_corte(pecas: list[dict]) -> list[dict]:
 def engenharia(db: Session, rev) -> dict:
     vivos = C._vivos(db, rev)
     mapa = {n.chave: n for n in vivos}
-    moveis, decoracao = [], {}
+    moveis, decoracao, fabrica = [], {}, []
     for n in vivos:
         if n.tipo != "OBJETO":
+            continue
+        origem = C._props(n).get("origem_promob")
+        if origem:  # módulo do pedido do Promob: quem fabrica é a fábrica; não entra na nossa lista de corte
+            fabrica.append({"chave": n.chave, "nome": n.nome, "referencia": origem.get("referencia"), "medidas_mm": [n.lx, n.ly, n.lz]})
             continue
         defn = C._def(n)
         k = M.chave_modelo(n.modelo) or M.chave_modelo(defn.get("modelo_base") or "")
@@ -270,7 +274,8 @@ def engenharia(db: Session, rev) -> dict:
     return {"moveis": moveis, "chapas": plano_de_corte(todas),
             "resumo": {"pecas": sum(p["qtd"] for p in todas), "fita_m": round(sum(p["fita_mm"] for p in todas) / 1000, 2),
                        "area_m2": area, "ferragens": [{"item": k, "qtd": v} for k, v in sorted(ferr.items())]},
-            "decoracao": [{**v, "onde": sorted(v["onde"])} for v in sorted(decoracao.values(), key=lambda x: x["item"])]}
+            "decoracao": [{**v, "onde": sorted(v["onde"])} for v in sorted(decoracao.values(), key=lambda x: x["item"])],
+            "fabrica": fabrica}
 
 
 @router.get("/revisoes/{rev_id}/engenharia")
