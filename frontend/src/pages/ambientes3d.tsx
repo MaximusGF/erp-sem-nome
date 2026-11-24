@@ -149,6 +149,7 @@ export function EditorAmbiente() {
   const [sel, setSel] = useState<number | null>(null)
   const [modo, setModo] = useState<'ORBITA' | 'CAMINHAR'>('ORBITA')
   const [vitrine, setVitrine] = useState<any | null>(null)
+  const [recorte, setRecorte] = useState(true)
   const host = useRef<HTMLDivElement>(null)
   const viz = useRef<Visualizador | null>(null)
   const primeira = useRef(true)
@@ -218,6 +219,8 @@ export function EditorAmbiente() {
         <div ref={host} className="amb-canvas" />
         <div className="amb-camadas">
           {amb.captura && <label><input type="checkbox" checked={camadas.captura} onChange={() => trocarCamada('captura')} /> Captura real</label>}
+          {amb.captura && camadas.captura && <label title="Esconde o que a captura tem fora das paredes e acima do teto (o lado de fora, o fundo e manchas soltas)">
+            <input type="checkbox" checked={recorte} onChange={() => { const r = !recorte; setRecorte(r); if (viz.current) { viz.current.recorte = r; viz.current.agendarRecorte() } }} /> Só dentro do ambiente</label>}
           <label><input type="checkbox" checked={camadas.arq} onChange={() => trocarCamada('arq')} /> Paredes e piso</label>
           <label><input type="checkbox" checked={camadas.movel} onChange={() => trocarCamada('movel')} /> Móveis</label>
           {carga && <span className="muted">{carga}</span>}

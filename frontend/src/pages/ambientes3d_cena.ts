@@ -341,6 +341,7 @@ export class Visualizador {
     const luz = new THREE.PointLight('#FFF3E0', 1.4, 0, 1.6); luz.position.set(cx, H - 0.25, cz); this.raiz.add(luz)
     this.aplicarCamadas()
     this.selecionar(selecionado)
+    if (this.splat) this.agendarRecorte()  // a planta pode ter mudado (calibração)
   }
 
   private porta(a: number[], ux: number, uy: number, nx: number, ny: number, o: Abertura) {
@@ -402,7 +403,7 @@ export class Visualizador {
    *  Renderizada pelo Spark (World Labs, MIT), que lê .ply e o .spz compactado (~12x menor). `chave` identifica a
    *  captura (id + arquivo) para não remontar quando só o alinhamento muda. */
   async carregarCaptura(bytes: ArrayBuffer, formato: 'ply' | 'spz', chave: string, al: { escala: number; rotacao: number[]; posicao: number[] }) {
-    if (this.splat && this.splatChave !== chave) { this.cena.remove(this.splat); this.splat.dispose?.(); this.splat = null }
+    if (this.splat && this.splatChave !== chave) { this.cena.remove(this.splat); this.splat.dispose?.(); this.splat = null; this.opacidadeOriginal = null }
     if (!this.spark) { this.spark = new SparkRenderer({ renderer: this.renderer }); this.cena.add(this.spark) }
     if (!this.splat) {
       const malha = new SplatMesh({ fileBytes: new Uint8Array(bytes), fileType: formato, fileName: `captura.${formato}` })
@@ -421,6 +422,63 @@ export class Visualizador {
     this.splat.rotation.set(r[0], r[1], r[2], 'YXZ')
     this.splat.scale.setScalar(al.escala)
     this.splat.position.set(al.posicao[0], al.posicao[1], al.posicao[2])
+    this.agendarRecorte()
+  }
+
+  /** Recorte pela planta: a reconstrução traz tudo o que as fotos viram (o lado de fora pela janela, o teto, o fundo)
+   *  e manchas soltas onde poucas fotos chegaram. Com o recorte ligado, só aparece o que fica dentro das paredes
+   *  (com 12 cm de folga, para não comer as próprias paredes) e entre o piso e o teto. O original fica guardado. */
+  recorte = true
+  private paredesCortadas = ''
+  private opacidadeOriginal: Float32Array | null = null
+  private temporizadorRecorte = 0
+  agendarRecorte() {
+    clearTimeout(this.temporizadorRecorte)
+    this.temporizadorRecorte = window.setTimeout(() => this.recortar(), 120)  // os controles de alinhamento disparam em rajada
+  }
+  private recortar() {
+    const fonte = this.splat?.packedSplats
+    if (!fonte?.setSplat || !this.planta) return
+    const v = this.planta.vertices, H = this.planta.pe_direito, FOLGA = 0.12
+    this.splat.updateMatrixWorld(true)
+    const m = this.splat.matrixWorld, p = new THREE.Vector3()
+    if (!this.opacidadeOriginal) {
+      const orig = new Float32Array(fonte.numSplats)
+      fonte.forEachSplat((i: number, _c: any, _s: any, _q: any, op: number) => { orig[i] = op })
+      this.opacidadeOriginal = orig
+    }
+    const orig = this.opacidadeOriginal
+    const xs = v.map(q => q[0]), ys = v.map(q => q[1])
+    const x0 = Math.min(...xs) - FOLGA, x1 = Math.max(...xs) + FOLGA, z0 = Math.min(...ys) - FOLGA, z1 = Math.max(...ys) + FOLGA
+    const dentroDaSala = (x: number, z: number) => {
+      if (x < x0 || x > x1 || z < z0 || z > z1) return false
+      if (dentro(x, z, v)) return true
+      for (let i = 0; i < v.length; i++) if (distSeg(x, z, v[i], v[(i + 1) % v.length]) <= FOLGA) return true
+      return false
+    }
+    // vista de fora (maquete de corte): a captura foi feita para ser vista por dentro; pelo avesso, teto e paredes
+    // viram borrão. Então sai o teto e a faixa junto das paredes que estão do lado da câmera (as mesmas que somem)
+    const corte = this.recorte && this.modo === 'ORBITA'
+    const FAIXA = 0.35, TETO = H - 0.2
+    const cortes = corte ? this.paredesCortadas.split(',').filter(Boolean).map(Number).map(i => {
+      const a = v[i], b = v[(i + 1) % v.length], L = comprimento(a, b) || 1
+      return { a, ux: (b[0] - a[0]) / L, uy: (b[1] - a[1]) / L, L, n: normalInterna(v, i) }
+    }) : []
+    const naFaixa = (x: number, z: number) => cortes.some(w => {
+      const dx = x - w.a[0], dz = z - w.a[1], t = dx * w.ux + dz * w.uy, dentroDaParede = dx * w.n[0] + dz * w.n[1]
+      return t > -FOLGA && t < w.L + FOLGA && dentroDaParede < FAIXA
+    })
+    let mudou = false
+    fonte.forEachSplat((i: number, c: any, s: any, q: any, op: number, cor: any) => {
+      let alvo = orig[i]
+      if (this.recorte) {
+        p.copy(c).applyMatrix4(m)
+        if (p.y < -FOLGA || p.y > H + FOLGA || !dentroDaSala(p.x, p.z)) alvo = 0
+        else if (corte && (p.y > TETO || naFaixa(p.x, p.z))) alvo = 0
+      }
+      if (Math.abs(op - alvo) > 1e-3) { fonte.setSplat(i, c, s, q, alvo, cor); mudou = true }
+    })
+    if (mudou) { fonte.needsUpdate = true; this.splat.updateVersion?.() }
   }
 
   selecionar(id: number | null) {
@@ -442,6 +500,8 @@ export class Visualizador {
 
   definirModo(m: 'ORBITA' | 'CAMINHAR') {
     this.modo = m
+    this.paredesCortadas = ''
+    if (this.splat) this.agendarRecorte()  // por dentro a captura volta inteira (teto e paredes)
     if (this.teto) this.teto.visible = m === 'CAMINHAR' && this.camadas.arq
     this.orbita.enabled = m === 'ORBITA'
     if (m === 'CAMINHAR' && this.planta) {
@@ -512,10 +572,14 @@ export class Visualizador {
       this.orbita.update()
       // corte automático: esconde a parede que fica entre a câmera e o interior (maquete de corte)
       const cam = this.camera.position
+      let cortadas = ''
       for (const g of this.paredes) {
-        const d = g.userData
-        g.visible = this.camadas.arq && d.nx * (cam.x - d.cx) + d.ny * (cam.z - d.cz) > -0.05
+        const d = g.userData, fora = d.nx * (cam.x - d.cx) + d.ny * (cam.z - d.cz) <= -0.05
+        g.visible = this.camadas.arq && !fora
+        if (fora) cortadas += `${d.parede},`
       }
+      // a captura entra no mesmo corte: quando muda o lado de onde se olha, recorta de novo
+      if (cortadas !== this.paredesCortadas) { this.paredesCortadas = cortadas; if (this.splat) this.agendarRecorte() }
     }
     if (this.modo === 'CAMINHAR') for (const g of this.paredes) g.visible = this.camadas.arq
     if (this.selecao) this.selecao.update()
@@ -525,7 +589,7 @@ export class Visualizador {
   imagem(): string { this.renderer.render(this.cena, this.camera); return this.renderer.domElement.toDataURL('image/jpeg', 0.92) }
 
   destruir() {
-    this.parar = true; cancelAnimationFrame(this.quadro)
+    this.parar = true; cancelAnimationFrame(this.quadro); clearTimeout(this.temporizadorRecorte)
     window.removeEventListener('keydown', this.onKey); window.removeEventListener('keyup', this.onKeyUp)
     this.splat?.dispose?.(); this.spark?.dispose?.(); this.orbita.dispose(); this.renderer.dispose(); this.renderer.domElement.remove()
   }

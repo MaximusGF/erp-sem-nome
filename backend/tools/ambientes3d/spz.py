@@ -13,7 +13,8 @@ As fórmulas de quantização seguem o código de referência (nianticlabs/spz, 
 Os eixos são gravados como estão no .ply (sem converter RDF -> RUB): assim o mesmo alinhamento salvo no ERP
 serve para o .ply e para o .spz da mesma captura.
 
-Uso:  python spz.py entrada.ply saida.spz [--opacidade-min 0.004] [--conferir]
+Uso:  python spz.py entrada.ply saida.spz [--opacidade-min 0.004] [--conferir] [--sem-limpeza]
+(por padrão tira as manchas soltas: veja limpar_manchas)
 Requer numpy (Colab ou o Python do sistema; o backend não precisa: ele só guarda o arquivo).
 """
 from __future__ import annotations
@@ -89,6 +90,22 @@ def filtrar(g: dict, opacidade_min: float) -> dict:
         ok &= np.isfinite(g[k]).all(axis=1)
     ok &= np.linalg.norm(g["rotacoes"], axis=1) > 0
     return {k: (v[ok] if isinstance(v, np.ndarray) else v) for k, v in g.items()}
+
+
+def limpar_manchas(g: dict) -> tuple[dict, int]:
+    """Tira as 'manchas soltas' (floaters): gaussianas grossas nas três direções, que o treino cria onde poucas fotos
+    chegaram e que aparecem como borrões. Superfícies de verdade (parede, piso, tecido) viram gaussianas achatadas,
+    finas em pelo menos uma direção. R = raio que contém 90% da cena, medido a partir do centro (mediana).
+      - menor eixo maior que 1% de R: volume, não superfície;
+      - maior eixo acima de 8% de R e quase transparente (opacidade < 0,3): névoa espalhada.
+    Na sala de teste isso tira cerca de 0,5% das gaussianas."""
+    pos = g["posicoes"].astype(np.float64)
+    r = float(np.percentile(np.linalg.norm(pos - np.median(pos, axis=0), axis=1), 90)) or 1.0
+    s = np.exp(g["escalas"].astype(np.float64))
+    alfa = 1 / (1 + np.exp(-g["opacidades"].astype(np.float64)))
+    mancha = (s.min(axis=1) > 0.01 * r) | ((s.max(axis=1) > 0.08 * r) & (alfa < 0.3))
+    fica = ~mancha
+    return {k: (v[fica] if isinstance(v, np.ndarray) else v) for k, v in g.items()}, int(mancha.sum())
 
 
 def _rotacoes_v3(q: np.ndarray) -> np.ndarray:
@@ -190,13 +207,17 @@ def conferir(g: dict, caminho: str | Path) -> dict:
     }
 
 
-def compactar(entrada: str | Path, saida: str | Path, opacidade_min: float = 0.004, verificar: bool = False) -> dict:
+def compactar(entrada: str | Path, saida: str | Path, opacidade_min: float = 0.004, verificar: bool = False,
+              limpar: bool = True) -> dict:
     g = ler_ply(entrada)
     total = len(g["posicoes"])
     g = filtrar(g, opacidade_min)
+    manchas = 0
+    if limpar:
+        g, manchas = limpar_manchas(g)
     tam = gravar_spz(g, saida)
-    r = {"gaussianas": total, "mantidas": len(g["posicoes"]), "mb_ply": round(Path(entrada).stat().st_size / 1e6, 1),
-         "mb_spz": round(tam / 1e6, 1)}
+    r = {"gaussianas": total, "mantidas": len(g["posicoes"]), "manchas_removidas": manchas,
+         "mb_ply": round(Path(entrada).stat().st_size / 1e6, 1), "mb_spz": round(tam / 1e6, 1)}
     if verificar:
         r["erro_max"] = conferir(g, saida)
     return r
@@ -207,4 +228,4 @@ if __name__ == "__main__":
     if len(a) < 2:
         print(__doc__); sys.exit(1)
     minimo = float(a[a.index("--opacidade-min") + 1]) if "--opacidade-min" in a else 0.004
-    print(compactar(a[0], a[1], minimo, "--conferir" in a))
+    print(compactar(a[0], a[1], minimo, "--conferir" in a, limpar="--sem-limpeza" not in a))
