@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.common import RegraNegocio
 from app.limite_login import ip_cliente
 from app.modules.ponto_facial import jornada, service as svc, totem as tot
 from app.modules.seguranca.service import Contexto, perm
@@ -215,6 +216,51 @@ def criar_totem(dados: TotemIn, ctx: Contexto = Depends(perm("RH_PONTO", "aprova
     db.commit()
     return {**tot._out(t), "codigo": codigo,
             "aviso": "Copie o código agora: ele não aparece de novo. Abra /totem no tablet e cole o código."}
+
+
+# claude-2 — o tablet pede autorização (público, limitado); o RH recebe o aviso, confere o número e aprova
+class PedidoTabletIn(BaseModel):
+    token_hash: str = Field(min_length=64, max_length=64)
+
+
+class DecisaoPedidoIn(BaseModel):
+    aprovar: bool
+    numero: str = Field(min_length=6, max_length=6)
+    nome: str | None = Field(default=None, max_length=60)
+    filial_id: int | None = None
+
+
+@router.post("/totem/pedido", status_code=201)
+def totem_pedir(dados: PedidoTabletIn, request: Request, db: Session = Depends(get_db)):
+    try:
+        p = tot.pedir(db, dados.token_hash, ip_cliente(request), request.headers.get("user-agent", ""))
+    except RegraNegocio as e:
+        raise HTTPException(422, str(e))
+    db.commit()
+    return {"numero": p.numero, "expira_em": p.expira_em}
+
+
+@router.get("/totem/pedido/{numero}")
+def totem_pedido(numero: str, h: str, db: Session = Depends(get_db)):
+    try:
+        return tot.situacao_pedido(db, numero, h)
+    except RegraNegocio as e:
+        raise HTTPException(404, str(e))
+
+
+@router.get("/totens/pedidos")
+def pedidos_tablet(ctx: Contexto = Depends(perm("RH_PONTO", "consultar")), db: Session = Depends(get_db)):
+    return tot.pedidos_pendentes(db)
+
+
+@router.post("/totens/pedidos/{id}/decidir")
+def decidir_pedido_tablet(id: int, dados: DecisaoPedidoIn, ctx: Contexto = Depends(perm("RH_PONTO", "aprovar")), db: Session = Depends(get_db)):
+    try:
+        p = tot.decidir_pedido(db, ctx, id, dados.aprovar, dados.numero, dados.nome, dados.filial_id)
+    except RegraNegocio as e:
+        raise HTTPException(422, str(e))
+    db.commit()
+    return {"status": p.status, "totem_id": p.totem_id}
 
 
 @router.post("/totens/{id}/desativar")

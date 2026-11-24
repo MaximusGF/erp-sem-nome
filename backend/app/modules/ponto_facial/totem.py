@@ -23,7 +23,7 @@ from app.modules.folha import v10_ponto as vp
 from app.modules.folha.models import Funcionario
 from app.modules.ponto_facial import jornada
 from app.modules.ponto_facial import service as svc
-from app.modules.ponto_facial.models import BiometriaFacial, TentativaFacial, Totem
+from app.modules.ponto_facial.models import BiometriaFacial, PedidoTablet, TentativaFacial, Totem
 
 MARGEM = 0.10            # o segundo rosto mais parecido precisa estar ao menos isso mais longe (sem dúvida de quem é)
 JANELA_REPETIDA = timedelta(minutes=2)  # a mesma pessoa de novo logo em seguida não gera outra batida
@@ -159,3 +159,101 @@ def marcar(db: Session, t: Totem, dados, extra: dict) -> dict:
             "tipo_batida": tipo, "rotulo_batida": jornada.ROTULO.get(tipo, "Batida extra"),
             "hora": tp.hora_rep, "nsr": tp.nsr, "aviso": aviso, "mensagem": tp.mensagem,
             "batidas": jornada.resumo_dia(db, f, agora.date())["batidas"]}
+
+
+# ---- claude-2 — pedido de autorização feito pelo tablet (o RH recebe o aviso e aprova) --------------------------------
+PEDIDO_MINUTOS = 15
+PEDIDOS_PENDENTES_MAX = 20     # no sistema inteiro (o pedido é público: limita abuso)
+PEDIDOS_POR_IP = 3             # por endereço, na janela de 15 minutos
+
+
+def _agora_utc():
+    from datetime import datetime
+    return datetime.utcnow()
+
+
+def pedir(db: Session, token_hash: str, ip: str | None, aparelho: str | None) -> PedidoTablet:
+    """O tablet gera o próprio código secreto e manda só o hash; recebe um número de 6 dígitos para mostrar ao RH."""
+    import re
+    if not re.fullmatch(r"[0-9a-f]{64}", token_hash or ""):
+        raise RegraNegocio("Pedido inválido")
+    agora = _agora_utc()
+    if db.scalar(select(Totem.id).where(Totem.token_hash == token_hash)):
+        raise RegraNegocio("Este tablet já está autorizado")
+    pendentes = list(db.scalars(select(PedidoTablet).where(PedidoTablet.status == "PENDENTE", PedidoTablet.expira_em > agora)))
+    existente = next((p for p in pendentes if p.token_hash == token_hash), None)
+    if existente:
+        return existente
+    if len(pendentes) >= PEDIDOS_PENDENTES_MAX:
+        raise RegraNegocio("Muitos pedidos aguardando o RH; tente de novo em alguns minutos")
+    if ip and sum(1 for p in pendentes if p.ip == ip) >= PEDIDOS_POR_IP:
+        raise RegraNegocio("Já há pedidos deste aparelho aguardando o RH; aguarde a resposta")
+    em_uso = {p.numero for p in pendentes}
+    numero = f"{secrets.randbelow(900000) + 100000}"
+    while numero in em_uso:
+        numero = f"{secrets.randbelow(900000) + 100000}"
+    p = PedidoTablet(numero=numero, token_hash=token_hash, ip=(ip or "")[:64] or None, aparelho=(aparelho or "")[:200] or None,
+                     expira_em=agora + timedelta(minutes=PEDIDO_MINUTOS))
+    db.add(p)
+    db.flush()
+    _avisar_rh(db, p)
+    return p
+
+
+def _avisar_rh(db: Session, p: PedidoTablet) -> None:
+    """Sino de quem autoriza tablets (RH_PONTO aprovar) em qualquer empresa e dos administradores."""
+    from app.modules.core.models import Coligada, Usuario
+    from app.modules.seguranca.service import permissoes
+    from app.modules.workflow.notificacoes import notificar
+    coligadas = list(db.scalars(select(Coligada.id)))
+    for u in db.scalars(select(Usuario).where(Usuario.ativo.is_(True))):
+        if not u.admin and not any("aprovar" in permissoes(db, u, c)[0].get("RH_PONTO", set()) for c in coligadas):
+            continue
+        notificar(db, u.id, "PONTO_TABLET", f"Tablet pedindo autorização · número {p.numero}",
+                  "Um tablet pediu para registrar ponto. Confira se o número na tela dele é o mesmo e aprove em RH › Ponto facial › Tablets.",
+                  link="/folha/ponto-facial?aba=tablets", chave=f"pedido-tablet-{p.id}", severidade="AVISO",
+                  origem_tipo="PEDIDO_TABLET", origem_id=p.id)
+
+
+def situacao_pedido(db: Session, numero: str, token_hash: str) -> dict:
+    p = db.scalar(select(PedidoTablet).where(PedidoTablet.numero == numero, PedidoTablet.token_hash == token_hash))
+    if p is None:
+        raise RegraNegocio("Pedido não encontrado")
+    if p.status == "PENDENTE" and p.expira_em <= _agora_utc():
+        return {"status": "EXPIRADO"}
+    out = {"status": p.status, "expira_em": p.expira_em}
+    if p.status == "APROVADO" and p.totem_id:
+        t = db.get(Totem, p.totem_id)
+        out.update({"nome": t.nome, "filial_id": t.filial_id})
+    return out
+
+
+def pedidos_pendentes(db: Session) -> list[dict]:
+    agora = _agora_utc()
+    return [{"id": p.id, "numero": p.numero, "aparelho": p.aparelho, "ip": p.ip, "criado_em": p.criado_em, "expira_em": p.expira_em}
+            for p in db.scalars(select(PedidoTablet).where(PedidoTablet.status == "PENDENTE", PedidoTablet.expira_em > agora)
+                                .order_by(PedidoTablet.id.desc()))]
+
+
+def decidir_pedido(db: Session, ctx, pedido_id: int, aprovar: bool, numero: str, nome: str | None, filial_id: int | None) -> PedidoTablet:
+    p = db.get(PedidoTablet, pedido_id)
+    if p is None or p.status != "PENDENTE" or p.expira_em <= _agora_utc():
+        raise RegraNegocio("Pedido não está mais aguardando (expirou ou já foi decidido)")
+    if (numero or "").strip() != p.numero:
+        raise RegraNegocio("O número não confere com o do pedido: confira a tela do tablet")
+    if aprovar:
+        if not nome or not nome.strip():
+            raise RegraNegocio("Dê um nome ao tablet (ex.: Recepção)")
+        if filial_id not in (ctx.filiais_ids or []):
+            raise RegraNegocio("Filial fora do seu acesso")
+        t = Totem(nome=nome.strip()[:60], filial_id=filial_id, token_hash=p.token_hash, criado_por_id=ctx.usuario.id)
+        db.add(t)
+        db.flush()
+        p.totem_id = t.id
+    p.status = "APROVADO" if aprovar else "RECUSADO"
+    p.decidido_por_id, p.decidido_em = ctx.usuario.id, _agora_utc()
+    from app.modules.workflow.models import Notificacao
+    for n in db.scalars(select(Notificacao).where(Notificacao.origem_tipo == "PEDIDO_TABLET", Notificacao.origem_id == p.id,
+                                                  Notificacao.resolvida_em.is_(None))):
+        n.resolvida_em = _agora_utc()  # o aviso some do sino de todo o RH
+    return p

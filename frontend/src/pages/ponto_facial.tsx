@@ -37,9 +37,9 @@ const noApp = () => !!(window as any).Capacitor?.isNativePlatform?.()
 const lerServidor = () => { try { return localStorage.getItem(CHAVE_SERVIDOR) || '' } catch { return '' } }
 
 /** Chamada do tablet da empresa: só o código do tablet (sem login de pessoa). No app, vai pela camada nativa (sem CORS). */
-async function doTablet(codigo: string, caminho: string, corpo?: unknown) {
-  const method = corpo === undefined && caminho.endsWith('estado') ? 'GET' : 'POST'
-  const headers: Record<string, string> = { 'X-Totem-Token': codigo, ...(corpo !== undefined ? { 'Content-Type': 'application/json' } : {}) }
+async function doTablet(codigo: string, caminho: string, corpo?: unknown, metodo?: 'GET' | 'POST') {
+  const method = metodo ?? (corpo === undefined && caminho.endsWith('estado') ? 'GET' : 'POST')
+  const headers: Record<string, string> = { ...(codigo ? { 'X-Totem-Token': codigo } : {}), ...(corpo !== undefined ? { 'Content-Type': 'application/json' } : {}) }
   const erro = (d: any, status: number) => Object.assign(new Error(typeof d?.detail === 'string' ? d.detail : 'Falha ao falar com o servidor'), { status })
   const http = (window as any).Capacitor?.Plugins?.CapacitorHttp
   if (noApp() && http) {
@@ -521,7 +521,7 @@ function Miniatura({ id }: { id: number }) {
 }
 
 export function GestaoPontoFacial() {
-  const [aba, setAba] = useState<'indicadores' | 'almoco' | 'cadastros' | 'tentativas' | 'tablets'>('indicadores')
+  const [aba, setAba] = useState<'indicadores' | 'almoco' | 'cadastros' | 'tentativas' | 'tablets'>(() => new URLSearchParams(window.location.search).get('aba') === 'tablets' ? 'tablets' : 'indicadores')
   const [bios, setBios] = useState<any[]>([])
   const [ts, setTs] = useState<any[]>([])
   const [regras, setRegras] = useState<any[]>([])
@@ -651,7 +651,36 @@ function Tablets({ setErro }: { setErro: (e: string) => void }) {
   }
   const nomeFilial = (id: number) => { const f = filiais.find((x: any) => x.id === id); return f ? (f.nome_fantasia || f.razao_social || f.nome) : id }
   const endereco = novo ? `${window.location.origin}/totem` : ''
+  // claude-2 — pedidos feitos pelo próprio tablet: o RH confere o número na tela dele e aprova (sem digitar código)
+  const [pedidos, setPedidos] = useState<any[]>([])
+  const [decisao, setDecisao] = useState<Record<number, any>>({})
+  const lerPedidos = useCallback(() => { api<any[]>(`${F}/totens/pedidos`).then(setPedidos).catch(() => undefined) }, [])
+  useEffect(() => { lerPedidos(); const t = setInterval(lerPedidos, 8000); return () => clearInterval(t) }, [lerPedidos])
+  const decidir = async (p: any, aprovar: boolean) => {
+    const d = decisao[p.id] ?? {}
+    try {
+      await api(`${F}/totens/pedidos/${p.id}/decidir`, { body: { aprovar, numero: (d.numero ?? '').trim(), nome: d.nome ?? '', filial_id: Number(d.filial_id ?? filiais[0]?.id) } })
+      setDecisao(x => ({ ...x, [p.id]: undefined })); lerPedidos(); carregar(); setErro('')
+    } catch (e: any) { setErro(e.message) }
+  }
+  const aparelho = (ua: string | null) => !ua ? '—' : /Android/i.test(ua) ? 'Android' : /iPad|iPhone/i.test(ua) ? 'iPad/iPhone' : /Windows/i.test(ua) ? 'Windows' : /Mac OS/i.test(ua) ? 'Mac' : 'Navegador'
   return <>
+    {pedidos.length > 0 && <div className="card fp-pedidos">
+      <h3>Tablets pedindo autorização ({pedidos.length})</h3>
+      <p className="muted">Confira se o número abaixo é o mesmo que aparece na tela do tablet e digite-o para aprovar. Pedido vale 15 minutos.</p>
+      {pedidos.map(p => { const d = decisao[p.id] ?? {}; const set = (k: string, v: any) => setDecisao(x => ({ ...x, [p.id]: { ...(x[p.id] ?? {}), [k]: v } }))
+        return <div key={p.id} className="fp-pedido">
+          <div><span className="fp-numero">{p.numero}</span><span className="muted"> {aparelho(p.aparelho)} · pedido às {hora(p.criado_em)}</span></div>
+          <div className="form">
+            <label>Número na tela do tablet<input inputMode="numeric" maxLength={6} value={d.numero ?? ''} onChange={e => set('numero', e.target.value.replace(/\D/g, ''))} placeholder="6 dígitos" /></label>
+            <label>Nome do tablet<input value={d.nome ?? ''} onChange={e => set('nome', e.target.value)} placeholder="Ex.: Recepção da loja" /></label>
+            <label>Filial<select value={d.filial_id ?? filiais[0]?.id ?? ''} onChange={e => set('filial_id', e.target.value)}>
+              {filiais.map((f: any) => <option key={f.id} value={f.id}>{f.nome_fantasia || f.razao_social || f.nome}</option>)}</select></label>
+          </div>
+          <div className="botoes"><button className="perigo" onClick={() => decidir(p, false)} disabled={(d.numero ?? '').length !== 6}>Recusar</button>
+            <button className="primario" onClick={() => decidir(p, true)} disabled={(d.numero ?? '').length !== 6 || (d.nome ?? '').trim().length < 2}>Aprovar</button></div>
+        </div> })}
+    </div>}
     <p className="muted">O tablet fica na empresa: o colaborador toca em “Bater ponto”, olha para a câmera e o sistema reconhece quem é. Cada tablet recebe um código, mostrado uma única vez.</p>
     <p><a href="/ponto-app.html" target="_blank" rel="noopener">Baixar e instalar o app IJP Ponto</a> <span className="muted">— Android (APK), iPhone/iPad e computador</span></p>
     <div className="botoes" style={{ justifyContent: 'flex-start' }}><button onClick={() => setForm({ nome: '', filial_id: filiais[0]?.id ?? '' })}>Autorizar tablet</button></div>
@@ -683,6 +712,7 @@ function Tablets({ setErro }: { setErro: (e: string) => void }) {
 
 // ---- Tablet da empresa (página pública /totem): toque, rosto, nome e horários -------------------------------------------
 const CHAVE_TABLET = 'erp_tablet_ponto'
+const CHAVE_PEDIDO = 'erp_tablet_pedido'  // claude-2 — pedido de autorização em andamento
 const lerTablet = () => { try { return localStorage.getItem(CHAVE_TABLET) || '' } catch { return '' } }
 
 export function TotemPonto() {
@@ -694,6 +724,38 @@ export function TotemPonto() {
   const [lendo, setLendo] = useState(false)
   const [res, setRes] = useState<any>(null)
   const [agora, setAgora] = useState(new Date())
+  // claude-2 — pedido de autorização: o código secreto nasce aqui; o servidor só recebe o hash e devolve um número
+  const [pedido, setPedido] = useState<any>(() => { try { return JSON.parse(localStorage.getItem(CHAVE_PEDIDO) || 'null') } catch { return null } })
+  const [pedindo, setPedindo] = useState(false)
+  const gravarPedido = (p: any) => { setPedido(p); try { if (p) localStorage.setItem(CHAVE_PEDIDO, JSON.stringify(p)); else localStorage.removeItem(CHAVE_PEDIDO) } catch { /* sem armazenamento */ } }
+  const pedirAutorizacao = async () => {
+    setPedindo(true); setErro('')
+    try {
+      if (!crypto?.subtle) throw new Error('Abra o sistema pelo endereço seguro (https) para pedir a autorização')
+      if (noApp()) try { localStorage.setItem(CHAVE_SERVIDOR, servidor.trim().replace(/\/+$/, '')) } catch { /* segue */ }
+      const bytes = crypto.getRandomValues(new Uint8Array(24))
+      const segredo = 'tablet-' + btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+      const h = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(segredo)))).map(b => b.toString(16).padStart(2, '0')).join('')
+      const r = await doTablet('', '/totem/pedido', { token_hash: h }, 'POST')
+      gravarPedido({ numero: r.numero, segredo, hash: h })
+    } catch (e: any) { setErro(e.message) } finally { setPedindo(false) }
+  }
+  useEffect(() => {
+    if (codigo || !pedido) return
+    const ver = async () => {
+      try {
+        const s = await doTablet('', `/totem/pedido/${pedido.numero}?h=${pedido.hash}`, undefined, 'GET')
+        if (s.status === 'APROVADO') {
+          try { localStorage.setItem(CHAVE_TABLET, pedido.segredo) } catch { /* vale só nesta aba */ }
+          gravarPedido(null); setCodigo(pedido.segredo)
+        } else if (s.status === 'RECUSADO') { gravarPedido(null); setErro('O RH recusou o pedido deste tablet.') }
+        else if (s.status === 'EXPIRADO') { gravarPedido(null); setErro('O pedido expirou (15 minutos). Peça de novo.') }
+      } catch (e: any) { if (e.status === 404) { gravarPedido(null); setErro('Pedido não encontrado. Peça de novo.') } }
+    }
+    ver()
+    const t = setInterval(ver, 4000)
+    return () => clearInterval(t)
+  }, [codigo, pedido])  // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const i = setInterval(() => setAgora(new Date()), 1000); return () => clearInterval(i) }, [])
   useEffect(() => { if (codigo) carregarDetector().catch(() => undefined) }, [codigo])  // pronto antes do 1º toque
   useEffect(() => {
@@ -707,11 +769,22 @@ export function TotemPonto() {
   useEffect(() => { if (!res) return; const t = setTimeout(() => setRes(null), res.resultado === 'APROVADA' || res.resultado === 'JA_REGISTRADA' ? 9000 : 6000); return () => clearTimeout(t) }, [res])
   const fim = useCallback((r: any, e?: string) => { setLendo(false); setRes(r ?? { resultado: 'ERRO', mensagem: e || 'Não foi possível ler o rosto' }) }, [])
 
+  if (!codigo && pedido) return <div className="totem"><div className="totem-caixa">
+    <h1>Aguardando o RH</h1>
+    <p>O RH recebeu um aviso. Mostre este número para quem vai aprovar:</p>
+    <p className="totem-numero">{pedido.numero}</p>
+    <p className="muted">Assim que o RH aprovar, este tablet libera sozinho. O pedido vale 15 minutos.</p>
+    {erro && <div className="erro">{erro}</div>}
+    <button className="totem-cancelar" onClick={() => { gravarPedido(null); setErro('') }}>Cancelar pedido</button>
+  </div></div>
+
   if (!codigo) return <div className="totem"><div className="totem-caixa">
     <img src="/marca/logo-ijp-olive.png" alt="Grupo IJP" className="totem-logo" onError={e => { (e.target as HTMLImageElement).style.display = 'none' }} />
     <h1>Ponto pelo rosto</h1>
-    <p>Este tablet ainda não foi autorizado. Peça ao RH o código do tablet (RH › Ponto facial › Tablets) e cole abaixo.</p>
+    <p>Este tablet ainda não foi autorizado. Peça a autorização ao RH: ele recebe um aviso e aprova em RH › Ponto facial › Tablets.</p>
     {erro && <div className="erro">{erro}</div>}
+    <button className="primario totem-botao" disabled={pedindo || (noApp() && !/^https?:\/\/\S+$/.test(servidor.trim()))} onClick={pedirAutorizacao}>{pedindo ? 'Enviando…' : 'Pedir autorização ao RH'}</button>
+    <details className="totem-alternativa"><summary>Já tenho o código do tablet</summary>
     {noApp() && <label className="totem-rotulo">Endereço do sistema
       <input className="totem-campo" value={servidor} onChange={e => setServidor(e.target.value)} inputMode="url" autoCapitalize="none" placeholder="https://…" /></label>}
     <label className="totem-rotulo">Código do tablet
@@ -723,6 +796,7 @@ export function TotemPonto() {
       } catch { /* sem armazenamento: vale só nesta aba */ }
       setCodigo(digitado.trim())
     }}>Autorizar este tablet</button>
+    </details>
   </div></div>
 
   const ok = res && (res.resultado === 'APROVADA' || res.resultado === 'JA_REGISTRADA')

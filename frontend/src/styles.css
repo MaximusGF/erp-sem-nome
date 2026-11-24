@@ -1125,6 +1125,14 @@ input::-ms-reveal, input::-ms-clear { display: none; } /* claude-2 — sem o olh
 .stu-dicas { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: .88rem; color: var(--muted); }
 .stu-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-bottom: 12px; }
 .stu-cards .card { display: grid; gap: 4px; text-align: left; cursor: pointer; }
+/* claude-2 — ponto facial: tablet pede autorização ao RH (número de 6 dígitos) */
+.totem-numero { font-size: clamp(3rem, 12vw, 5.5rem); font-weight: 600; letter-spacing: .18em; color: var(--olive-texto); margin: 8px 0; font-variant-numeric: tabular-nums; }
+.totem-alternativa { margin-top: 14px; text-align: left; }
+.totem-alternativa summary { cursor: pointer; color: var(--muted); }
+.fp-pedidos { display: grid; gap: 10px; margin-bottom: 14px; border-color: var(--warning-borda); background: var(--warning-bg); }
+.fp-pedidos h3 { margin: 0; }
+.fp-pedido { display: grid; gap: 8px; padding: 10px; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--border); }
+.fp-numero { font-size: 1.8rem; font-weight: 600; letter-spacing: .14em; color: var(--olive-texto); font-variant-numeric: tabular-nums; }
 /* claude-2 — Studio: alterações aguardando conexão e engenharia */
 .stu-pend { font-size: .8rem; padding: 4px 10px; border-radius: 999px; background: var(--warning-bg); color: var(--warning); border: 1px solid var(--warning-borda); }
 .stu-chapas { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
