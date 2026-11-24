@@ -215,8 +215,12 @@ def test_importar_ambiente_3d_em_mm_e_arquivos(client, tmp_path, monkeypatch):
     nos = _cena(client, rev)["nos"]
     sala = next(n for n in nos if n["tipo"] == "AMBIENTE")
     assert sala["propriedades"]["contorno_mm"][1] == [4820.0, 0.0] and sala["propriedades"]["pe_direito_mm"] == 2770.0
-    moveis = [n for n in nos if n["pai"] == sala["chave"]]
+    moveis = [n for n in nos if n["pai"] == sala["chave"] and n["tipo"] == "OBJETO"]
     assert len(moveis) == len(amb["itens"]) and all(m["dimensoes_mm"] for m in moveis)
+    # porta e janela do Ambientes 3D viram aberturas presas às paredes, em mm
+    abs_ = {n["propriedades"]["tipo_abertura"]: n for n in nos if n["tipo"] == "ABERTURA"}
+    assert abs_["PORTA"]["propriedades"]["parede"] == 0 and abs_["PORTA"]["propriedades"]["distancia_mm"] == 250.0
+    assert abs_["JANELA"]["dimensoes_mm"] == [1470.0, 120, 1250.0] and abs_["JANELA"]["propriedades"]["peitoril_mm"] == 1000.0
     assert client.get(f"{S}/projetos/{p['id']}").json()["ambientes"][0]["area_m2"] == round(4.82 * 3.92, 2)
     client.post(f"{S}/revisoes/{rev}/desfazer", json={"versao_base": 2})
     assert not any(n["tipo"] == "AMBIENTE" for n in _cena(client, rev)["nos"])
@@ -244,3 +248,75 @@ def test_assinatura_s3_confere_com_os_exemplos_da_aws():
     assert auth.endswith("Signature=f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41")
     url = url_pre_assinada("examplebucket.s3.amazonaws.com", "/test.txt", k, s, "us-east-1", quando, 86400)
     assert parse_qs(urlparse(url).query)["X-Amz-Signature"] == ["aeeed9bbccd4d02ee5c0109b86d86835f995330da4c265957d157751f604d404"]
+
+
+def test_paredes_e_aberturas_mover_dividir_unir_e_desfazer(client):
+    """Etapa 2 do aditivo: paredes reais (altura, espessura, cor por parede), arrastar a parede leva as aberturas
+    junto, abertura não sai da parede nem passa da altura, e o desfazer volta tudo exatamente."""
+    p = _projeto(client)
+    rev = p["revisao_atual"]["id"]
+    pav = _no(_cena(client, rev), "PAVIMENTO")["chave"]
+    v = 1
+    def cmd(tipo, dados, ok=True):
+        nonlocal v
+        r = _cmd(client, rev, v, tipo, dados)
+        assert (r.status_code == 200) == ok, r.text
+        if ok:
+            v = r.json()["versao"]
+        return r
+    sala = cmd("no.criar", {"tipo": "AMBIENTE", "pai": pav, "nome": "Sala", "propriedades": SALA}).json()["chave"]
+    # porta na parede 1 (x = 5000, de y = 0 a 4000), a 1000 mm do início; janela na parede 0
+    porta = cmd("no.criar", {"tipo": "ABERTURA", "pai": sala, "nome": "Porta", "propriedades":
+                             {"tipo_abertura": "PORTA", "parede": 1, "distancia_mm": 1000}}).json()["chave"]
+    janela = cmd("no.criar", {"tipo": "ABERTURA", "pai": sala, "nome": "Janela", "dimensoes_mm": [1500, 120, 1200],
+                              "propriedades": {"tipo_abertura": "JANELA", "parede": 0, "distancia_mm": 1000}}).json()["chave"]
+    c = _cena(client, rev)
+    assert _no(c, nome="Porta")["dimensoes_mm"] == [800, 40, 2100] and _no(c, nome="Janela")["propriedades"]["peitoril_mm"] == 1000
+    # não cabe / sobrepõe / passa da altura → recusado
+    cmd("no.criar", {"tipo": "ABERTURA", "pai": sala, "nome": "Grande", "dimensoes_mm": [4500, 120, 2100],
+                     "propriedades": {"tipo_abertura": "PORTA", "parede": 1, "distancia_mm": 0}}, ok=False)
+    r = cmd("no.criar", {"tipo": "ABERTURA", "pai": sala, "nome": "Outra", "propriedades":
+                         {"tipo_abertura": "PORTA", "parede": 1, "distancia_mm": 1500}}, ok=False)
+    assert "se sobrepõem" in r.json()["detail"]
+    cmd("no.propriedades", {"chave": janela, "propriedades": {"peitoril_mm": 1600}}, ok=False)
+    cmd("parede.ajustar", {"chave": sala, "parede": 0, "altura_mm": 2000}, ok=False)  # cortaria a janela
+    # parede 0 (y = 0) vai 500 mm para fora: as vizinhas esticam; a porta (parede 1) fica no mesmo lugar do mundo
+    cmd("parede.mover", {"chave": sala, "parede": 0, "deslocamento_mm": 500})
+    c = _cena(client, rev)
+    amb = _no(c, nome="Sala")["propriedades"]
+    assert amb["contorno_mm"][:2] == [[0, -500], [5000, -500]]
+    assert _no(c, nome="Porta")["propriedades"]["distancia_mm"] == 1500  # 500 a mais desde o novo início
+    assert _no(c, nome="Janela")["propriedades"]["distancia_mm"] == 1000
+    # altura, espessura e cor só da parede 2
+    cmd("parede.ajustar", {"chave": sala, "parede": 2, "altura_mm": 1100, "espessura_mm": 150, "cor": "#AABBCC"})
+    assert _no(_cena(client, rev), nome="Sala")["propriedades"]["paredes"][2] == {"altura_mm": 1100.0, "espessura_mm": 150.0, "cor": "#AABBCC"}
+    cmd("parede.ajustar", {"chave": sala, "parede": 2, "altura_mm": 50}, ok=False)
+    # dividir a parede 1 a 1000 mm: a porta (a 1500) passa para a parede nova; dividir no meio da porta é recusado
+    cmd("parede.dividir", {"chave": sala, "parede": 1, "distancia_mm": 1800}, ok=False)
+    cmd("parede.dividir", {"chave": sala, "parede": 1, "distancia_mm": 1000})
+    c = _cena(client, rev)
+    assert len(_no(c, nome="Sala")["propriedades"]["contorno_mm"]) == 5
+    assert _no(c, nome="Porta")["propriedades"] | {} == {**_no(c, nome="Porta")["propriedades"], "parede": 2, "distancia_mm": 500}
+    assert _no(c, nome="Sala")["propriedades"]["paredes"][3]["cor"] == "#AABBCC"  # a parede de cor andou um índice
+    # canto novo empurrado 300 mm para fora (vira um nicho) e depois tirado: volta a ser uma parede só
+    cmd("parede.vertice", {"chave": sala, "vertice": 2, "posicao_mm": [5300, 500]})
+    cmd("parede.vertice", {"chave": sala, "vertice": 2, "posicao_mm": [5000, 500]})
+    cmd("parede.unir", {"chave": sala, "vertice": 2})
+    c = _cena(client, rev)
+    assert len(_no(c, nome="Sala")["propriedades"]["contorno_mm"]) == 4
+    assert _no(c, nome="Porta")["propriedades"]["parede"] == 1 and _no(c, nome="Porta")["propriedades"]["distancia_mm"] == 1500
+    # mover a abertura pelo lado da parede; duplicar põe a cópia ao lado
+    cmd("no.propriedades", {"chave": porta, "propriedades": {"distancia_mm": 300}})
+    cmd("no.duplicar", {"chave": porta})
+    assert sorted(n["propriedades"]["distancia_mm"] for n in _cena(client, rev)["nos"] if n["tipo"] == "ABERTURA" and n["propriedades"]["parede"] == 1) == [300, 1200]
+    cmd("no.reparentar", {"chave": porta, "pai": pav}, ok=False)
+    # desfazer tudo volta exatamente ao começo (sala retangular de 5000 x 4000, porta a 1000 mm)
+    while True:
+        r = client.post(f"{S}/revisoes/{rev}/desfazer", json={"versao_base": v})
+        if r.status_code != 200:
+            break
+        v = r.json()["versao"]
+        if len([n for n in _cena(client, rev)["nos"] if n["tipo"] == "ABERTURA"]) == 2 and                 _no(_cena(client, rev), nome="Sala")["propriedades"].get("paredes") is None and                 _no(_cena(client, rev), nome="Sala")["propriedades"]["contorno_mm"] == SALA["contorno_mm"]:
+            break
+    c = _cena(client, rev)
+    assert _no(c, nome="Porta")["propriedades"]["distancia_mm"] == 1000 and _no(c, nome="Porta")["propriedades"]["parede"] == 1

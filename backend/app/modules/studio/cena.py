@@ -21,9 +21,15 @@ from sqlalchemy.orm import Session
 from app.common import RegraNegocio
 from app.modules.studio.models import NoCena, RevisaoStudio
 
-TIPOS = ("IMOVEL", "PAVIMENTO", "AMBIENTE", "GRUPO", "OBJETO")
+TIPOS = ("IMOVEL", "PAVIMENTO", "AMBIENTE", "GRUPO", "OBJETO", "ABERTURA")
 PAIS = {"PAVIMENTO": {"IMOVEL"}, "AMBIENTE": {"PAVIMENTO"}, "GRUPO": {"PAVIMENTO", "AMBIENTE", "GRUPO"},
-        "OBJETO": {"PAVIMENTO", "AMBIENTE", "GRUPO", "OBJETO"}}
+        "OBJETO": {"PAVIMENTO", "AMBIENTE", "GRUPO", "OBJETO"}, "ABERTURA": {"AMBIENTE"}}
+# arquitetura (etapa 2 do aditivo): as paredes são as arestas do contorno do ambiente (a planta 2D e o 3D são o mesmo
+# dado); cada parede pode ter altura, espessura e cor próprias. Porta, janela e passagem são nós ABERTURA filhos do
+# ambiente, presos a uma parede pela distância desde o início dela: mexer a parede leva a abertura junto.
+TIPOS_ABERTURA = ("PORTA", "JANELA", "PASSAGEM")
+ABERTURA_PADRAO = {"PORTA": ([800, 40, 2100], 0), "JANELA": ([1200, 40, 1200], 1000), "PASSAGEM": ([900, 40, 2100], 0)}
+ESPESSURA_PADRAO_MM = 120
 LIMITE_MM = 1_000_000          # 1 km a partir da origem do imóvel
 DIMENSAO_MAX_MM = 100_000
 PROPS_MAX = 20_000             # bytes de JSON por nó
@@ -102,7 +108,52 @@ def _validar_props(tipo: str, props: dict) -> dict:
             if not 2000 <= pd <= 8000:
                 raise RegraNegocio("Pé-direito de 2.000 a 8.000 mm")
             props["pe_direito_mm"] = pd
+        if props.get("paredes") is not None:
+            n = len(props.get("contorno_mm") or [])
+            props["paredes"] = [_parede_valor(x) for x in _paredes(props, n)]
+    if tipo == "ABERTURA":
+        t = props.get("tipo_abertura", "PORTA")
+        if t not in TIPOS_ABERTURA:
+            raise RegraNegocio("Abertura: porta, janela ou passagem")
+        try:
+            props["parede"] = int(props.get("parede", 0))
+            props["distancia_mm"] = float(props.get("distancia_mm", 0))
+            props["peitoril_mm"] = float(props.get("peitoril_mm", ABERTURA_PADRAO[t][1]))
+        except (TypeError, ValueError):
+            raise RegraNegocio("Abertura: parede, distância e peitoril numéricos")
+        if not all(math.isfinite(props[k]) for k in ("distancia_mm", "peitoril_mm")):
+            raise RegraNegocio("Abertura: valores inválidos")
+        props["tipo_abertura"] = t
+        if props.setdefault("lado", "ESQUERDA") not in ("ESQUERDA", "DIREITA"):
+            raise RegraNegocio("Lado da dobradiça: esquerda ou direita")
+        if int(props.setdefault("folhas", 1)) not in (1, 2):
+            raise RegraNegocio("Folhas: 1 ou 2")
     return props
+
+
+def _paredes(props: dict, n: int) -> list[dict]:
+    """Uma entrada por aresta do contorno (só com o que difere do padrão do ambiente)."""
+    lst = props.get("paredes") or []
+    return [dict(lst[i]) if i < len(lst) and isinstance(lst[i], dict) else {} for i in range(n)]
+
+
+def _parede_valor(p: dict) -> dict:
+    out = {}
+    if p.get("altura_mm") is not None:
+        out["altura_mm"] = float(p["altura_mm"])
+        if not 100 <= out["altura_mm"] <= 8000:
+            raise RegraNegocio("Altura da parede de 100 a 8.000 mm")
+    if p.get("espessura_mm") is not None:
+        out["espessura_mm"] = float(p["espessura_mm"])
+        if not 30 <= out["espessura_mm"] <= 1000:
+            raise RegraNegocio("Espessura da parede de 30 a 1.000 mm")
+    if p.get("cor") is not None:
+        out["cor"] = _material_valor({"cor": p["cor"]})["cor"]
+    return out
+
+
+def _comprimentos(c: list) -> list[float]:
+    return [math.dist(c[i], c[(i + 1) % len(c)]) for i in range(len(c))]
 
 
 # ---- acesso aos nós -----------------------------------------------------------------------------------------------
@@ -174,9 +225,22 @@ def _criar(db: Session, r: RevisaoStudio, d: dict):
         n.lx, n.ly, n.lz = _dimensoes(d["dimensoes_mm"])
     if tipo == "AMBIENTE" and "contorno_mm" not in json.loads(n.propriedades):
         raise RegraNegocio("Ambiente precisa do contorno (vértices em mm)")
+    if tipo == "ABERTURA" and n.lx is None:
+        n.lx, n.ly, n.lz = ABERTURA_PADRAO[json.loads(n.propriedades)["tipo_abertura"]][0]
     db.add(n)
     db.flush()
+    if tipo == "ABERTURA":
+        validar_aberturas(db, r, pai)
     return {"chave": chave}, {"tipo": "no.remover", "dados": {"chave": chave}}
+
+
+def _revalidar(db: Session, r, n: NoCena) -> None:
+    """Depois de mudar uma abertura ou um ambiente, as aberturas do ambiente continuam cabendo nas paredes."""
+    db.flush()
+    if n.tipo == "ABERTURA":
+        validar_aberturas(db, r, _no(db, r, n.pai_chave))
+    elif n.tipo == "AMBIENTE":
+        validar_aberturas(db, r, n)
 
 
 def _transformar(db: Session, r, d: dict):
@@ -192,6 +256,7 @@ def _dimensionar(db: Session, r, d: dict):
     _livre(n)
     antes = [n.lx, n.ly, n.lz]
     n.lx, n.ly, n.lz = _dimensoes(d.get("dimensoes_mm"))
+    _revalidar(db, r, n)
     inv = {"chave": n.chave, "dimensoes_mm": antes} if None not in antes else None
     return {"chave": n.chave}, ({"tipo": "no.dimensionar", "dados": inv} if inv else None)
 
@@ -212,6 +277,7 @@ def _propriedades(db: Session, r, d: dict):
     n.propriedades = json.dumps(_validar_props(n.tipo, atuais), ensure_ascii=False)
     if n.tipo == "AMBIENTE" and "contorno_mm" not in atuais:
         raise RegraNegocio("Ambiente precisa do contorno")
+    _revalidar(db, r, n)
     return {"chave": n.chave}, {"tipo": "no.propriedades", "dados": {"chave": n.chave, "propriedades": antes}}
 
 
@@ -229,8 +295,8 @@ def _simples(campo: str, conv, rotulo: str):
 def _reparentar(db: Session, r, d: dict):
     n = _no(db, r, d.get("chave"))
     _livre(n)
-    if n.tipo in ("IMOVEL",):
-        raise RegraNegocio("O imóvel não tem pai")
+    if n.tipo in ("IMOVEL", "ABERTURA"):
+        raise RegraNegocio("O imóvel não tem pai" if n.tipo == "IMOVEL" else "A abertura fica na parede do seu ambiente")
     novo = _no(db, r, d.get("pai"))
     if novo.tipo not in PAIS[n.tipo]:
         raise RegraNegocio(f"{n.tipo.lower().capitalize()} não pode ficar dentro de {novo.tipo.lower()}")
@@ -287,8 +353,14 @@ def _duplicar(db: Session, r, d: dict):
         if x is raiz:
             c.px, c.py, c.pz = x.px + desloc[0], x.py + desloc[1], x.pz + desloc[2]
             c.ordem = _proxima_ordem(db, r, x.pai_chave)
+            if x.tipo == "ABERTURA":  # a cópia vai para o lado, na mesma parede
+                p = json.loads(x.propriedades)
+                p["distancia_mm"] = float(p["distancia_mm"]) + (x.lx or 0) + 100
+                c.propriedades = json.dumps(p, ensure_ascii=False)
         db.add(c)
     db.flush()
+    if raiz.tipo == "ABERTURA":
+        validar_aberturas(db, r, _no(db, r, raiz.pai_chave))
     return {"chave": novas[raiz.chave], "chaves": list(novas.values())}, \
         {"tipo": "no.remover", "dados": {"chave": novas[raiz.chave]}}
 
@@ -383,6 +455,231 @@ def _componente_cmd(db: Session, r, d: dict):
     return _componente(db, r, d)
 
 
+# ---- arquitetura: paredes e aberturas -----------------------------------------------------------------------------
+
+def _aberturas(db: Session, r, amb: NoCena) -> list[NoCena]:
+    return [n for n in _vivos(db, r) if n.pai_chave == amb.chave and n.tipo == "ABERTURA"]
+
+
+def validar_aberturas(db: Session, r, amb: NoCena) -> None:
+    """Toda abertura cabe na sua parede (comprimento e altura) e não encosta em outra da mesma parede."""
+    props = json.loads(amb.propriedades or "{}")
+    c = props.get("contorno_mm") or []
+    n, comp = len(c), _comprimentos(c)
+    paredes, pd = _paredes(props, n), float(props.get("pe_direito_mm") or 2700)
+    por_parede: dict[int, list] = {}
+    for a in _aberturas(db, r, amb):
+        p = json.loads(a.propriedades or "{}")
+        i = p.get("parede")
+        if not isinstance(i, int) or not 0 <= i < n:
+            raise RegraNegocio(f"{a.nome}: parede inexistente")
+        larg, alt, dist, peit = a.lx or 0, a.lz or 0, float(p.get("distancia_mm", 0)), float(p.get("peitoril_mm", 0))
+        if dist < -0.01 or dist + larg > comp[i] + 0.01:
+            raise RegraNegocio(f"{a.nome} não cabe na parede {i + 1} ({comp[i]:,.0f} mm)".replace(",", "."))
+        h = paredes[i].get("altura_mm") or pd
+        if peit < -0.01 or peit + alt > h + 0.01:
+            raise RegraNegocio(f"{a.nome} passa da altura da parede {i + 1} ({h:,.0f} mm)".replace(",", "."))
+        por_parede.setdefault(i, []).append((dist, dist + larg, a.nome))
+    for i, faixas in por_parede.items():
+        faixas.sort()
+        for (_, fim, nome), (ini, _, outro) in zip(faixas, faixas[1:]):
+            if ini < fim - 0.01:
+                raise RegraNegocio(f"{nome} e {outro} se sobrepõem na parede {i + 1}")
+
+
+def _ambiente_livre(db: Session, r, d: dict) -> NoCena:
+    n = _no(db, r, d.get("chave"))
+    if n.tipo != "AMBIENTE":
+        raise RegraNegocio("Escolha um ambiente")
+    _livre(n)
+    return n
+
+
+def _foto(db: Session, r, amb: NoCena) -> dict:
+    props = json.loads(amb.propriedades or "{}")
+    return {"chave": amb.chave, "contorno_mm": props["contorno_mm"], "paredes": props.get("paredes"),
+            "aberturas": {a.chave: {k: json.loads(a.propriedades)[k] for k in ("parede", "distancia_mm")}
+                          for a in _aberturas(db, r, amb)}}
+
+
+def _nova_geometria(db: Session, r, amb: NoCena, contorno: list, paredes: list | None, posicoes: dict) -> dict:
+    """Grava contorno, paredes e a posição das aberturas; valida tudo; devolve o inverso (a foto de antes)."""
+    antes = _foto(db, r, amb)
+    props = json.loads(amb.propriedades or "{}")
+    props["contorno_mm"] = contorno
+    if paredes is None:
+        props.pop("paredes", None)
+    else:
+        props["paredes"] = paredes
+    amb.propriedades = json.dumps(_validar_props("AMBIENTE", props), ensure_ascii=False)
+    for a in _aberturas(db, r, amb):
+        if a.chave in posicoes:
+            p = json.loads(a.propriedades)
+            p["parede"] = int(posicoes[a.chave]["parede"])
+            p["distancia_mm"] = round(float(posicoes[a.chave]["distancia_mm"]), 3)
+            a.propriedades = json.dumps(p, ensure_ascii=False)
+    db.flush()
+    validar_aberturas(db, r, amb)
+    return {"tipo": "ambiente.geometria", "dados": antes}
+
+
+def _reprojetar(db: Session, r, amb: NoCena, velho: list, novo: list, mapa) -> dict:
+    """Mantém cada abertura no mesmo ponto do mundo: o início dela é projetado na parede nova (mapa: parede velha ->
+    parede nova)."""
+    out = {}
+    for a in _aberturas(db, r, amb):
+        p = json.loads(a.propriedades)
+        i, dist = int(p["parede"]), float(p["distancia_mm"])
+        va, vb = velho[i], velho[(i + 1) % len(velho)]
+        lv = math.dist(va, vb) or 1
+        pt = (va[0] + (vb[0] - va[0]) * dist / lv, va[1] + (vb[1] - va[1]) * dist / lv)
+        j = mapa(i)
+        na, nb = novo[j], novo[(j + 1) % len(novo)]
+        ln = math.dist(na, nb) or 1
+        out[a.chave] = {"parede": j, "distancia_mm": ((pt[0] - na[0]) * (nb[0] - na[0]) + (pt[1] - na[1]) * (nb[1] - na[1])) / ln}
+    return out
+
+
+def _parede_indice(c: list, d: dict) -> int:
+    try:
+        i = int(d.get("parede"))
+    except (TypeError, ValueError):
+        raise RegraNegocio("Informe a parede")
+    if not 0 <= i < len(c):
+        raise RegraNegocio("Parede inexistente")
+    return i
+
+
+def _canto_indice(c: list, d: dict) -> int:
+    try:
+        k = int(d.get("vertice"))
+    except (TypeError, ValueError):
+        raise RegraNegocio("Informe o canto")
+    if not 0 <= k < len(c):
+        raise RegraNegocio("Canto inexistente")
+    return k
+
+
+def normal_parede(c: list, i: int) -> tuple[float, float]:
+    """Normal da parede i apontando para fora do ambiente."""
+    n = len(c)
+    a, b = c[i], c[(i + 1) % n]
+    ln = math.dist(a, b) or 1
+    area = sum(c[k][0] * c[(k + 1) % n][1] - c[(k + 1) % n][0] * c[k][1] for k in range(n))
+    s = 1 if area > 0 else -1
+    return s * (b[1] - a[1]) / ln, -s * (b[0] - a[0]) / ln
+
+
+def _parede_mover(db: Session, r, d: dict):
+    """Desloca a parede na perpendicular (positivo = para fora do ambiente); as paredes vizinhas esticam."""
+    amb = _ambiente_livre(db, r, d)
+    props = json.loads(amb.propriedades)
+    c = [list(v) for v in props["contorno_mm"]]
+    i = _parede_indice(c, d)
+    desloc = _vetor([d.get("deslocamento_mm", 0)], 1, "Deslocamento", DIMENSAO_MAX_MM)[0]
+    nx, ny = normal_parede(c, i)
+    novo = [list(v) for v in c]
+    for k in (i, (i + 1) % len(c)):
+        novo[k] = [round(c[k][0] + nx * desloc, 3), round(c[k][1] + ny * desloc, 3)]
+    inv = _nova_geometria(db, r, amb, novo, props.get("paredes"), _reprojetar(db, r, amb, c, novo, lambda j: j))
+    return {"chave": amb.chave}, inv
+
+
+def _parede_vertice(db: Session, r, d: dict):
+    """Leva um canto do ambiente para outro ponto (as duas paredes que se encontram nele mudam)."""
+    amb = _ambiente_livre(db, r, d)
+    props = json.loads(amb.propriedades)
+    c = [list(v) for v in props["contorno_mm"]]
+    k = _canto_indice(c, d)
+    novo = [list(v) for v in c]
+    novo[k] = [round(x, 3) for x in _vetor(d.get("posicao_mm"), 2, "Posição do canto")]
+    # cada abertura guarda a distância até a ponta da parede que ficou parada (exato e reversível, mesmo se a
+    # parede mudar de direção): na parede que termina no canto nada muda; na que começa nele, conta-se do fim
+    comp_v, comp_n = _comprimentos(c), _comprimentos(novo)
+    pos = {}
+    for a in _aberturas(db, r, amb):
+        p = json.loads(a.propriedades)
+        if int(p["parede"]) == k:
+            pos[a.chave] = {"parede": k, "distancia_mm": comp_n[k] - (comp_v[k] - float(p["distancia_mm"]))}
+    inv = _nova_geometria(db, r, amb, novo, props.get("paredes"), pos)
+    return {"chave": amb.chave}, inv
+
+
+def _parede_dividir(db: Session, r, d: dict):
+    """Cria um canto no meio da parede (para fazer recortes, L, nichos)."""
+    amb = _ambiente_livre(db, r, d)
+    props = json.loads(amb.propriedades)
+    c = [list(v) for v in props["contorno_mm"]]
+    i = _parede_indice(c, d)
+    n, ln = len(c), math.dist(c[i], c[(i + 1) % len(c)])
+    dist = float(d.get("distancia_mm", ln / 2))
+    if not 1 <= dist <= ln - 1:
+        raise RegraNegocio(f"Divida a parede entre 1 e {ln - 1:,.0f} mm do início".replace(",", "."))
+    a, b = c[i], c[(i + 1) % n]
+    ponto = [round(a[0] + (b[0] - a[0]) * dist / ln, 3), round(a[1] + (b[1] - a[1]) * dist / ln, 3)]
+    novo = c[:i + 1] + [ponto] + c[i + 1:]
+    paredes = _paredes(props, n)
+    paredes.insert(i + 1, dict(paredes[i]))
+    pos = {}
+    for x in _aberturas(db, r, amb):
+        p = json.loads(x.propriedades)
+        j, dj = int(p["parede"]), float(p["distancia_mm"])
+        if j == i and dj < dist < dj + (x.lx or 0):
+            raise RegraNegocio(f"A divisão cortaria {x.nome}: escolha outro ponto")
+        if j == i and dj >= dist:
+            pos[x.chave] = {"parede": i + 1, "distancia_mm": dj - dist}
+        elif j > i:
+            pos[x.chave] = {"parede": j + 1, "distancia_mm": dj}
+    inv = _nova_geometria(db, r, amb, novo, paredes if any(paredes) else None, pos)
+    return {"chave": amb.chave, "vertice": i + 1}, inv
+
+
+def _parede_unir(db: Session, r, d: dict):
+    """Tira um canto: as duas paredes que se encontravam nele viram uma só."""
+    amb = _ambiente_livre(db, r, d)
+    props = json.loads(amb.propriedades)
+    c = [list(v) for v in props["contorno_mm"]]
+    n = len(c)
+    k = _canto_indice(c, d)
+    if n <= 3:
+        raise RegraNegocio("O ambiente precisa de pelo menos 3 paredes")
+    novo = c[:k] + c[k + 1:]
+
+    def idx(j):  # índice novo do canto j (j != k)
+        return (j if j < k else j - 1) % (n - 1)
+
+    def mapa(j):  # parede velha -> parede nova (a parede que começava no canto tirado passa a ser a anterior)
+        return idx((k - 1) % n) if j == k else idx(j)
+    paredes = _paredes(props, n)
+    del paredes[k]
+    inv = _nova_geometria(db, r, amb, novo, paredes if any(paredes) else None, _reprojetar(db, r, amb, c, novo, mapa))
+    return {"chave": amb.chave}, inv
+
+
+def _parede_ajustar(db: Session, r, d: dict):
+    """Altura, espessura ou cor de uma parede (valor nulo volta ao padrão do ambiente)."""
+    amb = _ambiente_livre(db, r, d)
+    props = json.loads(amb.propriedades)
+    c = props["contorno_mm"]
+    i = _parede_indice(c, d)
+    paredes = _paredes(props, len(c))
+    for k in ("altura_mm", "espessura_mm", "cor"):
+        if k in d:
+            if d[k] is None:
+                paredes[i].pop(k, None)
+            else:
+                paredes[i][k] = d[k]
+    inv = _nova_geometria(db, r, amb, c, paredes if any(paredes) else None, {})
+    return {"chave": amb.chave}, inv
+
+
+def _geometria(db: Session, r, d: dict):
+    """Volta contorno, paredes e aberturas exatamente a uma foto (usado pelo desfazer)."""
+    amb = _ambiente_livre(db, r, d)
+    inv = _nova_geometria(db, r, amb, d.get("contorno_mm"), d.get("paredes"), d.get("aberturas") or {})
+    return {"chave": amb.chave}, inv
+
+
 COMANDOS = {
     "no.criar": _criar,
     "no.transformar": _transformar,
@@ -398,6 +695,12 @@ COMANDOS = {
     "no.duplicar": _duplicar,
     "no.material": _material,
     "componente.ajustar": _componente_cmd,
+    "parede.mover": _parede_mover,
+    "parede.vertice": _parede_vertice,
+    "parede.dividir": _parede_dividir,
+    "parede.unir": _parede_unir,
+    "parede.ajustar": _parede_ajustar,
+    "ambiente.geometria": _geometria,
 }
 
 
@@ -478,10 +781,14 @@ def importar_ambiente(db: Session, r: RevisaoStudio, ambiente, pai_chave: str) -
     planta = json.loads(ambiente.planta)
     mm = lambda v: round(float(v) * 1000, 2)  # noqa: E731
     props = {"contorno_mm": [[mm(x), mm(y)] for x, y in planta["vertices"]], "pe_direito_mm": mm(planta.get("pe_direito", 2.7)),
-             "aberturas": [{**o, "inicio_mm": mm(o["inicio"]), "largura_mm": mm(o["largura"]), "altura_mm": mm(o["altura"]),
-                            "peitoril_mm": mm(o.get("peitoril", 0))} for o in planta.get("aberturas", [])],
              "materiais_arquitetura": json.loads(ambiente.materiais), "origem_ambiente_3d": ambiente.id}
     chave, _ = _criar(db, r, {"tipo": "AMBIENTE", "pai": pai_chave, "nome": ambiente.nome, "propriedades": props})
+    for o in planta.get("aberturas", []):
+        t = o.get("tipo") if o.get("tipo") in TIPOS_ABERTURA else "PASSAGEM"
+        _criar(db, r, {"tipo": "ABERTURA", "pai": chave["chave"], "nome": f"{t.capitalize()} {o.get('id', '')}".strip()[:120],
+                       "dimensoes_mm": [mm(o["largura"]), ESPESSURA_PADRAO_MM, mm(o["altura"])],
+                       "propriedades": {"tipo_abertura": t, "parede": int(o["parede"]), "distancia_mm": mm(o["inicio"]),
+                                        "peitoril_mm": mm(o.get("peitoril", 0))}})
     for it in db.scalars(select(ItemAmbiente).where(ItemAmbiente.ambiente_id == ambiente.id)):
         f = db.scalar(select(Produto3D).where(Produto3D.produto_id == it.produto_id))
         if f is None:

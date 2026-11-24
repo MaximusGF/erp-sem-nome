@@ -12,7 +12,10 @@ const S = '/studio'
 const novoId = () => (crypto.randomUUID?.() ?? `${Date.now()}${Math.random()}`).replace(/[^a-z0-9]/gi, '')
 const fmt = (n: number, d = 1) => (Math.round(n * 10 ** d) / 10 ** d).toString().replace('.', ',')
 const num = (s: string) => Number(String(s).replace(',', '.'))
-const ROTULO_TIPO: Record<string, string> = { IMOVEL: 'Imóvel', PAVIMENTO: 'Pavimento', AMBIENTE: 'Ambiente', GRUPO: 'Grupo', OBJETO: 'Objeto' }
+const ROTULO_TIPO: Record<string, string> = { IMOVEL: 'Imóvel', PAVIMENTO: 'Pavimento', AMBIENTE: 'Ambiente', GRUPO: 'Grupo', OBJETO: 'Objeto', ABERTURA: 'Abertura' }
+const ROTULO_ABERTURA: Record<string, string> = { PORTA: 'Porta', JANELA: 'Janela', PASSAGEM: 'Passagem' }
+const DIM_ABERTURA: Record<string, number[]> = { PORTA: [800, 40, 2100], JANELA: [1200, 40, 1200], PASSAGEM: [900, 40, 2100] }
+const arred = (v: number) => Math.round(v * 10) / 10
 const PASSOS_MM = [0, 1, 5, 10, 50, 100]
 const PASSOS_GRAUS = [0, 0.1, 1, 5, 15, 45, 90]
 
@@ -50,6 +53,7 @@ export default function EditorStudio() {
   const [modal, setModal] = useState<null | 'ambiente' | 'objeto' | 'importar' | 'versao'>(null)
   const [comps, setComps] = useState<Record<string, Componente[]>>({})
   const [cortar, setCortar] = useState(true)
+  const [planta, setPlanta] = useState(false)
   const host = useRef<HTMLDivElement>(null)
   const ed = useRef<EditorCena | null>(null)
   const estado = useRef<{ versao: number; rev: number; editavel: boolean }>({ versao: 0, rev: 0, editavel: false })
@@ -78,12 +82,27 @@ export default function EditorStudio() {
         if (s.componente) comando('componente.ajustar', { chave: s.chave, componente: s.componente, alteracoes: { posicao_mm, rotacao_q } })
         else comando('no.transformar', { chave: s.chave, posicao_mm, rotacao_q })
       }
+      // parede arrastada: deslocamento (perpendicular) e/ou nova altura, cada um vira um comando
+      e.aoSoltarParede = (s, d) => {
+        if (s?.parede == null) return
+        const amb = e.nos.get(s.chave)
+        if (!amb) return
+        const cfg = (amb.propriedades.paredes ?? [])[s.parede] ?? {}, H = cfg.altura_mm ?? amb.propriedades.pe_direito_mm ?? 2700
+        const desl = arred(d.deslocamento_mm), alt = arred(d.altura_mm)
+        let mudou = false
+        if (Math.abs(desl) >= 0.5) { comando('parede.mover', { chave: s.chave, parede: s.parede, deslocamento_mm: desl }); mudou = true }
+        if (Math.abs(alt - H) >= 0.5) { comando('parede.ajustar', { chave: s.chave, parede: s.parede, altura_mm: alt }); mudou = true }
+        if (!mudou) e.montar([...e.nos.values()])
+      }
+      e.aoSoltarAbertura = (s, d) => {
+        if (s) comando('no.propriedades', { chave: s.chave, propriedades: { distancia_mm: arred(d.distancia_mm), peitoril_mm: arred(d.peitoril_mm) } })
+      }
       new ResizeObserver(() => e.ajustar()).observe(host.current)
       e.montar(dados.nos); e.enquadrar()
     } else ed.current.montar(dados.nos)
     ed.current.alcas.enabled = dados.editavel
     const c: Record<string, Componente[]> = {}
-    dados.nos.filter(n => n.tipo === 'OBJETO').forEach(n => { c[n.chave] = ed.current!.componentes(n.chave) })
+    dados.nos.filter(n => n.tipo === 'OBJETO' || n.tipo === 'ABERTURA').forEach(n => { c[n.chave] = ed.current!.componentes(n.chave) })
     setComps(c)
   }, [dados])  // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { ed.current?.modoAlcas(modo) }, [modo, dados])
@@ -157,8 +176,17 @@ export default function EditorStudio() {
       if (k === 'w') setModo('translate')
       if (k === 'e') setModo('rotate')
       if (!sel || !livre) return
+      const passo = passoMm || 1
+      if (sel.parede != null) {  // setas para cima/baixo empurram a parede para fora/dentro
+        if (k === 'arrowup' || k === 'arrowdown') { e.preventDefault(); comando('parede.mover', { chave: sel.chave, parede: sel.parede, deslocamento_mm: k === 'arrowup' ? passo : -passo }) }
+        return
+      }
+      if (no?.tipo === 'ABERTURA' && !sel.componente) {  // abertura: esquerda/direita ao longo da parede, cima/baixo no peitoril
+        const pp = no.propriedades, mv: Record<string, [string, number]> = { arrowleft: ['distancia_mm', -passo], arrowright: ['distancia_mm', passo], arrowup: ['peitoril_mm', passo], arrowdown: ['peitoril_mm', -passo] }
+        if (mv[k]) { e.preventDefault(); comando('no.propriedades', { chave: no.chave, propriedades: { [mv[k][0]]: (pp[mv[k][0]] ?? 0) + mv[k][1] } }); return }
+      }
       if (k === 'delete' && !sel.componente) { comando('no.remover', { chave: sel.chave }); setSel(null); return }
-      const passo = passoMm || 1, d: Record<string, number[]> = { arrowleft: [-passo, 0, 0], arrowright: [passo, 0, 0], arrowup: [0, passo, 0], arrowdown: [0, -passo, 0], pageup: [0, 0, passo], pagedown: [0, 0, -passo] }
+      const d: Record<string, number[]> = { arrowleft: [-passo, 0, 0], arrowright: [passo, 0, 0], arrowup: [0, passo, 0], arrowdown: [0, -passo, 0], pageup: [0, 0, passo], pagedown: [0, 0, -passo] }
       if (d[k]) {
         e.preventDefault()
         const base = sel.componente ? ed.current?.poseComponente(sel.chave, sel.componente)?.posicao_mm : no!.posicao_mm
@@ -176,22 +204,37 @@ export default function EditorStudio() {
 
   const Arvore = ({ n, nivel }: { n: No; nivel: number }) => {
     const aberto = abertos.has(n.chave) || nivel < 3 || caminho.has(n.chave)
-    const kids = filhos.get(n.chave) ?? [], cs = n.tipo === 'OBJETO' ? comps[n.chave] ?? [] : []
+    const kids = (filhos.get(n.chave) ?? []).filter(k => k.tipo !== 'ABERTURA'), cs = n.tipo === 'OBJETO' || n.tipo === 'ABERTURA' ? comps[n.chave] ?? [] : []
+    const nParedes = n.tipo === 'AMBIENTE' ? (n.propriedades.contorno_mm ?? []).length : 0
     const alternar = () => setAbertos(a => { const b = new Set(a); b.has(n.chave) ? b.delete(n.chave) : b.add(n.chave); return b })
-    const ativo = sel?.chave === n.chave && !sel.componente
+    const ativo = sel?.chave === n.chave && !sel.componente && sel.parede == null
     return <li>
       <div className={`stu-no${ativo ? ' ativo' : ''}${n.visivel ? '' : ' oculto'}`} style={{ paddingLeft: nivel * 14 }}>
-        {(kids.length > 0 || cs.length > 0) ? <button className="stu-seta" aria-label={aberto ? 'Recolher' : 'Expandir'} onClick={alternar}>{aberto ? '▾' : '▸'}</button> : <span className="stu-seta" />}
+        {(kids.length > 0 || cs.length > 0 || nParedes > 0) ? <button className="stu-seta" aria-label={aberto ? 'Recolher' : 'Expandir'} onClick={alternar}>{aberto ? '▾' : '▸'}</button> : <span className="stu-seta" />}
         <button className="stu-nome" onClick={() => ed.current?.selecionar({ chave: n.chave })} title={ROTULO_TIPO[n.tipo]}>{n.nome}</button>
         {n.tipo !== 'IMOVEL' && <>
           <button className="stu-ico" disabled={!editavel} title={n.visivel ? 'Ocultar' : 'Mostrar'} onClick={() => comando('no.visibilidade', { chave: n.chave, visivel: !n.visivel })}>{n.visivel ? '◉' : '○'}</button>
           <button className="stu-ico" disabled={!editavel} title={n.bloqueado ? 'Destravar' : 'Travar'} onClick={() => comando('no.bloquear', { chave: n.chave, bloqueado: !n.bloqueado })}>{n.bloqueado ? '■' : '□'}</button>
         </>}
       </div>
-      {aberto && (kids.length > 0 || cs.length > 0) && <ul>
+      {aberto && (kids.length > 0 || cs.length > 0 || nParedes > 0) && <ul>
         {cs.map(c => <ArvoreComp key={c.chave} n={n} c={c} nivel={nivel + 1} />)}
+        {Array.from({ length: nParedes }, (_, i) => <ArvoreParede key={`parede-${i}`} n={n} i={i} nivel={nivel + 1} />)}
         {kids.map(k => <Arvore key={k.chave} n={k} nivel={nivel + 1} />)}
       </ul>}
+    </li>
+  }
+  const ArvoreParede = ({ n, i, nivel }: { n: No; i: number; nivel: number }) => {
+    const c = n.propriedades.contorno_mm, a = c[i], b = c[(i + 1) % c.length]
+    const ativo = sel?.chave === n.chave && sel.parede === i
+    const vaos = (filhos.get(n.chave) ?? []).filter(x => x.tipo === 'ABERTURA' && x.propriedades.parede === i)
+      .sort((x, y) => x.propriedades.distancia_mm - y.propriedades.distancia_mm)
+    return <li>
+      <div className={`stu-no parede${ativo ? ' ativo' : ''}`} style={{ paddingLeft: nivel * 14 }}>
+        <span className="stu-seta" />
+        <button className="stu-nome" onClick={() => ed.current?.selecionar({ chave: n.chave, parede: i })}>Parede {i + 1} · {fmt(Math.hypot(b[0] - a[0], b[1] - a[1]), 0)} mm</button>
+      </div>
+      {vaos.length > 0 && <ul>{vaos.map(v => <Arvore key={v.chave} n={v} nivel={nivel + 1} />)}</ul>}
     </li>
   }
   const ArvoreComp = ({ n, c, nivel }: { n: No; c: Componente; nivel: number }) => {
@@ -227,7 +270,8 @@ export default function EditorStudio() {
         <button disabled={!editavel || !destino()} onClick={() => { const d = destino(); if (d) comando('no.criar', { tipo: 'GRUPO', pai: d.chave, nome: 'Grupo' }) }}>Novo grupo</button>
         <button disabled={!editavel} onClick={() => setModal('importar')}>Trazer ambiente 3D</button>
         <label className="stu-passo"><input type="checkbox" checked={cortar} onChange={e => { setCortar(e.target.checked); if (ed.current) ed.current.cortar = e.target.checked }} /> Cortar paredes</label>
-        <button onClick={() => ed.current?.enquadrar()}>Enquadrar</button>
+        <button className={planta ? 'primario' : ''} onClick={() => { const v = !planta; setPlanta(v); ed.current?.vista(v) }} title="Vista de cima com as medidas">{planta ? 'Voltar ao 3D' : 'Planta 2D'}</button>
+        <button onClick={() => planta ? ed.current?.vista(true) : ed.current?.enquadrar()}>Enquadrar</button>
         <button onClick={() => { const a = document.createElement('a'); a.href = ed.current!.imagem(); a.download = `${projeto?.codigo ?? 'cena'}.jpg`; a.click() }}>Salvar imagem</button>
         <button disabled={!editavel} onClick={() => setModal('versao')}>Salvar versão</button>
       </div>
@@ -235,15 +279,72 @@ export default function EditorStudio() {
     {erro && <div className="erro">{erro}</div>}
     <div className="stu-corpo">
       <aside className="stu-arvore"><ul>{raizes.map(n => <Arvore key={n.chave} n={n} nivel={0} />)}</ul>
-        <p className="muted">Clique para selecionar; duplo clique na cena entra no objeto (portas, gavetas, puxadores…); Esc sobe um nível.</p></aside>
+        <p className="muted">Clique para selecionar (paredes também); duplo clique na cena entra no objeto ou na porta (folhas, gavetas, puxadores…); Esc sobe um nível.</p></aside>
       <div ref={host} className="stu-palco" />
       <aside className="stu-props">
         {!no && <p className="muted">Selecione algo na cena ou na árvore. Setas movem no passo escolhido (Page Up/Down sobe e desce); W move, E gira.</p>}
-        {no && !sel?.componente && <>
+        {no && sel?.parede != null && (() => {
+          const c: number[][] = no.propriedades.contorno_mm, i = sel.parede, k = c.length, a = c[i], b = c[(i + 1) % k]
+          const L = Math.hypot(b[0] - a[0], b[1] - a[1]), cfg = (no.propriedades.paredes ?? [])[i] ?? {}
+          const H = cfg.altura_mm ?? no.propriedades.pe_direito_mm ?? 2700, E = cfg.espessura_mm ?? 120
+          const inserir = (t: string) => {
+            const dim = DIM_ABERTURA[t], qtd = nos.filter(x => x.tipo === 'ABERTURA' && x.pai === no.chave && x.propriedades.tipo_abertura === t).length
+            comando('no.criar', { tipo: 'ABERTURA', pai: no.chave, nome: `${ROTULO_ABERTURA[t]} ${qtd + 1}`, dimensoes_mm: dim,
+              propriedades: { tipo_abertura: t, parede: i, distancia_mm: Math.max(0, arred((L - dim[0]) / 2)) } })
+          }
+          return <>
+            <h3>Parede {i + 1}{no.bloqueado && ' (travado)'}</h3>
+            <p className="muted">Do ambiente {no.nome}. Arraste a alça azul para mover a parede (as vizinhas esticam) e a verde para mudar a altura.</p>
+            <div className="stu-trio">
+              <Numero rotulo="Comprimento" unidade="mm" passo={passoMm || 1} valor={L} desabilitado={!livre}
+                aoMudar={v => { if (v > 0) comando('parede.vertice', { chave: no.chave, vertice: (i + 1) % k, posicao_mm: [arred(a[0] + (b[0] - a[0]) * v / L), arred(a[1] + (b[1] - a[1]) * v / L)] }) }} />
+              <Numero rotulo="Altura" unidade="mm" passo={passoMm || 1} valor={H} desabilitado={!livre} aoMudar={v => comando('parede.ajustar', { chave: no.chave, parede: i, altura_mm: v })} />
+              <Numero rotulo="Espessura" unidade="mm" passo={passoMm || 1} valor={E} desabilitado={!livre} aoMudar={v => comando('parede.ajustar', { chave: no.chave, parede: i, espessura_mm: v })} />
+            </div>
+            <Numero key={`desl-${dados.revisao.versao_cena}`} rotulo="Deslocar (+ para fora, − para dentro)" unidade="mm" passo={passoMm || 1} valor={0} desabilitado={!livre}
+              aoMudar={v => { if (v) comando('parede.mover', { chave: no.chave, parede: i, deslocamento_mm: v }) }} />
+            <label className="stu-cor">Cor da parede<input type="color" disabled={!livre} value={cfg.cor ?? no.materiais.paredes?.cor ?? '#EEE9E0'}
+              onChange={e => comando('parede.ajustar', { chave: no.chave, parede: i, cor: e.target.value })} /></label>
+            {livre && <>
+              <h4>Inserir nesta parede</h4>
+              <div className="botoes">{Object.keys(DIM_ABERTURA).map(t => <button key={t} className="pequeno" onClick={() => inserir(t)}>{ROTULO_ABERTURA[t]}</button>)}</div>
+              <div className="botoes">
+                <button className="pequeno" onClick={() => comando('parede.dividir', { chave: no.chave, parede: i, distancia_mm: arred(L / 2) })}>Dividir no meio</button>
+                {k > 3 && <button className="pequeno" onClick={() => { comando('parede.unir', { chave: no.chave, vertice: (i + 1) % k }); ed.current?.selecionar({ chave: no.chave }) }}>Unir com a próxima</button>}
+                <button className="pequeno" disabled={!Object.keys(cfg).length} onClick={() => comando('parede.ajustar', { chave: no.chave, parede: i, altura_mm: null, espessura_mm: null, cor: null })}>Voltar ao padrão</button>
+              </div>
+            </>}
+          </>
+        })()}
+        {no && !sel?.componente && sel?.parede == null && <>
           <h3>{ROTULO_TIPO[no.tipo]}{no.bloqueado && ' (travado)'}</h3>
           <label>Nome<input defaultValue={no.nome} key={no.chave + no.nome} disabled={!editavel} maxLength={120}
             onBlur={e => { const v = e.target.value.trim(); if (v && v !== no.nome) comando('no.renomear', { chave: no.chave, nome: v }) }} /></label>
-          {no.tipo !== 'IMOVEL' && <>
+          {no.tipo === 'ABERTURA' && (() => {
+            const pp = no.propriedades, dim = no.dimensoes_mm ?? DIM_ABERTURA[pp.tipo_abertura]
+            const prop = (campo: string, v: any) => comando('no.propriedades', { chave: no.chave, propriedades: { [campo]: v } })
+            return <>
+              <label>Tipo<select value={pp.tipo_abertura} disabled={!livre} onChange={e => prop('tipo_abertura', e.target.value)}>
+                {Object.entries(ROTULO_ABERTURA).map(([k, r]) => <option key={k} value={k}>{r}</option>)}</select></label>
+              <p className="muted">Na parede {pp.parede + 1}. Arraste a alça para correr ao longo da parede.</p>
+              <div className="stu-trio">
+                <Numero rotulo="Largura" unidade="mm" passo={passoMm || 1} valor={dim[0]} desabilitado={!livre} aoMudar={v => { if (v > 0) comando('no.dimensionar', { chave: no.chave, dimensoes_mm: [v, dim[1], dim[2]] }) }} />
+                <Numero rotulo="Altura" unidade="mm" passo={passoMm || 1} valor={dim[2]} desabilitado={!livre} aoMudar={v => { if (v > 0) comando('no.dimensionar', { chave: no.chave, dimensoes_mm: [dim[0], dim[1], v] }) }} />
+                <Numero rotulo="Peitoril" unidade="mm" passo={passoMm || 1} valor={pp.peitoril_mm ?? 0} desabilitado={!livre} aoMudar={v => prop('peitoril_mm', v)} />
+              </div>
+              <Numero rotulo="Distância do início da parede" unidade="mm" passo={passoMm || 1} valor={pp.distancia_mm ?? 0} desabilitado={!livre} aoMudar={v => prop('distancia_mm', v)} />
+              {pp.tipo_abertura === 'PORTA' && <div className="stu-trio">
+                <label>Dobradiça<select value={pp.lado ?? 'ESQUERDA'} disabled={!livre} onChange={e => prop('lado', e.target.value)}><option value="ESQUERDA">Esquerda</option><option value="DIREITA">Direita</option></select></label>
+                <label>Folhas<select value={pp.folhas ?? 1} disabled={!livre} onChange={e => prop('folhas', +e.target.value)}><option value={1}>1</option><option value={2}>2</option></select></label>
+              </div>}
+              {pp.tipo_abertura !== 'PASSAGEM' && livre && <>
+                <h4>Abrir</h4>
+                <div className="botoes">{([[0, 'Fechada'], [0.5, 'Meio aberta'], [1, 'Aberta']] as const).map(([f, r]) =>
+                  <button key={r} className="pequeno" onClick={() => (ed.current?.abrirAbertura(no.chave, f) ?? []).forEach(x => comando('componente.ajustar', { chave: no.chave, componente: x.componente, alteracoes: x.alteracoes }))}>{r}</button>)}</div>
+              </>}
+            </>
+          })()}
+          {no.tipo !== 'IMOVEL' && no.tipo !== 'ABERTURA' && <>
             <h4>Posição</h4>
             <div className="stu-trio">{['X', 'Y', 'Z'].map((eixo, i) => <Numero key={eixo} rotulo={eixo} unidade="mm" passo={passoMm} valor={no.posicao_mm[i]} desabilitado={!livre}
               aoMudar={v => { const p = [...no.posicao_mm]; p[i] = v; comando('no.transformar', { chave: no.chave, posicao_mm: p }) }} />)}</div>
@@ -344,7 +445,7 @@ const GENERICOS: [string, string, number[]][] = [
   ['SOFA', 'Sofá', [2200, 950, 820]], ['POLTRONA', 'Poltrona', [800, 820, 900]], ['MESA', 'Mesa', [1600, 900, 750]],
   ['CADEIRA', 'Cadeira', [480, 520, 850]], ['ARMARIO', 'Armário', [1200, 550, 2100]], ['APARADOR', 'Aparador', [1600, 420, 780]],
   ['CAMA', 'Cama', [1580, 1980, 1000]], ['TAPETE', 'Tapete', [2500, 2000, 12]], ['LUMINARIA', 'Luminária de piso', [400, 400, 1650]],
-  ['GELADEIRA', 'Geladeira', [900, 700, 1800]], ['CAIXA', 'Caixa', [500, 500, 500]],
+  ['GELADEIRA', 'Geladeira', [900, 700, 1800]], ['PESSOA', 'Pessoa (escala)', [500, 300, 1750]], ['CAIXA', 'Caixa', [500, 500, 500]],
 ]
 
 function InserirObjeto({ aoFechar, aoEscolher }: { aoFechar: () => void; aoEscolher: (o: any) => void }) {
