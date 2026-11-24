@@ -299,6 +299,10 @@ from app.modules.ambientes3d.service import router as ambientes3d_router  # noqa
 api.include_router(ambientes3d_router)  # claude-2 — ambientes 3D (gêmeo digital, fase de testes)
 from app.modules.studio.service import router as studio_router  # noqa: E402  claude-2 — Studio de projetos
 api.include_router(studio_router)  # claude-2 — Studio de projetos (Design Studio, fase F1)
+from app.modules.studio.catalogo import router as studio_catalogo_router  # noqa: E402  claude-2 — Studio: catálogo 3D
+api.include_router(studio_catalogo_router)  # claude-2 — Studio: catálogo 3D versionado
+from app.modules.studio.producao import router as studio_producao_router  # noqa: E402  claude-2 — Studio: render e engenharia
+api.include_router(studio_producao_router)  # claude-2 — Studio: render de versão congelada e engenharia (lista de corte)
 
 
 @api.get("/health", tags=["Core"])

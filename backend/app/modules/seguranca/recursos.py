@@ -572,3 +572,5 @@ RECURSOS["STU_PROJETOS"] = ("STUDIO", "Studio: projetos de interiores (do dono, 
 RECURSOS["STU_CENA"] = ("STUDIO", "Studio: edição da cena (mover, girar, dimensionar, materiais, desfazer e refazer)", ("consultar", "alterar"))
 RECURSOS["STU_ARQUIVOS"] = ("STUDIO", "Studio: arquivos do projeto (fotos, plantas, medições, modelos, renders)",
                             ("consultar", "incluir", "excluir"))
+RECURSOS["STU_CATALOGO"] = ("STUDIO", "Studio: catálogo 3D da empresa (modelos, versões, licenças e importação)",  # claude-2
+                            ("consultar", "incluir", "alterar", "publicar"))

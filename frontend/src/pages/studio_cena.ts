@@ -107,7 +107,20 @@ export const ROTULO_SLOT: Record<string, string> = {
 }
 const METALICOS = new Set(['metal', 'inox', 'aluminio', 'trilho'])
 
+// geometria e material compartilhados entre instâncias (aditivo §7.5): uma caixa de 18 × 550 × 2100 é criada uma vez
+// só e reaproveitada; quem precisa de cor própria clona o material (pintar). O que é compartilhado nunca é liberado.
+const GEOS = new Map<string, any>(), MATS = new Map<string, any>()
+function geo(chave: string, criar: () => any) {
+  let g = GEOS.get(chave)
+  if (!g) { g = criar(); g.userData.cache = true; GEOS.set(chave, g) }
+  return g
+}
 function mat(slot: string) {
+  let m = MATS.get(slot)
+  if (!m) { m = novoMat(slot); m.userData.cache = true; MATS.set(slot, m) }
+  return m
+}
+function novoMat(slot: string) {
   if (slot === 'vidro' || slot === 'garrafa' || slot === 'agua') {
     return new THREE.MeshPhysicalMaterial({ color: PADRAO[slot], roughness: 0.04, metalness: 0, transmission: slot === 'garrafa' ? 0.6 : 0.92,
       thickness: 0.006, ior: slot === 'agua' ? 1.33 : 1.5, transparent: true, opacity: 1 })
@@ -118,18 +131,19 @@ function mat(slot: string) {
 }
 /** caixa em mm (largura x, profundidade y, altura z), apoiada no z0, centrada em (cx, cy) no sistema do projeto */
 function caixa(slot: string, lx: number, ly: number, lz: number, cx = 0, cy = 0, z0 = 0) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(Math.max(lx, 0.5) / 1000, Math.max(lz, 0.5) / 1000, Math.max(ly, 0.5) / 1000), mat(slot))
+  const k = `b${lx.toFixed(1)}|${ly.toFixed(1)}|${lz.toFixed(1)}`
+  const m = new THREE.Mesh(geo(k, () => new THREE.BoxGeometry(Math.max(lx, 0.5) / 1000, Math.max(lz, 0.5) / 1000, Math.max(ly, 0.5) / 1000)), mat(slot))
   m.position.copy(paraCena([cx, cy, z0 + lz / 2])); m.castShadow = true; m.receiveShadow = true
   m.userData.slot = slot
   return m
 }
 function cilindro(slot: string, r: number, h: number, cx = 0, cy = 0, z0 = 0, rTopo?: number, seg = 28) {
-  const m = new THREE.Mesh(new THREE.CylinderGeometry((rTopo ?? r) / 1000, r / 1000, h / 1000, seg), mat(slot))
+  const m = new THREE.Mesh(geo(`c${r.toFixed(1)}|${(rTopo ?? r).toFixed(1)}|${h.toFixed(1)}|${seg}`, () => new THREE.CylinderGeometry((rTopo ?? r) / 1000, r / 1000, h / 1000, seg)), mat(slot))
   m.position.copy(paraCena([cx, cy, z0 + h / 2])); m.castShadow = true; m.receiveShadow = true; m.userData.slot = slot
   return m
 }
 function elipsoide(slot: string, rx: number, ry: number, rz: number, cx: number, cy: number, cz: number) {
-  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12), mat(slot))
+  const m = new THREE.Mesh(geo('esfera', () => new THREE.SphereGeometry(1, 18, 12)), mat(slot))
   m.scale.set(rx / 1000, rz / 1000, ry / 1000); m.position.copy(paraCena([cx, cy, cz])); m.castShadow = true; m.userData.slot = slot
   return m
 }
@@ -276,7 +290,7 @@ const MODELOS: Record<string, [string, Construtor]> = {
     else corpo.add(cilindro('ceramica', r, h))
     g.add(corpo)
     const cor = { terra: '#5A4632', pedriscos: '#BDB6AA', musgo: '#5E7A3A' }[v.cobertura as string] ?? '#5A4632'
-    const cob = cilindro('cobertura', r * 0.86, 8, 0, 0, h - 48); cob.material.color = new THREE.Color(cor)
+    const cob = cilindro('cobertura', r * 0.86, 8, 0, 0, h - 48); cob.material = cob.material.clone(); cob.material.userData = {}; cob.material.color = new THREE.Color(cor)
     g.add(em(comp('cobertura', 'Cobertura'), cob))
     return g
   }],
@@ -571,7 +585,9 @@ export class EditorCena {
   aoSoltarAbertura?: (s: Selecao, d: { distancia_mm: number; peitoril_mm: number }) => void
   aoSoltarJunta?: (chave: string, junta: string, valor: number) => void
   aoQuadro?: () => void
+  aoCarregarModelo?: () => void
   obterModelo?: (produtoId: number) => Promise<ArrayBuffer>
+  obterArquivoCatalogo?: (versaoId: number) => Promise<ArrayBuffer>
   private realce: any = null; private quadro = 0; private parar = false
   private glbs = new Map<string, Promise<any>>()
   private paredesDe = new Map<string, any[]>()
@@ -658,9 +674,9 @@ export class EditorCena {
   montar(nos: No[]) {
     this.raiz.traverse((o: any) => {
       if (o.userData.compartilhado) return
-      o.geometry?.dispose?.()
+      if (!o.geometry?.userData?.cache) o.geometry?.dispose?.()
       const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : []
-      ms.forEach((m: any) => { m.map?.dispose?.(); m.dispose?.() })
+      ms.forEach((m: any) => { if (m.userData?.cache) return; m.map?.dispose?.(); m.dispose?.() })
     })
     while (this.raiz.children.length) this.raiz.remove(this.raiz.children[0])
     this.objetos.clear(); this.nos.clear(); this.paredes = []; this.paredesDe.clear(); this.cotas = []
@@ -764,12 +780,17 @@ export class EditorCena {
 
   private modelo(n: No) {
     const [w, d, h] = n.dimensoes_mm ?? [500, 500, 500]
-    const tipo = (n.modelo ?? '').split(':')
+    let tipo = (n.modelo ?? '').split(':')
     const v = { ...(n.definicao?.variantes_atuais ?? {}), ...(n.propriedades?.variantes ?? {}) }
+    const base = (n.definicao as any)?.modelo_base as string | undefined, versaoId = (n.definicao as any)?.versao_id as number | undefined
+    if (tipo[0] === 'catalogo' && base?.startsWith('generico:')) tipo = base.split(':')  // catálogo com genérico de base
     let g: any
     if (tipo[0] === 'produto' && this.obterModelo) {
       g = MODELOS.CAIXA[1](w, d, h, v, n.propriedades)
-      this.vestirGlb(n, g, +tipo[1], w, d, h)
+      this.vestirGlb(n, g, `p${tipo[1]}`, () => this.obterModelo!(+tipo[1]), w, d, h)
+    } else if (tipo[0] === 'catalogo' && base === 'arquivo' && versaoId && this.obterArquivoCatalogo) {
+      g = MODELOS.CAIXA[1](w, d, h, v, n.propriedades)
+      this.vestirGlb(n, g, `c${versaoId}`, () => this.obterArquivoCatalogo!(versaoId), w, d, h)
     } else {
       const chave = (tipo[1] ?? 'CAIXA').toUpperCase()
       g = (MODELOS[chave] ?? MODELOS.CAIXA)[1](w, d, h, v, n.propriedades)
@@ -786,10 +807,9 @@ export class EditorCena {
     return g
   }
 
-  private vestirGlb(n: No, g: any, produtoId: number, w: number, d: number, h: number) {
-    const k = `${produtoId}`
+  private vestirGlb(n: No, g: any, k: string, carregar: () => Promise<ArrayBuffer>, w: number, d: number, h: number) {
     let p = this.glbs.get(k)
-    if (!p) { p = this.obterModelo!(produtoId).then(b => new Promise((ok, falha) => new GLTFLoader().parse(b, '', (x: any) => ok(x.scene), falha))); this.glbs.set(k, p) }
+    if (!p) { p = carregar().then(b => new Promise((ok, falha) => new GLTFLoader().parse(b, '', (x: any) => ok(x.scene), falha))); this.glbs.set(k, p) }
     p.then((cena: any) => {
       const modelo = cena.clone(true), caixa = new THREE.Box3().setFromObject(modelo), tam = new THREE.Vector3(), centro = new THREE.Vector3()
       caixa.getSize(tam); caixa.getCenter(centro)
@@ -807,6 +827,7 @@ export class EditorCena {
       g.add(enc)
       this.aplicarComponentes(n, g)
       if (this.selecao?.chave === n.chave) this.selecionar(this.selecao, false)
+      this.aoCarregarModelo?.()
     }).catch(() => undefined)
   }
 
@@ -815,7 +836,7 @@ export class EditorCena {
       if (!m.isMesh) return
       const def = materiais[m.userData.slot]
       if (!def) return
-      m.material = m.material.clone(); m.userData.compartilhado = false
+      m.material = m.material.clone(); m.material.userData = {}; m.userData.compartilhado = false
       if (def.cor) m.material.color = new THREE.Color(def.cor)
       if (def.rugosidade != null) m.material.roughness = def.rugosidade
       if (def.metalico != null) m.material.metalness = def.metalico
@@ -876,7 +897,7 @@ export class EditorCena {
       })
       const dono = chave === 'lampada' ? corpo : this.componenteObj(corpo, chave)
       dono?.traverse((m: any) => {
-        if (m.isMesh && m.userData.slot === 'luz') { m.material.emissive = corKelvin(st.temperatura_k ?? 2700); m.material.emissiveIntensity = on ? 1.2 * (st.dimmer ?? 100) / 100 : 0 }
+        if (m.isMesh && m.userData.slot === 'luz') { if (m.material.userData?.cache) { m.material = m.material.clone(); m.material.userData = {} } m.material.emissive = corKelvin(st.temperatura_k ?? 2700); m.material.emissiveIntensity = on ? 1.2 * (st.dimmer ?? 100) / 100 : 0 }
       })
     }
   }

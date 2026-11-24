@@ -71,7 +71,7 @@ def _armario(w, d, h, v):
     juntas["prateleira-2"] = _pri(vao / 2 - 40, -(vao / 2 - 40), passo=32, abre=False, rotulo="Altura da prateleira 2")
     sockets = {f"prateleira-{i}": _ret(0, 15, (w - 2 * t) / 2 - 10, (d - 30) / 2 - 10, 80 + i * vao + t, vao - t - 5,
                                        CATEGORIAS_APOIO, componente=f"prateleira-{i}") for i in (1, 2, 3)}
-    return {"categoria": "movel", "juntas": juntas, "sockets": sockets, "politica": "PARAMETRICO"}
+    return {"categoria": "movel", "juntas": juntas, "sockets": sockets, "politica": "PARAMETRICO", "fabricavel": True}
 
 
 def balcao_medidas(w, d, h) -> dict:

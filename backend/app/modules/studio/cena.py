@@ -229,6 +229,11 @@ def _criar(db: Session, r: RevisaoStudio, d: dict):
     if tipo == "ABERTURA" and n.lx is None:
         n.lx, n.ly, n.lz = ABERTURA_PADRAO[json.loads(n.propriedades)["tipo_abertura"]][0]
     k = M.chave_modelo(n.modelo)
+    if tipo == "OBJETO" and (n.modelo or "").startswith("catalogo:"):
+        v = _versao_catalogo_publicada(db, n.modelo)
+        if n.lx is None:
+            n.lx, n.ly, n.lz = v.lx, v.ly, v.lz
+        k = M.chave_modelo(v.modelo_base)
     if tipo == "OBJETO" and k:
         if n.lx is None:
             n.lx, n.ly, n.lz = M.MODELOS[k][1]
@@ -773,7 +778,35 @@ def _props(n: NoCena) -> dict:
 
 def _def(n: NoCena) -> dict:
     dims = [n.lx, n.ly, n.lz] if n.lx is not None else None
+    if (n.modelo or "").startswith("catalogo:"):
+        return definicao_catalogo(n, dims)
     return M.definicao(n.tipo, n.modelo, dims, _props(n))
+
+
+def definicao_catalogo(n: NoCena, dims) -> dict:
+    """Modelo do catálogo (versão exata): o genérico de base dá o comportamento; arquivo importado é estático
+    (ou configurável, com peças separadas) até ser preparado — nunca promete abrir porta (T26)."""
+    from sqlalchemy.orm import object_session
+    from app.modules.studio import catalogo
+    v = catalogo.resolver(object_session(n), n.modelo)
+    if v is None:
+        d = M.definicao(n.tipo, None, dims, _props(n))
+        return {**d, "modelo_base": None}
+    if v.modelo_base.startswith("generico:"):
+        d = M.definicao(n.tipo, v.modelo_base, dims or [v.lx, v.ly, v.lz], _props(n))
+    else:
+        d = {"categoria": "produto", "juntas": {}, "sockets": {}, "luzes": {}, "variantes": {},
+             "comportamentos": ["CONFIGURAVEL"] if v.nivel == "CONFIGURAVEL" else ["ESTATICO"]}
+    d["politica"] = v.politica
+    return {**d, "modelo_base": v.modelo_base, "versao_id": v.id, "versao": v.versao, "nivel": v.nivel, "status_catalogo": v.status}
+
+
+def _versao_catalogo_publicada(db: Session, modelo: str):
+    from app.modules.studio import catalogo
+    v = catalogo.resolver(db, modelo)
+    if v is None or v.status != "PUBLICADA":
+        raise RegraNegocio("Use uma versão publicada do catálogo")
+    return v
 
 
 def _comps(n: NoCena) -> dict:
@@ -980,7 +1013,9 @@ def _substituir_modelo(db: Session, r, d: dict):
         raise RegraNegocio("Só objetos trocam de modelo")
     _livre(n)
     modelo = str(d.get("modelo") or "")[:60]
-    if not (M.chave_modelo(modelo) or modelo.startswith("produto:")):
+    if modelo.startswith("catalogo:") and modelo != n.modelo:
+        _versao_catalogo_publicada(db, modelo)  # migração explícita para outra versão (T32)
+    elif not (M.chave_modelo(modelo) or modelo.startswith("produto:") or modelo.startswith("catalogo:")):
         raise RegraNegocio("Modelo desconhecido")
     antes = {"chave": n.chave, "modelo": n.modelo, "dimensoes_mm": [n.lx, n.ly, n.lz] if n.lx is not None else None,
              "variantes": _props(n).get("variantes")}
@@ -989,6 +1024,10 @@ def _substituir_modelo(db: Session, r, d: dict):
         n.lx, n.ly, n.lz = _dimensoes(d["dimensoes_mm"])
     elif M.chave_modelo(modelo):
         n.lx, n.ly, n.lz = M.MODELOS[M.chave_modelo(modelo)][1]
+    elif modelo.startswith("catalogo:"):
+        v = _versao_catalogo_publicada(db, modelo) if modelo != antes["modelo"] else None
+        if v is not None:
+            n.lx, n.ly, n.lz = v.lx, v.ly, v.lz
     props = _props(n)
     if "variantes" in d:
         if d["variantes"]:

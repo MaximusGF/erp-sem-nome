@@ -63,7 +63,7 @@ export const AREAS: Area[] = [
     id: 'studio', nome: 'Studio de projetos', secao: 'operacao', icone: 'studio',
     resumo: 'Projetos de interiores: editor 3D em milímetros, versões salvas e arquivos; cada projeto é privado do dono (fase de testes).',
     subs: [
-      { nome: 'Projetos (testes)', telas: [['/studio/projetos', 'Projetos de interiores', 'STU_PROJETOS'], ['/comercial/ambientes', 'Ambientes 3D', 'CRM_ORCAMENTOS']] },
+      { nome: 'Projetos (testes)', telas: [['/studio/projetos', 'Projetos de interiores', 'STU_PROJETOS'], ['/studio/catalogo', 'Catálogo 3D', 'STU_CATALOGO'], ['/comercial/ambientes', 'Ambientes 3D', 'CRM_ORCAMENTOS']] },
     ],
   },
   {

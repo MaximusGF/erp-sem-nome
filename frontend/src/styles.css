@@ -1125,6 +1125,26 @@ input::-ms-reveal, input::-ms-clear { display: none; } /* claude-2 — sem o olh
 .stu-dicas { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: .88rem; color: var(--muted); }
 .stu-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-bottom: 12px; }
 .stu-cards .card { display: grid; gap: 4px; text-align: left; cursor: pointer; }
+/* claude-2 — Studio: alterações aguardando conexão e engenharia */
+.stu-pend { font-size: .8rem; padding: 4px 10px; border-radius: 999px; background: var(--warning-bg); color: var(--warning); border: 1px solid var(--warning-borda); }
+.stu-chapas { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.stu-chapa { display: grid; gap: 4px; }
+.stu-chapa svg { width: 100%; height: auto; background: var(--surface); border: 1px solid var(--border-forte); border-radius: var(--radius-sm); }
+.stu-chapa rect.peca { fill: var(--areia); stroke: var(--olive); stroke-width: 4; }
+.stu-chapa text { font-size: 44px; fill: var(--grafite); }
+/* claude-2 — Studio: catálogo 3D */
+.stu-catalogo { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.stu-item { display: grid; gap: 6px; text-align: left; cursor: pointer; }
+.stu-mini { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--radius-sm); background: var(--off-white); }
+.stu-mini.vazia { display: grid; place-items: center; color: var(--muted); font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; }
+.stu-selos { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.stu-detalhe { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.stu-detalhe-dados { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.stu-previa { display: grid; gap: 6px; }
+.stu-previa-palco { position: relative; width: 100%; aspect-ratio: 4 / 3; border-radius: var(--radius); overflow: hidden; background: var(--off-white); }
+.stu-previa-palco canvas { position: absolute; inset: 0; display: block; }
+.stu-unidade { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; display: grid; gap: 4px; }
+@media (max-width: 800px) { .stu-detalhe { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 1100px) { .stu-corpo, .stu-corpo.sem-arvore { grid-template-columns: minmax(0, 1fr); } .stu-palco-wrap { min-height: 60vh; } .stu-arvore, .stu-props { max-height: none; } }
 .amb-vitrine-topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .amb-vitrine-palco { width: 100%; aspect-ratio: 4 / 3; max-width: 100%; border-radius: var(--radius); overflow: hidden; background: var(--off-white); touch-action: none; }

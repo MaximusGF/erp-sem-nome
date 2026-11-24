@@ -134,3 +134,84 @@ class ArquivoStudio(Timestamped, Base):
     status: Mapped[str] = mapped_column(String(10), default="ATIVO")
     motivo_remocao: Mapped[str | None] = mapped_column(String(300))
     enviado_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+
+
+# ---- catálogo versionado (etapa 4 do aditivo) ---------------------------------------------------------------------
+
+class LicencaStudio(Timestamped, Base):
+    """Direitos de uso de um modelo: sem licença registrada que permita uso comercial, nada se publica."""
+    __tablename__ = "stu_licencas"
+    __table_args__ = (UniqueConstraint("coligada_id", "nome", name="uq_stu_licenca_nome"),)
+
+    coligada_id: Mapped[int] = mapped_column(ForeignKey("coligadas.id"), index=True)
+    nome: Mapped[str] = mapped_column(String(120))
+    url: Mapped[str | None] = mapped_column(String(300))
+    uso_comercial: Mapped[bool] = mapped_column(default=False)
+    redistribuicao: Mapped[bool] = mapped_column(default=False)
+    atribuicao_obrigatoria: Mapped[bool] = mapped_column(default=False)
+    texto_atribuicao: Mapped[str | None] = mapped_column(String(300))
+
+
+class ItemCatalogo(Timestamped, Base):
+    __tablename__ = "stu_catalogo_itens"
+    __table_args__ = (UniqueConstraint("coligada_id", "chave", name="uq_stu_catalogo_chave"),)
+
+    coligada_id: Mapped[int] = mapped_column(ForeignKey("coligadas.id"), index=True)
+    chave: Mapped[str] = mapped_column(String(80))
+    nome: Mapped[str] = mapped_column(String(150))
+    categoria: Mapped[str] = mapped_column(String(120), default="Outros")   # caminho: "Cozinha/Eletro"
+    tags: Mapped[str | None] = mapped_column(String(300))
+    sku: Mapped[str | None] = mapped_column(String(60))
+    fabricante: Mapped[str | None] = mapped_column(String(120))
+    criado_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+
+
+class VersaoCatalogo(Timestamped, Base):
+    """RASCUNHO (editável) → PUBLICADA (imutável) → RETIRADA (sai da busca; projetos que usam continuam)."""
+    __tablename__ = "stu_catalogo_versoes"
+    __table_args__ = (UniqueConstraint("item_id", "versao", name="uq_stu_catalogo_versao"),)
+
+    item_id: Mapped[int] = mapped_column(ForeignKey("stu_catalogo_itens.id"), index=True)
+    versao: Mapped[int]
+    status: Mapped[str] = mapped_column(String(10), default="RASCUNHO")
+    modelo_base: Mapped[str] = mapped_column(String(60))                 # generico:X ou arquivo
+    arquivo_chave: Mapped[str | None] = mapped_column(String(200))
+    arquivo_sha256: Mapped[str | None] = mapped_column(String(64))
+    arquivo_tamanho: Mapped[int | None]
+    miniatura_chave: Mapped[str | None] = mapped_column(String(200))
+    lx: Mapped[float]
+    ly: Mapped[float]
+    lz: Mapped[float]
+    politica: Mapped[str] = mapped_column(String(12), default="PARAMETRICO")
+    nivel: Mapped[str] = mapped_column(String(20), default="ESTATICO")   # ESTATICO CONFIGURAVEL ARTICULADO PARAMETRICO FABRICACAO_VALIDADA
+    unidade_origem: Mapped[str | None] = mapped_column(String(4))        # m, cm, mm (importação)
+    medidas_origem: Mapped[str | None] = mapped_column(Text)              # JSON: medidas lidas do arquivo, sem conversão
+    licenca_id: Mapped[int | None] = mapped_column(ForeignKey("stu_licencas.id"))
+    fonte_url: Mapped[str | None] = mapped_column(String(300))
+    autor: Mapped[str | None] = mapped_column(String(120))
+    origem: Mapped[str] = mapped_column(String(12), default="PROPRIA")   # PROPRIA IMPORTADA FABRICANTE
+    relatorio: Mapped[str | None] = mapped_column(Text)                   # JSON: verificação do arquivo
+    publicada_em: Mapped[datetime | None]
+    publicada_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+
+
+class RenderStudio(Timestamped, Base):
+    """Render de uma foto congelada da cena (etapa 5 do aditivo, T25): editar depois não muda o que está sendo
+    renderizado. O desenho é feito no navegador (o servidor não tem placa de vídeo) e volta como arquivo do projeto."""
+    __tablename__ = "stu_renders"
+
+    projeto_id: Mapped[int] = mapped_column(ForeignKey("stu_projetos.id"), index=True)
+    revisao_id: Mapped[int] = mapped_column(ForeignKey("stu_revisoes.id"))
+    versao_cena: Mapped[int]
+    nome: Mapped[str] = mapped_column(String(120))
+    status: Mapped[str] = mapped_column(String(12), default="PENDENTE")   # PENDENTE PROCESSANDO CONCLUIDO FALHOU CANCELADO
+    cena: Mapped[str] = mapped_column(Text)                                 # JSON: nós da cena no momento do pedido
+    camera: Mapped[str] = mapped_column(Text)                               # JSON: posição, alvo, planta
+    largura: Mapped[int]
+    altura: Mapped[int]
+    hash_cena: Mapped[str] = mapped_column(String(64))
+    arquivo_id: Mapped[int | None] = mapped_column(ForeignKey("stu_arquivos.id"))
+    solicitado_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    iniciado_em: Mapped[datetime | None]
+    concluido_em: Mapped[datetime | None]
+    erro: Mapped[str | None] = mapped_column(String(300))

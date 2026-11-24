@@ -43,6 +43,16 @@ const FAMILIAS: [string, [string, string, number[]][]][] = [
   ['Escala e outros', [['PESSOA', 'Pessoa (escala)', [500, 300, 1750]], ['CAIXA', 'Caixa', [500, 500, 500]]]],
 ]
 
+async function baixarArquivoCatalogo(versaoId: number) {
+  const h: Record<string, string> = { Authorization: `Bearer ${getToken()}` }
+  const col = getColigada(), fil = getFilial()
+  if (col) h['X-Coligada-Id'] = col
+  if (fil) h['X-Filial-Id'] = fil
+  const r = await fetch(`/api${S}/catalogo/versoes/${versaoId}/arquivo`, { headers: h })
+  if (!r.ok) throw new Error('Modelo do catálogo indisponível')
+  return r.arrayBuffer()
+}
+
 async function baixarModelo(produtoId: number) {
   const h: Record<string, string> = { Authorization: `Bearer ${getToken()}` }
   const col = getColigada(), fil = getFilial()
@@ -95,7 +105,7 @@ export default function EditorStudio() {
   const [avisos, setAvisos] = useState<string[]>([])
   const [passoMm, setPassoMm] = useState(10)
   const [abertos, setAbertos] = useState<Set<string>>(new Set())
-  const [modal, setModal] = useState<null | 'ambiente' | 'objeto' | 'importar' | 'versao' | { remover: No }>(null)
+  const [modal, setModal] = useState<null | 'ambiente' | 'objeto' | 'importar' | 'versao' | 'render' | { remover: No }>(null)
   const [comps, setComps] = useState<Record<string, Componente[]>>({})
   const [cortar, setCortar] = useState(true)
   const [planta, setPlanta] = useState(false)
@@ -131,16 +141,53 @@ export default function EditorStudio() {
     fila.current = vez.catch(() => undefined)
     return vez
   }
-  async function enviar(tipo: string, d: any) {
+  // sem conexão: a alteração fica guardada neste navegador (com o mesmo código, o reenvio não duplica) e vai
+  // quando a conexão voltar; se o projeto mudou nesse meio-tempo, ela é descartada com aviso (T29)
+  const chavePend = () => `stu-pendentes-${estado.current.rev}`
+  const lerPend = (): any[] => { try { return JSON.parse(localStorage.getItem(chavePend()) ?? '[]') } catch { return [] } }
+  const gravarPend = (l: any[]) => { try { if (l.length) localStorage.setItem(chavePend(), JSON.stringify(l)); else localStorage.removeItem(chavePend()) } catch { /* sem armazenamento */ } }
+  const [pendentes, setPendentes] = useState(0)
+  const semRede = (e: any) => e instanceof TypeError || /fetch|network|conex|timeout/i.test(String(e?.message ?? ''))
+  async function enviar(tipo: string, d: any, cid = novoId()) {
     if (!estado.current.editavel) return
+    if (lerPend().length) { const l = [...lerPend(), { tipo, dados: d, comando_id: cid }]; gravarPend(l); setPendentes(l.length); return }
     try {
-      const r = await api<any>(`${S}/revisoes/${estado.current.rev}/comandos`, { body: { comando_id: novoId(), tipo, dados: d, versao_base: estado.current.versao } })
+      const r = await api<any>(`${S}/revisoes/${estado.current.rev}/comandos`, { body: { comando_id: cid, tipo, dados: d, versao_base: estado.current.versao } })
       estado.current.versao = r.versao
       setErro(''); if (r.avisos?.length) setAvisos(r.avisos)
       await recarregarCena()
       return r
-    } catch (e: any) { setErro(e.message); await recarregarCena() }
+    } catch (e: any) {
+      if (semRede(e)) { const l = [...lerPend(), { tipo, dados: d, comando_id: cid }]; gravarPend(l); setPendentes(l.length); return }
+      setErro(e.message); await recarregarCena()
+    }
   }
+  const reenviar = async () => {
+    let l = lerPend()
+    while (l.length) {
+      const c = l[0]
+      try {
+        const r = await api<any>(`${S}/revisoes/${estado.current.rev}/comandos`, { body: { comando_id: c.comando_id, tipo: c.tipo, dados: c.dados, versao_base: estado.current.versao } })
+        estado.current.versao = r.versao
+      } catch (e: any) {
+        if (semRede(e)) break
+        setErro(`Alterações feitas sem conexão foram descartadas: ${e.message}`)
+        l = []
+        break
+      }
+      l = l.slice(1)
+    }
+    gravarPend(l); setPendentes(l.length)
+    if (!l.length) await recarregarCena().catch(() => undefined)
+  }
+  useEffect(() => {
+    if (!dados) return
+    setPendentes(lerPend().length)
+    const t = setInterval(() => { if (lerPend().length) fila.current = fila.current.then(reenviar).catch(() => undefined) }, 10000)
+    const on = () => { fila.current = fila.current.then(reenviar).catch(() => undefined) }
+    window.addEventListener('online', on)
+    return () => { clearInterval(t); window.removeEventListener('online', on) }
+  }, [dados?.revisao?.id])  // eslint-disable-line react-hooks/exhaustive-deps
   const desfazerRefazer = (acao: 'desfazer' | 'refazer') => { fila.current = fila.current.then(() => desfazerOuRefazer(acao)).catch(() => undefined) }
   const desfazerOuRefazer = async (acao: 'desfazer' | 'refazer') => {
     try { await api(`${S}/revisoes/${estado.current.rev}/${acao}`, { body: { versao_base: estado.current.versao } }); setErro(''); await recarregarCena() }
@@ -167,6 +214,7 @@ export default function EditorStudio() {
     if (!ed.current) {
       const e = new EditorCena(host.current); ed.current = e
       e.obterModelo = baixarModelo
+      e.obterArquivoCatalogo = baixarArquivoCatalogo
       e.aoSelecionar = s => setSel(s)
       e.aoSoltar = (s, posicao_mm, rotacao_q) => {
         if (!s) return
@@ -585,7 +633,9 @@ export default function EditorStudio() {
         <button className={planta ? 'ativo' : ''} onClick={() => { setPlanta(true); ed.current?.vista(true) }}>Planta</button>
       </div>
       <button onClick={entrarTelaCheia} title="Só navegação, sem edição">⛶ Tela cheia</button>
+      <button disabled={!editavel} onClick={() => setModal('render')} title="Imagem em alta resolução desta vista">Render</button>
       <button disabled={!editavel} onClick={() => setModal('versao')}>Salvar versão</button>
+      {pendentes > 0 && <span className="stu-pend" title="Serão enviadas quando a conexão voltar">{pendentes} alteração(ões) aguardando conexão</span>}
       <div className="stu-mais">
         <button onClick={() => setMais(m => !m)} aria-expanded={mais}>Mais ▾</button>
         {mais && <div className="stu-menu" onMouseLeave={() => setMais(false)}>
@@ -678,6 +728,17 @@ export default function EditorStudio() {
       try { await api(`${S}/revisoes/${estado.current.rev}/importar-ambiente`, { body: { ambiente_id: aid, pai: pav.chave, versao_base: estado.current.versao, comando_id: novoId() } }); await recarregarCena(); ed.current?.enquadrar() }
       catch (e: any) { setErro(e.message) }
     }} />}
+    {modal === 'render' && <PedirRender aoFechar={() => setModal(null)} aoPedir={async (nome, largura, altura) => {
+      setModal(null)
+      try {
+        const job = await api<any>(`${S}/revisoes/${estado.current.rev}/renders`, { body: { nome, largura, altura, camera: ed.current!.camera_atual() } })
+        setAvisos([`Render "${nome}" em andamento…`])
+        const blob = await renderizar(job)
+        const fd = new FormData(); fd.append('imagem', blob, 'render.jpg')
+        await api(`${S}/renders/${job.id}/resultado`, { form: fd })
+        setAvisos([`Render "${nome}" pronto: está nos arquivos do projeto (aba Renders)`])
+      } catch (e: any) { setErro(e.message) }
+    }} />}
     {modal === 'versao' && <NomeVersao aoFechar={() => setModal(null)} aoSalvar={async nome => {
       setModal(null)
       try { await api(`${S}/revisoes/${estado.current.rev}/salvar-versao`, { body: { nome } }); await carregar() } catch (e: any) { setErro(e.message) }
@@ -695,6 +756,37 @@ export default function EditorStudio() {
       </div>
     </Modal>}
   </div>
+}
+
+/** Desenha o render a partir da cena congelada do pedido (não da cena atual), num palco fora da tela. */
+async function renderizar(job: any): Promise<Blob> {
+  const host = document.createElement('div')
+  const w = Math.min(job.largura, 1600), h = Math.round(w * job.altura / job.largura)
+  host.style.cssText = `position:fixed;left:-10000px;top:0;width:${w}px;height:${h}px`
+  document.body.appendChild(host)
+  const e = new EditorCena(host)
+  try {
+    e.obterModelo = baixarModelo; e.obterArquivoCatalogo = baixarArquivoCatalogo; e.editavel = false; e.somenteNavegar = true
+    e.montar(job.cena); e.usarCamera(job.camera)
+    await new Promise(ok => setTimeout(ok, 2500))  // modelos 3D reais terminam de carregar
+    const url = e.imagem(job.largura, job.altura)
+    return await (await fetch(url)).blob()
+  } finally { e.destruir(); host.remove() }
+}
+
+function PedirRender({ aoFechar, aoPedir }: { aoFechar: () => void; aoPedir: (nome: string, largura: number, altura: number) => void }) {
+  const [nome, setNome] = useState('Vista')
+  const [res, setRes] = useState('1920x1080')
+  return <Modal titulo="Render desta vista" onFechar={aoFechar} estreito>
+    <p className="muted">A cena é congelada agora: pode continuar editando que o render sai como está neste momento. A imagem vai para os arquivos do projeto.</p>
+    <div className="form">
+      <label className="span4">Nome<input value={nome} maxLength={120} onChange={e => setNome(e.target.value)} autoFocus /></label>
+      <label className="span4">Tamanho<select value={res} onChange={e => setRes(e.target.value)}>
+        <option value="1280x720">HD (1280 × 720)</option><option value="1920x1080">Full HD (1920 × 1080)</option><option value="3840x2160">4K (3840 × 2160)</option><option value="2400x1800">Prancha 4:3 (2400 × 1800)</option></select></label>
+    </div>
+    <div className="botoes"><button onClick={aoFechar}>Cancelar</button>
+      <button className="primario" disabled={!nome.trim()} onClick={() => { const [l, a] = res.split('x').map(Number); aoPedir(nome.trim(), l, a) }}>Renderizar</button></div>
+  </Modal>
 }
 
 function NovoAmbiente({ aoFechar, aoCriar, proximoX }: { aoFechar: () => void; aoCriar: (d: any) => void; proximoX: number }) {
@@ -715,9 +807,13 @@ function NovoAmbiente({ aoFechar, aoCriar, proximoX }: { aoFechar: () => void; a
 
 function InserirObjeto({ selecionado, aoFechar, aoEscolher }: { selecionado: No | null; aoFechar: () => void; aoEscolher: (o: any, dentro?: { pai: No; socket: string; sk: any }) => void }) {
   const [catalogo, setCatalogo] = useState<any[]>([])
+  const [empresa, setEmpresa] = useState<any[]>([])
   const [busca, setBusca] = useState('')
   const [dentro, setDentro] = useState('')
-  useEffect(() => { api<any[]>('/ambientes3d/produtos').then(setCatalogo).catch(() => setCatalogo([])) }, [])
+  useEffect(() => {
+    api<any[]>('/ambientes3d/produtos').then(setCatalogo).catch(() => setCatalogo([]))
+    api<any[]>(`${S}/catalogo`).then(l => setEmpresa(l.filter(x => x.publicada && !x.chave.startsWith('generico-')))).catch(() => setEmpresa([]))
+  }, [])
   const sockets = Object.entries<any>(selecionado?.definicao?.sockets ?? {})
   const sk = dentro ? sockets.find(([k]) => k === dentro) : null
   const t = busca.trim().toLowerCase()
@@ -734,6 +830,11 @@ function InserirObjeto({ selecionado, aoFechar, aoEscolher }: { selecionado: No 
           sk ? { pai: selecionado!, socket: sk[0], sk: sk[1] } : undefined)}>
           <b>{nome}</b><span className="muted">{dim.map(v => fmt(v, 0)).join(' × ')} mm</span></button>)}</div></section> : null
     })}
+    {empresa.filter(x => !t || x.nome.toLowerCase().includes(t) || x.categoria.toLowerCase().includes(t)).length > 0 && <section><h4>Catálogo da empresa</h4>
+      <div className="stu-cards">{empresa.filter(x => !t || x.nome.toLowerCase().includes(t) || x.categoria.toLowerCase().includes(t)).map(x =>
+        <button key={x.id} className="card" onClick={() => aoEscolher({ nome: x.nome, modelo: x.publicada.modelo_ref, dimensoes_mm: x.publicada.dimensoes_mm },
+          sk ? { pai: selecionado!, socket: sk[0], sk: sk[1] } : undefined)}>
+          <b>{x.nome}</b><span className="muted">{x.categoria} · v{x.publicada.versao} · {x.publicada.dimensoes_mm.map((v: number) => fmt(v, 0)).join(' × ')} mm</span></button>)}</div></section>}
     <h4>Produtos com ficha 3D</h4>
     <div className="stu-cards">{catalogo.filter(p => !t || p.nome.toLowerCase().includes(t)).map(p => <button key={p.produto_id} className="card" onClick={() => aoEscolher({ nome: p.nome, produto_id: p.produto_id,
       modelo: p.modelo ? `produto:${p.produto_id}` : `generico:${p.forma}`, dimensoes_mm: [p.largura, p.profundidade, p.altura].map((v: number) => Math.round(v * 1000)) })}>

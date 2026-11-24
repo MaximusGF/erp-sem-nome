@@ -140,7 +140,7 @@ export function ProjetoStudio() {
   const [p, setP] = useState<any | null>(null)
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState('')
-  const [aba, setAba] = useState<'ambientes' | 'versoes' | 'pessoas' | 'historico' | 'arquivos'>('ambientes')
+  const [aba, setAba] = useState<'ambientes' | 'versoes' | 'pessoas' | 'historico' | 'arquivos' | 'renders' | 'engenharia'>('ambientes')
   const [modal, setModal] = useState<null | 'cadastro' | 'arquivar' | { restaurar: any }>(null)
   const carregar = useCallback(() => api<any>(`${S}/projetos/${id}`).then(d => { setP(d); setErro('') }).catch(e => setErro(e.message)), [id])
   useEffect(() => { carregar() }, [carregar])
@@ -176,7 +176,7 @@ export function ProjetoStudio() {
       <p className="muted">Todas as mudanças ficam registradas e podem ser desfeitas no editor. Salve uma versão para guardar uma proposta.</p>
     </div>}
 
-    <div className="abas">{([['ambientes', 'Ambientes'], ['versoes', 'Versões'], ['pessoas', 'Pessoas'], ['historico', 'Histórico'], ['arquivos', 'Arquivos']] as const).map(([k, r]) =>
+    <div className="abas">{([['ambientes', 'Ambientes'], ['engenharia', 'Engenharia'], ['renders', 'Renders'], ['versoes', 'Versões'], ['pessoas', 'Pessoas'], ['historico', 'Histórico'], ['arquivos', 'Arquivos']] as const).map(([k, r]) =>
       <button key={k} className={aba === k ? 'ativa' : ''} onClick={() => setAba(k)}>{r}</button>)}</div>
 
     {aba === 'ambientes' && <div className="tabela"><table><thead><tr><th>Ambiente</th><th className="num">Área (m²)</th></tr></thead><tbody>
@@ -186,6 +186,8 @@ export function ProjetoStudio() {
     {aba === 'pessoas' && <Pessoas p={p} gere={gere} aoMudar={setP} />}
     {aba === 'historico' && <Historico projetoId={p.id} versao={`${rev?.id}-${rev?.versao_cena}`} />}
     {aba === 'arquivos' && <Arquivos p={p} podeEnviar={edita && ativo} aoMudar={setP} />}
+    {aba === 'renders' && <Renders p={p} />}
+    {aba === 'engenharia' && rev && <Engenharia p={p} revisaoId={rev.id} />}
 
     {modal === 'cadastro' && <CadastroProjeto projeto={p} aoFechar={() => setModal(null)} aoSalvar={setP} />}
     {modal === 'arquivar' && <Motivo titulo={`Arquivar ${p.codigo}`} rotulo="Motivo do arquivamento" aoFechar={() => setModal(null)}
@@ -273,6 +275,67 @@ function Pessoas({ p, gere, aoMudar }: { p: any; gere: boolean; aoMudar: (p: any
       </tbody></table></div>}
       <p className="muted">O convidado recebe um aviso no sino com o link do projeto.</p>
     </>}
+  </>
+}
+
+function Renders({ p }: { p: any }) {
+  const [lista, setLista] = useState<any[]>([])
+  const [erro, setErro] = useState('')
+  useEffect(() => { api<any[]>(`${S}/projetos/${p.id}/renders`).then(setLista).catch(e => setErro(e.message)) }, [p.id])
+  const arq = (id: number) => p.arquivos.find((a: any) => a.id === id)
+  const SIT: Record<string, string> = { PENDENTE: 'Aguardando', PROCESSANDO: 'Desenhando', CONCLUIDO: 'Pronto', FALHOU: 'Falhou', CANCELADO: 'Cancelado' }
+  return <>
+    <p className="muted">Cada render usa a cena congelada no momento do pedido (versão da cena indicada). Peça novos renders no editor (botão Render).</p>
+    {erro && <div className="erro">{erro}</div>}
+    <div className="tabela"><table><thead><tr><th>Render</th><th>Tamanho</th><th className="num">Versão da cena</th><th>Situação</th><th>Pedido</th><th></th></tr></thead><tbody>
+      {lista.map(r => <tr key={r.id}><td>{r.nome}</td><td>{r.largura} × {r.altura}</td><td className="num">{r.versao_cena}</td><td>{SIT[r.status] ?? r.status}</td>
+        <td>{dataBR(r.criado_em)}</td><td>{r.arquivo_id && <button className="pequeno" onClick={() => baixar(r.arquivo_id, arq(r.arquivo_id)?.nome ?? `${r.nome}.jpg`).catch(e => setErro(e.message))}>Baixar</button>}</td></tr>)}
+    </tbody></table>{!lista.length && <div className="vazio">Nenhum render ainda.</div>}</div>
+  </>
+}
+
+function Engenharia({ p, revisaoId }: { p: any; revisaoId: number }) {
+  const [e, setE] = useState<any | null>(null)
+  const [erro, setErro] = useState('')
+  useEffect(() => { api<any>(`${S}/revisoes/${revisaoId}/engenharia`).then(setE).catch(x => setErro(x.message)) }, [revisaoId])
+  const csv = async () => {
+    const h: Record<string, string> = { Authorization: `Bearer ${getToken()}` }
+    const col = getColigada(), fil = getFilial()
+    if (col) h['X-Coligada-Id'] = col
+    if (fil) h['X-Filial-Id'] = fil
+    const r = await fetch(`/api${S}/revisoes/${revisaoId}/engenharia.csv`, { headers: h })
+    const url = URL.createObjectURL(await r.blob()); const a = document.createElement('a'); a.href = url; a.download = `lista-de-corte-${p.codigo}.csv`; a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 30000)
+  }
+  if (erro) return <div className="erro">{erro}</div>
+  if (!e) return <p className="muted">Calculando…</p>
+  const mm = (v: number) => Math.round(v).toLocaleString('pt-BR')
+  return <>
+    <p className="muted">Gerado da versão em edição, só para móveis de fabricação homologada (balcão com gavetas e armário). Decoração e utensílios ficam na lista de compra e não entram na lista de corte.</p>
+    {!e.moveis.length && <div className="vazio">Nenhum móvel fabricável no projeto ainda. No editor, insira um Balcão com gavetas ou um Armário.</div>}
+    {e.moveis.length > 0 && <>
+      <div className="botoes"><button onClick={() => csv().catch(x => setErro(x.message))}>Baixar lista de corte (CSV)</button></div>
+      <p><b>{e.resumo.pecas}</b> peças · <b>{e.resumo.fita_m.toLocaleString('pt-BR')}</b> m de fita de borda · {Object.entries(e.resumo.area_m2).map(([m, a]: any) => `${m}: ${a.toLocaleString('pt-BR')} m²`).join(' · ')}</p>
+      {e.moveis.map((m: any) => <section key={m.chave}>
+        <h3>{m.nome} <span className="muted">({m.medidas_mm.map(mm).join(' × ')} mm)</span></h3>
+        <div className="tabela"><table><thead><tr><th>Peça</th><th>Material</th><th className="num">Esp.</th><th className="num">Comprimento</th><th className="num">Largura</th><th className="num">Qtd</th><th className="num">Fita (mm)</th></tr></thead><tbody>
+          {m.pecas.map((x: any, i: number) => <tr key={i}><td>{x.peca}</td><td>{x.material}</td><td className="num">{x.espessura}</td><td className="num">{mm(x.comprimento)}</td><td className="num">{mm(x.largura)}</td><td className="num">{x.qtd}</td><td className="num">{mm(x.fita_mm)}</td></tr>)}
+          {m.pedra.map((x: any, i: number) => <tr key={`p${i}`}><td>{x.peca}</td><td>{x.material}</td><td className="num">30</td><td className="num">{mm(x.comprimento)}</td><td className="num">{mm(x.largura)}</td><td className="num">{x.qtd}</td><td className="num">—</td></tr>)}
+        </tbody></table></div>
+        <p className="muted">Ferragens: {m.ferragens.map((f: any) => `${f.qtd} × ${f.item}`).join(' · ')}</p>
+      </section>)}
+      <h3>Plano de corte</h3>
+      <div className="stu-chapas">{e.chapas.map((ch: any, i: number) => ch.erro ? <div key={i} className="erro">{ch.erro}</div> : <div key={i} className="stu-chapa">
+        <b>Chapa {i + 1} · {ch.material}</b><span className="muted">{mm(ch.largura)} × {mm(ch.altura)} mm · aproveitamento {ch.aproveitamento.toLocaleString('pt-BR')}%</span>
+        <svg viewBox={`0 0 ${ch.largura} ${ch.altura}`} role="img" aria-label={`Chapa ${i + 1}`}>
+          {ch.pecas.map((pc: any, k: number) => <g key={k}><rect className="peca" x={pc.x} y={pc.y} width={pc.w} height={pc.h} />
+            {pc.w > 260 && pc.h > 80 && <text x={pc.x + 14} y={pc.y + 52}>{pc.peca}</text>}</g>)}
+        </svg></div>)}</div>
+    </>}
+    <h3>Lista de compra e decoração</h3>
+    <div className="tabela"><table><thead><tr><th>Item</th><th>Categoria</th><th className="num">Qtd</th><th>Onde</th></tr></thead><tbody>
+      {e.decoracao.map((d: any, i: number) => <tr key={i}><td>{d.item}</td><td>{d.categoria}</td><td className="num">{d.qtd}</td><td>{d.onde.join(', ')}</td></tr>)}
+    </tbody></table>{!e.decoracao.length && <div className="vazio">Nada além dos móveis fabricados.</div>}</div>
   </>
 }
 
