@@ -295,16 +295,6 @@ from app.modules.folha.gestor_imediato import router as gestor_imediato_router  
 api.include_router(gestor_imediato_router)  # claude-2 — gestor imediato
 from app.modules.modulos_empresa.service import router as modulos_empresa_router  # noqa: E402  claude-2 — módulos em uso
 api.include_router(modulos_empresa_router)  # claude-2 — módulos em uso por filial
-from app.modules.ambientes3d.service import router as ambientes3d_router  # noqa: E402  claude-2 — ambientes 3D (testes)
-api.include_router(ambientes3d_router)  # claude-2 — ambientes 3D (gêmeo digital, fase de testes)
-from app.modules.studio.service import router as studio_router  # noqa: E402  claude-2 — Studio de projetos
-api.include_router(studio_router)  # claude-2 — Studio de projetos (Design Studio, fase F1)
-from app.modules.studio.catalogo import router as studio_catalogo_router  # noqa: E402  claude-2 — Studio: catálogo 3D
-api.include_router(studio_catalogo_router)  # claude-2 — Studio: catálogo 3D versionado
-from app.modules.studio.producao import router as studio_producao_router  # noqa: E402  claude-2 — Studio: render e engenharia
-api.include_router(studio_producao_router)  # claude-2 — Studio: render de versão congelada e engenharia (lista de corte)
-from app.modules.studio.promob import router as studio_promob_router  # noqa: E402  claude-2 — Studio: importar pacote do Promob
-api.include_router(studio_promob_router)  # claude-2 — Studio: pedido do Promob (listagem e desenhos) no projeto
 
 
 @api.get("/health", tags=["Core"])

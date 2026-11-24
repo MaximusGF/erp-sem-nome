@@ -55,15 +55,6 @@ export const AREAS: Area[] = [
         ['/portais/cadastros', 'Autocadastro e alterações', 'PTL_CONTAS'], ['/portais/ecommerce', 'E-commerce: configuração e pedidos', 'PTL_CLIENTE'],
         ['/portais/pagamentos', 'Pagamentos do checkout', 'PTL_PAGAMENTOS'], ['/portais/devolucoes', 'Devoluções do portal', 'PTL_CLIENTE'],
         ['/portais/avaliacoes', 'Avaliações dos clientes', 'PTL_CLIENTE'], ['/portais/fornecedores', 'Portal de fornecedores', 'PTL_FORNECEDOR']] },
-      { nome: 'Ambientes 3D (testes)', telas: [['/comercial/ambientes', 'Ambientes 3D', 'CRM_ORCAMENTOS']] }, // claude-2 — gêmeo digital, fase de testes
-    ],
-  },
-  // claude-2 — Studio de projetos (Design Studio): projetos de interiores privados, editor 3D em mm e versões
-  {
-    id: 'studio', nome: 'Studio de projetos', secao: 'operacao', icone: 'studio',
-    resumo: 'Projetos de interiores: editor 3D em milímetros, versões salvas e arquivos; cada projeto é privado do dono (fase de testes).',
-    subs: [
-      { nome: 'Projetos (testes)', telas: [['/studio/projetos', 'Projetos de interiores', 'STU_PROJETOS'], ['/studio/catalogo', 'Catálogo 3D', 'STU_CATALOGO'], ['/comercial/ambientes', 'Ambientes 3D', 'CRM_ORCAMENTOS']] },
     ],
   },
   {

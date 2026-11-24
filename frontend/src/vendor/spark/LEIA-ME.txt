@@ -1,3 +1,0 @@
-Spark 2.4.0 (World Labs, MIT, licença em LICENSE), de @sparkjsdev/spark dist/spark.module.min.js, com os imports de
-'three' e 'three/addons/postprocessing/Pass.js' trocados para a three.js incluída em ../three.
-Substitui o GaussianSplats3D, que o próprio autor declarou superado pelo Spark.
