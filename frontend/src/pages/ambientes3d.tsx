@@ -4,9 +4,32 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, brl, dataBR, getColigada, getFilial, getToken } from '../api'
 import Modal from '../components/Modal'
-import { Visualizador, PISOS, normalInterna, comprimento, type Planta, type Item, type Materiais } from './ambientes3d_cena'
+import { Visualizador, Vitrine, lerGlb, PISOS, normalInterna, comprimento, type Planta, type Item, type Materiais } from './ambientes3d_cena'
 
 const A = '/ambientes3d'
+
+/** Baixa um arquivo da API com a credencial do usuário (captura, modelos 3D), avisando o progresso em bytes. */
+async function baixarArquivo(caminho: string, progresso?: (recebido: number, total: number) => void, vivo: () => boolean = () => true) {
+  const h: Record<string, string> = { Authorization: `Bearer ${getToken()}` }
+  const col = getColigada(), fil = getFilial()
+  if (col) h['X-Coligada-Id'] = col
+  if (fil) h['X-Filial-Id'] = fil
+  const r = await fetch(`/api${caminho}`, { headers: h })
+  if (!r.ok || !r.body) throw new Error('Não foi possível baixar o arquivo')
+  const total = Number(r.headers.get('content-length')) || 0
+  const leitor = r.body.getReader(), partes: Uint8Array[] = []
+  let recebido = 0
+  for (;;) {
+    const { done, value } = await leitor.read()
+    if (done || !vivo()) break
+    partes.push(value); recebido += value.length
+    progresso?.(recebido, total)
+  }
+  const bytes = new Uint8Array(recebido)
+  let o = 0
+  for (const p of partes) { bytes.set(p, o); o += p.length }
+  return bytes.buffer
+}
 const NIVEL: Record<string, [string, string]> = {
   VISUAL: ['Visual', 'Só para apresentação: as medidas vieram da captura'],
   CALIBRADO: ['Calibrado', 'Medidas de trena confirmadas: serve para orçamento preliminar'],
@@ -125,6 +148,7 @@ export function EditorAmbiente() {
   const [carga, setCarga] = useState<string>('')
   const [sel, setSel] = useState<number | null>(null)
   const [modo, setModo] = useState<'ORBITA' | 'CAMINHAR'>('ORBITA')
+  const [vitrine, setVitrine] = useState<any | null>(null)
   const host = useRef<HTMLDivElement>(null)
   const viz = useRef<Visualizador | null>(null)
   const primeira = useRef(true)
@@ -139,6 +163,7 @@ export function EditorAmbiente() {
     if (!viz.current) {
       const v = new Visualizador(host.current); viz.current = v
       v.aoSelecionar = idSel => setSel(idSel)
+      v.obterModelo = pid => baixarArquivo(`${A}/produtos/${pid}/modelo.glb`)
       new ResizeObserver(() => v.ajustar()).observe(host.current)
     }
     viz.current.montar(amb.planta, amb.materiais, amb.itens, sel)
@@ -151,29 +176,10 @@ export function EditorAmbiente() {
     if (!capturaId || !viz.current) return
     let vivo = true
     setCarga('Baixando a captura…')
-    const h: Record<string, string> = { Authorization: `Bearer ${getToken()}` }
-    const col = getColigada(), fil = getFilial()
-    if (col) h['X-Coligada-Id'] = col
-    if (fil) h['X-Filial-Id'] = fil
     const cap = amb!.captura!
-    const baixar = async () => {
-      const r = await fetch(`/api${A}/${id}/captura/arquivo`, { headers: h })
-      if (!r.ok || !r.body) throw new Error('Não foi possível baixar a captura')
-      const total = Number(r.headers.get('content-length')) || 0
-      const leitor = r.body.getReader(), partes: Uint8Array[] = []
-      let recebido = 0
-      for (;;) {
-        const { done, value } = await leitor.read()
-        if (done || !vivo) break
-        partes.push(value); recebido += value.length
-        setCarga(`Baixando a captura… ${(recebido / 1e6).toFixed(0)}${total ? ` de ${(total / 1e6).toFixed(0)}` : ''} MB`)
-      }
-      const bytes = new Uint8Array(recebido)
-      let o = 0
-      for (const p of partes) { bytes.set(p, o); o += p.length }
-      return bytes.buffer
-    }
-    baixar()
+    baixarArquivo(`${A}/${id}/captura/arquivo`,
+      (recebido, total) => setCarga(`Baixando a captura… ${(recebido / 1e6).toFixed(0)}${total ? ` de ${(total / 1e6).toFixed(0)}` : ''} MB`),
+      () => vivo)
       .then(b => { if (!vivo) return; setCarga('Montando a captura…'); return viz.current?.carregarCaptura(b, cap.formato ?? 'ply', `${cap.id}`, cap.alinhamento) })
       .then(() => { if (vivo) setCarga('') })
       .catch(e => { if (vivo) setCarga(e.message) })
@@ -187,6 +193,17 @@ export function EditorAmbiente() {
   const salvarItem = (it: any, mudanca: any) => chamar(() => api(`${A}/${id}/itens/${it.id}`, { method: 'PUT', body: {
     produto_id: it.produto_id, x: it.x, y: it.y, rotacao: it.rotacao, acabamento: it.acabamento, cor: it.cor, quantidade: it.quantidade, ...mudanca } }))
   const trocarModo = (m: 'ORBITA' | 'CAMINHAR') => { setModo(m); viz.current?.definirModo(m) }
+  const recarregarCatalogo = () => api<any[]>(`${A}/produtos`).then(setCatalogo)
+  const enviarModelo = async (pid: number, f: File) => {
+    try {
+      const fd = new FormData(); fd.append('arquivo', f); fd.append('origem', `Envio manual · ${f.name}`.slice(0, 200))
+      await api(`${A}/produtos/${pid}/modelo`, { form: fd })
+      await recarregarCatalogo(); carregar(); setErro('')
+    } catch (e: any) { setErro(e.message) }
+  }
+  const removerModelo = async (pid: number) => {
+    try { await api(`${A}/produtos/${pid}/modelo`, { method: 'DELETE' }); setVitrine(null); await recarregarCatalogo(); carregar() } catch (e: any) { setErro(e.message) }
+  }
 
   if (!amb) return <>{erro ? <div className="erro">{erro}</div> : <p className="muted">Carregando…</p>}</>
   return <>
@@ -221,11 +238,20 @@ export function EditorAmbiente() {
         </>}
         {aba === 'calibrar' && <Calibrar amb={amb} aoAplicar={d => setAmb(d)} />}
         {aba === 'materiais' && <MateriaisPainel amb={amb} aoSalvar={mat => chamar(() => api(`${A}/${id}/materiais`, { method: 'PUT', body: { materiais: mat } }))} />}
-        {aba === 'produtos' && <div className="amb-catalogo">{catalogo.map(p => <div key={p.produto_id} className="card">
+        {aba === 'produtos' && <div className="amb-catalogo">
+          {vitrine && <Vitrine360 produto={vitrine} aoFechar={() => setVitrine(null)} />}
+          {catalogo.map(p => <div key={p.produto_id} className="card">
           <b>{p.nome}</b><div className="muted">{m2(p.largura)} x {m2(p.profundidade)} x {m2(p.altura)} m · {brl(p.preco)}</div>
-          <button className="pequeno" onClick={() => { const c = amb.planta.vertices.reduce((s, q) => [s[0] + q[0] / amb.planta.vertices.length, s[1] + q[1] / amb.planta.vertices.length], [0, 0])
-            chamar(() => api(`${A}/${id}/itens`, { body: { produto_id: p.produto_id, x: +c[0].toFixed(2), y: +c[1].toFixed(2), rotacao: 0, acabamento: p.acabamentos?.[0]?.nome ?? null, cor: p.acabamentos?.[0]?.cor ?? p.cor } }))
-          }}>Colocar no ambiente</button></div>)}
+          <div className="muted">{p.modelo ? `Modelo 3D real · ${p.modelo_mb} MB · ${p.modelo_origem}` : 'Sem modelo 3D: desenhado pela forma'}</div>
+          <div className="botoes">
+            <button className="pequeno" onClick={() => { const c = amb.planta.vertices.reduce((s, q) => [s[0] + q[0] / amb.planta.vertices.length, s[1] + q[1] / amb.planta.vertices.length], [0, 0])
+              chamar(() => api(`${A}/${id}/itens`, { body: { produto_id: p.produto_id, x: +c[0].toFixed(2), y: +c[1].toFixed(2), rotacao: 0, acabamento: p.acabamentos?.[0]?.nome ?? null, cor: p.acabamentos?.[0]?.cor ?? p.cor } }))
+            }}>Colocar no ambiente</button>
+            {p.modelo && <button className="pequeno" onClick={() => setVitrine(p)}>Ver em 360°</button>}
+            <label className="botao pequeno">{p.modelo ? 'Trocar modelo 3D' : 'Enviar modelo 3D (.glb)'}<input type="file" accept=".glb" hidden
+              onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) enviarModelo(p.produto_id, f) }} /></label>
+            {p.modelo && <button className="pequeno perigo" onClick={() => removerModelo(p.produto_id)}>Remover modelo</button>}
+          </div></div>)}
           {!catalogo.length && <div className="vazio">Nenhum produto com ficha 3D ainda.</div>}</div>}
         {aba === 'orcamento' && <Orcamento id={amb.id} versao={amb.versao + amb.itens.length} />}
         {aba === 'captura' && <CapturaPainel amb={amb} aoMudar={d => setAmb(d)} />}
@@ -234,6 +260,27 @@ export function EditorAmbiente() {
       </div>
     </div>
   </>
+}
+
+/** O produto sozinho, em 360°: gira devagar, arrastar gira à mão. Mostra o modelo real nas medidas da ficha. */
+function Vitrine360({ produto, aoFechar }: { produto: any; aoFechar: () => void }) {
+  const host = useRef<HTMLDivElement>(null)
+  const [estado, setEstado] = useState('Baixando o modelo…')
+  useEffect(() => {
+    if (!host.current) return
+    const v = new Vitrine(host.current), obs = new ResizeObserver(() => v.ajustar())
+    obs.observe(host.current)
+    let vivo = true
+    baixarArquivo(`${A}/produtos/${produto.produto_id}/modelo.glb`).then(lerGlb)
+      .then(cena => { if (vivo) { v.mostrar(cena, produto.largura, produto.altura, produto.profundidade); setEstado('') } })
+      .catch(e => { if (vivo) setEstado(e.message) })
+    return () => { vivo = false; obs.disconnect(); v.destruir() }
+  }, [produto.produto_id, produto.modelo])  // eslint-disable-line react-hooks/exhaustive-deps
+  return <div className="card amb-vitrine">
+    <div className="amb-vitrine-topo"><b>{produto.nome}</b><button className="pequeno" onClick={aoFechar}>Fechar</button></div>
+    <div ref={host} className="amb-vitrine-palco" />
+    <div className="muted">{estado || `${m2(produto.largura)} x ${m2(produto.profundidade)} x ${m2(produto.altura)} m · arraste para girar, role para aproximar`}</div>
+  </div>
 }
 
 function ItemSelecionado({ item, catalogo, aoMudar, aoRemover }: { item: any; catalogo: any[]; aoMudar: (m: any) => void; aoRemover: () => void }) {

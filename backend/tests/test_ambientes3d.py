@@ -154,3 +154,40 @@ def test_captura_spz_compactada(client, tmp_path, monkeypatch):
     # o .ply continua aceito e passa a ser a captura ativa
     client.post(f"{A}/{amb['id']}/captura", files={"arquivo": ("b.ply", _ply(), "application/octet-stream")})
     assert client.get(f"{A}/{amb['id']}").json()["captura"]["formato"] == "ply"
+
+
+def _glb(malhas: bool = True) -> bytes:
+    import json as _j
+    import struct
+    cena = _j.dumps({"asset": {"version": "2.0"}, "meshes": [{"primitives": []}] if malhas else []}).encode()
+    cena += b" " * (-len(cena) % 4)
+    corpo = struct.pack("<II", len(cena), 0x4E4F534A) + cena
+    return b"glTF" + struct.pack("<II", 2, 12 + len(corpo)) + corpo
+
+
+def test_modelo_3d_do_produto(client, tmp_path, monkeypatch):
+    """O produto recebe um .glb conferido (glTF 2.0 íntegro, com malha); o ambiente passa a apontar o modelo."""
+    monkeypatch.setenv("AMBIENTES3D_DIR", str(tmp_path))
+    amb = client.post(f"{A}/exemplo").json()
+    pid = amb["itens"][0]["produto_id"]
+    assert amb["itens"][0]["modelo"] is None
+    envia = lambda dados, nome="m.glb": client.post(f"{A}/produtos/{pid}/modelo", files={"arquivo": (nome, dados, "model/gltf-binary")})
+    assert "não é um modelo" in envia(b"OBJ qualquer").text
+    assert "incompleto" in envia(_glb()[:-4]).text
+    assert "sem nenhuma malha" in envia(_glb(malhas=False)).text
+    assert client.post(f"{A}/produtos/999999/modelo", files={"arquivo": ("m.glb", _glb(), "model/gltf-binary")}).status_code == 422
+    r = envia(_glb())
+    assert r.status_code == 200, r.text
+    primeiro = r.json()["modelo"]
+    cat = {p["produto_id"]: p for p in client.get(f"{A}/produtos").json()}
+    assert cat[pid]["modelo"] == primeiro and cat[pid]["modelo_origem"] == "Envio manual"
+    item = next(i for i in client.get(f"{A}/{amb['id']}").json()["itens"] if i["produto_id"] == pid)
+    assert item["modelo"] == primeiro
+    baixado = client.get(f"{A}/produtos/{pid}/modelo.glb")
+    assert baixado.status_code == 200 and baixado.content == _glb()
+    # trocar o modelo apaga o arquivo anterior; remover volta ao desenho pela forma
+    envia(_glb())
+    assert len(list((tmp_path / "modelos").iterdir())) == 1
+    client.delete(f"{A}/produtos/{pid}/modelo")
+    assert client.get(f"{A}/produtos/{pid}/modelo.glb").status_code == 404
+    assert not list((tmp_path / "modelos").iterdir())

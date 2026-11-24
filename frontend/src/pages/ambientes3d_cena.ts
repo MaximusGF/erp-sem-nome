@@ -4,10 +4,31 @@
 import * as THREE from '../vendor/three/three.module.js'
 import { OrbitControls } from '../vendor/three/OrbitControls.js'
 import { SparkRenderer, SplatMesh } from '../vendor/spark/spark.module.min.js'
+import { GLTFLoader } from '../vendor/three/GLTFLoader.js'
 
 export type Abertura = { id: string; tipo: 'PORTA' | 'JANELA'; parede: number; inicio: number; largura: number; altura: number; peitoril: number }
 export type Planta = { vertices: [number, number][]; pe_direito: number; aberturas: Abertura[] }
-export type Item = { id: number; nome: string; forma: string; x: number; y: number; rotacao: number; largura: number; profundidade: number; altura: number; cor: string }
+export type Item = { id: number; nome: string; forma: string; x: number; y: number; rotacao: number; largura: number; profundidade: number; altura: number; cor: string
+  produto_id?: number; modelo?: string | null }
+
+/** Lê um .glb (glTF 2.0 binário) e devolve a cena dele. */
+export function lerGlb(bytes: ArrayBuffer): Promise<any> {
+  return new Promise((ok, falha) => new GLTFLoader().parse(bytes, '', (g: any) => ok(g.scene), (e: any) => falha(new Error(`Modelo 3D inválido: ${e?.message ?? e}`))))
+}
+
+/** Encaixa o modelo nas medidas da ficha (largura em x, altura em y, profundidade em z), apoiado no piso e
+ *  centrado: o que vale para planta, colisão e orçamento são as medidas comerciais do produto. */
+export function encaixar(modelo: any, w: number, h: number, d: number) {
+  const caixa = new THREE.Box3().setFromObject(modelo), tam = new THREE.Vector3(), centro = new THREE.Vector3()
+  caixa.getSize(tam); caixa.getCenter(centro)
+  const s = [w / (tam.x || 1), h / (tam.y || 1), d / (tam.z || 1)]
+  const g = new THREE.Group()
+  modelo.position.set(-centro.x, -caixa.min.y, -centro.z)
+  g.add(modelo)
+  g.scale.set(s[0], s[1], s[2])
+  g.traverse((o: any) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
+  return g
+}
 export type Materiais = { piso: string; paredes: string; teto: string; paredes_cor?: Record<string, string> }
 
 const ESPESSURA = 0.12
@@ -219,6 +240,9 @@ export class Visualizador {
   planta: Planta | null = null; itens: Item[] = []; teto: any = null; paredes: any[] = []
   camadas = { captura: true, arq: true, movel: true }
   private splat: any = null; private splatChave = ''; private spark: any = null
+  /** Quem baixa o .glb do produto (com a credencial do usuário); sem ele os móveis ficam no desenho pela forma. */
+  obterModelo?: (produtoId: number) => Promise<ArrayBuffer>
+  private modelos = new Map<string, Promise<any>>()
   aoSelecionar?: (id: number | null) => void
   private teclas = new Set<string>(); private yaw = 0; private pitch = 0; private arrastando = false; private ultimo = [0, 0]
   private pos = { x: 0, y: 0 }; private quadro = 0; private parar = false; private relogio = new THREE.Timer()
@@ -311,7 +335,7 @@ export class Visualizador {
       rod.position.set(a[0] + ux * L / 2 + nx * 0.006, 0.04, a[1] + uy * L / 2 + ny * 0.006); rod.rotation.y = Math.atan2(-uy, ux)
       grupo.add(rod)
     }
-    for (const it of itens) { const m = movel(it); m.userData.camada = 'movel'; this.raiz.add(m) }
+    for (const it of itens) { const m = movel(it); m.userData.camada = 'movel'; this.raiz.add(m); if (it.modelo) this.vestir(m, it) }
     // luz de teto no centro do ambiente (sem ela, caminhando com o teto, a sala fica escura)
     const cx = v.reduce((s, p) => s + p[0], 0) / v.length, cz = v.reduce((s, p) => s + p[1], 0) / v.length
     const luz = new THREE.PointLight('#FFF3E0', 1.4, 0, 1.6); luz.position.set(cx, H - 0.25, cz); this.raiz.add(luz)
@@ -346,6 +370,26 @@ export class Visualizador {
       m.position.set(a[0] + ux * x - nx * ESPESSURA / 2, y, a[1] + uy * x - ny * ESPESSURA / 2); m.rotation.y = Math.atan2(-uy, ux); g.add(m)
     }
     return g
+  }
+
+  /** Troca o desenho do móvel pelo modelo 3D real do produto, quando ele existe. Cada modelo é baixado uma vez
+   *  por tela (cache pelo nome do arquivo, que muda quando o modelo é trocado) e clonado para cada item. */
+  private vestir(g: any, it: Item) {
+    if (!this.obterModelo || !it.produto_id || !it.modelo) return
+    let p = this.modelos.get(it.modelo)
+    if (!p) {
+      p = this.obterModelo(it.produto_id).then(lerGlb)
+      p.catch(() => this.modelos.delete(it.modelo!))
+      this.modelos.set(it.modelo, p)
+    }
+    p.then(cena => {
+      if (!g.parent || this.parar) return  // a cena foi remontada enquanto baixava
+      const vestido = encaixar(cena.clone(true), it.largura, it.altura, it.profundidade)
+      for (const filho of [...g.children]) if (!filho.isLight) g.remove(filho)
+      g.add(vestido)
+      g.traverse((o: any) => { o.userData.itemId = it.id })
+      if (this.selecao) this.selecao.update?.()
+    }).catch(() => undefined)  // sem o modelo, fica o desenho pela forma
   }
 
   aplicarCamadas() {
@@ -485,4 +529,48 @@ export class Visualizador {
     window.removeEventListener('keydown', this.onKey); window.removeEventListener('keyup', this.onKeyUp)
     this.splat?.dispose?.(); this.spark?.dispose?.(); this.orbita.dispose(); this.renderer.dispose(); this.renderer.domElement.remove()
   }
+}
+
+// ---- vitrine 360° do produto ----------------------------------------------------------------------------------------
+
+/** Mostra um produto sozinho, girando devagar (arrastar gira à mão, a roda aproxima). Usa as medidas da ficha. */
+export class Vitrine {
+  private renderer: any; private cena: any; private camera: any; private orbita: any; private atual: any = null
+  private quadro = 0; private parar = false
+
+  constructor(private host: HTMLElement) {
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace
+    this.renderer.shadowMap.enabled = true
+    host.appendChild(this.renderer.domElement)
+    this.cena = new THREE.Scene(); this.cena.background = new THREE.Color('#F4F1EA')
+    this.cena.add(new THREE.HemisphereLight('#FFFFFF', '#B5AA98', 1.1))
+    const sol = new THREE.DirectionalLight('#FFF6E8', 1.8); sol.position.set(3, 5, 4); sol.castShadow = true; this.cena.add(sol)
+    const piso = new THREE.Mesh(new THREE.CircleGeometry(3, 64), new THREE.ShadowMaterial({ opacity: 0.18 }))
+    piso.rotation.x = -Math.PI / 2; piso.receiveShadow = true; this.cena.add(piso)
+    this.camera = new THREE.PerspectiveCamera(35, 1, 0.01, 100)
+    this.orbita = new OrbitControls(this.camera, this.renderer.domElement)
+    this.orbita.enableDamping = true; this.orbita.autoRotate = true; this.orbita.autoRotateSpeed = 1.6
+    this.orbita.maxPolarAngle = Math.PI * 0.495; this.orbita.enablePan = false
+    this.ajustar()
+    const laco = () => { if (this.parar) return; this.quadro = requestAnimationFrame(laco); this.orbita.update(); this.renderer.render(this.cena, this.camera) }
+    laco()
+  }
+
+  ajustar() {
+    const w = this.host.clientWidth || 300, h = this.host.clientHeight || 260
+    this.renderer.setSize(w, h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix()
+  }
+
+  mostrar(modelo: any, w: number, h: number, d: number) {
+    if (this.atual) this.cena.remove(this.atual)
+    this.atual = encaixar(modelo, w, h, d); this.cena.add(this.atual)
+    const r = Math.max(w, h, d)
+    this.camera.position.set(r * 1.35, h * 0.9 + r * 0.45, r * 1.75)
+    this.orbita.target.set(0, h * 0.45, 0); this.orbita.minDistance = r * 0.6; this.orbita.maxDistance = r * 5; this.orbita.update()
+  }
+
+  destruir() { this.parar = true; cancelAnimationFrame(this.quadro); this.orbita.dispose(); this.renderer.dispose(); this.renderer.domElement.remove() }
 }

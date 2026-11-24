@@ -1,3 +1,5 @@
 three.js 0.186.0 (MIT, licença em LICENSE), incluída aqui porque a pasta node_modules é compartilhada entre os worktrees.
 three.module.js e three.core.js = build/ do pacote; OrbitControls.js = examples/jsm/controls/OrbitControls.js e
 Pass.js = examples/jsm/postprocessing/Pass.js, com o import de 'three' trocado para ./three.module.js.
+GLTFLoader.js, BufferGeometryUtils.js e SkeletonUtils.js = examples/jsm/loaders e examples/jsm/utils,
+com os imports trocados para os arquivos locais (lê os modelos .glb dos produtos).

@@ -127,6 +127,58 @@ def registrar_captura(db: Session, ctx, a, origem_arquivo, nome: str, origem: st
     return c
 
 
+MODELO_MAX_MB = 40
+
+
+def conferir_glb(dados: bytes) -> str | None:
+    """None se for um glTF 2.0 binário íntegro; senão, o motivo. Cabeçalho: 'glTF', versão 2, tamanho total;
+    o primeiro bloco tem de ser o JSON da cena."""
+    import struct
+    if len(dados) < 20 or dados[:4] != b"glTF":
+        return "Arquivo não é um modelo .glb (glTF binário)"
+    versao, total = struct.unpack_from("<II", dados, 4)
+    if versao != 2:
+        return f"Modelo glTF versão {versao}: só a versão 2 é aceita"
+    if total != len(dados):
+        return "Modelo .glb incompleto ou corrompido (tamanho não confere)"
+    tam_json, tipo = struct.unpack_from("<II", dados, 12)
+    if tipo != 0x4E4F534A or 20 + tam_json > len(dados):
+        return "Modelo .glb sem a descrição da cena"
+    try:
+        cena = json.loads(dados[20:20 + tam_json])
+    except ValueError:
+        return "Modelo .glb com a descrição da cena ilegível"
+    if not cena.get("meshes"):
+        return "Modelo .glb sem nenhuma malha 3D"
+    return None
+
+
+def pasta_modelos():
+    p = pasta_capturas() / "modelos"
+    p.mkdir(parents=True, exist_ok=True)
+    return p
+
+
+def registrar_modelo(db: Session, produto_id: int, dados: bytes, origem: str) -> "Produto3D":
+    import uuid
+    if len(dados) > MODELO_MAX_MB * 1024 * 1024:
+        raise RegraNegocio(f"Modelo maior que {MODELO_MAX_MB} MB: reduza as texturas antes de enviar")
+    motivo = conferir_glb(dados)
+    if motivo:
+        raise RegraNegocio(motivo)
+    f = db.scalar(select(Produto3D).where(Produto3D.produto_id == produto_id))
+    if f is None:
+        raise RegraNegocio("Cadastre primeiro a ficha 3D do produto (forma e medidas)")
+    antigo = f.modelo
+    nome = f"prod{produto_id}-{uuid.uuid4().hex[:12]}.glb"
+    (pasta_modelos() / nome).write_bytes(dados)
+    f.modelo, f.modelo_tamanho, f.modelo_origem = nome, len(dados), (origem or "Envio manual")[:200]
+    db.flush()
+    if antigo:
+        (pasta_modelos() / antigo).unlink(missing_ok=True)
+    return f
+
+
 def _captura_out(c) -> dict | None:
     if c is None:
         return None
@@ -147,6 +199,11 @@ class Produto3D(Timestamped, Base):
     altura: Mapped[float]
     cor: Mapped[str] = mapped_column(String(9), default="#8C7B6B")
     acabamentos: Mapped[str | None] = mapped_column(Text)  # JSON: [{"nome": "Linho cru", "cor": "#D9CDB8"}]
+    # modelo 3D real do produto (.glb, glTF 2.0 binário): do fabricante ou gerado a partir de fotos. Fica no disco
+    # (AMBIENTES3D_DIR/modelos); sem ele o editor desenha o móvel pela forma. As medidas da ficha continuam valendo
+    modelo: Mapped[str | None] = mapped_column(String(200))
+    modelo_tamanho: Mapped[int] = mapped_column(default=0)
+    modelo_origem: Mapped[str | None] = mapped_column(String(200))
 
 
 class ItemAmbiente(Timestamped, Base):
@@ -222,6 +279,7 @@ def _itens(db: Session, a: Ambiente) -> list[dict]:
                     "cor": it.cor or (f.cor if f else "#8C7B6B"), "quantidade": it.quantidade,
                     "forma": f.forma if f else "CAIXA", "largura": f.largura if f else 0.5,
                     "profundidade": f.profundidade if f else 0.5, "altura": f.altura if f else 0.5,
+                    "modelo": f.modelo if f else None,
                     "preco": float(p.preco_venda) if p else 0.0})
     return out
 
@@ -457,8 +515,37 @@ def catalogo(ctx: Contexto = Depends(LER), db: Session = Depends(get_db)):
     for f, p in db.execute(select(Produto3D, Produto).join(Produto, Produto.id == Produto3D.produto_id).where(Produto.ativo)):
         out.append({"produto_id": p.id, "codigo": p.codigo, "nome": p.descricao, "preco": float(p.preco_venda),
                     "forma": f.forma, "largura": f.largura, "profundidade": f.profundidade, "altura": f.altura,
-                    "cor": f.cor, "acabamentos": json.loads(f.acabamentos or "[]")})
+                    "cor": f.cor, "acabamentos": json.loads(f.acabamentos or "[]"),
+                    "modelo": f.modelo, "modelo_mb": round(f.modelo_tamanho / 1e6, 1) if f.modelo else None,
+                    "modelo_origem": f.modelo_origem if f.modelo else None})
     return out
+
+
+@router.post("/produtos/{produto_id}/modelo")
+def enviar_modelo(produto_id: int, arquivo: UploadFile = File(...), origem: str = Form("Envio manual"),
+                  ctx: Contexto = Depends(ALTERAR), db: Session = Depends(get_db)):
+    dados = arquivo.file.read(MODELO_MAX_MB * 1024 * 1024 + 1)
+    f = _erro(lambda: registrar_modelo(db, produto_id, dados, origem))
+    db.commit()
+    return {"produto_id": produto_id, "modelo": f.modelo, "modelo_mb": round(f.modelo_tamanho / 1e6, 1)}
+
+
+@router.get("/produtos/{produto_id}/modelo.glb")
+def baixar_modelo(produto_id: int, ctx: Contexto = Depends(LER), db: Session = Depends(get_db)):
+    f = db.scalar(select(Produto3D).where(Produto3D.produto_id == produto_id))
+    if f is None or not f.modelo:
+        raise HTTPException(404, "Produto sem modelo 3D")
+    return FileResponse(pasta_modelos() / f.modelo, media_type="model/gltf-binary", filename=f"produto-{produto_id}.glb")
+
+
+@router.delete("/produtos/{produto_id}/modelo")
+def remover_modelo(produto_id: int, ctx: Contexto = Depends(ALTERAR), db: Session = Depends(get_db)):
+    f = db.scalar(select(Produto3D).where(Produto3D.produto_id == produto_id))
+    if f is not None and f.modelo:
+        (pasta_modelos() / f.modelo).unlink(missing_ok=True)
+        f.modelo, f.modelo_tamanho, f.modelo_origem = None, 0, None
+        db.commit()
+    return {"ok": True}
 
 
 @router.put("/produtos/{produto_id}")
