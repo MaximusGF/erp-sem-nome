@@ -297,6 +297,8 @@ from app.modules.modulos_empresa.service import router as modulos_empresa_router
 api.include_router(modulos_empresa_router)  # claude-2 — módulos em uso por filial
 from app.modules.ambientes3d.service import router as ambientes3d_router  # noqa: E402  claude-2 — ambientes 3D (testes)
 api.include_router(ambientes3d_router)  # claude-2 — ambientes 3D (gêmeo digital, fase de testes)
+from app.modules.studio.service import router as studio_router  # noqa: E402  claude-2 — Studio de projetos
+api.include_router(studio_router)  # claude-2 — Studio de projetos (Design Studio, fase F1)
 
 
 @api.get("/health", tags=["Core"])

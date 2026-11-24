@@ -130,13 +130,14 @@ const PF = modulo(() => import('./pages/ponto_facial')) // claude-2 — ponto fa
 const GestorImediato = lazy(() => import('./pages/gestor_imediato'))  // claude-2 — gestor imediato
 const ModulosEmpresa = lazy(() => import('./pages/modulos_empresa'))  // claude-2 — módulos em uso por empresa
 const Amb3D = modulo(() => import('./pages/ambientes3d'))  // claude-2 — ambientes 3D (fase de testes)
+const Studio = modulo(() => import('./pages/studio'))  // claude-2 — Studio de projetos (Design Studio, fase F1)
 const V10E = modulo(() => import('./pages/v10_pacote_e')) // claude-2 — V10 pacote E
 const PortalCliente = lazy(() => import('./pages/portal_cliente'))
 const PortalFornecedor = lazy(() => import('./pages/portal_fornecedor'))
 
 const ROTAS: [string, React.ReactNode][] = [
   ['/financeiro/fluxo-diario', <FluxoDiario />],  // claude-2 — fluxo de caixa diário
-  ['/meu-espaco/ponto-facial', <PF.MeuPontoFacial />], ['/folha/ponto-facial', <PF.GestaoPontoFacial />], ['/folha/ponto-facial/minha-area', <PF.MinhaAreaPonto />], ['/folha/gestores', <GestorImediato />], ['/config/modulos', <ModulosEmpresa />], ['/comercial/ambientes', <Amb3D.default />], ['/comercial/ambientes/:id', <Amb3D.EditorAmbiente />],  // claude-2 — ponto facial (piloto), gestor, módulos em uso e ambientes 3D
+  ['/meu-espaco/ponto-facial', <PF.MeuPontoFacial />], ['/folha/ponto-facial', <PF.GestaoPontoFacial />], ['/folha/ponto-facial/minha-area', <PF.MinhaAreaPonto />], ['/folha/gestores', <GestorImediato />], ['/config/modulos', <ModulosEmpresa />], ['/comercial/ambientes', <Amb3D.default />], ['/comercial/ambientes/:id', <Amb3D.EditorAmbiente />], ['/studio/projetos', <Studio.default />], ['/studio/projetos/:id', <Studio.ProjetoStudio />],  // claude-2 — ponto facial (piloto), gestor, módulos em uso e ambientes 3D
   ['/', <Dashboard />], ['/area/:id', <Area />],
   // claude-1 — comercial
   ['/crm/leads', <Crm.Leads />], ['/crm/oportunidades', <Crm.Oportunidades />], ['/crm/carteira', <Crm.Carteira />], ['/crm/arquitetos', <Crm.FichaArquiteto />], ['/crm/qr-evento', <Crm.QrEvento />], // claude-2 — V10 pacote C

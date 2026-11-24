@@ -8,6 +8,7 @@ const TRACOS: Record<string, string> = {
   estoque: 'M12 3 3 7.5v9L12 21l9-4.5v-9L12 3Zm0 0v18M3 7.5l9 4.5 9-4.5',
   producao: 'M3 20V10l5 3V10l5 3V6l8 4v10H3Zm4-3h2m4 0h2',
   projetos: 'M4 20h16M6 20V9l6-5 6 5v11M10 20v-5h4v5',
+  studio: 'M4 20l3.5-1L19 7.5 16.5 5 5 16.5 4 20Zm10.5-13 2.5 2.5M3 4h7M3 4v7',  // claude-2 — Studio de projetos (régua e lápis)
   financeiro: 'M3 7h18v10H3V7Zm9 7.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM6 10v4m12-4v4',
   contabil: 'M5 3h11l3 3v15H5V3Zm4 6h6m-6 4h6m-6 4h4',
   fiscal: 'M7 3h10v18l-2.5-1.5L12 21l-2.5-1.5L7 21V3Zm3 5h4m-4 4h4',

@@ -42,6 +42,7 @@ type Detalhe = { id: number; nome: string; tipo: string; nivel_medida: string; v
   materiais: Materiais; medidas_informadas: any; paredes: { parede: number; comprimento: number }[]; area: number; perimetro: number
   itens: (Item & { produto_id: number; codigo: string; acabamento: string | null; preco: number; quantidade: number })[]
   alertas: { tipo: string; itens: number[]; mensagem: string }[]
+  studio?: null | { projeto_id: number; codigo: string; projeto: string; revisao: number; status: string; editavel: boolean }
   captura: null | { id: number; formato?: 'ply' | 'spz'; tamanho_mb: number; origem: string; criado_em: string; relatorio: any
     alinhamento: { escala: number; rotacao: number[]; posicao: number[] } } }
 
@@ -213,6 +214,7 @@ export function EditorAmbiente() {
         <button className={modo === 'CAMINHAR' ? 'primario' : ''} onClick={() => trocarModo('CAMINHAR')}>Caminhar</button>
         <button onClick={() => { const a = document.createElement('a'); a.href = viz.current!.imagem(); a.download = `${amb.nome}.jpg`; a.click() }}>Salvar imagem</button></div></div>
     <p className="muted"><span className={`status ${amb.nivel_medida === 'VISUAL' ? 'EM_APROVACAO' : 'APROVADO'}`}>{NIVEL[amb.nivel_medida]?.[0]}</span> {NIVEL[amb.nivel_medida]?.[1]} · versão {amb.versao} · {m2(amb.area)} m² · pé-direito {m2(amb.planta.pe_direito)} m{amb.ficticio && ' · ambiente fictício'}</p>
+    {amb.studio && <div className={amb.studio.editavel ? 'info' : 'aviso'}>Faz parte do projeto <Link to={`/studio/projetos/${amb.studio.projeto_id}`}>{amb.studio.codigo} · {amb.studio.projeto}</Link>, revisão {amb.studio.revisao}{amb.studio.editavel ? ' (rascunho): as alterações entram no histórico da revisão.' : ' — revisão em análise ou aprovada: só leitura. Para mudar, peça uma nova revisão no projeto.'}</div>}
     {erro && <div className="erro">{erro}</div>}
     <div className="amb-layout">
       <div className="amb-palco">

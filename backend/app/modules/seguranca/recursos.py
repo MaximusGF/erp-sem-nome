@@ -21,6 +21,7 @@ SISTEMAS = {
     "PROJETOS": "Projetos e obras",  # claude-2
     "PRODUCAO": "Produção e MRP",  # claude-2
     "MANUTENCAO": "Manutenção e facilities",  # claude-2
+    "STUDIO": "Studio de projetos (interiores e marcenaria)",  # claude-2
 }
 
 # recurso: (sistema, descrição, ações)
@@ -564,3 +565,10 @@ RECURSOS["RH_REGISTRADOR"] = ("RH", "Registradores de ponto (REP) autorizados po
 # claude-2 — fluxo de caixa diário: 'aprovar' é do diretor financeiro (autoriza, paga, transfere e fecha o dia)
 RECURSOS["FIN_FLUXO_DIARIO"] = ("FINANCEIRO", "Fluxo de caixa diário (mesa do diretor financeiro e conversa do dia)",
                                 ("consultar", "incluir", "alterar", "aprovar"))
+
+# claude-2 — Studio de projetos (Design Studio): projeto, revisões e aprovação; cena; arquivos do projeto
+RECURSOS["STU_PROJETOS"] = ("STUDIO", "Studio: projetos de interiores, revisões e aprovação",
+                            CRUD + ("enviar", "aprovar", "arquivar"))
+RECURSOS["STU_CENA"] = ("STUDIO", "Studio: edição da cena da revisão (ambientes, comandos, desfazer)", ("consultar", "alterar"))
+RECURSOS["STU_ARQUIVOS"] = ("STUDIO", "Studio: arquivos do projeto (fotos, plantas, medições, modelos, renders)",
+                            ("consultar", "incluir", "excluir"))

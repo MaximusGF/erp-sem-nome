@@ -29,7 +29,7 @@ TIPOS = ("SALA", "COZINHA", "QUARTO", "BANHEIRO", "ESCRITORIO", "SHOWROOM", "OUT
 MATERIAIS_PADRAO = {"piso": "MADEIRA_CLARA", "paredes": "#EEE9E0", "teto": "#FFFFFF", "paredes_cor": {}}
 
 
-class Ambiente(Timestamped, Base):
+class Ambiente3D(Timestamped, Base):
     __tablename__ = "amb_ambientes"
 
     filial_id: Mapped[int] = mapped_column(ForeignKey("filiais.id"), index=True)
@@ -43,6 +43,8 @@ class Ambiente(Timestamped, Base):
     medidas_informadas: Mapped[str | None] = mapped_column(Text)  # JSON da última calibração
     ficticio: Mapped[bool] = mapped_column(default=False)
     criado_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    # Studio: o ambiente pertence a uma revisão do projeto; revisão em análise ou aprovada não se altera
+    studio_revisao_id: Mapped[int | None] = mapped_column(ForeignKey("stu_revisoes.id"), index=True)
 
 
 class AmbienteVersao(Timestamped, Base):
@@ -261,14 +263,50 @@ def validar_planta(p: dict) -> dict:
 
 # ---- leitura ------------------------------------------------------------------------------------------------------
 
-def _ambiente(db: Session, ctx, id: int) -> Ambiente:
-    a = db.get(Ambiente, id)
+def _ambiente(db: Session, ctx, id: int, editar: bool = False) -> Ambiente3D:
+    a = db.get(Ambiente3D, id)
     if a is None or a.filial_id not in (ctx.filiais_ids or []):
         raise RegraNegocio("Ambiente não encontrado")
+    if editar and a.studio_revisao_id:
+        # ambiente de um projeto do Studio: só se altera em revisão aberta, e a edição conta na versão da revisão
+        from app.modules.studio.service import registrar_edicao_direta
+        registrar_edicao_direta(db, ctx, a.studio_revisao_id, f"Edição do ambiente {a.nome}")
     return a
 
 
-def _itens(db: Session, a: Ambiente) -> list[dict]:
+def copiar(db: Session, ctx, a: Ambiente3D, revisao_id: int | None) -> Ambiente3D:
+    """Cópia completa do ambiente (planta, materiais, móveis e a captura ativa) para outra revisão ou projeto."""
+    novo = Ambiente3D(filial_id=a.filial_id, nome=a.nome, tipo=a.tipo, parceiro_id=a.parceiro_id, nivel_medida=a.nivel_medida,
+                    planta=a.planta, materiais=a.materiais, medidas_informadas=a.medidas_informadas, ficticio=a.ficticio,
+                    criado_por_id=ctx.usuario.id, studio_revisao_id=revisao_id)
+    db.add(novo)
+    db.flush()
+    db.add(AmbienteVersao(ambiente_id=novo.id, versao=1, planta=novo.planta, materiais=novo.materiais,
+                          nivel_medida=novo.nivel_medida, motivo=f"Cópia do ambiente {a.id}", criado_por_id=ctx.usuario.id))
+    for it in db.scalars(select(ItemAmbiente).where(ItemAmbiente.ambiente_id == a.id)):
+        db.add(ItemAmbiente(ambiente_id=novo.id, produto_id=it.produto_id, x=it.x, y=it.y, rotacao=it.rotacao,
+                            acabamento=it.acabamento, cor=it.cor, quantidade=it.quantidade))
+    c = captura_ativa(db, a)
+    if c is not None:  # o arquivo é o mesmo (imutável); só o registro e o alinhamento são da cópia
+        db.add(Captura(ambiente_id=novo.id, arquivo=c.arquivo, tamanho=c.tamanho, origem=c.origem, relatorio=c.relatorio,
+                       alinhamento=c.alinhamento, ativa=True, enviado_por_id=c.enviado_por_id))
+    db.flush()
+    return novo
+
+
+def conteudo_canonico(db: Session, a: Ambiente3D) -> dict:
+    """O que define o ambiente para comparação e hash de revisão (sem ids, datas e autores)."""
+    itens = sorted(({"produto_id": it.produto_id, "x": round(it.x, 4), "y": round(it.y, 4), "rotacao": round(it.rotacao, 2),
+                     "acabamento": it.acabamento, "cor": it.cor, "quantidade": it.quantidade}
+                    for it in db.scalars(select(ItemAmbiente).where(ItemAmbiente.ambiente_id == a.id))),
+                   key=lambda d: json.dumps(d, sort_keys=True))
+    c = captura_ativa(db, a)
+    return {"nome": a.nome, "tipo": a.tipo, "nivel_medida": a.nivel_medida, "planta": json.loads(a.planta),
+            "materiais": json.loads(a.materiais), "itens": itens,
+            "captura": {"arquivo": c.arquivo, "alinhamento": json.loads(c.alinhamento) if c.alinhamento else None} if c else None}
+
+
+def _itens(db: Session, a: Ambiente3D) -> list[dict]:
     from app.modules.cadastros.models import Produto
     out = []
     for it in db.scalars(select(ItemAmbiente).where(ItemAmbiente.ambiente_id == a.id).order_by(ItemAmbiente.id)):
@@ -284,7 +322,7 @@ def _itens(db: Session, a: Ambiente) -> list[dict]:
     return out
 
 
-def detalhe(db: Session, a: Ambiente) -> dict:
+def detalhe(db: Session, a: Ambiente3D) -> dict:
     planta, itens = json.loads(a.planta), _itens(db, a)
     comp = geo.comprimentos(planta["vertices"])
     return {"id": a.id, "nome": a.nome, "tipo": a.tipo, "filial_id": a.filial_id, "nivel_medida": a.nivel_medida,
@@ -292,23 +330,29 @@ def detalhe(db: Session, a: Ambiente) -> dict:
             "medidas_informadas": json.loads(a.medidas_informadas) if a.medidas_informadas else None,
             "paredes": [{"parede": i, "comprimento": round(c, 3)} for i, c in enumerate(comp)],
             "area": round(geo.area(planta["vertices"]), 2), "perimetro": round(sum(comp), 2),
-            "itens": itens, "alertas": geo.conferir(planta, itens), "captura": _captura_out(captura_ativa(db, a))}
+            "itens": itens, "alertas": geo.conferir(planta, itens), "captura": _captura_out(captura_ativa(db, a)),
+            "studio": _studio(db, a)}
 
 
-def _versionar(db: Session, ctx, a: Ambiente, motivo: str) -> None:
+def _studio(db: Session, a: Ambiente3D) -> dict | None:
+    from app.modules.studio.service import revisao_do_ambiente
+    return revisao_do_ambiente(db, a.studio_revisao_id)
+
+
+def _versionar(db: Session, ctx, a: Ambiente3D, motivo: str) -> None:
     a.versao += 1
     db.add(AmbienteVersao(ambiente_id=a.id, versao=a.versao, planta=a.planta, materiais=a.materiais,
                           nivel_medida=a.nivel_medida, motivo=motivo[:200], criado_por_id=ctx.usuario.id))
 
 
-def criar(db: Session, ctx, nome: str, tipo: str, filial_id: int, planta: dict | None = None, ficticio: bool = False) -> Ambiente:
+def criar(db: Session, ctx, nome: str, tipo: str, filial_id: int, planta: dict | None = None, ficticio: bool = False) -> Ambiente3D:
     if filial_id not in (ctx.filiais_ids or []):
         raise RegraNegocio("Filial fora do seu acesso")
     if tipo not in TIPOS:
         raise RegraNegocio("Tipo de ambiente inválido")
     planta = validar_planta(planta or {"vertices": [[0, 0], [4, 0], [4, 3], [0, 3]], "pe_direito": 2.7, "aberturas": [
         {"id": "porta-1", "tipo": "PORTA", "parede": 0, "inicio": 0.3, "largura": 0.8, "altura": 2.1, "peitoril": 0}]})
-    a = Ambiente(filial_id=filial_id, nome=nome.strip()[:120], tipo=tipo, planta=json.dumps(planta),
+    a = Ambiente3D(filial_id=filial_id, nome=nome.strip()[:120], tipo=tipo, planta=json.dumps(planta),
                  materiais=json.dumps(MATERIAIS_PADRAO), ficticio=ficticio, criado_por_id=ctx.usuario.id)
     db.add(a)
     db.flush()
@@ -319,7 +363,7 @@ def criar(db: Session, ctx, nome: str, tipo: str, filial_id: int, planta: dict |
 
 # ---- calibração ---------------------------------------------------------------------------------------------------
 
-def calibrar(db: Session, ctx, a: Ambiente, paredes: dict[int, float], pe_direito: float | None,
+def calibrar(db: Session, ctx, a: Ambiente3D, paredes: dict[int, float], pe_direito: float | None,
              aberturas: dict[str, dict], esquadro: bool, aplicar: bool) -> dict:
     planta = json.loads(a.planta)
     n = len(planta["vertices"])
@@ -358,7 +402,7 @@ def calibrar(db: Session, ctx, a: Ambiente, paredes: dict[int, float], pe_direit
 
 # ---- itens e orçamento --------------------------------------------------------------------------------------------
 
-def orcamento(db: Session, a: Ambiente) -> dict:
+def orcamento(db: Session, a: Ambiente3D) -> dict:
     linhas = {}
     for it in _itens(db, a):
         k = (it["produto_id"], it["acabamento"] or "")
@@ -396,7 +440,7 @@ EXEMPLO_PRODUTOS = [
 ]
 
 
-def criar_exemplo(db: Session, ctx, filial_id: int) -> Ambiente:
+def criar_exemplo(db: Session, ctx, filial_id: int) -> Ambiente3D:
     if settings.producao:
         raise RegraNegocio("O exemplo fictício só pode ser criado no ambiente de testes")
     from app.modules.cadastros.models import Produto
@@ -491,7 +535,7 @@ class Produto3DIn(BaseModel):
 def listar(ctx: Contexto = Depends(LER), db: Session = Depends(get_db)):
     return [{"id": a.id, "nome": a.nome, "tipo": a.tipo, "nivel_medida": a.nivel_medida, "versao": a.versao,
              "ficticio": a.ficticio, "atualizado_em": a.atualizado_em}
-            for a in db.scalars(select(Ambiente).where(Ambiente.filial_id.in_(ctx.filiais_ids or [0])).order_by(Ambiente.id.desc()))]
+            for a in db.scalars(select(Ambiente3D).where(Ambiente3D.filial_id.in_(ctx.filiais_ids or [0])).order_by(Ambiente3D.id.desc()))]
 
 
 @router.post("", status_code=201)
@@ -577,7 +621,7 @@ def versoes(id: int, ctx: Contexto = Depends(LER), db: Session = Depends(get_db)
 
 @router.put("/{id}/planta")
 def salvar_planta(id: int, dados: PlantaIn, ctx: Contexto = Depends(ALTERAR), db: Session = Depends(get_db)):
-    a = _erro(lambda: _ambiente(db, ctx, id))
+    a = _erro(lambda: _ambiente(db, ctx, id, editar=True))
     planta = _erro(lambda: validar_planta(dados.planta))
     a.planta = json.dumps(planta)
     if a.nivel_medida != "VISUAL":  # mexer na geometria à mão tira a calibração
@@ -589,7 +633,7 @@ def salvar_planta(id: int, dados: PlantaIn, ctx: Contexto = Depends(ALTERAR), db
 
 @router.put("/{id}/materiais")
 def salvar_materiais(id: int, dados: MateriaisIn, ctx: Contexto = Depends(ALTERAR), db: Session = Depends(get_db)):
-    a = _erro(lambda: _ambiente(db, ctx, id))
+    a = _erro(lambda: _ambiente(db, ctx, id, editar=True))
     a.materiais = json.dumps({**MATERIAIS_PADRAO, **dados.materiais})
     db.commit()
     return detalhe(db, a)
@@ -597,7 +641,7 @@ def salvar_materiais(id: int, dados: MateriaisIn, ctx: Contexto = Depends(ALTERA
 
 @router.post("/{id}/calibrar")
 def calibrar_api(id: int, dados: CalibrarIn, ctx: Contexto = Depends(ALTERAR), db: Session = Depends(get_db)):
-    a = _erro(lambda: _ambiente(db, ctx, id))
+    a = _erro(lambda: _ambiente(db, ctx, id, editar=True))
     r = _erro(lambda: calibrar(db, ctx, a, dados.paredes, dados.pe_direito, dados.aberturas, dados.esquadro, dados.aplicar))
     if dados.aplicar:
         db.commit()
@@ -608,7 +652,7 @@ def calibrar_api(id: int, dados: CalibrarIn, ctx: Contexto = Depends(ALTERAR), d
 @router.post("/{id}/itens", status_code=201)
 def incluir_item(id: int, dados: ItemIn, ctx: Contexto = Depends(ALTERAR), db: Session = Depends(get_db)):
     from app.modules.cadastros.models import Produto
-    a = _erro(lambda: _ambiente(db, ctx, id))
+    a = _erro(lambda: _ambiente(db, ctx, id, editar=True))
     if db.get(Produto, dados.produto_id) is None:
         raise HTTPException(404, "Produto não encontrado")
     db.add(ItemAmbiente(ambiente_id=a.id, **dados.model_dump()))
@@ -618,7 +662,7 @@ def incluir_item(id: int, dados: ItemIn, ctx: Contexto = Depends(ALTERAR), db: S
 
 @router.put("/{id}/itens/{item_id}")
 def mover_item(id: int, item_id: int, dados: ItemIn, ctx: Contexto = Depends(ALTERAR), db: Session = Depends(get_db)):
-    a = _erro(lambda: _ambiente(db, ctx, id))
+    a = _erro(lambda: _ambiente(db, ctx, id, editar=True))
     it = db.get(ItemAmbiente, item_id)
     if it is None or it.ambiente_id != a.id:
         raise HTTPException(404, "Item não encontrado")
@@ -630,7 +674,7 @@ def mover_item(id: int, item_id: int, dados: ItemIn, ctx: Contexto = Depends(ALT
 
 @router.delete("/{id}/itens/{item_id}")
 def remover_item(id: int, item_id: int, ctx: Contexto = Depends(ALTERAR), db: Session = Depends(get_db)):
-    a = _erro(lambda: _ambiente(db, ctx, id))
+    a = _erro(lambda: _ambiente(db, ctx, id, editar=True))
     it = db.get(ItemAmbiente, item_id)
     if it is None or it.ambiente_id != a.id:
         raise HTTPException(404, "Item não encontrado")
@@ -642,7 +686,7 @@ def remover_item(id: int, item_id: int, ctx: Contexto = Depends(ALTERAR), db: Se
 @router.post("/{id}/captura", status_code=201)
 def enviar_captura(id: int, arquivo: UploadFile = File(...), origem: str = Form("Envio manual"), relatorio: str | None = Form(None),
                    ctx: Contexto = Depends(ALTERAR), db: Session = Depends(get_db)):
-    a = _erro(lambda: _ambiente(db, ctx, id))
+    a = _erro(lambda: _ambiente(db, ctx, id, editar=True))
     rel = json.loads(relatorio) if relatorio else None
     _erro(lambda: registrar_captura(db, ctx, a, arquivo.file, arquivo.filename or "captura.ply", origem, rel))
     db.commit()
@@ -668,7 +712,7 @@ class AlinhamentoIn(BaseModel):
 
 @router.put("/{id}/captura/alinhamento")
 def alinhar_captura(id: int, dados: AlinhamentoIn, ctx: Contexto = Depends(ALTERAR), db: Session = Depends(get_db)):
-    a = _erro(lambda: _ambiente(db, ctx, id))
+    a = _erro(lambda: _ambiente(db, ctx, id, editar=True))
     c = captura_ativa(db, a)
     if c is None:
         raise HTTPException(404, "Ambiente sem captura")

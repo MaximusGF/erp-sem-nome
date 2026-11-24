@@ -1059,6 +1059,9 @@ input::-ms-reveal, input::-ms-clear { display: none; } /* claude-2 — sem o olh
 .amb-envio input[type="file"] { width: 100%; min-width: 0; }
 .amb-painel .tabela td { white-space: normal; overflow-wrap: anywhere; }
 .amb-vitrine { display: grid; gap: 8px; }
+/* claude-2 — Studio de projetos: faixa da revisão atual e aviso do projeto no editor de ambientes */
+.stu-revisao { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.stu-revisao > p { flex-basis: 100%; margin: 0; }
 .amb-vitrine-topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .amb-vitrine-palco { width: 100%; aspect-ratio: 4 / 3; max-width: 100%; border-radius: var(--radius); overflow: hidden; background: var(--off-white); touch-action: none; }
 .amb-vitrine-palco canvas { display: block; }

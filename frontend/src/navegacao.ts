@@ -58,6 +58,14 @@ export const AREAS: Area[] = [
       { nome: 'Ambientes 3D (testes)', telas: [['/comercial/ambientes', 'Ambientes 3D', 'CRM_ORCAMENTOS']] }, // claude-2 — gêmeo digital, fase de testes
     ],
   },
+  // claude-2 — Studio de projetos (Design Studio): do levantamento à aprovação do projeto de interiores
+  {
+    id: 'studio', nome: 'Studio de projetos', secao: 'operacao', icone: 'studio',
+    resumo: 'Projetos de interiores: ambientes em 3D, revisões com aprovação e arquivos do projeto (fase de testes).',
+    subs: [
+      { nome: 'Projetos (testes)', telas: [['/studio/projetos', 'Projetos de interiores', 'STU_PROJETOS'], ['/comercial/ambientes', 'Ambientes 3D', 'CRM_ORCAMENTOS']] },
+    ],
+  },
   {
     id: 'servicos', nome: 'Serviços e contratos', secao: 'operacao', icone: 'servicos',
     resumo: 'Chamados e ordens de serviço, ciclo dos contratos e jurídico.',
