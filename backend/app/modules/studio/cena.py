@@ -19,6 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.common import RegraNegocio
+from app.modules.studio import modelos as M
 from app.modules.studio.models import NoCena, RevisaoStudio
 
 TIPOS = ("IMOVEL", "PAVIMENTO", "AMBIENTE", "GRUPO", "OBJETO", "ABERTURA")
@@ -227,11 +228,24 @@ def _criar(db: Session, r: RevisaoStudio, d: dict):
         raise RegraNegocio("Ambiente precisa do contorno (vértices em mm)")
     if tipo == "ABERTURA" and n.lx is None:
         n.lx, n.ly, n.lz = ABERTURA_PADRAO[json.loads(n.propriedades)["tipo_abertura"]][0]
+    k = M.chave_modelo(n.modelo)
+    if tipo == "OBJETO" and k:
+        if n.lx is None:
+            n.lx, n.ly, n.lz = M.MODELOS[k][1]
+        if k == "PLANTA":  # variação de silhueta determinística, guardada na instância
+            props = json.loads(n.propriedades)
+            props.setdefault("semente", uuid.uuid4().int % 2_147_483_647)
+            n.propriedades = json.dumps(props, ensure_ascii=False)
     db.add(n)
     db.flush()
     if tipo == "ABERTURA":
         validar_aberturas(db, r, pai)
-    return {"chave": chave}, {"tipo": "no.remover", "dados": {"chave": chave}}
+    avisos = []
+    if tipo == "OBJETO" and d.get("socket"):
+        _encaixar_em(db, r, n, pai, str(d["socket"]), _pose(n))
+    elif tipo == "OBJETO":
+        avisos = verificar_colisao(db, r, n)
+    return {"chave": chave, **({"avisos": avisos} if avisos else {})}, {"tipo": "no.remover", "dados": {"chave": chave}}
 
 
 def _revalidar(db: Session, r, n: NoCena) -> None:
@@ -248,7 +262,16 @@ def _transformar(db: Session, r, d: dict):
     _livre(n)
     antes = _pose(n)
     _aplicar_pose(n, d)
-    return {"chave": n.chave, **_pose(n)}, {"tipo": "no.transformar", "dados": {"chave": n.chave, **antes}}
+    avisos = []
+    if n.tipo == "OBJETO":
+        db.flush()
+        enc = _props(n).get("encaixe")
+        if enc:  # encaixado: continua dentro do encaixe (a altura é a da superfície)
+            _encaixar_em(db, r, n, _no(db, r, n.pai_chave), enc["socket"], _pose(n))
+        else:
+            avisos = verificar_colisao(db, r, n)
+    return {"chave": n.chave, **_pose(n), **({"avisos": avisos} if avisos else {})}, \
+        {"tipo": "no.transformar", "dados": {"chave": n.chave, **antes}}
 
 
 def _dimensionar(db: Session, r, d: dict):
@@ -257,8 +280,19 @@ def _dimensionar(db: Session, r, d: dict):
     antes = [n.lx, n.ly, n.lz]
     n.lx, n.ly, n.lz = _dimensoes(d.get("dimensoes_mm"))
     _revalidar(db, r, n)
+    avisos = []
+    if n.tipo == "OBJETO":
+        db.flush()
+        politica = _def(n).get("politica")
+        if politica == "FIXO" and None not in antes and [round(x, 2) for x in antes] != [round(x, 2) for x in (n.lx, n.ly, n.lz)]:
+            raise RegraNegocio(f"{n.nome} é um produto de medida fixa: troque o modelo em vez de esticar")
+        if politica == "UNIFORME" and None not in antes and antes[0]:
+            f = n.lx / antes[0]
+            if abs(n.ly - antes[1] * f) > 0.5 or abs(n.lz - antes[2] * f) > 0.5:
+                raise RegraNegocio(f"{n.nome} muda de tamanho por igual: use a mesma proporção nas três medidas")
+        avisos = _conferir_conteudo(db, r, n) + (verificar_colisao(db, r, n) if not _props(n).get("encaixe") else [])
     inv = {"chave": n.chave, "dimensoes_mm": antes} if None not in antes else None
-    return {"chave": n.chave}, ({"tipo": "no.dimensionar", "dados": inv} if inv else None)
+    return {"chave": n.chave, **({"avisos": avisos} if avisos else {})}, ({"tipo": "no.dimensionar", "dados": inv} if inv else None)
 
 
 def _propriedades(db: Session, r, d: dict):
@@ -309,22 +343,61 @@ def _reparentar(db: Session, r, d: dict):
     return {"chave": n.chave}, {"tipo": "no.reparentar", "dados": antes}
 
 
+def _estado_lugar(n: NoCena) -> dict:
+    return {"pai": n.pai_chave, **_pose(n), "encaixe": _props(n).get("encaixe")}
+
+
+def _por_no_lugar(db: Session, r, n: NoCena, e: dict) -> None:
+    pai = _no(db, r, e.get("pai"))
+    if pai.chave == n.chave:
+        raise RegraNegocio("Lugar inválido")
+    n.pai_chave = pai.chave
+    _aplicar_pose(n, e)
+    props = _props(n)
+    if e.get("encaixe"):
+        props["encaixe"] = e["encaixe"]
+    else:
+        props.pop("encaixe", None)
+    n.propriedades = json.dumps(props, ensure_ascii=False)
+
+
 def _remover(db: Session, r, d: dict):
+    """Remove a subárvore (lixeira). Objeto com conteúdo encaixado exige decidir (aditivo T31): REMOVER junto ou
+    SOLTAR no ambiente, mantendo a posição no mundo (a tela manda o lugar de cada item: pai e pose local)."""
     n = _no(db, r, d.get("chave"))
     if n.tipo == "IMOVEL":
         raise RegraNegocio("O imóvel não pode ser removido")
     _livre(n)
+    repor = {}
+    encaixados = [x for x in _vivos(db, r) if x.pai_chave == n.chave and _props(x).get("encaixe")]
+    if encaixados and n.tipo == "OBJETO":
+        modo = d.get("conteudo")
+        if modo not in ("REMOVER", "SOLTAR"):
+            raise RegraNegocio(f"{n.nome} tem {len(encaixados)} item(ns) encaixado(s): escolha remover junto ou soltar no ambiente")
+        if modo == "SOLTAR":
+            lugares = d.get("soltar") or {}
+            for x in encaixados:
+                if x.chave not in lugares:
+                    raise RegraNegocio(f"Informe onde fica {x.nome} ao soltar")
+                repor[x.chave] = _estado_lugar(x)
+                _por_no_lugar(db, r, x, {**lugares[x.chave], "encaixe": None})
+            db.flush()
     chaves = [x.chave for x in _subarvore(db, r, n)]
     for x in _subarvore(db, r, n):
         x.removido = True
-    return {"chaves": chaves}, {"tipo": "no.restaurar", "dados": {"chaves": chaves}}
+    return {"chaves": chaves}, {"tipo": "no.restaurar", "dados": {"chaves": chaves, **({"repor": repor} if repor else {})}}
 
 
 def _remover_lista(db: Session, r, d: dict):
     chaves = [str(c) for c in (d.get("chaves") or [])]
+    repor = {}
+    for c, e in (d.get("soltar") or {}).items():
+        x = _no(db, r, c)
+        repor[c] = _estado_lugar(x)
+        _por_no_lugar(db, r, x, e)
     for c in chaves:
         _no(db, r, c).removido = True
-    return {"chaves": chaves}, {"tipo": "no.restaurar", "dados": {"chaves": chaves}}
+    return {"chaves": chaves}, {"tipo": "no.restaurar", "dados": {"chaves": chaves, **({"repor": repor} if repor else {})}}
 
 
 def _restaurar(db: Session, r, d: dict):
@@ -336,7 +409,12 @@ def _restaurar(db: Session, r, d: dict):
         if not x.removido:
             raise RegraNegocio("Elemento não está na lixeira")
         x.removido = False
-    return {"chaves": chaves}, {"tipo": "no.remover_lista", "dados": {"chaves": chaves}}
+    soltar = {}
+    for c, e in (d.get("repor") or {}).items():
+        x = _no(db, r, c)
+        soltar[c] = _estado_lugar(x)
+        _por_no_lugar(db, r, x, e)
+    return {"chaves": chaves}, {"tipo": "no.remover_lista", "dados": {"chaves": chaves, **({"soltar": soltar} if soltar else {})}}
 
 
 def _duplicar(db: Session, r, d: dict):
@@ -344,8 +422,15 @@ def _duplicar(db: Session, r, d: dict):
     if raiz.tipo in ("IMOVEL", "PAVIMENTO"):
         raise RegraNegocio("Duplique ambientes, grupos ou objetos")
     desloc = _vetor(d.get("deslocamento_mm") or [0, 0, 0], 3, "Deslocamento")
-    novas = {x.chave: uuid.uuid4().hex for x in _subarvore(db, r, raiz)}
-    for x in _subarvore(db, r, raiz):
+    sub = _subarvore(db, r, raiz)
+    if d.get("com_conteudo") is False:  # T22: sem o conteúdo encaixado (e o que estiver dentro dele)
+        fora: set[str] = set()
+        for x in sub:
+            if x is not raiz and _props(x).get("encaixe"):
+                fora |= {y.chave for y in _subarvore(db, r, x)}
+        sub = [x for x in sub if x.chave not in fora]
+    novas = {x.chave: uuid.uuid4().hex for x in sub}
+    for x in sub:
         c = NoCena(revisao_id=r.id, chave=novas[x.chave], pai_chave=novas.get(x.pai_chave, x.pai_chave), tipo=x.tipo,
                    nome=x.nome if x is not raiz else f"{x.nome} (cópia)"[:120], ordem=x.ordem, px=x.px, py=x.py, pz=x.pz,
                    qx=x.qx, qy=x.qy, qz=x.qz, qw=x.qw, lx=x.lx, ly=x.ly, lz=x.lz, modelo=x.modelo, produto_id=x.produto_id,
@@ -414,7 +499,7 @@ def _componente(db: Session, r, d: dict):
             raise RegraNegocio("Alterações inválidas")
         atual = dict(antes or {})
         for k, v in alt.items():
-            if k not in ("posicao_mm", "rotacao_q", "visivel", "materiais", "junta"):
+            if k not in ("posicao_mm", "rotacao_q", "visivel", "materiais"):
                 raise RegraNegocio(f"Alteração desconhecida: {k}")
             if v is None:
                 atual.pop(k, None)
@@ -680,6 +765,452 @@ def _geometria(db: Session, r, d: dict):
     return {"chave": amb.chave}, inv
 
 
+# ---- juntas, encaixes, variantes, luzes e colisão (etapa 3 do aditivo) ----------------------------------------------
+
+def _props(n: NoCena) -> dict:
+    return json.loads(n.propriedades or "{}")
+
+
+def _def(n: NoCena) -> dict:
+    dims = [n.lx, n.ly, n.lz] if n.lx is not None else None
+    return M.definicao(n.tipo, n.modelo, dims, _props(n))
+
+
+def _comps(n: NoCena) -> dict:
+    return json.loads(n.componentes or "{}")
+
+
+def valor_junta(n: NoCena, junta: str) -> float:
+    return float((_comps(n).get(junta) or {}).get("junta") or 0)
+
+
+def _junta(db: Session, r, d: dict):
+    """Valor de uma articulação (graus na dobradiça, mm ou % na corrediça), dentro dos limites do modelo e das
+    regras de intertravamento. A pose é recalculada a partir do repouso; nada se acumula."""
+    n = _no(db, r, d.get("chave"))
+    if n.tipo not in ("OBJETO", "ABERTURA"):
+        raise RegraNegocio("Escolha um objeto ou uma abertura")
+    _livre(n)
+    defn = _def(n)
+    nome = str(d.get("junta") or "")
+    j = defn["juntas"].get(nome)
+    if j is None:
+        raise RegraNegocio(f"{n.nome} não tem a articulação '{nome}'")
+    try:
+        valor = float(d.get("valor"))
+    except (TypeError, ValueError):
+        raise RegraNegocio("Valor da articulação inválido")
+    rot = j.get("rotulo") or nome
+    if not math.isfinite(valor) or not j["min"] - 1e-6 <= valor <= j["max"] + 1e-6:
+        raise RegraNegocio(f"{rot}: de {j['min']:g} a {j['max']:g} {j['unidade']}")
+    if j.get("passo") and abs(valor / j["passo"] - round(valor / j["passo"])) > 1e-6:
+        raise RegraNegocio(f"{rot}: só nas posições de {j['passo']:g} em {j['passo']:g} {j['unidade']}")
+    if valor > 0:
+        for outra, minimo in (j.get("requer") or {}).items():
+            if valor_junta(n, outra) < minimo:
+                raise RegraNegocio(f"Abra {outra} a pelo menos {minimo:g}° antes de mexer em {rot}")
+    for outra, jo in defn["juntas"].items():
+        minimo = (jo.get("requer") or {}).get(nome)
+        if minimo is not None and valor < minimo and valor_junta(n, outra) > 0:
+            raise RegraNegocio(f"Feche {jo.get('rotulo') or outra} antes: ela bate em {rot}")
+    antes = valor_junta(n, nome)
+    comps = _comps(n)
+    atual = dict(comps.get(nome) or {})
+    if abs(valor - j.get("padrao", 0)) < 1e-9:
+        atual.pop("junta", None)
+    else:
+        atual["junta"] = valor
+    if atual:
+        comps[nome] = atual
+    else:
+        comps.pop(nome, None)
+    n.componentes = json.dumps(comps, ensure_ascii=False)
+    return {"chave": n.chave, "junta": nome, "valor": valor}, {"tipo": "junta.definir", "dados": {"chave": n.chave, "junta": nome, "valor": antes}}
+
+
+def _checar_socket(pai: NoCena, socket: str, filho: NoCena, pos: list[float], q: list[float]) -> list[float]:
+    """Confere se o filho cabe no encaixe do pai; devolve a posição com a altura da superfície."""
+    sk = _def(pai)["sockets"].get(socket)
+    if sk is None:
+        disp = ", ".join(_def(pai)["sockets"]) or "nenhum"
+        raise RegraNegocio(f"{pai.nome} não tem o encaixe '{socket}' (disponíveis: {disp})")
+    fd = _def(filho)
+    if not M.categorias_do_filho(fd) & set(sk["aceita"]):
+        raise RegraNegocio(f"{filho.nome} não vai em '{socket}' de {pai.nome}: aceita {', '.join(sk['aceita'])}")
+    if sk.get("alcance_necessario_mm") and fd.get("alcance_mm", 0) < sk["alcance_necessario_mm"]:
+        raise RegraNegocio(f"{filho.nome} não alcança: precisa de {sk['alcance_necessario_mm']:g} mm, tem {fd.get('alcance_mm', 0):g} mm")
+    w, dd, h = filho.lx or 0, filho.ly or 0, filho.lz or 0
+    if sk["tipo"] == "SOLO":
+        base = fd.get("base_mm", min(w, dd))
+        if base > sk.get("diametro_util", 0) + 0.5:
+            raise RegraNegocio(f"{filho.nome} (base {base:g} mm) não cabe em {pai.nome} (boca útil {sk.get('diametro_util', 0):g} mm)")
+        pos = [max(sk["x"][0], min(sk["x"][1], pos[0])), max(sk["y"][0], min(sk["y"][1], pos[1])), sk["z"]]
+    else:
+        ang = 2 * math.atan2(q[2], q[3])  # giro em torno de Z (o que vale para a pegada)
+        ex = abs(math.cos(ang)) * w / 2 + abs(math.sin(ang)) * dd / 2
+        ey = abs(math.sin(ang)) * w / 2 + abs(math.cos(ang)) * dd / 2
+        if sk["tipo"] != "MONTAGEM" and (pos[0] - ex < sk["x"][0] - 0.5 or pos[0] + ex > sk["x"][1] + 0.5
+                                         or pos[1] - ey < sk["y"][0] - 0.5 or pos[1] + ey > sk["y"][1] + 0.5):
+            raise RegraNegocio(f"{filho.nome} sai da superfície de '{socket}' de {pai.nome}")
+        if sk["tipo"] == "MONTAGEM":
+            pos = [(sk["x"][0] + sk["x"][1]) / 2, (sk["y"][0] + sk["y"][1]) / 2, sk["z"]]
+        pos = [pos[0], pos[1], sk["z"]]
+    if h > sk["altura_livre"] + 0.5:
+        raise RegraNegocio(f"{filho.nome} ({h:g} mm) é mais alto que o espaço livre de '{socket}' ({sk['altura_livre']:g} mm)")
+    return pos
+
+
+def _encaixar_em(db: Session, r, n: NoCena, pai: NoCena, socket: str, pose: dict) -> None:
+    if pai.tipo != "OBJETO":
+        raise RegraNegocio("Só se encaixa dentro de um objeto")
+    if pai.chave in {x.chave for x in _subarvore(db, r, n)}:
+        raise RegraNegocio("Um objeto não pode ficar dentro de si mesmo")
+    q = _quaternio(pose.get("rotacao_q") or [0, 0, 0, 1])
+    pos = _checar_socket(pai, socket, n, _vetor(pose.get("posicao_mm") or [0, 0, 0], 3, "Posição"), q)
+    sk = _def(pai)["sockets"][socket]
+    n.pai_chave = pai.chave
+    n.px, n.py, n.pz = pos
+    n.qx, n.qy, n.qz, n.qw = q
+    props = _props(n)
+    props["encaixe"] = {"socket": socket, "componente": sk["componente"]}
+    n.propriedades = json.dumps(props, ensure_ascii=False)
+
+
+def _encaixar(db: Session, r, d: dict):
+    """Põe o objeto num encaixe de outro (prateleira, porta, gaveta, vaso, borda) ou solta no ambiente/grupo."""
+    n = _no(db, r, d.get("chave"))
+    if n.tipo != "OBJETO":
+        raise RegraNegocio("Só objetos se encaixam")
+    _livre(n)
+    antes = {"chave": n.chave, **_estado_lugar(n)}
+    pai = _no(db, r, d.get("pai"))
+    avisos = []
+    if d.get("socket"):
+        _encaixar_em(db, r, n, pai, str(d["socket"]), d)
+    else:
+        if d.get("encaixe"):  # desfazer: volta exatamente ao encaixe anterior
+            _encaixar_em(db, r, n, pai, d["encaixe"]["socket"], d)
+        else:
+            if pai.tipo not in ("AMBIENTE", "GRUPO", "PAVIMENTO"):
+                raise RegraNegocio("Solte o objeto num ambiente ou grupo")
+            if pai.chave in {x.chave for x in _subarvore(db, r, n)}:
+                raise RegraNegocio("Um objeto não pode ficar dentro de si mesmo")
+            _por_no_lugar(db, r, n, {"pai": pai.chave, "posicao_mm": d.get("posicao_mm") or [0, 0, 0],
+                                     "rotacao_q": d.get("rotacao_q") or [0, 0, 0, 1], "encaixe": None})
+            db.flush()
+            avisos = verificar_colisao(db, r, n)
+    n.ordem = _proxima_ordem(db, r, n.pai_chave)
+    inv = {"chave": n.chave, "pai": antes["pai"], "posicao_mm": antes["posicao_mm"], "rotacao_q": antes["rotacao_q"]}
+    if antes["encaixe"]:
+        inv["encaixe"] = antes["encaixe"]
+    return {"chave": n.chave, **({"avisos": avisos} if avisos else {})}, {"tipo": "no.encaixar", "dados": inv}
+
+
+def _conferir_conteudo(db: Session, r, n: NoCena) -> list[str]:
+    """Depois de mudar medidas/modelo: o que está encaixado continua cabendo? (lista de problemas)"""
+    out = []
+    for x in _vivos(db, r):
+        enc = _props(x).get("encaixe")
+        if x.pai_chave == n.chave and enc:
+            try:
+                _checar_socket(n, enc["socket"], x, [x.px, x.py, x.pz], [x.qx, x.qy, x.qz, x.qw])
+            except RegraNegocio as e:
+                out.append(str(e))
+    enc = _props(n).get("encaixe")
+    if enc and n.pai_chave:
+        try:
+            _checar_socket(_no(db, r, n.pai_chave), enc["socket"], n, [n.px, n.py, n.pz], [n.qx, n.qy, n.qz, n.qw])
+        except RegraNegocio as e:
+            out.append(str(e))
+    return out
+
+
+def _variante(db: Session, r, d: dict):
+    n = _no(db, r, d.get("chave"))
+    _livre(n)
+    defn = _def(n)
+    opcao, valor = str(d.get("opcao") or ""), d.get("valor")
+    if opcao not in defn["variantes"]:
+        raise RegraNegocio(f"{n.nome} não tem a opção '{opcao}'")
+    if valor not in defn["variantes"][opcao]:
+        raise RegraNegocio(f"{opcao}: escolha entre {', '.join(map(str, defn['variantes'][opcao]))}")
+    props = _props(n)
+    var = dict(props.get("variantes") or {})
+    antes = var.get(opcao)
+    var[opcao] = valor
+    novo = {**defn.get("variantes_atuais", {}), **var}
+    for campo, regra in (defn.get("compatibilidade") or {}).items():
+        permitidos = regra["permitidos"].get(novo.get(regra["por"]), [])
+        if novo.get(campo) not in permitidos:
+            raise RegraNegocio(f"{campo} '{novo.get(campo)}' não existe para {regra['por']} '{novo.get(regra['por'])}': "
+                               f"escolha {', '.join(permitidos)}")
+    props["variantes"] = var
+    n.propriedades = json.dumps(props, ensure_ascii=False)
+    dims = M.DIMENSOES_POR_VARIANTE.get(M.chave_modelo(n.modelo) or "", {}).get(opcao, {}).get(valor)
+    if dims:
+        n.lx, n.ly, n.lz = dims
+    db.flush()
+    conflitos = _conferir_conteudo(db, r, n)
+    if conflitos:
+        raise RegraNegocio("Não dá para trocar: " + "; ".join(conflitos))
+    return {"chave": n.chave}, {"tipo": "no.variante", "dados": {"chave": n.chave, "opcao": opcao, "valor": antes, "_tirar": antes is None}}
+
+
+def _variante_cmd(db: Session, r, d: dict):
+    if d.get("_tirar"):  # desfazer de uma variante que antes era a padrão
+        n = _no(db, r, d.get("chave"))
+        props = _props(n)
+        var = dict(props.get("variantes") or {})
+        antes = var.pop(str(d.get("opcao")), None)
+        props["variantes"] = var
+        n.propriedades = json.dumps(props, ensure_ascii=False)
+        k = M.chave_modelo(n.modelo) or ""
+        padrao = M.VARIANTE_PADRAO.get(k, {}).get(str(d.get("opcao")))
+        dims = M.DIMENSOES_POR_VARIANTE.get(k, {}).get(str(d.get("opcao")), {}).get(padrao)
+        if dims:
+            n.lx, n.ly, n.lz = dims
+        return {"chave": n.chave}, {"tipo": "no.variante", "dados": {"chave": n.chave, "opcao": d.get("opcao"), "valor": antes}}
+    return _variante(db, r, d)
+
+
+def _substituir_modelo(db: Session, r, d: dict):
+    """Troca o modelo da instância (outro vaso, outra espécie) mantendo materiais e conteúdo, se couber."""
+    n = _no(db, r, d.get("chave"))
+    if n.tipo != "OBJETO":
+        raise RegraNegocio("Só objetos trocam de modelo")
+    _livre(n)
+    modelo = str(d.get("modelo") or "")[:60]
+    if not (M.chave_modelo(modelo) or modelo.startswith("produto:")):
+        raise RegraNegocio("Modelo desconhecido")
+    antes = {"chave": n.chave, "modelo": n.modelo, "dimensoes_mm": [n.lx, n.ly, n.lz] if n.lx is not None else None,
+             "variantes": _props(n).get("variantes")}
+    n.modelo = modelo
+    if d.get("dimensoes_mm") is not None:
+        n.lx, n.ly, n.lz = _dimensoes(d["dimensoes_mm"])
+    elif M.chave_modelo(modelo):
+        n.lx, n.ly, n.lz = M.MODELOS[M.chave_modelo(modelo)][1]
+    props = _props(n)
+    if "variantes" in d:
+        if d["variantes"]:
+            props["variantes"] = d["variantes"]
+        else:
+            props.pop("variantes", None)
+    n.propriedades = json.dumps(props, ensure_ascii=False)
+    db.flush()
+    conflitos = _conferir_conteudo(db, r, n)
+    if conflitos:
+        raise RegraNegocio("Conflito ao trocar o modelo: " + "; ".join(conflitos))
+    return {"chave": n.chave}, {"tipo": "no.substituir_modelo", "dados": antes}
+
+
+def _luz(db: Session, r, d: dict):
+    n = _no(db, r, d.get("chave"))
+    _livre(n)
+    if not _def(n)["luzes"]:
+        raise RegraNegocio(f"{n.nome} não tem luz")
+    novo = d.get("luz")
+    if not isinstance(novo, dict) or not novo:
+        raise RegraNegocio("Informe o que muda na luz")
+    regras = {"temperatura_k": (1000, 12000), "fluxo_lm": (0, 100_000), "dimmer": (0, 100), "angulo_feixe": (1, 179)}
+    props = _props(n)
+    luz = dict(props.get("luz") or {})
+    antes = dict(luz)
+    for k, v in novo.items():
+        if k in regras:
+            try:
+                v = float(v)
+            except (TypeError, ValueError):
+                raise RegraNegocio(f"{k}: número")
+            if not regras[k][0] <= v <= regras[k][1]:
+                raise RegraNegocio(f"{k}: de {regras[k][0]:g} a {regras[k][1]:g}")
+            luz[k] = v
+        elif k in ("ligada", "sombra"):
+            luz[k] = bool(v)
+        elif k == "circuito":
+            luz[k] = str(v or "").strip()[:40] or None
+        elif k == "modo":  # luz interna: PORTAS (segue as portas), LIGADA, DESLIGADA
+            if v not in ("PORTAS", "LIGADA", "DESLIGADA"):
+                raise RegraNegocio("Modo da luz: PORTAS, LIGADA ou DESLIGADA")
+            luz[k] = v
+        else:
+            raise RegraNegocio(f"Campo de luz desconhecido: {k}")
+    props["luz"] = luz
+    n.propriedades = json.dumps(props, ensure_ascii=False)
+    return {"chave": n.chave}, {"tipo": "luz.repor", "dados": {"chave": n.chave, "luz": antes}}
+
+
+def _luz_repor(db: Session, r, d: dict):
+    n = _no(db, r, d.get("chave"))
+    props = _props(n)
+    antes = props.get("luz") or {}
+    props["luz"] = d.get("luz") or {}
+    n.propriedades = json.dumps(props, ensure_ascii=False)
+    return {"chave": n.chave}, {"tipo": "luz.repor", "dados": {"chave": n.chave, "luz": antes}}
+
+
+def _imovel(db: Session, r) -> NoCena:
+    return next(n for n in _vivos(db, r) if n.tipo == "IMOVEL")
+
+
+def _circuito(db: Session, r, d: dict):
+    """Interruptor virtual: liga/desliga todas as luzes do circuito (as outras continuam como estão)."""
+    im = _imovel(db, r)
+    nome = str(d.get("circuito") or "").strip()[:40]
+    if not nome:
+        raise RegraNegocio("Informe o circuito")
+    props = _props(im)
+    circ = dict(props.get("circuitos") or {})
+    antes = circ.get(nome, True)
+    circ[nome] = bool(d.get("ligado"))
+    props["circuitos"] = circ
+    im.propriedades = json.dumps(props, ensure_ascii=False)
+    return {"circuito": nome}, {"tipo": "circuito.definir", "dados": {"circuito": nome, "ligado": antes}}
+
+
+PRESETS_ILUMINACAO = {"DIA": {"sol": 1.5, "ceu": 0.95, "exposicao": 1.0}, "NOITE": {"sol": 0.0, "ceu": 0.06, "exposicao": 1.0},
+                      "ACONCHEGO": {"sol": 0.0, "ceu": 0.22, "exposicao": 1.35}, "PERSONALIZADO": {}}
+
+
+def _iluminacao(db: Session, r, d: dict):
+    """Cena de luz (Dia, Noite, Aconchego, Personalizada) e orientação do norte; vale para a versão inteira."""
+    im = _imovel(db, r)
+    props = _props(im)
+    antes = props.get("iluminacao")
+    preset = d.get("preset", "PERSONALIZADO")
+    if preset not in PRESETS_ILUMINACAO:
+        raise RegraNegocio("Cena de luz: DIA, NOITE, ACONCHEGO ou PERSONALIZADO")
+    il = {"preset": preset, **PRESETS_ILUMINACAO[preset]}
+    for k, (a, b) in {"sol": (0, 5), "ceu": (0, 3), "exposicao": (0.1, 4), "norte_graus": (0, 360)}.items():
+        if d.get(k) is not None:
+            v = float(d[k])
+            if not a <= v <= b:
+                raise RegraNegocio(f"{k}: de {a} a {b}")
+            il[k] = v
+    props["iluminacao"] = il
+    im.propriedades = json.dumps(props, ensure_ascii=False)
+    inv = {"tipo": "cena.iluminacao", "dados": antes} if antes else {"tipo": "cena.iluminacao", "dados": {"preset": "DIA"}}
+    return {"iluminacao": il}, inv
+
+
+# colisão (servidor): caixas orientadas (OBB) dos objetos no sistema do ambiente; contato não é colisão (1 mm)
+
+def _qmul(a, b):
+    ax, ay, az, aw = a
+    bx, by, bz, bw = b
+    return [aw * bx + ax * bw + ay * bz - az * by, aw * by - ax * bz + ay * bw + az * bx,
+            aw * bz + ax * by - ay * bx + az * bw, aw * bw - ax * bx - ay * by - az * bz]
+
+
+def _qrot(q, v):
+    x, y, z, w = q
+    vx, vy, vz = v
+    tx, ty, tz = 2 * (y * vz - z * vy), 2 * (z * vx - x * vz), 2 * (x * vy - y * vx)
+    return [vx + w * tx + y * tz - z * ty, vy + w * ty + z * tx - x * tz, vz + w * tz + x * ty - y * tx]
+
+
+def _no_ambiente(n: NoCena, mapa: dict) -> tuple[NoCena | None, list, list]:
+    """Pose do nó no sistema do seu ambiente (ou None se não estiver num ambiente)."""
+    pos, q, x = [n.px, n.py, n.pz], [n.qx, n.qy, n.qz, n.qw], mapa.get(n.pai_chave)
+    while x is not None and x.tipo != "AMBIENTE":
+        pos = [a + b for a, b in zip(_qrot([x.qx, x.qy, x.qz, x.qw], pos), [x.px, x.py, x.pz])]
+        q = _qmul([x.qx, x.qy, x.qz, x.qw], q)
+        x = mapa.get(x.pai_chave)
+    return x, pos, q
+
+
+def _obb(pos, q, dims, folga=1.0):
+    w, d, h = dims
+    c = [a + b for a, b in zip(pos, _qrot(q, [0, 0, h / 2]))]
+    return c, [_qrot(q, e) for e in ([1, 0, 0], [0, 1, 0], [0, 0, 1])], [max(0.0, w / 2 - folga), max(0.0, d / 2 - folga), max(0.0, h / 2 - folga)]
+
+
+def _sat(a, b) -> bool:
+    """Teste dos eixos separadores (15 eixos) entre duas caixas orientadas."""
+    (ca, ea, ha), (cb, eb, hb) = a, b
+    t = [cb[i] - ca[i] for i in range(3)]
+    dot = lambda u, v: u[0] * v[0] + u[1] * v[1] + u[2] * v[2]  # noqa: E731
+    cross = lambda u, v: [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]  # noqa: E731
+    eixos = ea + eb + [cross(u, v) for u in ea for v in eb]
+    for L in eixos:
+        if dot(L, L) < 1e-12:
+            continue
+        ra = sum(ha[i] * abs(dot(ea[i], L)) for i in range(3))
+        rb = sum(hb[i] * abs(dot(eb[i], L)) for i in range(3))
+        if abs(dot(t, L)) > ra + rb:
+            return False
+    return True
+
+
+def _dentro(pt, poly) -> bool:
+    x, y, dentro, n = pt[0], pt[1], False, len(poly)
+    for i in range(n):
+        (x1, y1), (x2, y2) = poly[i], poly[(i + 1) % n]
+        if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
+            dentro = not dentro
+    return dentro
+
+
+def verificar_colisao(db: Session, r, n: NoCena) -> list[str]:
+    """Modo do objeto: ESTRITO (impede), AVISO (padrão: avisa) ou LIVRE. Encaixados ficam de fora (o encaixe valida)."""
+    if n.tipo != "OBJETO" or n.lx is None or _props(n).get("encaixe"):
+        return []
+    modo = _props(n).get("colisao", "AVISO")
+    if modo == "LIVRE":
+        return []
+    vivos = _vivos(db, r)
+    mapa = {x.chave: x for x in vivos}
+    amb, pos, q = _no_ambiente(n, mapa)
+    if amb is None:
+        return []
+    meu = _obb(pos, q, [n.lx, n.ly, n.lz])
+    sub = {x.chave for x in _subarvore(db, r, n)}
+    acima, x = set(), mapa.get(n.pai_chave)
+    while x is not None:
+        acima.add(x.chave)
+        x = mapa.get(x.pai_chave)
+    avisos = []
+    for o in vivos:
+        if o.tipo != "OBJETO" or o.chave in sub or o.chave in acima or o.lx is None or not o.visivel or _props(o).get("encaixe"):
+            continue
+        a2, p2, q2 = _no_ambiente(o, mapa)
+        if a2 is None or a2.chave != amb.chave:
+            continue
+        mo = _props(o).get("colisao", "AVISO")
+        if mo == "LIVRE" or not _sat(meu, _obb(p2, q2, [o.lx, o.ly, o.lz])):
+            continue
+        if "ESTRITO" in (modo, mo):
+            raise RegraNegocio(f"{n.nome} bate em {o.nome} (colisão em modo estrito)")
+        avisos.append(f"{n.nome} encosta em {o.nome}")
+    contorno = _props(amb).get("contorno_mm") or []
+    if contorno:
+        c, e, h = meu
+        cantos = [[c[i] + sx * h[0] * e[0][i] + sy * h[1] * e[1][i] - h[2] * e[2][i] for i in range(3)]
+                  for sx in (-1, 1) for sy in (-1, 1)]
+        if not all(_dentro(k, contorno) for k in cantos):
+            if modo == "ESTRITO":
+                raise RegraNegocio(f"{n.nome} invade a parede de {amb.nome} (modo estrito)")
+            avisos.append(f"{n.nome} invade a parede de {amb.nome}")
+    return avisos
+
+
+def _colisao_modo(db: Session, r, d: dict):
+    n = _no(db, r, d.get("chave"))
+    _livre(n)
+    modo = d.get("modo")
+    if modo not in ("ESTRITO", "AVISO", "LIVRE"):
+        raise RegraNegocio("Colisão: ESTRITO, AVISO ou LIVRE")
+    props = _props(n)
+    antes = props.get("colisao", "AVISO")
+    props["colisao"] = modo
+    n.propriedades = json.dumps(props, ensure_ascii=False)
+    db.flush()
+    try:  # mudar o modo nunca é bloqueado: se já está batendo, só avisa (resolver é decisão do projetista)
+        avisos = verificar_colisao(db, r, n)
+    except RegraNegocio as e:
+        avisos = [str(e)]
+    return {"chave": n.chave, **({"avisos": avisos} if avisos else {})}, {"tipo": "no.colisao", "dados": {"chave": n.chave, "modo": antes}}
+
+
 COMANDOS = {
     "no.criar": _criar,
     "no.transformar": _transformar,
@@ -701,6 +1232,15 @@ COMANDOS = {
     "parede.unir": _parede_unir,
     "parede.ajustar": _parede_ajustar,
     "ambiente.geometria": _geometria,
+    "junta.definir": _junta,
+    "no.encaixar": _encaixar,
+    "no.variante": _variante_cmd,
+    "no.substituir_modelo": _substituir_modelo,
+    "no.colisao": _colisao_modo,
+    "luz.ajustar": _luz,
+    "luz.repor": _luz_repor,
+    "circuito.definir": _circuito,
+    "cena.iluminacao": _iluminacao,
 }
 
 
@@ -711,7 +1251,8 @@ def no_out(n: NoCena) -> dict:
             "posicao_mm": [n.px, n.py, n.pz], "rotacao_q": [n.qx, n.qy, n.qz, n.qw],
             "dimensoes_mm": [n.lx, n.ly, n.lz] if n.lx is not None else None, "modelo": n.modelo, "produto_id": n.produto_id,
             "propriedades": json.loads(n.propriedades or "{}"), "materiais": json.loads(n.materiais or "{}"),
-            "componentes": json.loads(n.componentes or "{}"), "visivel": n.visivel, "bloqueado": n.bloqueado}
+            "componentes": json.loads(n.componentes or "{}"), "visivel": n.visivel, "bloqueado": n.bloqueado,
+            "definicao": _def(n) if n.tipo in ("OBJETO", "ABERTURA") else None}
 
 
 def cena(db: Session, r: RevisaoStudio) -> list[dict]:
@@ -723,6 +1264,7 @@ def canonico(db: Session, r: RevisaoStudio) -> list[dict]:
     out = []
     for n in sorted(_vivos(db, r), key=lambda x: x.chave):
         d = no_out(n)
+        d.pop("definicao", None)  # derivada do modelo: não faz parte do conteúdo
         d["posicao_mm"] = [round(v, 2) for v in d["posicao_mm"]]
         d["rotacao_q"] = [round(v, 6) for v in d["rotacao_q"]]
         out.append(d)

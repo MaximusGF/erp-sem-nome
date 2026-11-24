@@ -320,3 +320,137 @@ def test_paredes_e_aberturas_mover_dividir_unir_e_desfazer(client):
             break
     c = _cena(client, rev)
     assert _no(c, nome="Porta")["propriedades"]["distancia_mm"] == 1000 and _no(c, nome="Porta")["propriedades"]["parede"] == 1
+
+
+def test_juntas_encaixes_variantes_luzes_e_colisao(client):
+    """Etapa 3 do aditivo: articulações com limites e intertravamento, encaixes que acompanham a peça, variantes com
+    compatibilidade, luzes/circuitos, colisão (avisar/impedir) e remover/duplicar com conteúdo (T05–T09, T14–T19,
+    T22, T31)."""
+    p = _projeto(client)
+    rev = p["revisao_atual"]["id"]
+    pav = _no(_cena(client, rev), "PAVIMENTO")["chave"]
+    v = 1
+
+    def cmd(tipo, dados, ok=True):
+        nonlocal v
+        r = _cmd(client, rev, v, tipo, dados)
+        assert (r.status_code == 200) == ok, (tipo, r.text)
+        if ok:
+            v = r.json()["versao"]
+        return r
+
+    def no(chave):
+        return next(n for n in _cena(client, rev)["nos"] if n["chave"] == chave)
+    sala = cmd("no.criar", {"tipo": "AMBIENTE", "pai": pav, "nome": "Cozinha",
+                            "propriedades": {"contorno_mm": [[0, 0], [6000, 0], [6000, 5000], [0, 5000]]}}).json()["chave"]
+    gel = cmd("no.criar", {"tipo": "OBJETO", "pai": sala, "nome": "Geladeira", "modelo": "generico:GELADEIRA", "posicao_mm": [1000, 1000, 0]}).json()["chave"]
+    d = no(gel)
+    assert d["dimensoes_mm"] == [900, 700, 1800] and "ARTICULADO" in d["definicao"]["comportamentos"]
+    assert d["definicao"]["juntas"]["porta-geladeira"]["max"] == 120
+    # T05/T07: limites; a gaveta só abre com a porta a 90° e a porta não fecha com a gaveta aberta
+    cmd("junta.definir", {"chave": gel, "junta": "porta-geladeira", "valor": 130}, ok=False)
+    cmd("junta.definir", {"chave": gel, "junta": "porta-geladeira", "valor": 75})
+    assert "90" in cmd("junta.definir", {"chave": gel, "junta": "gaveta-legumes", "valor": 200}, ok=False).json()["detail"]
+    cmd("junta.definir", {"chave": gel, "junta": "porta-geladeira", "valor": 95})
+    cmd("junta.definir", {"chave": gel, "junta": "gaveta-legumes", "valor": 200})
+    assert "Feche" in cmd("junta.definir", {"chave": gel, "junta": "porta-geladeira", "valor": 30}, ok=False).json()["detail"]
+    cmd("junta.definir", {"chave": gel, "junta": "porta-freezer", "valor": 60})  # folha independente
+    cmd("junta.definir", {"chave": gel, "junta": "prateleira-2", "valor": 25}, ok=False)  # só de 20 em 20 mm
+    cmd("junta.definir", {"chave": gel, "junta": "prateleira-2", "valor": 40})
+    cmd("componente.ajustar", {"chave": gel, "componente": "porta-geladeira", "alteracoes": {"junta": 300}}, ok=False)
+    comps = no(gel)["componentes"]
+    assert comps["porta-geladeira"]["junta"] == 95 and comps["gaveta-legumes"]["junta"] == 200 and comps["porta-freezer"]["junta"] == 60
+    client.post(f"{S}/revisoes/{rev}/desfazer", json={"versao_base": v})
+    v += 1
+    assert "prateleira-2" not in no(gel)["componentes"]
+    # T08: garrafa vai no suporte da porta (acompanha a porta); leite na prateleira (fica no corpo)
+    sk = no(gel)["definicao"]["sockets"]
+    garrafa = cmd("no.criar", {"tipo": "OBJETO", "pai": gel, "nome": "Garrafa", "modelo": "generico:GARRAFA", "socket": "garrafas-porta",
+                               "posicao_mm": [-450, 60, 0]}).json()["chave"]
+    g = no(garrafa)
+    assert g["propriedades"]["encaixe"] == {"socket": "garrafas-porta", "componente": "porta-geladeira"}
+    assert g["posicao_mm"][2] == sk["garrafas-porta"]["z"]
+    leite = cmd("no.criar", {"tipo": "OBJETO", "pai": sala, "nome": "Leite", "modelo": "generico:CAIXA_LEITE", "posicao_mm": [3000, 3000, 0]}).json()["chave"]
+    cmd("no.encaixar", {"chave": leite, "pai": gel, "socket": "prateleira-1", "posicao_mm": [5000, 0, 0]}, ok=False)  # fora da prateleira
+    cmd("no.encaixar", {"chave": leite, "pai": gel, "socket": "prateleira-1", "posicao_mm": [100, 50, 0]})
+    assert no(leite)["propriedades"]["encaixe"]["componente"] == "prateleira-1" and no(leite)["pai"] == gel
+    alta = cmd("no.criar", {"tipo": "OBJETO", "pai": sala, "nome": "Garrafa alta", "modelo": "generico:GARRAFA", "posicao_mm": [3000, 2000, 0]}).json()["chave"]
+    cmd("no.dimensionar", {"chave": alta, "dimensoes_mm": [75, 75, 500]}, ok=False)  # garrafa é medida fixa
+    talher = cmd("no.criar", {"tipo": "OBJETO", "pai": sala, "nome": "Garfo", "modelo": "generico:TALHER", "posicao_mm": [3000, 4000, 0]}).json()["chave"]
+    assert "aceita" in cmd("no.encaixar", {"chave": talher, "pai": gel, "socket": "prateleira-2", "posicao_mm": [0, 0, 0]}, ok=False).json()["detail"]
+    # T09: divisor na gaveta do balcão e talher no divisor (a gaveta leva tudo)
+    bal = cmd("no.criar", {"tipo": "OBJETO", "pai": sala, "nome": "Balcão", "modelo": "generico:BALCAO", "posicao_mm": [4000, 400, 0]}).json()["chave"]
+    sk_b = no(bal)["definicao"]["sockets"]["gaveta-1"]
+    div = cmd("no.criar", {"tipo": "OBJETO", "pai": bal, "nome": "Divisor", "modelo": "generico:DIVISOR_TALHERES", "socket": "gaveta-1",
+                           "posicao_mm": [0, (sk_b["y"][0] + sk_b["y"][1]) / 2, 0]}).json()["chave"]
+    cmd("no.encaixar", {"chave": talher, "pai": div, "socket": "compartimento-2", "posicao_mm": [0, 0, 0]})
+    assert no(talher)["pai"] == div and no(div)["propriedades"]["encaixe"]["componente"] == "gaveta-1"
+    cmd("junta.definir", {"chave": bal, "junta": "gaveta-1", "valor": 300})
+    # T16/T17: torneira de borda numa banheira sem borda é recusada; de piso com alcance, aceita; acabamentos independentes
+    ban = cmd("no.criar", {"tipo": "OBJETO", "pai": sala, "nome": "Banheira", "modelo": "generico:BANHEIRA", "posicao_mm": [3000, 2500, 0]}).json()["chave"]
+    cmd("no.variante", {"chave": ban, "opcao": "acabamento", "valor": "cobre"}, ok=False)  # minimalista não tem cobre
+    cmd("no.variante", {"chave": ban, "opcao": "acabamento", "valor": "branco-fosco"})
+    cmd("no.variante", {"chave": ban, "opcao": "estilo", "valor": "classica"}, ok=False)  # branco fosco não existe na clássica
+    cmd("no.variante", {"chave": ban, "opcao": "acabamento", "valor": "branco-brilhante"})
+    cmd("no.variante", {"chave": ban, "opcao": "estilo", "valor": "basica"})
+    tb = cmd("no.criar", {"tipo": "OBJETO", "pai": sala, "nome": "Torneira de borda", "modelo": "generico:TORNEIRA", "posicao_mm": [500, 4000, 0]}).json()["chave"]
+    cmd("no.variante", {"chave": tb, "opcao": "montagem", "valor": "BORDA"})
+    cmd("no.encaixar", {"chave": tb, "pai": ban, "socket": "borda", "posicao_mm": [0, 0, 0]})
+    cmd("no.variante", {"chave": tb, "opcao": "acabamento", "valor": "preto-fosco"})
+    assert no(ban)["propriedades"]["variantes"]["acabamento"] == "branco-brilhante"  # trocar a torneira não muda a banheira
+    # a clássica não tem borda: com a torneira de borda instalada, a troca é recusada com o conflito explicado
+    assert "Não dá para trocar" in cmd("no.variante", {"chave": ban, "opcao": "estilo", "valor": "classica"}, ok=False).json()["detail"]
+    lux = cmd("no.criar", {"tipo": "OBJETO", "pai": sala, "nome": "Banheira luxo", "modelo": "generico:BANHEIRA", "posicao_mm": [3000, 1200, 0]}).json()["chave"]
+    cmd("no.variante", {"chave": lux, "opcao": "acabamento", "valor": "solid-surface"})
+    cmd("no.variante", {"chave": lux, "opcao": "estilo", "valor": "luxo"})
+    t2 = cmd("no.criar", {"tipo": "OBJETO", "pai": sala, "nome": "Torneira 2", "modelo": "generico:TORNEIRA", "posicao_mm": [800, 4000, 0]}).json()["chave"]
+    cmd("no.variante", {"chave": t2, "opcao": "montagem", "valor": "BORDA"})
+    assert "borda" in cmd("no.encaixar", {"chave": t2, "pai": lux, "socket": "borda", "posicao_mm": [0, 0, 0]}, ok=False).json()["detail"]
+    cmd("no.variante", {"chave": t2, "opcao": "montagem", "valor": "PISO"})
+    cmd("no.encaixar", {"chave": t2, "pai": lux, "socket": "piso-lateral", "posicao_mm": [0, 0, 0]})
+    cmd("no.variante", {"chave": t2, "opcao": "montagem", "valor": "BORDA"}, ok=False)  # o encaixe de piso não aceita
+    cmd("junta.definir", {"chave": lux, "junta": "agua", "valor": 300})
+    # T14/T15: planta no vaso; trocar o formato do vaso e a espécie mantém o conjunto; vaso pequeno demais é sinalizado
+    vaso = cmd("no.criar", {"tipo": "OBJETO", "pai": sala, "nome": "Vaso", "modelo": "generico:VASO", "posicao_mm": [5500, 4500, 0]}).json()["chave"]
+    pl = cmd("no.criar", {"tipo": "OBJETO", "pai": vaso, "nome": "Planta", "modelo": "generico:PLANTA", "socket": "solo", "posicao_mm": [0, 0, 0]}).json()["chave"]
+    assert isinstance(no(pl)["propriedades"]["semente"], int)
+    cmd("no.variante", {"chave": vaso, "opcao": "formato", "valor": "conico"})
+    cmd("no.variante", {"chave": pl, "opcao": "especie", "valor": "ficus-lira"})
+    r = cmd("no.dimensionar", {"chave": vaso, "dimensoes_mm": [200, 200, 225]})
+    assert any("não cabe" in a for a in r.json()["avisos"])
+    cmd("no.dimensionar", {"chave": vaso, "dimensoes_mm": [200, 300, 225]}, ok=False)  # uniforme: mesma proporção
+    # T18/T19: luz em Kelvin e interruptor do circuito
+    lum = cmd("no.criar", {"tipo": "OBJETO", "pai": sala, "nome": "Luminária", "modelo": "generico:LUMINARIA", "posicao_mm": [5500, 500, 0]}).json()["chave"]
+    cmd("luz.ajustar", {"chave": lum, "luz": {"temperatura_k": 6500, "circuito": "Cozinha"}})
+    cmd("luz.ajustar", {"chave": lum, "luz": {"temperatura_k": 900}}, ok=False)
+    cmd("luz.ajustar", {"chave": gel, "luz": {"modo": "LIGADA"}})
+    cmd("circuito.definir", {"circuito": "Cozinha", "ligado": False})
+    im = next(n for n in _cena(client, rev)["nos"] if n["tipo"] == "IMOVEL")
+    assert im["propriedades"]["circuitos"] == {"Cozinha": False} and no(lum)["propriedades"]["luz"]["temperatura_k"] == 6500
+    cmd("cena.iluminacao", {"preset": "NOITE"})
+    # T06: colisão — avisa por padrão; em modo "impedir" o movimento é recusado
+    s1 = cmd("no.criar", {"tipo": "OBJETO", "pai": sala, "nome": "Sofá 1", "modelo": "generico:SOFA", "posicao_mm": [2000, 4000, 0]}).json()["chave"]
+    r = cmd("no.criar", {"tipo": "OBJETO", "pai": sala, "nome": "Sofá 2", "modelo": "generico:SOFA", "posicao_mm": [2500, 4100, 0]})
+    s2 = r.json()["chave"]
+    assert any("Sofá 1" in a for a in r.json()["avisos"])
+    cmd("no.colisao", {"chave": s1, "modo": "ESTRITO"})
+    cmd("no.transformar", {"chave": s2, "posicao_mm": [2600, 4100, 0]}, ok=False)
+    cmd("no.transformar", {"chave": s2, "posicao_mm": [4500, 4400, 0]})
+    assert "invade" in " ".join(cmd("no.transformar", {"chave": s2, "posicao_mm": [5500, 4400, 0]}).json()["avisos"])
+    # T22: duplicar sem o conteúdo
+    dup = cmd("no.duplicar", {"chave": gel, "deslocamento_mm": [0, 1200, 0], "com_conteudo": False}).json()
+    assert len(dup["chaves"]) == 1
+    # T31: excluir a geladeira com conteúdo exige decidir; "soltar" deixa os itens no ambiente; desfazer devolve
+    assert "encaixado" in cmd("no.remover", {"chave": gel}, ok=False).json()["detail"]
+    soltar = {garrafa: {"pai": sala, "posicao_mm": [1000, 600, 300], "rotacao_q": [0, 0, 0, 1]},
+              leite: {"pai": sala, "posicao_mm": [1000, 1100, 400], "rotacao_q": [0, 0, 0, 1]}}
+    cmd("no.remover", {"chave": gel, "conteudo": "SOLTAR", "soltar": soltar})
+    assert no(garrafa)["pai"] == sala and "encaixe" not in no(garrafa)["propriedades"]
+    client.post(f"{S}/revisoes/{rev}/desfazer", json={"versao_base": v})
+    v += 1
+    assert no(garrafa)["pai"] == gel and no(garrafa)["propriedades"]["encaixe"]["socket"] == "garrafas-porta"
+    client.post(f"{S}/revisoes/{rev}/refazer", json={"versao_base": v})
+    v += 1
+    assert no(leite)["pai"] == sala
+    # a definição é derivada do modelo e não entra no conteúdo comparado
+    assert client.get(f"{S}/revisoes/{rev}/comparar/{rev}").json()["itens"] == []

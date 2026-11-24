@@ -213,11 +213,11 @@ def executar_comando(db: Session, ctx, revisao_id: int, comando_id: str, tipo: s
     if validar:  # executa num ponto de salvamento e desfaz: nada fica gravado
         ponto = db.begin_nested()
         try:
-            cena.COMANDOS[tipo](db, r, dict(dados))
+            prev, _ = cena.COMANDOS[tipo](db, r, dict(dados))
             db.flush()
         finally:
             ponto.rollback()
-        return {"valido": True, "versao_prevista": r.versao_cena + 1}
+        return {"valido": True, "versao_prevista": r.versao_cena + 1, "avisos": prev.get("avisos", [])}
     resultado, inverso = cena.COMANDOS[tipo](db, r, dict(dados))  # erro: a requisição não faz commit, nada fica
     db.flush()
     db.add(ComandoStudio(revisao_id=r.id, comando_id=comando_id, tipo=tipo, dados=json.dumps(dados, ensure_ascii=False),
