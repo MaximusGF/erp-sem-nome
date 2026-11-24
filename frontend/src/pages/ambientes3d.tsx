@@ -19,7 +19,7 @@ type Detalhe = { id: number; nome: string; tipo: string; nivel_medida: string; v
   materiais: Materiais; medidas_informadas: any; paredes: { parede: number; comprimento: number }[]; area: number; perimetro: number
   itens: (Item & { produto_id: number; codigo: string; acabamento: string | null; preco: number; quantidade: number })[]
   alertas: { tipo: string; itens: number[]; mensagem: string }[]
-  captura: null | { id: number; tamanho_mb: number; origem: string; criado_em: string; relatorio: any
+  captura: null | { id: number; formato?: 'ply' | 'spz'; tamanho_mb: number; origem: string; criado_em: string; relatorio: any
     alinhamento: { escala: number; rotacao: number[]; posicao: number[] } } }
 
 // ---- lista ------------------------------------------------------------------------------------------------------
@@ -155,8 +155,26 @@ export function EditorAmbiente() {
     const col = getColigada(), fil = getFilial()
     if (col) h['X-Coligada-Id'] = col
     if (fil) h['X-Filial-Id'] = fil
-    fetch(`/api${A}/${id}/captura.ply`, { headers: h }).then(r => { if (!r.ok) throw new Error('Não foi possível baixar a captura'); return r.blob() })
-      .then(b => { if (!vivo) return; setCarga('Montando a captura…'); return viz.current?.carregarCaptura(URL.createObjectURL(b), amb!.captura!.alinhamento, p => setCarga(`Montando a captura… ${Math.round(p)}%`)) })
+    const cap = amb!.captura!
+    const baixar = async () => {
+      const r = await fetch(`/api${A}/${id}/captura/arquivo`, { headers: h })
+      if (!r.ok || !r.body) throw new Error('Não foi possível baixar a captura')
+      const total = Number(r.headers.get('content-length')) || 0
+      const leitor = r.body.getReader(), partes: Uint8Array[] = []
+      let recebido = 0
+      for (;;) {
+        const { done, value } = await leitor.read()
+        if (done || !vivo) break
+        partes.push(value); recebido += value.length
+        setCarga(`Baixando a captura… ${(recebido / 1e6).toFixed(0)}${total ? ` de ${(total / 1e6).toFixed(0)}` : ''} MB`)
+      }
+      const bytes = new Uint8Array(recebido)
+      let o = 0
+      for (const p of partes) { bytes.set(p, o); o += p.length }
+      return bytes.buffer
+    }
+    baixar()
+      .then(b => { if (!vivo) return; setCarga('Montando a captura…'); return viz.current?.carregarCaptura(b, cap.formato ?? 'ply', `${cap.id}`, cap.alinhamento) })
       .then(() => { if (vivo) setCarga('') })
       .catch(e => { if (vivo) setCarga(e.message) })
     return () => { vivo = false }
@@ -324,11 +342,12 @@ function CapturaPainel({ amb, aoMudar }: { amb: Detalhe; aoMudar: (d: Detalhe) =
   return <div>
     <p className="muted">A captura real é a reconstrução fotográfica do ambiente (Gaussian Splatting). Ela fica por baixo da planta editável: alinhe-a às paredes e ao piso com os controles abaixo.</p>
     {erro && <div className="erro">{erro}</div>}
-    <label>Enviar reconstrução (.ply)<input type="file" accept=".ply" disabled={enviando} onChange={e => { const f = e.target.files?.[0]; if (f) enviar(f) }} /></label>
+    <label className="amb-envio">Enviar reconstrução (.spz ou .ply)<input type="file" accept=".spz,.ply" disabled={enviando} onChange={e => { const f = e.target.files?.[0]; if (f) enviar(f) }} /></label>
+    <p className="muted">Prefira o .spz: é cerca de 12 vezes menor que o .ply e abre bem mais rápido no celular.</p>
     {enviando && <p className="muted">Enviando…</p>}
     {c ? <>
       <div className="tabela"><table><tbody>
-        <tr><td>Origem</td><td>{c.origem}</td></tr><tr><td>Tamanho</td><td>{c.tamanho_mb} MB</td></tr><tr><td>Recebida em</td><td>{dataBR(c.criado_em)}</td></tr>
+        <tr><td>Origem</td><td>{c.origem}</td></tr><tr><td>Tamanho</td><td>{c.tamanho_mb} MB ({(c.formato ?? 'ply').toUpperCase()})</td></tr><tr><td>Recebida em</td><td>{dataBR(c.criado_em)}</td></tr>
         {c.relatorio?.registradas != null && <tr><td>Fotos com posição</td><td>{c.relatorio.registradas} de {c.relatorio.imagens}</td></tr>}
         {c.relatorio?.gaussianas != null && <tr><td>Gaussianas</td><td>{Number(c.relatorio.gaussianas).toLocaleString('pt-BR')}</td></tr>}
         {q && <tr><td>Qualidade em fotos fora do treino</td><td>PSNR {num(q.psnr, 1)} · SSIM {num(q.ssim, 3)} · LPIPS {num(q.lpips, 3)}</td></tr>}

@@ -1,2 +1,0 @@
-GaussianSplats3D 0.4.7 (MIT, licença em LICENSE), de @mkkellogg/gaussian-splats-3d build/gaussian-splats-3d.module.js,
-com o import de 'three' trocado para a three.js incluída em ../three.

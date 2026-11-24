@@ -1,6 +1,7 @@
 """claude-2 — Reconstrução no Colab sem interação (mesmas etapas do reconstruir_colab.ipynb).
-Entrada: /content/cena/bruto/images/*.jpg   Saída: /content/ambiente.ply e /content/relatorio_reconstrucao.json
-Uso na máquina: nohup python /content/colab_reconstruir.py [passos] > /content/log_reconstruir.txt 2>&1 &
+Entrada: /content/cena/bruto/images/*.jpg
+Saída: /content/ambiente.ply, /content/ambiente.spz (compactado, é o que se envia ao ERP) e /content/relatorio_reconstrucao.json
+Uso na máquina (com o spz.py também em /content): nohup python /content/colab_reconstruir.py [passos] > /content/log_reconstruir.txt 2>&1 &
 """
 import glob
 import json
@@ -69,7 +70,10 @@ rel["registradas"] = registradas(CENA + "/pronto/sparse/0")
 print(f"{rel['registradas']} de {len(imgs)} fotos com posição", flush=True)
 salvar()
 rodar("treino_gsplat", "python", "/content/gsplat/examples/simple_trainer.py", "default", "--data_dir", CENA + "/pronto",
-      "--data_factor", "1", "--result_dir", "/content/resultado", "--max_steps", str(PASSOS), "--disable_viewer")
+      "--data_factor", "1", "--result_dir", "/content/resultado", "--max_steps", str(PASSOS), "--disable_viewer",
+      # mede a qualidade também no último passo (o padrão só mede em 7.000 e 30.000)
+      "--eval_steps", *sorted({str(min(7000, PASSOS)), str(PASSOS)}, key=int),
+      "--save_steps", str(PASSOS))
 rel["qualidade"] = {os.path.basename(f): json.load(open(f)) for f in sorted(glob.glob("/content/resultado/stats/val_step*.json"))}
 import torch  # noqa: E402
 ck = sorted(glob.glob("/content/resultado/ckpts/*.pt"), key=os.path.getmtime)[-1]
@@ -88,6 +92,13 @@ with open("/content/ambiente.ply", "wb") as f:
     f.write(dados.tobytes())
 rel["gaussianas"] = n
 rel["mb"] = round(os.path.getsize("/content/ambiente.ply") / 1e6, 1)
+# versão compactada (.spz, ~12x menor) para o ERP; o spz.py vai junto para /content
+try:
+    sys.path.insert(0, "/content")
+    import spz  # noqa: E402
+    rel["spz"] = spz.compactar("/content/ambiente.ply", "/content/ambiente.spz", verificar=True)
+except Exception as e:  # sem o .spz o .ply continua valendo
+    rel["spz_erro"] = str(e)[:500]
 rel["fim"] = time.strftime("%Y-%m-%d %H:%M:%S")
 salvar()
 open("/content/reconstruir.ok", "w").close()

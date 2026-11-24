@@ -1,9 +1,9 @@
 // claude-2 — Ambientes 3D: monta a cena (three.js) a partir da planta do ERP.
 // Planta em metros vista de cima: (x, y). Na cena: x = x, z = y, y = altura. Parede i vai do vértice i ao i+1; a face
 // interna fica sobre a linha da planta e a espessura vai para fora. Portas e janelas viram recortes exatos na parede.
-import * as THREE from '../vendor/three/three.module.min.js'
+import * as THREE from '../vendor/three/three.module.js'
 import { OrbitControls } from '../vendor/three/OrbitControls.js'
-import * as GS from '../vendor/gaussian-splats-3d/gaussian-splats-3d.module.js'
+import { SparkRenderer, SplatMesh } from '../vendor/spark/spark.module.min.js'
 
 export type Abertura = { id: string; tipo: 'PORTA' | 'JANELA'; parede: number; inicio: number; largura: number; altura: number; peitoril: number }
 export type Planta = { vertices: [number, number][]; pe_direito: number; aberturas: Abertura[] }
@@ -218,17 +218,17 @@ export class Visualizador {
   modo: 'ORBITA' | 'CAMINHAR' = 'ORBITA'
   planta: Planta | null = null; itens: Item[] = []; teto: any = null; paredes: any[] = []
   camadas = { captura: true, arq: true, movel: true }
-  private splat: any = null; private splatUrl = ''
+  private splat: any = null; private splatChave = ''; private spark: any = null
   aoSelecionar?: (id: number | null) => void
   private teclas = new Set<string>(); private yaw = 0; private pitch = 0; private arrastando = false; private ultimo = [0, 0]
-  private pos = { x: 0, y: 0 }; private quadro = 0; private parar = false; private relogio = new THREE.Clock()
+  private pos = { x: 0, y: 0 }; private quadro = 0; private parar = false; private relogio = new THREE.Timer()
   private selecao: any = null
 
   constructor(private host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     this.renderer.shadowMap.enabled = true
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    this.renderer.shadowMap.type = THREE.PCFShadowMap  // a three.js 0.18x removeu a PCFSoft (caía nesta com aviso)
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     host.appendChild(this.renderer.domElement)
@@ -354,15 +354,18 @@ export class Visualizador {
     if (this.splat) this.splat.visible = this.camadas.captura
   }
 
-  /** Reconstrução fotográfica (Gaussian Splatting) na mesma cena da planta, com o alinhamento salvo no ERP. */
-  async carregarCaptura(url: string, al: { escala: number; rotacao: number[]; posicao: number[] }, progresso?: (p: number) => void) {
-    if (this.splat && this.splatUrl !== url) { this.cena.remove(this.splat); this.splat.dispose?.(); this.splat = null }
+  /** Reconstrução fotográfica (Gaussian Splatting) na mesma cena da planta, com o alinhamento salvo no ERP.
+   *  Renderizada pelo Spark (World Labs, MIT), que lê .ply e o .spz compactado (~12x menor). `chave` identifica a
+   *  captura (id + arquivo) para não remontar quando só o alinhamento muda. */
+  async carregarCaptura(bytes: ArrayBuffer, formato: 'ply' | 'spz', chave: string, al: { escala: number; rotacao: number[]; posicao: number[] }) {
+    if (this.splat && this.splatChave !== chave) { this.cena.remove(this.splat); this.splat.dispose?.(); this.splat = null }
+    if (!this.spark) { this.spark = new SparkRenderer({ renderer: this.renderer }); this.cena.add(this.spark) }
     if (!this.splat) {
-      this.splat = new GS.DropInViewer({ gpuAcceleratedSort: false, sharedMemoryForWorkers: false, dynamicScene: false })
-      this.splatUrl = url
-      await this.splat.addSplatScene(url, { format: GS.SceneFormat.Ply, showLoadingUI: false, progressiveLoad: false,
-        onProgress: (p: number) => progresso?.(p) })
-      this.cena.add(this.splat)
+      const malha = new SplatMesh({ fileBytes: new Uint8Array(bytes), fileType: formato, fileName: `captura.${formato}` })
+      await malha.initialized
+      if (this.parar) { malha.dispose?.(); return }
+      this.splat = malha; this.splatChave = chave
+      this.cena.add(malha)
     }
     this.alinhar(al)
     this.aplicarCamadas()
@@ -449,6 +452,7 @@ export class Visualizador {
   private laco = () => {
     if (this.parar) return
     this.quadro = requestAnimationFrame(this.laco)
+    this.relogio.update()
     const dt = Math.min(this.relogio.getDelta(), 0.05)
     if (this.modo === 'CAMINHAR') {
       const t = this.teclas
@@ -479,6 +483,6 @@ export class Visualizador {
   destruir() {
     this.parar = true; cancelAnimationFrame(this.quadro)
     window.removeEventListener('keydown', this.onKey); window.removeEventListener('keyup', this.onKeyUp)
-    this.splat?.dispose?.(); this.orbita.dispose(); this.renderer.dispose(); this.renderer.domElement.remove()
+    this.splat?.dispose?.(); this.spark?.dispose?.(); this.orbita.dispose(); this.renderer.dispose(); this.renderer.domElement.remove()
   }
 }

@@ -87,14 +87,33 @@ def captura_ativa(db: Session, a) -> "Captura | None":
     return db.scalar(select(Captura).where(Captura.ambiente_id == a.id, Captura.ativa).order_by(Captura.id.desc()))
 
 
+def formato_captura(cab: bytes) -> str | None:
+    """'ply' (padrão do 3DGS) ou 'spz' (Niantic, versões 2 e 3: gzip com cabeçalho NGSP); None se não for nenhum."""
+    import struct
+    import zlib
+    if cab.startswith(b"ply") and b"end_header" in cab and b"f_dc_0" in cab and b"rot_0" in cab:
+        return "ply"
+    if cab[:2] == b"\x1f\x8b":
+        try:
+            ini = zlib.decompressobj(16 + zlib.MAX_WBITS).decompress(cab, 16)
+        except zlib.error:
+            return None
+        if len(ini) >= 16:
+            magic, versao, n = struct.unpack_from("<III", ini)
+            if magic == 0x5053474E and versao in (2, 3) and n > 0:
+                return "spz"
+    return None
+
+
 def registrar_captura(db: Session, ctx, a, origem_arquivo, nome: str, origem: str, relatorio: dict | None) -> "Captura":
-    """Grava o .ply no disco (conferindo o cabeçalho de Gaussian Splatting) e desativa a captura anterior."""
+    """Grava a captura no disco (.ply ou o .spz compactado, conferindo o conteúdo) e desativa a anterior."""
     import shutil
     import uuid
     cab = origem_arquivo.read(4096)
-    if not cab.startswith(b"ply") or b"end_header" not in cab or b"f_dc_0" not in cab or b"rot_0" not in cab:
-        raise RegraNegocio("Arquivo não é uma reconstrução Gaussian Splatting (.ply com f_dc, scale e rot)")
-    destino = pasta_capturas() / f"amb{a.id}-{uuid.uuid4().hex[:12]}.ply"
+    formato = formato_captura(cab)
+    if formato is None:
+        raise RegraNegocio("Arquivo não é uma reconstrução Gaussian Splatting (.ply com f_dc, scale e rot, ou .spz)")
+    destino = pasta_capturas() / f"amb{a.id}-{uuid.uuid4().hex[:12]}.{formato}"
     with open(destino, "wb") as f:
         f.write(cab)
         shutil.copyfileobj(origem_arquivo, f, 8 * 1024 * 1024)
@@ -111,7 +130,8 @@ def registrar_captura(db: Session, ctx, a, origem_arquivo, nome: str, origem: st
 def _captura_out(c) -> dict | None:
     if c is None:
         return None
-    return {"id": c.id, "tamanho_mb": round(c.tamanho / 1e6, 1), "origem": c.origem, "criado_em": c.criado_em,
+    return {"id": c.id, "formato": "spz" if c.arquivo.endswith(".spz") else "ply",
+            "tamanho_mb": round(c.tamanho / 1e6, 1), "origem": c.origem, "criado_em": c.criado_em,
             "relatorio": json.loads(c.relatorio) if c.relatorio else None,
             "alinhamento": json.loads(c.alinhamento) if c.alinhamento else ALINHAMENTO_PADRAO}
 
@@ -542,13 +562,15 @@ def enviar_captura(id: int, arquivo: UploadFile = File(...), origem: str = Form(
     return detalhe(db, a)
 
 
-@router.get("/{id}/captura.ply")
+@router.get("/{id}/captura/arquivo")
+@router.get("/{id}/captura.ply")  # nome antigo, mantido para quem já usa
 def baixar_captura(id: int, ctx: Contexto = Depends(LER), db: Session = Depends(get_db)):
     a = _erro(lambda: _ambiente(db, ctx, id))
     c = captura_ativa(db, a)
     if c is None:
         raise HTTPException(404, "Ambiente sem captura")
-    return FileResponse(pasta_capturas() / c.arquivo, media_type="application/octet-stream", filename=f"ambiente-{a.id}.ply")
+    ext = c.arquivo.rsplit(".", 1)[-1]
+    return FileResponse(pasta_capturas() / c.arquivo, media_type="application/octet-stream", filename=f"ambiente-{a.id}.{ext}")
 
 
 class AlinhamentoIn(BaseModel):

@@ -125,3 +125,32 @@ def test_captura_fotorrealista_envio_download_e_alinhamento(client, tmp_path, mo
     # uma nova captura substitui a anterior
     client.post(f"{A}/{amb['id']}/captura", files={"arquivo": ("b.ply", _ply(5), "application/octet-stream")})
     assert client.get(f"{A}/{amb['id']}").json()["captura"]["alinhamento"]["escala"] == 1.0
+
+
+def _spz(n: int = 2, versao: int = 3) -> bytes:
+    import gzip
+    import struct
+    rot = 4 if versao == 3 else 3
+    corpo = struct.pack("<IIIBBBB", 0x5053474E, versao, n, 0, 12, 0, 0) + bytes(n * (9 + 1 + 3 + 3 + rot))
+    return gzip.compress(corpo)
+
+
+def test_captura_spz_compactada(client, tmp_path, monkeypatch):
+    """O .spz (gzip + cabeçalho NGSP v2/v3) é aceito, guardado com a extensão certa e devolvido igual."""
+    import gzip
+    monkeypatch.setenv("AMBIENTES3D_DIR", str(tmp_path))
+    amb = client.post(f"{A}/exemplo").json()
+    falso = gzip.compress(b"NAO E SPZ" + bytes(40))
+    assert client.post(f"{A}/{amb['id']}/captura", files={"arquivo": ("x.spz", falso, "application/octet-stream")}).status_code == 422
+    v4 = client.post(f"{A}/{amb['id']}/captura", files={"arquivo": ("x.spz", _spz(versao=4), "application/octet-stream")})
+    assert v4.status_code == 422  # a versão 4 (zstd) ainda não é aceita
+    r = client.post(f"{A}/{amb['id']}/captura", files={"arquivo": ("sala.spz", _spz(), "application/octet-stream")})
+    assert r.status_code == 201, r.text
+    assert r.json()["captura"]["formato"] == "spz"
+    assert [p.suffix for p in tmp_path.iterdir()] == [".spz"]
+    baixado = client.get(f"{A}/{amb['id']}/captura/arquivo")
+    assert baixado.status_code == 200 and baixado.content == _spz()
+    assert 'filename="ambiente-' in baixado.headers["content-disposition"] and ".spz" in baixado.headers["content-disposition"]
+    # o .ply continua aceito e passa a ser a captura ativa
+    client.post(f"{A}/{amb['id']}/captura", files={"arquivo": ("b.ply", _ply(), "application/octet-stream")})
+    assert client.get(f"{A}/{amb['id']}").json()["captura"]["formato"] == "ply"

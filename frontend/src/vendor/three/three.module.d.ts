@@ -1,4 +1,4 @@
-// claude-2 — tipos mínimos gerados da three.js 0.169.0 (MIT): o editor usa a biblioteca sem checagem de tipos
+// claude-2 — tipos mínimos gerados da three.js 0.186.0 (MIT): o editor usa a biblioteca sem checagem de tipos
 export const ACESFilmicToneMapping: any
 export type ACESFilmicToneMapping = any
 export const AddEquation: any
@@ -61,6 +61,8 @@ export const BasicShadowMap: any
 export type BasicShadowMap = any
 export const BatchedMesh: any
 export type BatchedMesh = any
+export const BezierInterpolant: any
+export type BezierInterpolant = any
 export const Bone: any
 export type Bone = any
 export const BooleanKeyframeTrack: any
@@ -109,6 +111,8 @@ export const ColorKeyframeTrack: any
 export type ColorKeyframeTrack = any
 export const ColorManagement: any
 export type ColorManagement = any
+export const Compatibility: any
+export type Compatibility = any
 export const CompressedArrayTexture: any
 export type CompressedArrayTexture = any
 export const CompressedCubeTexture: any
@@ -127,6 +131,8 @@ export const Controls: any
 export type Controls = any
 export const CubeCamera: any
 export type CubeCamera = any
+export const CubeDepthTexture: any
+export type CubeDepthTexture = any
 export const CubeReflectionMapping: any
 export type CubeReflectionMapping = any
 export const CubeRefractionMapping: any
@@ -193,8 +199,6 @@ export const DirectionalLightHelper: any
 export type DirectionalLightHelper = any
 export const DiscreteInterpolant: any
 export type DiscreteInterpolant = any
-export const DisplayP3ColorSpace: any
-export type DisplayP3ColorSpace = any
 export const DodecahedronGeometry: any
 export type DodecahedronGeometry = any
 export const DoubleSide: any
@@ -227,6 +231,8 @@ export const Euler: any
 export type Euler = any
 export const EventDispatcher: any
 export type EventDispatcher = any
+export const ExternalTexture: any
+export type ExternalTexture = any
 export const ExtrudeGeometry: any
 export type ExtrudeGeometry = any
 export const FileLoader: any
@@ -247,6 +253,8 @@ export const FrontSide: any
 export type FrontSide = any
 export const Frustum: any
 export type Frustum = any
+export const FrustumArray: any
+export type FrustumArray = any
 export const GLBufferAttribute: any
 export type GLBufferAttribute = any
 export const GLSL1: any
@@ -269,6 +277,8 @@ export const GridHelper: any
 export type GridHelper = any
 export const Group: any
 export type Group = any
+export const HTMLTexture: any
+export type HTMLTexture = any
 export const HalfFloatType: any
 export type HalfFloatType = any
 export const HemisphereLight: any
@@ -309,12 +319,18 @@ export const InterleavedBufferAttribute: any
 export type InterleavedBufferAttribute = any
 export const Interpolant: any
 export type Interpolant = any
+export const InterpolateBezier: any
+export type InterpolateBezier = any
 export const InterpolateDiscrete: any
 export type InterpolateDiscrete = any
 export const InterpolateLinear: any
 export type InterpolateLinear = any
 export const InterpolateSmooth: any
 export type InterpolateSmooth = any
+export const InterpolationSamplingMode: any
+export type InterpolationSamplingMode = any
+export const InterpolationSamplingType: any
+export type InterpolationSamplingType = any
 export const InvertStencilOp: any
 export type InvertStencilOp = any
 export const KeepStencilOp: any
@@ -343,6 +359,8 @@ export const Light: any
 export type Light = any
 export const LightProbe: any
 export type LightProbe = any
+export const LightShadow: any
+export type LightShadow = any
 export const Line: any
 export type Line = any
 export const Line3: any
@@ -359,8 +377,6 @@ export const LineLoop: any
 export type LineLoop = any
 export const LineSegments: any
 export type LineSegments = any
-export const LinearDisplayP3ColorSpace: any
-export type LinearDisplayP3ColorSpace = any
 export const LinearFilter: any
 export type LinearFilter = any
 export const LinearInterpolant: any
@@ -391,14 +407,12 @@ export const LoopPingPong: any
 export type LoopPingPong = any
 export const LoopRepeat: any
 export type LoopRepeat = any
-export const LuminanceAlphaFormat: any
-export type LuminanceAlphaFormat = any
-export const LuminanceFormat: any
-export type LuminanceFormat = any
 export const MOUSE: any
 export type MOUSE = any
 export const Material: any
 export type Material = any
+export const MaterialBlending: any
+export type MaterialBlending = any
 export const MaterialLoader: any
 export type MaterialLoader = any
 export const MathUtils: any
@@ -465,12 +479,18 @@ export const NoBlending: any
 export type NoBlending = any
 export const NoColorSpace: any
 export type NoColorSpace = any
+export const NoNormalPacking: any
+export type NoNormalPacking = any
 export const NoToneMapping: any
 export type NoToneMapping = any
 export const NormalAnimationBlendMode: any
 export type NormalAnimationBlendMode = any
 export const NormalBlending: any
 export type NormalBlending = any
+export const NormalGAPacking: any
+export type NormalGAPacking = any
+export const NormalRGPacking: any
+export type NormalRGPacking = any
 export const NotEqualCompare: any
 export type NotEqualCompare = any
 export const NotEqualDepth: any
@@ -503,8 +523,6 @@ export const OneMinusSrcColorFactor: any
 export type OneMinusSrcColorFactor = any
 export const OrthographicCamera: any
 export type OrthographicCamera = any
-export const P3Primaries: any
-export type P3Primaries = any
 export const PCFShadowMap: any
 export type PCFShadowMap = any
 export const PCFSoftShadowMap: any
@@ -549,12 +567,16 @@ export const QuaternionKeyframeTrack: any
 export type QuaternionKeyframeTrack = any
 export const QuaternionLinearInterpolant: any
 export type QuaternionLinearInterpolant = any
+export const R11_EAC_Format: any
+export type R11_EAC_Format = any
 export const RED_GREEN_RGTC2_Format: any
 export type RED_GREEN_RGTC2_Format = any
 export const RED_RGTC1_Format: any
 export type RED_RGTC1_Format = any
 export const REVISION: any
 export type REVISION = any
+export const RG11_EAC_Format: any
+export type RG11_EAC_Format = any
 export const RGBADepthPacking: any
 export type RGBADepthPacking = any
 export const RGBAFormat: any
@@ -635,8 +657,6 @@ export const Ray: any
 export type Ray = any
 export const Raycaster: any
 export type Raycaster = any
-export const Rec709Primaries: any
-export type Rec709Primaries = any
 export const RectAreaLight: any
 export type RectAreaLight = any
 export const RedFormat: any
@@ -645,8 +665,12 @@ export const RedIntegerFormat: any
 export type RedIntegerFormat = any
 export const ReinhardToneMapping: any
 export type ReinhardToneMapping = any
+export const RenderObjectRefreshType: any
+export type RenderObjectRefreshType = any
 export const RenderTarget: any
 export type RenderTarget = any
+export const RenderTarget3D: any
+export type RenderTarget3D = any
 export const RepeatWrapping: any
 export type RepeatWrapping = any
 export const ReplaceStencilOp: any
@@ -655,10 +679,14 @@ export const ReverseSubtractEquation: any
 export type ReverseSubtractEquation = any
 export const RingGeometry: any
 export type RingGeometry = any
+export const SIGNED_R11_EAC_Format: any
+export type SIGNED_R11_EAC_Format = any
 export const SIGNED_RED_GREEN_RGTC2_Format: any
 export type SIGNED_RED_GREEN_RGTC2_Format = any
 export const SIGNED_RED_RGTC1_Format: any
 export type SIGNED_RED_RGTC1_Format = any
+export const SIGNED_RG11_EAC_Format: any
+export type SIGNED_RG11_EAC_Format = any
 export const SRGBColorSpace: any
 export type SRGBColorSpace = any
 export const SRGBTransfer: any
@@ -745,8 +773,14 @@ export const Texture: any
 export type Texture = any
 export const TextureLoader: any
 export type TextureLoader = any
+export const TextureSource: any
+export type TextureSource = any
 export const TextureUtils: any
 export type TextureUtils = any
+export const Timer: any
+export type Timer = any
+export const TimestampQuery: any
+export type TimestampQuery = any
 export const TorusGeometry: any
 export type TorusGeometry = any
 export const TorusKnotGeometry: any
@@ -781,6 +815,8 @@ export const UniformsUtils: any
 export type UniformsUtils = any
 export const UnsignedByteType: any
 export type UnsignedByteType = any
+export const UnsignedInt101111Type: any
+export type UnsignedInt101111Type = any
 export const UnsignedInt248Type: any
 export type UnsignedInt248Type = any
 export const UnsignedInt5999Type: any
@@ -803,6 +839,8 @@ export const Vector4: any
 export type Vector4 = any
 export const VectorKeyframeTrack: any
 export type VectorKeyframeTrack = any
+export const VideoFrameTexture: any
+export type VideoFrameTexture = any
 export const VideoTexture: any
 export type VideoTexture = any
 export const WebGL3DRenderTarget: any
@@ -813,8 +851,6 @@ export const WebGLCoordinateSystem: any
 export type WebGLCoordinateSystem = any
 export const WebGLCubeRenderTarget: any
 export type WebGLCubeRenderTarget = any
-export const WebGLMultipleRenderTargets: any
-export type WebGLMultipleRenderTargets = any
 export const WebGLRenderTarget: any
 export type WebGLRenderTarget = any
 export const WebGLRenderer: any
@@ -823,6 +859,8 @@ export const WebGLUtils: any
 export type WebGLUtils = any
 export const WebGPUCoordinateSystem: any
 export type WebGPUCoordinateSystem = any
+export const WebXRController: any
+export type WebXRController = any
 export const WireframeGeometry: any
 export type WireframeGeometry = any
 export const WrapAroundEnding: any
@@ -837,3 +875,15 @@ export const ZeroStencilOp: any
 export type ZeroStencilOp = any
 export const createCanvasElement: any
 export type createCanvasElement = any
+export const error: any
+export type error = any
+export const getConsoleFunction: any
+export type getConsoleFunction = any
+export const log: any
+export type log = any
+export const setConsoleFunction: any
+export type setConsoleFunction = any
+export const warn: any
+export type warn = any
+export const warnOnce: any
+export type warnOnce = any

@@ -1055,6 +1055,9 @@ input::-ms-reveal, input::-ms-clear { display: none; } /* claude-2 — sem o olh
 .amb-alertas .erro { cursor: pointer; margin: 0; }
 .amb-painel { min-width: 0; display: grid; gap: 12px; }
 .amb-painel h3 { margin: 8px 0 6px; font-size: var(--tam-base); }
+.amb-envio { display: grid; gap: 6px; min-width: 0; }
+.amb-envio input[type="file"] { width: 100%; min-width: 0; }
+.amb-painel .tabela td { white-space: normal; overflow-wrap: anywhere; }
 .amb-planta { width: 100%; height: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); touch-action: none; user-select: none; }
 .amb-piso { fill: var(--off-white); stroke: none; }
 .amb-parede { stroke: var(--grafite); stroke-width: 6; stroke-linecap: square; }
