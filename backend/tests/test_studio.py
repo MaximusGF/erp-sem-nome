@@ -161,6 +161,10 @@ def test_versoes_salvas_sem_aprovacao_restaurar_e_comparar(client):
     nomes = [x["nome"] for x in d["versoes"]]
     assert "Antes de restaurar a versão 1" in nomes and "Primeira proposta" in nomes
     assert _no(_cena(client, d["revisao_atual"]["id"]), nome="Cama")["posicao_mm"] == [2500, 2000, 0]
+    # o histórico do projeto junta todas as versões: as 3 alterações aparecem, cada uma com onde aconteceu
+    h = client.get(f"{S}/projetos/{p['id']}/historico").json()
+    assert [c["tipo"] for c in h] == ["no.transformar", "no.criar", "no.criar"]
+    assert h[0]["revisao"] == "Antes de restaurar a versão 1" and h[1]["revisao"] == "Primeira proposta"
 
 
 def test_projeto_privado_dono_administrador_e_convidados(client):

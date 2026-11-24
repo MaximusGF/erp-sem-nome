@@ -1062,6 +1062,35 @@ input::-ms-reveal, input::-ms-clear { display: none; } /* claude-2 — sem o olh
 /* claude-2 — Studio de projetos: faixa da revisão atual e aviso do projeto no editor de ambientes */
 .stu-revisao { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
 .stu-revisao > p { flex-basis: 100%; margin: 0; }
+/* claude-2 — Studio: editor da cena (árvore | palco 3D | propriedades) */
+.stu-editor { display: grid; gap: 10px; min-width: 0; }
+.stu-barra { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.stu-barra > .botoes { flex-wrap: wrap; }
+.stu-passo { display: inline-flex; align-items: center; gap: 6px; font-size: var(--tam-pequeno, .85rem); }
+.stu-corpo { display: grid; grid-template-columns: minmax(200px, 260px) minmax(0, 1fr) minmax(220px, 290px); gap: 10px; min-height: 70vh; }
+.stu-palco { position: relative; min-width: 0; min-height: 420px; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: var(--off-white); touch-action: none; }
+.stu-palco canvas { display: block; position: absolute; inset: 0; }
+.stu-arvore, .stu-props { min-width: 0; overflow: auto; max-height: 78vh; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px; }
+.stu-arvore ul { list-style: none; margin: 0; padding: 0; }
+.stu-no { display: flex; align-items: center; gap: 2px; border-radius: var(--radius-sm); }
+.stu-no.ativo { background: var(--areia); }
+.stu-no.oculto .stu-nome { opacity: .5; }
+.stu-no.comp .stu-nome { color: var(--muted); }
+.stu-no button { border: 0; background: none; padding: 3px 4px; min-height: 0; cursor: pointer; color: inherit; }
+.stu-seta { width: 18px; flex: none; text-align: center; }
+.stu-nome { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stu-ico { flex: none; color: var(--muted) !important; }
+.stu-props { display: grid; align-content: start; gap: 8px; }
+.stu-props h3, .stu-props h4 { margin: 4px 0 0; }
+.stu-trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.stu-num { display: grid; gap: 2px; font-size: .8rem; }
+.stu-num span { display: flex; align-items: center; gap: 3px; }
+.stu-num input { width: 100%; min-width: 0; }
+.stu-cor { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.stu-cor input[type="color"] { width: 44px; height: 28px; padding: 0; border: 1px solid var(--borda-campo); border-radius: var(--radius-sm); }
+.stu-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.stu-cards .card { display: grid; gap: 4px; text-align: left; cursor: pointer; }
+@media (max-width: 1100px) { .stu-corpo { grid-template-columns: minmax(0, 1fr); } .stu-palco { min-height: 60vh; } .stu-arvore, .stu-props { max-height: none; } }
 .amb-vitrine-topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .amb-vitrine-palco { width: 100%; aspect-ratio: 4 / 3; max-width: 100%; border-radius: var(--radius); overflow: hidden; background: var(--off-white); touch-action: none; }
 .amb-vitrine-palco canvas { display: block; }

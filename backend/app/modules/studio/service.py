@@ -611,6 +611,19 @@ def historico(id: int, ctx: Contexto = Depends(LER), db: Session = Depends(get_d
             for c in db.scalars(select(ComandoStudio).where(ComandoStudio.revisao_id == r.id).order_by(ComandoStudio.id.desc()).limit(300))]
 
 
+@router.get("/projetos/{id}/historico")
+def historico_projeto(id: int, ctx: Contexto = Depends(LER), db: Session = Depends(get_db)):
+    """Tudo o que mudou no projeto, em todas as versões (a mais nova primeiro)."""
+    p = _projeto(db, ctx, id)
+    revs = {r.id: r for r in db.scalars(select(RevisaoStudio).where(RevisaoStudio.projeto_id == p.id))}
+    q = (select(ComandoStudio).where(ComandoStudio.revisao_id.in_(list(revs) or [0]))
+         .order_by(ComandoStudio.id.desc()).limit(500))
+    return [{"id": c.id, "tipo": c.tipo, "dados": json.loads(c.dados), "versao_resultado": c.versao_resultado,
+             "desfeito": c.desfeito, "desfaz": c.desfaz_comando_id, "autor": _usuario(db, c.autor_id), "em": c.criado_em,
+             "revisao": revs[c.revisao_id].nome or ("Em edição" if revs[c.revisao_id].status == "EM_EDICAO" else f"Versão {revs[c.revisao_id].sequencia}")}
+            for c in db.scalars(q)]
+
+
 @router.post("/revisoes/{id}/salvar-versao")
 def salvar_versao_api(id: int, dados: VersaoNomeIn, ctx: Contexto = Depends(CENA), db: Session = Depends(get_db)):
     r, p = _revisao(db, ctx, id, editar=True)
