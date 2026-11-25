@@ -5,6 +5,8 @@ from decimal import Decimal
 from test_folha_apoio import usuario
 
 M = "/api/config/modulos"
+TODOS = ("COMERCIAL", "SERVICOS", "COMPRAS", "ESTOQUE", "PRODUCAO", "PROJETOS", "EXPANSAO", "FINANCEIRO", "CONTABIL",
+         "FISCAL", "RH", "BI")
 
 
 def _id(client, path, campo, valor):
@@ -73,9 +75,9 @@ def _nota(client, codigo="1001", com_condicao=True, qtd=2):
 
 def test_padrao_tudo_ligado_e_a_nota_gera_todos_os_efeitos(client):
     lista = client.get(M).json()
-    assert set(lista["modulos"]) == {"ESTOQUE", "FINANCEIRO", "CONTABIL"}
+    assert set(lista["modulos"]) == set(TODOS)
     assert all(m["ativo"] for f in lista["filiais"] for m in f["modulos"].values())
-    assert client.get(f"{M}/atual").json() == {"ESTOQUE": True, "FINANCEIRO": True, "CONTABIL": True}
+    assert client.get(f"{M}/atual").json() == {m: True for m in TODOS}
     _entrada(client)
     antes = _saldo("1001")
     sem = _nota(client, com_condicao=False)
@@ -144,3 +146,55 @@ def test_so_quem_administra_filiais_muda_e_com_motivo(client):
     assert client.put(f"{M}/{f}/XYZ", json={"ativo": False, "motivo": "Módulo que não existe"}).status_code == 422
     assert client.put(f"{M}/{f}/ESTOQUE", json={"ativo": True, "motivo": "Já está ligado"}).status_code == 422
     assert client.put(f"{M}/999999/ESTOQUE", json={"ativo": False, "motivo": "Filial de outro grupo"}).status_code == 422
+
+
+# ---- todos os módulos: cada um desliga sem travar os outros -------------------------------------------------------
+
+def test_cada_recurso_de_permissao_pertence_a_um_modulo_ou_a_base():
+    from app.modules.modulos_empresa.service import modulo_do_recurso
+    assert modulo_do_recurso("RH_FUNCIONARIOS") == "RH"
+    assert modulo_do_recurso("MOV_VENDA") == "COMERCIAL" and modulo_do_recurso("MOV_COMPRA") == "COMPRAS"
+    assert modulo_do_recurso("PTL_FORNECEDOR") == "COMPRAS" and modulo_do_recurso("PTL_CONTAS") is None
+    assert modulo_do_recurso("FIN_TITULOS") == "FINANCEIRO" and modulo_do_recurso("CTB_LANCAMENTOS") == "CONTABIL"
+    for base in ("CFG_FILIAIS", "CAD_PRODUTOS", "SEG_USUARIOS", "WKF_TAREFAS", "PAINEL", "DOC_DOCUMENTOS"):
+        assert modulo_do_recurso(base) is None  # a base nunca desliga (dá para religar qualquer módulo)
+
+
+def test_menu_sabe_o_que_a_filial_usa(client):
+    f = _filial(client)
+    r = client.get(f"{M}/recursos").json()
+    assert all(r["ativos"].values()) and r["prefixos"]["CRM"] == "COMERCIAL" and r["recursos"]["MOV_VENDA"] == "COMERCIAL"
+    _desligar(client, f, "FISCAL")
+    assert client.get(f"{M}/recursos").json()["ativos"]["FISCAL"] is False
+
+
+def test_rh_desligado_trava_so_o_rh_e_o_resto_segue(client):
+    f = _filial(client)
+    _entrada(client)
+    _desligar(client, f, "RH")
+    consulta = client.get("/api/folha/funcionarios")
+    assert consulta.status_code == 200  # o que já existe continua consultável
+    grava = client.post("/api/folha/funcionarios", json={"nome": "Teste"})
+    assert grava.status_code == 403 and "não está em uso" in grava.text and "Módulos em uso" in grava.text
+    nf = _nota(client).json()  # vendas, estoque e financeiro seguem como sempre
+    assert client.post(f"/api/movimentos/{nf['id']}/concluir").status_code == 200
+    assert len(client.get(f"/api/movimentos/{nf['id']}/titulos").json()) == 1
+    _desligar(client, f, "RH", ligar=True)  # a base (Sistema › Módulos em uso) nunca trava: religa
+    assert client.post("/api/folha/funcionarios", json={"nome": "Teste"}).status_code != 403
+
+
+def test_compras_desligado_nao_trava_vendas(client):
+    f = _filial(client)
+    _entrada(client)
+    _desligar(client, f, "COMPRAS")
+    assert client.post("/api/compras/requisicoes", json={}).status_code == 403
+    assert client.get("/api/compras/requisicoes").status_code == 200
+    nf = _nota(client).json()
+    assert client.post(f"/api/movimentos/{nf['id']}/concluir").status_code == 200
+
+
+def test_todas_as_filiais_nao_trava(client):
+    f = _filial(client)
+    _desligar(client, f, "RH")
+    r = client.post("/api/folha/funcionarios", json={"nome": "Teste"}, headers={"X-Filial-Id": "todas"})
+    assert r.status_code != 403 or "não está em uso" not in r.text  # sem filial escolhida, cada gravação valida a sua

@@ -135,6 +135,7 @@ class Contexto:
     filiais_permitidas: list[Filial]
     perms: dict[str, set[str]] = field(default_factory=dict)
     supervisor: set[str] = field(default_factory=set)
+    db: Session | None = field(default=None, repr=False, compare=False)  # claude-2 — módulos em uso por empresa
 
     def pode(self, recurso: str, acao: str) -> bool:
         return self.usuario.admin or acao in self.perms.get(recurso, set())
@@ -143,6 +144,9 @@ class Contexto:
         if not self.pode(recurso, acao):
             nome = RECURSOS.get(recurso, ("", recurso))[1]
             raise HTTPException(403, f"Sem permissão para '{acao}' em {nome}")
+        if self.db is not None:  # claude-2 — módulo desligado na filial: consulta sim, gravação não
+            from app.modules.modulos_empresa.service import exigir_em_uso  # claude-2
+            exigir_em_uso(self.db, self.filial, recurso, acao)  # claude-2
 
     def exigir_filial(self) -> Filial:
         if self.filial is None:
@@ -179,7 +183,7 @@ def get_ctx(x_coligada_id: int | None = Header(default=None), x_filial_id: str |
         if filial is None:
             raise HTTPException(403, "Sem acesso à filial informada")
     perms, supervisor = permissoes(db, usuario, coligada.id)
-    return Contexto(usuario, coligada, filial, filiais, perms, supervisor)
+    return Contexto(usuario, coligada, filial, filiais, perms, supervisor, db=db)  # claude-2 — db: módulos em uso
 
 
 def get_filial(ctx: Contexto = Depends(get_ctx)) -> Filial:
