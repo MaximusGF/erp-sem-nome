@@ -145,8 +145,15 @@ def adaptador(reg: RegistradorPonto) -> AdaptadorRep:
 def salvar_registrador(db: Session, dados: dict, reg: RegistradorPonto | None = None) -> RegistradorPonto:
     if dados["modalidade"] not in MODALIDADES:
         raise RegraNegocio(f"Modalidade deve ser uma de: {', '.join(MODALIDADES)}")
-    ident = dados["identificador"].strip()
-    if not ident or len(ident) > 17:
+    ident = (dados.get("identificador") or "").strip()
+    if not ident and dados["modalidade"] == "SIMULADO":  # claude-2 — piloto: o RH não precisa inventar um número
+        n = 1
+        while db.scalar(select(RegistradorPonto.id).where(RegistradorPonto.identificador == f"PILOTO-{dados['filial_id']}-{n}")):
+            n += 1
+        ident = f"PILOTO-{dados['filial_id']}-{n}"
+    if not ident:
+        raise RegraNegocio("Informe o número de fabricação do relógio (está na etiqueta do aparelho ou no contrato do REP-P)")
+    if len(ident) > 17:
         raise RegraNegocio("Identificador do registrador: até 17 caracteres")
     dup = db.scalar(select(RegistradorPonto.id).where(RegistradorPonto.identificador == ident,
                                                       RegistradorPonto.id != (reg.id if reg else 0)))

@@ -38,6 +38,7 @@ class Totem(Timestamped, Base):
     ativo: Mapped[bool] = mapped_column(default=True)
     criado_por_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
     ultimo_uso_em: Mapped[datetime | None]
+    excluido_em: Mapped[datetime | None]  # claude-2 — excluído pelo RH: some da lista, o histórico das batidas fica
 
 
 class DesafioFacial(Timestamped, Base):

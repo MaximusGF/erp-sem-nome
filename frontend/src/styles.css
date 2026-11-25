@@ -1143,6 +1143,7 @@ a.card.fp-gestor, .fp-gestor { display: flex; align-items: baseline; justify-con
 .totem-resultado.errado { border-color: var(--danger-borda); background: var(--danger-bg); }
 .totem-batida { margin: 0; font-size: clamp(22px, 4.5vw, 32px); color: var(--olive-texto); }
 .totem-aviso { margin: 0; color: var(--warning); }
+.totem-aviso.alerta { color: var(--danger); font-weight: 700; }  /* claude-2 — atraso ou jornada passada */
 .totem-dia { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; width: 100%; }
 .totem-dia div { display: grid; gap: 4px; padding: 12px 6px; border-radius: 12px; background: var(--surface); border: 1px solid var(--areia); }
 .totem-dia span { font-size: 13px; color: var(--muted); }

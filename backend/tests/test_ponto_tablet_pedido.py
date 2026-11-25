@@ -42,3 +42,39 @@ def test_tablet_pede_rh_aprova_e_tablet_libera(client):
     # recusar
     p2 = client.get(f"{F}/totens/pedidos").json()[0]
     assert client.post(f"{F}/totens/pedidos/{p2['id']}/decidir", json={"aprovar": False, "numero": p2["numero"]}).json()["status"] == "RECUSADO"
+
+
+# ---- claude-2 — o RH exclui o tablet --------------------------------------------------------------------------------
+
+def _tablet(client, nome):
+    filial = client.get("/api/filiais").json()[0]["id"]
+    r = client.post(f"{F}/totens", json={"nome": nome, "filial_id": filial})
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def test_tablet_sem_uso_e_apagado_de_vez(client):
+    t = _tablet(client, "Celular do João")
+    assert client.get(f"{F}/totem/estado", headers={"X-Totem-Token": t["codigo"]}).status_code == 200
+    r = client.delete(f"{F}/totens/{t['id']}")
+    assert r.status_code == 200 and r.json()["resultado"] == "APAGADO"
+    assert not any(x["id"] == t["id"] for x in client.get(f"{F}/totens").json())
+    assert client.get(f"{F}/totem/estado", headers={"X-Totem-Token": t["codigo"]}).status_code == 401
+    assert client.delete(f"{F}/totens/{t['id']}").status_code == 422  # já não existe
+
+
+def test_tablet_com_tentativas_sai_da_lista_e_guarda_o_historico(client):
+    from app.database import SessionLocal
+    from app.modules.ponto_facial.models import Totem, TentativaFacial
+    t = _tablet(client, "Celular do Lucas")
+    client.post(f"{F}/totens/{t['id']}/desativar")
+    with SessionLocal() as db:
+        db.add(TentativaFacial(totem_id=t["id"], finalidade="MARCACAO", resultado="ROSTO_DIFERENTE"))
+        db.commit()
+    r = client.delete(f"{F}/totens/{t['id']}")
+    assert r.status_code == 200 and r.json()["resultado"] == "ARQUIVADO"
+    assert not any(x["id"] == t["id"] for x in client.get(f"{F}/totens").json())
+    with SessionLocal() as db:
+        guardado = db.get(Totem, t["id"])
+        assert guardado is not None and guardado.excluido_em is not None and not guardado.ativo
+    assert client.delete(f"{F}/totens/{t['id']}").status_code == 422

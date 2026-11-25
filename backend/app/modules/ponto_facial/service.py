@@ -19,7 +19,7 @@ import json
 import math
 import os
 import secrets
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta  # claude-2 — date: jornada do mês
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
@@ -158,6 +158,11 @@ def meu_estado(db: Session, ctx) -> dict:
     base["gestor"] = bool(departamentos_geridos(db, ctx.usuario.id)) or bool(equipe_direta(db, ctx.usuario.id))
     base["pessoal"] = pessoal_ativo()
     base["pendentes_gestor"] = jornada.contar_pendentes_gestor(db, ctx.usuario.id)
+    from app.modules.ponto_facial import apuracao  # claude-2 — o colaborador vê o próprio mês (atrasos, a mais, banco)
+    hoje = date.today()
+    mes = apuracao.periodo(db, f, hoje.replace(day=1), hoje)
+    base["jornada_mes"] = {k: v for k, v in mes.items() if k != "dias"} | {
+        "dias": [{**x, "data": x["data"].isoformat()} for x in mes["dias"]]}
     return {**base, "vinculado": True, "funcionario": {"id": f.id, "nome": f.nome, "matricula": f.matricula},
             "cadastrado": b is not None, "cadastrado_em": b.criado_em if b else None,
             "pode_cadastrar": pode_cadastrar(db, f.id), "bloqueado": _bloqueado(db, ctx.usuario.id),

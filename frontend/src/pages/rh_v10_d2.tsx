@@ -62,6 +62,23 @@ export function MeuEspacoInicio() {
 }
 
 // ---- MEU-T06 + MEU-T03: jornada, ausências e registro de ponto pelo canal do REP --------------------------------------
+// claude-2 — o mês do colaborador: o que passou da jornada fica em vermelho (prévia; a apuração oficial é do RH)
+const hm = (min: number) => { const m = Math.abs(Math.round(min)); return `${min < 0 ? '-' : ''}${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}` }
+function JornadaDoMes({ m }: { m: any }) {
+  return <div className="card"><h3>Este mês</h3>
+    <div className="cards">
+      <div className={`kpi${m.saldo < 0 ? ' alerta' : ''}`}><span className="rotulo">{m.banco ? 'Banco de horas' : 'Saldo de horas'}</span><span className="valor">{hm(m.saldo)}</span></div>
+      <div className={`kpi${m.atrasos ? ' alerta' : ''}`}><span className="rotulo">Atrasos</span><span className="valor">{m.atrasos ? `${m.atrasos}× · ${hm(m.atraso)}` : '0'}</span></div>
+      <div className="kpi"><span className="rotulo">Horas a mais</span><span className="valor">{hm(m.extra)}</span></div>
+      <div className={`kpi${m.acima_limite ? ' alerta' : ''}`}><span className="rotulo">Acima do limite (2h/dia)</span><span className="valor">{hm(m.acima_limite)}</span></div>
+      <div className={`kpi${m.faltas ? ' alerta' : ''}`}><span className="rotulo">Faltas</span><span className="valor">{m.faltas}</span></div>
+    </div>
+    {m.dias.length > 0 && <ul className="muted">{m.dias.map((d: any) => <li key={d.data} className={d.atraso || d.acima_limite || d.falta || d.entrada_atrasada ? 'vencido' : ''}>
+      {dataBR(d.data)}: {d.falta ? 'falta' : [d.entrada_atrasada ? `entrada ${hm(d.entrada_atrasada)} atrasada` : '', d.atraso ? `faltaram ${hm(d.atraso)}` : '', d.acima_limite ? `${hm(d.acima_limite)} acima do limite` : ''].filter(Boolean).join(', ')}</li>)}</ul>}
+    <p className="muted">Prévia pelas batidas do tablet. Para corrigir uma batida esquecida, peça o reajuste; a apuração oficial do mês é feita pelo RH.</p>
+  </div>
+}
+
 export function MinhaJornada() {
   const { dados: j, erro: e1 } = useCarga<any>('/folha/portal/jornada', null)
   const canal = useCarga<any>('/folha/ponto/rep/estado', null)
@@ -111,6 +128,7 @@ export function MinhaJornada() {
       <div className="fp-slots">{pf.hoje.batidas.map((b: any) => <div key={b.tipo} className={`fp-slot${b.tipo === pf.hoje.proxima ? ' proxima' : ''}`}>
         <span className="fp-slot-rotulo">{b.rotulo}</span><span className="fp-hora">{b.hora ? hora(b.hora) : '—'}</span>
         {b.origem === 'REAJUSTE' && <span className="muted fp-slot-obs">reajuste: {rotuloCodigo(b.estado)}</span>}</div>)}</div>
+      {pf.jornada_mes && !pf.jornada_mes.sem_jornada && <JornadaDoMes m={pf.jornada_mes} />}{/* claude-2 */}
       <p><a href="/meu-espaco/ponto-facial">{pf.cadastrado ? 'Ver meus últimos dias e pedir reajuste de batida esquecida (+)' : 'Cadastrar meu rosto para bater o ponto no tablet'}</a></p>
     </> : <>
     <h2>Registrar ponto</h2>
@@ -256,6 +274,14 @@ export function MeuPerfil() {
 }
 
 // ---- ponto via REP: registradores, pendências e apuração (DP) ---------------------------------------------------------
+// claude-2 — tipos de relógio em português; só o piloto tem conector hoje (os outros dependem de contratar o fornecedor)
+const TIPO_RELOGIO: Record<string, [string, string, boolean]> = {
+  SIMULADO: ['Piloto do ERP (tablet)', 'Para começar a usar o ponto pelo tablet agora. Ainda não vale como ponto oficial.', true],
+  'REP-P': ['REP-P (programa contratado)', 'Ponto oficial por programa registrado no INPI, com certificado digital. Precisa contratar o fornecedor.', false],
+  'REP-C': ['REP-C (relógio físico)', 'Relógio de parede tradicional, certificado pelo Inmetro.', false],
+  'REP-A': ['REP-A (alternativo)', 'Sistema alternativo permitido por acordo coletivo com o sindicato.', false],
+}
+const nomeFilial = (lista: any[], id: number) => { const f = lista.find(x => x.id === id); return f ? (f.nome_fantasia || f.razao_social) : id }
 export function PontoRep() {
   const { pode } = useAuth()
   const reg = useCarga<any[]>('/folha/ponto/registradores', [])
@@ -279,27 +305,35 @@ export function PontoRep() {
   return <>
     <div className="topo"><h1>Relógios de ponto (REP)</h1>
       <div className="botoes">{pode('RH_APURACAO', 'calcular') && <button onClick={apurar}>Apurar marcações recentes</button>}
-        {pode('RH_REGISTRADOR', 'incluir') && <button className="primario" onClick={() => setForm({ filial_id: '', modalidade: 'REP-C', identificador: '', endpoint: '' })}>Novo registrador</button>}</div></div>
+        {pode('RH_REGISTRADOR', 'incluir') && <button className="primario" onClick={() => { setErro(''); setForm({ filial_id: filiais.dados.length === 1 ? String(filiais.dados[0].id) : '', modalidade: 'SIMULADO', identificador: '', endpoint: '' }) }}>Novo relógio de ponto</button>}</div></div>
     <Aviso texto={erro || reg.erro} />{msg && <div className="ok">{msg}</div>}
-    <p className="muted">Só marcações de relógios cadastrados são aceitas; o NSR não se repete no mesmo relógio e a marcação original nunca é alterada. A integração online com o REP-P contratado ainda não está ligada: o canal usa um adaptador simulado.</p>
-    <div className="tabela"><table><thead><tr><th>Filial</th><th>Modalidade</th><th>Identificador</th><th>Endpoint</th><th>Ativo</th></tr></thead><tbody>
-      {reg.dados.map((r: any) => <tr key={r.id}><td>{r.filial_id}</td><td>{r.modalidade}</td><td>{r.identificador}</td><td>{r.endpoint}</td><td>{r.ativo ? 'Sim' : 'Não'}</td></tr>)}
-    </tbody></table>{!reg.dados.length && <div className="vazio">Nenhum registrador cadastrado.</div>}</div>
+    {/* claude-2 — explicação para o RH: cada empresa precisa de um relógio de ponto para o tablet registrar as batidas */}
+    <p className="muted">Toda batida de ponto precisa ser registrada por um relógio de ponto (REP) da empresa. O tablet reconhece o rosto, e o relógio da filial é quem grava a batida com hora e número. Sem um relógio cadastrado, o tablet não registra ponto. Cada empresa (filial) precisa de um.</p>
+    <div className="tabela"><table><thead><tr><th>Empresa</th><th>Tipo</th><th>Número</th><th>Situação</th></tr></thead><tbody>
+      {reg.dados.map((r: any) => <tr key={r.id}><td>{nomeFilial(filiais.dados, r.filial_id)}</td><td>{TIPO_RELOGIO[r.modalidade]?.[0] ?? r.modalidade}</td><td>{r.identificador}</td>
+        <td>{!r.ativo ? <span className="status CANCELADO">Desativado</span> : r.modalidade === 'SIMULADO' ? <span className="status APROVADO">Funcionando (piloto)</span> : <span className="status ABERTO">Aguardando o conector</span>}</td></tr>)}
+    </tbody></table>{!reg.dados.length && <div className="vazio">Nenhum relógio de ponto cadastrado: os tablets ainda não registram batidas.</div>}</div>
     <h2>Marcações em pendência</h2>
     <div className="tabela"><table><thead><tr><th>Funcionário</th><th>Motivo</th><th>Situação</th><th></th></tr></thead><tbody>
       {pend.dados.map((p: any) => <tr key={p.id}><td>{p.funcionario}</td><td>{p.motivo}</td><td>{rotuloCodigo(p.estado)}</td>
         <td className="acoes">{pode('RH_PONTO', 'aprovar') && p.estado === 'ABERTA' && <><button className="pequeno" onClick={() => decidir(p, true)}>Aceitar</button><button className="pequeno" onClick={() => decidir(p, false)}>Recusar</button></>}</td></tr>)}
     </tbody></table>{!pend.dados.length && <div className="vazio">Nenhuma pendência.</div>}</div>
-    {form && <Modal titulo="Novo registrador de ponto" onFechar={() => setForm(null)}>
+    {form && <Modal titulo="Novo relógio de ponto" onFechar={() => setForm(null)}>{/* claude-2 — formulário simples para o RH */}
+      {erro && <div className="erro">{erro}</div>}
       <div className="campos">
-        <label>Filial <select value={form.filial_id} onChange={e => setForm({ ...form, filial_id: e.target.value })}><option value="">Escolha</option>
-          {filiais.dados.map((f: any) => <option key={f.id} value={f.id}>{f.codigo} - {f.razao_social}</option>)}</select></label>
-        <label>Modalidade <select value={form.modalidade} onChange={e => setForm({ ...form, modalidade: e.target.value })}>
-          {['REP-C', 'REP-P', 'REP-A', 'SIMULADO'].map(m => <option key={m}>{m}</option>)}</select></label>
-        <label>Identificador do relógio (nº de fabricação) <input value={form.identificador} maxLength={17} onChange={e => setForm({ ...form, identificador: e.target.value })} /></label>
-        <label>Endpoint do conector (opcional) <input value={form.endpoint} onChange={e => setForm({ ...form, endpoint: e.target.value })} /></label>
+        <label>Empresa <select value={form.filial_id} onChange={e => setForm({ ...form, filial_id: e.target.value })}><option value="">Escolha a empresa</option>
+          {filiais.dados.map((f: any) => <option key={f.id} value={f.id}>{f.nome_fantasia || f.razao_social}</option>)}</select></label>
+        <fieldset className="campos"><legend>Tipo de relógio</legend>
+          {Object.entries(TIPO_RELOGIO).map(([k, [nome, explica, pronto]]) => <label key={k} className="facial-aceite">
+            <input type="radio" name="tipo-relogio" checked={form.modalidade === k} disabled={!pronto} onChange={() => setForm({ ...form, modalidade: k })} />
+            <span><b>{nome}</b>{!pronto && ' (ainda não disponível)'}<br /><span className="muted">{explica}</span></span></label>)}
+        </fieldset>
+        {form.modalidade === 'SIMULADO'
+          ? <p className="muted">O número do relógio é criado pelo sistema. As batidas ficam registradas no ERP com hora e número, mas ainda não valem como ponto oficial: para isso é preciso contratar o REP-P.</p>
+          : <label>Número de fabricação do relógio <input value={form.identificador} maxLength={17} onChange={e => setForm({ ...form, identificador: e.target.value })} placeholder="Está na etiqueta do aparelho ou no contrato" /></label>}
       </div>
-      <div className="botoes"><button className="primario" onClick={salvar}>Salvar</button></div>
+      <div className="botoes"><button onClick={() => setForm(null)}>Cancelar</button>
+        <button className="primario" disabled={!form.filial_id} onClick={salvar}>Cadastrar relógio</button></div>
     </Modal>}
   </>
 }
