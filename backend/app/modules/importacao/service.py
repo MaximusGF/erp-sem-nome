@@ -43,17 +43,10 @@ def ler(nome: str, conteudo: bytes, separador: str | None = None, codificacao: s
         return "ZIP", _ler_zip(conteudo)
     if baixo.endswith((".afd", ".txt")) and _parece_afd(conteudo):
         return "AFD", ler_afd(conteudo)
-    if baixo.endswith((".xlsx", ".xlsm")):
-        wb = load_workbook(io.BytesIO(conteudo), read_only=True, data_only=True)
-        ws = wb[aba] if aba and aba in wb.sheetnames else wb.worksheets[0]
-        bruto = [linha for linha in ws.iter_rows(values_only=True)]
-        wb.close()
-        if len(bruto) < linha_cabecalho:
-            return "XLSX", []
-        cabecalho = [str(c or "").strip().lower() for c in bruto[linha_cabecalho - 1]]
-        linhas = [dict(zip(cabecalho, linha)) for linha in bruto[linha_cabecalho:]
-                  if any(v not in (None, "") for v in linha)]
-        return "XLSX", linhas
+    from app.modules.importacao import planilhas  # claude-2 — planilha pelo conteúdo: XLSX, XLS antigo e XLS em HTML
+    fmt = planilhas.tipo(nome, conteudo)
+    if fmt:
+        return fmt, planilhas.montar(planilhas.linhas(fmt, conteudo, aba), linha_cabecalho)
     # claude-2: exportações do TOTVS e de planilhas antigas vêm em Windows-1252 e com quebra de linha \r ou \r\n;
     # antes o leitor quebrava (erro 500) e o separador informado alterava o csv.excel global do Python.
     try:

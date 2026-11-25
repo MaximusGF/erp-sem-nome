@@ -96,13 +96,10 @@ OBRIGATORIAS = ("tipo", "numero", "cpf_cnpj", "vencimento", "valor")
 
 
 def _ler_linhas(nome: str, conteudo: bytes) -> list[dict]:
-    if nome.lower().endswith((".xlsx", ".xlsm")):
-        ws = load_workbook(io.BytesIO(conteudo), read_only=True, data_only=True).active
-        linhas = list(ws.iter_rows(values_only=True))
-        if not linhas:
-            return []
-        cab = [str(c or "").strip().lower() for c in linhas[0]]
-        return [dict(zip(cab, linha)) for linha in linhas[1:] if any(v not in (None, "") for v in linha)]
+    from app.modules.importacao import planilhas  # claude-2 — o mesmo leitor da central de importação (XLSX, XLS, HTML)
+    fmt = planilhas.tipo(nome, conteudo)
+    if fmt:
+        return planilhas.montar(planilhas.linhas(fmt, conteudo))
     texto = conteudo.decode("utf-8-sig", errors="replace")
     dialeto = csv.Sniffer().sniff(texto.splitlines()[0], delimiters=";,\t") if texto.strip() else csv.excel
     leitor = csv.DictReader(io.StringIO(texto), dialect=dialeto)

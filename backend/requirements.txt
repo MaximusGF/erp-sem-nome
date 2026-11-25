@@ -11,6 +11,7 @@ lxml>=5.3
 cryptography>=43
 httpx>=0.27
 openpyxl>=3.1
+xlrd>=2.0.1,<3  # claude-2 - planilhas do Excel antigo (.xls) na importacao
 reportlab>=4.2
 paramiko>=3.4
 pypdf>=6.21.4  # claude-2 — pentest: 7 CVEs ate a 6.21.3 (le PDF enviado por usuario)
