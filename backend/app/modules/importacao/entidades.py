@@ -303,13 +303,23 @@ def _reverter_produto(ctx: Ctx, registro_id: int, dados: dict) -> str:
 
 def _validar_titulo(ctx: Ctx, linha: dict) -> dict:
     tipo = (texto(linha, "tipo", True) or "").upper()
-    tipo = {"P": "PAGAR", "PAG": "PAGAR", "R": "RECEBER", "REC": "RECEBER"}.get(tipo, tipo)
+    # claude-2 — também os códigos de outros sistemas (TOTVS RM: natureza 1 = a receber, 2 = a pagar)
+    tipo = {"P": "PAGAR", "PAG": "PAGAR", "R": "RECEBER", "REC": "RECEBER", "1": "RECEBER", "2": "PAGAR",
+            "A PAGAR": "PAGAR", "A RECEBER": "RECEBER", "CP": "PAGAR", "CR": "RECEBER", "CONTAS A PAGAR": "PAGAR",
+            "CONTAS A RECEBER": "RECEBER", "DESPESA": "PAGAR", "RECEITA": "RECEBER"}.get(tipo, tipo)
     if tipo not in ("PAGAR", "RECEBER"):
-        raise LinhaInvalida("tipo: use PAGAR ou RECEBER")
+        raise LinhaInvalida("tipo: use PAGAR ou RECEBER (ou 1 = a receber, 2 = a pagar)")
     emissao = data(linha, "emissao") or date.today()
     vencimento = data(linha, "vencimento", True)
     valor = numero(linha, "valor_original", True, Decimal("0.01"))
     saldo = numero(linha, "saldo_aberto")
+    # claude-2 — exportações de outros sistemas trazem o que já foi baixado em vez do saldo: em aberto, parcial ou
+    # baixado sai da conta (o principal baixado; juros e multa não entram no saldo); cancelado na origem não entra
+    baixado = numero(linha, "valor_baixado")
+    if saldo is None and baixado is not None:
+        saldo = max(Decimal("0"), q(valor - baixado))
+    cancelado_em = data(linha, "data_cancelamento")
+    data_baixa = data(linha, "data_baixa")
     if saldo is not None and (saldo < 0 or saldo > valor):
         raise LinhaInvalida("saldo_aberto: deve estar entre zero e o valor original")
     if ctx.modo == ABERTURA and saldo is None:
@@ -321,11 +331,14 @@ def _validar_titulo(ctx: Ctx, linha: dict) -> dict:
         centro_custo_id=_por_codigo(ctx, CentroCusto, texto(linha, "centro_custo"), "centro de custo"),
         historico=texto(linha, "historico", False, 200))
     return {"entrada": entrada, "filial_id": _filial(ctx, texto(linha, "filial")),
-            "saldo": saldo, "codigo_externo": texto(linha, "id_externo", False, 80)}
+            "saldo": saldo, "codigo_externo": texto(linha, "id_externo", False, 80),
+            "cancelado_em": cancelado_em, "data_baixa": data_baixa}  # claude-2
 
 
 def _executar_titulo(ctx: Ctx, dados: dict) -> tuple[int | None, str, str, Decimal | None]:
     entrada: TituloIn = dados["entrada"]
+    if dados.get("cancelado_em"):  # claude-2 — cancelado no sistema de origem: não entra
+        return None, "TITULO", "IGNORADA", None
     existente = ctx.db.scalar(select(Titulo).where(
         Titulo.tipo == entrada.tipo, Titulo.numero == entrada.numero, Titulo.parcela == entrada.parcela,
         Titulo.parceiro_id == entrada.parceiro_id))
@@ -338,7 +351,7 @@ def _executar_titulo(ctx: Ctx, dados: dict) -> tuple[int | None, str, str, Decim
         titulo.saldo = q(dados["saldo"])
         titulo.status = "PARCIAL" if titulo.saldo > 0 else "BAIXADO"
         if titulo.saldo == 0:
-            titulo.data_baixa = titulo.vencimento
+            titulo.data_baixa = dados.get("data_baixa") or titulo.vencimento  # claude-2 — a data real, quando vem
     return titulo.id, "TITULO", "CRIADA", titulo.valor
 
 
@@ -578,7 +591,10 @@ ENTIDADES: dict[str, Entidade] = {
                      Coluna("vencimento", True, "data"), Coluna("valor_original", True, "numero"),
                      Coluna("parcela", tipo="numero"), Coluna("emissao", tipo="data"),
                      Coluna("saldo_aberto", tipo="numero"), Coluna("natureza"), Coluna("centro_custo"),
-                     Coluna("filial"), Coluna("historico"), Coluna("id_externo")],
+                     Coluna("filial"), Coluna("historico"), Coluna("id_externo"),
+                     # claude-2 — o saldo sai do que já foi baixado; cancelado na origem não entra
+                     Coluna("valor_baixado", tipo="numero"), Coluna("data_baixa", tipo="data"),
+                     Coluna("data_cancelamento", tipo="data")],
             validar=_validar_titulo, executar=_executar_titulo, reverter=_reverter_titulo,
             chave_externa=lambda d: d.get("codigo_externo") or
             f"{d['entrada'].tipo}-{d['entrada'].numero}-{d['entrada'].parcela}"),
