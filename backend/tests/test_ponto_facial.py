@@ -507,3 +507,30 @@ def test_tablet_sem_relogio_de_ponto_avisa_e_guarda_a_tentativa(client, tablet):
     r = r.json()
     assert r["resultado"] == "SEM_REGISTRO" and r["nome"] == "Carlos Pereira" and "NÃO foi registrada" in r["mensagem"]
     assert any(x["resultado"] == "SEM_REGISTRO" for x in client.get(f"{P}/tentativas").json())
+
+
+def test_relogio_do_piloto_e_numerado_sozinho_e_rep_sem_conector_nao_conta(client, tablet):
+    carlos, _ = _colaborador(client, "TABREPC", "0001")
+    f = carlos["filial_id"]
+    from app.database import SessionLocal
+    from app.modules.folha.v10_ponto import RegistradorPonto
+    with SessionLocal() as db:
+        for r in db.query(RegistradorPonto).filter(RegistradorPonto.filial_id == f):
+            r.ativo = False
+        db.commit()
+    t = client.post(f"{P}/totens", json={"nome": "Loja", "filial_id": f}).json()
+    ht = {"X-Totem-Token": t["codigo"], "Authorization": ""}
+    sem_numero = client.post("/api/folha/ponto/registradores", json={"filial_id": f, "modalidade": "REP-C"})
+    assert sem_numero.status_code == 422 and "número de fabricação" in sem_numero.text
+    assert client.post("/api/folha/ponto/registradores", json={"filial_id": f, "modalidade": "REP-C",
+                                                                "identificador": "00004004330012345"}).status_code == 201
+    assert client.get(f"{P}/totem/estado", headers=ht).json()["registrador"] is False  # REP-C ainda sem conector
+    with SessionLocal() as db:
+        for r in db.query(RegistradorPonto).filter(RegistradorPonto.filial_id == f):
+            r.ativo = False
+        db.commit()
+    piloto = client.post("/api/folha/ponto/registradores", json={"filial_id": f})  # o RH só escolhe a empresa
+    assert piloto.status_code == 201 and piloto.json()["modalidade"] == "SIMULADO"
+    assert piloto.json()["identificador"] == f"PILOTO-{f}-1"
+    assert client.post("/api/folha/ponto/registradores", json={"filial_id": f}).json()["identificador"] == f"PILOTO-{f}-2"
+    assert client.get(f"{P}/totem/estado", headers=ht).json()["registrador"] is True

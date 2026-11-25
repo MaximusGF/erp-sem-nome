@@ -52,12 +52,14 @@ def _out(t: Totem) -> dict:
 
 
 # claude-2 — sem relógio de ponto (REP) ativo na filial a batida não tem onde ser registrada: avisar antes da câmera
-SEM_REP = "Este tablet ainda não registra ponto: falta cadastrar o relógio de ponto (REP) da filial. Avise o RH (Pessoas › Relógios de ponto)."
+SEM_REP = ("Este tablet ainda não registra ponto: a filial não tem um relógio de ponto (REP) que o sistema consiga usar. "
+           "Avise o RH (Pessoas › Relógios de ponto).")
 
 
 def tem_registrador(db: Session, filial_id: int) -> bool:
+    """Há relógio ativo na filial e o sistema consegue falar com ele (hoje só o SIMULADO tem conector)."""
     try:
-        vp.registrador_da_filial(db, filial_id)
+        vp.adaptador(vp.registrador_da_filial(db, filial_id))
         return True
     except RegraNegocio:
         return False

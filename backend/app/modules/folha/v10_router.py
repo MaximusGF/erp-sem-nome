@@ -18,8 +18,8 @@ router = APIRouter(prefix="/folha", tags=["RH / V10 D2"])
 
 class RegistradorIn(BaseModel):
     filial_id: int
-    modalidade: str = Field(max_length=10)
-    identificador: str = Field(min_length=1, max_length=17)
+    modalidade: str = Field(default="SIMULADO", max_length=10)
+    identificador: str = Field(default="", max_length=17)  # claude-2 — vazio no SIMULADO: o sistema numera
     endpoint: str | None = Field(default=None, max_length=200)
     ativo: bool = True
 
