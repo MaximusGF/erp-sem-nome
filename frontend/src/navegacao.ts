@@ -46,7 +46,8 @@ export const AREAS: Area[] = [
         ['/crm/metas', 'Metas de vendas', 'CRM_METAS'], ['/crm/equipes', 'Equipes e canais', 'CRM_EQUIPES'], ['/crm/revops', 'Revenue operations', 'CRM_REVOPS']] },
       { nome: 'Preço e margem', telas: [['/vendas/tabelas', 'Tabelas de preço', 'COM_TABELAS'], ['/crm/politicas-desconto', 'Política de descontos', 'CRM_DESCONTOS'],
         ['/crm/simulador', 'Simulador de margem', 'CRM_SIMULADOR'], ['/crm/catalogo-b2b', 'Catálogo B2B', 'CRM_CATALOGO']] },
-      { nome: 'Pedido, faturamento e entrega', telas: [['/vendas', 'Pedidos e notas de venda', 'MOV_VENDA'],
+      { nome: 'Pedido, faturamento e entrega', telas: [['/vendas', 'Pedidos e notas de venda', 'MOV_VENDA|COMERCIAL'],  // claude-2 — '|módulo': tela compartilhada com o Fiscal
+       
         ['/crm/reservas', 'Reserva e disponibilidade', 'CRM_RESERVAS'], ['/crm/separacao', 'Separação de vendas', 'CRM_SEPARACAO'],
         ['/crm/faturamento', 'Faturamento agrupado', 'CRM_FATURAMENTO'], ['/crm/expedicao', 'Expedição comercial', 'CRM_EXPEDICAO']] },
       { nome: 'Pós-venda e comissões', telas: [['/crm/trocas', 'Devoluções e trocas', 'CRM_TROCAS'], ['/crm/garantias', 'Pós-venda e garantia', 'CRM_GARANTIAS'],
@@ -88,7 +89,8 @@ export const AREAS: Area[] = [
         ['/compras/mapa', 'Mapa comparativo', 'CMP_RFQ'], ['/compras/negociacao', 'Negociação e rodadas', 'CMP_RFQ'],
         ['/compras/aprovacao', 'Aprovação da compra', 'CMP_COTACOES'], ['/compras/emergenciais', 'Compras emergenciais', 'CMP_EMERGENCIAIS'],
         ['/compras/compartilhadas', 'Compras compartilhadas', 'CMP_COMPARTILHADAS']] },
-      { nome: 'Pedido e recebimento', telas: [['/compras', 'Pedidos e notas de compra', 'MOV_COMPRA'],
+      { nome: 'Pedido e recebimento', telas: [['/compras', 'Pedidos e notas de compra', 'MOV_COMPRA|COMPRAS'],  // claude-2
+       
         ['/compras/ordens', 'Acompanhamento de OCs', 'CMP_ORDENS'], ['/compras/ordens-versoes', 'Versões e revisão de OC', 'CMP_ORDENS'], ['/compras/contratos', 'Compras por contrato', 'CMP_CONTRATOS'],
         ['/compras/recebimentos', 'Conferência de recebimento', 'CMP_RECEBIMENTOS'], ['/compras/nc-fornecimento', 'Não conformidade de fornecimento', 'CMP_RECEBIMENTOS'], ['/compras/notas', 'Notas do fornecedor (três vias)', 'CMP_NOTAS'],
         ['/compras/divergencias', 'Gestão de divergências', 'CMP_NOTAS'], ['/compras/devolucoes', 'Devolução ao fornecedor', 'CMP_DEVOLUCOES'],
@@ -266,7 +268,8 @@ export const AREAS: Area[] = [
         ['/fiscal/nfce', 'NFC-e (PDV)', 'FIS_NFCE'], ['/fiscal/nfse', 'NFS-e', 'FIS_NFSE'], ['/fiscal/cte', 'CT-e', 'FIS_CTE'],
         ['/fiscal/mdfe', 'MDF-e', 'FIS_MDFE'], ['/fiscal/complementares', 'NF-e complementar', 'FIS_COMPLEMENTAR'],
         ['/fiscal/devolucoes', 'Devoluções fiscais', 'FIS_DEVOLUCOES'], ['/fiscal/remessas', 'Remessas e retornos', 'FIS_REMESSAS'],
-        ['/fiscal/inutilizacoes', 'Inutilização de numeração', 'FIS_NFE'], ['/fiscal/certificados', 'Certificados digitais', 'FIS_CERTIFICADOS']] },
+        ['/fiscal/inutilizacoes', 'Inutilização de numeração', 'FIS_NFE'], ['/fiscal/certificados', 'Certificados digitais', 'FIS_CERTIFICADOS'],
+        ['/fiscal/notas-saida', 'Emitir nota fiscal de saída', 'MOV_VENDA|FISCAL'], ['/fiscal/notas-entrada', 'Notas fiscais de entrada', 'MOV_COMPRA|FISCAL']] }, // claude-2 — o Fiscal emite sozinho
       { nome: 'Documentos recebidos', telas: [['/fiscal/recebidos', 'Documentos recebidos (DF-e)', 'FIS_RECEBIDOS'],
         ['/fiscal/entradas-xml', 'Entrada de XML', 'FIS_ENTRADAS_XML']] },
       { nome: 'Apuração e obrigações', telas: [['/fiscal/livros', 'Livros fiscais', 'FIS_LIVROS'], ['/fiscal/apuracao', 'Apuração de impostos', 'FIS_APURACAO'],

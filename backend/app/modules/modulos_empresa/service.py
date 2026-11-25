@@ -69,6 +69,8 @@ MODULOS: dict[str, Modulo] = {
 }
 _POR_RECURSO = {r: m for m, d in MODULOS.items() for r in d.recursos}
 _POR_PREFIXO = {p: m for m, d in MODULOS.items() for p in d.prefixos}
+# notas de venda e de compra: do Comercial/Compras e também do Fiscal, que emite sozinho quando é o único ligado
+COMPARTILHADOS: dict[str, tuple[str, ...]] = {"MOV_VENDA": ("COMERCIAL", "FISCAL"), "MOV_COMPRA": ("COMPRAS", "FISCAL")}
 # recursos de prefixo de módulo que são cadastro da base (outros módulos precisam deles com o módulo desligado)
 BASE_RECURSOS = frozenset({"EST_LOCAIS"})
 # pacote Python (app.modules.<pacote>) → módulo de negócio; os que não estão aqui são da base
@@ -219,6 +221,8 @@ def exigir_em_uso(db: Session, filial, recurso: str, acao: str) -> None:
     if acao == "consultar" or filial is None:
         return
     modulo = modulo_do_recurso(recurso)
+    if modulo and recurso in COMPARTILHADOS and any(ativo(db, filial.id, m) for m in COMPARTILHADOS[recurso]):
+        return  # nota de venda/compra: basta o módulo de origem OU o Fiscal ligado
     if modulo and not ativo(db, filial.id, modulo):
         nome = filial.nome_fantasia or filial.razao_social
         raise HTTPException(403, f"O módulo {MODULOS[modulo].nome} não está em uso em {nome}. "
@@ -318,7 +322,8 @@ def da_filial_atual(ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_
 def recursos_da_filial(ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
     """Para o menu: módulos ligados na filial de trabalho e a que módulo pertence cada prefixo/recurso de permissão."""
     return {"ativos": {m: ativo(db, ctx.filial.id if ctx.filial else None, m) for m in MODULOS},
-            "prefixos": _POR_PREFIXO, "recursos": _POR_RECURSO, "base": sorted(BASE_RECURSOS)}
+            "prefixos": _POR_PREFIXO, "recursos": _POR_RECURSO, "base": sorted(BASE_RECURSOS),
+            "compartilhados": COMPARTILHADOS}
 
 
 @router.put("/{filial_id}/{modulo}")

@@ -181,6 +181,7 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/chat', <Chat />],
   ['/comercial/orcamentos', <Cml.OrcamentosExternos />], ['/comercial/marcas', <Cml.Marcas />],
   ['/vendas', <Movimentos key="VENDA" classe="VENDA" titulo="Vendas" />],
+  ['/fiscal/notas-saida', <Movimentos key="VENDA-F" classe="VENDA" titulo="Notas fiscais de saída" />], ['/fiscal/notas-entrada', <Movimentos key="COMPRA-F" classe="COMPRA" titulo="Notas fiscais de entrada" />],  // claude-2 — Fiscal sozinho
   ['/vendas/tabelas', <TabelasPreco />],
   ['/estoque/movimentos', <Movimentos key="ESTOQUE" classe="ESTOQUE" titulo="Ajustes e transferências de estoque" />],
   ['/movimentos/:id', <MovimentoForm />],

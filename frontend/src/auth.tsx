@@ -13,10 +13,15 @@ export type Me = {
 }
 
 // claude-2 — módulos em uso por empresa (GET /config/modulos/recursos)
-export type ModulosDaFilial = { ativos: Record<string, boolean>; prefixos: Record<string, string>; recursos: Record<string, string>; base?: string[] }
+export type ModulosDaFilial = { ativos: Record<string, boolean>; prefixos: Record<string, string>; recursos: Record<string, string>; base?: string[]; compartilhados?: Record<string, string[]> }
 /** O recurso de permissão é de um módulo ligado na filial de trabalho? (a base nunca desliga) */
 export function moduloEmUso(m: ModulosDaFilial | null, recurso: string): boolean {
+  // "MOV_VENDA|FISCAL": entrada do menu de um módulo para uma tela compartilhada (vale com aquele módulo ligado)
+  const [rec, doMenu] = recurso.split('|')
+  if (doMenu) return !m || m.ativos[doMenu] !== false
+  recurso = rec
   if (!m || m.base?.includes(recurso)) return true
+  if (m.compartilhados?.[recurso]) return m.compartilhados[recurso].some(x => m.ativos[x] !== false)
   const modulo = m.recursos[recurso] ?? m.prefixos[recurso.split('_')[0]]
   return !modulo || m.ativos[modulo] !== false
 }
@@ -54,7 +59,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   if (!me || modulos === undefined) return <div className="carregando">Carregando…</div>  // claude-2 — espera os módulos
 
   const pode = (recurso: string, acao = 'consultar') =>
-    (me.usuario.admin || (me.permissoes[recurso] ?? []).includes(acao)) && moduloEmUso(modulos, recurso)  // claude-2
+    (me.usuario.admin || (me.permissoes[recurso.split('|')[0]] ?? []).includes(acao)) && moduloEmUso(modulos, recurso)  // claude-2
 
   const recarregar = () => { setMe(null); carregar() }
   return <AuthCtx.Provider value={{ me, pode, recarregar }}>{children}</AuthCtx.Provider>

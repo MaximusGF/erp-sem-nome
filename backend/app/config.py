@@ -46,6 +46,11 @@ class Settings:
     fiscal_ambiente = int(os.getenv("FISCAL_AMBIENTE", "2"))  # 1 produção, 2 homologação
     fiscal_timeout = int(os.getenv("FISCAL_TIMEOUT", "30"))
     fiscal_uf_autorizador = os.getenv("FISCAL_UF_AUTORIZADOR", "").upper()  # força um autorizador (ex.: AM)
+    # claude-2 — responsável técnico pelo software emissor (infRespTec, NT 2018.005): obrigatório na SEFAZ-AM
+    fiscal_resp_tec_cnpj = "".join(c for c in os.getenv("FISCAL_RESP_TEC_CNPJ", "") if c.isdigit())
+    fiscal_resp_tec_contato = os.getenv("FISCAL_RESP_TEC_CONTATO", "").strip()
+    fiscal_resp_tec_email = os.getenv("FISCAL_RESP_TEC_EMAIL", "").strip()
+    fiscal_resp_tec_fone = "".join(c for c in os.getenv("FISCAL_RESP_TEC_FONE", "") if c.isdigit())
     # e-mail das notificações (opcional: sem SMTP_HOST o aviso fica só no ERP)
     smtp_host = os.getenv("SMTP_HOST", "")
     smtp_porta = int(os.getenv("SMTP_PORT", "587"))
