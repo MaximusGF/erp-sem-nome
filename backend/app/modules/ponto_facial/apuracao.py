@@ -90,20 +90,43 @@ def periodo(db: Session, f: Funcionario, de: date, ate: date) -> dict:
             "absenteismo": round(100 * tot["faltas"] / tot["dias_previstos"], 1) if tot["dias_previstos"] else None}
 
 
-def aviso_na_batida(db: Session, f: Funcionario, tipo: str, hora: datetime) -> tuple[str | None, bool]:
-    """Texto para o tablet logo depois da batida e se é alerta (vermelho): atraso na entrada ou jornada passada."""
+def aviso_na_batida(db: Session, f: Funcionario, tipo: str, hora: datetime) -> tuple[str | None, bool, str | None]:
+    """(texto para o tablet, alerta em vermelho, tipo do aviso ao colaborador/gestor: ATRASO | HE_ACIMA_LIMITE | None)."""
     r = dia(db, f, hora.date(), ate=hora)
     if r["sem_jornada"] or not r["previsto"]:
-        return None, False
+        return None, False, None
     destino = "vai para o banco de horas" if r["banco"] else "conta como hora extra"
     if tipo == "ENTRADA" and r["entrada_atrasada"]:
         desconto = "sai do banco de horas" if r["banco"] else "conta como atraso"
-        return f"Entrada com {horario(r['entrada_atrasada'])} de atraso: {desconto}.", True
+        return f"Entrada com {horario(r['entrada_atrasada'])} de atraso: {desconto}.", True, "ATRASO"
     if tipo in ("SAIDA", "EXTRA") and r["acima_limite"]:
         return (f"Você passou {horario(r['extra'])} da jornada de hoje, acima do limite de 2h por dia. "
-                "Fale com o seu gestor."), True
+                "Fale com o seu gestor."), True, "HE_ACIMA_LIMITE"
     if tipo in ("SAIDA", "EXTRA") and r["extra"]:
-        return f"Você passou {horario(r['extra'])} da jornada de hoje: {destino}.", True
+        return f"Você passou {horario(r['extra'])} da jornada de hoje: {destino}.", True, None
     if tipo == "SAIDA" and r["atraso"]:
-        return f"Faltaram {horario(r['atraso'])} para completar a jornada de hoje.", True
-    return None, False
+        return f"Faltaram {horario(r['atraso'])} para completar a jornada de hoje.", True, "ATRASO"
+    return None, False, None
+
+
+def avisar(db: Session, f: Funcionario, d: date, tipo: str, texto: str) -> None:
+    """Reaproveita o aviso de divergência do ponto oficial (`folha.v10_ponto.AvisoPonto`, um por pessoa+dia+tipo):
+    avisa o colaborador e quem aprova os pedidos dele (gestor imediato → responsável da área → RH)."""
+    from sqlalchemy import select
+    from app.modules.folha import gestor_imediato
+    from app.modules.folha.v10_ponto import AvisoPonto
+    from app.modules.workflow import notificacoes
+    if db.scalar(select(AvisoPonto.id).where(AvisoPonto.funcionario_id == f.id, AvisoPonto.data == d,
+                                             AvisoPonto.tipo == tipo)):
+        return
+    colaborador = gestor_imediato.usuario_do_funcionario(db, f.id)
+    db.add(AvisoPonto(funcionario_id=f.id, data=d, tipo=tipo, usuario_id=colaborador))
+    titulo = f"{'Atraso' if tipo == 'ATRASO' else 'Jornada acima do limite'} em {d:%d/%m/%Y}"
+    if colaborador:
+        notificacoes.notificar(db, colaborador, "PONTO", titulo, f"{texto} Confira em Minha jornada.",
+                               "/meu-espaco/jornada", chave=f"ponto:{f.id}:{d}:{tipo}")
+    quem = gestor_imediato.aprovador(db, f, excluir_usuario=colaborador)
+    if quem["usuario_id"]:
+        notificacoes.notificar(db, quem["usuario_id"], "PONTO", f"{f.nome}: {titulo.lower()}", texto,
+                               "/folha/ponto-facial/minha-area", chave=f"ponto-gestor:{f.id}:{d}:{tipo}")
+    db.flush()

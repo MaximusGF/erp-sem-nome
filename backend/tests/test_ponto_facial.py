@@ -572,13 +572,32 @@ def test_jornada_atraso_extra_limite_e_banco(client, monkeypatch):
         p = apuracao.periodo(db, f, seg, seg + TD(days=4))
         assert p["faltas"] == 2 and p["atrasos"] == 1 and p["saldo"] == 160  # quinta e sexta sem batida: falta, que não entra no saldo
         assert p["absenteismo"] == 40.0 and p["pontualidade"] == round(100 * 2 / 3, 1)
-        txt, alerta = apuracao.aviso_na_batida(db, f, "SAIDA", em(seg + TD(days=1), "20:00"))
-        assert alerta and "3h00" in txt and "limite" in txt
-        txt, alerta = apuracao.aviso_na_batida(db, f, "ENTRADA", em(seg, "08:20"))
-        assert alerta and "0h20 de atraso" in txt and "banco de horas" in txt
+        txt, alerta, tipo = apuracao.aviso_na_batida(db, f, "SAIDA", em(seg + TD(days=1), "20:00"))
+        assert tipo == "HE_ACIMA_LIMITE" and alerta and "3h00" in txt and "limite" in txt
+        txt, alerta, tipo = apuracao.aviso_na_batida(db, f, "ENTRADA", em(seg, "08:20"))
+        assert tipo == "ATRASO" and alerta and "0h20 de atraso" in txt and "banco de horas" in txt
     lista = client.get(f"{P}/jornada?de={seg}&ate={seg + TD(days=4)}").json()
     eu = next(x for x in lista if x["funcionario_id"] == carlos["id"])
     assert eu["banco"] and eu["atraso"] == 20 and eu["faltas"] == 2 and eu["cargo"] and len(eu["dias"]) == 4
     ind = client.get(f"{P}/indicadores?de={seg}&ate={seg + TD(days=4)}").json()
     area = next(i for i in ind if i["departamento_id"] == carlos["departamento_id"])
     assert area["atrasos"] >= 1 and area["acima_limite"] >= 1 and area["absenteismo"] is not None
+
+
+def test_aviso_de_atraso_do_tablet_reaproveita_o_aviso_do_ponto_oficial(client):
+    from datetime import date as D
+    from sqlalchemy import select
+    from app.database import SessionLocal
+    from app.modules.folha.models import Funcionario
+    from app.modules.folha.v10_ponto import AvisoPonto
+    from app.modules.ponto_facial import apuracao
+    carlos, hc = _colaborador(client, "AVISO1", "0001")
+    with SessionLocal() as db:
+        f = db.get(Funcionario, carlos["id"])
+        apuracao.avisar(db, f, D(2026, 11, 9), "ATRASO", "Carlos: entrada com 0h20 de atraso.")
+        apuracao.avisar(db, f, D(2026, 11, 9), "ATRASO", "de novo")  # um por pessoa + dia + tipo
+        db.commit()
+        assert len(list(db.scalars(select(AvisoPonto).where(AvisoPonto.funcionario_id == f.id)))) == 1
+    avisos = client.get("/api/workflow/notificacoes", headers=hc).json()
+    lista = avisos if isinstance(avisos, list) else avisos.get("itens", avisos.get("notificacoes", []))
+    assert any("Atraso em 09/11/2026" in a["titulo"] for a in lista)

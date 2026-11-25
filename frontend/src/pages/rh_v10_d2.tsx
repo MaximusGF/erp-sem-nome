@@ -62,6 +62,23 @@ export function MeuEspacoInicio() {
 }
 
 // ---- MEU-T06 + MEU-T03: jornada, ausências e registro de ponto pelo canal do REP --------------------------------------
+// claude-2 — o mês do colaborador: o que passou da jornada fica em vermelho (prévia; a apuração oficial é do RH)
+const hm = (min: number) => { const m = Math.abs(Math.round(min)); return `${min < 0 ? '-' : ''}${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}` }
+function JornadaDoMes({ m }: { m: any }) {
+  return <div className="card"><h3>Este mês</h3>
+    <div className="cards">
+      <div className={`kpi${m.saldo < 0 ? ' alerta' : ''}`}><span className="rotulo">{m.banco ? 'Banco de horas' : 'Saldo de horas'}</span><span className="valor">{hm(m.saldo)}</span></div>
+      <div className={`kpi${m.atrasos ? ' alerta' : ''}`}><span className="rotulo">Atrasos</span><span className="valor">{m.atrasos ? `${m.atrasos}× · ${hm(m.atraso)}` : '0'}</span></div>
+      <div className="kpi"><span className="rotulo">Horas a mais</span><span className="valor">{hm(m.extra)}</span></div>
+      <div className={`kpi${m.acima_limite ? ' alerta' : ''}`}><span className="rotulo">Acima do limite (2h/dia)</span><span className="valor">{hm(m.acima_limite)}</span></div>
+      <div className={`kpi${m.faltas ? ' alerta' : ''}`}><span className="rotulo">Faltas</span><span className="valor">{m.faltas}</span></div>
+    </div>
+    {m.dias.length > 0 && <ul className="muted">{m.dias.map((d: any) => <li key={d.data} className={d.atraso || d.acima_limite || d.falta || d.entrada_atrasada ? 'vencido' : ''}>
+      {dataBR(d.data)}: {d.falta ? 'falta' : [d.entrada_atrasada ? `entrada ${hm(d.entrada_atrasada)} atrasada` : '', d.atraso ? `faltaram ${hm(d.atraso)}` : '', d.acima_limite ? `${hm(d.acima_limite)} acima do limite` : ''].filter(Boolean).join(', ')}</li>)}</ul>}
+    <p className="muted">Prévia pelas batidas do tablet. Para corrigir uma batida esquecida, peça o reajuste; a apuração oficial do mês é feita pelo RH.</p>
+  </div>
+}
+
 export function MinhaJornada() {
   const { dados: j, erro: e1 } = useCarga<any>('/folha/portal/jornada', null)
   const canal = useCarga<any>('/folha/ponto/rep/estado', null)
@@ -111,6 +128,7 @@ export function MinhaJornada() {
       <div className="fp-slots">{pf.hoje.batidas.map((b: any) => <div key={b.tipo} className={`fp-slot${b.tipo === pf.hoje.proxima ? ' proxima' : ''}`}>
         <span className="fp-slot-rotulo">{b.rotulo}</span><span className="fp-hora">{b.hora ? hora(b.hora) : '—'}</span>
         {b.origem === 'REAJUSTE' && <span className="muted fp-slot-obs">reajuste: {rotuloCodigo(b.estado)}</span>}</div>)}</div>
+      {pf.jornada_mes && !pf.jornada_mes.sem_jornada && <JornadaDoMes m={pf.jornada_mes} />}{/* claude-2 */}
       <p><a href="/meu-espaco/ponto-facial">{pf.cadastrado ? 'Ver meus últimos dias e pedir reajuste de batida esquecida (+)' : 'Cadastrar meu rosto para bater o ponto no tablet'}</a></p>
     </> : <>
     <h2>Registrar ponto</h2>

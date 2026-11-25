@@ -205,7 +205,9 @@ def marcar(db: Session, t: Totem, dados, extra: dict) -> dict:
              if real is not None and prev and real < prev else None)
     # claude-2 — jornada: atraso na entrada ou jornada passada (banco de horas / hora extra) aparece em vermelho
     from app.modules.ponto_facial import apuracao
-    aviso_jornada, alerta = apuracao.aviso_na_batida(db, f, tipo, tp.hora_rep or agora)
+    aviso_jornada, alerta, tipo_aviso = apuracao.aviso_na_batida(db, f, tipo, tp.hora_rep or agora)
+    if tipo_aviso:  # mesmo aviso de divergência do ponto oficial: colaborador e gestor
+        apuracao.avisar(db, f, (tp.hora_rep or agora).date(), tipo_aviso, f"{f.nome}: {aviso_jornada}")
     aviso = " ".join(x for x in (aviso, aviso_jornada) if x) or None
     return {"resultado": "APROVADA" if tp.estado == "CONFIRMADA" else tp.estado, "nome": f.nome, "cargo": jornada.cargo(db, f),
             "tipo_batida": tipo, "rotulo_batida": jornada.ROTULO.get(tipo, "Batida extra"),
