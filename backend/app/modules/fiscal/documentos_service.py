@@ -31,6 +31,9 @@ def _titulo_receber(db: Session, filial_id: int, parceiro_id: int, prefixo: str,
     from app.modules.financeiro.schemas import TituloIn
     if valor <= 0:
         return None
+    from app.modules.modulos_empresa import service as modulos  # claude-2 — financeiro desligado: documento sem título
+    if not modulos.ativo(db, filial_id, "FINANCEIRO"):  # claude-2
+        return None  # claude-2
     t = financeiro.criar_titulo(db, filial_id, TituloIn(tipo="RECEBER", prefixo=prefixo, numero=numero[:20],
                                                          parceiro_id=parceiro_id, natureza_id=natureza_id,
                                                          emissao=date.today(), vencimento=max(vencimento, date.today()),

@@ -116,6 +116,13 @@ def executar(db: Session, evento: EventoSaida, r: Reacao, ex: ExecucaoReacao | N
     ex.tentativas += 1
     ex.atualizado_em = agora
     envelope = json.loads(evento.payload)
+    from app.modules.modulos_empresa import service as modulos  # claude-2 — módulos em uso: ponte só com os dois ligados
+    destino = modulos.modulo_do_pacote(r.funcao.__module__)  # claude-2
+    if destino and not modulos.ativo_no_evento(db, envelope, destino):  # claude-2
+        ex.estado, ex.proxima_tentativa = R_IGNORADO, None  # claude-2
+        ex.resultado = f"Módulo {modulos.MODULOS[destino].nome} não está em uso nesta empresa"  # claude-2
+        db.flush()  # claude-2
+        return ex  # claude-2
     try:
         with db.begin_nested():
             resumo = r.funcao(db, envelope)

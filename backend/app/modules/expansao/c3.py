@@ -351,6 +351,9 @@ def tratar_perda_amostra(db, ctx, r) -> None:
     if not (extravio or avaria):
         return
     feitos = dict(r.dados.get("perdas") or {})
+    from app.modules.modulos_empresa import service as modulos  # claude-2 — qualidade desligada: sem não conformidade
+    if not modulos.ativo(db, r.filial_id, "PRODUCAO"):  # claude-2
+        return  # claude-2
     filial = db.get(Filial, r.filial_id)
     for i in motor.itens(r, "itens"):
         a = db.get(motor.RegistroExpansao, i.get("amostra_id"))

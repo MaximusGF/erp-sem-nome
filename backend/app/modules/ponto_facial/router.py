@@ -183,6 +183,9 @@ def _tablet(x_totem_token: str | None = Header(default=None), db: Session = Depe
     t = tot.do_codigo(db, x_totem_token)
     if t is None:
         raise HTTPException(401, "Tablet não autorizado: peça ao RH o código deste tablet")
+    from app.modules.modulos_empresa import service as modulos  # claude-2 — RH desligado na filial: o tablet não bate ponto
+    if not modulos.ativo(db, t.filial_id, "RH"):  # claude-2
+        raise HTTPException(403, "O ponto não está em uso nesta empresa: o módulo Pessoas está desligado")  # claude-2
     return t
 
 

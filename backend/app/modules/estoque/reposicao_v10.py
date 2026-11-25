@@ -61,6 +61,9 @@ def reposicao_diaria(db: Session, agora: datetime | None = None, forcar: bool = 
                                           .order_by(Usuario.id))
         if filial is None or uid is None:
             continue
+        from app.modules.modulos_empresa import service as modulos  # claude-2 — reposição só com estoque e compras ligados
+        if not modulos.ponte_ativa(db, filial.id, "ESTOQUE", "COMPRAS"):  # claude-2
+            continue  # claude-2
         sugestoes = controle.calcular_reposicao(db, filial, uid)
         cabem, soma = [], Decimal(0)
         for s in sorted(sugestoes, key=lambda x: _valor(db, x)):

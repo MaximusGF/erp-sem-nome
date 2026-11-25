@@ -69,6 +69,19 @@ MODULOS: dict[str, Modulo] = {
 }
 _POR_RECURSO = {r: m for m, d in MODULOS.items() for r in d.recursos}
 _POR_PREFIXO = {p: m for m, d in MODULOS.items() for p in d.prefixos}
+# recursos de prefixo de módulo que são cadastro da base (outros módulos precisam deles com o módulo desligado)
+BASE_RECURSOS = frozenset({"EST_LOCAIS"})
+# pacote Python (app.modules.<pacote>) → módulo de negócio; os que não estão aqui são da base
+PACOTES = {
+    "comercial": "COMERCIAL", "formalizacao": "COMERCIAL", "portal_cliente": "COMERCIAL",
+    "servicos": "SERVICOS", "contratos": "SERVICOS", "compras": "COMPRAS", "portal_fornecedor": "COMPRAS",
+    "estoque": "ESTOQUE", "logistica": "ESTOQUE", "producao": "PRODUCAO", "qualidade": "PRODUCAO",
+    "manutencao": "PRODUCAO", "projetos": "PROJETOS", "engenharia": "PROJETOS", "expansao": "EXPANSAO",
+    "financeiro": "FINANCEIRO", "financeiro_gestao": "FINANCEIRO", "bancario": "FINANCEIRO", "cobranca": "FINANCEIRO",
+    "tesouraria": "FINANCEIRO", "fluxo_diario": "FINANCEIRO", "contabil": "CONTABIL", "controladoria": "CONTABIL",
+    "patrimonio": "CONTABIL", "fiscal": "FISCAL", "folha": "RH", "ponto_facial": "RH", "desenvolvimento": "RH",
+    "bi": "BI", "inteligencia": "BI",
+}
 
 # o que a própria contabilidade faz vale mesmo com ela desligada na filial (é uma ação explícita de quem a usa)
 ORIGENS_DA_CONTABILIDADE = {"MANUAL", "APURACAO", "RATEIO", "LOTE", "COMPETENCIA", "IMPORTACAO", "CONTRATO_RECEITA"}
@@ -109,15 +122,41 @@ def estoque_ativo_no_local(db: Session, local_id: int | None) -> bool:
     return ativo(db, local.filial_id if local else None, "ESTOQUE")
 
 
-def contabil_ativo(db: Session, filial_id: int | None = None, coligada_id: int | None = None) -> bool:
-    """Por filial; um lançamento só da coligada (sem filial) vale se alguma filial dela usa a contabilidade."""
-    if filial_id is not None:
-        return ativo(db, filial_id, "CONTABIL")
+def ativo_na_coligada(db: Session, coligada_id: int | None, modulo: str) -> bool:
+    """Para registros da coligada (sem filial): vale se alguma filial dela usa o módulo."""
     if coligada_id is None:
         return True
     from app.modules.core.models import Filial
     filiais = list(db.scalars(select(Filial.id).where(Filial.coligada_id == coligada_id)))
-    return not filiais or any(ativo(db, f, "CONTABIL") for f in filiais)
+    return not filiais or any(ativo(db, f, modulo) for f in filiais)
+
+
+def contabil_ativo(db: Session, filial_id: int | None = None, coligada_id: int | None = None) -> bool:
+    """Por filial; um lançamento só da coligada (sem filial) vale se alguma filial dela usa a contabilidade."""
+    if filial_id is not None:
+        return ativo(db, filial_id, "CONTABIL")
+    return ativo_na_coligada(db, coligada_id, "CONTABIL")
+
+
+def exigir(db: Session, filial_id: int | None, modulo: str, para: str = "") -> None:
+    """Ação pedida explicitamente num módulo desligado: recusa com orientação (a automática só pula)."""
+    if not ativo(db, filial_id, modulo):
+        raise RegraNegocio(f"O módulo {MODULOS[modulo].nome} não está em uso nesta empresa"
+                           + (f" (não dá para {para})" if para else "")
+                           + ". Quem administra as filiais pode ligá-lo em Sistema › Módulos em uso.")
+
+
+def modulo_do_pacote(nome: str) -> str | None:
+    """'app.modules.servicos.reacoes' → 'SERVICOS' (None = base)."""
+    partes = nome.split(".")
+    return PACOTES.get(partes[2]) if len(partes) > 2 and partes[:2] == ["app", "modules"] else None
+
+
+def ativo_no_evento(db: Session, envelope: dict, modulo: str) -> bool:
+    """Evento do outbox: pela filial dele (branch_id) ou, sem filial, pela coligada (company_id)."""
+    if envelope.get("branch_id"):
+        return ativo(db, int(envelope["branch_id"]), modulo)
+    return ativo_na_coligada(db, envelope.get("company_id"), modulo)
 
 
 def lancamento_permitido(db: Session, origem: str, filial_id: int | None, coligada_id: int | None) -> bool:
@@ -142,7 +181,21 @@ PONTES: list[dict] = [
     {"origem": "ESTOQUE", "destino": "CONTABIL", "efeito": "Movimentos de estoque geram lançamentos de custo"},
     {"origem": "ESTOQUE", "destino": "COMPRAS", "efeito": "Reposição automática abre requisição de compra"},
     {"origem": "PRODUCAO", "destino": "ESTOQUE", "efeito": "Ordem de produção consome insumos e dá entrada no produto"},
-    {"origem": "FISCAL", "destino": "FINANCEIRO", "efeito": "Nota recebida (XML) gera contas a pagar"},
+    {"origem": "FISCAL", "destino": "FINANCEIRO", "efeito": "NFS-e e CT-e geram contas a receber; retenções geram guias"},
+    {"origem": "SERVICOS", "destino": "FISCAL", "efeito": "Faturamento da ordem de serviço emite a NFS-e (sem fiscal, sai recibo)"},
+    {"origem": "SERVICOS", "destino": "COMPRAS", "efeito": "Falta de peças da ordem de serviço abre requisição de compra"},
+    {"origem": "COMERCIAL", "destino": "SERVICOS", "efeito": "Garantia da venda e chamados abertos pelo portal do cliente"},
+    {"origem": "COMERCIAL", "destino": "PROJETOS", "efeito": "Formalização liberada abre o contrato de engenharia"},
+    {"origem": "COMERCIAL", "destino": "COMPRAS", "efeito": "Formalização emite o pedido ao fornecedor"},
+    {"origem": "COMERCIAL", "destino": "FISCAL", "efeito": "Nota de venda gera a NF-e e calcula os impostos"},
+    {"origem": "COMPRAS", "destino": "PROJETOS", "efeito": "Pedido ao fornecedor reprogramado atualiza o cronograma da obra"},
+    {"origem": "PRODUCAO", "destino": "COMPRAS", "efeito": "Planejamento (MRP) e manutenção abrem requisição de compra"},
+    {"origem": "PROJETOS", "destino": "COMPRAS", "efeito": "Obra abre requisição de compra"},
+    {"origem": "EXPANSAO", "destino": "COMERCIAL", "efeito": "Lead qualificado e visita ao showroom viram lead e oportunidade"},
+    {"origem": "EXPANSAO", "destino": "PRODUCAO", "efeito": "Mudança de engenharia (ECO) gera nova ficha técnica; amostra avariada abre não conformidade"},
+    {"origem": "ESTOQUE", "destino": "FINANCEIRO", "efeito": "Frete (CT-e) aprovado gera conta a pagar; ressarcimento gera conta a receber"},
+    {"origem": "CONTABIL", "destino": "FINANCEIRO", "efeito": "Compra, venda e seguro de bens do patrimônio geram títulos"},
+    {"origem": "RH", "destino": "SERVICOS", "efeito": "Exames de SST liberam técnicos para ordens de serviço, produção e obras"},
 ]
 
 
@@ -155,6 +208,8 @@ def ponte_ativa(db: Session, filial_id: int | None, origem: str, destino: str) -
 
 def modulo_do_recurso(recurso: str) -> str | None:
     """Módulo de negócio a que pertence o recurso de permissão (None = base, sempre ligada)."""
+    if recurso in BASE_RECURSOS:
+        return None
     return _POR_RECURSO.get(recurso) or _POR_PREFIXO.get(recurso.split("_", 1)[0])
 
 
@@ -263,7 +318,7 @@ def da_filial_atual(ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_
 def recursos_da_filial(ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
     """Para o menu: módulos ligados na filial de trabalho e a que módulo pertence cada prefixo/recurso de permissão."""
     return {"ativos": {m: ativo(db, ctx.filial.id if ctx.filial else None, m) for m in MODULOS},
-            "prefixos": _POR_PREFIXO, "recursos": _POR_RECURSO}
+            "prefixos": _POR_PREFIXO, "recursos": _POR_RECURSO, "base": sorted(BASE_RECURSOS)}
 
 
 @router.put("/{filial_id}/{modulo}")

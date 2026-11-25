@@ -124,6 +124,9 @@ def _g_eco_aprovar(db, ctx, r, e):
 def _ef_publicar_eco(db, ctx, r, e):
     r.dados = {**r.dados, "nota_pedidos": "Pedidos já contratados mantêm a versão base; mudança neles exige processo formal (aditivo)."}
     # claude-2 — V10 pacote B (F08): a ECO publicada gera a nova versão da ficha e lista as OPs abertas na versão anterior
+    from app.modules.modulos_empresa import service as modulos  # claude-2 — produção desligada: ECO só registra
+    if not modulos.ativo_na_coligada(db, r.coligada_id, "PRODUCAO"):  # claude-2
+        return  # claude-2
     from app.modules.producao import eco_v10
     r.dados = {**r.dados, **eco_v10.aplicar(db, ctx, r, e)}
     _c3().efeito_publicar_eco(db, ctx, r, e)  # claude-2 — V10 pacote C3 (AUT-042): nova versão da ficha técnica

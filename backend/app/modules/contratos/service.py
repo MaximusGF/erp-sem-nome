@@ -1114,7 +1114,8 @@ def reavaliar(db: Session, p: ProcessoJudicial, probabilidade: str, valor_estima
         raise RegraNegocio("Perda provável exige estimativa confiável do valor (CPC 25, item 14)")
     diferenca = q(alvo - p.valor_provisionado)
     lanc_id = None
-    if diferenca != 0:
+    from app.modules.modulos_empresa import service as modulos  # claude-2 — contabilidade desligada: sem provisão contábil
+    if diferenca != 0 and modulos.contabil_ativo(db, p.filial_id):  # claude-2
         if not p.conta_despesa_id or not p.conta_provisao_id:
             raise RegraNegocio("Informe as contas de despesa e de provisão do processo para contabilizar")
         from app.modules.contabil.service import PartidaDados, lancar

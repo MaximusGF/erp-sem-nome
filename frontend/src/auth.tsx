@@ -13,10 +13,10 @@ export type Me = {
 }
 
 // claude-2 — módulos em uso por empresa (GET /config/modulos/recursos)
-export type ModulosDaFilial = { ativos: Record<string, boolean>; prefixos: Record<string, string>; recursos: Record<string, string> }
+export type ModulosDaFilial = { ativos: Record<string, boolean>; prefixos: Record<string, string>; recursos: Record<string, string>; base?: string[] }
 /** O recurso de permissão é de um módulo ligado na filial de trabalho? (a base nunca desliga) */
 export function moduloEmUso(m: ModulosDaFilial | null, recurso: string): boolean {
-  if (!m) return true
+  if (!m || m.base?.includes(recurso)) return true
   const modulo = m.recursos[recurso] ?? m.prefixos[recurso.split('_')[0]]
   return !modulo || m.ativos[modulo] !== false
 }

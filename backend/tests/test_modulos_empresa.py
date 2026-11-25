@@ -198,3 +198,70 @@ def test_todas_as_filiais_nao_trava(client):
     _desligar(client, f, "RH")
     r = client.post("/api/folha/funcionarios", json={"nome": "Teste"}, headers={"X-Filial-Id": "todas"})
     assert r.status_code != 403 or "não está em uso" not in r.text  # sem filial escolhida, cada gravação valida a sua
+
+
+# ---- pontes: o efeito de um módulo no outro só existe com os dois ligados -----------------------------------------
+
+def test_fiscal_desligado_nota_sem_impostos_e_sem_nfe_mas_com_financeiro(client):
+    f = _filial(client)
+    _entrada(client)
+    _desligar(client, f, "FISCAL")
+    r = _nota(client)
+    assert r.status_code == 201, r.text
+    nf = r.json()
+    c = client.post(f"/api/movimentos/{nf['id']}/concluir")
+    assert c.status_code == 200, c.text
+    assert c.json()["status_nfe"] == "NAO_SE_APLICA" and not c.json()["chave_acesso"]  # sem fiscal, não há NF-e
+    assert len(client.get(f"/api/movimentos/{nf['id']}/titulos").json()) == 1  # o financeiro, ligado, gerou o título
+    cancel = client.post(f"/api/movimentos/{nf['id']}/cancelar", json={"motivo": "Teste de cancelamento sem fiscal"})
+    assert cancel.status_code == 200, cancel.text
+
+
+def test_reacao_de_modulo_desligado_e_ignorada(client):
+    import json
+    from datetime import datetime
+
+    from app.database import SessionLocal
+    from app.modules.integracoes import reacoes
+    from app.modules.integracoes.models import EventoSaida
+    f = _filial(client)
+    _desligar(client, f, "SERVICOS")
+    chamadas = []
+
+    def reacao_de_servicos(db, envelope):
+        chamadas.append(envelope)
+        return "rodou"
+    reacao_de_servicos.__module__ = "app.modules.servicos.reacoes"
+    r = reacoes.Reacao("teste_modulos", "teste_modulos_servicos", reacao_de_servicos, "teste")
+    with SessionLocal() as db:
+        ev = EventoSaida(tipo="teste_modulos", chave_agregado="t:1", payload=json.dumps({"branch_id": f}),
+                         estado="PENDENTE", criado_em=datetime.now())
+        db.add(ev)
+        db.flush()
+        ex = reacoes.executar(db, ev, r)
+        assert ex.estado == reacoes.R_IGNORADO and "não está em uso" in ex.resultado and chamadas == []
+        outra = EventoSaida(tipo="teste_modulos", chave_agregado="t:2", payload=json.dumps({"branch_id": None}),
+                            estado="PENDENTE", criado_em=datetime.now())
+        db.add(outra)
+        db.flush()
+        reacao_de_servicos.__module__ = "app.modules.cadastros.reacoes"  # base: sempre roda
+        assert reacoes.executar(db, outra, reacoes.Reacao("teste_modulos", "teste_base", reacao_de_servicos, "")).estado == reacoes.R_OK
+        db.rollback()
+
+
+def test_local_de_estoque_e_cadastro_da_base(client):
+    from app.modules.modulos_empresa.service import modulo_do_recurso
+    assert modulo_do_recurso("EST_LOCAIS") is None and modulo_do_recurso("EST_AJUSTES") == "ESTOQUE"
+    f = _filial(client)
+    _desligar(client, f, "ESTOQUE")
+    assert client.get(f"{M}/recursos").json()["base"] == ["EST_LOCAIS"]
+    r = client.post("/api/estoque/locais", json={"codigo": "SEM-EST", "descricao": "Local da loja sem estoque"})
+    assert "não está em uso" not in r.text
+
+
+def test_pontes_aparecem_na_tela(client):
+    pontes = client.get(M).json()["pontes"]
+    pares = {(p["origem"], p["destino"]) for p in pontes}
+    assert {("COMERCIAL", "FINANCEIRO"), ("RH", "CONTABIL"), ("SERVICOS", "FISCAL"), ("EXPANSAO", "PRODUCAO")} <= pares
+    from app.modules.modulos_empresa.service import MODULOS
+    assert all(p["origem"] in MODULOS and p["destino"] in MODULOS for p in pontes)

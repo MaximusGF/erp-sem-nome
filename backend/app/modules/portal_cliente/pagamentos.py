@@ -108,6 +108,8 @@ def _a_vista(condicao) -> bool:
 # ---- início do pagamento no checkout ---------------------------------------------------------------
 
 def _titulo_adiantamento(db: Session, pedido: PedidoPortal, mov, conta_id: int, dias: int) -> Titulo:
+    from app.modules.modulos_empresa import service as modulos  # claude-2 — pagamento online precisa do financeiro
+    modulos.exigir(db, mov.filial_id, "FINANCEIRO", "receber pagamento pelo portal")  # claude-2
     t = financeiro.criar_titulo(db, mov.filial_id, TituloIn(
         tipo=RECEBER, prefixo="PTL", numero=str(mov.numero or mov.id)[:20], parcela=1, parceiro_id=mov.parceiro_id,
         conta_prevista_id=conta_id, emissao=date.today(), vencimento=date.today() + timedelta(days=dias),

@@ -369,7 +369,8 @@ def transferir(db: Session, dia: FluxoDia, usuario: Usuario, alc: dict, dados) -
         contas = {}
         for c in (de, para):
             contas[c.id] = contabil.conta_parametro(db, c.coligada_id, PARAM_TRANSFERENCIA)
-            if c.conta_contabil_id and not contas[c.id]:
+            from app.modules.modulos_empresa import service as modulos  # claude-2
+            if c.conta_contabil_id and not contas[c.id] and modulos.contabil_ativo(db, coligada_id=c.coligada_id):  # claude-2
                 raise RegraNegocio("Para movimentar caixa entre empresas sem empréstimo, a contabilidade precisa da "
                                    f"conta {PARAM_TRANSFERENCIA} nos parâmetros contábeis de cada empresa. "
                                    "Cadastre-a ou registre como empréstimo entre coligadas")

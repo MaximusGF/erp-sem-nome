@@ -110,6 +110,8 @@ def disponibilidade(db: Session, produto_id: int, local_id: int, excluir: tuple[
 
 def criar_reserva(db: Session, coligada_id: int, filial: Filial, dados, origem: str = "AVULSA",
                   origem_id: int | None = None) -> Reserva:
+    from app.modules.modulos_empresa import service as modulos  # claude-2 — estoque desligado: não há o que reservar
+    modulos.exigir(db, filial.id, "ESTOQUE", "reservar produto")  # claude-2
     expirar_reservas(db)
     crm.cliente(db, dados.cliente_id, coligada_id)
     p = crm.produto(db, dados.produto_id, coligada_id)

@@ -256,7 +256,9 @@ def _montar_itens(db: Session, filial: Filial, mov: Movimento, tipo: TipoMovimen
             setattr(item, campo, parte)
 
     operacao = tipo.efeito_fiscal if fiscal_doc else ("SAIDA" if tipo.classe == "VENDA" else "ENTRADA")
-    if tipo.calcula_impostos and parceiro is not None:
+    from app.modules.modulos_empresa import service as modulos  # claude-2 — fiscal desligado: sem impostos nem CFOP
+    usa_fiscal = modulos.ativo(db, filial.id, "FISCAL")  # claude-2
+    if tipo.calcula_impostos and parceiro is not None and usa_fiscal:  # claude-2
         ctx = fiscal.contexto(db, operacao, filial, parceiro)
         for item, (produto, d) in zip(itens, produtos):
             regra = fiscal.resolver_regra(db, operacao=operacao, tipo_id=tipo.id, uf_destino=ctx.uf_destino,
@@ -279,7 +281,7 @@ def _montar_itens(db: Session, filial: Filial, mov: Movimento, tipo: TipoMovimen
             item.cfop = cfop
             item.cst_icms = "102" if filial.crt in (1, 2) else "41"
             item.cst_pis = item.cst_cofins = "49" if operacao == "SAIDA" else "98"
-    if fiscal_doc:
+    if fiscal_doc and usa_fiscal:  # claude-2
         interestadual = parceiro is not None and parceiro.uf != filial.uf
         for item in itens:
             if not item.cfop or not cfop_valido(item.cfop, tipo.efeito_fiscal, interestadual):
@@ -360,11 +362,12 @@ def concluir(db: Session, filial: Filial, mov: Movimento) -> Movimento:
     if mov.status != esperado:
         raise RegraNegocio(f"Documento precisa estar {esperado.lower()} para ser concluído (atual: {mov.status})")
     data_ref = mov.data_entrada_saida if tipo.efeito_fiscal == "ENTRADA" else mov.data_emissao
-    if tipo.efeito_fiscal != "NENHUM":
-        fiscal.exigir_periodo_aberto(db, filial.id, data_ref)
-    if tipo.emite_nfe:
-        _validar_para_nfe(mov, filial)
     from app.modules.modulos_empresa import service as modulos  # claude-2
+    usa_fiscal = modulos.ativo(db, filial.id, "FISCAL")  # claude-2 — fiscal desligado: sem apuração e sem NF-e
+    if tipo.efeito_fiscal != "NENHUM" and usa_fiscal:  # claude-2
+        fiscal.exigir_periodo_aberto(db, filial.id, data_ref)
+    if tipo.emite_nfe and usa_fiscal:  # claude-2
+        _validar_para_nfe(mov, filial)
     usa_estoque = modulos.ativo(db, filial.id, "ESTOQUE")  # claude-2
     if not tipo.exige_aprovacao and tipo.efeito_financeiro == "RECEBER" and modulos.ativo(db, filial.id, "FINANCEIRO"):  # claude-2
         _verificar_credito(db, mov)
@@ -453,7 +456,7 @@ def concluir(db: Session, filial: Filial, mov: Movimento) -> Movimento:
                                     "parceiro": mov.parceiro_nome or ""})
 
     # NF-e: gera a chave e o XML (ainda sem assinatura); a transmissão à SEFAZ é um passo à parte
-    if tipo.emite_nfe:
+    if tipo.emite_nfe and usa_fiscal:  # claude-2
         mov.chave_acesso = nfe.montar_chave(filial.uf, agora, filial.cnpj, tipo.modelo, mov.serie, mov.numero)
         referenciada = _origem(db, mov).chave_acesso if tipo.devolucao else None
         db.flush()
@@ -670,9 +673,10 @@ def cancelar(db: Session, filial: Filial, mov: Movimento, motivo: str) -> Movime
     agora = datetime.now()
     if mov.data_conclusao:
         data_ref = mov.data_entrada_saida if tipo.efeito_fiscal == "ENTRADA" else mov.data_emissao
-        if tipo.efeito_fiscal != "NENHUM":
+        from app.modules.modulos_empresa import service as modulos  # claude-2
+        if tipo.efeito_fiscal != "NENHUM" and modulos.ativo(db, filial.id, "FISCAL"):  # claude-2
             fiscal.exigir_periodo_aberto(db, filial.id, data_ref)
-        if tipo.emite_nfe and agora - mov.data_conclusao > PRAZO_CANCELAMENTO_NFE:
+        if tipo.emite_nfe and mov.chave_acesso and agora - mov.data_conclusao > PRAZO_CANCELAMENTO_NFE:  # claude-2
             raise RegraNegocio("Prazo de 24 horas para cancelamento da NF-e expirado; emita uma nota de devolução")
         hist = f"Cancelamento {tipo.codigo} {mov.numero or ''}"
         estoque.estornar_movimento(db, mov.id, date.today(), hist)

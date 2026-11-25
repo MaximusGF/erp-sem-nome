@@ -866,7 +866,8 @@ def avaliar(db: Session, ctx: ContextoPortal, dados) -> AvaliacaoPortal:
                         contato_preferido=dados.contato_preferido, status="ABERTA")
     db.add(a)
     db.flush()
-    if dados.nota <= 2 and dados.categoria_problema:
+    from app.modules.modulos_empresa import service as modulos  # claude-2 — sem serviços, a avaliação não abre chamado
+    if dados.nota <= 2 and dados.categoria_problema and modulos.ativo(db, ctx.conta.filial_id, "SERVICOS"):  # claude-2
         ref = f"pedido {dados.movimento_id}" if dados.movimento_id else f"chamado {dados.chamado_id}"
         c = abrir_chamado(db, ctx, {
             "assunto": f"Avaliação {dados.nota}/5 — {dados.categoria_problema.lower()} ({ref})"[:120],
