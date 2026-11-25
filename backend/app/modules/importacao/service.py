@@ -179,12 +179,18 @@ def criar_job(db: Session, *, coligada_id: int, filial_id: int | None, entidade:
         raise RegraNegocio("Arquivo sem linhas de dados")
     if len(linhas) > MAX_LINHAS:
         raise RegraNegocio(f"Máximo de {MAX_LINHAS} linhas por carga")
+    # claude-2 — colunas com o nome de outros sistemas (TOTVS RM/Protheus, Omie, Conta Azul...) são reconhecidas
+    # sozinhas; o mapeamento informado na carga vale por cima
+    from app.modules.importacao import reconhecer
+    reconhecidas = reconhecer.mapa_automatico(linhas[0].keys(), [c.nome for c in e.colunas], mapeamento)
+    mapeamento = {**reconhecidas, **(mapeamento or {})} or None
 
     job = ImportacaoJob(
         coligada_id=coligada_id, filial_id=filial_id, entidade=e.chave, modo=modo, sistema_id=sistema_id,
         arquivo_nome=arquivo_nome[:200], formato=formato, checksum=checksum, tamanho_bytes=len(conteudo),
         idempotency_key=idempotency_key[:80], competencia=competencia,
-        mapeamento=json.dumps({"colunas": mapeamento or {}, "padroes": padroes or {}}, ensure_ascii=False),
+        mapeamento=json.dumps({"colunas": mapeamento or {}, "padroes": padroes or {},
+                               "reconhecidas": reconhecidas}, ensure_ascii=False),  # claude-2
         estado=CARREGADO, total_linhas=len(linhas), usuario_id=usuario_id,
         erro=(f"Atenção: arquivo de conteúdo idêntico já importado no job {mesmo_arquivo.id}"
               if mesmo_arquivo else None))

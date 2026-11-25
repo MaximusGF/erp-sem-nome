@@ -69,3 +69,53 @@ def test_carga_de_titulos_em_xls_pela_central(client):
     assert r.status_code in (200, 201), r.text
     job = r.json()
     assert job["formato"] == "XLS" and job["validas"] == 2 and job["total_linhas"] == 2 and job["valor_total"] == 2500.5, job
+
+
+# ---- reconhecimento automático de colunas (TOTVS RM, Protheus, Omie...) e títulos com situação pela baixa ----------
+
+def test_reconhece_colunas_de_outros_sistemas():
+    from app.modules.importacao.reconhecer import mapa_automatico, normalizar
+    assert normalizar("Imagem - Natureza") == "imagem natureza" and normalizar("CNPJ/CPF") == "cnpj cpf"
+    campos = ["tipo", "cpf_cnpj", "numero_documento", "vencimento", "valor_original", "valor_baixado", "data_baixa",
+              "historico", "id_externo", "emissao"]
+    rm = ["Imagem - Natureza", "Imagem - Status", "Ref. Lançamento", "Tipo de Documento", "Número do Documento",
+          "Data de Emissão", "Data de Vencimento", "Valor Original", "Valor Baixado", "Original Baixado",
+          "Data de Baixa", "Histórico", "CNPJ/CPF", "CPF/CNPJ do participante"]
+    m = mapa_automatico(rm, campos)
+    assert m["Imagem - Natureza"] == "tipo" and m["CNPJ/CPF"] == "cpf_cnpj" and m["Número do Documento"] == "numero_documento"
+    assert m["Original Baixado"] == "valor_baixado" and "Valor Baixado" not in m  # o principal, sem juros
+    assert m["Ref. Lançamento"] == "id_externo" and "Tipo de Documento" not in m and "CPF/CNPJ do participante" not in m
+    omie = mapa_automatico(["Cliente", "CNPJ/CPF", "Data de Vencimento", "Valor da Conta", "Nota Fiscal"], campos)
+    assert omie == {"CNPJ/CPF": "cpf_cnpj", "Data de Vencimento": "vencimento", "Valor da Conta": "valor_original",
+                    "Nota Fiscal": "numero_documento"}
+    # o que já vem com o nome do ERP ou foi mapeado à mão não é trocado
+    assert mapa_automatico(["tipo", "Valor"], ["tipo", "valor_original"], {"Valor": "valor_original"}) == {}
+
+
+def test_titulos_exportados_do_rm_entram_com_a_situacao_certa(client):
+    pytest.importorskip("xlrd")
+    fornecedor = client.get("/api/cadastros/parceiros?eh_fornecedor=true").json()[0]
+    filial = client.get("/api/filiais").json()[0]
+    v = HOJE + timedelta(days=20)
+    cab = ["Imagem - Natureza", "Imagem - Status", "Ref. Lançamento", "Filial", "Cliente/Fornecedor", "Tipo de Documento",
+           "Número do Documento", "Data de Emissão", "Data de Vencimento", "Valor Original", "Valor Baixado",
+           "Original Baixado", "Data de Baixa", "Data de Cancelamento", "Histórico", "CNPJ/CPF"]
+    doc = fornecedor["cpf_cnpj"]
+    linhas = [cab,
+              ["2", "3", 9001, filial["codigo"], "0000585", "01", "RM-1", HOJE, v, 100.0, 103.5, 100.0, HOJE, "", "Baixado", doc],
+              ["2", "4", 9002, filial["codigo"], "0000585", "01", "RM-2", HOJE, v, 200.0, 50.0, 50.0, HOJE, "", "Parcial", doc],
+              ["2", "0", 9003, filial["codigo"], "0000585", "01", "RM-3", HOJE, v, 300.0, 0, 0, "", "", "Aberto", doc],
+              ["2", "2", 9004, filial["codigo"], "0000585", "01", "RM-4", HOJE, v, 400.0, 0, 0, "", HOJE, "Cancelado", doc]]
+    r = client.post("/api/importacao/jobs", data={"entidade": "TITULOS", "modo": "OPERACIONAL", "idempotency_key": "rm-1"},
+                    files={"arquivo": ("lancamentos rm.XLS", _xls(linhas), "application/vnd.ms-excel")})
+    assert r.status_code in (200, 201), r.text
+    job = r.json()
+    assert job["validas"] == 4, job
+    assert job["mapeamento"]["reconhecidas"]["imagem - natureza"] == "tipo"  # o cabeçalho já vem em minúsculas
+    ex = client.post(f"/api/importacao/jobs/{job['id']}/executar").json()
+    assert ex["criadas"] == 3 and ex["ignoradas"] == 1, ex  # cancelado na origem não entra
+    tit = {t["numero"]: t for t in client.get("/api/financeiro/titulos?tipo=PAGAR").json() if t["numero"].startswith("RM-")}
+    assert set(tit) == {"RM-1", "RM-2", "RM-3"}
+    assert tit["RM-1"]["status"] == "BAIXADO" and tit["RM-1"]["saldo"] == 0
+    assert tit["RM-2"]["status"] == "PARCIAL" and tit["RM-2"]["saldo"] == 150
+    assert tit["RM-3"]["status"] == "ABERTO" and tit["RM-3"]["saldo"] == 300
