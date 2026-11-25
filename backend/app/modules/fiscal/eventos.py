@@ -14,8 +14,9 @@ COND_USO_CCE = (
     "dados cadastrais que implique mudanca do remetente ou do destinatario; III - a data de emissao ou de saida.")
 
 
-def _agora_iso() -> str:
-    return datetime.now().strftime("%Y-%m-%dT%H:%M:%S-04:00")  # AM: UTC-4
+def _agora_iso(uf: str = "AM") -> str:
+    from app.modules.fiscal import fuso  # claude-2 — o servidor roda em UTC: hora convertida para o fuso da UF
+    return fuso.iso(uf)
 
 
 def _evento(chave: str, cnpj: str, uf: str, ambiente: int, tp_evento: str, seq: int, det: str) -> tuple[str, str]:
@@ -23,7 +24,7 @@ def _evento(chave: str, cnpj: str, uf: str, ambiente: int, tp_evento: str, seq: 
     id_evento = f"ID{tp_evento}{chave}{seq:02d}"
     corpo = (f'<evento versao="1.00" xmlns="{NS_NFE}"><infEvento Id="{id_evento}">'
              f'<cOrgao>{CODIGO_UF.get(uf, "13")}</cOrgao><tpAmb>{ambiente}</tpAmb><CNPJ>{cnpj}</CNPJ>'
-             f'<chNFe>{chave}</chNFe><dhEvento>{_agora_iso()}</dhEvento><tpEvento>{tp_evento}</tpEvento>'
+             f'<chNFe>{chave}</chNFe><dhEvento>{_agora_iso(uf)}</dhEvento><tpEvento>{tp_evento}</tpEvento>'
              f'<nSeqEvento>{seq}</nSeqEvento><verEvento>1.00</verEvento>'
              f'<detEvento versao="1.00">{det}</detEvento></infEvento></evento>')
     return corpo, id_evento

@@ -38,6 +38,8 @@ CAMPOS_TOTAIS = (
 
 # ---- Auxiliares de validação ------------------------------------------------
 
+CST_EXIGE_CEST = {"10", "30", "60", "70", "201", "202", "203", "500"}  # claude-2 — rejeição 806 (NT 2015.003)
+
 def _tipo(db: Session, tipo_id: int) -> TipoMovimento:
     tipo = db.get(TipoMovimento, tipo_id)
     if tipo is None or not tipo.ativo:
@@ -259,7 +261,7 @@ def _montar_itens(db: Session, filial: Filial, mov: Movimento, tipo: TipoMovimen
     from app.modules.modulos_empresa import service as modulos  # claude-2 — fiscal desligado: sem impostos nem CFOP
     usa_fiscal = modulos.ativo(db, filial.id, "FISCAL")  # claude-2
     if tipo.calcula_impostos and parceiro is not None and usa_fiscal:  # claude-2
-        ctx = fiscal.contexto(db, operacao, filial, parceiro)
+        ctx = fiscal.contexto(db, operacao, filial, parceiro, getattr(dados, "data_emissao", None))  # claude-2
         for item, (produto, d) in zip(itens, produtos):
             regra = fiscal.resolver_regra(db, operacao=operacao, tipo_id=tipo.id, uf_destino=ctx.uf_destino,
                                           produto=produto, contribuinte=ctx.dest_contribuinte, filial=filial,
@@ -270,6 +272,10 @@ def _montar_itens(db: Session, filial: Filial, mov: Movimento, tipo: TipoMovimen
             for campo, valor in vars(res).items():
                 if campo != "avisos" and hasattr(item, campo):
                     setattr(item, campo, valor)
+            if (fiscal_doc and not tipo.documento_terceiro and (item.cst_icms or "") in CST_EXIGE_CEST
+                    and not produto.cest):  # claude-2 — rejeição 806: ST exige o CEST do produto
+                raise RegraNegocio(f"Item {item.item}: o produto {produto.codigo} (NCM {produto.ncm}) precisa do CEST "
+                                   f"para a CST {item.cst_icms} (substituição tributária). Informe no cadastro do produto")
             if d.impostos is not None:
                 if not tipo.documento_terceiro:
                     raise RegraNegocio("Impostos só podem ser informados em notas de terceiros")

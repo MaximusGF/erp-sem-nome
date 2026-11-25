@@ -145,7 +145,8 @@ def _protocolo() -> str:
 
 
 def _agora_iso() -> str:
-    return datetime.now().strftime("%Y-%m-%dT%H:%M:%S-04:00")  # AM: UTC-4
+    from app.modules.fiscal import fuso  # claude-2 — o servidor roda em UTC
+    return fuso.iso(settings.fiscal_uf_autorizador or "AM")
 
 
 def _simular(servico: str, payload: str, ambiente: int) -> str:

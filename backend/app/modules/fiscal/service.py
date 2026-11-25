@@ -68,7 +68,8 @@ def regra_calculo(r: RegraFiscal) -> calculo.Regra:
         ncm=getattr(r, "_ncm_produto", None))
 
 
-def contexto(db: Session, operacao: str, filial: Filial, parceiro: Parceiro) -> calculo.Contexto:
+def contexto(db: Session, operacao: str, filial: Filial, parceiro: Parceiro,
+             data: date | None = None) -> calculo.Contexto:  # claude-2 — data: alíquotas da reforma pela data de emissão
     if operacao == "SAIDA":
         uf_origem, uf_destino = filial.uf, parceiro.uf
         contribuinte, consumidor_final = parceiro.contribuinte_icms, parceiro.consumidor_final
@@ -84,7 +85,7 @@ def contexto(db: Session, operacao: str, filial: Filial, parceiro: Parceiro) -> 
         aliq_interna_destino=destino.aliquota_interna if destino else None,
         fcp_destino=destino.fcp if destino else ZERO,
         difal_base_dupla=destino.difal_base_dupla if destino else True,
-        **reforma.campos_contexto(db, date.today()))
+        **reforma.campos_contexto(db, data or date.today()))
 
 
 # ---- Períodos e apuração ----------------------------------------------------
