@@ -10,7 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import secrets
-from datetime import timedelta
+from datetime import datetime, timedelta  # claude-2 — datetime: exclusão do tablet
 from types import SimpleNamespace
 
 from sqlalchemy import select
@@ -62,7 +62,8 @@ def criar(db: Session, ctx, nome: str, filial_id: int) -> tuple[Totem, str]:
 
 
 def listar(db: Session, ctx) -> list[dict]:
-    return [_out(t) for t in db.scalars(select(Totem).where(Totem.filial_id.in_(ctx.filiais_ids or [0]))
+    return [_out(t) for t in db.scalars(select(Totem).where(Totem.filial_id.in_(ctx.filiais_ids or [0]),
+                                                            Totem.excluido_em.is_(None))  # claude-2
                                         .order_by(Totem.id.desc()))]
 
 
@@ -72,6 +73,28 @@ def desativar(db: Session, ctx, id: int) -> None:
         raise RegraNegocio("Tablet não encontrado")
     t.ativo = False
     db.flush()
+
+
+def excluir(db: Session, ctx, id: int) -> str:
+    """claude-2 — o RH exclui o tablet. Sem nenhuma tentativa de ponto, ele é apagado de vez; com tentativas, sai da
+    lista e para de funcionar, mas o registro fica, porque as batidas e tentativas guardam de qual tablet vieram."""
+    from app.modules.ponto_facial.models import DesafioFacial, PedidoTablet, TentativaFacial
+    t = db.get(Totem, id)
+    if t is None or t.excluido_em is not None or t.filial_id not in (ctx.filiais_ids or []):
+        raise RegraNegocio("Tablet não encontrado")
+    usado = db.scalar(select(TentativaFacial.id).where(TentativaFacial.totem_id == t.id).limit(1))
+    if usado:
+        t.ativo, t.excluido_em = False, datetime.now()
+        db.flush()
+        return "ARQUIVADO"
+    for d in db.scalars(select(DesafioFacial).where(DesafioFacial.totem_id == t.id)):
+        db.delete(d)
+    for p in db.scalars(select(PedidoTablet).where(PedidoTablet.totem_id == t.id)):
+        p.totem_id = None
+    db.flush()
+    db.delete(t)
+    db.flush()
+    return "APAGADO"
 
 
 def totens_das_filiais(db: Session, filiais: list[int]) -> list[int]:

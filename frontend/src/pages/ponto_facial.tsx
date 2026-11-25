@@ -644,6 +644,7 @@ function Tablets({ setErro }: { setErro: (e: string) => void }) {
   const [filiais, setFiliais] = useState<any[]>([])
   const [form, setForm] = useState<any>(null)
   const [novo, setNovo] = useState<any>(null)
+  const [excluir, setExcluir] = useState<any>(null)  // claude-2 — tablet a excluir (confirmação na própria tela)
   const carregar = useCallback(() => { api(`${F}/totens`).then(setLista).catch(e => setErro(e.message)) }, [setErro])
   useEffect(() => { carregar(); api('/filiais').then(setFiliais).catch(() => undefined) }, [carregar])
   const criar = async () => {
@@ -690,8 +691,17 @@ function Tablets({ setErro }: { setErro: (e: string) => void }) {
         <td>{t.ultimo_uso_em ? `${dataBR(t.ultimo_uso_em)} ${hora(t.ultimo_uso_em)}` : '—'}</td>
         <td className="acoes">{t.ativo && <button className="pequeno perigo" onClick={async () => {
           try { await api(`${F}/totens/${t.id}/desativar`, { method: 'POST' }); carregar() } catch (e: any) { setErro(e.message) }
-        }}>Desativar</button>}</td></tr>)}
+        }}>Desativar</button>}
+          <button className="pequeno perigo" onClick={() => setExcluir(t)}>Excluir</button>{/* claude-2 — excluir tablet */}</td></tr>)}
     </tbody></table>{!lista.length && <div className="vazio">Nenhum tablet autorizado ainda.</div>}</div>
+    {excluir && <Modal titulo={`Excluir o tablet ${excluir.nome}`} onFechar={() => setExcluir(null)} estreito>{/* claude-2 */}
+      <p>O tablet sai da lista e deixa de bater ponto na hora. Para usar o aparelho de novo, é preciso autorizá-lo outra vez.</p>
+      <p className="muted">As batidas e tentativas já feitas nele continuam no histórico do ponto.</p>
+      <div className="botoes"><button onClick={() => setExcluir(null)}>Voltar</button>
+        <button className="perigo" onClick={async () => {
+          try { await api(`${F}/totens/${excluir.id}`, { method: 'DELETE' }); setExcluir(null); carregar(); setErro('') } catch (e: any) { setErro(e.message); setExcluir(null) }
+        }}>Excluir tablet</button></div>
+    </Modal>}
     {form && <Modal titulo="Autorizar tablet" onFechar={() => setForm(null)} estreito>
       <div className="form">
         <label>Nome do tablet<input value={form.nome} onChange={e => setForm({ ...form, nome: e.target.value })} placeholder="Ex.: Recepção da loja" /></label>

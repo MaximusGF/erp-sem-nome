@@ -266,6 +266,17 @@ def decidir_pedido_tablet(id: int, dados: DecisaoPedidoIn, ctx: Contexto = Depen
     return {"status": p.status, "totem_id": p.totem_id}
 
 
+@router.delete("/totens/{id}")  # claude-2 — excluir tablet
+def excluir_totem(id: int, ctx: Contexto = Depends(perm("RH_PONTO", "aprovar")), db: Session = Depends(get_db)):
+    try:
+        r = tot.excluir(db, ctx, id)
+    except RegraNegocio as e:
+        db.rollback()
+        raise HTTPException(422, str(e))
+    db.commit()
+    return {"ok": True, "resultado": r}
+
+
 @router.post("/totens/{id}/desativar")
 def desativar_totem(id: int, ctx: Contexto = Depends(perm("RH_PONTO", "aprovar")), db: Session = Depends(get_db)):
     tot.desativar(db, ctx, id)
