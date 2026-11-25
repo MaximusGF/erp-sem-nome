@@ -147,6 +147,25 @@ def indicadores(de: date | None = None, ate: date | None = None,
     return jornada.indicadores(db, list(ctx.filiais_ids or []), de or ate.replace(day=1), ate)
 
 
+@router.get("/jornada")  # claude-2 — jornada por colaborador: atrasos, horas a mais, limite e banco de horas (prévia)
+def jornada_colaboradores(de: date | None = None, ate: date | None = None, departamento_id: int | None = None,
+                          ctx: Contexto = Depends(perm("RH_PONTO", "consultar")), db: Session = Depends(get_db)):
+    from app.modules.folha.models import Departamento
+    from app.modules.ponto_facial import apuracao
+    ate = ate or date.today()
+    de = de or ate.replace(day=1)
+    if ate < de or (ate - de).days > 62:
+        raise HTTPException(422, "Escolha um período de até 2 meses")
+    out = []
+    for f in jornada._funcionarios(db, list(ctx.filiais_ids or []), [departamento_id] if departamento_id else None):
+        p = apuracao.periodo(db, f, de, ate)
+        dep = db.get(Departamento, f.departamento_id) if f.departamento_id else None
+        out.append({"funcionario_id": f.id, "nome": f.nome, "matricula": f.matricula, "cargo": jornada.cargo(db, f),
+                    "departamento": dep.descricao if dep else None, **{k: v for k, v in p.items() if k != "dias"},
+                    "dias": [{**x, "data": x["data"].isoformat()} for x in p["dias"][-31:]]})
+    return sorted(out, key=lambda x: (x["sem_jornada"], -x["atraso"], -x["acima_limite"], x["nome"]))
+
+
 @router.get("/biometrias")
 def biometrias(ctx: Contexto = Depends(perm("RH_PONTO", "consultar")), db: Session = Depends(get_db)):
     return svc.biometrias(db, ctx)

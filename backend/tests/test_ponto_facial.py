@@ -534,3 +534,51 @@ def test_relogio_do_piloto_e_numerado_sozinho_e_rep_sem_conector_nao_conta(clien
     assert piloto.json()["identificador"] == f"PILOTO-{f}-1"
     assert client.post("/api/folha/ponto/registradores", json={"filial_id": f}).json()["identificador"] == f"PILOTO-{f}-2"
     assert client.get(f"{P}/totem/estado", headers=ht).json()["registrador"] is True
+
+
+# ---- claude-2 — jornada: atraso, horas a mais, limite de 2h e banco de horas (prévia do ponto pelo rosto) -------------
+
+def _escala_comercial(client, codigo, banco):
+    dias = [{"dia_semana": d, "entrada": "08:00", "saida": "17:00", "intervalo_minutos": 60} for d in range(5)]
+    r = client.post("/api/folha/escalas", json={"codigo": codigo, "descricao": f"Comercial {codigo}", "tipo_jornada": "SEMANAL",
+                                                "carga_semanal": 40, "turno_inicio": "08:00", "turno_fim": "17:00",
+                                                "intervalo_minutos": 60, "banco_horas": banco, "dias": dias})
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def test_jornada_atraso_extra_limite_e_banco(client, monkeypatch):
+    from datetime import date as D, datetime as DT, timedelta as TD
+    from app.database import SessionLocal
+    from app.modules.folha.models import Funcionario
+    from app.modules.ponto_facial import apuracao
+    carlos, _ = _colaborador(client, "JORNADA1", "0001")
+    seg = D(2026, 11, 9)  # segunda-feira de uma semana sem feriado
+    e = _escala_comercial(client, "JBANCO", True)
+    assert client.post(f"/api/folha/escalas/{e['id']}/atribuir", json={"funcionario_id": carlos["id"], "inicio": str(seg)}).status_code in (200, 201)
+    em = lambda d, h: DT.combine(d, DT.strptime(h, "%H:%M").time())  # noqa: E731
+    marcas = {seg: ["08:20", "12:00", "13:00", "17:00"],              # 20 min de atraso na entrada
+              seg + TD(days=1): ["08:00", "12:00", "13:00", "20:00"],  # 3h a mais: acima do limite de 2h
+              seg + TD(days=2): ["08:02", "12:00", "13:00", "17:03"]}  # dentro da tolerância
+    monkeypatch.setattr(apuracao, "_batidas", lambda db, f, d: [em(d, h) for h in marcas.get(d, [])])
+    with SessionLocal() as db:
+        f = db.get(Funcionario, carlos["id"])
+        d1 = apuracao.dia(db, f, seg)
+        assert d1["entrada_atrasada"] == 20 and d1["atraso"] == 20 and d1["banco"] and d1["saldo"] == -20
+        d2 = apuracao.dia(db, f, seg + TD(days=1))
+        assert d2["extra"] == 180 and d2["acima_limite"] == 60 and d2["saldo"] == 180
+        d3 = apuracao.dia(db, f, seg + TD(days=2))
+        assert d3["atraso"] == 0 and d3["extra"] == 0 and d3["entrada_atrasada"] == 0
+        p = apuracao.periodo(db, f, seg, seg + TD(days=4))
+        assert p["faltas"] == 2 and p["atrasos"] == 1 and p["saldo"] == 160  # quinta e sexta sem batida: falta, que não entra no saldo
+        assert p["absenteismo"] == 40.0 and p["pontualidade"] == round(100 * 2 / 3, 1)
+        txt, alerta = apuracao.aviso_na_batida(db, f, "SAIDA", em(seg + TD(days=1), "20:00"))
+        assert alerta and "3h00" in txt and "limite" in txt
+        txt, alerta = apuracao.aviso_na_batida(db, f, "ENTRADA", em(seg, "08:20"))
+        assert alerta and "0h20 de atraso" in txt and "banco de horas" in txt
+    lista = client.get(f"{P}/jornada?de={seg}&ate={seg + TD(days=4)}").json()
+    eu = next(x for x in lista if x["funcionario_id"] == carlos["id"])
+    assert eu["banco"] and eu["atraso"] == 20 and eu["faltas"] == 2 and eu["cargo"] and len(eu["dias"]) == 4
+    ind = client.get(f"{P}/indicadores?de={seg}&ate={seg + TD(days=4)}").json()
+    area = next(i for i in ind if i["departamento_id"] == carlos["departamento_id"])
+    assert area["atrasos"] >= 1 and area["acima_limite"] >= 1 and area["absenteismo"] is not None

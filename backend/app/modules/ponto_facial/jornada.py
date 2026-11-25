@@ -239,8 +239,26 @@ def indicadores(db: Session, filiais: list[int], de: date, ate: date, deps: list
         d = por_dep.setdefault(f.departamento_id, {"departamento_id": f.departamento_id, "colaboradores": 0,
                                                     "com_rosto": 0, "batidas": 0, "recusas": 0, "reajustes": 0,
                                                     "com_gestor": 0, "aprovados_gestor": 0, "recusados_gestor": 0,
-                                                    "deferidos_rh": 0, "indeferidos_rh": 0, "intervalos_curtos": 0})
+                                                    "deferidos_rh": 0, "indeferidos_rh": 0, "intervalos_curtos": 0,
+                                                    # claude-2 — jornada: atrasos, horas a mais, banco e presença
+                                                    "atrasos": 0, "min_atraso": 0, "min_extra": 0, "acima_limite": 0,
+                                                    "saldo_banco": 0, "faltas": 0, "dias_previstos": 0,
+                                                    "dias_no_horario": 0, "min_previsto": 0, "sem_jornada": 0})
         d["colaboradores"] += 1
+        from app.modules.ponto_facial import apuracao  # claude-2
+        pj = apuracao.periodo(db, f, de, ate)  # claude-2
+        if pj["sem_jornada"]:  # claude-2
+            d["sem_jornada"] += 1
+        else:
+            d["atrasos"] += pj["atrasos"]
+            d["min_atraso"] += pj["atraso"]
+            d["min_extra"] += pj["extra"]
+            d["acima_limite"] += sum(1 for x in pj["dias"] if x["acima_limite"])
+            d["saldo_banco"] += pj["saldo"] if pj["banco"] else 0
+            d["faltas"] += pj["faltas"]
+            d["dias_previstos"] += pj["dias_previstos"]
+            d["dias_no_horario"] += pj["dias_no_horario"]
+            d["min_previsto"] += pj["previsto"]
         d["com_rosto"] += 1 if db.scalar(select(BiometriaFacial.id).where(
             BiometriaFacial.funcionario_id == f.id, BiometriaFacial.estado == "ATIVA")) else 0
         ts = list(db.execute(select(TentativaFacial.resultado, TentativaFacial.intervalo_real,
@@ -271,8 +289,12 @@ def indicadores(db: Session, filiais: list[int], de: date, ate: date, deps: list
     for dep_id, d in por_dep.items():
         dep = db.get(Departamento, dep_id)
         total = d["batidas"] + d["reajustes"]
+        presentes = d["dias_previstos"] - d["faltas"]  # claude-2 — índices de jornada (fórmulas usuais de RH)
         out.append({**d, "departamento": dep.descricao if dep else str(dep_id),
-                    "taxa_esquecimento": round(100 * d["reajustes"] / total, 1) if total else 0.0})
+                    "taxa_esquecimento": round(100 * d["reajustes"] / total, 1) if total else 0.0,
+                    "absenteismo": round(100 * d["faltas"] / d["dias_previstos"], 1) if d["dias_previstos"] else None,
+                    "pontualidade": round(100 * d["dias_no_horario"] / presentes, 1) if presentes else None,
+                    "taxa_extras": round(100 * d["min_extra"] / d["min_previsto"], 1) if d["min_previsto"] else None})
     return sorted(out, key=lambda x: (-x["taxa_esquecimento"], x["departamento"]))
 
 

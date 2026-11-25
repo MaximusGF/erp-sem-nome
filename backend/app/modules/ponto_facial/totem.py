@@ -203,9 +203,13 @@ def marcar(db: Session, t: Totem, dados, extra: dict) -> dict:
     db.flush()
     aviso = (f"Almoço de {real} min; o previsto é {prev} min. A batida foi registrada."
              if real is not None and prev and real < prev else None)
+    # claude-2 — jornada: atraso na entrada ou jornada passada (banco de horas / hora extra) aparece em vermelho
+    from app.modules.ponto_facial import apuracao
+    aviso_jornada, alerta = apuracao.aviso_na_batida(db, f, tipo, tp.hora_rep or agora)
+    aviso = " ".join(x for x in (aviso, aviso_jornada) if x) or None
     return {"resultado": "APROVADA" if tp.estado == "CONFIRMADA" else tp.estado, "nome": f.nome, "cargo": jornada.cargo(db, f),
             "tipo_batida": tipo, "rotulo_batida": jornada.ROTULO.get(tipo, "Batida extra"),
-            "hora": tp.hora_rep, "nsr": tp.nsr, "aviso": aviso, "mensagem": tp.mensagem,
+            "hora": tp.hora_rep, "nsr": tp.nsr, "aviso": aviso, "alerta": alerta or bool(aviso), "mensagem": tp.mensagem,
             "batidas": jornada.resumo_dia(db, f, agora.date())["batidas"]}
 
 

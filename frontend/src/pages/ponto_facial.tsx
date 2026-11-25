@@ -1,7 +1,7 @@
 // claude-2 — Ponto facial (piloto): cadastro do rosto no perfil e batida no tablet da empresa, pelo canal do relógio (REP).
 // No aparelho, o MediaPipe (detector leve, ~5 ms por quadro) só GUIA a pessoa e fotografa na hora certa: de frente →
 // vira para o lado sorteado → volta. O servidor decide tudo com OpenCV (YuNet + SFace + MiniFASNet).
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'  // claude-2 — Fragment: lista da jornada
 import { api, dataBR, getColigada, getFilial, getToken, hoje } from '../api'
 import Modal from '../components/Modal'
 
@@ -397,6 +397,56 @@ function Indicadores({ linhas }: { linhas: any[] }) {
   </tbody></table></div>
 }
 
+// claude-2 — jornada por área: atrasos, horas a mais, limite de 2h, banco de horas, absenteísmo e pontualidade
+const hm = (min: number | null | undefined) => {
+  if (min == null) return '—'
+  const m = Math.abs(Math.round(min)); return `${min < 0 ? '-' : ''}${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`
+}
+const pct = (v: number | null | undefined) => (v == null ? '—' : `${String(v).replace('.', ',')}%`)
+function IndicadoresJornada({ linhas }: { linhas: any[] }) {
+  if (!linhas.length) return null
+  return <div className="tabela"><table><thead><tr><th>Área</th><th className="num">Dias com atraso</th><th className="num">Tempo de atraso</th>
+    <th className="num">Horas a mais</th><th className="num">Acima do limite (2h)</th><th className="num">Banco de horas</th><th className="num">Faltas</th>
+    <th className="num">Absenteísmo</th><th className="num">Pontualidade</th><th className="num">Horas extras ÷ previstas</th><th className="num">Sem jornada</th></tr></thead><tbody>
+    {linhas.map(i => <tr key={i.departamento_id}><td>{i.departamento}</td>
+      <td className={`num ${i.atrasos ? 'vencido' : ''}`}>{i.atrasos}</td><td className={`num ${i.min_atraso ? 'vencido' : ''}`}>{hm(i.min_atraso)}</td>
+      <td className="num">{hm(i.min_extra)}</td><td className={`num ${i.acima_limite ? 'vencido' : ''}`}>{i.acima_limite}</td>
+      <td className={`num ${i.saldo_banco < 0 ? 'vencido' : ''}`}>{hm(i.saldo_banco)}</td><td className={`num ${i.faltas ? 'vencido' : ''}`}>{i.faltas}</td>
+      <td className="num">{pct(i.absenteismo)}</td><td className="num">{pct(i.pontualidade)}</td><td className="num">{pct(i.taxa_extras)}</td>
+      <td className={`num ${i.sem_jornada ? 'vencido' : ''}`}>{i.sem_jornada}</td></tr>)}
+  </tbody></table></div>
+}
+
+// claude-2 — jornada por colaborador (RH): o que passou do horário fica em vermelho; o dia a dia abre na linha
+function JornadaColaboradores({ periodo, setErro }: { periodo: { de: string; ate: string }; setErro: (e: string) => void }) {
+  const [lista, setLista] = useState<any[]>([])
+  const [aberto, setAberto] = useState<number | null>(null)
+  useEffect(() => { api<any[]>(`${F}/jornada?de=${periodo.de}&ate=${periodo.ate}`).then(setLista).catch(e => setErro(e.message)) }, [periodo, setErro])
+  return <>
+    <p className="muted">A jornada de cada pessoa vem da escala dela, definida pelo RH em <a href="/folha/escalas">Escalas e jornadas</a> (horários, tolerância e se usa banco de horas). Passar da jornada vai para o banco de horas quando a escala tem banco; senão, conta como hora extra. Atrasos descontam do banco (ou contam como atraso). Mais de 2h a mais por dia fica acima do limite legal. É uma prévia: a apuração oficial do mês continua em Ponto eletrônico.</p>
+    <div className="tabela"><table><thead><tr><th>Colaborador</th><th>Cargo</th><th>Jornada</th><th className="num">Previsto</th><th className="num">Trabalhado</th>
+      <th className="num">Atrasos</th><th className="num">Horas a mais</th><th className="num">Acima do limite</th><th className="num">Saldo</th><th className="num">Faltas</th><th className="num">Pontualidade</th></tr></thead><tbody>
+      {lista.map(c => <Fragment key={c.funcionario_id}>
+        <tr className={c.atraso || c.acima_limite || c.faltas ? 'alerta' : ''} onClick={() => setAberto(aberto === c.funcionario_id ? null : c.funcionario_id)} style={{ cursor: 'pointer' }}>
+          <td>{c.nome} <span className="muted">({c.matricula}){c.departamento ? ` · ${c.departamento}` : ''}</span></td><td>{c.cargo ?? '—'}</td>
+          <td>{c.sem_jornada ? <a className="vencido" href="/folha/escalas">Sem jornada definida</a> : <>{c.escala}{c.banco ? <span className="muted"> · banco de horas</span> : null}</>}</td>
+          <td className="num">{hm(c.previsto)}</td><td className="num">{hm(c.trabalhado)}</td>
+          <td className={`num ${c.atraso ? 'vencido' : ''}`}>{c.atrasos ? `${c.atrasos}× · ${hm(c.atraso)}` : '—'}</td>
+          <td className="num">{c.extra ? hm(c.extra) : '—'}</td><td className={`num ${c.acima_limite ? 'vencido' : ''}`}>{c.acima_limite ? hm(c.acima_limite) : '—'}</td>
+          <td className={`num ${c.saldo < 0 ? 'vencido' : ''}`}>{c.sem_jornada ? '—' : hm(c.saldo)}{c.banco ? <span className="muted"> banco</span> : null}</td>
+          <td className={`num ${c.faltas ? 'vencido' : ''}`}>{c.faltas || '—'}</td><td className="num">{pct(c.pontualidade)}</td></tr>
+        {aberto === c.funcionario_id && <tr><td colSpan={11}>
+          {c.dias.length ? <table><thead><tr><th>Dia</th><th className="num">Previsto</th><th className="num">Trabalhado</th><th className="num">Atraso na entrada</th><th className="num">Faltou</th><th className="num">A mais</th><th className="num">Acima do limite</th></tr></thead><tbody>
+            {c.dias.map((d: any) => <tr key={d.data}><td>{dataBR(d.data)}{d.falta ? <span className="vencido"> · falta</span> : null}</td><td className="num">{hm(d.previsto)}</td><td className="num">{hm(d.trabalhado)}</td>
+              <td className={`num ${d.entrada_atrasada ? 'vencido' : ''}`}>{d.entrada_atrasada ? hm(d.entrada_atrasada) : '—'}</td>
+              <td className={`num ${d.atraso ? 'vencido' : ''}`}>{d.atraso ? hm(d.atraso) : '—'}</td><td className="num">{d.extra ? hm(d.extra) : '—'}</td>
+              <td className={`num ${d.acima_limite ? 'vencido' : ''}`}>{d.acima_limite ? hm(d.acima_limite) : '—'}</td></tr>)}
+          </tbody></table> : <span className="muted">Nenhum dia fora do horário no período.</span>}</td></tr>}
+      </Fragment>)}
+    </tbody></table>{!lista.length && <div className="vazio">Nenhum colaborador ativo nas suas filiais.</div>}</div>
+  </>
+}
+
 function RegrasAlmoco({ regras, rh, departamentos, onMudou, setErro }: { regras: any[]; rh: boolean; departamentos: any[]
   onMudou: () => void; setErro: (e: string) => void }) {
   const [form, setForm] = useState<any>(null)
@@ -487,6 +537,7 @@ export function MinhaAreaPonto() {
 
     <h2>Indicadores do mês (áreas da equipe)</h2>
     <Indicadores linhas={a.indicadores} />
+    <h3>Jornada da equipe</h3><IndicadoresJornada linhas={a.indicadores} />{/* claude-2 */}
 
     <h2>Decididos por mim</h2>
     <div className="tabela"><table><thead><tr><th>Colaborador</th><th>Batida</th><th>Dia e hora</th><th>Situação</th><th>Meu parecer</th></tr></thead><tbody>
@@ -522,7 +573,8 @@ function Miniatura({ id }: { id: number }) {
 }
 
 export function GestaoPontoFacial() {
-  const [aba, setAba] = useState<'indicadores' | 'almoco' | 'cadastros' | 'tentativas' | 'tablets'>(() => new URLSearchParams(window.location.search).get('aba') === 'tablets' ? 'tablets' : 'indicadores')
+  // claude-2 — aba 'jornada' (jornada e banco de horas por colaborador)
+  const [aba, setAba] = useState<'indicadores' | 'jornada' | 'almoco' | 'cadastros' | 'tentativas' | 'tablets'>(() => new URLSearchParams(window.location.search).get('aba') === 'tablets' ? 'tablets' : 'indicadores')
   const [bios, setBios] = useState<any[]>([])
   const [ts, setTs] = useState<any[]>([])
   const [regras, setRegras] = useState<any[]>([])
@@ -549,15 +601,20 @@ export function GestaoPontoFacial() {
     <p className="muted">Os reajustes aprovados pelos gestores chegam ao RH em <a href="/folha/ponto/justificativas">Justificativas de ponto</a>.</p>
     {erro && <div className="erro">{erro}</div>}
     <div className="abas">
-      {([['indicadores', 'Indicadores por área'], ['almoco', `Tempo de almoço${pendRegras ? ` (${pendRegras})` : ''}`], ['cadastros', 'Cadastros'], ['tentativas', 'Tentativas'], ['tablets', 'Tablets']] as const)
+      {([['indicadores', 'Indicadores por área'], ['jornada', 'Jornada e banco de horas'], ['almoco', `Tempo de almoço${pendRegras ? ` (${pendRegras})` : ''}`], ['cadastros', 'Cadastros'], ['tentativas', 'Tentativas'], ['tablets', 'Tablets']] as const)
         .map(([k, r]) => <button key={k} className={aba === k ? 'ativa' : ''} onClick={() => setAba(k)}>{r}</button>)}
     </div>
     {aba === 'indicadores' && <>
       <div className="filtros"><label>De<input type="date" value={periodo.de} onChange={e => setPeriodo({ ...periodo, de: e.target.value })} /></label>
         <label>Até<input type="date" value={periodo.ate} onChange={e => setPeriodo({ ...periodo, ate: e.target.value })} /></label></div>
       <Indicadores linhas={ind} />
-      <p className="muted">Taxa de esquecimento = pedidos de reajuste ÷ (batidas pelo rosto + pedidos). Almoço curto = volta antes do tempo da regra.</p>
+      <h3>Jornada: atrasos, horas a mais e banco de horas</h3><IndicadoresJornada linhas={ind} />{/* claude-2 */}
+      <p className="muted">Taxa de esquecimento = pedidos de reajuste ÷ (batidas pelo rosto + pedidos). Almoço curto = volta antes do tempo da regra. Absenteísmo = faltas ÷ dias previstos. Pontualidade = dias com entrada no horário (com a tolerância da escala) ÷ dias trabalhados. Acima do limite = dias com mais de 2h a mais (CLT art. 59).</p>
     </>}
+    {aba === 'jornada' && <>{/* claude-2 */}
+      <div className="filtros"><label>De<input type="date" value={periodo.de} onChange={e => setPeriodo({ ...periodo, de: e.target.value })} /></label>
+        <label>Até<input type="date" value={periodo.ate} onChange={e => setPeriodo({ ...periodo, ate: e.target.value })} /></label></div>
+      <JornadaColaboradores periodo={periodo} setErro={setErro} /></>}
     {aba === 'tablets' && <Tablets setErro={setErro} />}
     {aba === 'almoco' && <RegrasAlmoco regras={regras} rh departamentos={[]} onMudou={carregar} setErro={setErro} />}
     {aba === 'cadastros' && <CadastrosRH bios={bios} setErro={setErro} onMudou={carregar}
@@ -832,7 +889,7 @@ export function TotemPonto() {
       {ok ? <p className="totem-batida">{res.rotulo_batida}{res.hora ? <> às <b>{hora(res.hora)}</b></> : null}</p>
         : <p className="totem-batida">{RESULTADO[res.resultado]?.[0] ?? 'Não foi possível'}</p>}
       <p>{res.resultado === 'APROVADA' ? 'Ponto registrado.' : res.mensagem}</p>
-      {res.aviso && <p className="totem-aviso">{res.aviso}</p>}
+      {res.aviso && <p className={`totem-aviso${res.alerta ? ' alerta' : ''}`}>{res.aviso}</p>}{/* claude-2 — vermelho: atraso ou jornada passada */}
       {res.batidas && <div className="totem-dia">{res.batidas.map((b: any) => <div key={b.tipo}><span>{b.rotulo}</span><b>{b.hora ? hora(b.hora) : '—'}</b></div>)}</div>}
     </div>
     : <div className="totem-caixa">
