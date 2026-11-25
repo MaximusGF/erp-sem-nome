@@ -541,6 +541,8 @@ def _cabecalho_reserva(db: Session, r: Reserva, filial: Filial, dados) -> None:
 
 def criar_reserva(db: Session, filial: Filial, dados, usuario_id: int, *, origem_tipo: str | None = None,
                   documento_id: int | None = None) -> Reserva:
+    from app.modules.modulos_empresa import service as modulos  # claude-2 — estoque desligado: não há o que reservar
+    modulos.exigir(db, filial.id, "ESTOQUE", "reservar produto")  # claude-2
     local = local_valido(db, dados.local_id, [filial.id])
     r = Reserva(filial_id=filial.id, numero=proximo_numero(db, filial.id, "EST-RES"),
                 origem_tipo=origem_tipo or dados.origem_tipo, documento_id=documento_id, local_id=local.id,

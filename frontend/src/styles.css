@@ -1169,3 +1169,11 @@ input::-ms-reveal, input::-ms-clear { display: none; } /* claude-2 — sem o olh
 /* claude-2 — módulos em uso por empresa: situação, data e botão na mesma linha, sem quebrar palavras */
 .modulo-celula { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .modulo-celula .status, .modulo-celula button, .modulo-celula .muted { white-space: nowrap; }
+/* claude-2 — ponto facial: tablet pede autorização ao RH (número de 6 dígitos) */
+.totem-numero { font-size: clamp(3rem, 12vw, 5.5rem); font-weight: 600; letter-spacing: .18em; color: var(--olive-texto); margin: 8px 0; font-variant-numeric: tabular-nums; }
+.totem-alternativa { margin-top: 14px; text-align: left; }
+.totem-alternativa summary { cursor: pointer; color: var(--muted); }
+.fp-pedidos { display: grid; gap: 10px; margin-bottom: 14px; border-color: var(--warning-borda); background: var(--warning-bg); }
+.fp-pedidos h3 { margin: 0; }
+.fp-pedido { display: grid; gap: 8px; padding: 10px; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--border); }
+.fp-numero { font-size: 1.8rem; font-weight: 600; letter-spacing: .14em; color: var(--olive-texto); font-variant-numeric: tabular-nums; }

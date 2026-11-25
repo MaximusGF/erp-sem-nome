@@ -12,6 +12,16 @@ export type Me = {
   supervisor: string[]
 }
 
+// claude-2 — módulos em uso por empresa (GET /config/modulos/recursos)
+export type ModulosDaFilial = { ativos: Record<string, boolean>; prefixos: Record<string, string>; recursos: Record<string, string>; base?: string[] }
+/** O recurso de permissão é de um módulo ligado na filial de trabalho? (a base nunca desliga) */
+export function moduloEmUso(m: ModulosDaFilial | null, recurso: string): boolean {
+  if (!m || m.base?.includes(recurso)) return true
+  const modulo = m.recursos[recurso] ?? m.prefixos[recurso.split('_')[0]]
+  return !modulo || m.ativos[modulo] !== false
+}
+// claude-2 — fim
+
 type Ctx = { me: Me; pode: (recurso: string, acao?: string) => boolean; recarregar: () => void }
 const AuthCtx = createContext<Ctx | null>(null)
 
@@ -32,12 +42,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   })
   useEffect(() => { carregar() }, [])
 
+  // claude-2 — módulos em uso por empresa: as telas de módulo desligado na filial de trabalho saem do menu e dos botões
+  // (undefined = carregando; null = não deu para saber, ex.: sem rede, e nada é escondido)
+  const [modulos, setModulos] = useState<ModulosDaFilial | null | undefined>(undefined)
+  useEffect(() => {
+    if (me) api<ModulosDaFilial>('/config/modulos/recursos').then(setModulos).catch(() => setModulos(null))
+  }, [me])
+
   if (erro) return <div className="login"><div className="card"><div className="erro">{erro}</div>
     <button onClick={() => { sair(); window.location.href = '/login' }}>Voltar ao login</button></div></div>
-  if (!me) return <div className="carregando">Carregando…</div>
+  if (!me || modulos === undefined) return <div className="carregando">Carregando…</div>  // claude-2 — espera os módulos
 
   const pode = (recurso: string, acao = 'consultar') =>
-    me.usuario.admin || (me.permissoes[recurso] ?? []).includes(acao)
+    (me.usuario.admin || (me.permissoes[recurso] ?? []).includes(acao)) && moduloEmUso(modulos, recurso)  // claude-2
 
   const recarregar = () => { setMe(null); carregar() }
   return <AuthCtx.Provider value={{ me, pode, recarregar }}>{children}</AuthCtx.Provider>

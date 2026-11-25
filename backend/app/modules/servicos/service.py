@@ -361,6 +361,8 @@ def validar_chamado(db: Session, c: Chamado) -> None:
 
 
 def abrir_chamado(db: Session, c: Chamado, aberto_em: datetime | None = None) -> Chamado:
+    from app.modules.modulos_empresa import service as modulos  # claude-2 — serviços desligado: não abre chamado
+    modulos.exigir(db, c.filial_id, "SERVICOS", "abrir chamado")  # claude-2
     momento = agora()
     if aberto_em and (aberto_em > momento or aberto_em < momento - timedelta(days=30)):
         raise RegraNegocio("Abertura retroativa limitada aos últimos 30 dias e não pode ser futura")
@@ -486,6 +488,9 @@ def elegibilidade(db: Session, coligada_id: int, cliente_id: int, produto_id: in
 
 
 def criar_garantia(db: Session, g: Garantia) -> Garantia:
+    from app.modules.modulos_empresa import service as modulos  # claude-2
+    if not modulos.ativo_na_coligada(db, g.coligada_id, "SERVICOS"):  # claude-2 — serviços desligado: sem garantia
+        raise RegraNegocio("O módulo Serviços e contratos não está em uso nesta empresa (não dá para registrar garantia)")
     if g.prazo_dias <= 0:
         raise RegraNegocio("Prazo de garantia deve ser positivo")
     if not (g.servico_id or g.produto_id):
@@ -865,7 +870,9 @@ def criar_os(db: Session, o: OrdemServico) -> OrdemServico:
     if o.chamado_id:
         c = db.get(Chamado, o.chamado_id)
         evento(db, c, "OS", f"OS {o.numero} ({o.tipo}) aberta")
-    if o.tipo in ("GARANTIA", "ORCAMENTO") and any(m.quantidade_prevista > 0 for m in o.materiais):
+    from app.modules.modulos_empresa import service as modulos  # claude-2 — kit só com o estoque ligado
+    if (o.tipo in ("GARANTIA", "ORCAMENTO") and any(m.quantidade_prevista > 0 for m in o.materiais)
+            and modulos.ativo(db, o.filial_id, "ESTOQUE")):  # claude-2
         from app.modules.servicos import v10_os  # claude-2 — V10 AUT-013: reserva o kit e pede a falta ao Compras
         v10_os.reservar_kit(db, o, db.info.get("usuario_id"))
     return o
@@ -1228,7 +1235,8 @@ def emitir_faturamento(db: Session, f: FaturamentoServico) -> FaturamentoServico
     filial = db.get(Filial, f.filial_id)
     cond = db.get(CondicaoPagamento, f.condicao_pagamento_id) if f.condicao_pagamento_id else None
     vencimentos = cond.vencimentos(date.today()) if cond else [date.today() + timedelta(days=30)]
-    if f.documento == "NFSE":
+    from app.modules.modulos_empresa import service as modulos  # claude-2 — fiscal desligado: sai recibo, sem NFS-e
+    if f.documento == "NFSE" and modulos.ativo(db, f.filial_id, "FISCAL"):  # claude-2
         n = db.get(NotaServico, f.nfse_id) if f.nfse_id else None
         if n is None:
             n = fiscal.criar_nfse(db, filial, {
@@ -1268,7 +1276,7 @@ def cancelar_faturamento(db: Session, f: FaturamentoServico, motivo: str) -> Fat
     if not motivo.strip() or len(motivo.strip()) < 15:
         raise RegraNegocio("Justificativa do cancelamento com ao menos 15 caracteres")
     if f.estado == "EMITIDO":
-        if f.documento == "NFSE":
+        if f.documento == "NFSE" and f.nfse_id:  # claude-2 — emitido sem NFS-e (fiscal desligado) cancela como recibo
             from app.modules.fiscal import documentos_service as fiscal
             from app.modules.fiscal.documentos_models import NotaServico
             fiscal.cancelar_nfse(db, db.get(NotaServico, f.nfse_id), db.get(Filial, f.filial_id), motivo, 2)

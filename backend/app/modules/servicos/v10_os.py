@@ -190,7 +190,8 @@ def reservar_kit(db: Session, o: OrdemServico, usuario_id: int | None) -> dict:
                                 data_expiracao=base + timedelta(days=15), liberacao_automatica=True, parcial=False)
         reserva = wms.criar_reserva(db, filial, dados, usuario_id, origem_tipo=ORIGEM_RESERVA, documento_id=o.id)
     requisicao = None
-    if faltas and usuario_id and o.requisicao_falta_id is None:
+    from app.modules.modulos_empresa import service as modulos  # claude-2 — falta vira requisição só com compras ligado
+    if faltas and usuario_id and o.requisicao_falta_id is None and modulos.ativo(db, o.filial_id, "COMPRAS"):  # claude-2
         from app.modules.compras import service as compras
         filial = db.get(Filial, o.filial_id)
         itens = [SimpleNamespace(produto_id=p.id, descricao=f"{p.codigo} {p.descricao}"[:200], unidade=p.unidade or "UN",

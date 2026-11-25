@@ -949,7 +949,9 @@ def resolver_ocorrencia(db: Session, oc: OcorrenciaTransporte, solucao: str) -> 
     pendentes = [a for a in oc.acoes if a.status != "CONCLUIDA"]
     if pendentes:
         raise RegraNegocio(f"{len(pendentes)} ação(ões) de tratativa pendente(s)")
-    if oc.cobrar_transportadora and oc.valor_prejuizo > 0 and oc.titulo_id is None:
+    from app.modules.modulos_empresa import service as modulos  # claude-2 — financeiro desligado: sem título
+    if (oc.cobrar_transportadora and oc.valor_prejuizo > 0 and oc.titulo_id is None
+            and modulos.ativo(db, oc.filial_id, "FINANCEIRO")):  # claude-2
         from app.modules.financeiro import service as financeiro
         from app.modules.financeiro.schemas import TituloIn
         t = financeiro.criar_titulo(db, oc.filial_id, TituloIn(
@@ -1129,12 +1131,15 @@ def aprovar_custo(db: Session, c: CustoFrete, usuario_id: int) -> CustoFrete:
             raise RegraNegocio("Divergência acima da tolerância: quem lançou não aprova")
     from app.modules.financeiro import service as financeiro
     from app.modules.financeiro.schemas import TituloIn
-    t = financeiro.criar_titulo(db, c.filial_id, TituloIn(
-        tipo="PAGAR", prefixo="CTE", numero=c.numero_cte[:20], parceiro_id=c.transportadora_id,
-        natureza_id=c.natureza_id, centro_custo_id=c.centro_custo_id, emissao=c.emissao, vencimento=c.vencimento,
-        valor=c.total, historico=f"Frete CT-e {c.numero_cte} — custo logístico {c.numero}"), origem="LOGISTICA")
-    t.origem_id = c.id
-    c.titulo_id, c.estado, c.aprovado_por, c.aprovado_em = t.id, "APROVADO", usuario_id, datetime.now()
+    from app.modules.modulos_empresa import service as modulos  # claude-2 — financeiro desligado: aprova sem título
+    t = None  # claude-2
+    if modulos.ativo(db, c.filial_id, "FINANCEIRO"):  # claude-2
+        t = financeiro.criar_titulo(db, c.filial_id, TituloIn(
+            tipo="PAGAR", prefixo="CTE", numero=c.numero_cte[:20], parceiro_id=c.transportadora_id,
+            natureza_id=c.natureza_id, centro_custo_id=c.centro_custo_id, emissao=c.emissao, vencimento=c.vencimento,
+            valor=c.total, historico=f"Frete CT-e {c.numero_cte} — custo logístico {c.numero}"), origem="LOGISTICA")
+        t.origem_id = c.id
+    c.titulo_id, c.estado, c.aprovado_por, c.aprovado_em = (t.id if t else None), "APROVADO", usuario_id, datetime.now()  # claude-2
     db.flush()
     return c
 

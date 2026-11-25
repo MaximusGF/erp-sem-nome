@@ -126,6 +126,10 @@ def exigir_apto(db: Session, funcionario_id: int | None, chaves: list[str], dia:
     """Ganchos de agenda, despacho e alocação: recusa quem não está apto (sem detalhar dado médico)."""
     if not funcionario_id or not chaves:
         return
+    from app.modules.modulos_empresa import service as modulos  # claude-2 — RH desligado: o SST não barra outros módulos
+    f_sst = db.get(Funcionario, funcionario_id)  # claude-2
+    if f_sst is not None and not modulos.ativo(db, f_sst.filial_id, "RH"):  # claude-2
+        return  # claude-2
     r = apto_sst(db, funcionario_id, chaves, dia)
     if not r["apto"]:
         f = db.get(Funcionario, funcionario_id)
@@ -139,6 +143,9 @@ def exigir_usuario(db: Session, coligada_id: int, usuario_id: int, chaves: list[
                    funcionario_id: int | None = None, filial_id: int | None = None) -> int | None:
     """V10 D2: resolve a identidade antes da checagem, sem aceitar nome livre como prova de aptidão."""
     from app.modules.folha.models import IdentidadeFuncionario
+    from app.modules.modulos_empresa import service as modulos  # claude-2 — RH desligado: atividade sem checagem de SST
+    if not (modulos.ativo(db, filial_id, "RH") if filial_id else modulos.ativo_na_coligada(db, coligada_id, "RH")):
+        return funcionario_id  # claude-2
     fid = funcionario_id or db.scalar(select(IdentidadeFuncionario.funcionario_id).where(
         IdentidadeFuncionario.usuario_id == usuario_id, IdentidadeFuncionario.status == "VINCULADA"))
     if fid is None:

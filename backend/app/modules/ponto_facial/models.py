@@ -93,3 +93,19 @@ class RegraIntervalo(Timestamped, Base):
     decisor_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
     decidido_em: Mapped[datetime | None]
     parecer: Mapped[str | None] = mapped_column(String(500))
+
+
+class PedidoTablet(Timestamped, Base):
+    """claude-2 — Pedido de autorização feito pelo próprio tablet: ele mostra um número de 6 dígitos, o RH recebe o
+    aviso, confere o número e aprova. O código secreto nasce no tablet; aqui fica só o hash (vira o do Totem)."""
+    __tablename__ = "rh_ponto_pedidos_tablet"
+
+    numero: Mapped[str] = mapped_column(String(6), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    status: Mapped[str] = mapped_column(String(10), default="PENDENTE")   # PENDENTE APROVADO RECUSADO
+    ip: Mapped[str | None] = mapped_column(String(64))
+    aparelho: Mapped[str | None] = mapped_column(String(200))
+    expira_em: Mapped[datetime]
+    totem_id: Mapped[int | None] = mapped_column(ForeignKey("rh_ponto_totens.id"))
+    decidido_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    decidido_em: Mapped[datetime | None]
