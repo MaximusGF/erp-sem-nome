@@ -180,7 +180,11 @@ def _simular(servico: str, payload: str, ambiente: int) -> str:
     if servico == "consulta":
         chave = _texto(raiz, "chNFe") or ""
         return (f'<retConsSitNFe versao="4.00" xmlns="{NS_NFE}"><tpAmb>{ambiente}</tpAmb>'
-                f'<cStat>100</cStat><xMotivo>Autorizado o uso da NF-e</xMotivo><chNFe>{chave}</chNFe></retConsSitNFe>')
+                f'<cStat>100</cStat><xMotivo>Autorizado o uso da NF-e</xMotivo><chNFe>{chave}</chNFe>'
+                f'<protNFe versao="4.00"><infProt><tpAmb>{ambiente}</tpAmb><verAplic>SIMULADO</verAplic>'
+                f'<chNFe>{chave}</chNFe><dhRecbto>{dh}</dhRecbto><nProt>{prot}</nProt><digVal>SIMULADO</digVal>'
+                f'<cStat>100</cStat><xMotivo>Autorizado o uso da NF-e</xMotivo></infProt></protNFe>'
+                f'</retConsSitNFe>')  # claude-2 — com o protocolo, como a SEFAZ devolve
     # status
     return (f'<retConsStatServ versao="4.00" xmlns="{NS_NFE}"><tpAmb>{ambiente}</tpAmb>'
             f'<verAplic>SIMULADO</verAplic><cStat>107</cStat><xMotivo>Servico em Operacao</xMotivo>'
@@ -249,6 +253,12 @@ def consultar(chave: str, uf: str, ambiente: int, credencial=None) -> Retorno:
                f'<xServ>CONSULTAR</xServ><chNFe>{chave}</chNFe></consSitNFe>')
     bruto = _transmitir("consulta", payload, uf, ambiente, credencial)
     raiz = etree.fromstring(bruto.encode())
+    prot = _elemento(raiz, "protNFe")  # claude-2 — autorizada: o protocolo vem junto (guarda sem reenviar a nota)
+    if prot is not None:
+        inf = _elemento(prot, "infProt")
+        return Retorno(cstat=_texto(raiz, "cStat"), motivo=_texto(raiz, "xMotivo"), chave=chave,
+                       protocolo=_texto(inf, "nProt"), dh=_texto(inf, "dhRecbto"),
+                       xml_protocolo=etree.tostring(prot, encoding="unicode"), bruto=bruto)
     return Retorno(cstat=_texto(raiz, "cStat"), motivo=_texto(raiz, "xMotivo"), chave=chave, bruto=bruto)
 
 
