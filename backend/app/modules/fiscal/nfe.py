@@ -31,20 +31,24 @@ def _v(valor: Decimal | None, casas: int = 2) -> str:
     return f"{Decimal(valor or 0):.{casas}f}"
 
 
-def _resp_tec(inf) -> None:
+def _resp_tec(inf, filial=None) -> None:
     """claude-2 — infRespTec (ZD01, NT 2018.005): quem responde pelo software emissor. A SEFAZ-AM exige; sem os dados
-    configurados, o envio real é recusado aqui com orientação em vez de voltar rejeitado."""
+    configurados, o envio real é recusado aqui com orientação em vez de voltar rejeitado. O sistema é do próprio Grupo:
+    sem CNPJ/telefone configurados, valem os da empresa emitente (cadastro da filial)."""
     from app.common import RegraNegocio
     from app.config import settings
-    dados = (("CNPJ", settings.fiscal_resp_tec_cnpj), ("xContato", settings.fiscal_resp_tec_contato),
-             ("email", settings.fiscal_resp_tec_email), ("fone", settings.fiscal_resp_tec_fone))
+    cnpj = settings.fiscal_resp_tec_cnpj or "".join(c for c in (getattr(filial, "cnpj", "") or "") if c.isalnum())
+    fone = settings.fiscal_resp_tec_fone or "".join(c for c in (getattr(filial, "telefone", "") or "") if c.isdigit())
+    dados = (("CNPJ", cnpj), ("xContato", settings.fiscal_resp_tec_contato),
+             ("email", settings.fiscal_resp_tec_email), ("fone", fone[-14:]))
     if all(v for _, v in dados):
         rt = _sub(inf, "infRespTec")
         for tag, val in dados:
             _sub(rt, tag, val[:60])
     elif settings.fiscal_sefaz_modo == "REAL":
-        raise RegraNegocio("Configure o responsável técnico da NF-e (CNPJ, contato, e-mail e telefone em "
-                           "FISCAL_RESP_TEC_*): a SEFAZ rejeita a nota sem ele")
+        faltam = [n for n, (_, v) in zip(("CNPJ", "contato", "e-mail", "telefone (cadastro da empresa)"), dados) if not v]
+        raise RegraNegocio(f"Responsável técnico da NF-e incompleto: falta {', '.join(faltam)}. A SEFAZ rejeita a nota "
+                           "sem ele (contato e e-mail em FISCAL_RESP_TEC_*; CNPJ e telefone vêm da empresa emitente)")
 
 
 def _sub(pai, tag, texto=None):
@@ -355,7 +359,7 @@ def gerar_xml(mov, filial, chave: str, ambiente: int = 2, chave_referenciada: st
         obs.append(mov.observacao)
     if obs:
         _sub(_sub(inf, "infAdic"), "infCpl", " | ".join(obs)[:5000])
-    _resp_tec(inf)  # claude-2
+    _resp_tec(inf, filial)  # claude-2
 
     ET.register_namespace("", NS)
     return '<?xml version="1.0" encoding="UTF-8"?>' + ET.tostring(nfe, encoding="unicode")

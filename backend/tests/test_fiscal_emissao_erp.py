@@ -40,7 +40,7 @@ def test_responsavel_tecnico_no_xml(monkeypatch):
     nfe._resp_tec(inf)
     assert inf.find(f"{{{nfe.NS}}}infRespTec") is None  # simulado sem configuração: segue sem a tag
     monkeypatch.setattr(settings, "fiscal_sefaz_modo", "REAL")
-    with pytest.raises(RegraNegocio, match="responsável técnico"):
+    with pytest.raises(RegraNegocio, match="(?i)responsável técnico"):
         nfe._resp_tec(inf)
     monkeypatch.setattr(settings, "fiscal_resp_tec_cnpj", "11222333000181")
     monkeypatch.setattr(settings, "fiscal_resp_tec_contato", "Equipe ERP")
@@ -49,6 +49,16 @@ def test_responsavel_tecnico_no_xml(monkeypatch):
     nfe._resp_tec(inf)
     rt = inf.find(f"{{{nfe.NS}}}infRespTec")
     assert [c.tag.split("}")[1] for c in rt] == ["CNPJ", "xContato", "email", "fone"]
+    # sem CNPJ/telefone configurados: os da empresa emitente (o sistema é do próprio Grupo)
+    from types import SimpleNamespace
+    monkeypatch.setattr(settings, "fiscal_resp_tec_cnpj", "")
+    monkeypatch.setattr(settings, "fiscal_resp_tec_fone", "")
+    inf2 = ET.Element("infNFe")
+    nfe._resp_tec(inf2, SimpleNamespace(cnpj="44555666000177", telefone="(92) 3000-1234"))
+    rt = inf2.find(f"{{{nfe.NS}}}infRespTec")
+    assert rt.find(f"{{{nfe.NS}}}CNPJ").text == "44555666000177" and rt.find(f"{{{nfe.NS}}}fone").text == "9230001234"
+    with pytest.raises(RegraNegocio, match="telefone"):
+        nfe._resp_tec(ET.Element("infNFe"), SimpleNamespace(cnpj="44555666000177", telefone=None))
 
 
 def test_fiscal_sozinho_emite_a_nota_sem_o_comercial(client):
