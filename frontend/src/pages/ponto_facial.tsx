@@ -15,6 +15,7 @@ const RESULTADO: Record<string, [string, string]> = {
   DESAFIO_INVALIDO: ['Desafio inválido', 'CANCELADO'], BLOQUEADA: ['Bloqueado', 'CANCELADO'],
   NAO_RECONHECIDO: ['Rosto não reconhecido', 'CANCELADO'], AMBIGUO: ['Rostos parecidos: repetir', 'CANCELADO'],
   JA_REGISTRADA: ['Já registrada', 'ABERTO'], SEM_VINCULO: ['Sem usuário vinculado', 'CANCELADO'],
+  SEM_REGISTRO: ['Reconhecido, batida não registrada', 'CANCELADO'],  // claude-2 — sem relógio de ponto na filial
 }
 const Resultado = ({ r }: { r: string }) => {
   const [rotulo, cls] = RESULTADO[r] ?? [r, '']
@@ -582,22 +583,13 @@ function CadastrosRH({ bios, setErro, onMudou, onRevogar }: { bios: any[]; setEr
   onRevogar: (bio: any, liberar: boolean) => void }) {
   const [lista, setLista] = useState<any[]>([])
   const [busca, setBusca] = useState('')
-  const [termo, setTermo] = useState('')
   const [quem, setQuem] = useState<any>(null)
-  const [aceite, setAceite] = useState(false)
-  const [lendo, setLendo] = useState(false)
-  const [resposta, setResposta] = useState<any>(null)
   const carregar = useCallback(() => {
     api(`${F}/colaboradores${busca.trim() ? `?busca=${encodeURIComponent(busca.trim())}` : ''}`).then(setLista).catch(e => setErro(e.message))
   }, [busca, setErro])
   useEffect(() => { const t = setTimeout(carregar, 250); return () => clearTimeout(t) }, [carregar])
-  useEffect(() => { api(`${F}/termo`).then((t: any) => setTermo(t.termo)).catch(() => undefined); carregarDetector().catch(() => undefined) }, [])
-  const fim = useCallback((r: any, e?: string) => {
-    setLendo(false); setResposta(r ?? { resultado: 'ERRO', mensagem: e || 'Não foi possível ler o rosto' })
-    if (r?.resultado === 'CADASTRADA') { carregar(); onMudou() }
-  }, [carregar, onMudou])
-  const abrir = (c: any) => { setQuem(c); setAceite(false); setLendo(false); setResposta(null) }
-  const ok = resposta?.resultado === 'CADASTRADA'
+  const cadastrado = useCallback(() => { carregar(); onMudou() }, [carregar, onMudou])
+  const abrir = (c: any) => setQuem(c)
   return <>
     <p className="muted">O RH cadastra o rosto com o colaborador presente: ele lê o termo, autoriza, e olha para a câmera deste computador ou tablet. Não é preciso ter usuário no ERP; o colaborador precisa estar cadastrado em Funcionários, com cargo e área.</p>
     <div className="filtros"><label>Buscar colaborador<input value={busca} onChange={e => setBusca(e.target.value)} placeholder="Nome ou matrícula" /></label></div>
@@ -619,7 +611,25 @@ function CadastrosRH({ bios, setErro, onMudou, onRevogar }: { bios: any[]; setEr
           : !b.recadastro_liberado && <button className="pequeno" onClick={() => onRevogar(b, true)}>Liberar novo cadastro</button>}</td></tr>)}
     </tbody></table>{!bios.length && <div className="vazio">Nenhum rosto cadastrado ainda.</div>}</div>
 
-    {quem && <Modal titulo={`Cadastrar rosto — ${quem.nome}${quem.cargo ? ` (${quem.cargo})` : ''}`} onFechar={() => setQuem(null)}>
+    {quem && <CadastroRostoModal quem={quem} onFechar={() => setQuem(null)} onCadastrado={cadastrado} />}
+  </>
+}
+
+/** claude-2 — cadastro do rosto pelo RH com o colaborador presente: aba Cadastros do ponto e logo depois da admissão. */
+export function CadastroRostoModal({ quem, onFechar, onCadastrado }: { quem: any; onFechar: () => void; onCadastrado?: () => void }) {
+  const [termo, setTermo] = useState('')
+  const [aceite, setAceite] = useState(false)
+  const [lendo, setLendo] = useState(false)
+  const [resposta, setResposta] = useState<any>(null)
+  useEffect(() => { api(`${F}/termo`).then((t: any) => setTermo(t.termo)).catch(() => undefined); carregarDetector().catch(() => undefined) }, [])
+  const fim = useCallback((r: any, e?: string) => {
+    setLendo(false); setResposta(r ?? { resultado: 'ERRO', mensagem: e || 'Não foi possível ler o rosto' })
+    if (r?.resultado === 'CADASTRADA') onCadastrado?.()
+  }, [onCadastrado])
+  const ok = resposta?.resultado === 'CADASTRADA'
+  const setQuem = (_: null) => onFechar()
+  return <>
+    {<Modal titulo={`Cadastrar rosto — ${quem.nome}${quem.cargo ? ` (${quem.cargo})` : ''}`} onFechar={onFechar}>
       {lendo ? <div className="facial-cartao"><Captura finalidade="CADASTRO" aceite rh={quem.id} onFim={fim} />
         <div className="botoes"><button onClick={() => setLendo(false)}>Cancelar</button></div></div>
       : resposta ? <>
@@ -687,7 +697,8 @@ function Tablets({ setErro }: { setErro: (e: string) => void }) {
     <div className="botoes" style={{ justifyContent: 'flex-start' }}><button onClick={() => setForm({ nome: '', filial_id: filiais[0]?.id ?? '' })}>Autorizar tablet</button></div>
     <div className="tabela"><table><thead><tr><th>Tablet</th><th>Filial</th><th>Situação</th><th>Último uso</th><th></th></tr></thead><tbody>
       {lista.map(t => <tr key={t.id}><td>{t.nome}</td><td>{nomeFilial(t.filial_id)}</td>
-        <td><span className={`status ${t.ativo ? 'APROVADO' : 'CANCELADO'}`}>{t.ativo ? 'Ativo' : 'Desativado'}</span></td>
+        <td><span className={`status ${t.ativo ? 'APROVADO' : 'CANCELADO'}`}>{t.ativo ? 'Ativo' : 'Desativado'}</span>
+          {t.ativo && t.registrador === false && <> <a className="status CANCELADO" href="/folha/ponto-rep" title="Sem relógio de ponto (REP) na filial: o tablet reconhece, mas não registra a batida">Sem relógio de ponto</a></>}{/* claude-2 */}</td>
         <td>{t.ultimo_uso_em ? `${dataBR(t.ultimo_uso_em)} ${hora(t.ultimo_uso_em)}` : '—'}</td>
         <td className="acoes">{t.ativo && <button className="pequeno perigo" onClick={async () => {
           try { await api(`${F}/totens/${t.id}/desativar`, { method: 'POST' }); carregar() } catch (e: any) { setErro(e.message) }
@@ -826,7 +837,8 @@ export function TotemPonto() {
     </div>
     : <div className="totem-caixa">
       <p className="totem-data">{agora.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })}</p>
-      <button className="primario totem-bater" disabled={!info?.ativo_piloto} onClick={() => { setRes(null); setLendo(true) }}>Bater ponto</button>
+      <button className="primario totem-bater" disabled={!info?.ativo_piloto || info?.registrador === false} onClick={() => { setRes(null); setLendo(true) }}>Bater ponto</button>
+      {info?.registrador === false && <div className="erro">{info.aviso_registrador}</div>}{/* claude-2 — sem REP na filial */}
       <p className="muted">Toque, olhe para a câmera e siga as setas. {info && !info.ativo_piloto && 'O piloto do ponto facial está desligado.'}</p>
       {erro && <div className="erro">{erro}</div>}
     </div>}

@@ -51,6 +51,18 @@ def _out(t: Totem) -> dict:
             "ultimo_uso_em": t.ultimo_uso_em}
 
 
+# claude-2 — sem relógio de ponto (REP) ativo na filial a batida não tem onde ser registrada: avisar antes da câmera
+SEM_REP = "Este tablet ainda não registra ponto: falta cadastrar o relógio de ponto (REP) da filial. Avise o RH (Pessoas › Relógios de ponto)."
+
+
+def tem_registrador(db: Session, filial_id: int) -> bool:
+    try:
+        vp.registrador_da_filial(db, filial_id)
+        return True
+    except RegraNegocio:
+        return False
+
+
 def criar(db: Session, ctx, nome: str, filial_id: int) -> tuple[Totem, str]:
     if filial_id not in (ctx.filiais_ids or []):
         raise RegraNegocio("Filial fora do seu acesso")
@@ -62,7 +74,8 @@ def criar(db: Session, ctx, nome: str, filial_id: int) -> tuple[Totem, str]:
 
 
 def listar(db: Session, ctx) -> list[dict]:
-    return [_out(t) for t in db.scalars(select(Totem).where(Totem.filial_id.in_(ctx.filiais_ids or [0]),
+    reps: dict[int, bool] = {}  # claude-2 — a lista mostra quando a filial do tablet não tem relógio de ponto
+    return [{**_out(t), "registrador": reps.setdefault(t.filial_id, tem_registrador(db, t.filial_id))} for t in db.scalars(select(Totem).where(Totem.filial_id.in_(ctx.filiais_ids or [0]),
                                                             Totem.excluido_em.is_(None))  # claude-2
                                         .order_by(Totem.id.desc()))]
 
@@ -108,11 +121,14 @@ def estado(db: Session, t: Totem) -> dict:
     f = db.get(Filial, t.filial_id)
     return {"nome": t.nome, "filial": (f.nome_fantasia or f.razao_social) if f else str(t.filial_id),
             "ativo_piloto": svc.ativo(), "hora_referencia": svc._agora(),
+            "registrador": tem_registrador(db, t.filial_id), "aviso_registrador": SEM_REP,  # claude-2
             "aviso": "A hora válida é a do relógio de ponto (REP)."}
 
 
 def desafio(db: Session, t: Totem) -> dict:
     svc.exigir_ativo()
+    if not tem_registrador(db, t.filial_id):  # claude-2 — recusa antes de a pessoa olhar para a câmera
+        raise RegraNegocio(SEM_REP)
     return svc._novo_desafio(db, contexto(t), "MARCACAO")
 
 
@@ -166,8 +182,15 @@ def marcar(db: Session, t: Totem, dados, extra: dict) -> dict:
                 "batidas": jornada.resumo_dia(db, f, agora.date())["batidas"]}
     from app.modules.core.models import Usuario
     tipo = jornada.tipo_para_marcar(db, f, None, agora)
-    tp = vp.registrar_marcacao(db, SimpleNamespace(usuario=db.get(Usuario, usuario_id or t.criado_por_id)),
-                               f"tablet-{d.nonce[:40]}", funcionario=f)
+    try:  # claude-2 — sem REP (ou canal fora do ar): a tentativa fica gravada para o RH ver, com o motivo
+        with db.begin_nested():
+            tp = vp.registrar_marcacao(db, SimpleNamespace(usuario=db.get(Usuario, usuario_id or t.criado_por_id)),
+                                       f"tablet-{d.nonce[:40]}", funcionario=f)
+    except RegraNegocio as e:
+        svc._registrar(db, ctx, f, d, "MARCACAO", "SEM_REGISTRO", f"Reconhecido, mas a batida não foi registrada: {e}",
+                       extra, foto)
+        return {"resultado": "SEM_REGISTRO", "nome": f.nome, "cargo": jornada.cargo(db, f),
+                "mensagem": f"Reconhecemos você, mas a batida NÃO foi registrada: {e}. Avise o RH."}
     real = prev = None
     if tipo == "VOLTA_ALMOCO":
         real, prev = jornada.conferir_intervalo(db, f, tp.hora_rep or agora)

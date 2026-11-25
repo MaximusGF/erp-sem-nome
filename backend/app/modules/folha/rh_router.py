@@ -499,6 +499,11 @@ def _adm_out(db: Session, a: Admissao) -> dict:
     d["cargo"] = db.get(Cargo, a.cargo_id).descricao
     c = db.get(Cargo, a.cargo_id)
     d["cbo"] = c.cbo
+    if a.funcionario_id:  # claude-2 — o rosto do ponto é cadastrado logo depois de efetivar a admissão
+        from sqlalchemy import select as _sel
+        from app.modules.ponto_facial.models import BiometriaFacial
+        d["tem_rosto"] = db.scalar(_sel(BiometriaFacial.id).where(BiometriaFacial.funcionario_id == a.funcionario_id,
+                                                                  BiometriaFacial.estado == "ATIVA").limit(1)) is not None
     return d
 
 

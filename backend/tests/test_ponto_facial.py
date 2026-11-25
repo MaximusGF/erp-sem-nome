@@ -477,3 +477,33 @@ def test_opencv_de_verdade_carrega_e_nao_ve_rosto_em_imagem_vazia(monkeypatch):
     assert len(fas) == 2
     nota = visao._real(np.full((360, 480, 3), 128, np.uint8), (180, 100, 120, 150), fas)
     assert 0.0 <= nota <= 1.0
+
+
+# ---- claude-2 — sem relógio de ponto (REP) na filial: avisa antes da câmera e guarda a tentativa ---------------------
+
+def test_tablet_sem_relogio_de_ponto_avisa_e_guarda_a_tentativa(client, tablet):
+    carlos, hc = _colaborador(client, "TABSEMREP", "0001")
+    assert _cadastrar(client, hc, "A", 10).json()["resultado"] == "CADASTRADA"
+    t = client.post(f"{P}/totens", json={"nome": "Loja", "filial_id": carlos["filial_id"]}).json()
+    ht = {"X-Totem-Token": t["codigo"], "Authorization": ""}
+    from app.database import SessionLocal
+    from app.modules.folha.v10_ponto import RegistradorPonto
+    with SessionLocal() as db:  # a carga de demonstração pode ter relógio: aqui a filial fica sem nenhum ativo
+        for r in db.query(RegistradorPonto).filter(RegistradorPonto.filial_id == carlos["filial_id"]):
+            r.ativo = False
+        db.commit()
+    e = client.get(f"{P}/totem/estado", headers=ht).json()
+    assert e["registrador"] is False and "relógio de ponto" in e["aviso_registrador"]
+    assert next(x for x in client.get(f"{P}/totens").json() if x["id"] == t["id"])["registrador"] is False
+    d = client.post(f"{P}/totem/desafio", headers=ht)
+    assert d.status_code == 422 and "relógio de ponto" in d.text  # recusa antes de a pessoa olhar para a câmera
+    rep = _registrador(client, carlos["filial_id"], "SIMFACE000000099")
+    assert client.get(f"{P}/totem/estado", headers=ht).json()["registrador"] is True
+    d = client.post(f"{P}/totem/desafio", headers=ht).json()
+    client.put(f"/api/folha/ponto/registradores/{rep['id']}", json={"filial_id": carlos["filial_id"], "modalidade": "SIMULADO",
+                                                                     "identificador": "SIMFACE000000099", "ativo": False})
+    r = client.post(f"{P}/totem/marcar", headers=ht, json={"nonce": d["nonce"], "quadros": _quadros(d, "A", 100)})
+    assert r.status_code == 200, r.text  # reconheceu: a falha do registro não some
+    r = r.json()
+    assert r["resultado"] == "SEM_REGISTRO" and r["nome"] == "Carlos Pereira" and "NÃO foi registrada" in r["mensagem"]
+    assert any(x["resultado"] == "SEM_REGISTRO" for x in client.get(f"{P}/tentativas").json())
