@@ -5,7 +5,7 @@ import Modal from '../components/Modal'
 import { pedirTexto } from '../components/Dialogo'
 import { rotuloCodigo } from '../rotulos'
 
-const SITUACOES = ['GERADA', 'AUTORIZADA', 'REJEITADA', 'DENEGADA', 'CANCELADA']
+const SITUACOES = ['GERADA', 'INDETERMINADA', 'AUTORIZADA', 'REJEITADA', 'DENEGADA', 'CANCELADA']  // claude-2 — sem resposta da SEFAZ
 
 // ---- Monitor de NF-e ---------------------------------------------------------
 
@@ -117,7 +117,7 @@ export function MonitorNFe() {
                 <td title={l.motivo ?? ''}>{l.cstat ?? ''}</td>
                 <td>{l.protocolo ?? ''}</td>
                 <td className="acoes">
-                  {podeTransmitir && (l.status_nfe === 'GERADA' || l.status_nfe === 'REJEITADA') && (
+                  {podeTransmitir && (l.status_nfe === 'GERADA' || l.status_nfe === 'REJEITADA' || l.status_nfe === 'INDETERMINADA') && (
                     <button className="pequeno primario" disabled={ocupado} onClick={() => transmitir(l)}>Transmitir</button>
                   )}
                   {l.status_nfe === 'AUTORIZADA' && podeTransmitir && (

@@ -5,6 +5,7 @@ correção, inutilização de numeração, consulta e status do serviço. Sem co
 """
 from datetime import datetime, timedelta
 
+import httpx  # claude-2 — falha de rede na transmissão vira situação INDETERMINADA
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -17,6 +18,10 @@ from app.modules.fiscal.models import EventoNFe, InutilizacaoNFe
 # status_nfe no movimento
 NAO_SE_APLICA, GERADA, AUTORIZADA, REJEITADA, DENEGADA, CANCELADA, INUTILIZADA = (
     "NAO_SE_APLICA", "GERADA", "AUTORIZADA", "REJEITADA", "DENEGADA", "CANCELADA", "INUTILIZADA")
+# claude-2 — enviada sem resposta da SEFAZ: antes de reenviar, consulta (nunca perde nem duplica a autorização)
+INDETERMINADA = "INDETERMINADA"
+NAO_CONSTA = ("217",)          # NF-e não consta na base da SEFAZ: pode enviar
+DUPLICIDADE_MESMA = ("204",)   # já recebida com esta chave: consultar e guardar o protocolo
 
 PRAZO_CANCELAMENTO = timedelta(hours=24)
 
@@ -48,15 +53,32 @@ def transmitir(db: Session, filial: Filial, mov) -> "Retorno":  # noqa: F821 (mo
         raise RegraNegocio("Conclua o documento antes de transmitir a NF-e")
     if not (mov.chave_acesso and mov.xml_nfe):
         raise RegraNegocio("NF-e ainda não foi gerada para este documento")
-    if mov.status_nfe not in (GERADA, REJEITADA, "CONTINGENCIA"):
+    if mov.status_nfe not in (GERADA, REJEITADA, "CONTINGENCIA", INDETERMINADA):  # claude-2 — INDETERMINADA
         raise RegraNegocio(f"NF-e não pode ser transmitida: situação atual {mov.status_nfe}")
+    if mov.status_nfe == INDETERMINADA:  # claude-2 — a última tentativa ficou sem resposta: pergunta antes
+        ret = _consultar_e_guardar(db, filial, mov)
+        if ret.cstat not in NAO_CONSTA:
+            return ret
     from app.modules.fiscal.dominio10 import exigir_causa_corrigida, registrar_rejeicao
     exigir_causa_corrigida(db, mov)  # v5 10-07: sem retransmitir em laço a mesma NF-e rejeitada
     assinado = _assinar_nfe(db, filial.id, mov.xml_nfe, mov.chave_acesso)
     if mov.tipo.modelo == "65":  # NFC-e: QR Code e URL de consulta depois da assinatura
         from app.modules.fiscal import nfce
         assinado = nfce.inserir_suplemento(db, filial, mov, assinado, _ambiente())
-    ret = sefaz.autorizar(assinado, mov.chave_acesso, filial.uf, _ambiente(), _credencial(db, filial.id))
+    from app.modules.fiscal import esquema  # claude-2 — conferência com o esquema oficial antes de enviar
+    falhas = esquema.erros(assinado)
+    if falhas:
+        raise RegraNegocio("A NF-e não passou na conferência do esquema oficial (" + esquema.PACOTE + ") e não foi "
+                           "enviada à SEFAZ: " + "; ".join(falhas[:5]))
+    try:
+        ret = sefaz.autorizar(assinado, mov.chave_acesso, filial.uf, _ambiente(), _credencial(db, filial.id))
+    except (httpx.TimeoutException, httpx.TransportError) as e:  # claude-2 — pode ter chegado: não reenviar às cegas
+        mov.status_nfe = INDETERMINADA
+        mov.motivo_nfe = f"Sem resposta da SEFAZ ({type(e).__name__}). Na próxima tentativa o sistema consulta antes"[:255]
+        db.flush()
+        return sefaz.Retorno(cstat="000", motivo=mov.motivo_nfe)
+    if ret.cstat in DUPLICIDADE_MESMA:  # claude-2 — a SEFAZ já tem esta nota: guarda a autorização que existe
+        return _consultar_e_guardar(db, filial, mov, assinado, enviada=True)
     mov.cstat_nfe = ret.cstat
     mov.motivo_nfe = (ret.motivo or "")[:255]
     if ret.cstat in sefaz.AUTORIZADA:
@@ -164,8 +186,34 @@ def inutilizar(db: Session, filial: Filial, *, serie: int, num_inicial: int, num
 def consultar(db: Session, filial: Filial, mov) -> dict:
     if not mov.chave_acesso:
         raise RegraNegocio("Documento sem chave de acesso")
-    ret = sefaz.consultar(mov.chave_acesso, filial.uf, _ambiente(), credencial=_credencial(db, filial.id))
-    return {"cstat": ret.cstat, "motivo": ret.motivo, "chave": mov.chave_acesso}
+    ret = _consultar_e_guardar(db, filial, mov)  # claude-2 — autorizada na SEFAZ: a situação no ERP é atualizada
+    return {"cstat": ret.cstat, "motivo": ret.motivo, "chave": mov.chave_acesso, "status_nfe": mov.status_nfe,
+            "protocolo": mov.protocolo_nfe}
+
+
+def _consultar_e_guardar(db: Session, filial: Filial, mov, assinado: str | None = None,
+                         enviada: bool = False) -> "sefaz.Retorno":
+    """claude-2 — consulta a chave na SEFAZ; autorizada e ainda não registrada no ERP → guarda protocolo e nfeProc."""
+    try:
+        ret = sefaz.consultar(mov.chave_acesso, filial.uf, _ambiente(), credencial=_credencial(db, filial.id))
+    except (httpx.TimeoutException, httpx.TransportError):
+        raise RegraNegocio("A SEFAZ continua sem responder. Tente de novo em alguns minutos: a nota não foi reenviada")
+    # só registra quando há motivo para a nota ter chegado à SEFAZ: ficou sem resposta, saiu em contingência ou a
+    # SEFAZ acabou de dizer que já a tem (204)
+    if (ret.cstat in sefaz.AUTORIZADA and ret.protocolo
+            and (mov.status_nfe in (INDETERMINADA, "CONTINGENCIA") or enviada)):
+        if assinado is None and mov.xml_nfe:
+            assinado = _assinar_nfe(db, filial.id, mov.xml_nfe, mov.chave_acesso)
+        mov.status_nfe, mov.cstat_nfe = AUTORIZADA, ret.cstat
+        mov.motivo_nfe = (ret.motivo or "")[:255]
+        mov.protocolo_nfe = ret.protocolo
+        mov.data_autorizacao = datetime.now()
+        if assinado and ret.xml_protocolo:
+            mov.xml_autorizado = eventos.montar_nfeproc(assinado, ret.xml_protocolo, _ambiente())
+    elif ret.cstat in NAO_CONSTA and mov.status_nfe == INDETERMINADA:
+        mov.motivo_nfe = "A SEFAZ não recebeu a nota: pode transmitir de novo"
+    db.flush()
+    return ret
 
 
 def status_servico(db: Session, filial: Filial) -> dict:

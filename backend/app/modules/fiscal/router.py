@@ -412,7 +412,9 @@ def carta_correcao(id: int, dados: CorrecaoIn, ctx: Contexto = Depends(perm(NFE,
 @router.post("/nfe/{id}/consultar")
 def consultar_nfe(id: int, ctx: Contexto = Depends(perm(NFE, "consultar")), db: Session = Depends(get_db)):
     mov = _movimento_nfe(db, id, ctx)
-    return transmissao.consultar(db, _filial_do_movimento(db, mov), mov)
+    r = transmissao.consultar(db, _filial_do_movimento(db, mov), mov)
+    db.commit()  # claude-2 — a consulta pode registrar a autorização que estava sem resposta
+    return r
 
 
 @router.get("/nfe/{id}/eventos", response_model=list[EventoOut])
