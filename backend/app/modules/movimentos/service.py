@@ -262,6 +262,10 @@ def _montar_itens(db: Session, filial: Filial, mov: Movimento, tipo: TipoMovimen
     usa_fiscal = modulos.ativo(db, filial.id, "FISCAL")  # claude-2
     if tipo.calcula_impostos and parceiro is not None and usa_fiscal:  # claude-2
         ctx = fiscal.contexto(db, operacao, filial, parceiro, getattr(dados, "data_emissao", None))  # claude-2
+        if (fiscal_doc and not tipo.documento_terceiro and operacao == "SAIDA" and ctx.uf_origem != ctx.uf_destino
+                and ctx.dest_contribuinte == 9 and not ctx.dest_consumidor_final):  # claude-2 — rejeição 696
+            raise RegraNegocio(f"Venda para outro estado a quem não é contribuinte do ICMS: marque o cliente "
+                               f"{parceiro.nome} como consumidor final (a SEFAZ rejeita com 696)")
         for item, (produto, d) in zip(itens, produtos):
             regra = fiscal.resolver_regra(db, operacao=operacao, tipo_id=tipo.id, uf_destino=ctx.uf_destino,
                                           produto=produto, contribuinte=ctx.dest_contribuinte, filial=filial,
@@ -272,10 +276,16 @@ def _montar_itens(db: Session, filial: Filial, mov: Movimento, tipo: TipoMovimen
             for campo, valor in vars(res).items():
                 if campo != "avisos" and hasattr(item, campo):
                     setattr(item, campo, valor)
-            if (fiscal_doc and not tipo.documento_terceiro and (item.cst_icms or "") in CST_EXIGE_CEST
-                    and not produto.cest):  # claude-2 — rejeição 806: ST exige o CEST do produto
-                raise RegraNegocio(f"Item {item.item}: o produto {produto.codigo} (NCM {produto.ncm}) precisa do CEST "
-                                   f"para a CST {item.cst_icms} (substituição tributária). Informe no cadastro do produto")
+            if fiscal_doc and not tipo.documento_terceiro:  # claude-2 — conferências que a SEFAZ faria
+                from app.modules.fiscal import referencias
+                if (item.cst_icms or "") in CST_EXIGE_CEST and not produto.cest:  # rejeição 806
+                    sug = ", ".join(f"{s['cest']} ({s['descricao'][:40]})" for s in referencias.cest_sugeridos(produto.ncm, 3))
+                    raise RegraNegocio(f"Item {item.item}: o produto {produto.codigo} (NCM {produto.ncm}) precisa do CEST "
+                                       f"para a CST {item.cst_icms} (substituição tributária). Informe no cadastro do "
+                                       "produto" + (f". Pelo Convênio 142/2018: {sug}" if sug else ""))
+                erro_cest = referencias.conferir_cest(produto.cest, produto.ncm)
+                if erro_cest:
+                    raise RegraNegocio(f"Item {item.item}, produto {produto.codigo}: {erro_cest}")
             if d.impostos is not None:
                 if not tipo.documento_terceiro:
                     raise RegraNegocio("Impostos só podem ser informados em notas de terceiros")

@@ -98,6 +98,16 @@ def test_substituicao_tributaria_exige_cest(client, monkeypatch):
     r = _nota(client)
     assert r.status_code == 422 and "CEST" in r.text and "1001" in r.text
     with SessionLocal() as db:
-        db.query(Produto).filter(Produto.codigo == "1001").one().cest = "1008000"
+        prod = db.query(Produto).filter(Produto.codigo == "1001").one()
+        ncm_original = prod.ncm
+        prod.cest = "1008000"  # 10.080.00 = espelhos (NCM 7009) no Convênio 142/2018
+        db.commit()
+    errado = _nota(client)  # CEST que não combina com o NCM do produto: a SEFAZ rejeitaria
+    assert errado.status_code == 422 and "10.080.00" in errado.text, errado.text
+    with SessionLocal() as db:
+        db.query(Produto).filter(Produto.codigo == "1001").one().ncm = "70099100"
         db.commit()
     assert _nota(client).status_code == 201
+    with SessionLocal() as db:
+        db.query(Produto).filter(Produto.codigo == "1001").one().ncm = ncm_original
+        db.commit()

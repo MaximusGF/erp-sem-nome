@@ -24,6 +24,7 @@ def resolver_regra(db: Session, *, operacao: str, tipo_id: int, uf_destino: str,
     Regra com escopo versionado (FIS-002) só vale publicada, na vigência e no escopo da filial."""
     from app.modules.fiscal.regras_escopo import aplicavel
     melhor, melhor_chave = None, None
+    candidatas = []  # claude-2 — duas regras igualmente boas: o sistema não escolhe sozinho
     for r in db.scalars(select(RegraFiscal).where(RegraFiscal.ativo, RegraFiscal.operacao == operacao)):
         if not aplicavel(db, r, data, filial):
             continue
@@ -49,8 +50,14 @@ def resolver_regra(db: Session, *, operacao: str, tipo_id: int, uf_destino: str,
                 continue
             pontos += 1
         chave = (r.prioridade, pontos, -r.id)
+        candidatas.append((r, chave[:2]))
         if melhor_chave is None or chave > melhor_chave:
             melhor, melhor_chave = r, chave
+    iguais = [r for r, k in candidatas if melhor_chave is not None and k == melhor_chave[:2] and r is not melhor]
+    if iguais:  # claude-2
+        raise RegraNegocio(f"Duas regras fiscais servem igualmente para o produto {produto.codigo} (NCM {produto.ncm}) "
+                           f"para {uf_destino}: \"{melhor.descricao}\" e \"{iguais[0].descricao}\". O setor fiscal "
+                           "precisa ajustar a prioridade ou o filtro de uma delas")
     if melhor is None:
         raise RegraNegocio(f"Nenhuma regra fiscal de {operacao.lower()} atende o produto {produto.codigo} "
                            f"(NCM {produto.ncm}) para {uf_destino}")
