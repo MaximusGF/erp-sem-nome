@@ -52,7 +52,9 @@ def parametro_qr(cfg: ConfigNFCe, chave: str, ambiente: int, *, offline: bool = 
         return f"{chave}|3|{ambiente}"
     cid = str(int(cfg.csc_id))
     if offline:
-        dig_hex = base64.b64decode(digest_b64 or "").hex() if digest_b64 else ""
+        # claude-2 — digVal = o DigestValue em base64 (28 caracteres) convertido para hexadecimal, 56 dígitos, como
+        # pede o padrão do esquema oficial (PL_010_V1); antes ia o resumo bruto (40) e a SEFAZ rejeitaria a nota
+        dig_hex = (digest_b64 or "").encode().hex() if digest_b64 else ""
         corpo = f"{chave}|2|{ambiente}|{dia:02d}|{q(valor):.2f}|{dig_hex}|{cid}"
     else:
         corpo = f"{chave}|2|{ambiente}|{cid}"
