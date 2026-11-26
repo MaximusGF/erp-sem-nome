@@ -30,6 +30,7 @@ router = APIRouter(prefix="/fiscal", tags=["Fiscal"], dependencies=[Depends(perm
     "/fiscal/regras-retencao": "FIS_RETENCOES", "/fiscal/retencoes": "FIS_RETENCOES",
     "/fiscal/sped": "FIS_SPED", "/fiscal/reinf": "FIS_SPED", "/fiscal/recebidos": "FIS_RECEBIDOS",
     "/fiscal/fechamento": "FIS_SPED",  # claude-2 — V10 AUT-060
+    "/fiscal/referencias": "*",  # claude-2 — tabelas oficiais (CEST): consulta para quem cadastra produto
 }))])
 NFE = "FIS_NFE"
 
@@ -152,6 +153,8 @@ def _versionar_regra(db: Session, ctx: Contexto, obj: RegraFiscal) -> None:
     guardar_versao_regra(db, ctx, obj)  # v5 10-03: a versão anterior fica guardada
 
 
+from app.modules.fiscal import referencias as _referencias  # noqa: E402 — claude-2: modelos de regra e tabelas oficiais
+router.include_router(_referencias.router)  # claude-2 — antes do CRUD, para /regras/modelos não cair em /regras/{id}
 router.include_router(crud_router(model=RegraFiscal, schema_in=RegraIn, schema_out=RegraOut, prefix="/regras",
                                   tag="Fiscal", recurso="FIS_REGRAS", busca=("descricao", "ncm_prefixo", "cfop_interno"),
                                   filtros_bool=("ativo",), ordem=RegraFiscal.descricao, validar=_versionar_regra))

@@ -39,8 +39,9 @@ _POR_CODIGO = {
 def classificar(cstat: str | None) -> dict:
     cat = _POR_CODIGO.get(str(cstat or ""), "OUTRA")
     desc, sugestao, link = CATEGORIAS[cat]
+    from app.modules.fiscal.referencias import texto_oficial  # claude-2 — texto oficial do código (MOC 7.0)
     return {"categoria": cat, "categoria_descricao": desc, "sugestao": sugestao, "link": link,
-            "transitoria": str(cstat) in TRANSITORIAS}
+            "transitoria": str(cstat) in TRANSITORIAS, "texto_oficial": texto_oficial(cstat)}
 
 
 class RetentativaNFe(Base):

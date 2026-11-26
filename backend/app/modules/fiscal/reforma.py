@@ -55,6 +55,10 @@ def validar_parametro(dados: dict) -> None:
         raise RegraNegocio("A reforma começa em 2026")
     if len(dados.get("cst_padrao") or "000") != 3 or len(dados.get("cclass_trib_padrao") or "000001") != 6:
         raise RegraNegocio("CST tem 3 dígitos e cClassTrib, 6")
+    from app.modules.fiscal.referencias import conferir_cclass  # claude-2 — par CST × cClassTrib da tabela oficial
+    erro = conferir_cclass(dados.get("cst_padrao") or "000", dados.get("cclass_trib_padrao") or "000001")
+    if erro:
+        raise RegraNegocio(erro)
 
 
 def _vigente(modelo, db: Session, ncm: str | None, data: date):
@@ -101,6 +105,10 @@ def item(db: Session, it, data: date, p: Parametro | None = None) -> dict:
     s = seletivo(db, ncm, data) if p.imposto_seletivo_ativo else None
     base_is = it.valor_bruto - (it.valor_desconto or ZERO) + (it.valor_frete or ZERO) + (it.valor_seguro or ZERO) \
         + (it.valor_outras or ZERO)
+    from app.modules.fiscal.referencias import conferir_cclass  # claude-2 — par inválido seria rejeitado pela SEFAZ
+    erro = conferir_cclass(c.cst if c else p.cst_padrao, c.cclass_trib if c else p.cclass_trib_padrao)
+    if erro:
+        raise RegraNegocio(f"{erro}. Corrija em Fiscal › Reforma tributária")
     return {
         "cst": c.cst if c else p.cst_padrao, "cclass_trib": c.cclass_trib if c else p.cclass_trib_padrao,
         "reducao": reducao, "base": base,
