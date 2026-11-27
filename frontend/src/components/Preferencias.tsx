@@ -5,6 +5,8 @@ import Modal from './Modal'
 type Grupo<K extends keyof Aparencia> = { chave: K; titulo: string; ajuda: string; opcoes: [Aparencia[K], string][] }
 
 const GRUPOS: Grupo<keyof Aparencia>[] = [
+  { chave: 'tema', titulo: 'Tema', ajuda: 'Automático acompanha o claro/escuro do aparelho; ou fixe um dos dois.',
+    opcoes: [['auto', 'Automático'], ['claro', 'Claro'], ['escuro', 'Escuro']] },
   { chave: 'densidade', titulo: 'Densidade', ajuda: 'Compacta mostra mais linhas por tela; confortável dá mais respiro.',
     opcoes: [['confortavel', 'Confortável'], ['compacta', 'Compacta']] },
   { chave: 'texto', titulo: 'Tamanho do texto', ajuda: 'Aumenta textos, campos e tabelas de todas as telas.',

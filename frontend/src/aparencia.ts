@@ -8,8 +8,9 @@ export type Aparencia = {
   movimento: 'padrao' | 'reduzido'
   texto: 'normal' | 'grande'
   painel: 'fixo' | 'recolhido' // painel contextual do menu sempre aberto ou só quando chamado
+  tema: 'auto' | 'claro' | 'escuro' // automático segue o aparelho (claro/escuro do sistema)
 }
-export const APARENCIA_PADRAO: Aparencia = { densidade: 'confortavel', vidro: true, movimento: 'padrao', texto: 'normal', painel: 'fixo' }
+export const APARENCIA_PADRAO: Aparencia = { densidade: 'confortavel', vidro: true, movimento: 'padrao', texto: 'normal', painel: 'fixo', tema: 'auto' }
 
 const ouvintes = new Set<() => void>()
 let usuarioAtual: number | null = null
@@ -22,6 +23,21 @@ function aplicar(a: Aparencia) {
   h.dataset.vidro = a.vidro ? 'sim' : 'nao'
   h.dataset.movimento = a.movimento
   h.dataset.texto = a.texto
+  temaEscolhido = a.tema
+  aplicarTema()
+}
+
+// tema: o CSS só conhece data-theme="light|dark"; "automático" acompanha o aparelho e muda junto quando ele muda
+let temaEscolhido: Aparencia['tema'] = 'auto'
+const escuroNoSistema = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null
+function aplicarTema() {
+  const escuro = temaEscolhido === 'escuro' || (temaEscolhido === 'auto' && !!escuroNoSistema?.matches)
+  document.documentElement.dataset.theme = escuro ? 'dark' : 'light'
+}
+/** Antes do login (sem preferência de usuário): segue o aparelho. */
+export function aplicarTemaInicial() {
+  aplicarTema()
+  escuroNoSistema?.addEventListener?.('change', aplicarTema)
 }
 
 /** Lê as preferências do usuário que entrou e aplica no documento. */

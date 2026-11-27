@@ -1,6 +1,6 @@
 // BI analytics e inteligência (Atlas ERP-0384 a ERP-0396) — claude-1
 // Gráficos em SVG/CSS próprios (sem biblioteca): uma série em azul, duas séries com legenda, rótulos no texto.
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useId, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api, baixar, brl, dataBR, hoje, inicioMes, num } from '../api'
 import Modal from '../components/Modal'
@@ -68,19 +68,21 @@ export function Colunas({ rotulos, valores, unidade, meta, altura = 260 }: { rot
   const y = (v: number) => base - ((v - min) / (max - min)) * (base - topo)
   const larg = (W - esq - 8) / Math.max(1, vs.length)
   const barra = Math.min(36, larg * 0.6)
+  const gid = useId().replace(/:/g, '')  // Liquid Glass: degradê vertical da cor da série, estilo Apple
   if (!vs.some(v => v !== 0)) return <div className="vazio grafico-vazio">Sem movimento no período.</div>  // claude-2
   return <svg className="bi-grafico" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Gráfico de colunas">
-    {marcas.map((m, i) => <g key={i}><line x1={esq} x2={W - 4} y1={y(m)} y2={y(m)} stroke="var(--bi-grade, #e6e3da)" /><text x={esq - 6} y={y(m) + 4} textAnchor="end">{compacto(m)}</text></g>)}
+    <defs><linearGradient id={`col${gid}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={COR1} /><stop offset="1" stopColor={COR1} stopOpacity={0.62} /></linearGradient></defs>
+    {marcas.map((m, i) => <g key={i}><line x1={esq} x2={W - 4} y1={y(m)} y2={y(m)} stroke="var(--bi-grade, #e6e3da)" strokeDasharray={m === 0 ? undefined : '3 4'} /><text x={esq - 6} y={y(m) + 4} textAnchor="end">{compacto(m)}</text></g>)}
     {vs.map((v, i) => {
-      const x = esq + i * larg + (larg - barra) / 2, y0 = y(0), y1 = y(v), h = Math.abs(y0 - y1), r = Math.min(4, h)
+      const x = esq + i * larg + (larg - barra) / 2, y0 = y(0), y1 = y(v), h = Math.abs(y0 - y1), r = Math.min(barra * 0.32, 8, h)
       const d = v >= 0 ? `M${x},${y0} V${y1 + r} Q${x},${y1} ${x + r},${y1} H${x + barra - r} Q${x + barra},${y1} ${x + barra},${y1 + r} V${y0} Z`
         : `M${x},${y0} V${y1 - r} Q${x},${y1} ${x + r},${y1} H${x + barra - r} Q${x + barra},${y1} ${x + barra},${y1 - r} V${y0} Z`
       return <g key={i}>
-        <path className="alvo" d={d} fill={v < 0 ? 'var(--danger)' : COR1}><title>{`${rotulos[i]}: ${fmt(valores[i], unidade)}`}</title></path>
+        <path className="alvo" d={d} fill={v < 0 ? 'var(--danger)' : `url(#col${gid})`}><title>{`${rotulos[i]}: ${fmt(valores[i], unidade)}`}</title></path>
         {(vs.length <= 12 || i % Math.ceil(vs.length / 12) === 0) && <text x={x + barra / 2} y={H - 8} textAnchor="middle">{rotulos[i]}</text>}
       </g>
     })}
-    {meta !== undefined && meta !== null && <g><line x1={esq} x2={W - 4} y1={y(meta)} y2={y(meta)} stroke="var(--text)" strokeDasharray="4 4" /><text x={W - 6} y={y(meta) - 4} textAnchor="end">Meta {compacto(meta)}</text></g>}
+    {meta !== undefined && meta !== null && <g><line x1={esq} x2={W - 4} y1={y(meta)} y2={y(meta)} stroke="var(--bi-serie-2, var(--text))" strokeWidth={1.5} strokeDasharray="6 5" /><text x={W - 6} y={y(meta) - 4} textAnchor="end">Meta {compacto(meta)}</text></g>}
   </svg>
 }
 
@@ -93,19 +95,29 @@ export function Linhas({ rotulos, series, faixa, unidade }: { rotulos: string[];
   const passo = (W - esq - 16) / Math.max(1, rotulos.length - 1)
   const x = (i: number) => esq + 8 + i * passo
   const [foco, setFoco] = useState<number | null>(null)
+  const gid = useId().replace(/:/g, '')
+  const curva = (p: [number, number][]) => p.length < 2 ? '' : p.reduce((d, [px, py], i) => {  // Catmull-Rom → Bézier (curva suave da Apple)
+    if (i === 0) return `M${px},${py}`
+    const [x0, y0] = p[Math.max(0, i - 2)], [x1, y1] = p[i - 1], [x3, y3] = p[Math.min(p.length - 1, i + 1)]
+    return `${d} C${x1 + (px - x0) / 6},${y1 + (py - y0) / 6} ${px - (x3 - x1) / 6},${py - (y3 - y1) / 6} ${px},${py}`
+  }, '')
   const faixaPts = (faixa ?? []).map((f, i) => f ? { i, ...f } : null).filter(Boolean) as { i: number; inf: number; sup: number }[]
   if (!todos.some(v => v !== 0)) return <div className="vazio grafico-vazio">Sem movimento no período.</div>  // claude-2
   return <>
     {series.length > 1 && <div className="bi-legenda">{series.map(s => <span key={s.nome}><i style={{ background: s.cor }} />{s.nome}</span>)}
       {faixaPts.length > 0 && <span><i style={{ background: 'var(--bi-faixa)', height: 10 }} />Intervalo de confiança</span>}</div>}
     <svg className="bi-grafico" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Gráfico de linhas" onMouseLeave={() => setFoco(null)}>
-      {marcas.map((m, i) => <g key={i}><line x1={esq} x2={W - 4} y1={y(m)} y2={y(m)} stroke="var(--bi-grade, #e6e3da)" /><text x={esq - 6} y={y(m) + 4} textAnchor="end">{compacto(m)}</text></g>)}
+      {marcas.map((m, i) => <g key={i}><line x1={esq} x2={W - 4} y1={y(m)} y2={y(m)} stroke="var(--bi-grade, #e6e3da)" strokeDasharray={m === 0 ? undefined : '3 4'} /><text x={esq - 6} y={y(m) + 4} textAnchor="end">{compacto(m)}</text></g>)}
       {faixaPts.length > 1 && <path d={`M${faixaPts.map(p => `${x(p.i)},${y(p.sup)}`).join(' L')} L${[...faixaPts].reverse().map(p => `${x(p.i)},${y(p.inf)}`).join(' L')} Z`} fill="var(--bi-faixa)" />}
-      {series.map(s => {
-        const pts = s.valores.map((v, i) => v === null ? null : `${x(i)},${y(v)}`).filter(Boolean)
+      {series.map((s, k) => {
+        const pts = s.valores.map((v, i) => v === null ? null : [x(i), y(v)] as [number, number]).filter((p): p is [number, number] => p !== null)
+        const d = curva(pts)
+        const area = k === 0 && !s.tracejada && pts.length > 1
         return <g key={s.nome}>
-          <polyline points={pts.join(' ')} fill="none" stroke={s.cor} strokeWidth={2} strokeDasharray={s.tracejada ? '5 4' : undefined} />
-          {s.valores.map((v, i) => v === null ? null : <circle key={i} cx={x(i)} cy={y(v)} r={foco === i ? 5 : 4} fill={s.cor} stroke="var(--surface)" strokeWidth={2} />)}
+          {area && <><defs><linearGradient id={`area${gid}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={s.cor} stopOpacity={0.24} /><stop offset="1" stopColor={s.cor} stopOpacity={0} /></linearGradient></defs>
+            <path d={`${d} L${pts[pts.length - 1][0]},${base} L${pts[0][0]},${base} Z`} fill={`url(#area${gid})`} /></>}
+          <path d={d} fill="none" stroke={s.cor} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={s.tracejada ? '5 4' : undefined} />
+          {s.valores.map((v, i) => v === null ? null : <circle key={i} cx={x(i)} cy={y(v)} r={foco === i ? 5.5 : 3} fill={foco === i ? 'var(--surface)' : s.cor} stroke={s.cor} strokeWidth={foco === i ? 3 : 0} />)}
         </g>
       })}
       {rotulos.map((r, i) => <g key={i}>
@@ -115,7 +127,7 @@ export function Linhas({ rotulos, series, faixa, unidade }: { rotulos: string[];
             ...(faixa?.[i] ? [`Intervalo: ${fmt(faixa[i]!.inf, unidade)} a ${fmt(faixa[i]!.sup, unidade)}`] : [])].join('\n')}</title>
         </rect>
       </g>)}
-      {foco !== null && <line x1={x(foco)} x2={x(foco)} y1={topo} y2={base} stroke="var(--muted)" strokeDasharray="2 3" pointerEvents="none" />}
+      {foco !== null && <line x1={x(foco)} x2={x(foco)} y1={topo} y2={base} stroke="var(--muted)" strokeOpacity={0.5} pointerEvents="none" />}
     </svg>
   </>
 }
@@ -140,10 +152,10 @@ export function Medidor({ valor, meta, unidade, situacao }: { valor: number | nu
   const [mx1, my1] = ponto(Math.min(1, (meta ?? 0) / teto), 70), [mx2, my2] = ponto(Math.min(1, (meta ?? 0) / teto), 92)
   const cor = situacao === 'CRITICO' ? 'var(--danger)' : situacao === 'ATENCAO' ? 'var(--warning)' : COR1
   return <svg className="bi-grafico" viewBox="0 0 200 120" role="img" aria-label={`Medidor: ${fmt(valor, unidade)} de meta ${fmt(meta, unidade)}`} style={{ maxWidth: 240, margin: '0 auto' }}>
-    <path d="M20,100 A80,80 0 0 1 180,100" fill="none" stroke="var(--surface-2)" strokeWidth={14} strokeLinecap="round" />
-    {frac > 0 && <path d={`M20,100 A80,80 0 0 1 ${ax},${ay}`} fill="none" stroke={cor} strokeWidth={14} strokeLinecap="round" />}
+    <path d="M20,100 A80,80 0 0 1 180,100" fill="none" stroke="var(--bi-trilho, var(--surface-2))" strokeWidth={16} strokeLinecap="round" />
+    {frac > 0 && <path d={`M20,100 A80,80 0 0 1 ${ax},${ay}`} fill="none" stroke={cor} strokeWidth={16} strokeLinecap="round" />}
     {meta !== null && <line x1={mx1} y1={my1} x2={mx2} y2={my2} stroke="var(--text)" strokeWidth={2} />}
-    <text x={100} y={92} textAnchor="middle" style={{ fill: 'var(--text)', fontSize: 15, fontWeight: 600 }}>{fmt(valor, unidade)}</text>
+    <text x={100} y={92} textAnchor="middle" style={{ fill: 'var(--text)', fontSize: 17, fontWeight: 650, letterSpacing: '-.02em' }}>{fmt(valor, unidade)}</text>
     <text x={100} y={112} textAnchor="middle">meta {fmt(meta, unidade)}</text>
   </svg>
 }
