@@ -129,13 +129,14 @@ const D2 = modulo(() => import('./pages/rh_v10_d2')) // claude-2 — V10 pacote 
 const PF = modulo(() => import('./pages/ponto_facial')) // claude-2 — ponto facial (piloto)
 const GestorImediato = lazy(() => import('./pages/gestor_imediato'))  // claude-2 — gestor imediato
 const ModulosEmpresa = lazy(() => import('./pages/modulos_empresa'))  // claude-2 — módulos em uso por empresa
+const CadastrosGrupo = lazy(() => import('./pages/cadastros_grupo'))  // claude-2 — PT10 (27/11): distribuição pelo administrador
 const V10E = modulo(() => import('./pages/v10_pacote_e')) // claude-2 — V10 pacote E
 const PortalCliente = lazy(() => import('./pages/portal_cliente'))
 const PortalFornecedor = lazy(() => import('./pages/portal_fornecedor'))
 
 const ROTAS: [string, React.ReactNode][] = [
   ['/financeiro/fluxo-diario', <FluxoDiario />],  // claude-2 — fluxo de caixa diário
-  ['/meu-espaco/ponto-facial', <PF.MeuPontoFacial />], ['/folha/ponto-facial', <PF.GestaoPontoFacial />], ['/folha/ponto-facial/minha-area', <PF.MinhaAreaPonto />], ['/folha/gestores', <GestorImediato />], ['/config/modulos', <ModulosEmpresa />],  // claude-2 — ponto facial (piloto), gestor, módulos em uso
+  ['/meu-espaco/ponto-facial', <PF.MeuPontoFacial />], ['/folha/ponto-facial', <PF.GestaoPontoFacial />], ['/folha/ponto-facial/minha-area', <PF.MinhaAreaPonto />], ['/folha/gestores', <GestorImediato />], ['/config/modulos', <ModulosEmpresa />], ['/config/cadastros-grupo', <CadastrosGrupo />],  // claude-2 — ponto facial (piloto), gestor, módulos em uso
   ['/', <Dashboard />], ['/area/:id', <Area />],
   // claude-1 — comercial
   ['/crm/leads', <Crm.Leads />], ['/crm/oportunidades', <Crm.Oportunidades />], ['/crm/carteira', <Crm.Carteira />], ['/crm/arquitetos', <Crm.FichaArquiteto />], ['/crm/qr-evento', <Crm.QrEvento />], // claude-2 — V10 pacote C

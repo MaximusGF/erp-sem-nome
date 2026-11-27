@@ -182,12 +182,11 @@ def definir_perfil_padrao(id: int, dados: PerfilPadraoIn, ctx: Contexto = Depend
     """Perfil que a mudança de cargo SOLICITA (não concede) para quem passa a ocupar o cargo."""
     from app.modules.folha.models import Cargo
     from app.modules.seguranca.models import Perfil
-    c = db.get(Cargo, id)
-    if c is None:
-        raise HTTPException(404, "Cargo não encontrado")
+    from app import grupo
+    c = grupo.exigir_alteravel(db.get(Cargo, id), ctx, "Cargo")  # claude-2 — PT10
     if dados.perfil_id is not None:
         p = db.get(Perfil, dados.perfil_id)
-        if p is None or not p.ativo:
+        if p is None or not p.ativo or not grupo.visivel(p, ctx):
             raise HTTPException(422, "Perfil inexistente ou inativo")
     c.perfil_padrao_id = dados.perfil_id
     db.commit()
@@ -203,9 +202,8 @@ def marcar_privilegiado(id: int, dados: PrivilegiadoIn, ctx: Contexto = Depends(
                         db: Session = Depends(get_db)):
     """Perfil privilegiado nunca é concedido direto na admissão: vira solicitação aprovada por outras pessoas."""
     from app.modules.seguranca.models import Perfil
-    p = db.get(Perfil, id)
-    if p is None:
-        raise HTTPException(404, "Perfil não encontrado")
+    from app import grupo
+    p = grupo.exigir_alteravel(db.get(Perfil, id), ctx, "Perfil")  # claude-2 — PT10
     p.privilegiado = dados.privilegiado
     db.commit()
     return {"id": p.id, "privilegiado": p.privilegiado}

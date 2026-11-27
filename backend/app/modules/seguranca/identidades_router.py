@@ -619,9 +619,28 @@ def obter_provedor(id: int, ctx: Contexto = Depends(perm("SEG_SSO", "consultar")
     return _provedor_out(db, p)
 
 
+SSO_DESTINO = ("emissor", "authorization_endpoint", "token_endpoint", "userinfo_endpoint", "jwks_uri")
+
+
+def _so_admin_gere_sso(ctx: Contexto) -> None:
+    """claude-2 — pentest CL06: o provedor de SSO vale para TODAS as empresas e decide quem entra como quem (o login
+    acha o usuário pelo e-mail do id_token). Quem tinha SEG_SSO numa única empresa trocava emissor/JWKS por um provedor
+    próprio e podia entrar como qualquer usuário, inclusive o administrador. Só o administrador geral gere provedores."""
+    if not ctx.usuario.admin:
+        raise HTTPException(403, "Provedores de SSO valem para todas as empresas: só o administrador geral os altera")
+
+
 def _salvar_provedor(db: Session, dados: ProvedorIn, p: ProvedorIdentidade | None) -> dict:
     aut.validar_provedor({**dados.model_dump(), "estado_conector": p.estado_conector if p else "RASCUNHO",
                           "mapeamentos": [m.model_dump() for m in dados.mapeamentos]})
+    from app.modules.seguranca.destinos import exigir_url_permitida
+    for campo in ("authorization_endpoint", "token_endpoint", "userinfo_endpoint", "jwks_uri"):
+        if getattr(dados, campo):
+            exigir_url_permitida(getattr(dados, campo), f"SSO ({campo})")
+    # claude-2 — pentest CL05: endereço novo com o client secret em branco mandava o segredo guardado ao novo destino
+    if p is not None and p.client_secret and not dados.client_secret and any(
+            (getattr(dados, c) or None) != (getattr(p, c) or None) for c in SSO_DESTINO):
+        p.client_secret = None
     if db.scalar(select(ProvedorIdentidade.id).where(ProvedorIdentidade.codigo == dados.codigo,
                                                      ProvedorIdentidade.id != (p.id if p else 0))):
         raise RegraNegocio("Código de provedor já utilizado")
@@ -645,12 +664,14 @@ def _salvar_provedor(db: Session, dados: ProvedorIn, p: ProvedorIdentidade | Non
 @router.post("/seguranca/sso/provedores", status_code=201)
 def criar_provedor(dados: ProvedorIn, ctx: Contexto = Depends(perm("SEG_SSO", "incluir")),
                    db: Session = Depends(get_db)):
+    _so_admin_gere_sso(ctx)
     return _salvar_provedor(db, dados, None)
 
 
 @router.put("/seguranca/sso/provedores/{id}")
 def alterar_provedor(id: int, dados: ProvedorIn, ctx: Contexto = Depends(perm("SEG_SSO", "alterar")),
                      db: Session = Depends(get_db)):
+    _so_admin_gere_sso(ctx)
     p = db.get(ProvedorIdentidade, id)
     if p is None:
         raise HTTPException(404, "Provedor não encontrado")
@@ -659,6 +680,7 @@ def alterar_provedor(id: int, dados: ProvedorIn, ctx: Contexto = Depends(perm("S
 
 @router.post("/seguranca/sso/provedores/{id}/ativar")
 def ativar_provedor(id: int, ctx: Contexto = Depends(perm("SEG_SSO", "ativar")), db: Session = Depends(get_db)):
+    _so_admin_gere_sso(ctx)
     p = db.get(ProvedorIdentidade, id)
     if p is None:
         raise HTTPException(404, "Provedor não encontrado")
@@ -670,6 +692,7 @@ def ativar_provedor(id: int, ctx: Contexto = Depends(perm("SEG_SSO", "ativar")),
 
 @router.post("/seguranca/sso/provedores/{id}/inativar")
 def inativar_provedor(id: int, ctx: Contexto = Depends(perm("SEG_SSO", "ativar")), db: Session = Depends(get_db)):
+    _so_admin_gere_sso(ctx)
     p = db.get(ProvedorIdentidade, id)
     if p is None:
         raise HTTPException(404, "Provedor não encontrado")
@@ -913,8 +936,13 @@ def historico_sessoes(usuario_id: int | None = None, limit: int = Query(300, le=
         .outerjoin(Dispositivo, Dispositivo.id == SessaoDetalhe.dispositivo_id).order_by(Sessao.id.desc()).limit(limit)
     if usuario_id:
         stmt = stmt.where(Sessao.usuario_id == usuario_id)
-    saida = []
+    saida, alcance = [], {}
     for s, det, disp in db.execute(stmt):
+        # claude-2 — pentest CL01: o histórico seguia sem o filtro do PT07 e mostrava sessões de qualquer usuário
+        if s.usuario_id not in alcance:
+            alcance[s.usuario_id] = _sessao_administravel(db, ctx, s)
+        if not alcance[s.usuario_id]:
+            continue
         situacao = "REVOGADA" if s.revogada else "EXPIRADA" if s.expira_em <= momento else "ATIVA"
         saida.append({"id": s.id, "usuario_id": s.usuario_id, "usuario": nomes.get(s.usuario_id),
                       "dispositivo": disp.descricao if disp else None, "dispositivo_id": disp.id if disp else None,

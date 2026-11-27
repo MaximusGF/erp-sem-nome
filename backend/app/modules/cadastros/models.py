@@ -9,6 +9,8 @@ from app.database import Base, Timestamped
 
 class GrupoParceiro(Timestamped, Base):
     __tablename__ = "grupos_parceiro"
+    # claude-2 — decisão de 27/11 (PT10): vazio = do grupo (só o administrador altera/distribui); preenchido = da empresa
+    coligada_id: Mapped[int | None] = mapped_column(ForeignKey("coligadas.id"), index=True)
 
     codigo: Mapped[str] = mapped_column(String(10), unique=True)
     descricao: Mapped[str] = mapped_column(String(80))
@@ -16,6 +18,8 @@ class GrupoParceiro(Timestamped, Base):
 
 class Regiao(Timestamped, Base):
     __tablename__ = "regioes"
+    # claude-2 — decisão de 27/11 (PT10): vazio = do grupo (só o administrador altera/distribui); preenchido = da empresa
+    coligada_id: Mapped[int | None] = mapped_column(ForeignKey("coligadas.id"), index=True)
 
     codigo: Mapped[str] = mapped_column(String(10), unique=True)
     descricao: Mapped[str] = mapped_column(String(80))
@@ -60,6 +64,8 @@ class Parceiro(Timestamped, Base):
 
 class GrupoEstoque(Timestamped, Base):
     __tablename__ = "grupos_estoque"
+    # claude-2 — decisão de 27/11 (PT10): vazio = do grupo (só o administrador altera/distribui); preenchido = da empresa
+    coligada_id: Mapped[int | None] = mapped_column(ForeignKey("coligadas.id"), index=True)
 
     codigo: Mapped[str] = mapped_column(String(10), unique=True)
     descricao: Mapped[str] = mapped_column(String(80))

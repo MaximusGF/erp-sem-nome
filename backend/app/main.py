@@ -121,6 +121,26 @@ instalar_log_alteracoes()
 CHAVE_SUBIDA = 720_261_102  # advisory lock da preparação do banco (vários workers sobem juntos)
 
 
+def _usuario_das_consultas() -> None:
+    """claude-2 — pentest CL04: as consultas SQL só ficam presas ao usuário somente leitura (sem SELECT nas tabelas de
+    senha, sessão, segredo e certificado) se ele existir com as permissões certas; antes ninguém chamava a configuração.
+    Sem CONSULTA_DB_USER a consulta roda com o usuário principal em transação READ ONLY (só a análise do texto protege)."""
+    import logging
+    from app.modules.consultas import executor
+    log = logging.getLogger("erp.consultas")
+    if engine.dialect.name != "postgresql":
+        return
+    if not settings.consulta_usuario:
+        log.warning("CONSULTA_DB_USER não definido: consultas SQL usam o usuário principal do banco (READ ONLY). "
+                    "Defina CONSULTA_DB_USER/CONSULTA_DB_PASSWORD para isolar tabelas de senha e segredos.")
+        return
+    try:
+        executor.configurar_usuario_somente_leitura()
+    except Exception as exc:  # noqa: BLE001 — a subida não cai por falta de permissão para criar o papel
+        log.error("Não foi possível configurar o usuário somente leitura das consultas (%s): %s",
+                  settings.consulta_usuario, exc)
+
+
 def _preparar_banco() -> None:
     """create_all e carga inicial. Com vários workers no PostgreSQL, um de cada vez (advisory lock): o primeiro cria,
     os outros encontram tudo pronto."""
@@ -128,6 +148,7 @@ def _preparar_banco() -> None:
         Base.metadata.create_all(engine)
         with SessionLocal() as db:
             seed.executar(db)
+        _usuario_das_consultas()
     if engine.dialect.name != "postgresql":
         preparar()
         return
@@ -295,6 +316,8 @@ from app.modules.folha.gestor_imediato import router as gestor_imediato_router  
 api.include_router(gestor_imediato_router)  # claude-2 — gestor imediato
 from app.modules.modulos_empresa.service import router as modulos_empresa_router  # noqa: E402  claude-2 — módulos em uso
 api.include_router(modulos_empresa_router)  # claude-2 — módulos em uso por filial
+from app.modules.cadastros.distribuicao import router as distribuicao_router  # noqa: E402  claude-2 — PT10 (27/11)
+api.include_router(distribuicao_router)  # claude-2 — o administrador distribui os cadastros do grupo entre as empresas
 
 
 @api.get("/health", tags=["Core"])

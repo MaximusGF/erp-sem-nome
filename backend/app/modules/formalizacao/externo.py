@@ -156,7 +156,7 @@ def criar_rascunho(db: Session, orcamento: OrcamentoExterno, *, coligada_id: int
             tipo_projeto=str(payload.get("tipoProjeto") or "RESIDENCIAL")[:20],
             endereco_obra=str(payload.get("enderecoObra") or "")[:200] or None,
             responsavel_comercial_id=usuario_id, origem=orcamento.origem,
-            origem_externa_id=orcamento.external_project_id)
+            origem_externa_id=orcamento.external_project_id, coligada_id=coligada_id)  # claude-2 — PT09 (27/11)
         db.add(dossie)
         db.flush()
 

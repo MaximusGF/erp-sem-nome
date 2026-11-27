@@ -19,6 +19,8 @@ FORMAS_PAGAMENTO = ("DINHEIRO", "CHEQUE", "TED", "PIX", "BOLETO", "CARTAO", "DEB
 class TipoDocumento(Timestamped, Base):
     """Tipo de documento financeiro (duplicata, boleto, nota promissória, aluguel...)."""
     __tablename__ = "tipos_documento"
+    # claude-2 — decisão de 27/11 (PT10): vazio = do grupo (só o administrador altera/distribui); preenchido = da empresa
+    coligada_id: Mapped[int | None] = mapped_column(ForeignKey("coligadas.id"), index=True)
 
     codigo: Mapped[str] = mapped_column(String(10), unique=True)
     descricao: Mapped[str] = mapped_column(String(80))

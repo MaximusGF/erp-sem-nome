@@ -14,6 +14,8 @@ ATENDIDO_PARCIAL, ATENDIDO, ENCERRADO, CANCELADO = "ATENDIDO_PARCIAL", "ATENDIDO
 class TipoMovimento(Timestamped, Base):
     """Parametrização de um documento (equivalente aos tipos de movimento do RM Nucleus)."""
     __tablename__ = "tipos_movimento"
+    # claude-2 — decisão de 27/11 (PT10): vazio = do grupo (só o administrador altera/distribui); preenchido = da empresa
+    coligada_id: Mapped[int | None] = mapped_column(ForeignKey("coligadas.id"), index=True)
 
     codigo: Mapped[str] = mapped_column(String(10), unique=True)  # ex.: 2.2.01
     descricao: Mapped[str] = mapped_column(String(80))

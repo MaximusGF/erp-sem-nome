@@ -326,9 +326,8 @@ def criar_contrato_do_dossie(dados: DoDossieIn, ctx: Contexto = Depends(perm("EN
     """Cria o contrato da engenharia a partir do dossiê (cliente, arquiteto, endereço e ambientes da formalização)."""
     from app.modules.engenharia import formalizacao_v10 as f10
     from app.modules.formalizacao.models import DossieProjeto, Formalizacao, LIBERADA, EM_SUPRIMENTOS, REVISAO_TECNICA
-    d = db.get(DossieProjeto, dados.dossie_id)
-    if d is None:
-        raise HTTPException(404, "Dossiê não encontrado")
+    from app.modules.formalizacao import service as _fs
+    d = _fs.dossie_visivel(db, ctx, dados.dossie_id)  # claude-2 — PT09 (27/11)
     st = select(Formalizacao).where(Formalizacao.dossie_id == d.id, Formalizacao.coligada_id == ctx.coligada.id)
     if dados.formalizacao_id:
         st = st.where(Formalizacao.id == dados.formalizacao_id)

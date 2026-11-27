@@ -45,11 +45,11 @@ def _param_contabil(db: Session, coligada_id: int, chave: str) -> int:
 # ---- Crédito ------------------------------------------------------------------
 
 def analisar_credito(db: Session, parceiro: Parceiro, valor: Decimal, hoje: date | None = None,
-                     condicao_id: int | None = None) -> None:
+                     condicao_id: int | None = None, coligada_id: int | None = None) -> None:
     """Bloqueio manual, limites (geral, por condição e do grupo), vencidos além da tolerância e regras
     parametrizadas do crédito (Cadastros → Crédito de clientes). Erra com o primeiro motivo."""
     from app.modules.cadastros.mestres import motivos_credito
-    motivos = motivos_credito(db, parceiro, valor, condicao_id, hoje)
+    motivos = motivos_credito(db, parceiro, valor, condicao_id, hoje, coligada_id)  # claude-2 — CL03: só a empresa
     if motivos:
         # v5 08-03: exceção aprovada por outra pessoa cobre limite/vencidos/risco (nunca bloqueio manual), uma vez
         manual = any("bloquead" in m for m in motivos)

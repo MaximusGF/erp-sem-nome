@@ -333,7 +333,8 @@ def _verificar_credito(db: Session, mov: Movimento) -> None:
     if not modulos.ativo(db, mov.filial_id, "FINANCEIRO"):  # claude-2
         return  # claude-2
     if mov.tipo.verifica_credito and mov.parceiro and mov.condicao_pagamento and not mov.condicao_pagamento.a_vista:
-        financeiro.analisar_credito(db, mov.parceiro, mov.valor_total)
+        financeiro.analisar_credito(db, mov.parceiro, mov.valor_total,  # claude-2 — CL03: crédito na empresa
+                                    coligada_id=db.get(Filial, mov.filial_id).coligada_id)
 
 
 def aprovar(db: Session, mov: Movimento) -> Movimento:

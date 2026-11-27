@@ -157,7 +157,7 @@ from app.modules.fiscal import referencias as _referencias  # noqa: E402 — cla
 router.include_router(_referencias.router)  # claude-2 — antes do CRUD, para /regras/modelos não cair em /regras/{id}
 router.include_router(crud_router(model=RegraFiscal, schema_in=RegraIn, schema_out=RegraOut, prefix="/regras",
                                   tag="Fiscal", recurso="FIS_REGRAS", busca=("descricao", "ncm_prefixo", "cfop_interno"),
-                                  filtros_bool=("ativo",), ordem=RegraFiscal.descricao, validar=_versionar_regra))
+                                  filtros_bool=("ativo",), ordem=RegraFiscal.descricao, validar=_versionar_regra, grupo=True))
 
 
 @router.get("/livro/{operacao}")

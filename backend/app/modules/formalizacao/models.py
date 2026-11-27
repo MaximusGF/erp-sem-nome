@@ -89,6 +89,9 @@ class DossieProjeto(Timestamped, Base):
     """Dossiê comercial do projeto: o vínculo acima das formalizações (One Stop Shop)."""
     __tablename__ = "cml_dossies"
     __table_args__ = (UniqueConstraint("codigo"),)
+    # claude-2 — decisão de 27/11 (PT09): empresa dona; vazio = do grupo (antigos, até o administrador distribuir).
+    # Também enxergam o dossiê as empresas que têm formalização nele — cada uma só com as próprias formalizações.
+    coligada_id: Mapped[int | None] = mapped_column(ForeignKey("coligadas.id"), index=True)
 
     codigo: Mapped[str] = mapped_column(String(24), index=True)  # IJP-2026-00125
     cliente_id: Mapped[int] = mapped_column(ForeignKey("parceiros.id"), index=True)

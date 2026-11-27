@@ -18,9 +18,34 @@ def _credencial(client, **dados):
     return r.json()
 
 
-def test_canal_pasta_entrega_a_remessa_e_coleta_o_retorno_uma_vez(client, tmp_path):
+def _area_da_empresa(client, tmp_path, monkeypatch):
+    """BANCO_PASTA_RAIZ (TI) + subpasta da empresa atual: o único lugar onde o canal por pasta pode ler e gravar."""
+    monkeypatch.setenv("BANCO_PASTA_RAIZ", str(tmp_path))
+    return tmp_path / f"empresa-{client.get('/api/auth/me').json()['coligada']['id']}"
+
+
+def test_canal_pasta_so_usa_a_area_da_propria_empresa(client, tmp_path, monkeypatch):
+    """claude-2 — pentest (item 5): antes qualquer pasta do servidor era aceita (gravar remessa, ler e mover arquivos)."""
+    conv = _convenio(client, codigo="PASTA5")
+    base = {"convenio_id": conv["id"], "canal": "PASTA"}
+    monkeypatch.delenv("BANCO_PASTA_RAIZ", raising=False)
+    r = client.post("/api/bancario/canais/credenciais", json={**base, "diretorio_remessa": str(tmp_path / "s"),
+                                                                 "diretorio_retorno": str(tmp_path / "e")})
+    assert r.status_code == 422 and "BANCO_PASTA_RAIZ" in r.text  # sem a raiz da TI, o canal fica desligado
+    area = _area_da_empresa(client, tmp_path, monkeypatch)
+    for fora in (str(tmp_path / "empresa-999999" / "entrada"), str(area / ".." / "outra"), str(tmp_path.parent)):
+        r = client.post("/api/bancario/canais/credenciais", json={**base, "diretorio_remessa": str(area / "saida"),
+                                                                     "diretorio_retorno": fora})
+        assert r.status_code == 422 and "área desta empresa" in r.text, (fora, r.text)
+    r = client.post("/api/bancario/canais/credenciais", json={**base, "diretorio_remessa": "saida",
+                                                                 "diretorio_retorno": str(area / "entrada")})
+    assert r.status_code == 201, r.text  # relativo é entendido dentro da área da empresa
+
+
+def test_canal_pasta_entrega_a_remessa_e_coleta_o_retorno_uma_vez(client, tmp_path, monkeypatch):
     conv = _convenio(client)
-    saida, entrada = tmp_path / "saida", tmp_path / "entrada"
+    area = _area_da_empresa(client, tmp_path, monkeypatch)
+    saida, entrada = area / "saida", area / "entrada"
     cred = _credencial(client, convenio_id=conv["id"], canal="PASTA", diretorio_remessa=str(saida),
                        diretorio_retorno=str(entrada))
     assert client.post(f"/api/bancario/canais/credenciais/{cred['id']}/testar").json()["teste_ok"] is True

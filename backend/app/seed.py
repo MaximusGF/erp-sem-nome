@@ -500,7 +500,8 @@ def comercial_ijp(db: Session, coligada_id: int, filial: Filial) -> None:
                                nome_projeto="Apartamento Jardins — reforma completa",
                                tipo_projeto="RESIDENCIAL", endereco_obra="Rua Oscar Freire, 1000",
                                cidade="São Paulo", uf="SP", responsavel_comercial_id=1,
-                               observacao="Dossiê de demonstração com ambientes para testar o fluxo")
+                               observacao="Dossiê de demonstração com ambientes para testar o fluxo",
+                               coligada_id=coligada_id)  # claude-2 — PT09 (27/11): da empresa de demonstração
         db.add(dossie)
         db.flush()
         db.add_all([

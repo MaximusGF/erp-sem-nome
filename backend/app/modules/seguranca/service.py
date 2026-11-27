@@ -112,7 +112,8 @@ def permissoes(db: Session, usuario: Usuario, coligada_id: int) -> tuple[dict[st
                 perms.setdefault(r, set()).update(acoes)
         if acesso.perfil_id:
             perfil = db.get(Perfil, acesso.perfil_id)
-            if perfil and perfil.ativo and perfil.sistema == acesso.sistema:
+            if (perfil and perfil.ativo and perfil.sistema == acesso.sistema
+                    and perfil.coligada_id in (None, coligada_id)):  # claude-2 — PT10: perfil de outra empresa não vale
                 for p in perfil.permissoes:
                     validas = set(RECURSOS.get(p.recurso, ("", "", ()))[2])
                     perms.setdefault(p.recurso, set()).update(a for a in p.acoes.split(",") if a in validas)
