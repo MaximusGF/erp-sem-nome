@@ -42,7 +42,7 @@
   --radius-sm: 9px; --radius: 14px; --radius-lg: 22px; --radius-controle: 10px;
 
   /* materiais: fino (barras), regular (menu e cartões), espesso (janelas e menus suspensos) */
-  --vidro-fino: rgba(250, 249, 246, .62);
+  --vidro-fino: rgba(250, 249, 246, .74);
   --vidro: rgba(250, 249, 246, .70);
   --vidro-cartao: rgba(255, 255, 255, .62);
   --vidro-forte: rgba(255, 255, 255, .84);
@@ -89,7 +89,7 @@
   --success: #4CD471; --success-bg: rgba(48, 209, 88, .13); --success-borda: rgba(76, 212, 113, .34);
   --warning: #FFB340; --warning-bg: rgba(255, 159, 10, .14); --warning-borda: rgba(255, 179, 64, .34);
   --info: #5AB0FF;    --info-bg: rgba(10, 132, 255, .16);   --info-borda: rgba(90, 176, 255, .34);
-  --vidro-fino: rgba(30, 29, 26, .58); --vidro: rgba(30, 29, 26, .64); --vidro-cartao: rgba(40, 38, 34, .55); --vidro-forte: rgba(38, 37, 33, .80);
+  --vidro-fino: rgba(30, 29, 26, .70); --vidro: rgba(30, 29, 26, .64); --vidro-cartao: rgba(40, 38, 34, .55); --vidro-forte: rgba(38, 37, 33, .80);
   --vidro-borda: rgba(255, 250, 235, .10);
   --luz: inset 0 1px 0 rgba(255, 250, 235, .10), inset 0 0 0 1px rgba(255, 250, 235, .06);
   --sombra-1: 0 1px 2px rgba(0, 0, 0, .30), 0 6px 18px rgba(0, 0, 0, .28);
@@ -166,6 +166,18 @@ a.card:hover::before, button.card:hover:not(:disabled)::before { background: var
 .modal > .botoes, .modal form > .botoes { background: var(--vidro-forte); -webkit-backdrop-filter: var(--desfoque-fino); backdrop-filter: var(--desfoque-fino);
   border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
 .modal.gaveta > .botoes, .modal.gaveta form > .botoes { border-radius: 0 0 0 var(--radius-lg); }
+
+/* Superfícies que ROLAM por dentro (menu de áreas, painel da área, gaveta): uma camada ::before com inset 0 rolaria
+   junto com o conteúdo e, depois de certa altura, deixaria a parte de baixo sem vidro (misturando com o fundo).
+   - menu e painel não abrem nada por dentro: o vidro fica na própria superfície, como no styles.css original;
+   - a gaveta abre janela de dentro (fluxo diário → "Adiar pagamento"), então o vidro segue no ::before, mas fixo na
+     tela, com a largura e a altura da gaveta (ela fica sempre encostada à direita, na altura toda). */
+.trilho::before, .painel::before { display: none; }
+.trilho { background: var(--vidro); -webkit-backdrop-filter: var(--desfoque); backdrop-filter: var(--desfoque); }
+.painel { background: var(--vidro-fino); -webkit-backdrop-filter: var(--desfoque); backdrop-filter: var(--desfoque); }
+.casca.recolhido .painel { background: var(--vidro-forte); -webkit-backdrop-filter: var(--desfoque-forte); backdrop-filter: var(--desfoque-forte); }
+.modal.gaveta::before { position: fixed; inset: 0 0 0 auto; width: min(440px, 100vw); }  /* parada na tela, atrás da gaveta, enquanto o conteúdo rola */
+[data-vidro="nao"] .trilho, [data-vidro="nao"] .painel { background: var(--bg); }
 
 /* ---- cartões e indicadores: vidro regular com borda de luz ---------------------------------------------------- */
 .card {
