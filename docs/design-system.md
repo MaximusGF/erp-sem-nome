@@ -1,5 +1,12 @@
 # Design System do ERP — Grupo IJP
 
+> **Atualização de 27/11/2026: o visual deste documento foi substituído.** Valem as cores, o vidro, a tipografia, o
+> tema claro e escuro e os gráficos de [`DESIGN.md`](../DESIGN.md) (Liquid Glass: marca IJP com a linguagem da Apple,
+> código em `frontend/src/liquid-glass.css`). Deixaram de valer daqui as regras "sem gradiente", "sombra só em
+> sobreposições", vidro só na barra e nas sobreposições, a fonte Avenir Next como principal e os valores de tokens da
+> seção 2. **Continuam valendo** a navegação (trilho, painel, busca Ctrl+K, favoritos), os princípios 2 a 7 abaixo, a
+> acessibilidade e a matriz de rotas.
+
 Fonte de verdade do visual, da navegação e dos padrões de interação do frontend (`frontend/src`). Branch `redesign`.
 Nada aqui muda regra de negócio, hierarquia de aprovação, campo obrigatório, permissão, cálculo, contrato de API,
 banco de dados, integração ou trilha de auditoria. A cobertura rota a rota está em `docs/matriz-rotas.md`.
