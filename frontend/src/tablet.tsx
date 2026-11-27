@@ -4,6 +4,9 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import './styles.css'
+import './liquid-glass.css' // Liquid Glass (27/11): tokens e materiais por cima do design system
+import { aplicarTemaInicial } from './aparencia'
+aplicarTemaInicial() // o tablet acompanha o claro/escuro do aparelho
 import { TotemPonto } from './pages/ponto_facial'
 
 // o navegador do computador só oferece "Instalar app" com um service worker; no app Android ele não é usado
