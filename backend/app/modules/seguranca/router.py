@@ -310,6 +310,8 @@ def salvar_acessos(id: int, dados: AcessosIn, ctx: seg.Contexto = Depends(seg.pe
             perfil = db.get(Perfil, a.perfil_id)
             if perfil is None or perfil.sistema != a.sistema:
                 raise RegraNegocio(f"Perfil não pertence ao sistema {a.sistema}")
+            if perfil.coligada_id not in (None, a.coligada_id):  # claude-2 — PT10: perfil de outra empresa
+                raise RegraNegocio(f"O perfil {perfil.codigo} é de outra empresa")
         if not a.perfil_id and not a.supervisor:
             raise RegraNegocio(f"Informe perfil ou supervisor para {a.sistema}")
     from app.modules.seguranca import governanca as gov
@@ -367,9 +369,10 @@ def _perfil_out(p: Perfil) -> dict:
 
 
 @router.get("/perfis")
-def listar_perfis(sistema: str | None = None, _: seg.Contexto = Depends(seg.perm("SEG_PERFIS")),
+def listar_perfis(sistema: str | None = None, ctx: seg.Contexto = Depends(seg.perm("SEG_PERFIS")),
                   db: Session = Depends(get_db)):
-    stmt = select(Perfil).order_by(Perfil.sistema, Perfil.codigo)
+    from app import grupo  # claude-2 — decisão de 27/11 (PT10): os do grupo + os da empresa
+    stmt = select(Perfil).where(grupo.clausula_visivel(Perfil, ctx)).order_by(Perfil.sistema, Perfil.codigo)
     if sistema:
         stmt = stmt.where(Perfil.sistema == sistema)
     return [_perfil_out(p) for p in db.scalars(stmt)]
@@ -391,7 +394,8 @@ def _salvar_perfil(db: Session, ctx: seg.Contexto, dados: PerfilIn, perfil: Perf
     from app.modules.seguranca.governanca import exigir_perfil_sem_conflito
     exigir_perfil_sem_conflito(db, dados.sistema, [(p.recurso, p.acoes) for p in dados.permissoes])
     if perfil is None:
-        perfil = Perfil(sistema=dados.sistema)
+        from app import grupo
+        perfil = Perfil(sistema=dados.sistema, coligada_id=grupo.coligada_do_novo(ctx))  # claude-2 — PT10
         db.add(perfil)
     perfil.codigo, perfil.nome, perfil.ativo = dados.codigo, dados.nome, dados.ativo
     perfil.permissoes.clear()
@@ -411,17 +415,15 @@ def criar_perfil(dados: PerfilIn, ctx: seg.Contexto = Depends(seg.perm("SEG_PERF
 @router.put("/perfis/{id}")
 def atualizar_perfil(id: int, dados: PerfilIn, ctx: seg.Contexto = Depends(seg.perm("SEG_PERFIS")),
                      db: Session = Depends(get_db)):
-    perfil = db.get(Perfil, id)
-    if perfil is None:
-        raise HTTPException(404, "Perfil não encontrado")
+    from app import grupo
+    perfil = grupo.exigir_alteravel(db.get(Perfil, id), ctx, "Perfil")  # claude-2 — PT10
     return _salvar_perfil(db, ctx, dados, perfil)
 
 
 @router.delete("/perfis/{id}", status_code=204)
 def excluir_perfil(id: int, ctx: seg.Contexto = Depends(seg.perm("SEG_PERFIS")), db: Session = Depends(get_db)):
-    perfil = db.get(Perfil, id)
-    if perfil is None:
-        raise HTTPException(404, "Perfil não encontrado")
+    from app import grupo
+    perfil = grupo.exigir_alteravel(db.get(Perfil, id), ctx, "Perfil")  # claude-2 — PT10
     seg.exigir_supervisor(ctx, perfil.sistema)
     if db.scalar(select(func.count()).select_from(UsuarioAcesso).where(UsuarioAcesso.perfil_id == id)):
         raise RegraNegocio("Perfil em uso por usuários; retire-o dos acessos antes de excluir")

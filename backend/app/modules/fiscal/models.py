@@ -20,6 +20,8 @@ class AliquotaUF(Base):
 class RegraFiscal(Timestamped, Base):
     """Regra de tributação. Filtros vazios valem para todos; vence a regra de maior prioridade e mais específica."""
     __tablename__ = "regras_fiscais"
+    # claude-2 — decisão de 27/11 (PT10): vazio = do grupo (só o administrador altera/distribui); preenchido = da empresa
+    coligada_id: Mapped[int | None] = mapped_column(ForeignKey("coligadas.id"), index=True)
 
     descricao: Mapped[str] = mapped_column(String(120))
     operacao: Mapped[str] = mapped_column(String(7))  # ENTRADA | SAIDA

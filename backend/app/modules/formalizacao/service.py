@@ -143,10 +143,28 @@ def proximo_codigo_dossie(db: Session) -> str:
     return f"{prefixo}{sequencia:05d}"
 
 
-def carteira_do_dossie(db: Session, dossie: DossieProjeto) -> dict:
-    """Carteira consolidada do cliente: todas as marcas e empresas do mesmo projeto."""
-    formalizacoes = list(db.scalars(select(Formalizacao).where(Formalizacao.dossie_id == dossie.id)
-                                    .order_by(Formalizacao.numero, Formalizacao.versao)))
+def clausula_dossie_visivel(ctx):
+    """claude-2 — PT09 (27/11): do grupo, da empresa, ou com formalização da empresa dentro."""
+    from sqlalchemy import or_
+    return or_(DossieProjeto.coligada_id.is_(None), DossieProjeto.coligada_id == ctx.coligada.id,
+               DossieProjeto.id.in_(select(Formalizacao.dossie_id).where(Formalizacao.coligada_id == ctx.coligada.id)))
+
+
+def dossie_visivel(db: Session, ctx, dossie_id: int) -> DossieProjeto:
+    from fastapi import HTTPException
+    d = db.scalar(select(DossieProjeto).where(DossieProjeto.id == dossie_id, clausula_dossie_visivel(ctx)))
+    if d is None:
+        raise HTTPException(404, "Dossiê não encontrado")
+    return d
+
+
+def carteira_do_dossie(db: Session, dossie: DossieProjeto, ctx=None) -> dict:
+    """Carteira consolidada do cliente: todas as marcas e empresas do mesmo projeto. claude-2 — PT09 (27/11): fora o
+    administrador, cada empresa vê só as próprias formalizações (valores, marcas e empresas das outras não aparecem)."""
+    stmt = select(Formalizacao).where(Formalizacao.dossie_id == dossie.id)
+    if ctx is not None and not ctx.usuario.admin:
+        stmt = stmt.where(Formalizacao.coligada_id == ctx.coligada.id)
+    formalizacoes = list(db.scalars(stmt.order_by(Formalizacao.numero, Formalizacao.versao)))
     marcas = {m.id: m for m in db.scalars(select(Marca))}
     por_marca: dict[str, dict] = {}
     total = ZERO
@@ -572,7 +590,7 @@ def aprovar_financeira(db: Session, f: Formalizacao, usuario_id: int, parecer: s
         raise RegraNegocio(f"Formalização em {f.estado} não está em aprovação financeira")
     cliente = db.get(Parceiro, f.cliente_id)
     if cliente is not None:
-        financeiro.analisar_credito(db, cliente, f.valor_liquido)  # levanta RegraNegocio se barrar
+        financeiro.analisar_credito(db, cliente, f.valor_liquido, coligada_id=f.coligada_id)  # claude-2 — CL03
     regra = regra_da_formalizacao(db, f)
     if regra.entrada_antes_da_compra and f.valor_entrada > 0 and not entrada_confirmada:
         abrir_pendencia(db, f, "FINANCEIRO", "ENTRADA", f"Entrada de {f.valor_entrada} não confirmada",

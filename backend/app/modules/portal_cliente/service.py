@@ -391,7 +391,8 @@ def checkout(db: Session, ctx: ContextoPortal, dados, ip: str | None = None) -> 
     condicao = db.get(CondicaoPagamento, dados.condicao_pagamento_id)
     motivos = []
     if condicao.dias.strip() not in ("", "0") and dados.forma_pagamento == "BOLETO":
-        motivos = mestres.motivos_credito(db, ctx.parceiro, resumo["total"], condicao.id)
+        motivos = mestres.motivos_credito(db, ctx.parceiro, resumo["total"], condicao.id,
+                                          coligada_id=ctx.coligada.id)  # claude-2 — CL03
     if entrega.get("uf") and entrega["uf"] != ctx.parceiro.uf:
         motivos.append(f"Entrega em UF ({entrega['uf']}) diferente da UF do cadastro ({ctx.parceiro.uf})")
     tipo = _tipo_pedido(db, cfg)

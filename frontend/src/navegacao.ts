@@ -407,6 +407,7 @@ export const AREAS: Area[] = [
         ['/administracao/retencao-auditoria', 'Retenção da auditoria', 'SEG_RETENCAO']] },  // claude-1 — produção
       { nome: 'Impacto de inativar filial', telas: [['/config/filiais-impacto', 'Impacto de inativar filial', 'CFG_FILIAIS']] }, // claude-2 — V10 pacote D2
       { nome: 'Módulos em uso', telas: [['/config/modulos', 'Módulos em uso por empresa', 'CFG_FILIAIS']] }, // claude-2 — módulos em uso
+      { nome: 'Cadastros do grupo', telas: [['/config/cadastros-grupo', 'Distribuir cadastros entre as empresas', 'CFG_FILIAIS']] }, // claude-2 — PT10 (27/11)
     ],
   },
 ]

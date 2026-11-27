@@ -48,15 +48,38 @@ class Credencial:
     certificado_pem: str | None = None  # mTLS: certificado + chave em PEM
     chave_pem: str | None = None
     mapeamentos: dict = field(default_factory=dict)
+    coligada_id: int | None = None  # claude-2 — pentest (item 5): a pasta do canal fica dentro da área da empresa
 
 
 # ---- PASTA e SFTP --------------------------------------------------------------------------------
+
+def pasta_permitida(caminho: str | None, coligada_id: int | None) -> Path:
+    """claude-2 — pentest (item 5): quem tinha permissão de canais escolhia QUALQUER pasta do servidor — a remessa
+    gravava lá e a coleta de retornos lia e MOVIA para `processados` todos os arquivos dela (inclusive os do próprio
+    sistema), e duas empresas podiam usar a mesma pasta. Agora a pasta fica dentro de BANCO_PASTA_RAIZ/empresa-<id>,
+    definida pela TI; caminho relativo é entendido a partir dali."""
+    raiz = (os.getenv("BANCO_PASTA_RAIZ") or "").strip()
+    if not raiz:
+        raise RegraNegocio("Canal por pasta desligado: a TI precisa definir BANCO_PASTA_RAIZ (pasta do servidor "
+                           "onde ficam as pastas trocadas com o banco/VAN)")
+    if not caminho or not str(caminho).strip():
+        raise RegraNegocio("Informe as pastas de remessa e de retorno")
+    if coligada_id is None:
+        raise RegraNegocio("Credencial sem empresa")
+    base = (Path(raiz) / f"empresa-{coligada_id}").resolve()
+    p = Path(caminho)
+    p = (p if p.is_absolute() else base / p).resolve()
+    if p != base and not p.is_relative_to(base):
+        raise RegraNegocio(f"A pasta do banco precisa ficar dentro da área desta empresa: {base}")
+    return p
+
 
 class TransportePasta:
     def __init__(self, cred: Credencial):
         if not cred.diretorio_remessa or not cred.diretorio_retorno:
             raise RegraNegocio("Informe as pastas de remessa e de retorno")
-        self.saida, self.entrada = Path(cred.diretorio_remessa), Path(cred.diretorio_retorno)
+        self.saida = pasta_permitida(cred.diretorio_remessa, cred.coligada_id)
+        self.entrada = pasta_permitida(cred.diretorio_retorno, cred.coligada_id)
 
     def enviar(self, nome: str, conteudo: bytes) -> str:
         self.saida.mkdir(parents=True, exist_ok=True)

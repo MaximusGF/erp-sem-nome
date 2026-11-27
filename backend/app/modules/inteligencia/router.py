@@ -86,9 +86,8 @@ def listar_compromissos(dossie_id: int | None = None, ctx: Contexto = Depends(pe
 
 @router.post("/compromissos", status_code=201)
 def criar_compromisso(dados: CompromissoIn, ctx: Contexto = Depends(perm(COMP, "incluir")), db: Session = Depends(get_db)):
-    from app.modules.formalizacao.models import DossieProjeto
-    if db.get(DossieProjeto, dados.dossie_id) is None:
-        raise RegraNegocio("Dossiê não encontrado")
+    from app.modules.formalizacao import service as _fs
+    _fs.dossie_visivel(db, ctx, dados.dossie_id)  # claude-2 — PT09 (27/11)
     c = cmp.novo_compromisso(db, ctx.coligada.id, dados, ctx.usuario.nome)
     cmp.snapshot_grafo(db, c.dossie_id, ctx.usuario.id)
     db.commit()
@@ -139,6 +138,8 @@ def remover_dependencia(id: int, ctx: Contexto = Depends(perm(COMP, "alterar")),
 
 @router.get("/dossies/{dossie_id}/grafo")
 def grafo(dossie_id: int, ctx: Contexto = Depends(perm(COMP, "consultar")), db: Session = Depends(get_db)):
+    from app.modules.formalizacao import service as _fs
+    _fs.dossie_visivel(db, ctx, dossie_id)  # claude-2 — PT09 (27/11)
     v = db.scalar(select(VersaoGrafo).where(VersaoGrafo.dossie_id == dossie_id).order_by(VersaoGrafo.numero.desc()))
     return {"versao": v.numero if v else None, "estado_validacao": v.estado_validacao if v else None,
             "compromissos": v.compromissos if v else [], "dependencias": v.dependencias if v else [], **cmp.saude_dossie(db, dossie_id)}
@@ -146,6 +147,8 @@ def grafo(dossie_id: int, ctx: Contexto = Depends(perm(COMP, "consultar")), db: 
 
 @router.get("/dossies/{dossie_id}/saude")
 def saude(dossie_id: int, ctx: Contexto = Depends(perm(COMP, "consultar")), db: Session = Depends(get_db)):
+    from app.modules.formalizacao import service as _fs
+    _fs.dossie_visivel(db, ctx, dossie_id)  # claude-2 — PT09 (27/11)
     return cmp.saude_dossie(db, dossie_id)
 
 

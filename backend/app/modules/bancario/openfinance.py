@@ -180,14 +180,19 @@ def salvar_config(db: Session, coligada_id: int, dados: dict) -> AgregadorOpenFi
     if a is None:
         a = AgregadorOpenFinance(coligada_id=coligada_id)
         db.add(a)
+    destino_anterior = (a.base_url, a.client_id) if a.id is not None else None
     a.provedor, a.ambiente, a.client_id = "PLUGGY", dados["ambiente"], dados["client_id"].strip()
     a.base_url = (dados.get("base_url") or URL_PLUGGY).rstrip("/")
     if a.ambiente == "PRODUCAO" and not a.base_url.startswith("https://"):
         raise RegraNegocio("Em produção a URL do agregador precisa ser HTTPS")
+    from app.modules.seguranca.destinos import exigir_url_permitida
+    exigir_url_permitida(a.base_url, "URL do agregador")
     a.connect_script_url, a.connect_url, a.ativo = dados.get("connect_script_url"), dados.get("connect_url"), dados["ativo"]
     if not a.connect_script_url and not a.connect_url:  # sem escolha: o widget oficial
         a.connect_script_url = SCRIPT_CONNECT_PADRAO
-    segredos = canais.decifrar_json(a.segredos)
+    # claude-2 — pentest CL05: URL nova com o segredo em branco mandava o clientSecret guardado ao endereço novo
+    mudou = destino_anterior is not None and destino_anterior != (a.base_url, a.client_id)
+    segredos = {} if mudou else canais.decifrar_json(a.segredos)
     for s in ("client_secret", "segredo_webhook"):
         if dados.get(s):
             segredos[s] = dados[s]

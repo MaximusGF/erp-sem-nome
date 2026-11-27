@@ -239,8 +239,9 @@ def credito_cliente(id: int, valor: Decimal = Decimal(0), condicao_id: int | Non
                     ctx: Contexto = Depends(perm(CRED, "consultar")), db: Session = Depends(get_db)):
     p = _parceiro(db, id, ctx, "CLIENTE")
     perfil = db.scalar(select(PerfilCliente).where(PerfilCliente.parceiro_id == id))
-    motivos = mestres.motivos_credito(db, p, valor, condicao_id)
-    em_aberto = mestres._em_aberto(db, [id])
+    # claude-2 — CL03 (27/11): crédito, em aberto e risco olham só os títulos da empresa atual
+    motivos = mestres.motivos_credito(db, p, valor, condicao_id, coligada_id=ctx.coligada.id)
+    em_aberto = mestres._em_aberto(db, [id], ctx.coligada.id)
     return {"parceiro": {"id": p.id, "nome": p.nome, "limite_credito": p.limite_credito,
                          "dias_tolerancia_atraso": p.dias_tolerancia_atraso, "bloqueado": p.bloqueado,
                          "grupo_id": p.grupo_id},
@@ -250,7 +251,7 @@ def credito_cliente(id: int, valor: Decimal = Decimal(0), condicao_id: int | Non
                 LimiteCreditoCondicao.parceiro_id == id))],
             "bloqueios": [_linha(b) for b in db.scalars(select(BloqueioCredito).where(
                 BloqueioCredito.parceiro_id == id).order_by(BloqueioCredito.id.desc()))],
-            "risco": mestres.risco_inadimplencia(db, id),
+            "risco": mestres.risco_inadimplencia(db, id, coligada_id=ctx.coligada.id),
             "simulacao": {"valor": valor, "condicao_id": condicao_id, "aprovado": not motivos, "motivos": motivos}}
 
 
@@ -746,12 +747,12 @@ def salvar_ufs(id: int, regras: list[RegraUfIn], ctx: Contexto = Depends(perm(CL
 
 # cadastros simples por último, para que as rotas fixas acima tenham prioridade sobre /{id}
 router.include_router(crud_router(model=Marca, schema_in=MarcaIn, schema_out=MarcaOut, prefix="/marcas", tag="Cadastros mestres",
-                                  recurso=PROD, busca=("codigo", "nome"), ordem=Marca.nome))
+                                  recurso=PROD, busca=("codigo", "nome"), ordem=Marca.nome, grupo=True))
 router.include_router(crud_router(model=FamiliaProduto, schema_in=FamiliaIn, schema_out=FamiliaOut, prefix="/familias",
                                   tag="Cadastros mestres", recurso=PROD, busca=("codigo", "nome"), ordem=FamiliaProduto.codigo,
-                                  validar=lambda db, ctx, f: mestres.validar_familia(db, f)))
+                                  validar=lambda db, ctx, f: mestres.validar_familia(db, f), grupo=True))
 router.include_router(crud_router(model=Colecao, schema_in=ColecaoIn, schema_out=ColecaoOut, prefix="/colecoes",
-                                  tag="Cadastros mestres", recurso=PROD, busca=("codigo", "nome"), ordem=Colecao.nome))
+                                  tag="Cadastros mestres", recurso=PROD, busca=("codigo", "nome"), ordem=Colecao.nome, grupo=True))
 router.include_router(crud_router(model=UnidadeMedida, schema_in=UnidadeIn, schema_out=UnidadeOut, prefix="/unidades",
                                   tag="Cadastros mestres", recurso=PROD, busca=("sigla", "descricao"), ordem=UnidadeMedida.sigla,
                                   validar=lambda db, ctx, u: setattr(u, "sigla", u.sigla.upper())))

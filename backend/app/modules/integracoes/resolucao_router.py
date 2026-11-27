@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.modules.integracoes import resolucao, trace
 from app.modules.integracoes.resolucao_models import PendenciaCadastral
-from app.modules.seguranca.service import Contexto, perm
+from app.modules.seguranca.service import Contexto, exigir_alcance_global, perm
 
 router = APIRouter(prefix="/integracoes", tags=["Integrações — resolução cadastral e trace"])
 MON = "INT_MONITOR"
@@ -63,12 +63,16 @@ def descartar(id: int, dados: DescarteIn, ctx: Contexto = Depends(perm(MON, "rep
     return r
 
 
+# claude-2 — pentest CL02: os spans (int_spans) não têm empresa e trazem external_id, erros e URL de webhook de todas
+# as coligadas; como as demais telas técnicas globais (PT08), só administrador ou quem acessa todas as empresas.
 @router.get("/traces")
 def traces(somente_erros: bool = False, limite: int = Query(100, le=500), ctx: Contexto = Depends(perm(MON, "consultar")),
            db: Session = Depends(get_db)):
+    exigir_alcance_global(db, ctx)
     return trace.recentes(db, limite, somente_erros)
 
 
 @router.get("/traces/{trace_id}")
 def ver_trace(trace_id: str, ctx: Contexto = Depends(perm(MON, "consultar")), db: Session = Depends(get_db)):
+    exigir_alcance_global(db, ctx)
     return trace.arvore(db, trace_id.lower())

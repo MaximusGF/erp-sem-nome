@@ -15,6 +15,7 @@ from app.modules.bancario.integracao_models import ChamadaApiBancaria, Credencia
 SEGREDOS = ("senha", "chave_privada", "client_secret", "certificado_pem", "chave_pem")
 CAMPOS_ABERTOS = ("canal", "ambiente", "host", "porta", "usuario", "impressao_servidor", "diretorio_remessa",
                   "diretorio_retorno", "base_url", "token_url", "client_id", "escopos", "conta_externa", "ativo")
+DESTINO = ("host", "porta", "base_url", "token_url")  # claude-2 — pentest CL05: para onde os segredos são enviados
 # para os testes: injeta um transporte httpx.MockTransport por credencial
 TRANSPORTES_TESTE: dict[int, object] = {}
 
@@ -22,14 +23,24 @@ TRANSPORTES_TESTE: dict[int, object] = {}
 def salvar_credencial(db: Session, cred: CredencialBancaria, dados: dict) -> CredencialBancaria:
     if dados["canal"] not in ("PASTA", "SFTP", "API", "AGREGADOR"):
         raise RegraNegocio("Canal inválido")
+    # claude-2 — pentest CL05: o segredo guardado ("só entra, nunca sai") seguia para o endereço novo quando alguém
+    # trocava a URL/host e deixava o segredo em branco. Mudou o destino: só valem os segredos digitados agora.
+    destino_mudou = cred.id is not None and any(
+        campo in dados and (dados[campo] or None) != (getattr(cred, campo) or None) for campo in DESTINO)
+    from app.modules.seguranca.destinos import exigir_host_permitido, exigir_url_permitida
+    for campo in ("base_url", "token_url"):
+        if dados.get(campo):
+            exigir_url_permitida(dados[campo], "URL da API do banco")
+    if dados.get("host") and dados["canal"] == "SFTP":
+        exigir_host_permitido(dados["host"], "Servidor SFTP do banco")
     for campo in CAMPOS_ABERTOS:
         if campo in dados:
             setattr(cred, campo, dados[campo])
     if dados.get("mapeamentos") is not None:
         cred.mapeamentos = json.dumps(dados["mapeamentos"])
-    atuais = canais.decifrar_json(cred.segredos)
+    atuais = {} if destino_mudou else canais.decifrar_json(cred.segredos)
     for s in SEGREDOS:
-        if dados.get(s):  # vazio mantém o segredo já guardado
+        if dados.get(s):  # vazio mantém o segredo já guardado (se o destino não mudou)
             atuais[s] = dados[s]
     cred.segredos = canais.cifrar_json(atuais) if atuais else None
     if cred.canal == "SFTP" and not cred.impressao_servidor:
@@ -38,6 +49,9 @@ def salvar_credencial(db: Session, cred: CredencialBancaria, dados: dict) -> Cre
         raise RegraNegocio("Informe a URL base da API")
     if cred.canal == "PASTA" and not (cred.diretorio_remessa and cred.diretorio_retorno):
         raise RegraNegocio("Informe as pastas de remessa e de retorno")
+    if cred.canal == "PASTA":  # claude-2 — pentest (item 5): só dentro da área da empresa
+        canais.pasta_permitida(cred.diretorio_remessa, cred.coligada_id)
+        canais.pasta_permitida(cred.diretorio_retorno, cred.coligada_id)
     db.add(cred)
     db.flush()
     return cred
@@ -58,7 +72,7 @@ def _credencial(cred: CredencialBancaria) -> canais.Credencial:
                              diretorio_retorno=cred.diretorio_retorno, base_url=cred.base_url, token_url=cred.token_url,
                              client_id=cred.client_id, client_secret=s.get("client_secret"), escopos=cred.escopos,
                              certificado_pem=s.get("certificado_pem"), chave_pem=s.get("chave_pem"),
-                             mapeamentos=json.loads(cred.mapeamentos or "{}"))
+                             mapeamentos=json.loads(cred.mapeamentos or "{}"), coligada_id=cred.coligada_id)
 
 
 def _api(cred: CredencialBancaria) -> canais.ClienteApi:

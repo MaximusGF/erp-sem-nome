@@ -11,10 +11,10 @@ router = APIRouter(prefix="/cadastros")
 
 
 def _registrar(model, schema_in, schema_out, prefix, recurso, busca=(), filtros_bool=(), ordem=None,
-               escopo=False, validar=None, escopo_registro=None):
+               escopo=False, validar=None, escopo_registro=None, grupo=True):
     router.include_router(crud_router(model=model, schema_in=schema_in, schema_out=schema_out, prefix=prefix,
                                       tag="Cadastros", recurso=recurso, busca=busca, filtros_bool=filtros_bool,
-                                      ordem=ordem, escopo_coligada=escopo, validar=validar,
+                                      ordem=ordem, escopo_coligada=escopo, grupo=grupo, validar=validar,
                                       escopo_registro=escopo_registro))
 
 
@@ -61,7 +61,7 @@ _registrar(m.Produto, s.ProdutoIn, s.ProdutoOut, "/produtos", "CAD_PRODUTOS", ("
 _registrar(m.GrupoEstoque, s.CodigoDescricaoIn, s.CodigoDescricaoOut, "/grupos-estoque", "CAD_PRODUTOS",
            ("codigo", "descricao"))
 _registrar(m.ProdutoFornecedor, s.ProdutoFornecedorIn, s.ProdutoFornecedorOut, "/produtos-fornecedor", "CAD_PRODUTOS",
-           ("codigo_fornecedor",), validar=_validar_amarracao)
+           ("codigo_fornecedor",), validar=_validar_amarracao, grupo=False)  # segue o produto e o parceiro
 _registrar(m.CondicaoPagamento, s.CondicaoPagamentoIn, s.CondicaoPagamentoOut, "/condicoes-pagamento",
            "CAD_AUXILIARES", ("codigo", "descricao"), ("ativo",), escopo=True)
 _registrar(m.NaturezaFinanceira, s.NaturezaIn, s.NaturezaOut, "/naturezas", "CAD_AUXILIARES", ("codigo", "descricao"),

@@ -164,6 +164,8 @@ class EnderecoParceiro(Timestamped, Base):
 
 class Marca(Timestamped, Base):
     __tablename__ = "cad_marcas"
+    # claude-2 — decisão de 27/11 (PT10): vazio = do grupo (só o administrador altera/distribui); preenchido = da empresa
+    coligada_id: Mapped[int | None] = mapped_column(ForeignKey("coligadas.id"), index=True)
 
     codigo: Mapped[str] = mapped_column(String(20), unique=True)
     nome: Mapped[str] = mapped_column(String(80))
@@ -178,6 +180,8 @@ class Marca(Timestamped, Base):
 class FamiliaProduto(Timestamped, Base):
     """Árvore família → grupo → subgrupo → linha."""
     __tablename__ = "cad_familias"
+    # claude-2 — decisão de 27/11 (PT10): vazio = do grupo (só o administrador altera/distribui); preenchido = da empresa
+    coligada_id: Mapped[int | None] = mapped_column(ForeignKey("coligadas.id"), index=True)
 
     codigo: Mapped[str] = mapped_column(String(20), unique=True)
     nome: Mapped[str] = mapped_column(String(80))
@@ -188,6 +192,8 @@ class FamiliaProduto(Timestamped, Base):
 
 class Colecao(Timestamped, Base):
     __tablename__ = "cad_colecoes"
+    # claude-2 — decisão de 27/11 (PT10): vazio = do grupo (só o administrador altera/distribui); preenchido = da empresa
+    coligada_id: Mapped[int | None] = mapped_column(ForeignKey("coligadas.id"), index=True)
 
     codigo: Mapped[str] = mapped_column(String(20), unique=True)
     nome: Mapped[str] = mapped_column(String(80))

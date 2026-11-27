@@ -10,6 +10,8 @@ class Perfil(Timestamped, Base):
     """Grupo de permissões de um sistema (módulo). Pode ser atribuído a vários usuários."""
     __tablename__ = "perfis"
     __table_args__ = (UniqueConstraint("sistema", "codigo"),)
+    # claude-2 — decisão de 27/11 (PT10): vazio = do grupo (só o administrador altera/distribui); preenchido = da empresa
+    coligada_id: Mapped[int | None] = mapped_column(ForeignKey("coligadas.id"), index=True)
 
     sistema: Mapped[str] = mapped_column(String(12))
     codigo: Mapped[str] = mapped_column(String(15))

@@ -30,7 +30,7 @@ TIT, CONTAS, EXT, FLUXO, PARAM = "FIN_TITULOS", "FIN_CONTAS", "FIN_EXTRATO", "FI
 
 router.include_router(crud_router(model=TipoDocumento, schema_in=TipoDocumentoIn, schema_out=TipoDocumentoOut,
                                   prefix="/tipos-documento", tag="Financeiro", recurso=PARAM,
-                                  busca=("codigo", "descricao"), filtros_bool=("ativo",)))
+                                  busca=("codigo", "descricao"), filtros_bool=("ativo",), grupo=True))
 
 
 ESCOPO_TITULOS = {"centro_custo_id": Titulo.centro_custo_id, "natureza_id": Titulo.natureza_id}

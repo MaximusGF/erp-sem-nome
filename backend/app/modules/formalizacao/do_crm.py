@@ -48,7 +48,8 @@ def formalizar_orcamento(db: Session, o: Orcamento, *, coligada_id: int, filial:
     if dossie is None:
         dossie = DossieProjeto(codigo=service.proximo_codigo_dossie(db), cliente_id=o.cliente_id,
                                nome_projeto=f"Orçamento CRM {o.numero}"[:150], tipo_projeto="RESIDENCIAL",
-                               responsavel_comercial_id=usuario_id, origem="CRM", origem_externa_id=origem_ext)
+                               responsavel_comercial_id=usuario_id, origem="CRM", origem_externa_id=origem_ext,
+                               coligada_id=coligada_id)  # claude-2 — PT09 (27/11)
         db.add(dossie)
         db.flush()
     numero = (db.scalar(select(Formalizacao.numero).where(Formalizacao.coligada_id == coligada_id)

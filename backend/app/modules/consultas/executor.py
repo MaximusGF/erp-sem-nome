@@ -27,7 +27,14 @@ PROIBIDAS = (
 )
 FUNCOES_PROIBIDAS = ("pg_sleep", "pg_read_file", "pg_read_binary_file", "pg_ls_dir", "lo_import", "lo_export",
                      "dblink", "pg_terminate_backend", "pg_cancel_backend", "set_config", "pg_reload_conf",
-                     "load_extension", "randomblob", "zeroblob", "current_setting")
+                     "load_extension", "randomblob", "zeroblob", "current_setting",
+                     # claude-2 — pentest CL04: funções que executam o SQL recebido como texto (furavam a lista de
+                     # tabelas protegidas, porque o texto entre aspas não era inspecionado) e leitura de objeto grande
+                     "query_to_xml", "query_to_xmlschema", "query_to_xml_and_xmlschema", "table_to_xml",
+                     "table_to_xmlschema", "table_to_xml_and_xmlschema", "cursor_to_xml", "cursor_to_xmlschema",
+                     "schema_to_xml", "schema_to_xmlschema", "schema_to_xml_and_xmlschema", "database_to_xml",
+                     "database_to_xmlschema", "database_to_xml_and_xmlschema", "ts_stat", "ts_rewrite",
+                     "lo_get", "lo_open", "loread", "lo_from_bytea")
 TABELAS_PROTEGIDAS = ("usuarios", "sessoes", "senha_historico", "certificados_digitais", "chaves_api",
                       "politica_senha", "usuario_acessos", "usuario_filiais", "integracoes", "auditoria",
                       "auditoria_alteracoes")
@@ -89,9 +96,15 @@ def validar(sql: str, visoes_permitidas: frozenset[str] | set[str] = frozenset()
         raise RegraNegocio(f"Comando não permitido em consultas: {', '.join(proibidas)}")
     if re.search(r"\bFOR\s+(UPDATE|SHARE|NO\s+KEY|KEY)\b", limpo, re.I):
         raise RegraNegocio("Consultas não podem travar registros (FOR UPDATE/SHARE)")
-    baixo = limpo.lower()
+    # claude-2 — pentest CL04: funções e tabelas protegidas são procuradas no texto INTEIRO (com strings e comentários):
+    # `query_to_xml('select … from usuarios')` e o nome entre aspas `"query_to_xml"(…)` passavam pela análise. Os
+    # catálogos (pg_*, information_schema) seguem só fora das strings: sem função que execute texto, `'pg_tables'` é
+    # apenas um texto (decisão do dicionário de dados, test_funcoes_liberadas_continuam_passando).
+    baixo = sentenca.lower()
+    if re.search(r"\bu&\s*['\"]", baixo):
+        raise RegraNegocio("Identificador ou texto com escape Unicode (U&) não é permitido em consultas")
     for f in FUNCOES_PROIBIDAS:
-        if re.search(rf"\b{f}\s*\(", baixo):
+        if re.search(rf"\b{f}\b", baixo):
             raise RegraNegocio(f"Função não permitida: {f}")
     for t in sorted(tabelas_protegidas()):  # claude-1 — dicionário: lista fixa + tabelas com coluna sensível
         if re.search(rf"\b{t}\b", baixo):
@@ -101,7 +114,7 @@ def validar(sql: str, visoes_permitidas: frozenset[str] | set[str] = frozenset()
             raise RegraNegocio(f"Tabela protegida: {v}")
     # claude-1 — dicionário: qualquer identificador pg_* ou sqlite_* (pg_tables, pg_class, pg_stat_*, pg_roles,
     # sqlite_schema...) e o information_schema. Funções liberadas não começam com pg_.
-    if re.search(r"\b(pg_[a-z0-9_$]*|sqlite_[a-z0-9_]*|information_schema)\b", baixo):
+    if re.search(r"\b(pg_[a-z0-9_$]*|sqlite_[a-z0-9_]*|information_schema)\b", limpo.lower()):
         raise RegraNegocio("Consulta a catálogos do banco não é permitida")
     return sentenca
 

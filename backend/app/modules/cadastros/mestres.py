@@ -119,23 +119,33 @@ def bloqueios_ativos(db: Session, parceiro_id: int, hoje: date | None = None) ->
             if b.inicio <= hoje and (b.fim is None or b.fim >= hoje)]
 
 
-def _em_aberto(db: Session, parceiros: list[int]) -> Decimal:
+def da_empresa(coligada_id: int | None):
+    """claude-2 — CL03/PT10 (27/11): cada empresa olha só os próprios títulos (o parceiro pode ser do grupo).
+    `None` = todas (uso interno/administrador)."""
+    from app.modules.core.models import Filial
+    from app.modules.financeiro.models import Titulo
+    if coligada_id is None:
+        return Titulo.id.is_not(None)
+    return Titulo.filial_id.in_(select(Filial.id).where(Filial.coligada_id == coligada_id))
+
+
+def _em_aberto(db: Session, parceiros: list[int], coligada_id: int | None = None) -> Decimal:
     from app.modules.financeiro.models import PENDENTES, RECEBER, Titulo
     return Decimal(db.scalar(select(func.coalesce(func.sum(Titulo.saldo), 0)).where(
         Titulo.parceiro_id.in_(parceiros), Titulo.tipo == RECEBER, Titulo.status.in_(PENDENTES),
-        Titulo.adiantamento.is_(False))) or 0)
+        Titulo.adiantamento.is_(False), da_empresa(coligada_id))) or 0)
 
 
-def risco_inadimplencia(db: Session, parceiro_id: int, hoje: date | None = None) -> dict:
+def risco_inadimplencia(db: Session, parceiro_id: int, hoje: date | None = None, coligada_id: int | None = None) -> dict:
     """Pelos últimos 12 meses: atraso médio das baixas, % pago com atraso e vencido em aberto."""
     from app.modules.financeiro.models import PENDENTES, RECEBER, Baixa, Titulo
     hoje = hoje or date.today()
     pagos = db.execute(select(Titulo.vencimento, Baixa.data).join(Baixa, Baixa.titulo_id == Titulo.id).where(
-        Titulo.parceiro_id == parceiro_id, Titulo.tipo == RECEBER, Baixa.estornada.is_(False),
+        Titulo.parceiro_id == parceiro_id, Titulo.tipo == RECEBER, Baixa.estornada.is_(False), da_empresa(coligada_id),
         Baixa.data >= hoje - timedelta(days=365))).all()
     atrasos = [max((b - v).days, 0) for v, b in pagos]
     vencido = Decimal(db.scalar(select(func.coalesce(func.sum(Titulo.saldo), 0)).where(
-        Titulo.parceiro_id == parceiro_id, Titulo.tipo == RECEBER, Titulo.status.in_(PENDENTES),
+        Titulo.parceiro_id == parceiro_id, Titulo.tipo == RECEBER, Titulo.status.in_(PENDENTES), da_empresa(coligada_id),
         Titulo.vencimento < hoje - timedelta(days=5))) or 0)
     pct_atraso = round(sum(1 for a in atrasos if a > 5) * 100 / len(atrasos), 1) if atrasos else 0.0
     medio = round(sum(atrasos) / len(atrasos), 1) if atrasos else 0.0
@@ -146,7 +156,7 @@ def risco_inadimplencia(db: Session, parceiro_id: int, hoje: date | None = None)
 
 
 def motivos_credito(db: Session, parceiro: Parceiro, valor: Decimal, condicao_id: int | None = None,
-                    hoje: date | None = None) -> list[str]:
+                    hoje: date | None = None, coligada_id: int | None = None) -> list[str]:
     """Todos os motivos que impedem a venda a prazo. A ordem das três primeiras regras é a histórica do
     `financeiro.analisar_credito` (bloqueio, vencido, limite)."""
     from app.modules.financeiro.models import PENDENTES, RECEBER, Titulo
@@ -161,10 +171,10 @@ def motivos_credito(db: Session, parceiro: Parceiro, valor: Decimal, condicao_id
     if tolerancia > 0:
         vencido = db.scalar(select(func.min(Titulo.vencimento)).where(
             Titulo.parceiro_id == parceiro.id, Titulo.tipo == RECEBER, Titulo.status.in_(PENDENTES),
-            Titulo.adiantamento.is_(False)))
+            Titulo.adiantamento.is_(False), da_empresa(coligada_id)))
         if vencido and (hoje - vencido).days > tolerancia:
             motivos.append(f"Cliente possui título vencido desde {vencido:%d/%m/%Y} (tolerância de {tolerancia} dias)")
-    em_aberto = _em_aberto(db, [parceiro.id])
+    em_aberto = _em_aberto(db, [parceiro.id], coligada_id)
     if parceiro.limite_credito > 0 and q(em_aberto + valor) > parceiro.limite_credito:
         motivos.append(f"Limite de crédito excedido: limite {parceiro.limite_credito}, em aberto {q(em_aberto)}, "
                        f"operação {q(valor)}")
@@ -179,13 +189,13 @@ def motivos_credito(db: Session, parceiro: Parceiro, valor: Decimal, condicao_id
         lg = db.scalar(select(LimiteCreditoGrupo).where(LimiteCreditoGrupo.grupo_id == parceiro.grupo_id))
         if lg:
             membros = list(db.scalars(select(Parceiro.id).where(Parceiro.grupo_id == parceiro.grupo_id)))
-            grupo = _em_aberto(db, membros)
+            grupo = _em_aberto(db, membros, coligada_id)
             if q(grupo + valor) > lg.limite:
                 motivos.append(f"Limite do grupo excedido: limite {lg.limite}, em aberto no grupo {q(grupo)}, "
                                f"operação {q(valor)}")
     if par.exigir_limite and parceiro.limite_credito <= 0 and limite_cond is None:
         motivos.append("Cliente sem limite de crédito cadastrado")
-    if par.bloquear_risco_alto and risco_inadimplencia(db, parceiro.id, hoje)["risco"] == "ALTO":
+    if par.bloquear_risco_alto and risco_inadimplencia(db, parceiro.id, hoje, coligada_id)["risco"] == "ALTO":
         motivos.append("Cliente com risco de inadimplência alto")
     return motivos
 
