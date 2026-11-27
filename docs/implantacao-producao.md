@@ -51,6 +51,16 @@ Em produção a API também força `SEED_DEMO=false` (sem empresa fictícia) e `
 
 Gere valores fortes com `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
 
+**Recomendadas em produção** (pentest de 26–27/11/2026; no Railway desde 27/11/2026):
+
+| Variável | Para quê | Sem ela |
+|---|---|---|
+| `CONSULTA_DB_USER` / `CONSULTA_DB_PASSWORD` | usuário do PostgreSQL só de leitura para Consultas SQL e cubos, sem acesso às tabelas de senha, sessão, segredo e certificado. A API cria e configura o papel na subida (`main._usuario_das_consultas`); se o usuário principal não puder criar papéis, o log avisa e a subida segue | as consultas usam o usuário principal (transação READ ONLY) e só a análise do texto protege essas tabelas; o log avisa na subida |
+| `BANCO_PASTA_RAIZ` | raiz das pastas trocadas com o banco (canal por pasta/VAN); cada empresa só usa `BANCO_PASTA_RAIZ/empresa-<id>`. No Railway: `/backups/banco-pastas`, no volume persistente | o canal bancário por pasta fica desligado, com mensagem para a TI |
+
+No Git Bash do Windows, defina caminhos com `MSYS_NO_PATHCONV=1 railway variable set ...`: sem isso, `/backups/...` vira
+`C:/Program Files/Git/backups/...`.
+
 ### 2.2 Arquivos
 
 | Arquivo | Uso |
