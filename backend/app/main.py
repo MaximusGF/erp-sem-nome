@@ -116,6 +116,7 @@ except ConfiguracaoInsegura as exc:
     raise SystemExit(f"ERRO DE CONFIGURAÇÃO\n{exc}") from None
 
 instalar_log_alteracoes()
+import app.isolamento  # noqa: E402,F401 — claude-2 (27/11): filtro central por empresa em toda consulta do ORM
 
 
 CHAVE_SUBIDA = 720_261_102  # advisory lock da preparação do banco (vários workers sobem juntos)

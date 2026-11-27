@@ -184,6 +184,10 @@ def get_ctx(x_coligada_id: int | None = Header(default=None), x_filial_id: str |
         if filial is None:
             raise HTTPException(403, "Sem acesso à filial informada")
     perms, supervisor = permissoes(db, usuario, coligada.id)
+    if not usuario.admin:  # claude-2 — isolamento (27/11): a sessão esconde as empresas fora do acesso do usuário
+        from app import isolamento
+        ids = {c.id for c in coligadas}
+        isolamento.ativar(db, ids, set(db.scalars(select(Filial.id).where(Filial.coligada_id.in_(ids)))))
     return Contexto(usuario, coligada, filial, filiais, perms, supervisor, db=db)  # claude-2 — db: módulos em uso
 
 
