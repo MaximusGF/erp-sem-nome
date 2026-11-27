@@ -279,6 +279,29 @@ fica em `GET /api/workflow/rotinas/execucoes`.
 Toda consulta filtra por `coligada_id` do contexto, ou por `filial_id in ctx.filiais_ids`. Acessar um registro de
 outra coligada pelo id devolve 404, nunca o dado. Há testes de isolamento por domínio (ex.: `test_lgpd.py`).
 
+Desde 27/11/2026, por decisão da diretoria, cada empresa vê e mexe só nos próprios dados. São três camadas:
+
+1. **Regra de cada rota:** continua como acima. Ela é a regra fina: empresa atual, filial e escopo por registro.
+2. **Filtro central (`app/isolamento.py`):**
+   - Ao montar o contexto de um usuário não administrador, `get_ctx` chama `isolamento.ativar`.
+   - Daí em diante, a sessão do banco esconde, em **toda** consulta do ORM (inclusive `db.get` e relacionamentos), as linhas de empresas fora do acesso dele.
+   - Tabela com `coligada_id`: só as empresas do usuário, mais as linhas vazias ("do grupo"). Tabela só com `filial_id`: só as filiais dessas empresas.
+   - Ficam de fora: o administrador, as rotinas automáticas, o portal externo, a API `/v1` e as tabelas que decidem permissão (`isolamento.ISENTAS`).
+   - Para ver tudo de propósito: `.execution_options(todas_empresas=True)`, com justificativa no código.
+3. **Cadastros do grupo (`app/grupo.py`):**
+   - `coligada_id` vazio = do grupo: todas as empresas veem e usam, só o administrador altera, exclui ou distribui.
+   - Preenchido = da empresa. O cadastro novo nasce na empresa de quem cria; o administrador pode escolher.
+   - No CRUD genérico: `crud_router(..., grupo=True)`. Em rota própria: `grupo.clausula_visivel`, `grupo.exigir_alteravel` e `grupo.coligada_do_novo`.
+   - A distribuição fica em `/api/grupo/distribuicao`, só para o administrador, e na tela `/config/cadastros-grupo`.
+
+Ao criar um cadastro novo, use `app/grupo.py`; nunca deixe um cadastro compartilhado sem decisão explícita.
+O dossiê comercial é exceção documentada: ele aparece para a empresa dona e para as empresas que têm formalização
+nele, e cada uma vê só as próprias formalizações. Crédito do cliente e visão 360 contam só os títulos da empresa
+(`cadastros/mestres.da_empresa`).
+
+`tests/test_isolamento_empresas.py` percorre as 396 tabelas com empresa ou filial e todas as rotas GET sem parâmetro.
+Ele precisa continuar passando a cada mudança. Relatório do pentest que originou a regra: `docs/v10/strix_triagem_2026-11-26.md`.
+
 ### 5.4 Auditoria
 
 - **Requisições:** `AuditoriaMiddleware` grava toda mutação (POST, PUT, PATCH, DELETE, exceto login) e toda

@@ -255,6 +255,38 @@ O helper de teste `pentest_v10._usuario` passou a criar o perfil já na empresa 
 - **Perfil de acesso:** o admin cria o perfil já na empresa do usuário (selecionando essa empresa) ou distribui um perfil existente.
 - **Marcas no One Stop Shop:** quem está na empresa A não vê nem formaliza marca emitida pela empresa B. Se o fluxo de uma loja vender marcas de várias empresas, o usuário precisa ter acesso às duas empresas e trocar a empresa na tela.
 
+### Quarta rodada (27/11): filtro central por empresa e publicação
+
+O isolamento deixou de depender só de cada rota. `app/isolamento.py` aplica a regra no ponto único de acesso ao
+banco, em toda consulta do ORM:
+- **Quem é filtrado:** o usuário não administrador deixa de enxergar as linhas de empresas fora do acesso dele. Os registros "do grupo" continuam visíveis.
+- **Quem fica de fora:** o administrador, as rotinas automáticas, o portal externo, a API `/v1` e as tabelas de permissão.
+- **O que fecha:** a classe inteira que a triagem rota a rota procurava. É desenvolvimento seguro, sem prova de exploração, e por isso não depende do programa de verificação da Anthropic.
+
+Testes (`tests/test_isolamento_empresas.py`):
+- **Banco:** as 396 tabelas com empresa ou filial não devolvem linha da empresa fora do acesso. Com o filtro desligado, este teste falha (controle).
+- **API:** todas as rotas GET sem parâmetro. Este teste também passou com o filtro desligado, porque as listas já filtram por rota. Ele fica como proteção para telas futuras, não como prova de sensibilidade.
+- **Suíte completa:** 1.106 passed; 1 falha fora da mudança (PTAX do Banco Central).
+
+O tempo de consulta subiu cerca de 15% num teste isolado.
+
+**Publicações em produção (27/11/2026):**
+
+| Commit | O que subiu | Backup antes | Para voltar |
+|---|---|---|---|
+| `9a8c626` | CL01–CL06, isolamento por cadastro (`app/grupo.py`), distribuição pelo admin, pasta do banco | `pre-deploy-20261127-seguranca.dump` (56 MB, SHA-256 conferido) | backend `149b6b56`, frontend `3c058b40` |
+| `b04d952` | filtro central de isolamento e visual Liquid Glass (claro e escuro) | `pre-deploy-20261127-isolamento-visual.dump` (56 MB, SHA-256 conferido) | backend `d6d6505e`, frontend `adf3c083` |
+| `0609558` | correção do vidro que sumia ao rolar menu, painel e gaveta (só o frontend) | — (sem mudança no banco) | frontend da linha anterior |
+
+Railway em 27/11:
+- **Usuário somente leitura `erp_consulta`:** criado e testado. Lê dados de negócio e é barrado em `usuarios`, em `sessoes` e na escrita.
+- **Variáveis novas:** `CONSULTA_DB_USER`, `CONSULTA_DB_PASSWORD` e `BANCO_PASTA_RAIZ=/backups/banco-pastas`.
+- **Prova do CL04 no PostgreSQL:** confirmada em produção pelo próprio usuário somente leitura.
+
+**Continua pendente:**
+- **Triagem rota a rota com prova de exploração:** foi bloqueada pelos filtros de segurança do Claude e do ChatGPT. Aguarda o Defense Access (Cyber Verification Program), pedido em nome da Smart Design.
+- **Arquivo `tests/pentest_claude_idor_2026_11_26.py`:** deixado pelo agente interrompido. Segue fora do Git e sem revisão.
+
 ### Verificações gerais da segunda rodada (sem falha)
 
 - SQL injection: não há SQL montado com f-string a partir de entrada do usuário. O único `text(f"...")` usa uma constante.
