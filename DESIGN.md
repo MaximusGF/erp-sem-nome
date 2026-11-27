@@ -19,6 +19,10 @@ valendo para a estrutura e as classes de todas as telas). Produto e usuários: `
 4. **Marca e Apple, cada uma com seu papel.** O IJP Olive é a marca e a ação principal (botão primário, números do
    início, seleção de opção). O azul da Apple é foco, seleção de linha e informação. As cores semânticas são as da
    Apple escurecidas até passar AA.
+4b. **Superfície que rola por dentro** (menu de áreas, painel da área, gaveta) não usa o `::before` com `inset: 0`,
+   que rolaria junto com o conteúdo e deixaria a parte de baixo sem vidro. Menu e painel levam o vidro na própria
+   superfície, porque não abrem nada por dentro. A gaveta leva uma camada `position: fixed` parada atrás dela, porque
+   abre janela de dentro. Conferir sempre com uma captura rolada até o fim.
 5. **Seleção é preenchimento.** Item ativo do menu é uma "pílula" de vidro mais clara. Nunca barra num lado só da
    caixa.
 6. **Rótulos em frase, nunca em CAIXA ALTA espaçada,** e nenhum rótulo acima do título. A data do início fica abaixo
