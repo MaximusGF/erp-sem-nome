@@ -96,3 +96,40 @@ reprovar) e `PRJ_IMPORTACAO` (executar).
 - O cronograma é tabular (datas, folga, caminho crítico); não há gráfico de Gantt.
 - A formalização comercial IJP (dossiês e formalizações em `/comercial/...`) continua no módulo do Claude 1 e não
   é ligada automaticamente a um projeto.
+
+## V10 — pacote B
+
+- **Alocação** (F28): confirmar exige elegibilidade ao requisito de competência aberto do projeto ou justificativa do
+  gestor; só sim/não, sem nível.
+- **OP concluída** (F22): a OP pode ter `projeto_id`; ao concluir publica `workorder.completed` e o projeto registra no
+  histórico e avisa o gerente (`projetos/reacoes.py`).
+- Dev: testes `test_v10_B_alocacao_competencia.py`, `test_v10_B_op_projeto.py`.
+
+## V10 — pacote B2 (planejamento, eventos e aceite)
+
+**Para o usuário**
+- **Atraso empurra as sucessoras (V10-PROJ-04).** Ao concluir uma atividade depois do fim previsto, ou ao replanejá-la
+  para uma data posterior, as atividades que dependem dela (FS, SS, FF, SF, com a defasagem) e ainda não começaram
+  têm início e fim previstos deslocados em cascata, mantendo a duração. A linha de base **não muda** (a comparação
+  mostra o desvio). O gerente do projeto recebe um aviso por replanejamento, com as atividades deslocadas e a equipe
+  alocada nelas. Nunca antecipa datas nem mexe em atividade já iniciada.
+- **Documento de origem (AUT-035).** Na EAP, a atividade pode apontar o documento de onde vem a data (ordem de compra,
+  ordem de serviço, ambiente da engenharia). Quando a OC é reprogramada pelo fornecedor, a atividade vinculada
+  desloca em **modo estimativa** ("previsão estimada") e a propagação às sucessoras avisa o gerente uma vez. OS
+  concluída, revisão técnica liberada e entrega técnica aceita registram o fato na trilha da atividade e avisam o
+  gerente para confirmar o avanço (o avanço real continua sendo um ato humano). Compromissos do dossiê cuja origem é uma
+  OC acompanham a nova previsão (o prazo original/baseline fica, então o deslize aparece).
+- **Aceite com ressalva (V10-PROJ-05).** Em "Entrega e aceite", o aceite com ressalva aceita uma lista de ressalvas com
+  prazo; cada uma vira um **chamado no pós-venda** do cliente do projeto. A ressalva fica aberta até ser marcada como
+  resolvida; ressalva aberta **sem chamado** (projeto sem cliente, por exemplo) bloqueia o encerramento — o botão
+  "Abrir chamado" tenta de novo. Termo não assinado mantém a entrega pendente (já era assim).
+
+**Para quem desenvolve**
+- `projetos/service.py`: `propagar_atraso(db, projeto, atv, motivo, estimativa=False)`; chamado por `concluir_atividade`,
+  `salvar_atividade` (replanejamento) e pela reação a `supplier_eta_changed`.
+- `projetos/reacoes.py` e `inteligencia/reacoes.py` (motor `integracoes/reacoes.py`): idempotentes pela data já
+  alcançada e pelo `chave` do aviso.
+- Colunas novas em `prj_atividades`: `origem_tipo`, `origem_id`, `previsao_estimada`. Tabela nova
+  `prj_entrega_ressalvas`. Rotas: `POST /projetos/entregas/ressalvas/{id}/transferir|resolver`; `AceiteIn.ressalvas`.
+- Aceite antigo só com texto em `pendencias` continua valendo e gera uma ressalva única (prazo de 30 dias).
+- Testes: `backend/tests/test_v10_B2_projetos.py`.

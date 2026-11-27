@@ -116,6 +116,7 @@ class InstanciaOut(OrmModel):
 class DecisaoIn(BaseModel):
     decisao: Literal["APROVAR", "REJEITAR", "DEVOLVER"]
     comentario: str | None = Field(default=None, max_length=255)
+    versao_documento: str | None = Field(default=None, max_length=64)  # V10-MEU-01: confere o que o aprovador viu
 
 
 class DelegacaoIn(BaseModel):

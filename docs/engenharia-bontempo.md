@@ -182,3 +182,39 @@ gerente faz tudo e libera. Perfis já existentes recebem os recursos novos sem p
 | 16-11 Aceite | Com arquivo, o aceite técnico aprovado da **última versão** (por quem não é o responsável pela entrega, confirmando o hash) é exigido antes do aceite do cliente. Permissão `PRJ_ACEITE_TECNICO`. |
 | 16-10 Mudança após aceite | Mudança aprovada gera nova revisão da entrega aceita (versão seguinte, em rascunho); a aceita fica no histórico; a mesma mudança não gera duas revisões. |
 | 16-01 Projeto 360 | Vários contratos (um principal; aditivos, fornecimento, subcontrato) e várias empresas com papel e vigência. |
+
+## V10 — pacote B
+
+- **Contrato a partir do dossiê** (AUT-031 / V10-PROJ-01): formalização liberada abre o contrato de engenharia (cliente,
+  arquiteto, endereço, ambientes copiados do comercial), sem duplicar; `POST /api/engenharia/contratos/do-dossie` é a ação
+  manual e recusa segundo contrato do mesmo dossiê (`engenharia/formalizacao_v10.py`, `engenharia/reacoes.py`).
+- ECO publicada gera nova versão (rascunho) da ficha técnica e lista as OPs abertas na versão anterior (F08).
+- Teste: `test_v10_B_engenharia_do_dossie.py`.
+
+## V10 — pacote B2 (janelas, medição offline e impacto de revisão)
+
+**Para o usuário**
+- **Janelas livres (AUT-032).** Ao solicitar vistoria ou medição, a tela mostra as próximas vagas (data, hora e conferente)
+  nos dias regulares, já respeitando antecedência, capacidade e conflitos; um toque preenche data e hora. Data fora
+  do padrão continua possível, mas exige justificativa e vai à gerência.
+- **Medição sem sinal (AUT-033).** Em "Minhas visitas", cada ambiente tem "Medidas por parede ou vão": a medida é guardada
+  no aparelho (IndexedDB) e enviada sozinha quando volta a rede; reenviar não duplica. Se a execução mudou no servidor
+  enquanto o aparelho estava sem sinal, aparece "em conflito": revise e reenvie com a versão atual. Foto pode ser ligada à
+  medida (`medida_chave`). O app precisa estar aberto na visita antes de perder o sinal (ainda não há cache do app inteiro).
+- **Impacto da nova revisão (AUT-034).** Ao abrir nova revisão depois da liberação/aceite (mudança técnica), o sistema
+  lista as OPs abertas, OCs não encerradas e reservas ligadas aos produtos do cliente/formalização, abre pendência
+  PRODUCAO e COMPRAS na formalização e avisa o consultor. A revisão anterior permanece intacta. A tela de diferenças
+  mostra o impacto.
+
+**Para quem desenvolve**
+- `engenharia/visitas.py::janelas_livres` → `GET /engenharia/contratos/{id}/janelas?etapa&dias`.
+- `engenharia/offline.py` → `POST /engenharia/solicitacoes/{id}/ambientes/{amb}/sincronizar` (idempotente por
+  `chave_envio` em `eng_envios_offline`; medida por `chave`; 409 se `versao_base` diferente). Colunas novas:
+  `eng_medidas.chave/parede`, `eng_execucao_arquivos.medida_chave`. Cliente: `frontend/src/offline_visitas.ts`.
+- `engenharia/impacto.py::analisar/propagar` (só leitura em produção/compras; escreve só a pendência na formalização) →
+  `GET /engenharia/desenvolvimentos/{id}/impacto`.
+- Testes: `backend/tests/test_v10_B2_engenharia.py`.
+
+### Visita sem sinal (AUT-033, service worker)
+Para o usuário: depois de abrir a visita uma vez com rede, o aplicativo da visita (`/engenharia/visitas/<id>`) abre mesmo sem sinal. Uma faixa no topo mostra "Sem sinal", "Sincronizando" ou "Sincronizado", com o número de medidas ainda no aparelho. As medidas continuam sendo guardadas na fila local e enviadas sozinhas, sem duplicar, quando a rede volta; conflito de versão continua pedindo revisão.
+Para o dev: `frontend/public/sw-visitas.js` (escopo `/engenharia/visitas/`, cabeçalho `Service-Worker-Allowed` no nginx e no vite) guarda só index.html e `/assets/` em `erp-visitas-shell-<VERSAO>` e apaga as versões antigas ao ativar; nunca toca `/api/` nem escrita. Os dados da visita e o `/auth/me` ficam em instantâneo no localStorage (`erp_offline:*`), preso ao token e apagado em `sair()`. Registro e indicador em `frontend/src/offline_sw.ts`. Teste: `node --test tests/offline_visitas.test.mjs` em `frontend/`.

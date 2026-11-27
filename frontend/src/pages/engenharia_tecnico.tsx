@@ -183,7 +183,7 @@ function FichaDesenvolvimento({ d, exec }: { d: any; exec: (fn: () => Promise<un
               {a.estado === 'ABERTO' && a.gravidade !== 'CRITICA' && d.posso_conferir && <button onClick={() => pedir({ titulo: 'Aceitar com ressalva', rotulo: 'Ressalva', minimo: 10,
                 fn: t => exec(() => api(`${E}/desenvolvimentos/${d.id}/apontamentos/${a.id}/tratar`, { body: { estado: 'ACEITO_RESSALVA', tratativa: t } }), 'Aceito com ressalva.') })}>Aceitar com ressalva</button>}
             </div>)}</td>
-          <td>{r.numero > 0 && <button onClick={() => api(`${E}/desenvolvimentos/${d.id}/revisoes/${r.numero}/diff`).then(setDiff)}>Diferenças</button>}</td></tr>)}</tbody></table>
+          <td>{r.numero > 0 && <button onClick={() => Promise.all([api<any>(`${E}/desenvolvimentos/${d.id}/revisoes/${r.numero}/diff`), api<any>(`${E}/desenvolvimentos/${d.id}/impacto`).catch(() => null)]).then(([x, imp]) => setDiff({ ...x, impacto: imp }))}>Diferenças</button>}</td></tr>)}</tbody></table>
 
       {d.pendencias.length > 0 && <><h4>Pendências</h4><table><thead><tr><th>Pendência</th><th>Prazo</th><th>Crítica</th><th>Situação</th><th></th></tr></thead>
         <tbody>{d.pendencias.map((p: any) => <tr key={p.id}><td>{p.descricao}</td><td>{dataBR(p.prazo)}</td><td>{p.critica ? 'Sim — bloqueia' : 'Não'}</td>
@@ -237,6 +237,8 @@ function FichaDesenvolvimento({ d, exec }: { d: any; exec: (fn: () => Promise<un
       </Modal>}
       {diff && <Modal titulo={`Diferenças R${diff.de} → R${diff.para}`} onFechar={() => setDiff(null)} largo>
         <p>{diff.documento_mudou ? 'O documento mudou.' : 'Mesmo documento.'}</p>
+        {/* claude-2 — V10 pacote B2 (AUT-034) */}
+        {diff.impacto && (diff.impacto.ordens_producao.length > 0 || diff.impacto.ordens_compra.length > 0) && <p><strong>Impacto:</strong> {[...diff.impacto.ordens_producao.map((o: any) => `OP ${o.numero}`), ...diff.impacto.ordens_compra.map((o: any) => `OC ${o.numero}`)].join(' · ')} — Produção e Compras foram avisadas.</p>}
         {diff.incluidos.length > 0 && <p><strong>Incluídos:</strong> {diff.incluidos.map((i: any) => `${i.codigo} ${i.descricao}`).join(' · ')}</p>}
         {diff.removidos.length > 0 && <p><strong>Removidos:</strong> {diff.removidos.map((i: any) => `${i.codigo} ${i.descricao}`).join(' · ')}</p>}
         <table><thead><tr><th>Item</th><th>Campo</th><th>Antes</th><th>Depois</th></tr></thead>

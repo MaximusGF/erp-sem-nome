@@ -185,6 +185,19 @@ export function Rastreio({ codigo, inicio, fim, onFechar }: { codigo: string; in
 const MODULOS: Record<string, string> = { VENDAS: 'Vendas', COMERCIAL: 'Comercial', FINANCEIRO: 'Financeiro', FISCAL: 'Fiscal', CONTABIL: 'Contábil',
   ESTOQUE: 'Estoque', COMPRAS: 'Compras', RH: 'RH', SERVICOS: 'Serviços', CONTRATOS: 'Contratos' }
 
+/** Telas abaixo de 480 px: o painel mostra só os indicadores (sem gráficos). */
+function useCompacto() {
+  const consulta = '(max-width: 479px)'
+  const [c, setC] = useState(() => typeof window !== 'undefined' && window.matchMedia(consulta).matches)
+  useEffect(() => {
+    const m = window.matchMedia(consulta)
+    const f = () => setC(m.matches)
+    m.addEventListener('change', f)
+    return () => m.removeEventListener('change', f)
+  }, [])
+  return c
+}
+
 export function PainelExecutivo() {
   const [f, setF] = useState({ inicio: inicioMes(), fim: hoje(), modulo: '' })
   const [d, setD] = useState<any | null>(null)
@@ -196,6 +209,7 @@ export function PainelExecutivo() {
   }, [f])
   useEffect(carregar, [carregar])
   const variacao = (m: any) => m.posicao ? 'posição atual' : m.variacao_percentual === null ? 'sem base anterior' : `${m.variacao_percentual >= 0 ? '▲' : '▼'} ${num(Math.abs(m.variacao_percentual))}% vs. período anterior`
+  const compacto = useCompacto() // claude-2 — V10 pacote E (V10-BI-02): abaixo de 480 px só o essencial
   return <>
     <div className="topo"><h1>Painel executivo</h1>{d && <span className="muted">Atualizado em {dataBR(d.atualizado_em)} {String(d.atualizado_em).slice(11, 16)} · {d.coligada}</span>}</div>
     {erro && <div className="erro">{erro}</div>}
@@ -215,10 +229,11 @@ export function PainelExecutivo() {
             <td><Situacao s={i.situacao} /></td></tr>)}</tbody></table></div>
         <p className="muted"><Link to="/bi/indicadores">Gerenciar indicadores e metas</Link></p>
       </div>}
-      {d.serie_faturamento && <div className="card" style={{ marginBottom: 12 }}>
+      {d.serie_faturamento && !compacto && <div className="card" style={{ marginBottom: 12 }}>
         <h2>Faturamento — últimos 12 meses</h2>
         <Colunas rotulos={d.serie_faturamento.map((p: any) => p.competencia.slice(5) + '/' + p.competencia.slice(2, 4))} valores={d.serie_faturamento.map((p: any) => p.valor)} unidade="MOEDA" />
       </div>}
+      {compacto && d.serie_faturamento && <p className="muted">Modo compacto: o gráfico de faturamento aparece em telas maiores.</p>}
       {d.modulos.map((g: any) => <div className="bi-modulo" key={g.modulo}><h2>{MODULOS[g.modulo] ?? g.modulo}</h2>
         <div className="cards">{g.metricas.map((m: any) => <Kpi key={m.codigo} rotulo={m.nome} valor={fmt(m.valor, m.unidade)} sub={variacao(m)}
           onClick={m.rastreavel ? () => setRastro(m.codigo) : undefined} />)}</div></div>)}
@@ -807,11 +822,17 @@ export function AlertasGerenciais() {
     api<any[]>(`${B}/metricas`).then(m => setMetricas(m.filter(x => x.permitida))).catch(() => undefined)
     api<any[]>(`${B}/indicadores`).then(setKpis).catch(() => undefined)
   }, [])
+  const [revisao, setRevisao] = useState<any[]>([])
+  useEffect(() => { api<any[]>(`${B}/alertas/revisao-limiar`).then(setRevisao).catch(() => setRevisao([])) }, [notifs])
   const nomeRef = (r: string) => r.startsWith('KPI:') ? kpis.find(k => `KPI:${k.codigo}` === r)?.nome ?? r : metricas.find(m => m.codigo === r)?.nome ?? r
   const novo = { evento: '', indicador: 'RECEBER_VENCIDO', operador: '>', valor_limite: 0, janela_avaliacao: 'MES_ATUAL', destinatarios: [], canal: 'SISTEMA', escalonar_para_id: null, escalonar_apos_horas: 0, ativo: true }
   const salvar = () => tentar(() => api(form.id ? `${B}/alertas/${form.id}` : `${B}/alertas`, { method: form.id ? 'PUT' : 'POST', body: { ...form, valor_limite: Number(form.valor_limite) } }), setErro, () => { setForm(null); carregar() })
   const avaliar = (a: any) => tentar(() => api(`${B}/alertas/${a.id}/avaliar`, { body: {} }), setErro, carregar)
   const reconhecer = (n: any) => tentar(() => api(`${B}/alertas/notificacoes/${n.id}/reconhecer`, { body: {} }), setErro, carregar)
+  const falsoPositivo = async (n: any) => { // claude-2 — V10 pacote E (V10-BI-03)
+    const m = await pedirTexto('Por que este alerta é um falso positivo? (encerra o alerta e a tarefa ligada; vira insumo para revisar o limite)')
+    if (m) tentar(() => api(`${B}/alertas/notificacoes/${n.id}/falso-positivo`, { body: { motivo: m } }), setErro, carregar)
+  }
   return <>
     <div className="topo"><h1>Alertas gerenciais</h1><div className="botoes" style={{ marginTop: 0 }}><button className="primario" onClick={() => setForm(novo)}>Novo alerta</button></div></div>
     {erro && <div className="erro">{erro}</div>}
@@ -822,12 +843,14 @@ export function AlertasGerenciais() {
         <td>{dataBR(a.ultima_avaliacao)} {String(a.ultima_avaliacao ?? '').slice(11, 16)}</td><td className="num">{a.disparos}</td>
         <td className="acoes"><button className="pequeno primario" onClick={() => avaliar(a)}>Avaliar agora</button><button className="pequeno" onClick={() => setForm(a)}>Editar</button></td></tr>)}</tbody>
     </table>{lista.length === 0 && <div className="vazio">Nenhum alerta. O agendador avalia os alertas ativos a cada 15 minutos.</div>}</div>
+    {revisao.length > 0 && <div className="aviso">Alertas com falsos positivos repetidos, candidatos a ajustar o limite: {revisao.map(r => `${r.evento} (${r.falsos_positivos} falsos, limite ${num(r.limite)})`).join('; ')}.</div>}
     <h2 style={{ marginTop: 16 }}>Notificações</h2>
     <div className="tabela"><table>
       <thead><tr><th>Data</th><th>Evento</th><th>Indicador</th><th className="num">Valor observado</th><th className="num">Limite</th><th>Situação</th><th>Escalonado</th><th></th></tr></thead>
       <tbody>{notifs.map(n => <tr key={n.id}><td>{dataBR(n.data)} {String(n.data).slice(11, 16)}</td><td>{n.evento}</td><td>{nomeRef(n.indicador)}</td>
         <td className="num">{num(n.valor_observado)}</td><td className="num">{num(n.valor_limite)}</td><td><Situacao s={n.status} /></td><td>{n.escalonado ? 'Sim' : 'Não'}</td>
-        <td className="acoes">{n.status === 'DISPARADO' && <button className="pequeno" onClick={() => reconhecer(n)}>Reconhecer</button>}</td></tr>)}</tbody>
+        <td className="acoes">{n.status === 'DISPARADO' && <button className="pequeno" onClick={() => reconhecer(n)}>Reconhecer</button>}
+          {n.status !== 'RESOLVIDO' && <button className="pequeno" onClick={() => falsoPositivo(n)}>Falso positivo</button>}{n.falso_positivo && <span className="muted">falso positivo</span>}</td></tr>)}</tbody>
     </table>{notifs.length === 0 && <div className="vazio">Nenhuma notificação.</div>}</div>
 
     {form && <Modal titulo={form.id ? `Alerta: ${form.evento}` : 'Novo alerta'} onFechar={() => setForm(null)} largo>

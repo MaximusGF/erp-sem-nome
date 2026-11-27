@@ -282,6 +282,9 @@ def avaliar_alerta(db: Session, alerta: AlertaBI, ctx: Contexto | None = None) -
     if not disparou:
         if aberta:
             aberta.status = "RESOLVIDO"
+            from app.modules.workflow import caixa  # claude-2 — V10: alerta normalizado encerra a tarefa
+            caixa.encerrar_por_origem(db, "bi_alerta", aberta.id, caixa.CONCLUIDA, "Indicador normalizado")
+            caixa.resolver_avisos(db, chave=f"bi-alerta:{aberta.id}")
         db.flush()
         return {"disparou": False, "valor": float(q(valor)), "notificacao_id": None}
     if aberta is None:
@@ -297,6 +300,7 @@ def avaliar_alerta(db: Session, alerta: AlertaBI, ctx: Contexto | None = None) -
                                    for uid in json.loads(alerta.destinatarios))
         from app.modules.integracoes import fluxos
         fluxos.f18_kpi(db, alerta, aberta)
+        _abrir_tarefa_do_alerta(db, alerta, aberta, nome)  # claude-2 — V10 (AUT-072, V10-BI-03)
     else:
         aberta.valor_observado = q(valor)
     if (aberta.status == "DISPARADO" and not aberta.escalonado and alerta.escalonar_para_id and
@@ -631,3 +635,39 @@ def tratar_inconsistencia(db: Session, ctx: Contexto, i: InconsistenciaBI, obser
         a.estado = "TRATADA"
     db.flush()
     return i
+
+
+# claude-2 — V10 pacote E: o alerta vira tarefa com dono e prazo (uma só por disparo) e pode ser falso positivo
+PRAZO_TAREFA_ALERTA_DIAS = 2
+
+
+def _abrir_tarefa_do_alerta(db: Session, alerta: AlertaBI, aberta: NotificacaoAlertaBI, nome: str) -> None:
+    from app.modules.workflow import caixa
+    donos = json.loads(alerta.destinatarios) or [alerta.criado_por]
+    caixa.abrir_pendencia(
+        db, alerta.coligada_id, "ALERTA_BI", f"Tratar alerta: {alerta.evento}"[:150], donos[0],
+        datetime.now() + timedelta(days=PRAZO_TAREFA_ALERTA_DIAS), f"/bi/indicadores/{alerta.indicador}/rastreio",
+        "bi_alerta", aberta.id, f"{nome} fora do limite ({alerta.operador} {alerta.valor_limite:,.2f}).")
+
+
+def marcar_falso_positivo(db: Session, ctx: Contexto, n: NotificacaoAlertaBI, motivo: str) -> NotificacaoAlertaBI:
+    from app.modules.workflow import caixa
+    if n.status == "RESOLVIDO":
+        raise RegraNegocio("Notificação já encerrada")
+    if not (motivo or "").strip():
+        raise RegraNegocio("Informe o motivo do falso positivo")
+    n.status, n.falso_positivo, n.motivo_falso_positivo = "RESOLVIDO", True, motivo.strip()[:255]
+    caixa.encerrar_por_origem(db, "bi_alerta", n.id, caixa.FALSO_POSITIVO, motivo, ctx.usuario.id)
+    caixa.resolver_avisos(db, chave=f"bi-alerta:{n.id}")
+    db.flush()
+    return n
+
+
+def alertas_para_revisao_de_limiar(db: Session, coligada_id: int, minimo: int = 3) -> list[dict]:
+    """Alertas com `minimo` ou mais falsos positivos: candidatos a ajustar o limiar."""
+    from sqlalchemy import func
+    linhas = db.execute(select(AlertaBI, func.count(NotificacaoAlertaBI.id)).join(
+        NotificacaoAlertaBI, NotificacaoAlertaBI.alerta_id == AlertaBI.id).where(
+        AlertaBI.coligada_id == coligada_id, NotificacaoAlertaBI.falso_positivo.is_(True)).group_by(AlertaBI.id))
+    return [{"alerta_id": a.id, "evento": a.evento, "limite": float(a.valor_limite), "falsos_positivos": n}
+            for a, n in linhas if n >= minimo]

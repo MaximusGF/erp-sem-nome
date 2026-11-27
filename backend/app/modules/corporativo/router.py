@@ -14,6 +14,7 @@ from app.modules.core.models import SequenciaConfig, SequenciaDocumento
 from app.modules.core.service import reservas_vigentes
 from app.modules.corporativo import service
 from app.modules.corporativo.models import (
+    VisualizacaoPolitica,
     CentroResultado, CentroResultadoCusto, CentroResultadoIndicador, Cotacao, DataEspecial, ExpedienteFilial,
     GrupoEconomico, Moeda, ParticipacaoGrupo, Politica, UnidadeEmpresa, UnidadeNegocio, VersaoPolitica,
 )
@@ -230,12 +231,32 @@ def alterar_centro_resultado(id: int, dados: CentroResultadoIn, ctx: Contexto = 
 @router.get("/centros-resultado/atribuicao")
 def atribuicao_em(data: date, ctx: Contexto = Depends(perm(UNI, "consultar")), db: Session = Depends(get_db)):
     """A qual centro de resultado cada centro de custo pertencia na data (relatórios históricos)."""
-    return service.atribuicao_cr(db, data)
+    linhas = service.atribuicao_cr(db, data)
+    if ctx.usuario.admin:
+        return linhas
+    meus = _centros_custo_permitidos(db, ctx, [l["centro_custo_id"] for l in linhas])  # claude-2 — pentest PT19
+    return [l for l in linhas if l["centro_custo_id"] in meus]
 
 
 @router.get("/centros-resultado/{id}/desempenho")
 def desempenho_centro(id: int, ano: int, ctx: Contexto = Depends(perm(UNI, "consultar")), db: Session = Depends(get_db)):
-    return service.desempenho_centro(db, _obter(db, CentroResultado, id, "Centro de resultado"), ano)
+    c = _obter(db, CentroResultado, id, "Centro de resultado")
+    if not ctx.usuario.admin:  # claude-2 — pentest PT19: receita e margem de centros de custo de outra empresa
+        from app.modules.corporativo.models import CentroResultadoCusto
+        ccs = list(db.scalars(select(CentroResultadoCusto.centro_custo_id).where(
+            CentroResultadoCusto.centro_resultado_id.in_(service._descendentes(db, c)))))
+        if len(_centros_custo_permitidos(db, ctx, ccs)) != len(set(ccs)):
+            raise HTTPException(404, "Centro de resultado não encontrado")
+    return service.desempenho_centro(db, c, ano)
+
+
+def _centros_custo_permitidos(db: Session, ctx: Contexto, ids) -> set[int]:
+    from app.modules.contabil.models import CentroCusto
+    from app.modules.seguranca.service import coligadas_permitidas
+    minhas = {col.id for col in coligadas_permitidas(db, ctx.usuario)}
+    ids = list(set(ids))
+    return set(db.scalars(select(CentroCusto.id).where(CentroCusto.id.in_(ids or [0]),
+                                                       CentroCusto.coligada_id.in_(minhas)))) if ids else set()
 
 
 # ---- moedas e câmbio (ERP-0008) ------------------------------------------------------------------
@@ -366,16 +387,26 @@ def _validar_data(d: DataEspecialIn) -> None:
         raise RegraNegocio("Exceção bancária é um fechamento: use a natureza FERIADO")
 
 
+def _filial_permitida(ctx: Contexto, filial_id: int | None) -> int | None:
+    """claude-2 — pentest PT06: filial informada pelo caminho/consulta precisa estar no alcance do usuário (antes, um
+    usuário de outra empresa mudava os dias úteis de qualquer filial e, com isso, prazos e SLAs dela)."""
+    if filial_id is None:
+        return ctx.filial.id if ctx.filial else None
+    if not ctx.usuario.admin and filial_id not in {f.id for f in ctx.filiais_permitidas}:
+        raise HTTPException(404, "Filial não encontrada")
+    return filial_id
+
+
 @router.get("/calendario")
 def ver_calendario(ano: int, filial_id: int | None = None, ctx: Contexto = Depends(perm(CAL, "consultar")),
                    db: Session = Depends(get_db)):
-    return service.calendario(db, filial_id or (ctx.filial.id if ctx.filial else None), ano)
+    return service.calendario(db, _filial_permitida(ctx, filial_id), ano)
 
 
 @router.get("/calendario/dia-util")
 def dia_util(data: date, filial_id: int | None = None, bancario: bool = False, regra: str = "POSTERGAR",
              ctx: Contexto = Depends(perm(CAL, "consultar")), db: Session = Depends(get_db)):
-    f = filial_id or (ctx.filial.id if ctx.filial else None)
+    f = _filial_permitida(ctx, filial_id)
     return {"data": data, "util": service.eh_dia_util(db, f, data, bancario),
             "ajustada": service.ajustar_dia_util(db, f, data, regra, bancario)}
 
@@ -383,6 +414,8 @@ def dia_util(data: date, filial_id: int | None = None, bancario: bool = False, r
 @router.post("/calendario/datas", status_code=201)
 def criar_data(dados: DataEspecialIn, ctx: Contexto = Depends(perm(CAL, "incluir")), db: Session = Depends(get_db)):
     _validar_data(dados)
+    if dados.filial_id:
+        _filial_permitida(ctx, dados.filial_id)
     d = DataEspecial(**{**dados.model_dump(), "uf": dados.uf.upper() if dados.uf else None})
     db.add(d)
     db.commit()
@@ -391,12 +424,16 @@ def criar_data(dados: DataEspecialIn, ctx: Contexto = Depends(perm(CAL, "incluir
 
 @router.delete("/calendario/datas/{id}", status_code=204)
 def excluir_data(id: int, ctx: Contexto = Depends(perm(CAL, "excluir")), db: Session = Depends(get_db)):
-    db.delete(_obter(db, DataEspecial, id, "Data"))
+    d = _obter(db, DataEspecial, id, "Data")
+    if d.filial_id:
+        _filial_permitida(ctx, d.filial_id)
+    db.delete(d)
     db.commit()
 
 
 @router.get("/calendario/expediente/{filial_id}")
 def ver_expediente(filial_id: int, ctx: Contexto = Depends(perm(CAL, "consultar")), db: Session = Depends(get_db)):
+    _filial_permitida(ctx, filial_id)
     e = db.scalar(select(ExpedienteFilial).where(ExpedienteFilial.filial_id == filial_id))
     return _linha(e) if e else {"filial_id": filial_id, "sabado_util": False, "domingo_util": False,
                                 "ponto_facultativo_util": False}
@@ -405,6 +442,7 @@ def ver_expediente(filial_id: int, ctx: Contexto = Depends(perm(CAL, "consultar"
 @router.put("/calendario/expediente/{filial_id}")
 def definir_expediente(filial_id: int, dados: ExpedienteIn, ctx: Contexto = Depends(perm(CAL, "alterar")),
                        db: Session = Depends(get_db)):
+    _filial_permitida(ctx, filial_id)
     e = db.scalar(select(ExpedienteFilial).where(ExpedienteFilial.filial_id == filial_id))
     if e is None:
         e = ExpedienteFilial(filial_id=filial_id)
@@ -529,6 +567,7 @@ class PoliticaIn(BaseModel):
     vigencia_inicial: date | None = None
     vigencia_final: date | None = None
     unidades: list[int] = []
+    perfis: list[int] = []  # V10 F25: público-alvo por perfil (vazio = todos)
     excecoes_permitidas: str | None = None
     aprovador_id: int | None = None
     exige_ciencia: bool = True
@@ -550,7 +589,8 @@ def _versao_out(v: VersaoPolitica) -> dict:
 
 def _politica_out(p: Politica) -> dict:
     vig = service.versao_vigente(p)
-    return {**_linha(p), "unidades": service.unidades_da_politica(p), "revisao_vigente": vig.revisao if vig else None,
+    return {**_linha(p), "unidades": service.unidades_da_politica(p), "perfis": json.loads(p.perfis or "[]"),
+            "revisao_vigente": vig.revisao if vig else None,
             "versoes": [_versao_out(v) for v in p.versoes]}
 
 
@@ -573,9 +613,10 @@ def listar_politicas(ctx: Contexto = Depends(perm(POL, "consultar")), db: Sessio
 def _aplicar_politica(p: Politica, dados: PoliticaIn) -> None:
     if dados.vigencia_inicial and dados.vigencia_final and dados.vigencia_final < dados.vigencia_inicial:
         raise RegraNegocio("Vigência final antes da inicial")
-    for campo, valor in dados.model_dump(exclude={"unidades"}).items():
+    for campo, valor in dados.model_dump(exclude={"unidades", "perfis"}).items():
         setattr(p, campo, valor)
     p.unidades = json.dumps(sorted(set(dados.unidades)))
+    p.perfis = json.dumps(sorted(set(dados.perfis)))
 
 
 @router.post("/politicas", status_code=201)
@@ -671,18 +712,30 @@ def minhas_politicas(ctx: Contexto = Depends(get_ctx), db: Session = Depends(get
     pendentes = {x["politica_id"] for x in service.pendentes_do_usuario(db, ctx.usuario.id)}
     saida = []
     for p in db.scalars(select(Politica).where(Politica.estado == "VIGENTE").order_by(Politica.codigo)):
+        if p.id not in pendentes and not service.no_publico(db, p, ctx.usuario.id) and not ctx.usuario.admin:
+            continue
         v = service.versao_vigente(p)
         saida.append({"id": p.id, "codigo": p.codigo, "tipo": p.tipo, "titulo": p.titulo, "revisao": v.revisao,
                       "texto": v.texto, "tem_anexo": bool(v.anexo_nome), "aprovada_em": v.aprovada_em,
-                      "pendente": p.id in pendentes and p.exige_ciencia})
+                      "pendente": p.id in pendentes and p.exige_ciencia,
+                      "visualizada": bool(db.scalar(select(VisualizacaoPolitica.id).where(
+                          VisualizacaoPolitica.versao_id == v.id, VisualizacaoPolitica.usuario_id == ctx.usuario.id)))})
     return saida
+
+
+@router.post("/politicas/{id}/visualizar")
+def visualizar_politica(id: int, ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
+    x = service.registrar_visualizacao(db, _politica(db, id), ctx.usuario.id)
+    db.commit()
+    return {"versao_id": x.versao_id, "em": x.em}
 
 
 @router.post("/politicas/{id}/ciencia")
 def dar_ciencia(id: int, ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
-    c = service.registrar_ciencia(db, _politica(db, id), ctx.usuario.id)
+    c = service.registrar_ciencia(db, _politica(db, id), ctx.usuario.id, ctx.coligada.id,
+                                  ctx.filiais_ids[0] if ctx.filiais_ids else None)
     db.commit()
-    return {"versao_id": c.versao_id, "em": c.em}
+    return {"versao_id": c.versao_id, "em": c.em, "documento_id": c.documento_id}
 
 
 # ---- organograma e hierarquia de chefias (ERP-0005) -----------------------------------------------

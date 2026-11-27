@@ -10,7 +10,7 @@ from app.database import get_db
 from app.paginacao import Pagina, pagina
 from app.modules.cadastros.models import Produto
 from app.modules.core.models import Filial
-from app.modules.seguranca.service import Contexto, get_filial, perm_rotas
+from app.modules.seguranca.service import Contexto, get_ctx, get_filial, perm_rotas
 from app.modules.estoque.models import Kardex, LocalEstoque, SaldoEstoque
 
 router = APIRouter(prefix="/estoque", tags=["Estoque"], dependencies=[Depends(perm_rotas({
@@ -125,7 +125,11 @@ def saldos(q: str | None = None, local_id: int | None = None, somente_com_saldo:
 
 @router.get("/kardex", response_model=list[KardexOut])
 def kardex(produto_id: int, local_id: int, de: date | None = None, ate: date | None = None,
-           pag: Pagina = Depends(pagina), db: Session = Depends(get_db)):
+           pag: Pagina = Depends(pagina), ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
+    # claude-2 — pentest PT19: o kardex (quantidades e custos) de qualquer local era lido por outra empresa
+    local = db.get(LocalEstoque, local_id)
+    if local is None or local.filial_id not in ctx.filiais_ids:
+        raise HTTPException(404, "Local não encontrado")
     stmt = select(Kardex).where(Kardex.produto_id == produto_id, Kardex.local_id == local_id)
     if de:
         stmt = stmt.where(Kardex.data >= de)

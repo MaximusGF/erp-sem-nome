@@ -85,6 +85,7 @@ class InstanciaWorkflow(Timestamped, Base):
     aberta_em: Mapped[datetime] = mapped_column(DateTime)
     encerrada_em: Mapped[datetime | None] = mapped_column(DateTime)
     motivo: Mapped[str | None] = mapped_column(String(255))
+    doc_versao: Mapped[str | None] = mapped_column(String(64))  # V10-MEU-01: versão/hash do documento ao abrir
 
     tarefas: Mapped[list["TarefaWorkflow"]] = relationship(
         cascade="all, delete-orphan", order_by="TarefaWorkflow.sequencia", lazy="selectin")
@@ -110,6 +111,10 @@ class TarefaWorkflow(Base):
     por_delegacao_de_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
     comentario: Mapped[str | None] = mapped_column(String(255))
     escalonada_de_id: Mapped[int | None] = mapped_column(ForeignKey("wkf_tarefas.id"))
+    # claude-2 — V10 pacote D (MEU-T02): tarefa de perfil reivindicada por uma pessoa
+    reivindicada_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    reivindicada_em: Mapped[datetime | None] = mapped_column(DateTime)
+    perfil_origem_id: Mapped[int | None] = mapped_column(ForeignKey("perfis.id"))
 
 
 class EventoWorkflow(Base):
@@ -274,6 +279,24 @@ class Notificacao(Base):
     lida_em: Mapped[datetime | None] = mapped_column(DateTime)
     email_enviado: Mapped[bool] = mapped_column(default=False)
     chave: Mapped[str | None] = mapped_column(String(80), index=True)  # evita repetir o mesmo aviso
+    # V10 MEU-T11
+    severidade: Mapped[str] = mapped_column(String(8), default="INFO")  # INFO | AVISO | CRITICA
+    origem_tipo: Mapped[str | None] = mapped_column(String(30), index=True)
+    origem_id: Mapped[int | None] = mapped_column(index=True)
+    resolvida_em: Mapped[datetime | None] = mapped_column(DateTime)  # a origem foi resolvida: aviso encerrado
+
+
+class PreferenciaNotificacao(Base):
+    """V10-MEU-08: o usuário silencia um tipo de aviso ou pede resumo; aviso CRITICO nunca é silenciado."""
+    __tablename__ = "wkf_preferencias_notificacao"
+    __table_args__ = (UniqueConstraint("usuario_id", "tipo", "canal", name="uq_pref_notificacao"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"), index=True)
+    tipo: Mapped[str] = mapped_column(String(30))
+    canal: Mapped[str] = mapped_column(String(7), default="TODOS", server_default="TODOS")
+    silenciado: Mapped[bool] = mapped_column(default=False)
+    resumo: Mapped[bool] = mapped_column(default=False)  # sem e-mail imediato (o aviso fica só no sino)
 
 
 class ExecucaoRotina(Base):
@@ -287,3 +310,7 @@ class ExecucaoRotina(Base):
     sucesso: Mapped[bool] = mapped_column(default=False)
     origem: Mapped[str] = mapped_column(String(10), default="AGENDA")  # AGENDA | MANUAL
     resultado: Mapped[str | None] = mapped_column(Text)
+    # claude-2 — V10 AUT-075: medida de eficácia estruturada
+    itens_processados: Mapped[int | None]
+    excecoes: Mapped[int | None]
+    minutos_poupados: Mapped[float | None]

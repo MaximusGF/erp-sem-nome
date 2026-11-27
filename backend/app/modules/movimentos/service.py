@@ -38,6 +38,8 @@ CAMPOS_TOTAIS = (
 
 # ---- Auxiliares de validação ------------------------------------------------
 
+CST_EXIGE_CEST = {"10", "30", "60", "70", "201", "202", "203", "500"}  # claude-2 — rejeição 806 (NT 2015.003)
+
 def _tipo(db: Session, tipo_id: int) -> TipoMovimento:
     tipo = db.get(TipoMovimento, tipo_id)
     if tipo is None or not tipo.ativo:
@@ -135,6 +137,8 @@ def salvar(db: Session, filial: Filial, dados: MovimentoIn, mov: Movimento | Non
 
     destino = db.get(TipoMovimento, tipo.tipo_destino_id) if tipo.tipo_destino_id else None
     precisa_condicao = tipo.efeito_financeiro != "NENHUM" or (destino and destino.efeito_financeiro != "NENHUM")
+    from app.modules.modulos_empresa import service as modulos  # claude-2 — módulos em uso por filial
+    precisa_condicao = precisa_condicao and modulos.ativo(db, filial.id, "FINANCEIRO")  # claude-2
     condicao = None
     if dados.condicao_pagamento_id:
         condicao = db.get(CondicaoPagamento, dados.condicao_pagamento_id)
@@ -166,7 +170,10 @@ def salvar(db: Session, filial: Filial, dados: MovimentoIn, mov: Movimento | Non
     estoque_tipo = tipo.efeito_estoque if tipo.efeito_estoque != "NENHUM" else (
         destino.efeito_estoque if destino else "NENHUM")
     local_id, local_destino_id = dados.local_id, None
-    if estoque_tipo != "NENHUM":
+    if estoque_tipo != "NENHUM" and not modulos.ativo(db, filial.id, "ESTOQUE"):  # claude-2 — estoque desligado:
+        if local_id:  # claude-2 — o local é opcional (só confere se informado)
+            estoque.validar_local(db, local_id, filial.id)  # claude-2
+    elif estoque_tipo != "NENHUM":
         local_id = local_id or _local_padrao(db, filial.id)
         estoque.validar_local(db, local_id, filial.id)
     if tipo.efeito_estoque == "TRANSFERENCIA":
@@ -219,6 +226,8 @@ def _montar_itens(db: Session, filial: Filial, mov: Movimento, tipo: TipoMovimen
     mov.itens.clear()
     db.flush()
     fiscal_doc = tipo.efeito_fiscal != "NENHUM"
+    from app.modules.modulos_empresa import service as modulos  # claude-2
+    usa_estoque = modulos.ativo(db, filial.id, "ESTOQUE")  # claude-2 — desligado: produto sem controle de estoque também vale
     itens, produtos = [], []
     for n, d in enumerate(dados.itens, start=1):
         produto = db.get(Produto, d.produto_id)
@@ -226,7 +235,7 @@ def _montar_itens(db: Session, filial: Filial, mov: Movimento, tipo: TipoMovimen
             raise RegraNegocio(f"Item {n}: produto não encontrado ou inativo")
         if produto.tipo == "SERVICO" and (fiscal_doc or tipo.efeito_estoque != "NENHUM"):
             raise RegraNegocio(f"Item {n}: serviço não pode compor nota de mercadoria/estoque (sujeito ao ISS)")
-        if tipo.efeito_estoque != "NENHUM" and not produto.controla_estoque:
+        if tipo.efeito_estoque != "NENHUM" and not produto.controla_estoque and usa_estoque:  # claude-2 (usa_estoque)
             raise RegraNegocio(f"Item {n}: produto {produto.codigo} não controla estoque")
         preco = d.preco_unitario if d.preco_unitario is not None else preco_sugerido(
             db, tipo, produto, dados.tabela_preco_id, dados.data_emissao)
@@ -249,8 +258,14 @@ def _montar_itens(db: Session, filial: Filial, mov: Movimento, tipo: TipoMovimen
             setattr(item, campo, parte)
 
     operacao = tipo.efeito_fiscal if fiscal_doc else ("SAIDA" if tipo.classe == "VENDA" else "ENTRADA")
-    if tipo.calcula_impostos and parceiro is not None:
-        ctx = fiscal.contexto(db, operacao, filial, parceiro)
+    from app.modules.modulos_empresa import service as modulos  # claude-2 — fiscal desligado: sem impostos nem CFOP
+    usa_fiscal = modulos.ativo(db, filial.id, "FISCAL")  # claude-2
+    if tipo.calcula_impostos and parceiro is not None and usa_fiscal:  # claude-2
+        ctx = fiscal.contexto(db, operacao, filial, parceiro, getattr(dados, "data_emissao", None))  # claude-2
+        if (fiscal_doc and not tipo.documento_terceiro and operacao == "SAIDA" and ctx.uf_origem != ctx.uf_destino
+                and ctx.dest_contribuinte == 9 and not ctx.dest_consumidor_final):  # claude-2 — rejeição 696
+            raise RegraNegocio(f"Venda para outro estado a quem não é contribuinte do ICMS: marque o cliente "
+                               f"{parceiro.nome} como consumidor final (a SEFAZ rejeita com 696)")
         for item, (produto, d) in zip(itens, produtos):
             regra = fiscal.resolver_regra(db, operacao=operacao, tipo_id=tipo.id, uf_destino=ctx.uf_destino,
                                           produto=produto, contribuinte=ctx.dest_contribuinte, filial=filial,
@@ -261,6 +276,16 @@ def _montar_itens(db: Session, filial: Filial, mov: Movimento, tipo: TipoMovimen
             for campo, valor in vars(res).items():
                 if campo != "avisos" and hasattr(item, campo):
                     setattr(item, campo, valor)
+            if fiscal_doc and not tipo.documento_terceiro:  # claude-2 — conferências que a SEFAZ faria
+                from app.modules.fiscal import referencias
+                if (item.cst_icms or "") in CST_EXIGE_CEST and not produto.cest:  # rejeição 806
+                    sug = ", ".join(f"{s['cest']} ({s['descricao'][:40]})" for s in referencias.cest_sugeridos(produto.ncm, 3))
+                    raise RegraNegocio(f"Item {item.item}: o produto {produto.codigo} (NCM {produto.ncm}) precisa do CEST "
+                                       f"para a CST {item.cst_icms} (substituição tributária). Informe no cadastro do "
+                                       "produto" + (f". Pelo Convênio 142/2018: {sug}" if sug else ""))
+                erro_cest = referencias.conferir_cest(produto.cest, produto.ncm)
+                if erro_cest:
+                    raise RegraNegocio(f"Item {item.item}, produto {produto.codigo}: {erro_cest}")
             if d.impostos is not None:
                 if not tipo.documento_terceiro:
                     raise RegraNegocio("Impostos só podem ser informados em notas de terceiros")
@@ -272,7 +297,7 @@ def _montar_itens(db: Session, filial: Filial, mov: Movimento, tipo: TipoMovimen
             item.cfop = cfop
             item.cst_icms = "102" if filial.crt in (1, 2) else "41"
             item.cst_pis = item.cst_cofins = "49" if operacao == "SAIDA" else "98"
-    if fiscal_doc:
+    if fiscal_doc and usa_fiscal:  # claude-2
         interestadual = parceiro is not None and parceiro.uf != filial.uf
         for item in itens:
             if not item.cfop or not cfop_valido(item.cfop, tipo.efeito_fiscal, interestadual):
@@ -304,8 +329,12 @@ def _aplicar_impostos_informados(item: MovimentoItem, d: ItemIn, regra: calculo.
 # ---- Aprovação e conclusão --------------------------------------------------
 
 def _verificar_credito(db: Session, mov: Movimento) -> None:
+    from app.modules.modulos_empresa import service as modulos  # claude-2 — sem financeiro, sem análise de crédito
+    if not modulos.ativo(db, mov.filial_id, "FINANCEIRO"):  # claude-2
+        return  # claude-2
     if mov.tipo.verifica_credito and mov.parceiro and mov.condicao_pagamento and not mov.condicao_pagamento.a_vista:
-        financeiro.analisar_credito(db, mov.parceiro, mov.valor_total)
+        financeiro.analisar_credito(db, mov.parceiro, mov.valor_total,  # claude-2 — CL03: crédito na empresa
+                                    coligada_id=db.get(Filial, mov.filial_id).coligada_id)
 
 
 def aprovar(db: Session, mov: Movimento) -> Movimento:
@@ -350,11 +379,14 @@ def concluir(db: Session, filial: Filial, mov: Movimento) -> Movimento:
     if mov.status != esperado:
         raise RegraNegocio(f"Documento precisa estar {esperado.lower()} para ser concluído (atual: {mov.status})")
     data_ref = mov.data_entrada_saida if tipo.efeito_fiscal == "ENTRADA" else mov.data_emissao
-    if tipo.efeito_fiscal != "NENHUM":
+    from app.modules.modulos_empresa import service as modulos  # claude-2
+    usa_fiscal = modulos.ativo(db, filial.id, "FISCAL")  # claude-2 — fiscal desligado: sem apuração e sem NF-e
+    if tipo.efeito_fiscal != "NENHUM" and usa_fiscal:  # claude-2
         fiscal.exigir_periodo_aberto(db, filial.id, data_ref)
-    if tipo.emite_nfe:
+    if tipo.emite_nfe and usa_fiscal:  # claude-2
         _validar_para_nfe(mov, filial)
-    if not tipo.exige_aprovacao and tipo.efeito_financeiro == "RECEBER":
+    usa_estoque = modulos.ativo(db, filial.id, "ESTOQUE")  # claude-2
+    if not tipo.exige_aprovacao and tipo.efeito_financeiro == "RECEBER" and modulos.ativo(db, filial.id, "FINANCEIRO"):  # claude-2
         _verificar_credito(db, mov)
     if tipo.emite_nfe and mov.numero is None:
         mov.numero = proximo_numero(db, filial.id, f"NFE-{tipo.modelo}-{tipo.serie}")
@@ -368,6 +400,10 @@ def concluir(db: Session, filial: Filial, mov: Movimento) -> Movimento:
     custo_total = ZERO
     for it in mov.itens:
         produto = it.produto
+        if not usa_estoque and tipo.efeito_estoque != "NENHUM":  # claude-2 — estoque desligado: custo do cadastro, sem saldo
+            it.custo_unitario = q(produto.custo or ZERO, 4)  # claude-2
+            custo_total += q(it.quantidade * it.custo_unitario)  # claude-2
+            continue  # claude-2
         if tipo.efeito_estoque == "ENTRADA":
             if tipo.devolucao and it.item_origem_id:
                 custo = origem_itens[it.item_origem_id].custo_unitario
@@ -413,7 +449,7 @@ def concluir(db: Session, filial: Filial, mov: Movimento) -> Movimento:
                 parceiro_id=mov.parceiro_id, natureza_id=None, emissao=mov.data_entrada_saida, total=restante,
                 vencimentos=[mov.data_entrada_saida], origem=ORIGEM, origem_id=mov.id,
                 historico=f"Crédito de devolução {tipo.codigo} {mov.numero or ''}")
-    elif tipo.efeito_financeiro != "NENHUM":
+    elif tipo.efeito_financeiro != "NENHUM" and modulos.ativo(db, filial.id, "FINANCEIRO"):  # claude-2 (financeiro em uso)
         financeiro.gerar_titulos(
             db, filial_id=filial.id, tipo=tipo.efeito_financeiro, prefixo=(mov.serie or "")[:5],
             numero=str(mov.numero), parceiro_id=mov.parceiro_id, natureza_id=mov.natureza_id,
@@ -437,7 +473,7 @@ def concluir(db: Session, filial: Filial, mov: Movimento) -> Movimento:
                                     "parceiro": mov.parceiro_nome or ""})
 
     # NF-e: gera a chave e o XML (ainda sem assinatura); a transmissão à SEFAZ é um passo à parte
-    if tipo.emite_nfe:
+    if tipo.emite_nfe and usa_fiscal:  # claude-2
         mov.chave_acesso = nfe.montar_chave(filial.uf, agora, filial.cnpj, tipo.modelo, mov.serie, mov.numero)
         referenciada = _origem(db, mov).chave_acesso if tipo.devolucao else None
         db.flush()
@@ -654,9 +690,10 @@ def cancelar(db: Session, filial: Filial, mov: Movimento, motivo: str) -> Movime
     agora = datetime.now()
     if mov.data_conclusao:
         data_ref = mov.data_entrada_saida if tipo.efeito_fiscal == "ENTRADA" else mov.data_emissao
-        if tipo.efeito_fiscal != "NENHUM":
+        from app.modules.modulos_empresa import service as modulos  # claude-2
+        if tipo.efeito_fiscal != "NENHUM" and modulos.ativo(db, filial.id, "FISCAL"):  # claude-2
             fiscal.exigir_periodo_aberto(db, filial.id, data_ref)
-        if tipo.emite_nfe and agora - mov.data_conclusao > PRAZO_CANCELAMENTO_NFE:
+        if tipo.emite_nfe and mov.chave_acesso and agora - mov.data_conclusao > PRAZO_CANCELAMENTO_NFE:  # claude-2
             raise RegraNegocio("Prazo de 24 horas para cancelamento da NF-e expirado; emita uma nota de devolução")
         hist = f"Cancelamento {tipo.codigo} {mov.numero or ''}"
         estoque.estornar_movimento(db, mov.id, date.today(), hist)

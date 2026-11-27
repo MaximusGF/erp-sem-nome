@@ -159,6 +159,8 @@ class RegraConfigurador(Base):
     desperdicio_percentual: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=0)
     embalagem_m2: Mapped[Decimal | None] = mapped_column(Numeric(10, 4))  # arredonda a quantidade técnica
     estado: Mapped[str] = mapped_column(String(9), default="RASCUNHO")  # RASCUNHO | PUBLICADA | SUBSTITUIDA
+    vigencia_inicio: Mapped[date | None] = mapped_column(Date)  # V10-COM-02: preço da regra só vale dentro da vigência
+    vigencia_fim: Mapped[date | None] = mapped_column(Date)
     publicada_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
     criada_por_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
     criada_em: Mapped[datetime] = mapped_column(DateTime)
@@ -200,4 +202,42 @@ class PassaporteProduto(Base):
     garantia: Mapped[dict] = mapped_column(JSON, default=dict)  # {inicio, fim, politica}
     visibilidade: Mapped[dict] = mapped_column(JSON, default=dict)  # campo -> PUBLICO | CLIENTE | INTERNO
     cliente_id: Mapped[int | None] = mapped_column(ForeignKey("parceiros.id"))
+    criado_em: Mapped[datetime] = mapped_column(DateTime)
+
+
+# claude-2 — V10 pacote C2 (COM-04, COM-06)
+class PromessaVersao(Base):
+    """Foto de cada versão da promessa (o recálculo não apaga a anterior)."""
+    __tablename__ = "int_promessas_versoes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    promessa_id: Mapped[int] = mapped_column(ForeignKey("int_promessas.id"), index=True)
+    versao: Mapped[int] = mapped_column(Integer)
+    data_estimada: Mapped[date | None] = mapped_column(Date)
+    data_prometida: Mapped[date | None] = mapped_column(Date)
+    calculo: Mapped[dict] = mapped_column(JSON, default=dict)
+    motivo: Mapped[str] = mapped_column(String(200))
+    criado_em: Mapped[datetime] = mapped_column(DateTime)
+
+
+class ComunicadoPrazo(Base):
+    """Aviso ao cliente de que o prazo prometido mudou, com origem, motivo e a ciência/concordância dele."""
+    __tablename__ = "int_comunicados_prazo"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    coligada_id: Mapped[int] = mapped_column(ForeignKey("coligadas.id"), index=True)
+    promessa_id: Mapped[int] = mapped_column(ForeignKey("int_promessas.id"), index=True)
+    versao_promessa: Mapped[int] = mapped_column(Integer)
+    cliente_id: Mapped[int | None] = mapped_column(ForeignKey("parceiros.id"), index=True)
+    formalizacao_id: Mapped[int | None] = mapped_column(Integer, index=True)
+    data_anterior: Mapped[date | None] = mapped_column(Date)
+    data_nova: Mapped[date | None] = mapped_column(Date)
+    origem: Mapped[str] = mapped_column(String(60))
+    motivo: Mapped[str] = mapped_column(String(300))
+    canais: Mapped[list] = mapped_column(JSON, default=list)  # PORTAL | EMAIL (simulado: sem envio real)
+    estado: Mapped[str] = mapped_column(String(10), default="PENDENTE", index=True)  # PENDENTE | CIENTE | CONCORDOU | DISCORDOU
+    ciencia_em: Mapped[datetime | None] = mapped_column(DateTime)
+    ciencia_versao: Mapped[int | None] = mapped_column(Integer)
+    ciencia_por: Mapped[str | None] = mapped_column(String(150))
+    resposta: Mapped[str | None] = mapped_column(String(300))
     criado_em: Mapped[datetime] = mapped_column(DateTime)

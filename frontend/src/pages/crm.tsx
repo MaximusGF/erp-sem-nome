@@ -1,5 +1,6 @@
 // Comercial, CRM e vendas (Atlas ERP-0181 a ERP-0196 e itens de caderno do comercial) — claude-1
 import { useCallback, useEffect, useState } from 'react'
+import { useParams } from 'react-router-dom'
 import { api, brl, dataBR, hoje, num } from '../api'
 import Modal from '../components/Modal'
 import { avisar, confirmar as confirmarDialogo, pedirTexto } from '../components/Dialogo'
@@ -48,16 +49,16 @@ const Eventos = ({ eventos }: { eventos: any[] }) => eventos?.length ? <>
     <tbody>{eventos.map(e => <tr key={e.id}><td>{dataBR(e.data)} {String(e.data).slice(11, 16)}</td><td>{e.acao}</td><td>{e.de ?? '—'}</td><td>{e.para ?? '—'}</td><td>{e.motivo ?? ''}</td></tr>)}</tbody></table></div>
 </> : null
 
-type ItemProduto = { produto_id: number | null; quantidade: number; desconto_percentual: number; preco?: number | null }
+type ItemProduto = { configuracao_id?: number | null; produto_id: number | null; quantidade: number; desconto_percentual: number; preco?: number | null }
 function GradeProdutos({ itens, setItens, produtos, rotuloPreco = 'Preço (vazio = tabela)' }: { itens: ItemProduto[]; setItens: (i: ItemProduto[]) => void; produtos: any[]; rotuloPreco?: string }) {
   const set = (i: number, k: string, v: any) => setItens(itens.map((x, j) => j === i ? { ...x, [k]: v } : x))
   return <>
     <div className="tabela"><table>
       <thead><tr><th>Produto</th><th className="num">Quantidade</th><th className="num">{rotuloPreco}</th><th className="num">Desconto %</th><th></th></tr></thead>
       <tbody>{itens.map((it, i) => <tr key={i}>
-        <td><Sel itens={produtos} value={it.produto_id} vazio="Produto…" onChange={v => set(i, 'produto_id', v)} /></td>
-        <td><input type="number" style={{ width: 90 }} value={it.quantidade} onChange={e => set(i, 'quantidade', e.target.value)} /></td>
-        <td><input type="number" step="0.01" style={{ width: 100 }} value={it.preco ?? ''} onChange={e => set(i, 'preco', e.target.value === '' ? null : e.target.value)} /></td>
+        <td>{it.configuracao_id ? <span>Item configurado nº {it.configuracao_id} <span className="muted">(preço congelado)</span></span> : <Sel itens={produtos} value={it.produto_id} vazio="Produto…" onChange={v => set(i, 'produto_id', v)} />}</td>
+        <td><input type="number" style={{ width: 90 }} value={it.configuracao_id ? 1 : it.quantidade} disabled={!!it.configuracao_id} onChange={e => set(i, 'quantidade', e.target.value)} /></td>
+        <td><input type="number" step="0.01" style={{ width: 100 }} value={it.preco ?? ''} disabled={!!it.configuracao_id} onChange={e => set(i, 'preco', e.target.value === '' ? null : e.target.value)} /></td>
         <td><input type="number" step="0.01" style={{ width: 80 }} value={it.desconto_percentual} onChange={e => set(i, 'desconto_percentual', e.target.value)} /></td>
         <td><button className="pequeno" onClick={() => setItens(itens.filter((_, j) => j !== i))}>×</button></td></tr>)}</tbody>
     </table></div>
@@ -83,6 +84,22 @@ export function Leads() {
     const p = new URLSearchParams(Object.entries(filtro).filter(([, v]) => v))
     api<any[]>(`${B}/leads?${p}`).then(setLista).catch(e => setErro(e.message))
   }, [filtro])
+  useEffect(carregar, [carregar])
+  // V10-COM-01: ao digitar documento, e-mail ou telefone, procura o cliente ja cadastrado e o vendedor da carteira
+  const [sugestao, setSugestao] = useState<any | null>(null)
+  const chave = form && !form.id ? `${form.documento ?? ''}|${form.email ?? ''}|${form.telefone ?? ''}` : ''
+  useEffect(() => {
+    setSugestao(null)
+    if (!form || form.id) return
+    const p = new URLSearchParams()
+    if ((form.documento ?? '').replace(/\D/g, '').length >= 11) p.set('documento', form.documento)
+    if ((form.email ?? '').includes('@')) p.set('email', form.email)
+    if ((form.telefone ?? '').replace(/\D/g, '').length >= 8) p.set('telefone', form.telefone)
+    if (![...p.keys()].length) return
+    const t = setTimeout(() => api<any>(`${B}/leads/sugestao-cliente?${p}`).then(setSugestao).catch(() => setSugestao(null)), 400)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chave])
   useEffect(carregar, [carregar])
   const abrir = (id: number) => api(`${B}/leads/${id}`).then(setDet).catch(e => setErro(e.message))
   const novo = { nome: '', empresa: '', documento: '', email: '', telefone: '', origem: 'SITE', canal_id: null, vendedor_id: null, cliente_id: null, interesse: '', valor_estimado: 0, moeda: 'BRL', data_operacao: hoje(), observacao: '' }
@@ -115,6 +132,11 @@ export function Leads() {
         <label>Data<input type="date" value={form.data_operacao} onChange={e => setForm({ ...form, data_operacao: e.target.value })} /></label>
       </div>
       <h3>Identificação e operação</h3>
+      {sugestao?.cliente && <div className="aviso">
+        Já existe cadastro: <b>{sugestao.cliente.nome}</b> (encontrado por {sugestao.cliente.encontrado_por}).
+        {sugestao.vendedor_carteira ? <> Carteira de <b>{sugestao.vendedor_carteira.nome}</b>.</> : <> Sem vendedor na carteira.</>}
+        <div className="botoes"><button className="pequeno" onClick={() => { setForm({ ...form, cliente_id: sugestao.cliente.id, vendedor_id: sugestao.vendedor_carteira?.id ?? form.vendedor_id, nome: form.nome || sugestao.cliente.nome }); setSugestao(null) }}>Usar este cliente{sugestao.vendedor_carteira ? ' e o vendedor da carteira' : ''}</button></div>
+      </div>}
       <div className="form">
         <label className="span2">Nome<input value={form.nome} onChange={e => setForm({ ...form, nome: e.target.value })} /></label>
         <label className="span2">Empresa<input value={form.empresa ?? ''} onChange={e => setForm({ ...form, empresa: e.target.value })} /></label>
@@ -133,6 +155,7 @@ export function Leads() {
       <div className="cards"><Kpi rotulo="Situação" valor={det.estado} /><Kpi rotulo="Pontuação" valor={det.pontuacao} /><Kpi rotulo="Potencial" valor={brl(det.valor_estimado)} /></div>
       <p className="muted">{det.empresa} · {det.email ?? ''} {det.telefone ?? ''} · {det.interesse ?? 'sem interesse informado'}</p>
       {det.motivo && <div className="aviso">{det.motivo}</div>}
+      {(det.avisos ?? []).map((x: string) => <div key={x} className="aviso">{x}</div>)}
       {['NOVO', 'EM_QUALIFICACAO', 'QUALIFICADO'].includes(det.estado) && <div className="botoes">
         <button className="pequeno" onClick={() => setForm({ ...det })}>Editar</button>
         <button className="pequeno" onClick={() => setAtiv({ tipo: 'LIGACAO', assunto: '', data_prevista: hoje(), data_realizada: '', resultado: '' })}>Registrar atividade</button>
@@ -311,6 +334,137 @@ export function Carteira() {
   </>
 }
 
+// ---- QR do evento e check-in público (AUT-036, V10-MKT-02) -------------------------------------------------------------
+
+function QrSvg({ modulos }: { modulos: string[] }) {
+  const n = modulos.length
+  return <svg viewBox={`-2 -2 ${n + 4} ${n + 4}`} style={{ width: 220, height: 220, background: '#fff' }} shapeRendering="crispEdges" role="img" aria-label="QR do check-in">
+    {modulos.flatMap((linha, y) => [...linha].map((c, x) => c === '1' ? <rect key={`${x}-${y}`} x={x} y={y} width={1} height={1} fill="#000" /> : null))}
+  </svg>
+}
+
+export function QrEvento() {
+  const [eventos, setEventos] = useState<any[]>([])
+  const [id, setId] = useState<number | null>(null)
+  const [qr, setQr] = useState<any | null>(null)
+  const [erro, setErro] = useState('')
+  useEffect(() => { api<any[]>(`${B}/eventos-marketing`).then(setEventos).catch(e => setErro(e.message)) }, [])
+  useEffect(() => {
+    setQr(null)
+    if (!id) return
+    api<any>(`${B}/eventos-marketing/${id}/qr`).then(async q => {
+      const url = `${window.location.origin}${q.caminho}`
+      const m = await api<any>(`${B}/eventos-marketing/qr-matriz?texto=${encodeURIComponent(url)}`)
+      setQr({ ...q, url, modulos: m.modulos })
+    }).catch(e => setErro(e.message))
+  }, [id])
+  return <>
+    <div className="topo"><h1>QR do evento</h1></div>
+    {erro && <div className="erro">{erro}</div>}
+    <p className="muted">Quem lê o QR abre o formulário de check-in, sem login. Só entra como lead quem marcar o consentimento para contato; a equipe qualifica o evento no módulo de Expansão e o lead aparece em Leads.</p>
+    <div className="filtros"><select value={id ?? ''} onChange={e => setId(e.target.value ? Number(e.target.value) : null)}>
+      <option value="">Escolha o evento…</option>{eventos.map(e => <option key={e.id} value={e.id}>{e.numero} — {e.titulo} ({rotuloCodigo(e.estado)})</option>)}</select></div>
+    {qr && <div className="card" style={{ maxWidth: 360 }}>
+      <h3>{qr.titulo}</h3>
+      {!qr.aberto && <div className="aviso">O check-in só aceita registros com as inscrições abertas (situação: {rotuloCodigo(qr.estado)}).</div>}
+      <QrSvg modulos={qr.modulos} />
+      <p className="muted" style={{ wordBreak: 'break-all' }}>{qr.url}</p>
+      <div className="botoes"><button onClick={() => navigator.clipboard?.writeText(qr.url)}>Copiar endereço</button><button onClick={() => window.print()}>Imprimir</button></div>
+    </div>}
+  </>
+}
+
+export function EventoPublico() {
+  const { token } = useParams()
+  const [ev, setEv] = useState<any | null>(null)
+  const [erro, setErro] = useState('')
+  const [feito, setFeito] = useState<string>('')
+  const [f, setF] = useState({ nome: '', email: '', telefone: '', interesse: '', consentimento_contato: false, site: '' })
+  useEffect(() => {
+    fetch(`/api/publico/eventos/${token}`).then(async r => { if (!r.ok) throw new Error('Evento não encontrado'); setEv(await r.json()) }).catch(e => setErro(e.message))
+  }, [token])
+  const enviar = async () => {
+    setErro('')
+    const r = await fetch(`/api/publico/eventos/${token}/checkin`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...f, email: f.email || null, telefone: f.telefone || null, interesse: f.interesse || null }) })
+    const j = await r.json().catch(() => ({}))
+    if (!r.ok) { setErro(typeof j.detail === 'string' ? j.detail : 'Confira os dados informados'); return }
+    setFeito(j.ja_registrado ? 'Sua presença já estava registrada. Obrigado!' : 'Presença registrada. Obrigado!')
+  }
+  return <div style={{ maxWidth: 520, margin: '40px auto', padding: '0 16px' }}>
+    <h1>{ev?.titulo ?? 'Check-in'}</h1>
+    {ev && <p className="muted">{[ev.local, ev.data && dataBR(String(ev.data).slice(0, 10))].filter(Boolean).join(' · ')}</p>}
+    {erro && <div className="erro">{erro}</div>}
+    {feito ? <div className="card"><h3>{feito}</h3></div> : ev && (ev.aberto ? <div className="card">
+      <div className="form">
+        <label className="span4">Nome<input value={f.nome} onChange={e => setF({ ...f, nome: e.target.value })} autoComplete="name" /></label>
+        <label className="span4">E-mail<input type="email" value={f.email} onChange={e => setF({ ...f, email: e.target.value })} autoComplete="email" /></label>
+        <label className="span4">Telefone<input type="tel" value={f.telefone} onChange={e => setF({ ...f, telefone: e.target.value })} autoComplete="tel" /></label>
+        <label className="span4">Interesse<input value={f.interesse} onChange={e => setF({ ...f, interesse: e.target.value })} /></label>
+        <div aria-hidden="true" style={{ position: 'absolute', left: -9999 }}><label>Não preencha<input tabIndex={-1} autoComplete="off" value={f.site} onChange={e => setF({ ...f, site: e.target.value })} /></label></div>
+        <label className="span4"><span><input type="checkbox" checked={f.consentimento_contato} onChange={e => setF({ ...f, consentimento_contato: e.target.checked })} /> {ev.texto_consentimento}</span></label>
+      </div>
+      <div className="botoes"><button className="primario" onClick={enviar}>Registrar presença</button></div>
+    </div> : <div className="aviso">O check-in deste evento não está aberto.</div>)}
+  </div>
+}
+
+// ---- Ficha do arquiteto (V10-COM-05) ---------------------------------------------------------------------------------
+
+export function FichaArquiteto() {
+  const aux = useAux(['clientes'])
+  const [id, setId] = useState<number | null>(null)
+  const [ficha, setFicha] = useState<any | null>(null)
+  const [form, setForm] = useState<any | null>(null)
+  const [visita, setVisita] = useState<any | null>(null)
+  const [erro, setErro] = useState('')
+  const carregar = useCallback(() => {
+    if (!id) { setFicha(null); return }
+    api<any>(`${B}/arquitetos/${id}/ficha`).then(setFicha).catch(e => setErro(e.message))
+  }, [id])
+  useEffect(carregar, [carregar])
+  return <>
+    <div className="topo"><h1>Ficha do arquiteto</h1></div>
+    {erro && <div className="erro">{erro}</div>}
+    <div className="filtros"><Sel itens={aux('clientes')} value={id} vazio="Escolha o arquiteto…" onChange={setId} /></div>
+    {ficha && <>
+      <div className="cards"><Kpi rotulo="Obras" valor={ficha.obras.length} /><Kpi rotulo="Visitas" valor={ficha.visitas.length} />
+        <Kpi rotulo="Próximo contato" valor={ficha.proximo_contato ? dataBR(ficha.proximo_contato) : '—'} alerta={ficha.avisos.length > 0} /></div>
+      {ficha.avisos.map((x: string) => <div key={x} className="aviso">{x}</div>)}
+      <div className="botoes" style={{ marginTop: 0 }}>
+        <button className="primario" onClick={() => setForm({ preferencias: ficha.preferencias ?? '', proximo_contato: ficha.proximo_contato ?? '', autoriza_dados: ficha.autoriza_dados })}>Editar ficha</button>
+        <button onClick={() => setVisita({ assunto: '', data_prevista: hoje() })}>Registrar visita</button>
+      </div>
+      <h3>Preferências</h3>
+      {ficha.preferencias_ocultas ? <p className="muted">As preferências só aparecem para quem atende a carteira deste arquiteto.</p>
+        : <p>{ficha.preferencias || <span className="muted">Nada registrado.</span>}</p>}
+      <h3>Obras</h3>
+      <div className="tabela"><table><thead><tr><th>Código</th><th>Projeto</th></tr></thead>
+        <tbody>{ficha.obras.map((o: any) => <tr key={o.id}><td>{o.codigo}</td><td>{o.nome_projeto}</td></tr>)}</tbody></table>
+        {ficha.obras.length === 0 && <div className="vazio">Nenhuma obra.</div>}</div>
+      <h3>Visitas</h3>
+      <div className="tabela"><table><thead><tr><th>Data</th><th>Assunto</th><th>Situação</th><th>Resultado</th></tr></thead>
+        <tbody>{ficha.visitas.map((v: any) => <tr key={v.id}><td>{dataBR(v.data_prevista)}</td><td>{v.assunto}</td><td><Situacao s={v.estado} /></td><td>{v.resultado ?? ''}</td></tr>)}</tbody></table>
+        {ficha.visitas.length === 0 && <div className="vazio">Nenhuma visita.</div>}</div>
+    </>}
+    {form && <Modal titulo="Ficha do arquiteto" onFechar={() => setForm(null)} estreito>
+      <div className="form">
+        <label className="span4">Preferências<textarea value={form.preferencias} onChange={e => setForm({ ...form, preferencias: e.target.value })} /></label>
+        <label className="span2"><span><input type="checkbox" checked={form.autoriza_dados} onChange={e => setForm({ ...form, autoriza_dados: e.target.checked })} /> O arquiteto autorizou guardar estes dados (LGPD)</span></label>
+        <label>Próximo contato<input type="date" value={form.proximo_contato ?? ''} onChange={e => setForm({ ...form, proximo_contato: e.target.value })} /></label>
+      </div>
+      <div className="botoes"><button className="primario" onClick={() => tentar(() => api(`${B}/arquitetos/${id}/ficha`, { method: 'PUT', body: { preferencias: nulo(form.preferencias), proximo_contato: nulo(form.proximo_contato), autoriza_dados: form.autoriza_dados } }), setErro, () => { setForm(null); carregar() })}>Salvar</button></div>
+    </Modal>}
+    {visita && <Modal titulo="Registrar visita" onFechar={() => setVisita(null)} estreito>
+      <div className="form">
+        <label className="span2">Assunto<input value={visita.assunto} onChange={e => setVisita({ ...visita, assunto: e.target.value })} /></label>
+        <label>Data<input type="date" value={visita.data_prevista} onChange={e => setVisita({ ...visita, data_prevista: e.target.value })} /></label>
+      </div>
+      <div className="botoes"><button className="primario" onClick={() => tentar(() => api(`${B}/arquitetos/${id}/visitas`, { body: { tipo: 'VISITA', ...visita } }), setErro, () => { setVisita(null); carregar() })}>Registrar</button></div>
+    </Modal>}
+  </>
+}
+
 // ---- Orçamento interno com versões (ERP-0184) ---------------------------------------------------------------------
 
 export function Orcamentos() {
@@ -327,7 +481,7 @@ export function Orcamentos() {
   const abrir = (id: number) => api(`${B}/orcamentos/${id}`).then(setDet).catch(e => setErro(e.message))
   const novo = { cliente_id: null, vendedor_id: null, canal_id: null, tabela_preco_id: null, condicao_pagamento_id: null, data_operacao: hoje(), validade: hoje(15), moeda: 'BRL', valor_frete: 0, observacao: '', itens: [{ produto_id: null, quantidade: 1, desconto_percentual: 0, preco: null }] }
   const salvar = () => tentar(() => api(form.id ? `${B}/orcamentos/${form.id}` : `${B}/orcamentos`, {
-    method: form.id ? 'PUT' : 'POST', body: { ...form, itens: form.itens.map((i: any) => ({ produto_id: i.produto_id, quantidade: i.quantidade, desconto_percentual: i.desconto_percentual, preco_tabela: nulo(i.preco) })) },
+    method: form.id ? 'PUT' : 'POST', body: { ...form, itens: form.itens.map((i: any) => ({ produto_id: i.produto_id, quantidade: i.quantidade, desconto_percentual: i.desconto_percentual, preco_tabela: nulo(i.preco), ...(i.configuracao_id ? { configuracao_id: i.configuracao_id } : {}) })) },
   }), setErro, () => { setForm(null); carregar() })
   const acao = async (caminho: string, body?: any, pergunta?: string) => {
     if (pergunta && !(await confirmar(pergunta))) return
@@ -373,7 +527,8 @@ export function Orcamentos() {
       <div className="cards"><Kpi rotulo="Situação" valor={det.estado} /><Kpi rotulo="Total" valor={brl(det.valor_total)} /><Kpi rotulo="Margem" valor={`${num(det.margem_percentual, 1)}%`} alerta={det.margem_percentual < 0} /><Kpi rotulo="Alçada" valor={det.nivel_alcada ? `nível ${det.nivel_alcada}` : 'livre'} /></div>
       {det.motivo && <div className="aviso">{det.motivo}</div>}
       <div className="botoes">
-        {det.estado === 'RASCUNHO' && <><button className="pequeno" onClick={() => setForm({ ...det, itens: det.itens.map((i: any) => ({ produto_id: i.produto_id, quantidade: i.quantidade, desconto_percentual: i.desconto_percentual, preco: i.preco_tabela })) })}>Editar</button>
+        {det.estado === 'RASCUNHO' && <><button className="pequeno" onClick={() => setForm({ ...det, itens: det.itens.map((i: any) => ({ produto_id: i.produto_id, quantidade: i.quantidade, desconto_percentual: i.desconto_percentual, preco: i.preco_tabela, configuracao_id: i.configuracao_id })) })}>Editar</button>
+          <button className="pequeno" onClick={async () => { const c = await pedir('Id da configuração FECHADA do configurador (IJP Intelligence)'); if (c) acao('levar-configuracao', { configuracao_id: Number(c) }) }}>Levar configuração</button>
           <button className="pequeno primario" onClick={() => acao('enviar')}>Enviar ao cliente</button></>}
         {det.estado === 'EM_APROVACAO' && <><button className="pequeno primario" onClick={() => acao('aprovar', {}, 'Aprovar o desconto deste orçamento?')}>Aprovar desconto</button>
           <button className="pequeno" onClick={() => comMotivo('reprovar', 'Motivo da reprovação')}>Reprovar</button></>}
@@ -381,6 +536,7 @@ export function Orcamentos() {
           <button className="pequeno" onClick={() => comMotivo('recusar', 'Motivo da recusa')}>Cliente recusou</button></>}
         {['EM_APROVACAO', 'ENVIADO', 'RECUSADO'].includes(det.estado) && <button className="pequeno" onClick={() => acao('nova-versao', {}, 'Gerar nova versão? A atual fica substituída.')}>Nova versão</button>}
         {det.estado === 'ACEITO' && <button className="pequeno primario" onClick={() => acao('converter', {}, 'Gerar o pedido de venda?')}>Converter em pedido</button>}
+        {det.estado === 'ACEITO' && <button className="pequeno" onClick={async () => { const m = await pedir('Id da marca (deixe vazio se houver uma só)'); acao('formalizar', m ? { marca_id: Number(m) } : {}, 'Criar o rascunho na Central de Formalizações com esta versão?') }}>Formalizar</button>}
         {['RASCUNHO', 'EM_APROVACAO', 'ENVIADO', 'ACEITO'].includes(det.estado) && <button className="pequeno" onClick={async () => { const l = await pedir('Id do local de estoque para reservar'); if (l) tentar(() => api(`${B}/orcamentos/${det.id}/reservar`, { body: { local_id: Number(l) } }), setErro, () => abrir(det.id)) }}>Reservar estoque</button>}
         {!['CONVERTIDO', 'CANCELADO', 'SUBSTITUIDO'].includes(det.estado) && <button className="pequeno perigo" onClick={() => comMotivo('cancelar', 'Motivo do cancelamento')}>Cancelar</button>}
       </div>

@@ -544,3 +544,62 @@ def criar_eliminacao(dados: EliminacaoIn, ctx: Contexto = Depends(perm("CTB_PERI
 def painel_contabil(ano: int, mes: int = Query(ge=1, le=12), ctx: Contexto = Depends(perm("CTB_RELATORIOS", "consultar")),
                     db: Session = Depends(get_db)):
     return gestao.painel(db, ctx.coligada.id, ano, mes)
+
+
+# claude-2 — V10-CONT-03: calendário de fechamento (tarefas manuais com dono, prazo, dependência e evidência)
+class TarefaFechamentoIn(BaseModel):
+    competencia: str = Field(pattern=r"^\d{4}-\d{2}$")
+    tarefa: str = Field(min_length=3, max_length=160)
+    responsavel_id: int
+    prazo: date
+    depende_de_id: int | None = None
+    obrigatoria: bool = True
+
+
+class TarefaConclusaoIn(BaseModel):
+    evidencia: str = Field(min_length=1, max_length=500)
+
+
+@router.get("/fechamento/tarefas")
+def listar_tarefas_fechamento(competencia: str | None = None, estado: str | None = None,
+                              ctx: Contexto = Depends(perm("CTB_PERIODOS", "consultar")), db: Session = Depends(get_db)):
+    from app.modules.contabil import tarefas_fechamento
+    return tarefas_fechamento.listar(db, ctx.coligada.id, competencia, estado)
+
+
+@router.get("/fechamento/painel-tarefas")
+def painel_tarefas_fechamento(competencia: str = Query(pattern=r"^\d{4}-\d{2}$"),
+                              ctx: Contexto = Depends(perm("CTB_PERIODOS", "consultar")), db: Session = Depends(get_db)):
+    from app.modules.contabil import tarefas_fechamento
+    return tarefas_fechamento.painel(db, ctx.coligada.id, competencia)
+
+
+@router.post("/fechamento/tarefas", status_code=201)
+def criar_tarefa_fechamento(dados: TarefaFechamentoIn, ctx: Contexto = Depends(perm("CTB_PERIODOS", "alterar")),
+                            db: Session = Depends(get_db)):
+    from app.modules.contabil import tarefas_fechamento
+    t = tarefas_fechamento.criar(db, ctx.coligada.id, dados.competencia, dados.tarefa, dados.responsavel_id,
+                                 dados.prazo, dados.depende_de_id, dados.obrigatoria)
+    db.commit()
+    return tarefas_fechamento._out(t, date.today())
+
+
+@router.post("/fechamento/tarefas/{id}/concluir")
+def concluir_tarefa_fechamento(id: int, dados: TarefaConclusaoIn, ctx: Contexto = Depends(perm("CTB_PERIODOS", "alterar")),
+                               db: Session = Depends(get_db)):
+    from app.modules.contabil import tarefas_fechamento
+    from app.modules.contabil.models import TarefaFechamento
+    t = db.get(TarefaFechamento, id)
+    if t is None or t.coligada_id != ctx.coligada.id:
+        raise HTTPException(404, "Tarefa não encontrada")
+    tarefas_fechamento.concluir(db, t, dados.evidencia, ctx.usuario.id)
+    db.commit()
+    return tarefas_fechamento._out(t, date.today())
+
+
+# claude-2 — V10 AUT-055: decomposição da variação entre períodos (hipótese para revisão)
+@router.get("/variacao")
+def decompor_variacao(a_de: date, a_ate: date, b_de: date, b_ate: date, top: int = Query(3, ge=1, le=20),
+                      conta_id: int | None = None, ctx: Contexto = Depends(ORC), db: Session = Depends(get_db)):
+    from app.modules.contabil import variacao
+    return variacao.decompor(db, ctx.coligada.id, ctx.filiais_ids, a_de, a_ate, b_de, b_ate, top, conta_id)

@@ -436,6 +436,8 @@ def checklist_fechamento(db: Session, coligada_id: int, ano: int, mes: int) -> d
     balanco = contabil.balanco(db, coligada_id, ultimo_dia_mes(ano, mes))
     passo("BALANCO", "Balanço fecha (ativo = passivo + PL + resultado)", balanco["fechado"],
           f"ativo {balanco['ativo']} × {balanco['total_passivo_pl']}", "/contabil/balanco")
+    from app.modules.contabil import tarefas_fechamento  # claude-2 — V10-CONT-03: tarefas manuais obrigatórias
+    passos.extend(tarefas_fechamento.passos_obrigatorios(db, coligada_id, competencia))
     fechado = contabil.periodo_fechado(db, coligada_id, date(ano, mes, 1))
     return {"competencia": competencia, "periodo_fechado": fechado, "passos": passos,
             "pronto": all(p["ok"] for p in passos)}
@@ -451,6 +453,9 @@ def fechar_assistido(db: Session, coligada_id: int, ano: int, mes: int, forcar: 
     conc = next((p for p in chk["passos"] if p["codigo"] == "CONCILIACAO"), None)
     if conc is not None and not conc["ok"]:  # v5 11-03/11-05: conciliação é dependência obrigatória, não se força
         raise RegraNegocio(f"Conciliação pendente ({conc['detalhe']}): concilie ou justifique formalmente antes de fechar")
+    tarefas = [p for p in chk["passos"] if p["codigo"].startswith("TAREFA_") and not p["ok"]]  # claude-2 — V10-CONT-03
+    if tarefas:  # tarefa obrigatória do calendário de fechamento não se força
+        raise RegraNegocio("Tarefas obrigatórias do fechamento abertas: " + "; ".join(p["descricao"] for p in tarefas))
     reaberto = db.scalar(select(ReaberturaPeriodo.id).where(
         ReaberturaPeriodo.coligada_id == coligada_id, ReaberturaPeriodo.ano == ano, ReaberturaPeriodo.mes == mes,
         ReaberturaPeriodo.refechado_em.is_(None)))
@@ -479,3 +484,40 @@ def painel(db: Session, coligada_id: int, ano: int, mes: int) -> dict:
             "balanco_fecha": balanco["fechado"], "lancamentos_mes": lancs, "periodos_abertos_registrados": abertos,
             "lotes_pendentes": lotes,
             "conciliacoes_pendentes": sum(1 for l in conciliacao(db, coligada_id, fim) if l["situacao"] == "PENDENTE")}
+
+
+# claude-2 — V10 pacote E (AUT-053): provisões do mês como lote ABERTO para conferência
+def gerar_competencia_em_lote(db: Session, coligada_id: int, competencia: str,
+                              usuario_id: int | None = None) -> LoteContabil | None:
+    """Mesma regra de parcelas de `gerar_competencia`, mas não toca o razão: prepara um lote ABERTO (conferir ->
+    efetivar). Registra a parcela (único por programação + competência), então rodar de novo não duplica.
+    A observação do lote guarda a versão (data de alteração) de cada programação usada."""
+    ano, mes = _competencia(competencia)
+    data = ultimo_dia_mes(ano, mes)
+    itens, usadas = [], []
+    for prog in db.scalars(select(ProgramacaoCompetencia).where(ProgramacaoCompetencia.coligada_id == coligada_id,
+                                                               ProgramacaoCompetencia.ativa)):
+        a0, m0 = _competencia(prog.competencia_inicial)
+        parcela = (ano * 12 + mes) - (a0 * 12 + m0) + 1
+        if not 1 <= parcela <= prog.parcelas:
+            continue
+        if db.scalar(select(CompetenciaLancada.id).where(CompetenciaLancada.programacao_id == prog.id,
+                                                         CompetenciaLancada.competencia == competencia)):
+            continue
+        base = q(prog.valor_total / prog.parcelas)
+        valor = q(prog.valor_total - base * (prog.parcelas - 1)) if parcela == prog.parcelas else base
+        verbo = "Provisão" if prog.tipo == "PROVISAO" else "Apropriação"
+        itens.append({"filial_id": prog.filial_id, "data": data,
+                      "historico": f"{verbo} {parcela}/{prog.parcelas} — {prog.descricao} — {competencia}",
+                      "partidas": [
+                          {"conta_id": prog.conta_debito_id, "tipo": "D", "valor": valor,
+                           "centro_custo_id": prog.centro_custo_id},
+                          {"conta_id": prog.conta_credito_id, "tipo": "C", "valor": valor}]})
+        db.add(CompetenciaLancada(programacao_id=prog.id, competencia=competencia, parcela=parcela, valor=valor))
+        usadas.append(f"#{prog.id}@{prog.atualizado_em:%Y%m%d%H%M}")
+    if not itens:
+        return None
+    lote = criar_lote(db, coligada_id, f"Provisões e apropriações {competencia}", itens, usuario_id,
+                      origem="INTEGRACAO")
+    lote.observacao = ("Gerado pela rotina mensal; programações " + ", ".join(usadas))[:255]
+    return lote

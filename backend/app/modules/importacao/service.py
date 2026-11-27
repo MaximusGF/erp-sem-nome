@@ -43,31 +43,34 @@ def ler(nome: str, conteudo: bytes, separador: str | None = None, codificacao: s
         return "ZIP", _ler_zip(conteudo)
     if baixo.endswith((".afd", ".txt")) and _parece_afd(conteudo):
         return "AFD", ler_afd(conteudo)
-    if baixo.endswith((".xlsx", ".xlsm")):
-        wb = load_workbook(io.BytesIO(conteudo), read_only=True, data_only=True)
-        ws = wb[aba] if aba and aba in wb.sheetnames else wb.worksheets[0]
-        bruto = [linha for linha in ws.iter_rows(values_only=True)]
-        wb.close()
-        if len(bruto) < linha_cabecalho:
-            return "XLSX", []
-        cabecalho = [str(c or "").strip().lower() for c in bruto[linha_cabecalho - 1]]
-        linhas = [dict(zip(cabecalho, linha)) for linha in bruto[linha_cabecalho:]
-                  if any(v not in (None, "") for v in linha)]
-        return "XLSX", linhas
-    texto = conteudo.decode(codificacao, errors="replace")
+    from app.modules.importacao import planilhas  # claude-2 — planilha pelo conteúdo: XLSX, XLS antigo e XLS em HTML
+    fmt = planilhas.tipo(nome, conteudo)
+    if fmt:
+        return fmt, planilhas.montar(planilhas.linhas(fmt, conteudo, aba), linha_cabecalho)
+    # claude-2: exportações do TOTVS e de planilhas antigas vêm em Windows-1252 e com quebra de linha \r ou \r\n;
+    # antes o leitor quebrava (erro 500) e o separador informado alterava o csv.excel global do Python.
+    try:
+        texto = conteudo.decode(codificacao)
+    except UnicodeDecodeError:
+        texto = conteudo.decode("cp1252", errors="replace")
+    texto = texto.lstrip("\ufeff")
     if not texto.strip():
         return "CSV", []
     if separador:
-        dialeto = csv.excel
-        dialeto.delimiter = separador
+        class dialeto(csv.excel):  # noqa: N801 — cópia local, nunca o csv.excel compartilhado
+            delimiter = separador
     else:
         try:
             dialeto = csv.Sniffer().sniff(texto.splitlines()[0], delimiters=";,\t|")
         except csv.Error:
             dialeto = csv.excel
-    leitor = csv.DictReader(io.StringIO(texto), dialect=dialeto)
-    return "CSV", [{(k or "").strip().lower(): v for k, v in linha.items()}
-                   for linha in leitor if any((v or "").strip() for v in linha.values() if v is not None)]
+    try:
+        leitor = csv.DictReader(io.StringIO(texto, newline=""), dialect=dialeto)
+        return "CSV", [{(k or "").strip().lower(): v for k, v in linha.items()}
+                       for linha in leitor if any((v or "").strip() for v in linha.values() if v is not None)]
+    except csv.Error as exc:
+        raise RegraNegocio(f"Não foi possível ler o CSV ({exc}). Salve de novo como \"CSV (separado por "
+                           "ponto e vírgula)\" ou envie em Excel (.xlsx)") from None
 
 
 def _ler_zip(conteudo: bytes) -> list[dict]:
@@ -176,12 +179,18 @@ def criar_job(db: Session, *, coligada_id: int, filial_id: int | None, entidade:
         raise RegraNegocio("Arquivo sem linhas de dados")
     if len(linhas) > MAX_LINHAS:
         raise RegraNegocio(f"Máximo de {MAX_LINHAS} linhas por carga")
+    # claude-2 — colunas com o nome de outros sistemas (TOTVS RM/Protheus, Omie, Conta Azul...) são reconhecidas
+    # sozinhas; o mapeamento informado na carga vale por cima
+    from app.modules.importacao import reconhecer
+    reconhecidas = reconhecer.mapa_automatico(linhas[0].keys(), [c.nome for c in e.colunas], mapeamento)
+    mapeamento = {**reconhecidas, **(mapeamento or {})} or None
 
     job = ImportacaoJob(
         coligada_id=coligada_id, filial_id=filial_id, entidade=e.chave, modo=modo, sistema_id=sistema_id,
         arquivo_nome=arquivo_nome[:200], formato=formato, checksum=checksum, tamanho_bytes=len(conteudo),
         idempotency_key=idempotency_key[:80], competencia=competencia,
-        mapeamento=json.dumps({"colunas": mapeamento or {}, "padroes": padroes or {}}, ensure_ascii=False),
+        mapeamento=json.dumps({"colunas": mapeamento or {}, "padroes": padroes or {},
+                               "reconhecidas": reconhecidas}, ensure_ascii=False),  # claude-2
         estado=CARREGADO, total_linhas=len(linhas), usuario_id=usuario_id,
         erro=(f"Atenção: arquivo de conteúdo idêntico já importado no job {mesmo_arquivo.id}"
               if mesmo_arquivo else None))

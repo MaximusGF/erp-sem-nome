@@ -5,6 +5,7 @@ from decimal import Decimal
 from typing import Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
+from app.download_seguro import resposta_arquivo  # claude-2 — pentest PT13
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -54,8 +55,7 @@ async def _ler(arquivo: UploadFile, imagem: bool = False) -> bytes:
 def _baixar(conteudo: bytes | None, nome: str | None, tipo: str | None) -> Response:
     if not conteudo:
         raise HTTPException(404, "Sem arquivo")
-    return Response(conteudo, media_type=tipo or "application/octet-stream",
-                    headers={"Content-Disposition": f'inline; filename="{nome or "arquivo"}"'})
+    return resposta_arquivo(conteudo, nome, tipo) # claude-2 — pentest PT13
 
 
 # ---- fornecedor (ERP-0013) ----------------------------------------------------------------------
@@ -239,8 +239,9 @@ def credito_cliente(id: int, valor: Decimal = Decimal(0), condicao_id: int | Non
                     ctx: Contexto = Depends(perm(CRED, "consultar")), db: Session = Depends(get_db)):
     p = _parceiro(db, id, ctx, "CLIENTE")
     perfil = db.scalar(select(PerfilCliente).where(PerfilCliente.parceiro_id == id))
-    motivos = mestres.motivos_credito(db, p, valor, condicao_id)
-    em_aberto = mestres._em_aberto(db, [id])
+    # claude-2 — CL03 (27/11): crédito, em aberto e risco olham só os títulos da empresa atual
+    motivos = mestres.motivos_credito(db, p, valor, condicao_id, coligada_id=ctx.coligada.id)
+    em_aberto = mestres._em_aberto(db, [id], ctx.coligada.id)
     return {"parceiro": {"id": p.id, "nome": p.nome, "limite_credito": p.limite_credito,
                          "dias_tolerancia_atraso": p.dias_tolerancia_atraso, "bloqueado": p.bloqueado,
                          "grupo_id": p.grupo_id},
@@ -250,7 +251,7 @@ def credito_cliente(id: int, valor: Decimal = Decimal(0), condicao_id: int | Non
                 LimiteCreditoCondicao.parceiro_id == id))],
             "bloqueios": [_linha(b) for b in db.scalars(select(BloqueioCredito).where(
                 BloqueioCredito.parceiro_id == id).order_by(BloqueioCredito.id.desc()))],
-            "risco": mestres.risco_inadimplencia(db, id),
+            "risco": mestres.risco_inadimplencia(db, id, coligada_id=ctx.coligada.id),
             "simulacao": {"valor": valor, "condicao_id": condicao_id, "aprovado": not motivos, "motivos": motivos}}
 
 
@@ -746,12 +747,12 @@ def salvar_ufs(id: int, regras: list[RegraUfIn], ctx: Contexto = Depends(perm(CL
 
 # cadastros simples por último, para que as rotas fixas acima tenham prioridade sobre /{id}
 router.include_router(crud_router(model=Marca, schema_in=MarcaIn, schema_out=MarcaOut, prefix="/marcas", tag="Cadastros mestres",
-                                  recurso=PROD, busca=("codigo", "nome"), ordem=Marca.nome))
+                                  recurso=PROD, busca=("codigo", "nome"), ordem=Marca.nome, grupo=True))
 router.include_router(crud_router(model=FamiliaProduto, schema_in=FamiliaIn, schema_out=FamiliaOut, prefix="/familias",
                                   tag="Cadastros mestres", recurso=PROD, busca=("codigo", "nome"), ordem=FamiliaProduto.codigo,
-                                  validar=lambda db, ctx, f: mestres.validar_familia(db, f)))
+                                  validar=lambda db, ctx, f: mestres.validar_familia(db, f), grupo=True))
 router.include_router(crud_router(model=Colecao, schema_in=ColecaoIn, schema_out=ColecaoOut, prefix="/colecoes",
-                                  tag="Cadastros mestres", recurso=PROD, busca=("codigo", "nome"), ordem=Colecao.nome))
+                                  tag="Cadastros mestres", recurso=PROD, busca=("codigo", "nome"), ordem=Colecao.nome, grupo=True))
 router.include_router(crud_router(model=UnidadeMedida, schema_in=UnidadeIn, schema_out=UnidadeOut, prefix="/unidades",
                                   tag="Cadastros mestres", recurso=PROD, busca=("sigla", "descricao"), ordem=UnidadeMedida.sigla,
                                   validar=lambda db, ctx, u: setattr(u, "sigla", u.sigla.upper())))
@@ -809,3 +810,40 @@ def remover_variante(id: int, variante_produto_id: int, ctx: Contexto = Depends(
     mestres.remover_variante(db, _produto_ficha(db, id).id, variante_produto_id)
     db.commit()
     return mestres.ficha_produto(db, id)
+
+
+# claude-2 — V10 AUT-078: modelo de ficha por grupo e liberação para venda
+class ItemTemplateIn(BaseModel):
+    nome: str = Field(min_length=1, max_length=80)
+    obrigatorio: bool = True
+    unidade: str | None = Field(default=None, max_length=20)
+    dominio: list[str] = Field(default_factory=list, max_length=50)
+
+
+@router.get("/grupos-estoque/{id}/template-ficha")
+def obter_template_ficha(id: int, ctx: Contexto = Depends(perm(PROD, "consultar")), db: Session = Depends(get_db)):
+    from app.modules.cadastros import ficha_template
+    return [ficha_template.saida(t) for t in ficha_template.template_do_grupo(db, id)]
+
+
+@router.put("/grupos-estoque/{id}/template-ficha")
+def salvar_template_ficha(id: int, itens: list[ItemTemplateIn], ctx: Contexto = Depends(perm(PROD, "alterar")),
+                          db: Session = Depends(get_db)):
+    from app.modules.cadastros import ficha_template
+    r = ficha_template.salvar_template(db, id, [i.model_dump() for i in itens])
+    db.commit()
+    return r
+
+
+@router.get("/produtos/{id}/ficha-status")
+def ficha_status(id: int, ctx: Contexto = Depends(perm(PROD, "consultar")), db: Session = Depends(get_db)):
+    from app.modules.cadastros import ficha_template
+    return ficha_template.status(db, _produto_ficha(db, id))
+
+
+@router.post("/produtos/{id}/liberar-venda")
+def liberar_venda(id: int, ctx: Contexto = Depends(perm(PROD, "alterar")), db: Session = Depends(get_db)):
+    from app.modules.cadastros import ficha_template
+    r = ficha_template.liberar_venda(db, _produto_ficha(db, id))
+    db.commit()
+    return r

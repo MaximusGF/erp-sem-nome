@@ -49,6 +49,8 @@ export function RegrasFiscaisVersionadas() {
   const [sel, setSel] = useState<any | null>(null)
   const [esc, setEsc] = useState<any | null>(null)
   useEffect(() => { api<any>('/fiscal/regras').then(r => setRegras(Array.isArray(r) ? r : r.itens ?? [])).catch(() => setRegras([])) }, [])
+  const [modelos, setModelos] = useState<any[]>([])  // claude-2 — modelos do emissor atual
+  useEffect(() => { api<any[]>('/fiscal/regras/modelos').then(setModelos).catch(() => setModelos([])) }, [])
   const abrir = async (r: any) => {
     setSel(r)
     const e = await api<any>(`/fiscal/regras/${r.id}/escopo`).catch(() => null)
@@ -58,6 +60,19 @@ export function RegrasFiscaisVersionadas() {
     <div className="topo"><h1>Regras fiscais versionadas</h1></div>
     <p className="muted">Com escopo, a regra só vale publicada, na vigência e no escopo (filial, UF de origem, CRT). Publicar exige casos de regressão aprovados e nenhum conflito com outra regra publicada. Regra publicada não é editada: crie nova versão.</p>
     <Avisos />
+    {modelos.length > 0 && <div className="card">{/* claude-2 — regras aprovadas no emissor de NF-e atual */}
+      <h3>Regras aprovadas no emissor atual</h3>
+      <p className="muted">Regras que a contabilidade já aprovou no emissor de NF-e em uso. Criar a partir do modelo deixa a regra em rascunho: ela só vale depois de rodar os testes e publicar aqui.</p>
+      <table><thead><tr><th>Modelo</th><th>Versão</th><th>Vale desde</th><th>Fonte</th><th /></tr></thead><tbody>
+        {modelos.map(m => <tr key={m.codigo}><td><b>{m.codigo}</b><div className="muted">{m.titulo}</div></td><td>{m.versao}</td><td>{dataBR(m.vigencia_inicio)}</td>
+          <td className="muted" style={{ maxWidth: 420 }}>{m.fonte}</td>
+          <td><button className="pequeno" onClick={() => exec(async () => {
+            const r = await api<any>(`/fiscal/regras/modelos/${m.codigo}`, { method: 'POST' })
+            const lista = await api<any>('/fiscal/regras'); const todas = Array.isArray(lista) ? lista : lista.itens ?? []
+            setRegras(todas); const nova = todas.find((x: any) => x.id === r.id); if (nova) abrir(nova)
+          }, 'Regra criada em rascunho: rode os testes e publique')}>Criar regra</button></td></tr>)}
+      </tbody></table>
+    </div>}
     <table><thead><tr><th>Regra</th><th>Operação</th><th>CFOP</th><th>CST</th><th>Prioridade</th><th /></tr></thead>
       <tbody>{regras.map(r => <tr key={r.id} className={sel?.id === r.id ? 'selecionada' : ''}><td>{r.descricao}</td><td>{r.operacao}</td><td>{r.cfop_interno}/{r.cfop_interestadual}</td><td>{r.cst_icms}</td><td>{r.prioridade}</td>
         <td><button className="pequeno" onClick={() => abrir(r)}>Escopo e testes</button></td></tr>)}</tbody></table>

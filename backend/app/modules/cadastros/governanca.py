@@ -530,8 +530,9 @@ def cadastro_360(id: int, ctx: Contexto = Depends(perm("CAD_PARCEIROS", "consult
     p = db.get(Parceiro, id)
     if p is None or p.coligada_id not in (None, ctx.coligada.id):
         raise HTTPException(404, "Parceiro não encontrado")
+    from app.modules.cadastros.mestres import da_empresa  # claude-2 — CL03 (27/11): só os títulos da empresa atual
     abertos = db.execute(select(func.count(Titulo.id), func.coalesce(func.sum(Titulo.saldo), 0)).where(
-        Titulo.parceiro_id == id, Titulo.saldo > 0)).one() if hasattr(Titulo, "saldo") else (0, 0)
+        Titulo.parceiro_id == id, Titulo.saldo > 0, da_empresa(ctx.coligada.id))).one() if hasattr(Titulo, "saldo") else (0, 0)
     falhas = []
     for r in db.scalars(select(RegraQualidadeDado).where(RegraQualidadeDado.entidade == "PARCEIRO", RegraQualidadeDado.estado == "PUBLICADA")):
         if not avaliar_valor(r, getattr(p, r.campo, None)):

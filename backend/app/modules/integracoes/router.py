@@ -269,6 +269,8 @@ def reprocessar_operacao(id: int, ctx: Contexto = Depends(perm(MON, "reprocessar
         raise HTTPException(404, "Operação não encontrada")
     if op.estado not in ("PENDENTE", "ERRO", "REJEITADA"):
         raise RegraNegocio(f"Operação em {op.estado} não precisa de reprocessamento")
+    from app.modules.integracoes import incidentes  # claude-2 — V10 F27: timeout exige consultar o destino
+    incidentes.exigir_consulta(db, "OPERACAO", op.id)
     sistema = db.get(SistemaExterno, op.sistema_id)
     chave = db.get(ChaveApi, op.chave_id) if op.chave_id else None
     if sistema is None or chave is None:
@@ -301,7 +303,11 @@ def listar_eventos(estado: str | None = None, limit: int = Query(200, le=2000),
     stmt = select(EventoSaida)
     if estado:
         stmt = stmt.where(EventoSaida.estado == estado)
-    return db.scalars(stmt.order_by(EventoSaida.id.desc()).limit(limit)).all()
+    eventos = db.scalars(stmt.order_by(EventoSaida.id.desc()).limit(limit)).all()
+    if ctx.usuario.admin:
+        return eventos
+    # claude-2 — pentest PT19: o outbox é de todas as empresas; o conteúdo (títulos, valores) só para o administrador
+    return [{**{c.name: getattr(e, c.name) for c in e.__table__.columns}, "payload": "{}"} for e in eventos]
 
 
 @router.post("/eventos/entregar")
@@ -699,3 +705,42 @@ def listar_webhooks_recebidos(sistema_id: int | None = None, limit: int = Query(
              "assinatura_valida": w.assinatura_valida, "estado": w.estado, "efeito": w.efeito,
              "recebido_em": w.recebido_em, "processado_em": w.processado_em, "valor": w.valor}
             for w in db.scalars(st.order_by(WebhookRecebido.id.desc()).limit(limit))]
+
+
+# ---- claude-2 — V10: reações internas aos eventos (o outbox passa a disparar ações dentro do ERP) ----------
+
+from app.modules.integracoes import reacoes as reacoes_internas  # noqa: E402
+
+
+@router.get("/reacoes")
+def listar_reacoes(estado: str | None = None, reacao: str | None = None, limit: int = Query(200, le=2000),
+                   ctx: Contexto = Depends(perm(MON, "consultar")), db: Session = Depends(get_db)):
+    """Reações registradas (o que cada evento dispara) e as últimas execuções, para o monitor."""
+    E = reacoes_internas.ExecucaoReacao
+    st = select(E)
+    if estado:
+        st = st.where(E.estado == estado)
+    if reacao:
+        st = st.where(E.reacao == reacao)
+    return {
+        "registradas": [{"evento": r.evento, "reacao": r.nome, "descricao": r.descricao}
+                        for r in sorted(reacoes_internas.carregar().values(), key=lambda x: (x.evento, x.nome))],
+        "execucoes": [{"id": e.id, "evento_id": e.evento_id, "evento": e.evento_tipo, "reacao": e.reacao,
+                       "estado": e.estado, "tentativas": e.tentativas, "proxima_tentativa": e.proxima_tentativa,
+                       "resultado": e.resultado, "atualizado_em": e.atualizado_em}
+                      for e in db.scalars(st.order_by(E.id.desc()).limit(limit))],
+    }
+
+
+@router.post("/reacoes/processar")
+def processar_reacoes(ctx: Contexto = Depends(perm(MON, "reprocessar")), db: Session = Depends(get_db)):
+    r = reacoes_internas.processar_reacoes(db)
+    db.commit()
+    return r
+
+
+@router.post("/reacoes/{id}/reprocessar")
+def reprocessar_reacao(id: int, ctx: Contexto = Depends(perm(MON, "reprocessar")), db: Session = Depends(get_db)):
+    ex = reacoes_internas.reprocessar(db, id)
+    db.commit()
+    return {"id": ex.id, "estado": ex.estado, "tentativas": ex.tentativas, "resultado": ex.resultado}

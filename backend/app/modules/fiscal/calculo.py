@@ -291,7 +291,8 @@ def calcular(ctx: Contexto, regra: Regra, origem_produto: int, v: Valores) -> Re
     if ctx.calcula_ibs_cbs and not filial_simples:
         reducao = next((red for prefixo, red in ctx.reducoes_ibs_cbs if (regra.ncm or "").startswith(prefixo)), ZERO)
         fator = (Decimal(100) - reducao) / 100
-        r.bc_ibs_cbs = q(base_op - r.valor_icms - r.valor_pis - r.valor_cofins)
+        # claude-2 — UB16-10 (rejeição 1104): a base tira também o DIFAL e o FCP do destino
+        r.bc_ibs_cbs = q(base_op - r.valor_icms - r.valor_difal - r.valor_fcp_destino - r.valor_pis - r.valor_cofins)
         r.valor_cbs = q(r.bc_ibs_cbs * ctx.aliq_cbs * fator / 100)
         r.valor_ibs = q(r.bc_ibs_cbs * ctx.aliq_ibs * fator / 100)
 

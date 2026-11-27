@@ -95,13 +95,14 @@ def disponibilidade(db: Session, produto_id: int, local_id: int, excluir: tuple[
     atp = getattr(estoque, "disponivel_a_prometer", None)
     if atp is not None:
         a = atp(db, produto_id, local_id)
-        base = Decimal(str(a.get("disponivel", 0)))
+        # o disponível do estoque já desconta as reservas comerciais (V10 AUT-025): aqui elas saem uma vez só
+        base = estoque.quantidade_disponivel(db, produto_id, local_id, comercial=False)
         return {"produto_id": produto_id, "local_id": local_id, "fonte": "DISPONIVEL_A_PROMETER",
                 "saldo_fisico": Decimal(str(a.get("fisico", 0))),
                 "bloqueado_estoque": Decimal(str(a.get("reservado", 0))) + Decimal(str(a.get("bloqueado", 0))),
                 "em_transito": a.get("em_transito"), "compras_previstas": a.get("compras_previstas"),
                 "atp": a.get("atp"), "reservado": res, "disponivel": base - res}
-    saldo = estoque.quantidade_disponivel(db, produto_id, local_id)
+    saldo = estoque.quantidade_disponivel(db, produto_id, local_id, comercial=False)
     return {"produto_id": produto_id, "local_id": local_id, "fonte": "SALDO_FISICO", "saldo_fisico": saldo,
             "bloqueado_estoque": ZERO, "em_transito": None, "compras_previstas": None, "atp": None,
             "reservado": res, "disponivel": saldo - res}
@@ -109,6 +110,8 @@ def disponibilidade(db: Session, produto_id: int, local_id: int, excluir: tuple[
 
 def criar_reserva(db: Session, coligada_id: int, filial: Filial, dados, origem: str = "AVULSA",
                   origem_id: int | None = None) -> Reserva:
+    from app.modules.modulos_empresa import service as modulos  # claude-2 — estoque desligado: não há o que reservar
+    modulos.exigir(db, filial.id, "ESTOQUE", "reservar produto")  # claude-2
     expirar_reservas(db)
     crm.cliente(db, dados.cliente_id, coligada_id)
     p = crm.produto(db, dados.produto_id, coligada_id)
@@ -121,6 +124,7 @@ def criar_reserva(db: Session, coligada_id: int, filial: Filial, dados, origem: 
     limite = hoje + timedelta(days=PRAZO_MAXIMO_RESERVA)
     if dados.validade > limite:
         raise RegraNegocio(f"Reserva comercial vale no máximo {PRAZO_MAXIMO_RESERVA} dias (até {limite:%d/%m/%Y})")
+    estoque.travar_saldo(db, p.id, dados.local_id)  # V10 AUT-025: reservas simultâneas do mesmo saldo em fila
     d = disponibilidade(db, p.id, dados.local_id)
     if dados.quantidade > d["disponivel"]:
         raise RegraNegocio(f"Disponível de {p.codigo} no local é {crm.num(d['disponivel'])}: saldo físico "

@@ -182,8 +182,19 @@ class AvaliarDescontoIn(BaseModel):
 class ItemOrcamentoIn(BaseModel):
     produto_id: int
     quantidade: Decimal = Qtd
-    preco_tabela: Decimal | None = Field(default=None, ge=0, description="Vazio = preço da tabela/produto")
+    preco_tabela: Decimal | None = Field(default=None, ge=0, description="Ignorado: o preço vigente da tabela/produto é sempre buscado no servidor")
     desconto_percentual: Decimal = Field(default=Decimal(0), ge=0, lt=100)
+    configuracao_id: int | None = Field(default=None, description="V10-COM-02: configuração FECHADA do configurador (preço vem dela)")
+
+
+class FichaArquitetoIn(BaseModel):
+    preferencias: str | None = Field(default=None, max_length=2000)
+    proximo_contato: date | None = None
+    autoriza_dados: bool = False
+
+
+class LevarConfiguracaoIn(BaseModel):
+    configuracao_id: int
 
 
 class OrcamentoIn(BaseModel):

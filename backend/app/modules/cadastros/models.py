@@ -9,6 +9,8 @@ from app.database import Base, Timestamped
 
 class GrupoParceiro(Timestamped, Base):
     __tablename__ = "grupos_parceiro"
+    # claude-2 — decisão de 27/11 (PT10): vazio = do grupo (só o administrador altera/distribui); preenchido = da empresa
+    coligada_id: Mapped[int | None] = mapped_column(ForeignKey("coligadas.id"), index=True)
 
     codigo: Mapped[str] = mapped_column(String(10), unique=True)
     descricao: Mapped[str] = mapped_column(String(80))
@@ -16,6 +18,8 @@ class GrupoParceiro(Timestamped, Base):
 
 class Regiao(Timestamped, Base):
     __tablename__ = "regioes"
+    # claude-2 — decisão de 27/11 (PT10): vazio = do grupo (só o administrador altera/distribui); preenchido = da empresa
+    coligada_id: Mapped[int | None] = mapped_column(ForeignKey("coligadas.id"), index=True)
 
     codigo: Mapped[str] = mapped_column(String(10), unique=True)
     descricao: Mapped[str] = mapped_column(String(80))
@@ -60,6 +64,8 @@ class Parceiro(Timestamped, Base):
 
 class GrupoEstoque(Timestamped, Base):
     __tablename__ = "grupos_estoque"
+    # claude-2 — decisão de 27/11 (PT10): vazio = do grupo (só o administrador altera/distribui); preenchido = da empresa
+    coligada_id: Mapped[int | None] = mapped_column(ForeignKey("coligadas.id"), index=True)
 
     codigo: Mapped[str] = mapped_column(String(10), unique=True)
     descricao: Mapped[str] = mapped_column(String(80))
@@ -87,6 +93,8 @@ class Produto(Timestamped, Base):
     controla_estoque: Mapped[bool] = mapped_column(default=True)
     estoque_minimo: Mapped[Decimal] = mapped_column(Numeric(15, 4), default=0)
     ativo: Mapped[bool] = mapped_column(default=True)
+    # claude-2 — V10 AUT-078: só false quando o grupo tem modelo de ficha e a ficha do produto está incompleta
+    liberado_venda: Mapped[bool] = mapped_column(default=True, server_default="1")
 
 
 class ProdutoFornecedor(Base):

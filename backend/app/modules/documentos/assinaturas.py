@@ -122,10 +122,13 @@ def enviar(db, ctx, env: Envelope) -> list[dict]:
             token = secrets.token_urlsafe(24)
             s.token_hash = sha256(token.encode()).hexdigest()
             links.append({"signatario_id": s.id, "nome": s.nome, "email": s.email, "token": token})
-    env.codigo_verificacao = "-".join(secrets.token_hex(2).upper() for _ in range(4))
+    # claude-2 — pentest PT15: 72 bits (era 32), a verificação pública não tem login
+    env.codigo_verificacao = "-".join(secrets.token_hex(3).upper() for _ in range(3))
     env.estado, env.enviado_em = "EM_ASSINATURA", service.agora()
     service.evento(db, _doc(db, env), ctx.usuario.id, "ENVIADO_ASSINATURA",
                    f"Envelope #{env.id}; código {env.codigo_verificacao}; SHA-256 {env.sha256}")
+    from app.modules.documentos import v10  # claude-2 — V10 (AUT-069): o convite sai por e-mail (se houver SMTP)
+    v10.enviar_convites(db, env, links)
     return links
 
 

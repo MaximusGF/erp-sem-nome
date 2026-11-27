@@ -14,3 +14,9 @@ Módulo `backend/app/modules/compras/fornecedor_ciclo.py` (rotas `/api/compras/f
 | Bloqueio | Gestor habilitado, justificativa e **falha grave recorrente documentada**: 2 scorecards críticos, 2 NCs graves (alta/crítica) do fornecedor, ou NC grave com scorecard crítico ou plano ineficaz. Bloqueado: homologações suspensas e o fornecedor não passa na validação de compra (RFQ, OC, contrato, nota). Requalificação reabre a análise. |
 
 Permissão `CMP_DESENV_FORNECEDOR` (consultar, convidar, revisar, avaliar, aprovar, scorecard, bloquear).
+
+## V10 — pacote A
+
+- **Estado PILOTO (V10-CPR-04):** o fornecedor em desenvolvimento pode operar em piloto com teto de valor e número máximo de OCs; ultrapassar o teto é recusado. A conclusão do desenvolvimento exige scorecard publicado.
+- **Scorecard e reavaliação (AUT-020, F05):** scorecard mensal automático (rotina `v10a_*`), indicador de tempo de resposta e reavaliação periódica dos fornecedores.
+- **Prazo e ETA (V10-CPR-03):** confirmação por linha, remessas e fonte do ETA alimentam o indicador de prazo.

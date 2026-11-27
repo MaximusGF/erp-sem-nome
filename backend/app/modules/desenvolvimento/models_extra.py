@@ -248,6 +248,7 @@ class CicloDesempenho(Timestamped, Base):
     fim: Mapped[date]
     criterios: Mapped[list] = mapped_column(JSON, default=list)  # [{codigo, nome, peso, competencia_id}]
     versao_criterios: Mapped[int] = mapped_column(default=1)
+    calibracao: Mapped[bool] = mapped_column(default=False)  # claude-2 — V10 D2 (V10-PES-04): comitê calibra antes da devolutiva
     status: Mapped[str] = mapped_column(String(12), default="PLANEJADO")  # PLANEJADO | ABERTO | ENCERRADO
     versao: Mapped[int] = mapped_column(default=1)
 
@@ -269,6 +270,11 @@ class ParticipacaoDesempenho(Timestamped, Base):
     avaliacao_gestor: Mapped[list] = mapped_column(JSON, default=list)
     avaliacao_em: Mapped[datetime | None]
     nota_final: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    # claude-2 — V10 D2 (V10-PES-04): nota do gestor preservada e trilha da calibração (confidencial: só o comitê vê)
+    nota_original: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    calibracoes: Mapped[list] = mapped_column(JSON, default=list)
+    potencial: Mapped[int | None]  # V10 D2: 1 baixo, 2 médio, 3 alto; informado pelo comitê
+    impedimentos: Mapped[list] = mapped_column(JSON, default=list)  # declarações de conflito por avaliador
     devolutiva: Mapped[str | None] = mapped_column(Text)
     devolutiva_em: Mapped[datetime | None]
     ciencia_em: Mapped[datetime | None]

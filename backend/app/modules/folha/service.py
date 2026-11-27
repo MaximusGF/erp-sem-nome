@@ -380,7 +380,9 @@ def fechar_folha(db: Session, folha: Folha) -> Folha:
         raise RegraNegocio("Folha sem funcionários calculados")
     # adiantamento e 1ª parcela do 13º são antecipações: a despesa é reconhecida na mensal e na 2ª parcela
     coligada_id = db.get(Filial, folha.filial_id).coligada_id
-    if folha.tipo in ("MENSAL", "DECIMO_2", "DECIMO_COMPL") and contabil.conta_parametro(db, coligada_id, "DESPESA_SALARIOS"):
+    from app.modules.modulos_empresa import service as modulos  # claude-2 — contabilidade desligada: a folha fecha sem lançar
+    if folha.tipo in ("MENSAL", "DECIMO_2", "DECIMO_COMPL") and contabil.conta_parametro(db, coligada_id, "DESPESA_SALARIOS") \
+            and modulos.contabil_ativo(db, folha.filial_id):  # claude-2
         def p(chave):
             conta = contabil.conta_parametro(db, coligada_id, chave)
             if conta is None:

@@ -6,6 +6,7 @@ import { api, baixar, dataBR } from '../api'
 import Modal from '../components/Modal'
 import { Situacao } from '../components/FichaDominio'
 import { rotuloCodigo } from '../rotulos'
+import { PainelV10 } from './expansaoV10' // claude-2 — V10 pacote C3
 
 /** Domínios de expansão (marketing, showroom, PLM, PMO, inovação, BPM e TI): telas montadas a partir das definições
  *  de cada entidade no servidor (campos, grades, estados, ações e regras). */
@@ -227,6 +228,7 @@ export function FichaExpansao() {
         </div>
 
         <aside className="ficha-lateral">
+          <PainelV10 tipo={tipo} r={r} recarregar={carregar} /> {/* claude-2 — V10 pacote C3 */}
           <section className="ficha-bloco" aria-labelledby="exp-pessoas">
             <header><h2 id="exp-pessoas">Pessoas</h2></header>
             <dl className="ficha ficha-compacta">

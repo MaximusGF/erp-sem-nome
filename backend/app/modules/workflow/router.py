@@ -10,11 +10,11 @@ from sqlalchemy.orm import Session
 from app.common import RegraNegocio
 from app.database import get_db
 from app.modules.core.models import Usuario
-from app.modules.seguranca.service import Contexto, perm
+from app.modules.seguranca.service import Contexto, get_ctx, perm
 from app.modules.workflow import fluxos, formularios, notificacoes, service
 from app.modules.workflow.models import (
     DelegacaoAprovacao, DocumentoFluxo, ExcecaoWorkflow, ExecucaoRotina, FormularioDinamico, InstanciaWorkflow,
-    NivelAlcada, Notificacao, ProcessoWorkflow, RespostaFormulario, TarefaWorkflow,
+    NivelAlcada, Notificacao, PreferenciaNotificacao, ProcessoWorkflow, RespostaFormulario, TarefaWorkflow,
 )
 from app.security import get_current_user
 from app.modules.workflow.schemas import (
@@ -111,6 +111,13 @@ def minhas_tarefas(todas: bool = False, ctx: Contexto = Depends(perm(TAR, "consu
     return service.minhas_tarefas(db, ctx.usuario, ctx.coligada.id, somente_pendentes=not todas)
 
 
+@router.get("/caixa")
+def caixa_unica(ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
+    """V10-MEU-01: tarefas do workflow + pendências de ponto, PDI, chamados, políticas e NC, sem duplicar."""
+    from app.modules.workflow import caixa
+    return caixa.montar(db, ctx)
+
+
 @router.get("/instancias", response_model=list[InstanciaOut])
 def listar_instancias(estado: str | None = None, documento_tipo: str | None = None,
                       documento_id: int | None = None, limit: int = Query(200, le=2000),
@@ -142,6 +149,8 @@ def decidir(id: int, dados: DecisaoIn, ctx: Contexto = Depends(perm(TAR, "aprova
     inst = db.get(InstanciaWorkflow, tarefa.instancia_id)
     if inst is None or inst.coligada_id != ctx.coligada.id:
         raise HTTPException(404, "Tarefa não encontrada nesta coligada")
+    if dados.versao_documento is not None and inst.doc_versao and dados.versao_documento != inst.doc_versao:
+        raise HTTPException(409, "O documento mudou depois que você o abriu; recarregue e decida de novo")
     service.decidir(db, tarefa, dados.decisao, ctx.usuario, dados.comentario)
     db.commit()
     db.refresh(inst)
@@ -501,17 +510,47 @@ def listar_respostas(id: int, ctx: Contexto = Depends(perm(PROC, "consultar")), 
 
 @router.get("/notificacoes")
 def minhas_notificacoes(response: Response, nao_lidas: bool = False, limite: int = Query(50, ge=1, le=1000),
+                        severidade: str | None = None, resolvidas: bool = True,
                         usuario: Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
-    lista = notificacoes.minhas(db, usuario.id, nao_lidas, limite)
+    lista = [n for n in notificacoes.minhas(db, usuario.id, nao_lidas, limite)
+             if (not severidade or n.severidade == severidade) and (resolvidas or n.resolvida_em is None)]
     pendentes = db.scalar(select(func.count()).select_from(Notificacao).where(
-        Notificacao.usuario_id == usuario.id, Notificacao.lida_em.is_(None)))
+        Notificacao.usuario_id == usuario.id, Notificacao.lida_em.is_(None), Notificacao.resolvida_em.is_(None)))
     total = db.scalar(select(func.count()).select_from(Notificacao).where(Notificacao.usuario_id == usuario.id, *(
         [Notificacao.lida_em.is_(None)] if nao_lidas else [])))
     response.headers["X-Total-Count"] = str(total)  # claude-1 — produção
     return {"nao_lidas": pendentes,
             "itens": [{"id": n.id, "tipo": n.tipo, "titulo": n.titulo, "mensagem": n.mensagem, "link": n.link,
-                       "criada_em": n.criada_em, "lida_em": n.lida_em, "email_enviado": n.email_enviado}
+                       "criada_em": n.criada_em, "lida_em": n.lida_em, "email_enviado": n.email_enviado,
+                       "severidade": n.severidade, "origem_tipo": n.origem_tipo, "origem_id": n.origem_id,
+                       "resolvida_em": n.resolvida_em}
                       for n in lista]}
+
+
+class PreferenciaIn(BaseModel):
+    tipo: str = Field(min_length=2, max_length=30)
+    silenciado: bool = False
+    resumo: bool = False
+
+
+@router.get("/notificacoes/preferencias")
+def minhas_preferencias(usuario: Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
+    return [{"tipo": p.tipo, "silenciado": p.silenciado, "resumo": p.resumo} for p in db.scalars(
+        select(PreferenciaNotificacao).where(PreferenciaNotificacao.usuario_id == usuario.id))]
+
+
+@router.put("/notificacoes/preferencias")
+def salvar_preferencia(dados: PreferenciaIn, usuario: Usuario = Depends(get_current_user),
+                       db: Session = Depends(get_db)):
+    p = db.scalar(select(PreferenciaNotificacao).where(PreferenciaNotificacao.usuario_id == usuario.id,
+                                                       PreferenciaNotificacao.tipo == dados.tipo.upper(),
+                                                       PreferenciaNotificacao.canal == "TODOS"))
+    if p is None:
+        p = PreferenciaNotificacao(usuario_id=usuario.id, tipo=dados.tipo.upper())
+        db.add(p)
+    p.silenciado, p.resumo = dados.silenciado, dados.resumo
+    db.commit()
+    return {"tipo": p.tipo, "silenciado": p.silenciado, "resumo": p.resumo}
 
 
 @router.post("/notificacoes/{id}/lida", status_code=204)
@@ -529,6 +568,97 @@ def marcar_todas(usuario: Usuario = Depends(get_current_user), db: Session = Dep
                                                   Notificacao.lida_em.is_(None))):
         n.lida_em = datetime.now()
     db.commit()
+
+
+# claude-2 — V10 pacote D (MEU-T02): reivindicar tarefa atribuída a perfil
+
+def _tarefa_da_coligada(db: Session, ctx: Contexto, id: int) -> TarefaWorkflow:
+    t = db.get(TarefaWorkflow, id)
+    inst = db.get(InstanciaWorkflow, t.instancia_id) if t else None
+    if inst is None or inst.coligada_id != ctx.coligada.id:
+        raise HTTPException(404, "Tarefa não encontrada nesta coligada")
+    return t
+
+
+@router.post("/tarefas/{id}/reivindicar")
+def reivindicar_tarefa(id: int, ctx: Contexto = Depends(perm(TAR, "aprovar")), db: Session = Depends(get_db)):
+    t = _tarefa_da_coligada(db, ctx, id)
+    try:
+        service.reivindicar(db, t, ctx.usuario)
+    except service.ConflitoReivindicacao as exc:
+        db.rollback()
+        raise HTTPException(409, str(exc))
+    db.commit()
+    return {"tarefa_id": t.id, "aprovador_id": t.aprovador_id, "reivindicada_em": t.reivindicada_em}
+
+
+@router.post("/tarefas/{id}/liberar")
+def liberar_tarefa(id: int, ctx: Contexto = Depends(perm(TAR, "aprovar")), db: Session = Depends(get_db)):
+    t = service.liberar(db, _tarefa_da_coligada(db, ctx, id), ctx.usuario)
+    db.commit()
+    return {"tarefa_id": t.id, "perfil_id": t.perfil_id}
+
+
+# claude-2 — V10 pacote D: reconferência de permissão ao abrir o aviso e agrupamento por objeto (V10-MEU-08)
+
+@router.get("/notificacoes/agrupadas")
+def notificacoes_agrupadas(nao_lidas: bool = False, limite: int = Query(100, ge=1, le=1000),
+                           usuario: Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Avisos do mesmo objeto (origem_tipo + origem_id) viram um só item, com contagem e o aviso mais recente."""
+    grupos: dict[tuple, dict] = {}
+    for n in notificacoes.minhas(db, usuario.id, nao_lidas, limite):
+        chave = (n.origem_tipo, n.origem_id) if n.origem_tipo and n.origem_id else ("AVISO", n.id)
+        g = grupos.get(chave)
+        if g is None:
+            grupos[chave] = {"origem_tipo": n.origem_tipo, "origem_id": n.origem_id, "titulo": n.titulo,
+                             "mensagem": n.mensagem, "link": n.link, "severidade": n.severidade,
+                             "ultima_em": n.criada_em, "quantidade": 1, "nao_lidas": int(n.lida_em is None),
+                             "resolvida": n.resolvida_em is not None, "ids": [n.id]}
+        else:
+            g["quantidade"] += 1
+            g["nao_lidas"] += int(n.lida_em is None)
+            g["ids"].append(n.id)
+            g["resolvida"] = g["resolvida"] and n.resolvida_em is not None
+            if n.severidade == "CRITICA":
+                g["severidade"] = "CRITICA"
+    return {"itens": list(grupos.values())}
+
+
+@router.post("/notificacoes/{id}/abrir")
+def abrir_notificacao(id: int, usuario: Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Confere de novo se o usuário ainda pode agir sobre o objeto do aviso (a permissão pode ter mudado desde o envio);
+    se não puder, o aviso é encerrado e a abertura é recusada (403). Devolve o link e marca como lido."""
+    n = db.get(Notificacao, id)
+    if n is None or n.usuario_id != usuario.id:
+        raise HTTPException(404, "Notificação não encontrada")
+    motivo = None
+    if n.origem_tipo == "TAREFA" and n.origem_id:
+        t = db.get(TarefaWorkflow, n.origem_id)
+        inst = db.get(InstanciaWorkflow, t.instancia_id) if t else None
+        if t is None or inst is None:
+            motivo = "A etapa não existe mais"
+        elif t.estado != "PENDENTE":
+            motivo = "A etapa já foi decidida ou cancelada"
+        else:
+            ok, porque, _ = service.pode_decidir(db, t, inst, usuario)
+            motivo = None if ok else porque
+    elif n.origem_tipo == "POLITICA" and n.origem_id:
+        from app.modules.corporativo.models import Politica, VersaoPolitica
+        from app.modules.corporativo.service import no_publico
+        v = db.get(VersaoPolitica, n.origem_id)
+        p = db.get(Politica, v.politica_id) if v else None
+        if p is None or p.estado != "VIGENTE" or v.estado != "APROVADA":
+            motivo = "A política não está mais vigente nesta versão"
+        elif not no_publico(db, p, usuario.id):
+            motivo = "Você não faz mais parte do público desta política"
+    if motivo:
+        n.resolvida_em = n.resolvida_em or datetime.now()
+        n.lida_em = n.lida_em or datetime.now()
+        db.commit()
+        raise HTTPException(403, f"{motivo}. O aviso foi encerrado.")
+    n.lida_em = n.lida_em or datetime.now()
+    db.commit()
+    return {"id": n.id, "link": n.link, "origem_tipo": n.origem_tipo, "origem_id": n.origem_id}
 
 
 # ---- Rotinas agendadas (ERP-0352) ------------------------------------------------------------

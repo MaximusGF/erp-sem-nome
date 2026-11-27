@@ -120,7 +120,7 @@ def _gerar_titulo(db: Session, c: Contrato, tipo: str, numero: str, valor: Decim
         for x in t:
             x.centro_custo_id = c.centro_custo_id
     db.flush()
-    return t[0].id
+    return t[0].id if t else None  # claude-2 — financeiro pode estar desligado
 
 
 # ---- biblioteca de cláusulas ---------------------------------------------------------------------------
@@ -349,6 +349,8 @@ def _concluir_assinatura(db: Session, c: Contrato, data: date) -> None:
     _mudar(db, c, "VIGENTE", "ASSINAR", f"Assinaturas concluídas em {data:%d/%m/%Y}; contrato vigente")
     from app.modules.integracoes import fluxos
     fluxos.f16_contrato_vigente(db, c)
+    from app.modules.contratos import obrigacoes_modelo  # claude-2 — V10 AUT-085
+    obrigacoes_modelo.gerar_rascunhos(db, c)
 
 
 def registrar_assinatura(db: Session, c: Contrato, signatario_id: int, hash_conferido: str, evidencia: str,
@@ -1112,7 +1114,8 @@ def reavaliar(db: Session, p: ProcessoJudicial, probabilidade: str, valor_estima
         raise RegraNegocio("Perda provável exige estimativa confiável do valor (CPC 25, item 14)")
     diferenca = q(alvo - p.valor_provisionado)
     lanc_id = None
-    if diferenca != 0:
+    from app.modules.modulos_empresa import service as modulos  # claude-2 — contabilidade desligada: sem provisão contábil
+    if diferenca != 0 and modulos.contabil_ativo(db, p.filial_id):  # claude-2
         if not p.conta_despesa_id or not p.conta_provisao_id:
             raise RegraNegocio("Informe as contas de despesa e de provisão do processo para contabilizar")
         from app.modules.contabil.service import PartidaDados, lancar

@@ -59,6 +59,12 @@ def _entregar_outbox(db: Session) -> str:
     return f"outbox: {r}"
 
 
+def _reacoes_internas(db: Session) -> str:  # claude-2 — V10
+    from app.modules.integracoes import reacoes
+    r = reacoes.processar_reacoes(db)
+    return f"reações internas: {r['OK']} ok, {r['IGNORADO']} ignorada(s), {r['ERRO']} com erro"
+
+
 def _expirar_pix(db: Session) -> str:
     from app.modules.cobranca.models import ATIVA, CobrancaPix
     expiradas = 0
@@ -169,10 +175,139 @@ def _portal_pagamentos(db: Session) -> str:
             f"nas NFs, {r['erros']} erro(s)")
 
 
+
+# claude-2 — V10 pacote A: rotinas de suprimento (idempotentes pelos próprios dados)
+def _v10a_scorecards_mensais(db: Session) -> str:
+    from app.modules.compras import rotinas_v10
+    r = rotinas_v10.scorecards_mensais(db)
+    return f"scorecards de fornecedor {r['periodo']}: {r['criados']} calculado(s), {r['existentes']} já existente(s)"
+
+
+def _v10a_reavaliar_fornecedores(db: Session) -> str:
+    from app.modules.compras import rotinas_v10
+    return f"reavaliação de fornecedores: {rotinas_v10.reavaliar_fornecedores(db)['reavaliacoes']} aberta(s)"
+
+
+def _v10a_cobrar_confirmacoes(db: Session) -> str:
+    from app.modules.compras import confirmacao_v10
+    return f"confirmação de OC: {confirmacao_v10.cobrar_confirmacoes(db)['cobradas']} cobrança(s)"
+
+
+def _v10a_inventario_ciclico(db: Session) -> str:
+    from app.modules.estoque import inventario_ciclico_v10
+    r = inventario_ciclico_v10.rotina_semanal(db)
+    return "inventário cíclico: já rodou nesta semana" if r["ja_rodou"] else f"inventário cíclico: {r['inventarios']} criado(s)"
+
+
+def _v10a_reposicao_diaria(db: Session) -> str:
+    from app.modules.estoque import reposicao_v10
+    r = reposicao_v10.reposicao_diaria(db)
+    return "reposição automática: já rodou hoje" if r["ja_rodou"] else (
+        f"reposição automática: {r['requisicoes']} requisição(ões), {r['acima_do_teto']} sugestão(ões) acima do teto")
+
+# claude-2 — V10 pacote A2
+def _patrimonio_manutencao_vencida(db: Session) -> str:
+    from app.modules.patrimonio import qr
+    return qr.avisar_manutencoes_vencidas(db)
+
+# claude-2 — V10 pacote B: rotinas da fábrica e da obra
+def _b_eficacia_capa(db: Session) -> str:
+    from app.modules.qualidade import eficacia_v10
+    return eficacia_v10.cobrar_eficacia_vencida(db)
+
+
+def _ja_rodou_hoje(db: Session, rotina: str) -> bool:
+    from app.modules.workflow.models import ExecucaoRotina  # claude-2: faltava (NameError nas rotinas diárias)
+    hoje = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    return db.scalar(select(ExecucaoRotina.id).where(ExecucaoRotina.rotina == rotina, ExecucaoRotina.sucesso.is_(True),
+                                                     ExecucaoRotina.inicio >= hoje).limit(1)) is not None
+
+
+def _b_reincidencia(db: Session) -> str:
+    if _ja_rodou_hoje(db, "detectar_reincidencia"):
+        return "já executada hoje"
+    from app.modules.qualidade import reincidencia_v10
+    r = reincidencia_v10.detectar(db)
+    return (f"{r['ncs_abertas']} NC(s) de investigação, {r['ncs_atualizadas']} atualizada(s), "
+            f"{r['ncs_fornecedor']} de fornecimento, {r['capas_reabertas']} CAPA(s) reaberta(s)")
+
+
+def _b_incidentes_manutencao(db: Session) -> str:
+    from app.modules.manutencao import gatilhos_v10
+    return f"{len(gatilhos_v10.gerar_por_incidentes(db))} OS preditiva(s) por incidentes"
+
+
+def _b_mrp_simulacao(db: Session) -> str:
+    """MRP noturno em modo simulação: calcula (sem converter em OP/requisição) e deixa a rodada para o planejador."""
+    if _ja_rodou_hoje(db, "mrp_simulacao"):
+        return "já executada hoje"
+    from app.common import RegraNegocio
+    from app.modules.core.models import Filial
+    from app.modules.estoque.models import LocalEstoque
+    from app.modules.producao.planejamento import calcular_mrp
+    from app.modules.producao.schemas import MrpIn
+    from app.modules.core.models import Usuario
+    uid = db.scalar(select(Usuario.id).where(Usuario.ativo.is_(True)).order_by(Usuario.admin.desc(), Usuario.id).limit(1))
+    feitos = 0
+    for f in db.scalars(select(Filial)):
+        local = db.scalar(select(LocalEstoque.id).where(LocalEstoque.filial_id == f.id).order_by(LocalEstoque.id).limit(1))
+        if local is None:
+            continue
+        try:
+            with db.begin_nested():
+                calcular_mrp(db, f, MrpIn(local_id=local, considerar_formalizacoes=True,
+                                          observacao="Simulação noturna (não converte em OP nem requisição)"), uid)
+            feitos += 1
+        except RegraNegocio:
+            continue  # sem demanda no horizonte
+    return f"{feitos} simulação(ões) de MRP"
+
+# claude-2 — V10 pacote C2
+def _detectar_riscos(db: Session) -> str:
+    from app.modules.inteligencia import prazos
+    return prazos.rotina_riscos(db)
+
+
+def _recalcular_promessas(db: Session) -> str:
+    from app.modules.inteligencia import prazos
+    return prazos.rotina_promessas(db)
+# claude-2 — V10 pacote C3
+def _lembrete_visitas(db: Session) -> str:
+    from app.modules.expansao import c3
+    return f"visitas do showroom: {c3.lembrar_visitas(db)} lembrete(s) enviado(s)"
+# claude-2 — V10 pacote D2
+def _d2_apurar_ponto(db: Session) -> str:
+    from app.modules.folha import v10_ponto
+    r = v10_ponto.apurar_importadas(db)
+    return f"ponto: {r['apuracoes']} apuração(ões), {r['avisos']} aviso(s) ao colaborador"
+
+
+def _d2_pessoas_diaria(db: Session) -> str:
+    from app.modules.desenvolvimento import v10_d2
+    return v10_d2.rotina_diaria(db)
+# claude-2 — V10 pacote E2
+def _tarefas_fechamento_atrasadas(db: Session) -> str:
+    from app import rotinas_v10_e2
+    return rotinas_v10_e2.tarefas_fechamento_atrasadas(db)
+
+
+def _nfe_retentativas(db: Session) -> str:
+    from app import rotinas_v10_e2
+    return rotinas_v10_e2.nfe_retentativas(db)
+
+
+def _dfe_distribuicao(db: Session) -> str:
+    from app import rotinas_v10_e2
+    return rotinas_v10_e2.dfe_distribuicao(db)
+
+
 ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     "escalonar_workflow": ("Escalonar etapas de aprovação vencidas", _escalonar_workflow),
     "avisar_atrasos": ("Avisar aprovadores de prazos vencidos", _avisar_atrasos),
     "entregar_outbox": ("Entregar eventos e webhooks pendentes", _entregar_outbox),
+    # claude-2 — V10: reações internas aos eventos e rotinas que só rodavam no clique
+    "reacoes_internas": ("Executar as reações internas aos eventos (lead no CRM, tarefas, recálculos)",
+                         _reacoes_internas),
     "expirar_pix": ("Expirar cobranças Pix vencidas", _expirar_pix),
     "regua_cobranca": ("Executar a régua de cobrança do dia", _regua_cobranca),
     "coletar_retornos": ("Coletar retornos bancários nas pastas/SFTP", _coletar_retornos),
@@ -197,6 +332,63 @@ ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     # claude-1 — fechamento
     "portal_pagamentos": ("Confirmar pagamentos do checkout do portal e compensar as NFs faturadas",
                           _portal_pagamentos),
+
+    # claude-2 — V10 pacote A
+    "v10a_scorecards_mensais": ("Calcular o scorecard do mês anterior de cada fornecedor habilitado (AUT-020)",
+                                _v10a_scorecards_mensais),
+    "v10a_reavaliar_fornecedores": ("Abrir reavaliação de fornecedor com homologação perto do vencimento (F05)",
+                                    _v10a_reavaliar_fornecedores),
+    "v10a_cobrar_confirmacoes": ("Cobrar a confirmação de OC vencida no SLA (follow-up, comprador e portal) (AUT-018)",
+                                 _v10a_cobrar_confirmacoes),
+    "v10a_reposicao_diaria": ("Calcular a reposição e gerar requisição de compra dentro do teto (AUT-016)",
+                              _v10a_reposicao_diaria),
+    "v10a_inventario_ciclico": ("Criar o inventário cíclico semanal pelos itens de maior risco (AUT-023)",
+                                _v10a_inventario_ciclico),
+
+    # claude-2 — V10 pacote A2
+    "patrimonio_manutencao_vencida": ("Avisar o responsável de bem com manutenção vencida sem retorno",
+                                      _patrimonio_manutencao_vencida),
+
+    # claude-2 — V10 pacote B
+    "detectar_reincidencia": ("Agrupar chamados reincidentes por produto, abrir NC e reabrir CAPA após recorrência",
+                              _b_reincidencia),
+    "manutencao_incidentes": ("Abrir OS preditiva para equipamento com paradas por falha repetidas",
+                              _b_incidentes_manutencao),
+    "mrp_simulacao": ("Rodar o MRP em modo simulação (sem converter) para o planejador conferir de manhã",
+                      _b_mrp_simulacao),
+    "cobrar_eficacia_capa": ("Cobrar a verificação de eficácia das CAPAs cuja data prevista venceu", _b_eficacia_capa),
+
+    # claude-2 — V10 pacote C2
+    "detectar_riscos": ("Detectar riscos de prazo dos compromissos (inclusive os que vencem em 3 dias) e avisar os donos",
+                        _detectar_riscos),
+    "recalcular_promessas": ("Recalcular as promessas de entrega aprovadas e abrir risco quando a OC atrasa",
+                             _recalcular_promessas),
+    # claude-2 — V10 pacote C3
+    "lembrete_visitas": ("Avisar consultor e recepção das visitas do showroom nas próximas horas", _lembrete_visitas),
+    # claude-2 — V10 pacote D2
+    "d2_apurar_ponto": ("Apurar o ponto após a importação do AFD e avisar o colaborador das divergências",
+                        _d2_apurar_ponto),
+    "d2_pessoas_diaria": ("Avisar check-ins de PDI vencidos e competências/certificados a vencer, e marcar as vencidas",
+                          _d2_pessoas_diaria),
+    # claude-2 — V10 pacote E: rotinas prontas que só rodavam no clique (guarda diária em rotinas_v10_e)
+    "riscos_compromissos": ("Detectar compromissos atrasados ou reprogramados e abrir o risco (diária)",
+                            lambda db: __import__("app.rotinas_v10_e", fromlist=["x"]).riscos_compromissos(db)),
+    "reposicao_estoque": ("Calcular as sugestões de reposição de estoque por filial (diária)",
+                          lambda db: __import__("app.rotinas_v10_e", fromlist=["x"]).reposicao_estoque(db)),
+    "vencimentos_contratos": ("Abrir renovações e alertar vencimentos, obrigações e garantias de contratos (diária)",
+                              lambda db: __import__("app.rotinas_v10_e", fromlist=["x"]).vencimentos_contratos(db)),
+    "provisoes_mensais": ("Preparar o lote aberto de provisões e apropriações do mês para conferência",
+                          lambda db: __import__("app.rotinas_v10_e", fromlist=["x"]).provisoes_mensais(db)),
+    "assinaturas_prazos": ("Lembrar assinaturas que vencem em até 2 dias e expirar envelopes vencidos (diária)",
+                           lambda db: __import__("app.rotinas_v10_e", fromlist=["x"]).assinaturas_prazos(db)),
+    "conciliacao_automatica": ("Conciliar sozinha as linhas do extrato com candidato único",
+                               lambda db: __import__("app.rotinas_v10_e", fromlist=["x"]).conciliacao_automatica(db)),
+    # claude-2 — V10 pacote E2
+    "tarefas_fechamento_atrasadas": ("Avisar responsáveis por tarefas de fechamento contábil atrasadas",
+                                     _tarefas_fechamento_atrasadas),
+    "nfe_retentativas": ("Avaliar quais rejeições transitórias da NF-e já podem ser reenviadas (backoff e limite)",
+                         _nfe_retentativas),
+    "dfe_distribuicao": ("Consultar a distribuição DF-e por filial (respeitando o intervalo do NSU)", _dfe_distribuicao),
 }
 
 
@@ -209,15 +401,19 @@ def executar(nome: str, origem: str = "AGENDA") -> dict:
         execucao = ExecucaoRotina(rotina=nome, inicio=datetime.now(), origem=origem)
         db.add(execucao)
         db.commit()
+        from app import eficacia_rotinas  # claude-2 — V10 AUT-075
+        eficacia_rotinas.iniciar()
         try:
             resultado = ROTINAS[nome][1](db)
             db.commit()
             execucao = db.get(ExecucaoRotina, execucao.id)
             execucao.sucesso, execucao.resultado = True, resultado
+            eficacia_rotinas.registrar(db, execucao, nome, resultado, False)
         except Exception as exc:  # noqa: BLE001 — a rodada registra qualquer falha e segue para a próxima rotina
             db.rollback()
             execucao = db.get(ExecucaoRotina, execucao.id)
             execucao.sucesso, execucao.resultado = False, f"{type(exc).__name__}: {exc}"[:2000]
+            eficacia_rotinas.registrar(db, execucao, nome, None, True)  # claude-2 — V10 AUT-075
             log.exception("Rotina %s falhou", nome)
         execucao.fim = datetime.now()
         db.commit()

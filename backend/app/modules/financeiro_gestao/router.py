@@ -808,3 +808,68 @@ def cancelar_solicitacao(id: int, ctx: Contexto = Depends(perm(TIT)), db: Sessio
     sol = service.cancelar_solicitacao(db, _solicitacao(db, id, ctx), ctx.usuario.id)
     db.commit()
     return sol
+
+
+# claude-2 — V10 AUT-047: comprovante enviado pelo celular com sugestão de vínculo (sem OCR; humano decide)
+from fastapi import File, Form, UploadFile  # noqa: E402
+from app.modules.financeiro_gestao import comprovantes as _comprovantes  # noqa: E402
+
+
+class VinculoComprovanteIn(BaseModel):
+    prestacao_id: int
+    categoria: Literal["TRANSPORTE", "HOSPEDAGEM", "ALIMENTACAO", "COMBUSTIVEL", "MATERIAL", "OUTROS"] = "OUTROS"
+    descricao: str | None = Field(default=None, max_length=200)
+
+
+def _comprovante_meu(db: Session, id: int, ctx: Contexto):
+    c = db.get(_comprovantes.ComprovanteRecebido, id)
+    if c is None or (c.usuario_id != ctx.usuario.id and not ctx.usuario.admin):
+        raise HTTPException(404, "Comprovante não encontrado")
+    return c
+
+
+@router.post("/comprovantes", status_code=201)
+async def enviar_comprovante(arquivo: UploadFile = File(...), valor: Decimal = Form(...), data: date = Form(...),
+                             cnpj: str | None = Form(None), descricao: str | None = Form(None),
+                             ctx: Contexto = Depends(perm(PC, "incluir")), db: Session = Depends(get_db)):
+    conteudo = await arquivo.read()
+    c = _comprovantes.receber(db, ctx.exigir_filial().id, ctx.usuario.id, arquivo.filename or "comprovante",
+                              arquivo.content_type or "", conteudo, cnpj, valor, data, descricao)
+    db.commit()
+    return {**_comprovantes.saida(c), "sugestoes": _comprovantes.sugestoes(db, c, ctx.filiais_ids)}
+
+
+@router.get("/comprovantes")
+def listar_comprovantes(estado: str | None = None, ctx: Contexto = Depends(perm(PC)), db: Session = Depends(get_db)):
+    st = select(_comprovantes.ComprovanteRecebido).where(_comprovantes.ComprovanteRecebido.filial_id.in_(ctx.filiais_ids))
+    if not ctx.usuario.admin:
+        st = st.where(_comprovantes.ComprovanteRecebido.usuario_id == ctx.usuario.id)
+    if estado:
+        st = st.where(_comprovantes.ComprovanteRecebido.estado == estado.upper())
+    return [_comprovantes.saida(c) for c in db.scalars(st.order_by(_comprovantes.ComprovanteRecebido.id.desc()).limit(200))]
+
+
+@router.get("/comprovantes/{id}/sugestoes")
+def sugestoes_comprovante(id: int, ctx: Contexto = Depends(perm(PC)), db: Session = Depends(get_db)):
+    return _comprovantes.sugestoes(db, _comprovante_meu(db, id, ctx), ctx.filiais_ids)
+
+
+@router.post("/comprovantes/{id}/vincular")
+def vincular_comprovante(id: int, dados: VinculoComprovanteIn, ctx: Contexto = Depends(perm(PC, "incluir")),
+                         db: Session = Depends(get_db)):
+    c = _comprovante_meu(db, id, ctx)
+    p = _da_filial(db.get(PrestacaoContas, dados.prestacao_id), ctx, "Prestação de contas")
+    _minha(p, ctx)
+    _comprovantes.vincular_prestacao(db, c, p, dados.categoria, dados.descricao)
+    db.commit()
+    return _comprovantes.saida(c)
+
+
+@router.post("/comprovantes/{id}/descartar")
+def descartar_comprovante(id: int, ctx: Contexto = Depends(perm(PC, "incluir")), db: Session = Depends(get_db)):
+    c = _comprovante_meu(db, id, ctx)
+    if c.estado != "RECEBIDO":
+        raise RegraNegocio(f"Comprovante {c.estado.lower()}")
+    c.estado = "DESCARTADO"
+    db.commit()
+    return _comprovantes.saida(c)

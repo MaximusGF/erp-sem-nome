@@ -247,4 +247,14 @@ def excluir_tabela(codigo: str, ctx: Contexto = Depends(perm(TAB, "excluir")), d
 @router.get("/linha-do-tempo/{entidade}/{registro_id}")
 def linha_do_tempo(entidade: str, registro_id: int, ctx: Contexto = Depends(perm(LT, "consultar")),
                    db: Session = Depends(get_db)):
+    # claude-2 — pentest PT19: a linha do tempo (valores e alterações) de qualquer documento era lida por outra empresa
+    from app.database import Base
+    tabela = Base.metadata.tables.get(service.DOCUMENTOS.get(entidade.upper(), ("",))[0])
+    if tabela is not None and not ctx.usuario.admin:
+        from sqlalchemy import select as _sel
+        linha = db.execute(_sel(*[c for c in tabela.c if c.name in ("filial_id", "coligada_id")])
+                           .where(tabela.c.id == registro_id)).mappings().first()
+        if linha is None or ("filial_id" in linha and linha["filial_id"] not in ctx.filiais_ids) or (
+                "coligada_id" in linha and linha["coligada_id"] not in (None, ctx.coligada.id)):
+            raise HTTPException(404, "Documento não encontrado")
     return service.linha_do_tempo(db, entidade, registro_id)

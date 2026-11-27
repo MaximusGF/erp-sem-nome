@@ -104,7 +104,7 @@ def lancar_despesa(db: Session, projeto: Projeto, d: Despesa) -> Despesa:
             parceiro_id=d.fornecedor_id, natureza_id=p.natureza_pagar_id, emissao=d.data_competencia,
             total=d.valor_total, vencimentos=[vencimento], origem=ORIGEM_DESPESA, origem_id=d.id,
             historico=f"Projeto {projeto.codigo} — despesa {d.numero} {d.documento_fiscal or d.origem}"[:200])
-        d.titulo_id = titulos[0].id
+        d.titulo_id = titulos[0].id if titulos else None  # claude-2 — financeiro pode estar desligado
     d.contabilizado = _lancar(db, projeto, data=d.data_competencia,
                               historico=f"Despesa {d.numero} do projeto {projeto.codigo} ({d.categoria.lower()})",
                               debito=p.conta_custo_id, credito=p.conta_fornecedores_id, valor=d.valor_total,
@@ -372,7 +372,7 @@ def faturar_medicao(db: Session, projeto: Projeto, m: Medicao, vencimento: date 
         parceiro_id=projeto.cliente_id, natureza_id=p.natureza_receber_id, emissao=hoje, total=m.valor_medicao,
         vencimentos=[vencimento], origem=ORIGEM_MEDICAO, origem_id=m.id,
         historico=f"Medição {m.numero} do projeto {projeto.codigo} ({q(m.percentual_fisico_medido)}% físico)")
-    m.titulo_id, m.vencimento = titulos[0].id, vencimento
+    m.titulo_id, m.vencimento = (titulos[0].id if titulos else None), vencimento  # claude-2 — financeiro pode estar desligado
     m.contabilizado = _lancar(db, projeto, data=hoje, historico=f"Receita da medição {m.numero} — projeto "
                               f"{projeto.codigo}", debito=p.conta_clientes_id, credito=p.conta_receita_id,
                               valor=m.valor_medicao, origem=ORIGEM_MEDICAO, origem_id=m.id, cc_debito=False)

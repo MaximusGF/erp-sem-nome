@@ -7,7 +7,7 @@ Fiscal ou recibo com títulos no Financeiro).
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import DateTime, ForeignKey, Numeric, String, Text, UniqueConstraint
+from sqlalchemy import JSON, DateTime, ForeignKey, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base, Timestamped
@@ -49,6 +49,7 @@ class ServicoCatalogo(Timestamped, Base):
     retem_inss: Mapped[bool] = mapped_column(default=False)  # cessão de mão de obra
     checklist_id: Mapped[int | None] = mapped_column(ForeignKey("srv_checklists.id"))
     ativo: Mapped[bool] = mapped_column(default=True)
+    exige_previsita: Mapped[bool] = mapped_column(default=False)  # claude-2 — V10-SER-02
 
     componentes: Mapped[list["ComponenteServico"]] = relationship(
         cascade="all, delete-orphan", order_by="ComponenteServico.id", lazy="selectin")
@@ -122,6 +123,11 @@ class Chamado(Timestamped, Base):
     minutos_pausados: Mapped[int] = mapped_column(default=0)
     nivel_escalonamento: Mapped[int] = mapped_column(default=0)
     resolucao: Mapped[str | None] = mapped_column(Text)
+    # claude-2 — V10 pacote C2 (AUT-011, SER-01, SER-05)
+    motivo_codigo: Mapped[str | None] = mapped_column(String(30), index=True)
+    reincidente: Mapped[bool] = mapped_column(default=False)
+    chamado_anterior_id: Mapped[int | None] = mapped_column(ForeignKey("srv_chamados.id"))
+    reaberturas: Mapped[int] = mapped_column(default=0)
 
 
 class EventoChamado(Base):
@@ -242,6 +248,7 @@ class Tecnico(Timestamped, Base):
     deslocamento_padrao_min: Mapped[int] = mapped_column(default=30)
     atende_fim_semana: Mapped[bool] = mapped_column(default=False)
     ativo: Mapped[bool] = mapped_column(default=True)
+    local_id: Mapped[int | None] = mapped_column(ForeignKey("locais_estoque.id"))  # claude-2 — V10-SER-04: estoque em poder do técnico
 
 
 class Visita(Timestamped, Base):
@@ -292,6 +299,7 @@ class OrdemServico(Timestamped, Base):
     observacao_cliente: Mapped[str | None] = mapped_column(String(500))
     aceite_em: Mapped[datetime | None] = mapped_column(DateTime)
     motivo_cancelamento: Mapped[str | None] = mapped_column(String(255))
+    requisicao_falta_id: Mapped[int | None] = mapped_column()  # claude-2 — V10 AUT-013: requisição de compra da falta de peças
 
     atividades: Mapped[list["AtividadeOS"]] = relationship(
         cascade="all, delete-orphan", order_by="AtividadeOS.id", lazy="selectin")
@@ -326,6 +334,11 @@ class MaterialOS(Base):
     custo_unitario: Mapped[Decimal] = mapped_column(Numeric(15, 4), default=0)
     preco_unitario: Mapped[Decimal] = mapped_column(Numeric(15, 4), default=0)
     cobrar: Mapped[bool] = mapped_column(default=True)
+    # claude-2 — V10-SER-04: kit do técnico e peça substituta
+    quantidade_kit: Mapped[Decimal] = mapped_column(Numeric(15, 4), default=0)  # retirada para o estoque do técnico e ainda não consumida/devolvida
+    quantidade_retirada_kit: Mapped[Decimal] = mapped_column(Numeric(15, 4), default=0)  # total já levado no kit
+    substitui_produto_id: Mapped[int | None] = mapped_column(ForeignKey("produtos.id"))
+    motivo_substituicao: Mapped[str | None] = mapped_column(String(200))
 
 
 # ---- execução e checklist (ERP-0285) ----------------------------------------------------------------------
@@ -450,3 +463,80 @@ class OcorrenciaGarantia(Base):
     decisao: Mapped[str] = mapped_column(String(12), default="EM_ANALISE")  # EM_ANALISE | COBERTA | NAO_COBERTA
     justificativa: Mapped[str | None] = mapped_column(String(500))
     chamado_id: Mapped[int | None] = mapped_column(ForeignKey("srv_chamados.id"))
+
+
+# claude-2 — V10 pacote C2 (SER-02): pré-visita versionada da OS
+class PreVisita(Base):
+    """Checklist de pré-visita (acesso, elevador, cliente presente, obra apta): cada registro é uma versão."""
+    __tablename__ = "srv_previsitas"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    os_id: Mapped[int] = mapped_column(ForeignKey("srv_ordens.id"), index=True)
+    versao: Mapped[int] = mapped_column(default=1)
+    respostas: Mapped[list] = mapped_column(JSON, default=list)  # [{criterio, resposta SIM|NAO|NA, evidencia}]
+    resultado: Mapped[str] = mapped_column(String(10))  # APROVADA | REPROVADA
+    pendencias: Mapped[str | None] = mapped_column(String(500))
+    registrado_por: Mapped[str | None] = mapped_column(String(120))
+    criado_em: Mapped[datetime] = mapped_column(DateTime)
+
+
+# claude-2 — V10 pacote C2
+class PesquisaSatisfacao(Base):
+    """Pesquisa de satisfação aberta no aceite da OS (V10-SER-05); a nota baixa vira alerta para a coordenação."""
+    __tablename__ = "srv_pesquisas_satisfacao"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    coligada_id: Mapped[int] = mapped_column(ForeignKey("coligadas.id"), index=True)
+    os_id: Mapped[int] = mapped_column(ForeignKey("srv_ordens.id"), unique=True)
+    chamado_id: Mapped[int | None] = mapped_column(ForeignKey("srv_chamados.id"))
+    cliente_id: Mapped[int] = mapped_column(ForeignKey("parceiros.id"), index=True)
+    estado: Mapped[str] = mapped_column(String(10), default="PENDENTE", index=True)  # PENDENTE | RESPONDIDA
+    nota: Mapped[int | None] = mapped_column()  # 1 a 5
+    comentario: Mapped[str | None] = mapped_column(String(500))
+    criada_em: Mapped[datetime] = mapped_column(DateTime)
+    respondida_em: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class RelatorioOS(Base):
+    """Relatório da OS: rascunho montado do que foi registrado e versões revisadas pelo técnico (AUT-014 / SER-03)."""
+    __tablename__ = "srv_relatorios_os"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    os_id: Mapped[int] = mapped_column(ForeignKey("srv_ordens.id"), index=True)
+    versao: Mapped[int] = mapped_column(default=1)
+    origem: Mapped[str] = mapped_column(String(12))  # RASCUNHO_AUTO | REVISADO | VOZ
+    texto: Mapped[str] = mapped_column(Text)
+    revisado_por: Mapped[str | None] = mapped_column(String(120))
+    criado_em: Mapped[datetime] = mapped_column(DateTime)
+
+
+class TarefaLiberacao(Base):
+    """Tarefa de planejamento aberta pela liberação técnica da engenharia (F03): Serviços e Logística."""
+    __tablename__ = "srv_tarefas_liberacao"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    coligada_id: Mapped[int] = mapped_column(ForeignKey("coligadas.id"), index=True)
+    evento_id: Mapped[str] = mapped_column(String(60), index=True)  # event_id do envelope: idempotência
+    setor: Mapped[str] = mapped_column(String(10))  # SERVICOS | LOGISTICA
+    contrato: Mapped[str | None] = mapped_column(String(60))
+    ambiente: Mapped[str | None] = mapped_column(String(120))
+    revisao: Mapped[int | None] = mapped_column()
+    descricao: Mapped[str] = mapped_column(String(300))
+    estado: Mapped[str] = mapped_column(String(10), default="ABERTA", index=True)  # ABERTA | CONCLUIDA
+    criada_em: Mapped[datetime] = mapped_column(DateTime)
+    concluida_em: Mapped[datetime | None] = mapped_column(DateTime)
+    concluida_por: Mapped[str | None] = mapped_column(String(120))
+    __table_args__ = (UniqueConstraint("evento_id", "setor", name="uq_srv_tarefa_liberacao"),)
+
+
+class AcaoOffline(Base):
+    """Ação do técnico enviada pela fila offline: a chave do cliente garante que o reenvio não duplica (SER-03)."""
+    __tablename__ = "srv_acoes_offline"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    chave: Mapped[str] = mapped_column(String(80), unique=True)
+    os_id: Mapped[int] = mapped_column(ForeignKey("srv_ordens.id"), index=True)
+    tipo: Mapped[str] = mapped_column(String(30))
+    resultado: Mapped[str] = mapped_column(String(10))  # OK | ERRO
+    detalhe: Mapped[str | None] = mapped_column(String(300))
+    registrada_em: Mapped[datetime] = mapped_column(DateTime)

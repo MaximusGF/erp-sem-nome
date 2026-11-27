@@ -55,14 +55,17 @@ AGRUPAMENTOS = ("status", "tipo", "natureza", "parceiro", "filial", "mes_vencime
                 "mes_emissao", "tipo_documento")
 
 
-def resumo(db: Session, filiais: list[int], f: dict, agrupar: str) -> dict:
+def resumo(db: Session, filiais: list[int], f: dict, agrupar: str, clausula=None) -> dict:
     """Totais por grupo (para gráficos e relatórios)."""
     if agrupar not in AGRUPAMENTOS:
         raise RegraNegocio(f"Agrupamento inválido; use: {', '.join(AGRUPAMENTOS)}")
     naturezas = {n.id: f"{n.codigo} - {n.descricao}" for n in db.scalars(select(NaturezaFinanceira))}
     tipos_doc = {t.id: t.descricao for t in db.scalars(select(TipoDocumento))}
     grupos: dict[str, dict[str, Decimal]] = defaultdict(lambda: defaultdict(lambda: ZERO))
-    for t in db.scalars(filtrar_titulos(db, filiais, f)).unique():
+    stmt = filtrar_titulos(db, filiais, f)
+    if clausula is not None:  # claude-2 — pentest PT05: o escopo por registro vale antes de agregar
+        stmt = stmt.where(clausula)
+    for t in db.scalars(stmt).unique():
         chave = {
             "status": t.status, "tipo": t.tipo, "natureza": naturezas.get(t.natureza_id, "(sem natureza)"),
             "parceiro": t.parceiro.nome, "filial": str(t.filial_id),
@@ -93,13 +96,10 @@ OBRIGATORIAS = ("tipo", "numero", "cpf_cnpj", "vencimento", "valor")
 
 
 def _ler_linhas(nome: str, conteudo: bytes) -> list[dict]:
-    if nome.lower().endswith((".xlsx", ".xlsm")):
-        ws = load_workbook(io.BytesIO(conteudo), read_only=True, data_only=True).active
-        linhas = list(ws.iter_rows(values_only=True))
-        if not linhas:
-            return []
-        cab = [str(c or "").strip().lower() for c in linhas[0]]
-        return [dict(zip(cab, linha)) for linha in linhas[1:] if any(v not in (None, "") for v in linha)]
+    from app.modules.importacao import planilhas  # claude-2 — o mesmo leitor da central de importação (XLSX, XLS, HTML)
+    fmt = planilhas.tipo(nome, conteudo)
+    if fmt:
+        return planilhas.montar(planilhas.linhas(fmt, conteudo))
     texto = conteudo.decode("utf-8-sig", errors="replace")
     dialeto = csv.Sniffer().sniff(texto.splitlines()[0], delimiters=";,\t") if texto.strip() else csv.excel
     leitor = csv.DictReader(io.StringIO(texto), dialect=dialeto)

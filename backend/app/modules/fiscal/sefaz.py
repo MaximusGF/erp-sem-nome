@@ -120,6 +120,9 @@ def _contexto_tls(pfx_bytes: bytes, senha: str) -> ssl.SSLContext:
     from cryptography.hazmat.primitives.serialization import pkcs12
     chave, cert, cadeia = pkcs12.load_key_and_certificates(pfx_bytes, senha.encode())
     ctx = ssl.create_default_context()
+    # claude-2 — SEFAZ-AM e SVRS usam a cadeia ICP-Brasil (fora das raízes do sistema): sem isto, "self-signed certificate
+    # in certificate chain". As raízes oficiais do ITI são SOMADAS às padrão (Ambiente Nacional e Reinf usam CAs comuns).
+    ctx.load_verify_locations(cafile=str(Path(__file__).with_name("icp_brasil_raizes.pem")))  # claude-2
     with tempfile.TemporaryDirectory() as tmp:
         cert_pem = Path(tmp) / "cert.pem"
         key_pem = Path(tmp) / "key.pem"
@@ -142,7 +145,8 @@ def _protocolo() -> str:
 
 
 def _agora_iso() -> str:
-    return datetime.now().strftime("%Y-%m-%dT%H:%M:%S-04:00")  # AM: UTC-4
+    from app.modules.fiscal import fuso  # claude-2 — o servidor roda em UTC
+    return fuso.iso(settings.fiscal_uf_autorizador or "AM")
 
 
 def _simular(servico: str, payload: str, ambiente: int) -> str:
@@ -176,7 +180,11 @@ def _simular(servico: str, payload: str, ambiente: int) -> str:
     if servico == "consulta":
         chave = _texto(raiz, "chNFe") or ""
         return (f'<retConsSitNFe versao="4.00" xmlns="{NS_NFE}"><tpAmb>{ambiente}</tpAmb>'
-                f'<cStat>100</cStat><xMotivo>Autorizado o uso da NF-e</xMotivo><chNFe>{chave}</chNFe></retConsSitNFe>')
+                f'<cStat>100</cStat><xMotivo>Autorizado o uso da NF-e</xMotivo><chNFe>{chave}</chNFe>'
+                f'<protNFe versao="4.00"><infProt><tpAmb>{ambiente}</tpAmb><verAplic>SIMULADO</verAplic>'
+                f'<chNFe>{chave}</chNFe><dhRecbto>{dh}</dhRecbto><nProt>{prot}</nProt><digVal>SIMULADO</digVal>'
+                f'<cStat>100</cStat><xMotivo>Autorizado o uso da NF-e</xMotivo></infProt></protNFe>'
+                f'</retConsSitNFe>')  # claude-2 — com o protocolo, como a SEFAZ devolve
     # status
     return (f'<retConsStatServ versao="4.00" xmlns="{NS_NFE}"><tpAmb>{ambiente}</tpAmb>'
             f'<verAplic>SIMULADO</verAplic><cStat>107</cStat><xMotivo>Servico em Operacao</xMotivo>'
@@ -245,6 +253,12 @@ def consultar(chave: str, uf: str, ambiente: int, credencial=None) -> Retorno:
                f'<xServ>CONSULTAR</xServ><chNFe>{chave}</chNFe></consSitNFe>')
     bruto = _transmitir("consulta", payload, uf, ambiente, credencial)
     raiz = etree.fromstring(bruto.encode())
+    prot = _elemento(raiz, "protNFe")  # claude-2 — autorizada: o protocolo vem junto (guarda sem reenviar a nota)
+    if prot is not None:
+        inf = _elemento(prot, "infProt")
+        return Retorno(cstat=_texto(raiz, "cStat"), motivo=_texto(raiz, "xMotivo"), chave=chave,
+                       protocolo=_texto(inf, "nProt"), dh=_texto(inf, "dhRecbto"),
+                       xml_protocolo=etree.tostring(prot, encoding="unicode"), bruto=bruto)
     return Retorno(cstat=_texto(raiz, "cStat"), motivo=_texto(raiz, "xMotivo"), chave=chave, bruto=bruto)
 
 

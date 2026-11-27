@@ -20,7 +20,7 @@ from app.modules.desenvolvimento.models_extra import (
 from app.modules.desenvolvimento.service import (
     conferir_versao, niveis_validos, proficiencia_atual, texto, usuario_do_funcionario,
 )
-from app.modules.folha.models import Cargo, Funcionario
+from app.modules.folha.models import Cargo, Funcionario, IdentidadeFuncionario
 from app.modules.integracoes.dominio import publicar_evento
 
 AREAS_ONBOARDING = ("RH", "TI", "GESTOR", "SST", "FACILITIES")
@@ -502,16 +502,24 @@ def dispensar_autoavaliacao(db: Session, ctx, p: ParticipacaoDesempenho, papeis:
 
 
 def avaliar_gestor(db: Session, ctx, p: ParticipacaoDesempenho, papeis: set[str], dados) -> ParticipacaoDesempenho:
+    from app.modules.desenvolvimento.v10_calibracao import exigir_sem_impedimento
+    exigir_sem_impedimento(p, ctx.usuario.id)
     conferir_versao(p, dados.versao)
     if "GESTOR" not in papeis:
         raise HTTPException(403, "Só o gestor designado avalia")
     if p.status != "AVALIACAO_GESTOR":
         raise RegraNegocio("A avaliação do gestor vem depois da autoavaliação")
     c = db.get(CicloDesempenho, p.ciclo_id)
+    # claude-2 — V10 D2 (V10-PES-04): avaliador impedido (o próprio avaliado) não avalia
+    if db.scalar(select(IdentidadeFuncionario.id).where(IdentidadeFuncionario.funcionario_id == p.funcionario_id,
+                                                        IdentidadeFuncionario.usuario_id == ctx.usuario.id,
+                                                        IdentidadeFuncionario.status == "VINCULADA")):
+        raise RegraNegocio("Avaliador impedido: ninguém avalia a si mesmo; o RH deve designar outro gestor")
     notas = _notas(c, dados.notas)
     pesos = {x["codigo"]: Decimal(str(x["peso"])) for x in c.criterios}
     final = sum(Decimal(n["nota"]) * pesos[n["codigo"]] for n in notas) / 100
-    p.avaliacao_gestor, p.avaliacao_em, p.status = notas, agora(), "DEVOLUTIVA"
+    # claude-2 — V10 D2 (V10-PES-04): ciclo com calibração passa pelo comitê antes da devolutiva
+    p.avaliacao_gestor, p.avaliacao_em, p.status = notas, agora(), ("CALIBRACAO" if c.calibracao else "DEVOLUTIVA")
     p.nota_final = final.quantize(Decimal("0.01"), ROUND_HALF_UP)
     db.flush()
     return p

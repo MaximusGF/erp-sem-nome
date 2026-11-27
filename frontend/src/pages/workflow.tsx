@@ -9,6 +9,7 @@ type Tarefa = {
   documento_tipo: string; documento_id: number; documento_numero: string | null; descricao: string
   valor: number; solicitante_id: number; estado_tarefa: string; estado_instancia: string
   prazo: string | null; vencida: boolean; delegada: boolean
+  reivindicavel?: boolean; reivindicada_por_mim?: boolean // claude-2 — V10 pacote D
 }
 
 type Instancia = {
@@ -47,6 +48,8 @@ const prazoBR = (v: string | null) => (v ? new Date(v).toLocaleString('pt-BR') :
 export function Tarefas() {
   const [tarefas, setTarefas] = useState<Tarefa[]>([])
   const [painel, setPainel] = useState<any>(null)
+  // claude-2 — V10 pacote E: pendências de outros módulos e tarefas avulsas (alerta do BI, formalização, PDI…)
+  const [caixa, setCaixa] = useState<{ origem: string; tipo: string; ref: string; titulo: string; link: string | null; prazo: string | null; vencida: boolean; pendencia_id?: number }[]>([])
   const [todas, setTodas] = useState(false)
   const [abrindo, setAbrindo] = useState<number | null>(null)
   const [erro, setErro] = useState('')
@@ -55,10 +58,14 @@ export function Tarefas() {
   const carregar = useCallback(() => {
     api<Tarefa[]>(`/workflow/tarefas?todas=${todas}`).then(setTarefas).catch(e => setErro(e.message))
     api('/workflow/painel').then(setPainel).catch(() => undefined)
+    api<{ itens: any[] }>('/workflow/caixa').then(c => setCaixa(c.itens.filter(i => i.tipo !== 'APROVACAO'))).catch(() => undefined)
   }, [todas])
 
   useEffect(() => { carregar() }, [carregar])
 
+  const acaoTarefa = async (id: number, acao: 'reivindicar' | 'liberar') => { // claude-2 — V10 pacote D (MEU-T02)
+    try { setErro(''); await api(`/workflow/tarefas/${id}/${acao}`, { method: 'POST' }); carregar() } catch (e: any) { setErro(e.message); carregar() }
+  }
   const escalonar = async () => {
     try {
       setErro(''); setOk('')
@@ -106,6 +113,8 @@ export function Tarefas() {
                 <td><span className={`status ${ESTADO_CLASSE[t.estado_instancia] ?? ''}`}>{rotuloCodigo(t.estado_tarefa)}</span></td>
                 <td className="acoes">
                   <button className="pequeno" onClick={() => setAbrindo(t.instancia_id)}>Abrir</button>
+                  {t.reivindicavel && <button className="pequeno" onClick={() => acaoTarefa(t.tarefa_id, 'reivindicar')}>Reivindicar</button>}{/* claude-2 — V10 pacote D */}
+                  {t.reivindicada_por_mim && <button className="pequeno" onClick={() => acaoTarefa(t.tarefa_id, 'liberar')}>Devolver à fila</button>}
                 </td>
               </tr>
             ))}
@@ -113,6 +122,34 @@ export function Tarefas() {
         </table>
         {tarefas.length === 0 && <div className="vazio">Nada aguardando você.</div>}
       </div>
+      {caixa.length > 0 && (
+        <>
+          <h2>Outras pendências</h2>
+          <div className="tabela">
+            <table>
+              <thead><tr><th>Origem</th><th>Pendência</th><th>Prazo</th><th></th></tr></thead>
+              <tbody>
+                {caixa.map(i => (
+                  <tr key={i.ref} className={i.vencida ? 'vencido' : undefined}>
+                    <td>{rotuloCodigo(i.origem.toUpperCase())}</td>
+                    <td>{i.titulo}</td>
+                    <td>{prazoBR(i.prazo)}</td>
+                    <td className="acoes">
+                      {i.link && <a className="pequeno" href={i.link}>Abrir</a>}
+                      {i.pendencia_id && (
+                        <button className="pequeno" onClick={async () => {
+                          try { await api(`/workflow/pendencias/${i.pendencia_id}/concluir`, { method: 'POST', body: {} }); carregar() }
+                          catch (e: any) { setErro(e.message) }
+                        }}>Concluir</button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
       {abrindo && <DetalheInstancia id={abrindo} fechar={() => setAbrindo(null)} aoDecidir={carregar} />}
     </>
   )

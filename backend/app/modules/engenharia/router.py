@@ -2,7 +2,9 @@
 from datetime import date, timedelta
 from urllib.parse import quote
 
+from pydantic import BaseModel
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
+from app.download_seguro import resposta_arquivo  # claude-2 — pentest PT13
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -11,7 +13,7 @@ from app.database import get_db
 from app.modules.cadastros.models import Parceiro
 from app.modules.core.models import Usuario
 from app.modules.engenharia import contratos as ctr
-from app.modules.engenharia import indicadores, pasta, regras, visitas
+from app.modules.engenharia import indicadores, offline, pasta, regras, visitas
 from app.modules.engenharia.models import (
     AGUARDANDO_GERENTE, AGUARDANDO_LIDER, CATEGORIAS_ALTERACAO, CATEGORIAS_DOCUMENTO, CATEGORIAS_REAGENDAMENTO,
     CONFIRMADA, EM_EXECUCAO, ETAPAS_DESVIO, REAGENDADA, SOLICITACAO_ATIVA, TIPOS_DESVIO, AlteracaoProjeto,
@@ -139,8 +141,10 @@ def _execucao_dict(e: ExecucaoAmbiente) -> dict:
             "acesso_observacao": e.acesso_observacao, "finalizado_em": e.finalizado_em,
             "itens": [{"item_id": i.item_id, "resposta": i.resposta, "observacao": i.observacao,
                        "motivo_reprovacao": i.motivo_reprovacao} for i in e.itens],
-            "medidas": [{"item_id": m.item_id, "titulo": m.titulo, "valor_mm": m.valor_mm} for m in e.medidas],
-            "arquivos": [{"id": f.id, "tipo": f.tipo, "item_id": f.item_id, "nome": f.nome, "tamanho": f.tamanho}
+            "medidas": [{"item_id": m.item_id, "titulo": m.titulo, "valor_mm": m.valor_mm, "chave": m.chave, "parede": m.parede}
+                        for m in e.medidas],
+            "arquivos": [{"id": f.id, "tipo": f.tipo, "item_id": f.item_id, "nome": f.nome, "tamanho": f.tamanho,
+                          "medida_chave": f.medida_chave}
                          for f in e.arquivos]}
 
 
@@ -164,7 +168,7 @@ def _contrato_completo(db: Session, ctx: Contexto, c: ContratoEngenharia) -> dic
         "especificador": c.especificador, "projetista_id": c.projetista_id, "endereco_montagem": c.endereco_montagem,
         "responsavel_obra": c.responsavel_obra, "contato_obra": c.contato_obra, "reaproveitamento": c.reaproveitamento,
         "fechamento_outras_lojas": c.fechamento_outras_lojas, "espessura_bancada": c.espessura_bancada,
-        "observacao": c.observacao, "dossie_id": c.dossie_id, "quantidade_ambientes": c.quantidade_ambientes,
+        "observacao": c.observacao, "dossie_id": c.dossie_id, "formalizacao_id": c.formalizacao_id, "quantidade_ambientes": c.quantidade_ambientes,
         "completude": ctr.completude(db, c),
         "checklist": [{"id": i.id, "descricao": i.descricao} for i in itens],
         "ambientes_detalhe": [_ambiente_dict(db, a, itens) for a in c.ambientes],
@@ -311,6 +315,32 @@ def criar_contrato(dados: ContratoIn, ctx: Contexto = Depends(perm("ENG_CONTRATO
     return _contrato_completo(db, ctx, c)
 
 
+class DoDossieIn(BaseModel):  # claude-2 — V10 pacote B (V10-PROJ-01)
+    dossie_id: int
+    formalizacao_id: int | None = None
+
+
+@router.post("/contratos/do-dossie", status_code=201)
+def criar_contrato_do_dossie(dados: DoDossieIn, ctx: Contexto = Depends(perm("ENG_CONTRATOS", "incluir")),
+                             db: Session = Depends(get_db)):
+    """Cria o contrato da engenharia a partir do dossiê (cliente, arquiteto, endereço e ambientes da formalização)."""
+    from app.modules.engenharia import formalizacao_v10 as f10
+    from app.modules.formalizacao.models import DossieProjeto, Formalizacao, LIBERADA, EM_SUPRIMENTOS, REVISAO_TECNICA
+    from app.modules.formalizacao import service as _fs
+    d = _fs.dossie_visivel(db, ctx, dados.dossie_id)  # claude-2 — PT09 (27/11)
+    st = select(Formalizacao).where(Formalizacao.dossie_id == d.id, Formalizacao.coligada_id == ctx.coligada.id)
+    if dados.formalizacao_id:
+        st = st.where(Formalizacao.id == dados.formalizacao_id)
+    f = db.scalar(st.order_by(Formalizacao.id.desc()).limit(1))
+    if f is None:
+        raise RegraNegocio("O dossiê não tem formalização nesta empresa")
+    if f.estado not in (LIBERADA, EM_SUPRIMENTOS):
+        raise RegraNegocio("A formalização precisa estar liberada para a produção para abrir a engenharia")
+    c = f10.criar_do_dossie(db, d, f, ctx.usuario.id, ctx)
+    db.commit()
+    return _contrato_completo(db, ctx, c)
+
+
 @router.get("/contratos/{id}")
 def obter_contrato(id: int, ctx: Contexto = Depends(perm("ENG_CONTRATOS", "consultar")), db: Session = Depends(get_db)):
     c = regras.contrato_visivel(db, ctx, id)
@@ -410,8 +440,7 @@ def baixar_documento(id: int, ctx: Contexto = Depends(perm("ENG_DOCUMENTOS", "co
                      db: Session = Depends(get_db)):
     d = _get(db, DocumentoEngenharia, id, "Documento")
     regras.contrato_visivel(db, ctx, d.contrato_id)
-    return Response(d.conteudo, media_type=d.tipo or "application/octet-stream", headers={
-        "Content-Disposition": f"inline; filename*=UTF-8''{quote(d.nome)}", "X-Content-Type-Options": "nosniff"})
+    return resposta_arquivo(d.conteudo, d.nome, d.tipo) # claude-2 — pentest PT13
 
 
 @router.delete("/documentos/{id}")
@@ -521,15 +550,26 @@ def salvar_execucao(id: int, ambiente_id: int, dados: ExecucaoIn,
     return _execucao_dict(e)
 
 
+# claude-2 — V10 pacote B2 (AUT-033): sincronização do que foi medido sem sinal
+@router.post("/solicitacoes/{id}/ambientes/{ambiente_id}/sincronizar")
+def sincronizar_offline(id: int, ambiente_id: int, dados: offline.SincronizacaoIn,
+                        ctx: Contexto = Depends(perm("ENG_EXECUCAO", "executar")), db: Session = Depends(get_db)):
+    s = _solicitacao(db, ctx, id)
+    resp = offline.sincronizar(db, ctx, s, ambiente_id, dados)
+    db.commit()
+    return {"duplicado": resp["duplicado"], "medidas_aplicadas": resp["medidas_aplicadas"],
+            "execucao": _execucao_dict(visitas.execucao(db, s, ambiente_id, criar=False))}
+
+
 @router.post("/solicitacoes/{id}/ambientes/{ambiente_id}/arquivos", status_code=201)
 async def anexar_evidencia(id: int, ambiente_id: int, tipo: str = Form(...), item_id: int | None = Form(None),
-                           arquivo: UploadFile = File(...), ctx: Contexto = Depends(perm("ENG_EXECUCAO", "executar")),
+                           arquivo: UploadFile = File(...), medida_chave: str | None = Form(None), ctx: Contexto = Depends(perm("ENG_EXECUCAO", "executar")),
                            db: Session = Depends(get_db)):
     s = _solicitacao(db, ctx, id)
     try:
         conteudo = await arquivo.read(ctr.LIMITE_VIDEO + 1)
         visitas.anexar(db, ctx, s, ambiente_id, tipo, item_id, arquivo.filename or "arquivo",
-                       arquivo.content_type or "", conteudo)
+                       arquivo.content_type or "", conteudo, medida_chave=medida_chave)
     finally:
         await arquivo.close()
     db.commit()
@@ -542,8 +582,7 @@ def baixar_evidencia(id: int, ctx: Contexto = Depends(perm("ENG_CONTRATOS", "con
     e = db.get(ExecucaoAmbiente, f.execucao_id)
     s = db.get(SolicitacaoVisita, e.solicitacao_id)
     regras.contrato_visivel(db, ctx, s.contrato_id)
-    return Response(f.conteudo, media_type=f.mime or "application/octet-stream", headers={
-        "Content-Disposition": f"inline; filename*=UTF-8''{quote(f.nome)}", "X-Content-Type-Options": "nosniff"})
+    return resposta_arquivo(f.conteudo, f.nome, f.mime) # claude-2 — pentest PT13
 
 
 @router.delete("/arquivos/{id}")
@@ -572,6 +611,15 @@ def agenda(etapa: str = Query(..., pattern="^(VISTORIA|MEDICAO)$"), inicio: date
     inicio = inicio or date.today().replace(day=1)
     fim = fim or inicio + timedelta(days=42)
     return [_solicitacao_dict(db, s) for s in visitas.agenda(db, ctx.coligada.id, etapa, inicio, fim)]
+
+
+# claude-2 — V10 pacote B2 (AUT-032)
+@router.get("/contratos/{id}/janelas")
+def janelas(id: int, etapa: str = Query("VISTORIA", pattern="^(VISTORIA|MEDICAO)$"), dias: int = Query(21, ge=1, le=60),
+            ctx: Contexto = Depends(perm("ENG_SOLICITACOES", "incluir")), db: Session = Depends(get_db)):
+    regras.contrato_visivel(db, ctx, id)
+    return {"etapa": etapa, "janelas": visitas.janelas_livres(db, ctx.coligada.id, ctx.filial.id if ctx.filial else None,
+                                                              etapa, dias)}
 
 
 @router.get("/equipe")

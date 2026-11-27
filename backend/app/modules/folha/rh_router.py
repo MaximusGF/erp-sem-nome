@@ -499,6 +499,11 @@ def _adm_out(db: Session, a: Admissao) -> dict:
     d["cargo"] = db.get(Cargo, a.cargo_id).descricao
     c = db.get(Cargo, a.cargo_id)
     d["cbo"] = c.cbo
+    if a.funcionario_id:  # claude-2 — o rosto do ponto é cadastrado logo depois de efetivar a admissão
+        from sqlalchemy import select as _sel
+        from app.modules.ponto_facial.models import BiometriaFacial
+        d["tem_rosto"] = db.scalar(_sel(BiometriaFacial.id).where(BiometriaFacial.funcionario_id == a.funcionario_id,
+                                                                  BiometriaFacial.estado == "ATIVA").limit(1)) is not None
     return d
 
 
@@ -538,7 +543,8 @@ def efetivar_admissao(id: int, ctx: Contexto = Depends(perm("RH_ADMISSOES", "efe
     r = pessoas.efetivar_admissao(db, ctx, _adm(db, id, ctx))
     db.commit()
     return {**_adm_out(db, r["admissao"]), "funcionario_id": r["funcionario_id"], "usuario_id": r["usuario_id"],
-            "senha_provisoria": r["senha_provisoria"]}
+            "senha_provisoria": r["senha_provisoria"],
+            "pos_efetivacao": r.get("pos_efetivacao")}  # claude-2 — V10 D2 (AUT-004)
 
 
 @router.post("/admissoes/{id}/cancelar")

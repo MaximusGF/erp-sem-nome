@@ -34,7 +34,9 @@ ESTADOS = ("CANDIDATO", "CADASTRO_SOLICITADO", "EM_ANALISE", "HABILITADO", "EM_M
 INDICADORES = {"PRAZO": "entregas no prazo ÷ recebimentos aceitos × 100",
                "QUALIDADE": "quantidade aceita ÷ quantidade entregue × 100",
                "PRECO": "menor proposta ÷ proposta do fornecedor × 100 (RFQs com 2+ propostas)",
-               "REINCIDENCIA": "100 − 20 × divergências (só com recebimentos no período)"}
+               "REINCIDENCIA": "100 − 20 × divergências (só com recebimentos no período)",
+               # V10 AUT-020: informativo (peso 0) até a regra do scorecard incluí-lo com peso
+               "RESPOSTA": "OCs respondidas em até 2 dias da emissão ÷ OCs respondidas no período × 100"}
 
 
 # ---- modelos -----------------------------------------------------------------------------------
@@ -379,6 +381,8 @@ def _validade_homologacao(c: CicloFornecedor, exig: set[str]) -> date:
 
 
 def _efetivar(db: Session, ctx, c: CicloFornecedor, q: QualificacaoCategoria) -> None:
+    if c.estado == "PILOTO":  # V10 CPR-04
+        raise RegraNegocio("Fornecedor em piloto: conclua o piloto (com o scorecard) antes da homologação plena")
     from app.modules.compras.models_p2p import HomologacaoCategoria
     h = db.scalar(select(HomologacaoCategoria).where(HomologacaoCategoria.fornecedor_id == c.fornecedor_id,
                                                      HomologacaoCategoria.categoria_id == q.categoria_id,
@@ -498,18 +502,22 @@ def nova_regra(db: Session, coligada_id: int, dados) -> RegraScorecard:
 
 def calcular(db: Session, ctx, c: CicloFornecedor, inicio: date, fim: date) -> Scorecard:
     from app.modules.compras.gestao import apurar_metricas
-    if c.estado not in ("HABILITADO", "EM_MONITORAMENTO", "SOB_ACOMPANHAMENTO"):
+    if c.estado not in ("HABILITADO", "EM_MONITORAMENTO", "SOB_ACOMPANHAMENTO", "PILOTO"):  # PILOTO: V10 CPR-04
         raise RegraNegocio("Scorecard só para fornecedor habilitado")
     if fim < inicio or fim > date.today():
         raise RegraNegocio("Período inválido")
     r = regra_vigente(db, c.coligada_id)
     m = apurar_metricas(db, c.coligada_id, c.fornecedor_id, inicio, fim)
     valores = {"PRAZO": m["entrega_no_prazo"], "QUALIDADE": m["qualidade"], "PRECO": m["preco_competitivo"],
-               "REINCIDENCIA": (max(Decimal(0), Decimal(100) - 20 * m["reincidencias"]) if m["recebimentos"] else None)}
+               "REINCIDENCIA": (max(Decimal(0), Decimal(100) - 20 * m["reincidencias"]) if m["recebimentos"] else None),
+               "RESPOSTA": m["resposta"]}
     bases = {"PRAZO": m["recebimentos"], "QUALIDADE": m["recebimentos"], "PRECO": m["rfqs_disputadas"],
-             "REINCIDENCIA": m["recebimentos"]}
+             "REINCIDENCIA": m["recebimentos"], "RESPOSTA": m["ocs_respondidas"]}
     metricas = []
-    for i in r.indicadores:
+    indicadores = list(r.indicadores)
+    if all(i["codigo"] != "RESPOSTA" for i in indicadores):  # V10 AUT-020: aparece sem pesar na nota
+        indicadores.append({"codigo": "RESPOSTA", "peso": 0})
+    for i in indicadores:
         v = valores[i["codigo"]]
         metricas.append({"indicador": i["codigo"], "peso": i["peso"], "formula": INDICADORES[i["codigo"]],
                          "resultado": float(v) if v is not None else None, "base": bases[i["codigo"]],
@@ -590,7 +598,9 @@ def publicar(db: Session, ctx, c: CicloFornecedor, sid: int, versao: int | None)
         raise RegraNegocio("Resolva a contestação antes de publicar")
     s.estado, s.publicado_em, s.publicado_por_id = "PUBLICADO", agora(), ctx.usuario.id
     r = db.get(RegraScorecard, s.regra_id)
-    if s.nota < r.limite_acompanhamento:
+    if c.estado == "PILOTO":  # V10 CPR-04: o scorecard do piloto não muda o estado; quem conclui é o piloto
+        pass
+    elif s.nota < r.limite_acompanhamento:
         c.estado = "SOB_ACOMPANHAMENTO"
     elif c.estado in ("HABILITADO",):
         c.estado = "EM_MONITORAMENTO"

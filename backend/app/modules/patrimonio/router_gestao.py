@@ -2,6 +2,7 @@
 incorporação (nota, avulsa, obra), plano de depreciação/amortização/exaustão, transferência com aceite,
 inventário patrimonial, ajustes e reavaliações (benfeitorias), baixa e alienação, manutenção do bem, seguros,
 relatórios e importação de bens."""
+from app.download_seguro import linha_segura
 import csv
 import io
 import json
@@ -104,7 +105,7 @@ def _csv(nome: str, cabecalho: list[str], linhas: list[list]) -> StreamingRespon
     buf = io.StringIO()
     w = csv.writer(buf, delimiter=";")
     w.writerow(cabecalho)
-    w.writerows(linhas)
+    w.writerows(linha_segura(l) for l in linhas)  # claude-2 — pentest PT17
     return StreamingResponse(iter(["﻿" + buf.getvalue()]), media_type="text/csv",
                              headers={"Content-Disposition": f'attachment; filename="{nome}.csv"'})
 

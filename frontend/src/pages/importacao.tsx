@@ -20,6 +20,7 @@ type Job = {
   atualizadas: number; ignoradas: number; valor_total: number; erro: string | null
   executado_em: string | null; revertido_em: string | null; motivo_reversao: string | null
   criado_em: string; linhas?: Linha[]
+  mapeamento?: { colunas?: Record<string, string>; reconhecidas?: Record<string, string> } | null  // claude-2
 }
 
 const ESTADO_CLASSE: Record<string, string> = {
@@ -214,6 +215,9 @@ function DetalheJob({ id, fechar, aoMudar }: { id: number; fechar: () => void; a
         {job.executado_em && <> · executada em {quando(job.executado_em)}</>}
         {job.revertido_em && <> · revertida em {quando(job.revertido_em)}: {job.motivo_reversao}</>}
       </p>
+      {job.mapeamento?.reconhecidas && Object.keys(job.mapeamento.reconhecidas).length > 0 && <p className="muted">{/* claude-2 */}
+        Colunas reconhecidas automaticamente: {Object.entries(job.mapeamento.reconhecidas).map(([de, para]) => `${de} → ${para}`).join(' · ')}.
+        Se alguma estiver errada, informe o mapeamento na carga.</p>}
 
       {aprovacao?.exige && (
         <div className="aviso">Esta carga exige aprovação de outra pessoa antes de executar ·{' '}

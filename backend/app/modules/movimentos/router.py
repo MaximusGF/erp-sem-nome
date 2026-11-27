@@ -25,7 +25,7 @@ TIPOS, TABELAS = perm("CFG_TIPOS_MOV"), perm("COM_TABELAS")
 
 
 def _exigir_tipo(ctx: Contexto, tipo: TipoMovimento | None, acao: str) -> None:
-    if tipo is None:
+    if tipo is None or tipo.coligada_id not in (None, ctx.coligada.id):  # claude-2 — PT10: tipo de outra empresa
         raise HTTPException(404, "Tipo de movimento não encontrado")
     ctx.exigir(RECURSO_MOVIMENTO[tipo.classe], acao)
 
@@ -63,28 +63,29 @@ def _validar_tipo(db: Session, dados: TipoMovimentoIn, id: int | None = None) ->
 
 
 @router.get("/tipos", response_model=list[TipoMovimentoOut])
-def listar_tipos(classe: str | None = None, _: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
-    stmt = select(TipoMovimento).order_by(TipoMovimento.codigo)
+def listar_tipos(classe: str | None = None, ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
+    from app import grupo  # claude-2 — decisão de 27/11 (PT10): os do grupo + os da empresa
+    stmt = select(TipoMovimento).where(grupo.clausula_visivel(TipoMovimento, ctx)).order_by(TipoMovimento.codigo)
     if classe:
         stmt = stmt.where(TipoMovimento.classe == classe)
     return db.scalars(stmt).all()
 
 
 @router.post("/tipos", response_model=TipoMovimentoOut, status_code=201)
-def criar_tipo(dados: TipoMovimentoIn, _: Contexto = Depends(TIPOS), db: Session = Depends(get_db)):
+def criar_tipo(dados: TipoMovimentoIn, ctx: Contexto = Depends(TIPOS), db: Session = Depends(get_db)):
+    from app import grupo
     _validar_tipo(db, dados)
-    tipo = TipoMovimento(**dados.model_dump())
+    tipo = TipoMovimento(**dados.model_dump(), coligada_id=grupo.coligada_do_novo(ctx))  # claude-2 — PT10
     db.add(tipo)
     db.commit()
     return tipo
 
 
 @router.put("/tipos/{id}", response_model=TipoMovimentoOut)
-def atualizar_tipo(id: int, dados: TipoMovimentoIn, _: Contexto = Depends(TIPOS),
+def atualizar_tipo(id: int, dados: TipoMovimentoIn, ctx: Contexto = Depends(TIPOS),
                    db: Session = Depends(get_db)):
-    tipo = db.get(TipoMovimento, id)
-    if tipo is None:
-        raise HTTPException(404, "Tipo não encontrado")
+    from app import grupo
+    tipo = grupo.exigir_alteravel(db.get(TipoMovimento, id), ctx, "Tipo")  # claude-2 — PT10
     _validar_tipo(db, dados, id)
     usados = db.scalar(select(Movimento.id).where(Movimento.tipo_id == id).limit(1))
     if usados:
@@ -99,10 +100,9 @@ def atualizar_tipo(id: int, dados: TipoMovimentoIn, _: Contexto = Depends(TIPOS)
 
 
 @router.delete("/tipos/{id}", status_code=204)
-def excluir_tipo(id: int, _: Contexto = Depends(TIPOS), db: Session = Depends(get_db)):
-    tipo = db.get(TipoMovimento, id)
-    if tipo is None:
-        raise HTTPException(404, "Tipo não encontrado")
+def excluir_tipo(id: int, ctx: Contexto = Depends(TIPOS), db: Session = Depends(get_db)):
+    from app import grupo
+    tipo = grupo.exigir_alteravel(db.get(TipoMovimento, id), ctx, "Tipo")  # claude-2 — PT10
     db.delete(tipo)
     db.commit()
 

@@ -127,6 +127,7 @@ class MrpIn(BaseModel):
     considerar_mps: bool = True
     considerar_ordens: bool = True
     considerar_compras: bool = True
+    considerar_formalizacoes: bool = False  # claude-2 — V10 pacote B: formalizações liberadas (encomenda) como demanda
     observacao: str | None = None
     demandas: list[DemandaIn] = Field(default_factory=list)
 
@@ -151,6 +152,7 @@ class OrdemIn(BaseModel):
     centro_custo_id: int | None = None
     prioridade: Literal["BAIXA", "NORMAL", "ALTA", "URGENTE"] = "NORMAL"
     observacao: str | None = None
+    projeto_id: int | None = None  # claude-2 — V10 pacote B (F22): projeto/obra que a OP atende
 
 
 class LiberarIn(BaseModel):
@@ -185,6 +187,7 @@ class ApontamentoIn(BaseModel):
     operacao_id: int | None = None
     centro_trabalho_id: int | None = None  # só para OP sem roteiro
     operador: str = Field(min_length=2, max_length=80)
+    funcionario_id: int | None = None  # claude-2 — V10 D2: identidade do operador para SST
     data_inicio: datetime
     data_fim: datetime
     quantidade_boa: Qtd = Field(default=Decimal(0), ge=0)
@@ -194,6 +197,7 @@ class ApontamentoIn(BaseModel):
     justificativa_perda: str | None = Field(default=None, max_length=255)
     finaliza_operacao: bool = False
     observacao: str | None = Field(default=None, max_length=500)
+    numero_serie: str | None = Field(default=None, max_length=60)  # claude-2 — V10-PROD-03
     consumos: list[ConsumoIn] = Field(default_factory=list)
 
 
@@ -217,6 +221,7 @@ class ParadaIn(BaseModel):
     centro_trabalho_id: int
     ordem_id: int | None = None
     equipamento: str | None = Field(default=None, max_length=80)
+    equipamento_id: int | None = None  # claude-2 — V10 pacote B: equipamento da Manutenção (QUEBRA abre solicitação)
     inicio: datetime
     fim: datetime | None = None
     planejada: bool = False

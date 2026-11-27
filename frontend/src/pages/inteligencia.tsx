@@ -198,7 +198,12 @@ function Promessas() {
   const [locais, setLocais] = useState<any[]>([])
   const [f, setF] = useState<any>({ produto_id: '', local_id: '', quantidade: 1, uf_entrega: 'AM', com_instalacao: false })
   const [sel, setSel] = useState<any | null>(null)
-  const carregar = useCallback(() => { api<any[]>(`${I}/promessas`).then(setLista).catch(() => setLista([])) }, [])
+  const [motivo, setMotivo] = useState('') // claude-2 — V10-COM-06: motivo que vai no aviso de mudança de prazo ao cliente
+  const [avisos, setAvisos] = useState<any[]>([])
+  const carregar = useCallback(() => {
+    api<any[]>(`${I}/promessas`).then(setLista).catch(() => setLista([]))
+    api<any[]>(`${I}/comunicados-prazo`).then(setAvisos).catch(() => setAvisos([]))
+  }, [])
   useEffect(() => {
     carregar()
     api<any>('/cadastros/produtos').then(r => setProdutos(Array.isArray(r) ? r : r.itens ?? [])).catch(() => setProdutos([]))
@@ -219,6 +224,11 @@ function Promessas() {
       <tbody>{lista.map(p => <tr key={p.id} style={{ cursor: 'pointer' }} onClick={() => setSel(p)}><td>{p.id}</td><td>{produtos.find(x => x.id === p.produto_id)?.codigo ?? p.produto_id}</td>
         <td className="num">{Number(p.quantidade)}</td><td>{p.data_estimada ? dataBR(p.data_estimada) : 'sem data firme'}</td><td>{p.faixa.minima ? `${dataBR(p.faixa.minima)} a ${dataBR(p.faixa.maxima)}` : '—'}</td>
         <td>{p.data_prometida ? `${dataBR(p.data_prometida)} (v${p.versao_promessa})` : '—'}</td><td>{dt(p.atualizado_em)}{p.calculo_obsoleto && <span className="status ABERTO"> obsoleto</span>}</td><td /></tr>)}</tbody></table>
+    <h3>Avisos de mudança de prazo ao cliente</h3>
+    <table><thead><tr><th>Promessa</th><th>Antes</th><th>Agora</th><th>Origem e motivo</th><th>Situação</th><th>Resposta do cliente</th></tr></thead>
+      <tbody>{avisos.map(a => <tr key={a.id}><td>{a.promessa_id} (v{a.versao_promessa})</td><td>{a.data_anterior ? dataBR(a.data_anterior) : '—'}</td><td>{a.data_nova ? dataBR(a.data_nova) : '—'}</td><td>{a.origem} — {a.motivo}</td>
+        <td><Situacao s={a.estado === 'PENDENTE' ? 'PENDENTE' : a.estado === 'DISCORDOU' ? 'NOK' : 'OK'} /> {a.ciencia_em ? dt(a.ciencia_em) : 'sem ciência'}</td><td>{a.resposta ?? '—'}</td></tr>)}</tbody></table>
+    {avisos.length === 0 && <p className="muted">Nenhuma mudança de prazo comunicada.</p>}
     {sel && <Modal titulo={`Promessa ${sel.id}`} onFechar={() => setSel(null)} largo>
       <table><tbody>{[['Físico', sel.calculo.fisico], ['Bloqueado', sel.calculo.bloqueado], ['Reservado', sel.calculo.reservado], ['Elegível', sel.calculo.elegivel], ['Falta', sel.calculo.falta],
         ['Base', sel.calculo.base_disponibilidade ?? '—'], ['Transporte (dias úteis)', sel.calculo.transito_dias_uteis], ['Instalação', sel.calculo.instalacao ? `${sel.calculo.instalacao.equipes_dia} equipes/dia · ${dataBR(sel.calculo.instalacao.data_instalacao)}` : '—']]
@@ -227,8 +237,9 @@ function Promessas() {
       {sel.calculo.suprimento_previsto_sem_confirmacao?.length > 0 && <p className="muted">Previstos sem confirmação (só no limite da faixa): {sel.calculo.suprimento_previsto_sem_confirmacao.map((s: any) => `OC ${s.oc}`).join(', ')}</p>}
       {sel.calculo.observacoes?.map((o: string, i: number) => <div key={i} className="aviso">{o}</div>)}
       {sel.alternativas?.length > 0 && <><h4>Alternativas</h4><ul>{sel.alternativas.map((a: any, i: number) => <li key={i}>{a.opcao}{a.prazo ? ` — ${dataBR(a.prazo)}` : ''}{a.quantidade != null ? ` (${a.quantidade})` : ''}</li>)}</ul></>}
+      {pode('INT_PROMESSAS', 'aprovar') && <label>Motivo da (nova) data prometida — se já havia data, o cliente recebe aviso com este motivo<input value={motivo} maxLength={300} onChange={e => setMotivo(e.target.value)} /></label>}
       <div className="botoes"><button onClick={async () => { const r = await exec(() => api(`${I}/promessas/${sel.id}/recalcular`, { method: 'POST' }), 'Recalculado.', carregar); if (r && r !== true) setSel(r) }}>Recalcular</button>
-        {pode('INT_PROMESSAS', 'aprovar') && <button className="primario" onClick={async () => { const r = await exec(() => api(`${I}/promessas/${sel.id}/aprovar`, { body: {} }), 'Data prometida aprovada.', carregar); if (r && r !== true) setSel(r) }}>Aprovar promessa</button>}</div>
+        {pode('INT_PROMESSAS', 'aprovar') && <button className="primario" onClick={async () => { const r = await exec(() => api(`${I}/promessas/${sel.id}/aprovar`, { body: { motivo: motivo.trim() || null } }), 'Data prometida aprovada.', carregar); if (r && r !== true) setSel(r) }}>Aprovar promessa</button>}</div>
     </Modal>}
   </>
 }

@@ -64,6 +64,11 @@ class MotivoIn(BaseModel):
     motivo: str = Field(min_length=3, max_length=255)
 
 
+class ConfirmarAlocacaoIn(BaseModel):
+    """claude-2 — V10 pacote B (F28): justificativa do gestor quando a pessoa não é elegível ao requisito de competência."""
+    justificativa_competencia: str | None = Field(default=None, max_length=255)
+
+
 class DependenciaIn(BaseModel):
     antecessora_id: int
     tipo: Literal["FS", "SS", "FF", "SF"] = "FS"
@@ -82,6 +87,8 @@ class AtividadeIn(BaseModel):
     inicio_previsto: date | None = None
     fim_previsto: date | None = None
     dependencias: list[DependenciaIn] = []
+    origem_tipo: str | None = Field(default=None, max_length=30)  # claude-2 — V10 B2 (AUT-035): ORDEM_COMPRA, ORDEM_SERVICO...
+    origem_id: int | None = None
 
 
 class ProgressoIn(BaseModel):
@@ -279,7 +286,14 @@ class ResultadoCheckpointIn(BaseModel):
     resultado: Literal["PENDENTE", "CONFORME", "NAO_CONFORME"]
 
 
+class RessalvaIn(BaseModel):  # claude-2 — V10 B2 (V10-PROJ-05)
+    descricao: str = Field(min_length=5, max_length=255)
+    responsavel_id: int | None = None
+    prazo: date
+
+
 class AceiteIn(BaseModel):
+    ressalvas: list[RessalvaIn] = []  # claude-2 — V10 B2 (V10-PROJ-05): punch list com prazo e responsável
     resultados: list[ResultadoCheckpointIn] = []
     termo_assinado: str | None = Field(default=None, max_length=255)
     pendencias: str | None = None

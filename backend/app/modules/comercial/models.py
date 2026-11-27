@@ -106,6 +106,8 @@ class Lead(Timestamped, Base):
     estado: Mapped[str] = mapped_column(String(16), default="NOVO", index=True)
     motivo: Mapped[str | None] = mapped_column(String(255))
     oportunidade_id: Mapped[int | None]
+    campanha_id: Mapped[int | None] = mapped_column(index=True)  # V10-MKT-02: registro de Expansão (campanha) de origem
+    evento_id: Mapped[int | None] = mapped_column(index=True)  # V10-MKT-02: registro de Expansão (evento) de origem
     convertido_em: Mapped[datetime | None] = mapped_column(DateTime)
     observacao: Mapped[str | None] = mapped_column(Text)
 
@@ -273,6 +275,10 @@ class OrcamentoItem(Base):
     custo_unitario: Mapped[Decimal] = mapped_column(Numeric(15, 4), default=0)
     margem_percentual: Mapped[Decimal] = mapped_column(Numeric(7, 2), default=0)
     situacao_desconto: Mapped[str] = mapped_column(String(10), default="LIVRE")  # LIVRE | ALCADA
+    # V10-COM-02: item vindo de uma configuração FECHADA do configurador (preço e hash congelados)
+    configuracao_id: Mapped[int | None] = mapped_column(ForeignKey("int_configuracoes.id"))
+    hash_configuracao: Mapped[str | None] = mapped_column(String(64))
+    memoria_calculo: Mapped[str | None] = mapped_column(Text)
 
 
 class Simulacao(Timestamped, Base):
@@ -641,3 +647,16 @@ class PedidoB2B(Timestamped, Base):
     cliente_id: Mapped[int] = mapped_column(ForeignKey("parceiros.id"))
     movimento_id: Mapped[int] = mapped_column(ForeignKey("movimentos.id"))
     valor_total: Mapped[Decimal] = mapped_column(Numeric(15, 2))
+
+
+class FichaArquiteto(Timestamped, Base):
+    """V10-COM-05: relacionamento com o arquiteto/especificador (parceiro): preferências e próximo contato.
+    As visitas ficam em crm_atividades (entidade PARCEIRO, tipo VISITA)."""
+    __tablename__ = "crm_fichas_arquiteto"
+    __table_args__ = (UniqueConstraint("coligada_id", "parceiro_id"),)
+
+    coligada_id: Mapped[int] = mapped_column(ForeignKey("coligadas.id"), index=True)
+    parceiro_id: Mapped[int] = mapped_column(ForeignKey("parceiros.id"), index=True)
+    preferencias: Mapped[str | None] = mapped_column(Text)
+    proximo_contato: Mapped[date | None]
+    autoriza_dados: Mapped[bool] = mapped_column(default=False)  # o parceiro autorizou guardar preferências

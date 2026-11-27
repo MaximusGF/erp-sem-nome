@@ -289,9 +289,9 @@ class FeriadoOut(FeriadoIn, OrmModel):
 
 router.include_router(crud_router(model=Departamento, schema_in=DepartamentoIn, schema_out=DepartamentoOut,
                                   prefix="/departamentos", tag="RH / Folha", recurso="RH_CADASTROS", busca=("codigo", "descricao"),
-                                  validar=pessoas.validar_departamento))
+                                  validar=pessoas.validar_departamento, grupo=True))
 router.include_router(crud_router(model=Cargo, schema_in=CargoIn, schema_out=CargoOut, prefix="/cargos",
-                                  tag="RH / Folha", recurso="RH_CADASTROS", busca=("codigo", "descricao", "cbo")))
+                                  tag="RH / Folha", recurso="RH_CADASTROS", busca=("codigo", "descricao", "cbo"), grupo=True))
 router.include_router(crud_router(model=Feriado, schema_in=FeriadoIn, schema_out=FeriadoOut, prefix="/feriados",
                                   tag="RH / Folha", recurso="RH_CADASTROS"))
 

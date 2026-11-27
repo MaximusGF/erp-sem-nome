@@ -729,6 +729,87 @@ def avancar_container(db: Session, c: Container, novo: str, *, numero_di: str | 
     return c
 
 
+# ---- V10-LOG-01: aviso de embarque do fornecedor -> carga do container + ETA com fonte --------------------
+
+# fonte da ETA -> confiança. Sem fonte (ou ESTIMADA) a ETA é tratada como estimativa na tela e nos avisos.
+CONFIANCA_ETA = {"ARMADOR": "ALTA", "TRANSPORTADORA": "ALTA", "GPS": "ALTA", "AVISO_FORNECEDOR": "MEDIA",
+                 "MANUAL": "MEDIA", "ESTIMADA": "BAIXA"}
+
+
+def eta_info(fonte: str | None) -> dict:
+    conf = CONFIANCA_ETA.get(fonte or "", "BAIXA")
+    return {"eta_fonte": fonte, "eta_confianca": conf, "eta_estimada": fonte in (None, "ESTIMADA")}
+
+
+def atualizar_eta_container(db: Session, c: Container, nova: date, fonte: str) -> bool:
+    """Grava a ETA com fonte/data; se a data mudou, publica `container_eta_changed` (Compras e Comercial reagem)."""
+    anterior = c.eta
+    if nova == anterior and fonte == c.eta_fonte:
+        return False
+    if nova < c.etd:
+        raise RegraNegocio("ETA anterior ao ETD")
+    c.eta, c.eta_fonte, c.eta_atualizada_em = nova, fonte, datetime.now()
+    db.flush()
+    if nova != anterior:
+        from app.modules.integracoes.dominio import publicar_evento
+        from app.modules.integracoes.models import EventoSaida
+        n = db.scalar(select(func.count()).select_from(EventoSaida).where(
+            EventoSaida.chave_agregado.like(f"logistics_container:{c.id}:v%"))) or 0
+        ordens = sorted({x.ordem_compra_id for x in c.cargas if x.ordem_compra_id})
+        publicar_evento(db, "container_eta_changed", "logistics_container", c.id, n + 1, coligada_id=c.coligada_id,
+                        dados={"container": c.codigo, "anterior": str(anterior), "nova": str(nova), "fonte": fonte,
+                               "estimada": fonte in (None, "ESTIMADA"), "ordens_compra": ordens})
+    return True
+
+
+def associar_aviso_container(db: Session, aviso, oc, *, tipo: str | None = None) -> Container | None:
+    """Aviso de embarque com container/booking: cria/associa o container e lança a carga (uma vez por aviso)."""
+    codigo = (aviso.container_codigo or "").upper() or None
+    if not codigo and not aviso.booking:
+        return None
+    filial = db.get(Filial, oc.filial_id)
+    col = filial.coligada_id
+    if codigo and not iso6346_valido(codigo):
+        raise RegraNegocio("Código de container inválido (ISO 6346: AAAU1234567 com dígito verificador)")
+    st = select(Container).where(Container.coligada_id == col, Container.status.notin_(("RECEBIDO", "CANCELADO")))
+    st = st.where(Container.codigo == codigo) if codigo else st.where(Container.booking == aviso.booking,
+                                                                      Container.fornecedor_id == oc.fornecedor_id)
+    c = db.scalars(st.order_by(Container.etd.desc())).first()
+    if c is None:
+        if not codigo:
+            raise RegraNegocio("Booking não localizado: informe também o código do container")
+        tipo = tipo if tipo in TIPOS_CONTAINER else "40HC"
+        c = Container(coligada_id=col, codigo=codigo, tipo=tipo, fornecedor_id=oc.fornecedor_id, booking=aviso.booking,
+                      porto_embarque="A confirmar", porto_destino="A confirmar", etd=aviso.data_expedicao,
+                      eta=aviso.previsao_chegada, status="EMBARCADO",
+                      capacidade_kg=TIPOS_CONTAINER[tipo][0], capacidade_m3=TIPOS_CONTAINER[tipo][1],
+                      eta_fonte="ESTIMADA" if aviso.previsao_estimada else "AVISO_FORNECEDOR",
+                      eta_atualizada_em=datetime.now())
+        db.add(c)
+        db.flush()
+    elif c.fornecedor_id != oc.fornecedor_id:
+        raise RegraNegocio("O container pertence a outro fornecedor")
+    elif c.booking is None and aviso.booking:
+        c.booking = aviso.booking
+    if not any(x.aviso_id == aviso.id for x in c.cargas):
+        itens = [i for i in oc.itens if i.produto_id and i.saldo_pendente > 0]
+        if not itens:
+            raise RegraNegocio("O pedido não tem item com saldo e produto cadastrado para lançar no container")
+        total = sum((i.saldo_pendente for i in itens), ZERO)
+        pesos = ratear(aviso.peso_bruto, [i.saldo_pendente for i in itens]) if total else [ZERO] * len(itens)
+        novas = [CargaContainer(aviso_id=aviso.id, ordem_compra_id=oc.id, referencia_oc=f"OC-{oc.numero}",
+                                produto_id=i.produto_id, quantidade=i.saldo_pendente, peso=p, volume_m3=ZERO)
+                 for i, p in zip(itens, pesos)]
+        oc_ocup = ocupacao(c)
+        if oc_ocup["peso_carregado"] + sum((n.peso for n in novas), ZERO) > c.capacidade_kg:
+            raise RegraNegocio(f"Peso excede a capacidade do container ({q(c.capacidade_kg)} kg)")
+        c.cargas.extend(novas)
+        db.flush()
+    atualizar_eta_container(db, c, aviso.previsao_chegada,
+                            "ESTIMADA" if aviso.previsao_estimada else "AVISO_FORNECEDOR")
+    return c
+
+
 # ---- consolidação de cargas (ERP-0087) ---------------------------------------------------------------
 
 def adicionar_pedido_consolidacao(db: Session, c: Consolidacao, movimento_id: int, filial_ids: list[int],
@@ -868,7 +949,9 @@ def resolver_ocorrencia(db: Session, oc: OcorrenciaTransporte, solucao: str) -> 
     pendentes = [a for a in oc.acoes if a.status != "CONCLUIDA"]
     if pendentes:
         raise RegraNegocio(f"{len(pendentes)} ação(ões) de tratativa pendente(s)")
-    if oc.cobrar_transportadora and oc.valor_prejuizo > 0 and oc.titulo_id is None:
+    from app.modules.modulos_empresa import service as modulos  # claude-2 — financeiro desligado: sem título
+    if (oc.cobrar_transportadora and oc.valor_prejuizo > 0 and oc.titulo_id is None
+            and modulos.ativo(db, oc.filial_id, "FINANCEIRO")):  # claude-2
         from app.modules.financeiro import service as financeiro
         from app.modules.financeiro.schemas import TituloIn
         t = financeiro.criar_titulo(db, oc.filial_id, TituloIn(
@@ -1048,12 +1131,15 @@ def aprovar_custo(db: Session, c: CustoFrete, usuario_id: int) -> CustoFrete:
             raise RegraNegocio("Divergência acima da tolerância: quem lançou não aprova")
     from app.modules.financeiro import service as financeiro
     from app.modules.financeiro.schemas import TituloIn
-    t = financeiro.criar_titulo(db, c.filial_id, TituloIn(
-        tipo="PAGAR", prefixo="CTE", numero=c.numero_cte[:20], parceiro_id=c.transportadora_id,
-        natureza_id=c.natureza_id, centro_custo_id=c.centro_custo_id, emissao=c.emissao, vencimento=c.vencimento,
-        valor=c.total, historico=f"Frete CT-e {c.numero_cte} — custo logístico {c.numero}"), origem="LOGISTICA")
-    t.origem_id = c.id
-    c.titulo_id, c.estado, c.aprovado_por, c.aprovado_em = t.id, "APROVADO", usuario_id, datetime.now()
+    from app.modules.modulos_empresa import service as modulos  # claude-2 — financeiro desligado: aprova sem título
+    t = None  # claude-2
+    if modulos.ativo(db, c.filial_id, "FINANCEIRO"):  # claude-2
+        t = financeiro.criar_titulo(db, c.filial_id, TituloIn(
+            tipo="PAGAR", prefixo="CTE", numero=c.numero_cte[:20], parceiro_id=c.transportadora_id,
+            natureza_id=c.natureza_id, centro_custo_id=c.centro_custo_id, emissao=c.emissao, vencimento=c.vencimento,
+            valor=c.total, historico=f"Frete CT-e {c.numero_cte} — custo logístico {c.numero}"), origem="LOGISTICA")
+        t.origem_id = c.id
+    c.titulo_id, c.estado, c.aprovado_por, c.aprovado_em = (t.id if t else None), "APROVADO", usuario_id, datetime.now()  # claude-2
     db.flush()
     return c
 

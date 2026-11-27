@@ -136,3 +136,15 @@ Grupo `PATRIMONIO` em `seguranca/recursos.py`:
   bem em manutenção (`gestao.situacao_uso_manutencao`) e recusa a baixa e a manutenção patrimonial paralela.
 - **Cadastro do bem**: foto, etiqueta QR, componentes e documentos anexos (campos do Atlas ERP-0221) não são
   guardados.
+
+## V10 (pacote A2)
+
+**Etiqueta QR e coleta por leitura (V10-SUP-04).** `GET /api/patrimonio/bens/{id}/etiqueta` devolve o texto do QR
+(`PAT:<plaqueta>`) para imprimir. Na tela Patrimônio > Leitura de etiqueta (QR), escolha o inventário em contagem e o
+local onde está e leia a etiqueta (câmera do celular quando o navegador suporta `BarcodeDetector`; senão leitor USB ou
+digitação): bem no local esperado fica "encontrado"; em outro local, de outra filial ou sem cadastro, vira divergência.
+API: `POST /api/patrimonio/inventarios/{id}/leituras` (reaproveita `registrar_coletas`; permissão `PAT_INVENTARIO/contar`).
+**Alerta de manutenção:** a rotina `patrimonio_manutencao_vencida` avisa o responsável do bem (ou quem consulta
+`PAT_MANUTENCAO`) das manutenções programadas/em execução com data vencida, um aviso por manutenção e dia.
+Código: `patrimonio/qr.py`. Observação: o componente de leitura da EST-01 não existe no código; a página tem o seu
+próprio leitor.

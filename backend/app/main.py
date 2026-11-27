@@ -48,6 +48,8 @@ from app.modules.fiscal.router import router as fiscal_router
 from app.modules.folha.router import router as folha_router
 from app.modules.folha.dp_router import router as folha_dp_router  # lane B — RH
 from app.modules.folha.ponto_router import router as folha_ponto_router  # lane B — RH
+from app.modules.folha.portal_ponto import router as v10d_portal_ponto_router  # claude-2 — V10 pacote D
+from app.modules.folha.dossie import router as v10d_dossie_router  # claude-2 — V10 pacote D
 from app.modules.folha.rh_router import router as folha_rh_router  # lane B — RH
 from app.modules.formalizacao.router import router as formalizacao_router
 from app.modules.engenharia.router import router as engenharia_router
@@ -119,6 +121,26 @@ instalar_log_alteracoes()
 CHAVE_SUBIDA = 720_261_102  # advisory lock da preparação do banco (vários workers sobem juntos)
 
 
+def _usuario_das_consultas() -> None:
+    """claude-2 — pentest CL04: as consultas SQL só ficam presas ao usuário somente leitura (sem SELECT nas tabelas de
+    senha, sessão, segredo e certificado) se ele existir com as permissões certas; antes ninguém chamava a configuração.
+    Sem CONSULTA_DB_USER a consulta roda com o usuário principal em transação READ ONLY (só a análise do texto protege)."""
+    import logging
+    from app.modules.consultas import executor
+    log = logging.getLogger("erp.consultas")
+    if engine.dialect.name != "postgresql":
+        return
+    if not settings.consulta_usuario:
+        log.warning("CONSULTA_DB_USER não definido: consultas SQL usam o usuário principal do banco (READ ONLY). "
+                    "Defina CONSULTA_DB_USER/CONSULTA_DB_PASSWORD para isolar tabelas de senha e segredos.")
+        return
+    try:
+        executor.configurar_usuario_somente_leitura()
+    except Exception as exc:  # noqa: BLE001 — a subida não cai por falta de permissão para criar o papel
+        log.error("Não foi possível configurar o usuário somente leitura das consultas (%s): %s",
+                  settings.consulta_usuario, exc)
+
+
 def _preparar_banco() -> None:
     """create_all e carga inicial. Com vários workers no PostgreSQL, um de cada vez (advisory lock): o primeiro cria,
     os outros encontram tudo pronto."""
@@ -126,6 +148,7 @@ def _preparar_banco() -> None:
         Base.metadata.create_all(engine)
         with SessionLocal() as db:
             seed.executar(db)
+        _usuario_das_consultas()
     if engine.dialect.name != "postgresql":
         preparar()
         return
@@ -212,7 +235,8 @@ for r in (seguranca_router, core_router, mestres_router, cadastros_router, movim
           comercial_router,  # claude-1 — comercial
           bi_router,  # claude-1 — BI
           portal_cliente.publico, portal_cliente.router, portal_cliente.interno,  # claude-1 — portais
-          portal_fornecedor.publico, portal_fornecedor.router, portal_fornecedor.interno):  # claude-1 — portais
+          portal_fornecedor.publico, portal_fornecedor.router, portal_fornecedor.interno,  # claude-1 — portais
+          v10d_portal_ponto_router, v10d_dossie_router):  # claude-2 — V10 pacote D
     api.include_router(r)
 api.include_router(estoque_wms_router)  # claude-2 — estoque e WMS
 api.include_router(qualidade_router)  # claude-2 — qualidade
@@ -229,6 +253,71 @@ api.include_router(openfinance_router.publico)  # claude-1 — fechamento
 api.include_router(seguranca_retencao_router)  # claude-1 — produção
 from app.modules.cadastros.cep import publico as cep_publico  # noqa: E402
 api.include_router(cep_publico)  # CEP consultado pelo servidor (a CSP do site não deixa o navegador chamar o ViaCEP)
+# claude-2 — V10 pacote A
+from app.modules.compras import confirmacao_v10 as v10a_confirmacao  # noqa: E402
+api.include_router(v10a_confirmacao.router)
+api.include_router(v10a_confirmacao.portal)
+from app.modules.estoque import reposicao_v10 as v10a_reposicao  # noqa: E402
+api.include_router(v10a_reposicao.router)
+from app.modules.estoque import enderecamento_v10 as v10a_endereco  # noqa: E402
+api.include_router(v10a_endereco.router)
+from app.modules.estoque import inventario_ciclico_v10 as v10a_ciclico  # noqa: E402
+api.include_router(v10a_ciclico.router)
+from app.modules.estoque import recebimento_v10 as v10a_receb  # noqa: E402
+api.include_router(v10a_receb.router)
+from app.modules.compras import piloto_v10 as v10a_piloto  # noqa: E402
+api.include_router(v10a_piloto.router)
+from app.modules.compras import sourcing_v10 as v10a_sourcing  # noqa: E402
+api.include_router(v10a_sourcing.router)
+from app.modules.compras import remessas_v10 as v10a_remessas  # noqa: E402
+api.include_router(v10a_remessas.router)
+api.include_router(v10a_remessas.portal)
+from app.modules.estoque import tonalidade_v10 as v10a_tom  # noqa: E402
+api.include_router(v10a_tom.router)
+from app.modules.estoque import ondas_v10 as v10a_ondas  # noqa: E402
+api.include_router(v10a_ondas.router)
+from app.modules.estoque import doca_v10 as v10a_doca  # noqa: E402
+api.include_router(v10a_doca.router)
+from app.modules.compras import provisorio_v10 as v10a_provisorio  # noqa: E402
+api.include_router(v10a_provisorio.router)
+from app.modules.logistica import agenda as logistica_agenda  # noqa: E402  # claude-2 — V10 pacote A2
+api.include_router(logistica_agenda.router)  # claude-2 — V10 pacote A2
+api.include_router(logistica_agenda.portal)  # claude-2 — V10 pacote A2
+from app.modules.patrimonio import qr as patrimonio_qr  # noqa: E402  # claude-2 — V10 pacote A2
+api.include_router(patrimonio_qr.router)  # claude-2 — V10 pacote A2
+from app.modules.comercial.captacao import publico as captacao_publico  # noqa: E402  # claude-2 — V10 pacote C
+api.include_router(captacao_publico)  # claude-2 — V10 pacote C: check-in por QR do evento
+# claude-2 — V10 pacote D2
+from app.modules.folha.v10_router import router as folha_v10_d2_router  # noqa: E402
+api.include_router(folha_v10_d2_router)
+from app.modules.folha.v10_router import router_seg as folha_v10_d2_seg  # noqa: E402
+api.include_router(folha_v10_d2_seg)
+from app.modules.desenvolvimento.v10_router_d2 import router as desenvolvimento_v10_d2_router  # noqa: E402
+api.include_router(desenvolvimento_v10_d2_router)
+from app.modules.corporativo.v10_filial import router as corporativo_v10_d2_router  # noqa: E402
+api.include_router(corporativo_v10_d2_router)
+from app.modules.folha.v10_sst import router as folha_v10_sst_router  # noqa: E402
+api.include_router(folha_v10_sst_router)
+from app.modules.desenvolvimento.v10_calibracao import router as desenvolvimento_v10_cal_router  # noqa: E402
+api.include_router(desenvolvimento_v10_cal_router)
+from app.modules.workflow.caixa import router as workflow_caixa_router  # noqa: E402  # claude-2 — V10 pacote E
+api.include_router(workflow_caixa_router)  # claude-2 — V10 pacote E
+from app.modules.documentos.v10 import router as documentos_v10_router  # noqa: E402  # claude-2 — V10 pacote E
+api.include_router(documentos_v10_router)  # claude-2 — V10 pacote E
+from app.modules.integracoes.incidentes import router as integracoes_incidentes_router  # noqa: E402  # claude-2 — V10 pacote E
+api.include_router(integracoes_incidentes_router)  # claude-2 — V10 pacote E
+from app.modules.seguranca.recuperacao import router as recuperacao_senha_router  # noqa: E402  claude-2 — esqueci minha senha
+api.include_router(recuperacao_senha_router)  # claude-2 — esqueci minha senha
+from app.modules.fluxo_diario.router import router as fluxo_diario_router  # noqa: E402  claude-2 — fluxo de caixa diário
+api.include_router(fluxo_diario_router)  # claude-2 — fluxo de caixa diário
+from app.modules.ponto_facial.router import router as ponto_facial_router  # noqa: E402  claude-2 — ponto facial (piloto)
+api.include_router(ponto_facial_router)  # claude-2 — ponto facial (piloto)
+from app.modules.folha.gestor_imediato import router as gestor_imediato_router  # noqa: E402  claude-2 — gestor imediato
+api.include_router(gestor_imediato_router)  # claude-2 — gestor imediato
+from app.modules.modulos_empresa.service import router as modulos_empresa_router  # noqa: E402  claude-2 — módulos em uso
+api.include_router(modulos_empresa_router)  # claude-2 — módulos em uso por filial
+from app.modules.cadastros.distribuicao import router as distribuicao_router  # noqa: E402  claude-2 — PT10 (27/11)
+api.include_router(distribuicao_router)  # claude-2 — o administrador distribui os cadastros do grupo entre as empresas
 
 
 @api.get("/health", tags=["Core"])

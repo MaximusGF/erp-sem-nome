@@ -25,6 +25,12 @@ class Documento(Timestamped, Base):
     base_retencao: Mapped[str] = mapped_column(String(255))
     legal_hold: Mapped[bool] = mapped_column(default=False)
     descarte_solicitado_por: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    # claude-2 — V10 pacote E: origem do documento (AUT-054/066), ciência por versão (DOC-02), classe sugerida (AUT-066)
+    entidade_origem: Mapped[str | None] = mapped_column(String(40), index=True)
+    registro_id: Mapped[int | None] = mapped_column(index=True)
+    exige_ciencia: Mapped[bool] = mapped_column(default=False, server_default="false")
+    tipo_sugerido: Mapped[str | None] = mapped_column(String(60))
+    a_classificar: Mapped[bool] = mapped_column(default=False, server_default="false", index=True)
 
 
 class Versao(Base):
@@ -266,3 +272,43 @@ class Signatario(Base):
     certificado: Mapped[dict | None] = mapped_column(JSON)
     assinatura_cms: Mapped[str | None] = mapped_column(Text)  # PKCS#7 destacado (base64) quando ICP-Brasil
     motivo_recusa: Mapped[str | None] = mapped_column(Text)
+
+
+# claude-2 — V10 pacote E: vínculo documento x entidade/etapa/equipamento (QR), ciência e regras de classificação
+class VinculoDocumento(Base):
+    __tablename__ = "doc_vinculos"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    coligada_id: Mapped[int] = mapped_column(ForeignKey("coligadas.id"), index=True)
+    documento_id: Mapped[int] = mapped_column(ForeignKey("doc_documentos.id"), index=True)
+    entidade: Mapped[str] = mapped_column(String(40), index=True)  # OS | APONTAMENTO | EQUIPAMENTO | AMBIENTE | RECEBIMENTO
+    entidade_id: Mapped[int] = mapped_column(index=True)
+    etapa: Mapped[str | None] = mapped_column(String(60))
+    codigo: Mapped[str] = mapped_column(String(20), unique=True)  # lido pelo QR: /p/{codigo}
+    ativo: Mapped[bool] = mapped_column(default=True)
+    criado_por: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    criado_em: Mapped[datetime]
+
+
+class CienciaVersao(Base):
+    __tablename__ = "doc_ciencias"
+    __table_args__ = (UniqueConstraint("documento_id", "versao", "usuario_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    documento_id: Mapped[int] = mapped_column(ForeignKey("doc_documentos.id"), index=True)
+    versao: Mapped[int]
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"), index=True)
+    origem: Mapped[str] = mapped_column(String(10), default="MANUAL")  # MANUAL | QR
+    em: Mapped[datetime]
+
+
+class RegraClassificacao(Base):
+    __tablename__ = "doc_regras_classificacao"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    coligada_id: Mapped[int] = mapped_column(ForeignKey("coligadas.id"), index=True)
+    padrao_nome: Mapped[str | None] = mapped_column(String(120))  # trecho do nome do arquivo (sem diferenciar caixa)
+    mime: Mapped[str | None] = mapped_column(String(100))
+    area: Mapped[str | None] = mapped_column(String(80))
+    tipo_sugerido: Mapped[str] = mapped_column(String(60))
+    ativa: Mapped[bool] = mapped_column(default=True)

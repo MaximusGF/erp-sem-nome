@@ -249,3 +249,15 @@ As compras compartilhadas não criaram coluna em tabela existente: o recebimento
 - A NF de devolução é informada (número/chave); a emissão fica no módulo Fiscal.
 - Importação: preços (`PRECOS`), fornecedores (`FORNECEDORES`) e histórico de pedidos (`COMPRAS_HISTORICO`)
   entram pela central de importações; pedidos antigos ficam só para consulta, não viram OC.
+
+## V10 — pacote A (suprimento)
+
+- **Confirmação da OC (AUT-018):** parâmetro `horas_sla_confirmacao` por coligada (padrão 48 h; `GET/PUT /api/compras/parametros-confirmacao`). A rotina `v10a_cobrar_confirmacoes` cobra, no máximo uma vez por dia, a OC emitida sem resposta do fornecedor (follow-up COBRANCA, aviso ao comprador e mensagem no portal). O fornecedor propõe nova data pelo portal (`POST /portal-fornecedor/pedidos/{id}/propor-data`) e a OC só muda quando o comprador aceita (`POST /compras/ordens/{id}/propostas-data/{pid}/decidir`); a recusa exige motivo. Código: `modules/compras/confirmacao_v10.py`.
+- **Reprogramação (AUT-009/F13):** reprogramar a OC recalcula as promessas em proposta e avisa donos e solicitante.
+- **Fornecedor (AUT-020/F05):** scorecard mensal automático, indicador de resposta e reavaliação periódica.
+- **Requisição:** coluna `origem` (ex.: `SUGESTAO:12,13`) para o rastreio inverso da reposição (AUT-016).
+- **Confirmação por linha e remessas (V10-CPR-03):** `GET /compras/ordens/{id}/linhas`, `POST .../confirmacao-linhas` e `.../remessas`; ETA com fonte (estimado não é firme e não move a previsão). O **aviso de embarque** do fornecedor publica `supplier_shipment_notice` e a reação `compras_remessa_do_aviso` cria sozinha a remessa firme (fonte TRANSPORTADORA) com o saldo ainda não coberto; reprocessar não duplica. Tela: Compras > Remessas e previsão de entrega (inclui o prazo de confirmação e as datas propostas pelo fornecedor).
+- **Devolução com reposição (V10-CPR-05):** autorizar abre follow-up com prazo, avisa solicitante/comprador e **recalcula o ATP das promessas** do mesmo produto/local (`inteligencia.reacoes.recalcular_por_produtos`, o mesmo recálculo do AUT-009); a data prometida ao cliente não muda sozinha.
+- **Recebimento provisório sem NF (AUT-021):** `POST /compras/recebimentos/{id}/provisorio` marca a conferência; `aceitar` é recusado (422) até `POST .../nota` informar a nota, portanto sem entrada no estoque e sem lançamento financeiro. Lista: `GET /compras/recebimentos-provisorios`. Tela: Compras > Recebimentos provisórios.
+- **Sourcing e piloto (V10-CPR-01/04):** `criteria_version` na RFQ invalida propostas e reconvida; piloto de fornecedor com teto e nº de OCs.
+

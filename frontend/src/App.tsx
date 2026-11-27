@@ -20,6 +20,9 @@ function modulo<T extends object>(carregar: () => Promise<T>): T {
 
 const Area = lazy(() => import('./pages/Area'))
 const Login = lazy(() => import('./pages/Login'))
+const RedefinirSenha = lazy(() => import('./pages/Login').then(m => ({ default: m.RedefinirSenha })))  // claude-2 — esqueci minha senha
+const TotemPonto = lazy(() => import('./pages/ponto_facial').then(m => ({ default: m.TotemPonto })))  // claude-2 — tablet do ponto facial
+const FluxoDiario = lazy(() => import('./pages/fluxo_diario'))  // claude-2 — fluxo de caixa diário
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const C = modulo(() => import('./pages/cadastros'))
 const Movimentos = lazy(() => import('./pages/Movimentos'))
@@ -33,8 +36,12 @@ const { MonitorNFe, Inutilizacoes } = modulo(() => import('./pages/nfe'))
 const TabelasPreco = lazy(() => import('./pages/TabelasPreco'))
 const { Kardex, Saldos } = modulo(() => import('./pages/estoque'))
 const Wms = modulo(() => import('./pages/estoque_wms')) // claude-2
+const EstV10 = modulo(() => import('./pages/estoque_v10')) // claude-2 — V10 pacote A
+const CmpV10 = modulo(() => import('./pages/compras_v10')) // claude-2 — V10 pacote A
 const { Consignacoes } = modulo(() => import('./pages/estoque_consignacao')) // claude-1 — fechamento
 const { TransportadorasRotas } = modulo(() => import('./pages/logistica_rotas')) // claude-1 — fechamento
+const { AgendaEntrega } = modulo(() => import('./pages/logistica_agenda')) // claude-2 — V10 pacote A2
+const { LeituraQR } = modulo(() => import('./pages/patrimonio_qr')) // claude-2 — V10 pacote A2
 const { RetencaoAuditoria } = modulo(() => import('./pages/implantacao')) // claude-1 — produção
 const Eng = modulo(() => import('./pages/engenharia')) // engenharia Bontempo
 const EngOp = modulo(() => import('./pages/engenharia_operacao'))
@@ -60,6 +67,7 @@ const Qua = modulo(() => import('./pages/qualidade')) // claude-2
 const Man = modulo(() => import('./pages/manutencao')) // claude-2
 const Prj = modulo(() => import('./pages/projetos')) // claude-2
 const Prd = modulo(() => import('./pages/producao')) // claude-2
+const PrdPosto = modulo(() => import('./pages/producao_posto')) // claude-2 — V10 pacote B
 const { Apuracao, Difal, Livros, AliquotasUF } = modulo(() => import('./pages/fiscal'))
 const Titulos = lazy(() => import('./pages/Titulos'))
 const Extrato = lazy(() => import('./pages/Extrato'))
@@ -75,6 +83,7 @@ const Certificados = lazy(() => import('./pages/Certificados'))
 const Seg = modulo(() => import('./pages/seguranca'))
 const At = modulo(() => import('./pages/atlas'))
 const Wkf = modulo(() => import('./pages/workflow'))
+const MeuV10 = modulo(() => import('./pages/meu_espaco_v10')) // claude-2 — V10 pacote D
 const WkfEd = modulo(() => import('./pages/workflow_editor'))
 const Int = modulo(() => import('./pages/integracoes'))
 const IntA = modulo(() => import('./pages/integracoes_avancada')) // lane A
@@ -107,6 +116,7 @@ const { AuditoriaCompliance, BasesLegais, Operadores, RelatorioImpacto, Retencao
 // lane D
 const Log = modulo(() => import('./pages/logistica'))
 const Srv = modulo(() => import('./pages/servicos'))
+const SrvV10 = modulo(() => import('./pages/servicos_v10')) // claude-2 — V10 pacote C2
 const Ctr = modulo(() => import('./pages/contratos')) // claude-1
 // claude-1 — lane B: segurança e identidades e administração técnica
 const SegI = modulo(() => import('./pages/seguranca_identidades'))
@@ -115,13 +125,22 @@ const Crm = modulo(() => import('./pages/crm')) // claude-1 — comercial
 const Bi = modulo(() => import('./pages/bi')) // claude-1 — BI
 // claude-1 — portais
 const Ptl = modulo(() => import('./pages/portais'))
+const D2 = modulo(() => import('./pages/rh_v10_d2')) // claude-2 — V10 pacote D2
+const PF = modulo(() => import('./pages/ponto_facial')) // claude-2 — ponto facial (piloto)
+const GestorImediato = lazy(() => import('./pages/gestor_imediato'))  // claude-2 — gestor imediato
+const ModulosEmpresa = lazy(() => import('./pages/modulos_empresa'))  // claude-2 — módulos em uso por empresa
+const CadastrosGrupo = lazy(() => import('./pages/cadastros_grupo'))  // claude-2 — PT10 (27/11): distribuição pelo administrador
+const V10E = modulo(() => import('./pages/v10_pacote_e')) // claude-2 — V10 pacote E
 const PortalCliente = lazy(() => import('./pages/portal_cliente'))
 const PortalFornecedor = lazy(() => import('./pages/portal_fornecedor'))
 
 const ROTAS: [string, React.ReactNode][] = [
+  ['/financeiro/fluxo-diario', <FluxoDiario />],  // claude-2 — fluxo de caixa diário
+  ['/meu-espaco/ponto-facial', <PF.MeuPontoFacial />], ['/folha/ponto-facial', <PF.GestaoPontoFacial />], ['/folha/ponto-facial/minha-area', <PF.MinhaAreaPonto />], ['/folha/gestores', <GestorImediato />], ['/config/modulos', <ModulosEmpresa />], ['/config/cadastros-grupo', <CadastrosGrupo />],  // claude-2 — ponto facial (piloto), gestor, módulos em uso
   ['/', <Dashboard />], ['/area/:id', <Area />],
   // claude-1 — comercial
-  ['/crm/leads', <Crm.Leads />], ['/crm/oportunidades', <Crm.Oportunidades />], ['/crm/carteira', <Crm.Carteira />],
+  ['/crm/leads', <Crm.Leads />], ['/crm/oportunidades', <Crm.Oportunidades />], ['/crm/carteira', <Crm.Carteira />], ['/crm/arquitetos', <Crm.FichaArquiteto />], ['/crm/qr-evento', <Crm.QrEvento />], // claude-2 — V10 pacote C
+ 
   ['/crm/orcamentos', <Crm.Orcamentos />], ['/crm/politicas-desconto', <Crm.PoliticasDesconto />],
   ['/crm/simulador', <Crm.SimuladorMargem />], ['/crm/metas', <Crm.Metas />], ['/crm/reservas', <Crm.Reservas />],
   ['/crm/separacao', <Crm.SeparacaoVendas />], ['/crm/faturamento', <Crm.FaturamentoAgrupado />],
@@ -163,6 +182,7 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/chat', <Chat />],
   ['/comercial/orcamentos', <Cml.OrcamentosExternos />], ['/comercial/marcas', <Cml.Marcas />],
   ['/vendas', <Movimentos key="VENDA" classe="VENDA" titulo="Vendas" />],
+  ['/fiscal/notas-saida', <Movimentos key="VENDA-F" classe="VENDA" titulo="Notas fiscais de saída" />], ['/fiscal/notas-entrada', <Movimentos key="COMPRA-F" classe="COMPRA" titulo="Notas fiscais de entrada" />],  // claude-2 — Fiscal sozinho
   ['/vendas/tabelas', <TabelasPreco />],
   ['/estoque/movimentos', <Movimentos key="ESTOQUE" classe="ESTOQUE" titulo="Ajustes e transferências de estoque" />],
   ['/movimentos/:id', <MovimentoForm />],
@@ -173,6 +193,12 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/estoque/conferencias', <Wms.ConferenciasFisicas />], ['/estoque/separacao', <Wms.Separacoes />], ['/estoque/expedicao', <Wms.Expedicoes />],
   ['/estoque/consignacoes', <Consignacoes />],  // claude-1 — fechamento
   ['/logistica/rotas', <TransportadorasRotas />],  // claude-1 — fechamento
+  // claude-2 — V10 pacote A
+  ['/estoque/agenda-doca', <EstV10.AgendaDoca />], ['/estoque/recebimento-bipagem', <EstV10.RecebimentoBipagem />], ['/estoque/ondas', <EstV10.Ondas />],
+  ['/estoque/reposicao-automatica', <EstV10.ReposicaoAutomatica />], ['/estoque/inventario-ciclico', <EstV10.InventarioCiclico />],
+  ['/compras/remessas', <CmpV10.RemessasOc />], ['/compras/recebimentos-provisorios', <CmpV10.RecebimentosProvisorios />],
+
+  ['/logistica/agenda', <AgendaEntrega />], ['/patrimonio/leitura', <LeituraQR />],  // claude-2 — V10 pacote A2
   ['/seguranca/escopos', <EscoposRegistro />],  // claude-1 — fechamento
   ['/estoque/transferencias-filiais', <Wms.TransferenciasFiliais />], ['/estoque/inventarios', <Wms.Inventarios />],
   ['/estoque/ajustes', <Wms.AjustesInventario />], ['/estoque/lotes', <Wms.Lotes />], ['/estoque/series', <Wms.NumerosSerie />],
@@ -200,6 +226,7 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/producao/paradas', <Prd.ParadasProducao />], ['/producao/inspecoes', <Prd.InspecoesProcesso />], ['/producao/entradas', <Prd.EntradasProducao />],
   ['/producao/custeio', <Prd.CusteioIndustrial />], ['/producao/retrabalhos', <Prd.RetrabalhosProducao />], ['/producao/encerramento', <Prd.EncerramentoOrdens />],
   ['/producao/parametros', <Prd.ParametrosProducao />],
+  ['/producao/posto', <PrdPosto.PostoProducao />], // claude-2 — V10 pacote B
   ['/fiscal/nfe', <MonitorNFe />], ['/fiscal/inutilizacoes', <Inutilizacoes />],
   ['/fiscal/livros', <Livros />], ['/fiscal/apuracao', <Apuracao />], ['/fiscal/difal', <Difal />],
   ['/fiscal/regras', <C.RegrasFiscais />], ['/fiscal/aliquotas', <AliquotasUF />],
@@ -312,6 +339,7 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/corporativo/centros-resultado', <Corp.CentrosResultado />], ['/corporativo/moedas', <Corp.Moedas />],
   ['/corporativo/calendario', <Corp.Calendario />], ['/corporativo/sequencias', <Corp.Sequencias />], ['/corporativo/organograma', <Corp.Organograma />],
   ['/corporativo/politicas', <Corp.Politicas />], ['/corporativo/mudancas-organizacionais', <CorpMud.default />],
+  ['/meu-espaco/ponto', <MeuV10.MeuPonto />], ['/folha/ponto/justificativas', <MeuV10.JustificativasPonto />], ['/meu-espaco/caixa', <MeuV10.CaixaUnica />], ['/meu-espaco/avisos', <MeuV10.CentralAvisos />], ['/meu-espaco/dossie', <MeuV10.MeuDossie />], ['/folha/dossie', <MeuV10.DossieFuncionario />], // claude-2 — V10 pacote D
   ['/workflow/tarefas', <Wkf.Tarefas />], ['/workflow/processos', <Wkf.Processos />],
   ['/workflow/delegacoes', <Wkf.Delegacoes />],
   ['/workflow/fluxos', <WkfEd.EditorFluxos />], ['/workflow/formularios', <WkfEd.DesignerFormularios />],
@@ -345,7 +373,14 @@ const ROTAS: [string, React.ReactNode][] = [
   ['/administracao/extensoes', <Adm.Extensoes />],
   ['/administracao/retencao-auditoria', <RetencaoAuditoria />],  // claude-1 — produção
   ['/administracao/retencao-auditoria', <RetencaoAuditoria />],  // claude-1 — produção
+  // claude-2 — V10 pacote C2
+  ['/servicos/pos-venda', <SrvV10.PosVenda />],
+  ['/meu-espaco', <D2.MeuEspacoInicio />], ['/meu-espaco/jornada', <D2.MinhaJornada />], ['/meu-espaco/documentos', <D2.MeusDocumentos />], ['/meu-espaco/perfil', <D2.MeuPerfil />], // claude-2 — V10 pacote D2
+  ['/folha/ponto-rep', <D2.PontoRep />], ['/folha/propostas-escala', <D2.PropostasEscala />], ['/rh/lacunas-sugestoes', <D2.LacunasSugestoes />], ['/rh/calibracao-sucessao', <D2.CalibracaoSucessao />], // claude-2 — V10 pacote D2
+  ['/folha/elegibilidade-sst', <D2.ElegibilidadeSST />], ['/config/filiais-impacto', <D2.ImpactoFilial />], // claude-2 — V10 pacote D2
   ['/config/coligadas', <Seg.Coligadas />], ['/config/filiais', <C.Filiais />], ['/config/tipos-movimento', <C.TiposMovimento />],
+  // claude-2 — V10 pacote E
+  ['/documentos/classificacao', <V10E.ClassificacaoDocumentos />], ['/integracoes/incidentes', <V10E.IncidentesIntegracao />], ['/p/:codigo', <V10E.AbrirPorQr />],
 ]
 
 /** Telas internas: exige login; a casca (menu, barra e usuário) fica montada enquanto se navega entre as telas. */
@@ -359,9 +394,12 @@ export default function App() {
     <Suspense fallback={<div className="carregando"><Carregando /></div>}>
       <Routes>
         <Route path="/login" element={<Login />} />
+        <Route path="/redefinir-senha" element={<RedefinirSenha />} />{/* claude-2 — esqueci minha senha (pública) */}
+        <Route path="/totem" element={<TotemPonto />} />{/* claude-2 — tablet do ponto facial (sem login: código do tablet) */}
         <Route path="/assinar/:token" element={<DocG.AssinaturaPublica />} />{/* lane B: páginas públicas */}
         <Route path="/verificar-assinatura/:codigo" element={<DocG.VerificacaoAssinatura />} />
         <Route path="/passaporte/:token" element={<Intel.PassaportePublico />} />{/* passaporte digital: página pública do QR */}
+        <Route path="/evento/:token" element={<Crm.EventoPublico />} />{/* claude-2 — V10 pacote C: check-in público do QR do evento */}
         <Route path="/sso/callback" element={<SegI.SsoCallback />} />{/* claude-1: retorno do SSO */}
         <Route path="/portal-cliente/*" element={<PortalCliente />} />{/* claude-1 — portais: acesso externo, fora do layout interno */}
         <Route path="/portal-fornecedor/*" element={<PortalFornecedor />} />

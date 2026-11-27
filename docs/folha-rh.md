@@ -216,3 +216,46 @@ tests/test_rh_governanca.py
 ```
 
 `tests/test_folha_apoio.py` traz os auxiliares: usuários com perfil, CPF/PIS válidos e marcações do REP.
+
+## V10 — Meu ponto, justificativas e férias do portal (pacote D)
+
+**Para o usuário.** Em Meu espaço > Caixa e avisos > *Meu ponto* o colaborador vê só as próprias marcações (com NSR e origem) e o espelho do período (máx. 62 dias), sempre somente leitura. "Informar divergência" abre a justificativa: tipo (esqueci de marcar, ausência, marcação incorreta, outros), motivo, horário que faltou e anexo (atestado/comprovante, até 5 MB, mesmas extensões do PDI). Enviada, a justificativa vira aviso no sino do DP e entra na fila *Pessoas > Jornada e ponto > Justificativas* (`/folha/ponto/justificativas`): analisar, pedir complemento, deferir ou indeferir (resposta obrigatória). Deferida com horário, gera um ajuste de marcação PENDENTE que **outra pessoa** aprova pelo fluxo atual; a marcação original do REP nunca é alterada. Com ocorrência abonável (falta, atraso, ímpar) e apuração aberta, o deferimento também abona a ocorrência. Uma segunda justificativa para a mesma ocorrência/marcação é recusada. Pedido de férias aprovado no portal cria a programação de férias (mesmo serviço do DP), confere o saldo na hora da aprovação, avisa se alguém do mesmo departamento tem férias sobrepostas e notifica o colaborador; recusa não gera nada.
+
+**Para dev.** `folha/portal_ponto.py` (modelos `rh_justificativas_ponto`, `rh_justificativa_anexos`; rotas `/folha/portal/{marcacoes,espelho,justificativas}`, `/folha/ponto/justificativas`); `folha/portal.py::_programar_ferias`; provedor da caixa em `folha/caixa.py`. REP-P/comprovante continuam DEPENDE_EXTERNO (`comprovante` é sempre nulo).
+
+## V10 — fechamento do pacote D
+- Férias e troca de escala pedidas no portal passam antes pelo gestor da área (Workflow, processo `RH_SOLICITACAO_GESTOR`); o DP só aprova depois. Férias exigem substituto ativo, sem férias no período. `TROCA_ESCALA` aplica a escala na aprovação do DP.
+- Dossiê do funcionário (`/folha/dossie`, `/folha/portal/dossie`): documentos no DMS; o colaborador vê só os próprios.
+## V10 — pacote D2 (ponto via REP, admissão, escala, Meu espaço, SST)
+
+Para quem usa:
+
+- **Relógios de ponto (REP)** — `/folha/ponto-rep`. O DP cadastra os relógios autorizados de cada filial (REP-C, REP-P, REP-A).
+  Marcação de relógio não cadastrado é recusada; o NSR não se repete no mesmo relógio (nem na importação de AFD); a marcação
+  original nunca é alterada (divergência vira pendência para o DP aceitar ou recusar). Depois de cada importação de AFD a rotina
+  `d2_apurar_ponto` apura os dias novos e avisa o colaborador, uma vez por ocorrência.
+- **Registrar ponto pelo web** — em `/meu-espaco/jornada`. A hora válida é a do relógio, nunca a do navegador; o botão some quando
+  o canal está fora do ar ou o aparelho está offline; duplo clique gera uma só tentativa (chave única); o comprovante só aparece
+  depois do ACK do relógio. O adaptador do REP é **simulado**: falta contratar o REP-P de mercado e ligar o conector real.
+- **Admissão** — ao efetivar, o sistema abre o onboarding do cargo, matricula as trilhas publicadas do cargo e, se o perfil de
+  acesso é marcado como privilegiado (`PUT /api/perfis/{id}/privilegiado`), não concede: abre solicitação para aprovação do gestor e
+  da Segurança. Mudou cargo ou departamento: o perfil padrão do novo cargo (`PUT /api/folha/cargos/{id}/perfil-padrao`) é
+  solicitado e os acessos atuais entram numa revisão. Nada é concedido nem revogado sozinho.
+- **Propostas de escala** — `/folha/propostas-escala`: só entram ativos, sem férias/afastamento no período, com a competência
+  exigida e 11 h de interjornada; outra pessoa aprova e só então a escala é atribuída.
+- **Meu espaço** — `/meu-espaco` (início), `/meu-espaco/jornada`, `/meu-espaco/documentos` (holerites, políticas e comunicados
+  com ciência, assinaturas), `/meu-espaco/perfil` (permissões, sessões, idioma, pedido de acesso sem auto-concessão).
+- **Elegibilidade SST** — `/folha/elegibilidade-sst`: requisitos por serviço, categoria, projeto ou papel (ASO apto vigente, norma
+  válida, EPI). Agenda de técnico, despacho da OS e alocação em projeto recusam quem não está apto. O gestor só vê apto/não apto
+  e o motivo curto; a liberação de exceção é do perfil SST (`RH_SST_LIBERACAO`), com motivo e até 30 dias.
+
+Para quem desenvolve:
+
+- Código: `folha/v10_ponto.py` (registrador, tentativa, pendência, adaptador `AdaptadorRep` com implementação simulada),
+  `v10_pessoas.py` (pós-efetivação, acesso por movimentação, proposta de escala), `v10_meu.py`, `v10_sst.py`, `v10_router.py`.
+- Tabelas novas: `rh_registradores_ponto`, `rh_tentativas_ponto`, `rh_pendencias_ponto`, `rh_avisos_ponto`, `rh_propostas_escala`,
+  `rh_comunicado_ciencias`, `usuario_preferencias`, `rh_requisitos_sst`, `rh_liberacoes_sst`. Colunas: `perfis.privilegiado`,
+  `cargos.perfil_padrao_id`; restrição única `imp_marcacoes_ponto (rep, nsr)`.
+- A resposta de `/folha/efetivar` ganhou `pos_efetivacao`; `GET /folha/portal/espelho-apurado` é o espelho com apuração (o
+  `/portal/espelho` simples é do pacote D).
+- Testes: `tests/test_v10_D2_ponto.py`, `_pessoas.py`, `_meu.py`, `_sst.py`.

@@ -98,3 +98,20 @@ cancelar) e `PRD_ENCERRAMENTO` (encerrar, reabrir).
   de qualidade.
 - O retrabalho não gera uma OP de retrabalho separada: as etapas são apontadas no próprio documento.
 - O sequenciamento fino (APS) não é feito: a carga é comparada à capacidade por período, sem programação por hora.
+
+## V10 — pacote B (fábrica)
+
+Para o usuário:
+- **Inspeção em processo**: reprovada, abre uma não conformidade na Qualidade, suspende a OP e bloqueia os lotes que a OP
+  já entregou ao estoque; uma nova inspeção aprovada devolve a OP e libera só os lotes bloqueados por esse motivo (AUT-029).
+- **Amostragem**: em `PUT /api/producao/planos-amostragem` o produto recebe criticidade (baixa 5%, média 10%, alta 25%,
+  crítica 100% da OP) e amostra mínima; inspeção com amostra menor é recusada (422). Produto sem plano não muda.
+- **Refugo acima de 5%** abre inspeção pendente e retém a OP; **série** no apontamento (`numero_serie`) é única por
+  produto entre apontamentos ativos, repetida dá 422; estornar libera a série (V10-PROD-03).
+- **Posto de trabalho** (`/producao/posto`): fila, QR, iniciar, pausar, retomar, concluir com hora do servidor; abaixo, a
+  **sequência do centro** (propor, aceitar) e o impedimento informado pelo operador (AUT-027, AUT-028, V10-PROD-02).
+- Parada por quebra abre solicitação na Manutenção e interdita o centro (V10-PROD-05); OP concluída avisa o projeto (F22);
+  ECO publicada gera nova versão da ficha (F08); MRP marca excesso de capacidade e roda simulação noturna (AUT-026).
+
+Para o dev: `producao/qualidade_v10.py`, `amostragem_v10.py`, `posto_v10.py`, `sequencia_v10.py`, `mrp_v10.py`,
+`eco_v10.py`, `manutencao_v10.py`; o bloqueio de lote reutiliza `estoque.wms.situacao_lote`. Testes: `tests/test_v10_B_*.py`.

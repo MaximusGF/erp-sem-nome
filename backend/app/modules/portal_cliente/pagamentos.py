@@ -47,12 +47,17 @@ def salvar_gateway(db: Session, coligada_id: int, dados: dict) -> GatewayPagamen
     if g is None:
         g = GatewayPagamento(coligada_id=coligada_id)
         db.add(g)
+    destino_anterior = (g.provedor, g.base_url) if g.id is not None else None
     for k in ("provedor", "ambiente", "chave_publica", "conta_bancaria_id", "parcelas_maximas", "ativo"):
         setattr(g, k, dados[k])
     g.base_url = (dados.get("base_url") or gw.URL_PADRAO[g.provedor]).rstrip("/")
     if not g.base_url.startswith("https://") and g.ambiente == "PRODUCAO":
         raise RegraNegocio("Em produção a URL do gateway precisa ser HTTPS")
-    segredos = canais.decifrar_json(g.segredos)
+    from app.modules.seguranca.destinos import exigir_url_permitida
+    exigir_url_permitida(g.base_url, "URL do gateway")
+    # claude-2 — pentest CL05: trocar provedor/URL com o token em branco mandava o token guardado ao endereço novo
+    mudou = destino_anterior is not None and destino_anterior != (g.provedor, g.base_url)
+    segredos = {} if mudou else canais.decifrar_json(g.segredos)
     for s in ("access_token", "segredo_webhook"):
         if dados.get(s):  # vazio mantém o segredo já guardado
             segredos[s] = dados[s]
@@ -108,6 +113,8 @@ def _a_vista(condicao) -> bool:
 # ---- início do pagamento no checkout ---------------------------------------------------------------
 
 def _titulo_adiantamento(db: Session, pedido: PedidoPortal, mov, conta_id: int, dias: int) -> Titulo:
+    from app.modules.modulos_empresa import service as modulos  # claude-2 — pagamento online precisa do financeiro
+    modulos.exigir(db, mov.filial_id, "FINANCEIRO", "receber pagamento pelo portal")  # claude-2
     t = financeiro.criar_titulo(db, mov.filial_id, TituloIn(
         tipo=RECEBER, prefixo="PTL", numero=str(mov.numero or mov.id)[:20], parcela=1, parceiro_id=mov.parceiro_id,
         conta_prevista_id=conta_id, emissao=date.today(), vencimento=date.today() + timedelta(days=dias),

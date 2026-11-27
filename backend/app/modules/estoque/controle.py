@@ -553,8 +553,9 @@ def gerar_requisicao_compra(db: Session, filial: Filial, dados, usuario_id: int)
         justificativa="Reposição por ponto de pedido (mínimo/máximo): "
                       + ", ".join(f"{i.descricao} {q(i.quantidade, 2)}" for i in itens),
         itens=itens), usuario_id)
+    req.origem = "SUGESTAO:" + ",".join(str(s.id) for s in sugestoes)  # V10 AUT-016
     for s in sugestoes:
-        s.status, s.requisicao_id = "REQUISITADA", req.id
+        s.status, s.requisicao_id, s.motivo = "REQUISITADA", req.id, None
     evento(db, "REPOSICAO", filial.id, "Requisição gerada", f"Requisição de compra {req.numero}", filial_id=filial.id,
            usuario_id=usuario_id)
     db.flush()

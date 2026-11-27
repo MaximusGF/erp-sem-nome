@@ -436,7 +436,8 @@ def aprovar_aquisicao(db: Session, aq: Aquisicao, usuario_id: int) -> Aquisicao:
                           data=aq.data_incorporacao, quantidade=Decimal(aq.quantidade),
                           historico=f"Incorporação ao patrimônio {aq.numero} ({documento})")
         aq.custo_estoque_unitario = k.custo_unitario
-    if aq.gerar_titulo:
+    from app.modules.modulos_empresa import service as modulos  # claude-2 — financeiro desligado: sem título
+    if aq.gerar_titulo and modulos.ativo(db, aq.filial_id, "FINANCEIRO"):  # claude-2
         from app.modules.financeiro import service as financeiro
         from app.modules.financeiro.schemas import TituloIn
         t = financeiro.criar_titulo(db, aq.filial_id, TituloIn(
@@ -1230,7 +1231,8 @@ def ativar_seguro(db: Session, s: Seguro, usuario_id: int) -> Seguro:
             Seguro.id != s.id, Seguro.inicio_vigencia <= s.fim_vigencia, Seguro.fim_vigencia >= s.inicio_vigencia))
         if conflito:
             raise RegraNegocio(f"Bem {bem.plaqueta} já coberto para {c.risco} na apólice {conflito} no mesmo período")
-    if s.gerar_titulos:
+    from app.modules.modulos_empresa import service as modulos  # claude-2 — financeiro desligado: sem títulos
+    if s.gerar_titulos and modulos.ativo(db, s.filial_id, "FINANCEIRO"):  # claude-2
         from app.modules.financeiro import service as financeiro
         from app.modules.financeiro.schemas import TituloIn
         for n, valor in enumerate(dividir(s.premio_total, s.parcelas), start=1):

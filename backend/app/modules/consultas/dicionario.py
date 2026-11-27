@@ -82,6 +82,18 @@ PREFIXO_MODULO = {
     "bi": "BI", "seg": "SEGURANCA",
 }
 
+# claude-2 — módulos que ficaram fora do dicionário (as tabelas caíam em "Análise" ou num prefixo errado: int_ é
+# inteligência, não integrações). Cada módulo só aparece para quem tem permissão no sistema correspondente.
+MODULOS.update({
+    "MARKETING": ("Marketing, showroom e expansão", ("S:EXPANSAO",)),
+    "ENGENHARIA": ("Engenharia (projetos executivos e obras)", ("S:ENGENHARIA",)),
+    "INTELIGENCIA": ("Inteligência (compromissos, riscos e promessas)", ("S:INTELIGENCIA",)),
+    "MOVIMENTOS": ("Movimentos (pedidos e notas de venda e compra)", ("S:COMERCIAL", "S:COMPRAS", "S:ESTOQUE", "S:FISCAL")),
+})
+PACOTE_MODULO.update({"expansao": "MARKETING", "engenharia": "ENGENHARIA", "inteligencia": "INTELIGENCIA",
+                      "desenvolvimento": "RH", "movimentos": "MOVIMENTOS"})
+PREFIXO_MODULO.update({"exp": "MARKETING", "eng": "ENGENHARIA"})
+
 # ---- Descrições curadas --------------------------------------------------------------------------
 TABELAS_DESC = {
     "coligadas": "Empresas (coligadas): pessoa jurídica que agrupa filiais, plano de contas e acessos.",

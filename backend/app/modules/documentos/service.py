@@ -8,7 +8,7 @@ from hashlib import sha256
 import re
 
 from fastapi import HTTPException
-from sqlalchemy import or_, select, update
+from sqlalchemy import func, or_, select, update
 
 from app import relogio
 from app.common import RegraNegocio
@@ -113,6 +113,7 @@ def adicionar_versao(db, doc, usuario_id, nome, conteudo, motivo, categoria="OUT
     db.add(v)
     evento(db, doc, usuario_id, "VERSAO_ENVIADA", f"[{categoria}] {motivo.strip()}")
     db.flush()
+    _v10_ao_enviar(db, doc, v, conteudo)  # claude-2 — V10 pacote E
     pesquisa.indexar(db, doc, v, conteudo, categoria)
     return v
 
@@ -148,9 +149,12 @@ def transicao(db, doc, usuario_id, acao, motivo):
             conteudo_integro(v)
             if doc.validade and doc.validade < date.today():
                 raise RegraNegocio("Documento vencido não pode ser publicado")
+            from app.modules.documentos import v10  # claude-2 — V10 (DOC-02): envelope em andamento bloqueia
+            v10.antes_de_publicar(db, doc)
             v.aprovado_por, v.aprovado_em = usuario_id, agora()
             doc.versao_publicada = v.numero
             doc.estado = "PUBLICADO"
+            v10.ao_publicar(db, doc, usuario_id)
         else:
             doc.estado = "RASCUNHO"
     elif acao == "arquivar":
@@ -218,3 +222,34 @@ def conceder(db, doc, ctx, dados):
     else:
         a.papel = dados.papel
     evento(db, doc, ctx.usuario.id, "ACESSO_CONCEDIDO", f"Usuário {usuario.id}: {dados.papel}")
+
+
+def registrar_do_sistema(db, *, coligada_id, filial_id, proprietario_id, titulo, tipo, area, nome_arquivo, conteudo,
+                         motivo, reter_anos=5, base_retencao="Registro de ciência/ato do colaborador", tags="", ator_id=None):
+    """V10: grava no DMS um registro gerado por outro módulo (ciência de política, ficha do colaborador...).
+
+    Nasce PUBLICADO e RESTRITO ao proprietário (e a quem tiver acesso concedido); o conteúdo da versão 1 é imutável.
+    Sem commit: quem chama confirma na mesma transação."""
+    hoje = date.today()
+    ator_id = ator_id or proprietario_id
+    doc = Documento(coligada_id=coligada_id, filial_id=filial_id, proprietario_id=proprietario_id, titulo=titulo[:180],
+                    tipo=tipo, area=area, tags=tags[:255], classificacao="RESTRITO",
+                    reter_ate=hoje.replace(year=hoje.year + reter_anos), base_retencao=base_retencao[:255])
+    db.add(doc)
+    db.flush()
+    evento(db, doc, ator_id, "CRIADO", "Registro gerado pelo sistema")
+    adicionar_versao(db, doc, ator_id, nome_arquivo, conteudo, motivo)
+    doc.estado, doc.versao_publicada = "PUBLICADO", doc.versao_atual
+    evento(db, doc, ator_id, "PUBLICAR", "Registro do sistema (não representa assinatura eletrônica)")
+    return doc
+# claude-2 — V10 pacote E: duplicidade, dado sensível e classificação sugerida no envio de versão
+def _v10_ao_enviar(db, doc, v, conteudo):
+    from app.modules.documentos import v10
+    outros = db.scalar(select(func.count(Versao.id)).join(Documento, Documento.id == Versao.documento_id).where(
+        Versao.sha256 == v.sha256, Documento.coligada_id == doc.coligada_id, Versao.documento_id != doc.id)) or 0
+    if outros:
+        evento(db, doc, v.editor_id, "DUPLICATA_DETECTADA", f"Mesmo conteúdo em {outros} outro(s) documento(s)")
+    if v10.sensivel(conteudo, v.mime):
+        evento(db, doc, v.editor_id, "DADO_SENSIVEL", "CPF ou e-mail no conteúdo: confirme a classificação restrita")
+    if v.numero == 1:
+        v10.aplicar_sugestao(db, doc, v.nome, v.mime)

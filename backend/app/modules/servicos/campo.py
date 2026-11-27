@@ -188,6 +188,13 @@ def despachar(db: Session, ctx, o: OrdemServico) -> CampoOS:
     c = campo_de(db, o)
     if c.despachada_em:
         raise RegraNegocio("OS já despachada")
+    from app.modules.folha import v10_sst  # claude-2 — V10 D2 (V10-PES-05): elegibilidade SST antes de despachar
+    chaves = [v10_sst.chave_de("SERVICO", o.servico_id)] if o.servico_id else []
+    if o.servico_id:
+        from app.modules.servicos.models import ServicoCatalogo
+        cat = db.get(ServicoCatalogo, o.servico_id).categoria
+        chaves.append(v10_sst.chave_de("CATEGORIA", cat))
+    v10_sst.exigir_apto(db, t.funcionario_id, chaves, agora().date(), t.nome)
     c.despachada_em, c.despachada_por_id = agora(), ctx.usuario.id
     _hist(c, ctx.usuario.id, "DESPACHAR", t.nome)
     db.flush()

@@ -534,10 +534,13 @@ def _ciclo(db, c: CicloDesempenho) -> dict:
 def _participacao(db, p: ParticipacaoDesempenho, papeis: set[str]) -> dict:
     c = db.get(CicloDesempenho, p.ciclo_id)
     ve_auto = bool(papeis & {"RH", "COLABORADOR"}) or p.status != "AUTOAVALIACAO"
+    # claude-2 — V10 D2 (V10-PES-04): em calibração a nota ainda não é definitiva; o colaborador não a vê
+    em_calibracao = p.status == "CALIBRACAO" and "COLABORADOR" in papeis and not papeis & {"RH", "GESTOR"}
     return {"id": p.id, "ciclo_id": c.id, "ciclo": c.codigo, "criterios": c.criterios, **_func(db, p.funcionario_id),
             "gestor_id": p.gestor_id, "gestor": _nome(db, p.gestor_id), "status": p.status, "papeis": sorted(papeis),
             "autoavaliacao": p.autoavaliacao if ve_auto else [], "autoavaliacao_em": p.autoavaliacao_em,
-            "avaliacao_gestor": p.avaliacao_gestor, "avaliacao_em": p.avaliacao_em, "nota_final": p.nota_final,
+            "avaliacao_gestor": [] if em_calibracao else p.avaliacao_gestor, "avaliacao_em": p.avaliacao_em,
+            "nota_final": None if em_calibracao else p.nota_final,
             "devolutiva": p.devolutiva, "devolutiva_em": p.devolutiva_em, "ciencia_em": p.ciencia_em,
             "comentario_colaborador": p.comentario_colaborador, "versao": p.versao}
 

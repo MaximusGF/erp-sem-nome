@@ -106,3 +106,34 @@ def versoes_regra(id: int, ctx: Contexto = Depends(perm("FIS_REGRAS", "consultar
     return [{"numero": v.numero, "valores": v.valores, "alterada_em": v.alterada_em,
              "alterada_por": (db.get(Usuario, v.alterada_por_id).nome if v.alterada_por_id else None)}
             for v in db.scalars(select(VersaoRegraFiscal).where(VersaoRegraFiscal.regra_id == id).order_by(VersaoRegraFiscal.numero.desc()))]
+
+
+# claude-2 — V10 pacote E2 (AUT-059): causa/sugestão por cStat e fila de retentativa das transitórias
+@router.get("/rejeicoes/classificadas")
+def rejeicoes_classificadas(categoria: str | None = None, ctx: Contexto = Depends(perm("FIS_NFE", "consultar")),
+                            db: Session = Depends(get_db)):
+    from app.modules.fiscal.rejeicoes_causa import classificar
+    saida = []
+    for linha in painel_rejeicoes(ctx, db):
+        c = classificar(linha["cstat"])
+        if categoria and c["categoria"] != categoria.upper():
+            continue
+        saida.append({**linha, **c})
+    return saida
+
+
+@router.get("/rejeicoes/retentativas")
+def rejeicoes_retentativas(ctx: Contexto = Depends(perm("FIS_NFE", "consultar")), db: Session = Depends(get_db)):
+    from app.modules.fiscal.rejeicoes_causa import RetentativaNFe
+    return [{"movimento_id": r.movimento_id, "tentativas": r.tentativas, "proxima_em": r.proxima_em, "estado": r.estado}
+            for r in db.scalars(select(RetentativaNFe).where(RetentativaNFe.filial_id.in_(ctx.filiais_ids))
+                                .order_by(RetentativaNFe.id.desc()))]
+
+
+@router.post("/rejeicoes/retentativas/avaliar")
+def avaliar_retentativas_nfe(ctx: Contexto = Depends(perm("FIS_NFE", "alterar")), db: Session = Depends(get_db)):
+    from app.modules.fiscal.rejeicoes_causa import avaliar_retentativas
+    r = avaliar_retentativas(db)
+    db.commit()
+    return r
+from app.modules.fiscal import rejeicoes_causa  # noqa: E402,F401 — registra a tabela de retentativas

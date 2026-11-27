@@ -83,6 +83,10 @@ class AvisoEmbarque(Timestamped, Base):
     chave_nfe: Mapped[str | None] = mapped_column(String(44))
     nota_xml: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(10), default="ENVIADO")  # ENVIADO | CANCELADO
+    # V10-LOG-01: container/booking da carga e se a previsão de chegada é só uma estimativa
+    container_codigo: Mapped[str | None] = mapped_column(String(11))
+    booking: Mapped[str | None] = mapped_column(String(40))
+    previsao_estimada: Mapped[bool] = mapped_column(default=False)
 
     itens_volume: Mapped[list["VolumeAviso"]] = relationship(cascade="all, delete-orphan", lazy="selectin",
                                                              order_by="VolumeAviso.id")

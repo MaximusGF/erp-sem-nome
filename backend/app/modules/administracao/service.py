@@ -599,6 +599,12 @@ def executar_backup(db: Session, plano: PlanoBackup, origem: str = "MANUAL") -> 
         raise
     except Exception as exc:  # noqa: BLE001 — falha do backup fica registrada para o operador
         ex.status, ex.mensagem = "FALHA", sanitizar(f"{type(exc).__name__}: {exc}")[:2000]
+        try:  # claude-2: arquivo vazio de backup que falhou parecia backup válido no disco (pg_dump 16 x servidor 18)
+            vazio = locals().get("destino")
+            if vazio is not None and Path(vazio).exists() and Path(vazio).stat().st_size == 0:
+                Path(vazio).unlink()
+        except OSError:
+            pass
     ex.fim = datetime.now()
     db.add(ex)
     db.flush()

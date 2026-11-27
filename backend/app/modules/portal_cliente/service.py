@@ -391,7 +391,8 @@ def checkout(db: Session, ctx: ContextoPortal, dados, ip: str | None = None) -> 
     condicao = db.get(CondicaoPagamento, dados.condicao_pagamento_id)
     motivos = []
     if condicao.dias.strip() not in ("", "0") and dados.forma_pagamento == "BOLETO":
-        motivos = mestres.motivos_credito(db, ctx.parceiro, resumo["total"], condicao.id)
+        motivos = mestres.motivos_credito(db, ctx.parceiro, resumo["total"], condicao.id,
+                                          coligada_id=ctx.coligada.id)  # claude-2 — CL03
     if entrega.get("uf") and entrega["uf"] != ctx.parceiro.uf:
         motivos.append(f"Entrega em UF ({entrega['uf']}) diferente da UF do cadastro ({ctx.parceiro.uf})")
     tipo = _tipo_pedido(db, cfg)
@@ -866,7 +867,8 @@ def avaliar(db: Session, ctx: ContextoPortal, dados) -> AvaliacaoPortal:
                         contato_preferido=dados.contato_preferido, status="ABERTA")
     db.add(a)
     db.flush()
-    if dados.nota <= 2 and dados.categoria_problema:
+    from app.modules.modulos_empresa import service as modulos  # claude-2 — sem serviços, a avaliação não abre chamado
+    if dados.nota <= 2 and dados.categoria_problema and modulos.ativo(db, ctx.conta.filial_id, "SERVICOS"):  # claude-2
         ref = f"pedido {dados.movimento_id}" if dados.movimento_id else f"chamado {dados.chamado_id}"
         c = abrir_chamado(db, ctx, {
             "assunto": f"Avaliação {dados.nota}/5 — {dados.categoria_problema.lower()} ({ref})"[:120],

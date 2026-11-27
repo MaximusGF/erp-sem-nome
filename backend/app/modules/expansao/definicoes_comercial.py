@@ -19,6 +19,11 @@ def exigir(cond, msg: str) -> None:
         raise RegraNegocio(msg)
 
 
+def _c3():
+    from app.modules.expansao import c3  # claude-2 — V10 pacote C3 (import tardio: c3 usa o motor e as definições)
+    return c3
+
+
 def ref(db, rid) -> RegistroExpansao | None:
     return db.get(RegistroExpansao, rid) if rid else None
 
@@ -246,7 +251,7 @@ registrar(Entidade(
     grades=[Grade("convidados", "Convidados", [Campo("nome", "Nome", obrigatorio=True), Campo("email", "E-mail"),
                                                Campo("consentimento", "Consentimento", "bool"), Campo("base_legal", "Base legal", "opcao", opcoes=BASES)]),
             Grade("presencas", "Presenças", [Campo("nome", "Nome", obrigatorio=True), Campo("presente", "Presente", "bool"),
-                                             Campo("interesse", "Interesse"), Campo("consentimento_contato", "Consente contato comercial", "bool"),
+                                             Campo("interesse", "Interesse"), Campo("email", "E-mail"), Campo("telefone", "Telefone"), Campo("consentimento_contato", "Consente contato comercial", "bool"),
                                              Campo("converter", "Converter em lead", "bool")], editavel_em=("INSCRICOES_ABERTAS", "REALIZADO"))],
     transicoes=[
         Transicao("montar", "Montar evento", ("PLANEJAMENTO",), "EM_PREPARACAO"),
@@ -328,6 +333,11 @@ registrar(Entidade(
     transicoes=[
         Transicao("confirmar", "Confirmar agenda", ("SOLICITADA",), "AGENDADA", campos=[Campo("autorizar_sobreposicao", "Autorizar sobreposição", "bool")],
                   guarda=_g_confirmar_agenda),
+        # claude-2 — V10 pacote C3 (AUT-037): visita reagendada gera novo aviso e cancela o anterior
+        Transicao("reagendar", "Reagendar", ("AGENDADA",), "AGENDADA", exige_motivo=True,
+                  campos=[Campo("inicio", "Novo início", "datahora", True), Campo("fim", "Novo fim", "datahora", True)],
+                  guarda=lambda db, ctx, r, e: _c3().guarda_reagendar_visita(db, ctx, r, e),
+                  efeito=lambda db, ctx, r, e: _c3().efeito_reagendar_visita(db, ctx, r, e)),
         Transicao("receber", "Receber visitante", ("AGENDADA",), "EM_ATENDIMENTO", "executar"),
         Transicao("registrar_visita", "Registrar visita", ("EM_ATENDIMENTO",), "CONCLUIDA", "executar",
                   campos=[Campo("resumo", "Resumo e próxima ação", "textarea", True, minimo=10)]),
@@ -364,7 +374,10 @@ registrar(Entidade(
     descricao="Amostras com disponibilidade controlada pelos empréstimos.",
     regra_texto="Amostra emprestada não figura como disponível para nova retirada.",
     campos=[Campo("titulo", "Amostra", obrigatorio=True), Campo("codigo", "Código", obrigatorio=True), Campo("marca", "Marca"),
-            Campo("numero_serie", "Número de série"), Campo("condicao", "Condição", "opcao", True, ("NOVA", "BOA", "DESGASTADA"))],
+            Campo("numero_serie", "Número de série"), Campo("condicao", "Condição", "opcao", True, ("NOVA", "BOA", "DESGASTADA")),
+            # claude-2 — V10 pacote C3 (V10-MKT-04, AUT-038): ligação com o produto e o local do estoque
+            Campo("produto_id", "Produto de referência", "produto"), Campo("lote_id", "Lote (id)", "inteiro", minimo=1),
+            Campo("local_estoque_id", "Local de estoque (id)", "inteiro", minimo=1)],
     estados=("DISPONIVEL", "EMPRESTADA", "EM_INSPECAO", "AVARIADA", "BAIXADA"), inicial="DISPONIVEL", finais=("BAIXADA",),
     editavel_em=("DISPONIVEL",),
     transicoes=[
@@ -399,6 +412,12 @@ def _g_prorrogar(db, ctx, r, e):
 
 def _ef_prorrogar(db, ctx, r, e):
     r.dados = {**r.dados, "prorrogacoes": int(r.dados.get("prorrogacoes") or 0) + 1}
+    _c3().termo_emprestimo(db, ctx, r, f"Prorrogação até {r.dados['data_prevista_retorno']}")  # claude-2 — V10 pacote C3 (AUT-039)
+
+
+def _ef_emprestar(db, ctx, r, e):
+    _ef_estado_amostras("EMPRESTADA")(db, ctx, r, e)
+    _c3().termo_emprestimo(db, ctx, r, "Termo gerado na saída das amostras")  # claude-2 — V10 pacote C3 (AUT-039)
 
 
 def amostras_atrasadas(db) -> int:
@@ -416,6 +435,7 @@ def amostras_atrasadas(db) -> int:
             publicar_evento(db, "sample_overdue", "exp_emprestimo_amostra_atraso", emp.id, int(_date.today().strftime("%Y%m%d")),
                             coligada_id=emp.coligada_id, filial_id=emp.filial_id, dados={"numero": emp.numero})
             n += 1
+    n += _c3().avisos_prazo_amostras(db)  # claude-2 — V10 pacote C3 (AUT-039): aviso D-2 e D+1, uma vez cada
     return n
 
 
@@ -431,6 +451,7 @@ def _ef_liberar(db, ctx, r, e):
         exigir(itens(r, "ocorrencias"), "Amostra avariada: registre a ocorrência e o tratamento")
     for a in _amostras(db, r):
         a.estado = "AVARIADA" if avariada else "DISPONIVEL"
+    _c3().tratar_perda_amostra(db, ctx, r)  # claude-2 — V10 pacote C3 (V10-MKT-04): NC e baixa quando avariada/extraviada
 
 
 registrar(Entidade(
@@ -451,7 +472,7 @@ registrar(Entidade(
             Grade("ocorrencias", "Ocorrências", [Campo("tipo", "Tipo", "opcao", True, ("ATRASO", "AVARIA", "EXTRAVIO")),
                                                  Campo("responsavel", "Responsável", obrigatorio=True), Campo("tratamento", "Tratamento", obrigatorio=True)])],
     transicoes=[
-        Transicao("emprestar", "Emprestar", ("RASCUNHO",), "EMPRESTADO", "executar", guarda=_g_emprestar, efeito=_ef_estado_amostras("EMPRESTADA")),
+        Transicao("emprestar", "Emprestar", ("RASCUNHO",), "EMPRESTADO", "executar", guarda=_g_emprestar, efeito=_ef_emprestar),
         Transicao("prorrogar", "Prorrogar", ("EMPRESTADO",), "EMPRESTADO", campos=[Campo("data_prevista_retorno", "Novo retorno", "data", True)],
                   exige_motivo=True, guarda=_g_prorrogar, efeito=_ef_prorrogar),
         Transicao("transferir", "Transferir custódia", ("EMPRESTADO",), "EMPRESTADO", campos=[Campo("responsavel_id", "Novo responsável", "usuario", True)],

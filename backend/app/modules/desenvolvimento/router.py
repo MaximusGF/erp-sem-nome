@@ -2,6 +2,7 @@
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
+from app.download_seguro import resposta_arquivo  # claude-2 — pentest PT13
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
@@ -470,8 +471,7 @@ def baixar(id: int, ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_
     if d is None:
         raise HTTPException(404, "Documento não encontrado")
     svc.pdi_visivel(db, ctx, d.pdi_id)
-    return Response(d.conteudo, media_type=d.tipo_mime, headers={
-        "Content-Disposition": f"attachment; filename*=UTF-8''{quote(d.nome)}", "X-Content-Type-Options": "nosniff"})
+    return resposta_arquivo(d.conteudo, d.nome, d.tipo_mime, inline=False) # claude-2 — pentest PT13
 
 
 @router.post("/pdis/{id}/solicitar-avaliacao")

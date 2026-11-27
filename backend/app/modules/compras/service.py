@@ -48,6 +48,8 @@ def _totalizar(req: Requisicao) -> None:
 
 
 def salvar(db: Session, filial: Filial, dados, usuario_id: int, req: Requisicao | None = None) -> Requisicao:
+    from app.modules.modulos_empresa import service as modulos  # claude-2 — compras desligado: não abre requisição
+    modulos.exigir(db, filial.id, "COMPRAS", "abrir requisição de compra")  # claude-2
     if req is not None and req.status != RASCUNHO:
         raise RegraNegocio("Somente requisições em rascunho podem ser alteradas")
     if not dados.itens:
@@ -444,6 +446,8 @@ def emitir_ordem(db: Session, req: Requisicao, usuario_id: int, data, natureza_i
                 descricao=ri.descricao, unidade=ri.unidade, quantidade=ri.quantidade_comprar,
                 preco_unitario=ci.preco_unitario, aliquota_ipi=ci.aliquota_ipi, aliquota_icms=ci.aliquota_icms,
                 data_prevista=prometida))
+        from app.modules.compras import piloto_v10  # V10 CPR-04: teto e nº de OCs do fornecedor em piloto
+        piloto_v10.conferir_oc(db, oc.fornecedor_id, coligada_de(db, req.filial_id), oc.valor_total)
         db.add(oc)
         db.flush()
         primeira = primeira or oc

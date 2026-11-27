@@ -37,13 +37,23 @@ def listar_fluxos(ctx: Contexto = Depends(perm(EST, "consultar"))):
 
 @router.get("/marcas", response_model=list[MarcaOut])
 def listar_marcas(ctx: Contexto = Depends(perm(EST, "consultar")), db: Session = Depends(get_db)):
-    return db.scalars(select(Marca).order_by(Marca.codigo)).all()
+    stmt = select(Marca).order_by(Marca.codigo)
+    if not ctx.usuario.admin:  # claude-2 — PT09 (27/11): cada empresa vê as marcas de que é emitente
+        stmt = stmt.where(Marca.coligada_id == ctx.coligada.id)
+    return db.scalars(stmt).all()
+
+
+def _exigir_marca_da_empresa(ctx: Contexto, coligada_id: int | None) -> None:
+    """claude-2 — PT09 (27/11): só o administrador cadastra ou move marca de outra empresa."""
+    if not ctx.usuario.admin and coligada_id != ctx.coligada.id:
+        raise HTTPException(403, "A marca precisa ser da empresa atual")
 
 
 @router.post("/marcas", response_model=MarcaOut, status_code=201)
 def criar_marca(dados: MarcaIn, ctx: Contexto = Depends(perm(EST, "incluir")), db: Session = Depends(get_db)):
     if db.scalar(select(Marca).where(Marca.codigo == dados.codigo)):
         raise RegraNegocio("Já existe marca com esse código")
+    _exigir_marca_da_empresa(ctx, dados.coligada_id)
     m = Marca(**dados.model_dump())
     db.add(m)
     db.commit()
@@ -55,8 +65,9 @@ def criar_marca(dados: MarcaIn, ctx: Contexto = Depends(perm(EST, "incluir")), d
 def atualizar_marca(id: int, dados: MarcaIn, ctx: Contexto = Depends(perm(EST, "alterar")),
                     db: Session = Depends(get_db)):
     m = db.get(Marca, id)
-    if m is None:
+    if m is None or not (ctx.usuario.admin or m.coligada_id == ctx.coligada.id):
         raise HTTPException(404, "Marca não encontrada")
+    _exigir_marca_da_empresa(ctx, dados.coligada_id)
     for campo, valor in dados.model_dump().items():
         setattr(m, campo, valor)
     db.commit()
@@ -67,18 +78,25 @@ def atualizar_marca(id: int, dados: MarcaIn, ctx: Contexto = Depends(perm(EST, "
 @router.get("/marcas/{id}/fluxo")
 def fluxo_da_marca(id: int, ctx: Contexto = Depends(perm(EST, "consultar")), db: Session = Depends(get_db)):
     """O fluxo efetivo da marca: o padrão da linha de negócio com as sobrescritas do cadastro."""
-    return fluxos.regra(service.marca(db, id)).resumo()
+    m = service.marca(db, id)
+    if not (ctx.usuario.admin or m.coligada_id == ctx.coligada.id):  # claude-2 — PT09
+        raise HTTPException(404, "Marca não encontrada")
+    return fluxos.regra(m).resumo()
 
 
 @router.get("/lojas", response_model=list[LojaOut])
 def listar_lojas(ctx: Contexto = Depends(perm(EST, "consultar")), db: Session = Depends(get_db)):
-    return db.scalars(select(Loja).order_by(Loja.codigo)).all()
+    # claude-2 — PT09 (27/11): só as lojas das filiais da empresa atual
+    return db.scalars(select(Loja).where(Loja.filial_id.in_([f.id for f in ctx.filiais_permitidas] or [0]))
+                      .order_by(Loja.codigo)).all()
 
 
 @router.post("/lojas", response_model=LojaOut, status_code=201)
 def criar_loja(dados: LojaIn, ctx: Contexto = Depends(perm(EST, "incluir")), db: Session = Depends(get_db)):
     if db.scalar(select(Loja).where(Loja.codigo == dados.codigo)):
         raise RegraNegocio("Já existe loja com esse código")
+    if dados.filial_id not in [f.id for f in ctx.filiais_permitidas]:  # claude-2 — PT09
+        raise HTTPException(403, "Filial fora do seu acesso")
     loja = Loja(**dados.model_dump())
     db.add(loja)
     db.commit()
@@ -88,13 +106,21 @@ def criar_loja(dados: LojaIn, ctx: Contexto = Depends(perm(EST, "incluir")), db:
 
 @router.get("/politicas-comissao", response_model=list[PoliticaComissaoOut])
 def listar_politicas(ctx: Contexto = Depends(perm(EST, "consultar")), db: Session = Depends(get_db)):
-    return db.scalars(select(PoliticaComissao).order_by(PoliticaComissao.marca_id,
-                                                        PoliticaComissao.papel)).all()
+    stmt = select(PoliticaComissao)
+    if not ctx.usuario.admin:  # claude-2 — PT09 (27/11): a geral (sem marca) + as das marcas da empresa
+        stmt = stmt.where(PoliticaComissao.marca_id.is_(None) | PoliticaComissao.marca_id.in_(
+            select(Marca.id).where(Marca.coligada_id == ctx.coligada.id)))
+    return db.scalars(stmt.order_by(PoliticaComissao.marca_id, PoliticaComissao.papel)).all()
 
 
 @router.post("/politicas-comissao", response_model=PoliticaComissaoOut, status_code=201)
 def criar_politica(dados: PoliticaComissaoIn, ctx: Contexto = Depends(perm(EST, "incluir")),
                    db: Session = Depends(get_db)):
+    if not ctx.usuario.admin:  # claude-2 — PT09: a política geral vale para o grupo; a da marca, só a empresa dela
+        marca = db.get(Marca, dados.marca_id) if dados.marca_id else None
+        if marca is None or marca.coligada_id != ctx.coligada.id:
+            raise HTTPException(403, "Política geral (sem marca) é do grupo: só o administrador altera; "
+                                     "as demais, só a empresa da marca")
     existente = db.scalar(select(PoliticaComissao).where(PoliticaComissao.marca_id == dados.marca_id,
                                                          PoliticaComissao.papel == dados.papel))
     if existente:
@@ -112,24 +138,24 @@ def criar_politica(dados: PoliticaComissaoIn, ctx: Contexto = Depends(perm(EST, 
 
 # ---- dossiê do projeto ---------------------------------------------------------------
 
-def _dossie(db: Session, id: int) -> DossieProjeto:
-    d = db.get(DossieProjeto, id)
-    if d is None:
-        raise HTTPException(404, "Dossiê não encontrado")
-    return d
+def _dossie(db: Session, id: int, ctx: Contexto) -> DossieProjeto:
+    return service.dossie_visivel(db, ctx, id)  # claude-2 — PT09 (27/11)
 
 
 @router.get("/dossies")
 def listar_dossies(q: str | None = None, cliente_id: int | None = None, limit: int = Query(200, le=2000),
                    ctx: Contexto = Depends(perm(DOS, "consultar")), db: Session = Depends(get_db)):
-    stmt = select(DossieProjeto)
+    stmt = select(DossieProjeto).where(service.clausula_dossie_visivel(ctx))  # claude-2 — PT09 (27/11)
     if q:
         stmt = stmt.where(DossieProjeto.nome_projeto.ilike(f"%{q}%") | DossieProjeto.codigo.ilike(f"%{q}%"))
     if cliente_id:
         stmt = stmt.where(DossieProjeto.cliente_id == cliente_id)
     saida = []
     for d in db.scalars(stmt.order_by(DossieProjeto.id.desc()).limit(limit)):
-        formalizacoes = db.scalars(select(Formalizacao).where(Formalizacao.dossie_id == d.id)).all()
+        fstmt = select(Formalizacao).where(Formalizacao.dossie_id == d.id)
+        if not ctx.usuario.admin:  # claude-2 — PT09: só as formalizações da própria empresa
+            fstmt = fstmt.where(Formalizacao.coligada_id == ctx.coligada.id)
+        formalizacoes = db.scalars(fstmt).all()
         saida.append({"id": d.id, "codigo": d.codigo, "cliente_id": d.cliente_id,
                       "nome_projeto": d.nome_projeto, "tipo_projeto": d.tipo_projeto,
                       "arquiteto_id": d.arquiteto_id,
@@ -147,7 +173,8 @@ def criar_dossie(dados: DossieIn, ctx: Contexto = Depends(perm(DOS, "incluir")),
     d = DossieProjeto(codigo=service.proximo_codigo_dossie(db),
                       **dados.model_dump(exclude={"especificadores", "ambientes",
                                                   "responsavel_comercial_id"}),
-                      responsavel_comercial_id=dados.responsavel_comercial_id or ctx.usuario.id)
+                      responsavel_comercial_id=dados.responsavel_comercial_id or ctx.usuario.id,
+                      coligada_id=ctx.coligada.id)  # claude-2 — PT09 (27/11): dono = empresa de quem cria
     db.add(d)
     db.flush()
     for e in dados.especificadores:
@@ -156,19 +183,19 @@ def criar_dossie(dados: DossieIn, ctx: Contexto = Depends(perm(DOS, "incluir")),
         d.ambientes.append(Ambiente(**a.model_dump()))
     db.commit()
     db.refresh(d)
-    return service.carteira_do_dossie(db, d)
+    return service.carteira_do_dossie(db, d, ctx)
 
 
 @router.get("/dossies/{id}")
 def obter_dossie(id: int, ctx: Contexto = Depends(perm(DOS, "consultar")), db: Session = Depends(get_db)):
     """Carteira consolidada do projeto: marcas, empresas, valores, ambientes e formalizações."""
-    return service.carteira_do_dossie(db, _dossie(db, id))
+    return service.carteira_do_dossie(db, _dossie(db, id, ctx), ctx)
 
 
 @router.put("/dossies/{id}/ambientes")
 def substituir_ambientes(id: int, ambientes: list[AmbienteIn],
                          ctx: Contexto = Depends(perm(DOS, "alterar")), db: Session = Depends(get_db)):
-    d = _dossie(db, id)
+    d = _dossie(db, id, ctx)
     usados = {i.ambiente_id for f in db.scalars(select(Formalizacao).where(
         Formalizacao.dossie_id == d.id)) for i in f.itens if i.ambiente_id}
     for antigo in list(d.ambientes):
@@ -180,7 +207,7 @@ def substituir_ambientes(id: int, ambientes: list[AmbienteIn],
         d.ambientes.append(Ambiente(**a.model_dump()))
     db.commit()
     db.refresh(d)
-    return service.carteira_do_dossie(db, d)
+    return service.carteira_do_dossie(db, d, ctx)
 
 
 # ---- orçamentos externos -------------------------------------------------------------
@@ -437,6 +464,8 @@ def liberar_producao(id: int, ctx: Contexto = Depends(perm(FOR, "liberar")),
                      db: Session = Depends(get_db)):
     """Liberação para suprimentos/fábrica: exige liberações, assinatura, revisão, medição e entrada."""
     f = service.liberar_producao(db, _formalizacao(db, id, ctx), ctx.usuario.id)
+    from app.modules.integracoes import reacoes  # claude-2 — V10 pacote B (AUT-031): a engenharia nasce na hora
+    reacoes.processar_agora(db, "project_case_opened")
     db.commit()
     return service.acompanhamento(db, f)
 

@@ -1,4 +1,5 @@
 """Rotas de segurança e identidades (Atlas ERP-0358 a ERP-0368)."""
+from app.download_seguro import linha_segura
 import csv
 import io
 import secrets
@@ -7,6 +8,7 @@ from decimal import Decimal
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from app.modules.seguranca.service import alcance_global as _alcance_global  # claude-2 — pentest PT08
 from fastapi.responses import Response
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
@@ -326,7 +328,7 @@ def historico_concessoes(usuario_id: int | None = None, origem: str | None = Non
                    "temporario_ate", "autor", "motivo"]
         w = csv.DictWriter(saida, colunas, extrasaction="ignore", delimiter=";")
         w.writeheader()
-        w.writerows(linhas)
+        w.writerows(linha_segura(l) for l in linhas)  # claude-2 — pentest PT17
         return Response(saida.getvalue().encode("utf-8-sig"), media_type="text/csv",
                         headers={"Content-Disposition": "attachment; filename=historico_concessoes.csv"})
     return linhas
@@ -617,9 +619,28 @@ def obter_provedor(id: int, ctx: Contexto = Depends(perm("SEG_SSO", "consultar")
     return _provedor_out(db, p)
 
 
+SSO_DESTINO = ("emissor", "authorization_endpoint", "token_endpoint", "userinfo_endpoint", "jwks_uri")
+
+
+def _so_admin_gere_sso(ctx: Contexto) -> None:
+    """claude-2 — pentest CL06: o provedor de SSO vale para TODAS as empresas e decide quem entra como quem (o login
+    acha o usuário pelo e-mail do id_token). Quem tinha SEG_SSO numa única empresa trocava emissor/JWKS por um provedor
+    próprio e podia entrar como qualquer usuário, inclusive o administrador. Só o administrador geral gere provedores."""
+    if not ctx.usuario.admin:
+        raise HTTPException(403, "Provedores de SSO valem para todas as empresas: só o administrador geral os altera")
+
+
 def _salvar_provedor(db: Session, dados: ProvedorIn, p: ProvedorIdentidade | None) -> dict:
     aut.validar_provedor({**dados.model_dump(), "estado_conector": p.estado_conector if p else "RASCUNHO",
                           "mapeamentos": [m.model_dump() for m in dados.mapeamentos]})
+    from app.modules.seguranca.destinos import exigir_url_permitida
+    for campo in ("authorization_endpoint", "token_endpoint", "userinfo_endpoint", "jwks_uri"):
+        if getattr(dados, campo):
+            exigir_url_permitida(getattr(dados, campo), f"SSO ({campo})")
+    # claude-2 — pentest CL05: endereço novo com o client secret em branco mandava o segredo guardado ao novo destino
+    if p is not None and p.client_secret and not dados.client_secret and any(
+            (getattr(dados, c) or None) != (getattr(p, c) or None) for c in SSO_DESTINO):
+        p.client_secret = None
     if db.scalar(select(ProvedorIdentidade.id).where(ProvedorIdentidade.codigo == dados.codigo,
                                                      ProvedorIdentidade.id != (p.id if p else 0))):
         raise RegraNegocio("Código de provedor já utilizado")
@@ -643,12 +664,14 @@ def _salvar_provedor(db: Session, dados: ProvedorIn, p: ProvedorIdentidade | Non
 @router.post("/seguranca/sso/provedores", status_code=201)
 def criar_provedor(dados: ProvedorIn, ctx: Contexto = Depends(perm("SEG_SSO", "incluir")),
                    db: Session = Depends(get_db)):
+    _so_admin_gere_sso(ctx)
     return _salvar_provedor(db, dados, None)
 
 
 @router.put("/seguranca/sso/provedores/{id}")
 def alterar_provedor(id: int, dados: ProvedorIn, ctx: Contexto = Depends(perm("SEG_SSO", "alterar")),
                      db: Session = Depends(get_db)):
+    _so_admin_gere_sso(ctx)
     p = db.get(ProvedorIdentidade, id)
     if p is None:
         raise HTTPException(404, "Provedor não encontrado")
@@ -657,6 +680,7 @@ def alterar_provedor(id: int, dados: ProvedorIn, ctx: Contexto = Depends(perm("S
 
 @router.post("/seguranca/sso/provedores/{id}/ativar")
 def ativar_provedor(id: int, ctx: Contexto = Depends(perm("SEG_SSO", "ativar")), db: Session = Depends(get_db)):
+    _so_admin_gere_sso(ctx)
     p = db.get(ProvedorIdentidade, id)
     if p is None:
         raise HTTPException(404, "Provedor não encontrado")
@@ -668,6 +692,7 @@ def ativar_provedor(id: int, ctx: Contexto = Depends(perm("SEG_SSO", "ativar")),
 
 @router.post("/seguranca/sso/provedores/{id}/inativar")
 def inativar_provedor(id: int, ctx: Contexto = Depends(perm("SEG_SSO", "ativar")), db: Session = Depends(get_db)):
+    _so_admin_gere_sso(ctx)
     p = db.get(ProvedorIdentidade, id)
     if p is None:
         raise HTTPException(404, "Provedor não encontrado")
@@ -681,7 +706,7 @@ def inativar_provedor(id: int, ctx: Contexto = Depends(perm("SEG_SSO", "ativar")
     return _provedor_out(db, p)
 
 
-@router.get("/seguranca/sso/vinculos")
+@router.get("/seguranca/sso/vinculos", dependencies=[Depends(_alcance_global)])  # claude-2 — pentest PT08
 def listar_vinculos(ctx: Contexto = Depends(perm("SEG_SSO", "consultar")), db: Session = Depends(get_db)):
     nomes = _nomes(db)
     return [{**serial(v), "usuario": nomes.get(v.usuario_id)}
@@ -911,8 +936,13 @@ def historico_sessoes(usuario_id: int | None = None, limit: int = Query(300, le=
         .outerjoin(Dispositivo, Dispositivo.id == SessaoDetalhe.dispositivo_id).order_by(Sessao.id.desc()).limit(limit)
     if usuario_id:
         stmt = stmt.where(Sessao.usuario_id == usuario_id)
-    saida = []
+    saida, alcance = [], {}
     for s, det, disp in db.execute(stmt):
+        # claude-2 — pentest CL01: o histórico seguia sem o filtro do PT07 e mostrava sessões de qualquer usuário
+        if s.usuario_id not in alcance:
+            alcance[s.usuario_id] = _sessao_administravel(db, ctx, s)
+        if not alcance[s.usuario_id]:
+            continue
         situacao = "REVOGADA" if s.revogada else "EXPIRADA" if s.expira_em <= momento else "ATIVA"
         saida.append({"id": s.id, "usuario_id": s.usuario_id, "usuario": nomes.get(s.usuario_id),
                       "dispositivo": disp.descricao if disp else None, "dispositivo_id": disp.id if disp else None,
@@ -925,11 +955,18 @@ def historico_sessoes(usuario_id: int | None = None, limit: int = Query(300, le=
     return saida
 
 
+def _sessao_administravel(db, ctx, s) -> bool:
+    """claude-2 — pentest PT07: sessão de usuário fora do alcance do executor não aparece nem é revogada."""
+    from app.modules.core.models import Usuario as _U
+    from app.modules.seguranca import service as _seg
+    return _seg.pode_administrar(db, ctx.usuario, db.get(_U, s.usuario_id), "consultar", "SEG_DISPOSITIVOS")
+
+
 @router.get("/seguranca/sessoes/{id}/eventos")
 def eventos_sessao(id: int, ctx: Contexto = Depends(perm("SEG_DISPOSITIVOS", "consultar")),
                    db: Session = Depends(get_db)):
     s = db.get(Sessao, id)
-    if s is None:
+    if s is None or not _sessao_administravel(db, ctx, s):  # claude-2 — pentest PT07
         raise HTTPException(404, "Sessão não encontrada")
     det = db.scalars(select(SessaoDetalhe).where(SessaoDetalhe.sessao_id == id)).first()
     eventos = [{"tipo": "LOGIN", "data": s.criada_em, "ip_truncado": aut.ip_truncado(s.ip),
@@ -950,7 +987,7 @@ def eventos_sessao(id: int, ctx: Contexto = Depends(perm("SEG_DISPOSITIVOS", "co
 def revogar_sessao(id: int, dados: MotivoIn, ctx: Contexto = Depends(perm("SEG_DISPOSITIVOS", "excluir")),
                    db: Session = Depends(get_db)):
     s = db.get(Sessao, id)
-    if s is None:
+    if s is None or not _sessao_administravel(db, ctx, s):  # claude-2 — pentest PT07
         raise HTTPException(404, "Sessão não encontrada")
     if s.revogada:
         raise RegraNegocio("Sessão já revogada")
@@ -959,7 +996,7 @@ def revogar_sessao(id: int, dados: MotivoIn, ctx: Contexto = Depends(perm("SEG_D
     return {"id": s.id, "revogada": True}
 
 
-@router.get("/seguranca/dispositivos")
+@router.get("/seguranca/dispositivos", dependencies=[Depends(_alcance_global)])  # claude-2 — pentest PT08
 def listar_dispositivos(usuario_id: int | None = None, ctx: Contexto = Depends(perm("SEG_DISPOSITIVOS", "consultar")),
                         db: Session = Depends(get_db)):
     nomes, momento = _nomes(db), agora()
@@ -1175,7 +1212,7 @@ def _log_out(e: LogImutavel, nomes: dict) -> dict:
     return d
 
 
-@router.get("/seguranca/logs-imutaveis/verificacao")
+@router.get("/seguranca/logs-imutaveis/verificacao", dependencies=[Depends(_alcance_global)])  # claude-2 — pentest PT08
 def verificar_logs(ctx: Contexto = Depends(perm("SEG_LOGS", "verificar")), db: Session = Depends(get_db)):
     return gov.verificar_cadeia(db)
 
@@ -1187,7 +1224,7 @@ def selar_logs(ctx: Contexto = Depends(perm("SEG_LOGS", "selar")), db: Session =
     return r
 
 
-@router.get("/seguranca/logs-imutaveis")
+@router.get("/seguranca/logs-imutaveis", dependencies=[Depends(_alcance_global)])  # claude-2 — pentest PT08
 def listar_logs(entidade: str | None = None, registro_id: str | None = None, tipo_evento: str | None = None,
                 de: date | None = None, ate: date | None = None, limit: int = Query(300, le=5000),
                 ctx: Contexto = Depends(perm("SEG_LOGS", "consultar")), db: Session = Depends(get_db)):
@@ -1206,7 +1243,7 @@ def listar_logs(entidade: str | None = None, registro_id: str | None = None, tip
     return [_log_out(e, nomes) for e in db.scalars(stmt)]
 
 
-@router.get("/seguranca/logs-imutaveis/{id}")
+@router.get("/seguranca/logs-imutaveis/{id}", dependencies=[Depends(_alcance_global)])  # claude-2 — pentest PT08
 def obter_log(id: int, ctx: Contexto = Depends(perm("SEG_LOGS", "consultar")), db: Session = Depends(get_db)):
     e = db.get(LogImutavel, id)
     if e is None:

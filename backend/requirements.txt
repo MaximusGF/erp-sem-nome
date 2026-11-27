@@ -11,12 +11,17 @@ lxml>=5.3
 cryptography>=43
 httpx>=0.27
 openpyxl>=3.1
+xlrd>=2.0.1,<3  # claude-2 - planilhas do Excel antigo (.xls) na importacao
 reportlab>=4.2
 paramiko>=3.4
-pypdf>=4.2
+pypdf>=6.21.4  # claude-2 — pentest: 7 CVEs ate a 6.21.3 (le PDF enviado por usuario)
 # conectores de banco legado (importação): Oracle (modo thin, sem client), SQL Server e MySQL/MariaDB
 oracledb>=2.4
 pymssql>=2.3
 pymysql>=1.1
 # fuso horário (zoneinfo): no Windows não há base de fusos do sistema
 tzdata>=2024.1
+opentelemetry-api>=1.45.2  # claude-2 — pentest: CVE na 1.45.1 (dependencia indireta)
+# claude-2 — ponto facial: reconhecimento no servidor (YuNet + SFace)
+opencv-python-headless>=4.10
+numpy>=1.26

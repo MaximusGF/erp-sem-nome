@@ -67,6 +67,7 @@ class Requisicao(Timestamped, Base):
     ordem_compra_id: Mapped[int | None]
     observacao: Mapped[str | None] = mapped_column(Text)
     motivo_reprovacao: Mapped[str | None] = mapped_column(String(255))
+    origem: Mapped[str | None] = mapped_column(String(120))  # V10 AUT-016: "SUGESTAO:12,13" | "MRP:7" (rastreio inverso)
     # classificação e responsáveis
     prioridade: Mapped[str] = mapped_column(String(10), default="MEDIA")  # BAIXA | MEDIA | ALTA | URGENTE
     tipo_necessidade: Mapped[str] = mapped_column(String(12), default="MATERIAL")  # MATERIAL | SERVICO | ATIVO
@@ -194,6 +195,9 @@ class OrdemCompra(Timestamped, Base):
     valor_ipi: Mapped[Decimal] = mapped_column(Numeric(15, 2), default=0)
     motivo_encerramento: Mapped[str | None] = mapped_column(String(255))
     titulo_na_emissao: Mapped[bool] = mapped_column(default=False)  # título gerado na emissão (sem três vias)
+    # V10-LOG-01: fonte da data prometida vinda do transporte (AVISO_FORNECEDOR | ARMADOR | ... | ESTIMADA)
+    eta_fonte: Mapped[str | None] = mapped_column(String(20))
+    eta_atualizada_em: Mapped[datetime | None]
 
     itens: Mapped[list["OrdemCompraItem"]] = relationship(
         cascade="all, delete-orphan", order_by="OrdemCompraItem.item", lazy="selectin")

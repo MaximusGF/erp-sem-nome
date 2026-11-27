@@ -24,8 +24,9 @@ const { api, baixar, imagem } = criarApi('cliente')
 const B = '/portal-cliente'
 const dataHora = (s?: string | null) => (s ? `${dataBR(s)} ${s.slice(11, 16)}` : '—')
 const ITENS: [string, string][] = [[B, 'Início'], [`${B}/catalogo`, 'Catálogo'], [`${B}/carrinho`, 'Carrinho'],
-  [`${B}/pedidos`, 'Meus pedidos'], [`${B}/pagamentos`, 'Pagamentos'], [`${B}/entregas`, 'Entregas'],
-  [`${B}/devolucoes`, 'Devoluções'], [`${B}/chamados`, 'Atendimento'], [`${B}/avaliacoes`, 'Avaliações'], [`${B}/cadastro`, 'Meu cadastro']]
+  [`${B}/pedidos`, 'Meus pedidos'], [`${B}/pagamentos`, 'Pagamentos'], [`${B}/entregas`, 'Entregas'], [`${B}/agenda`, 'Agenda de entrega'],
+  [`${B}/devolucoes`, 'Devoluções'], [`${B}/chamados`, 'Atendimento'], [`${B}/avaliacoes`, 'Avaliações'], [`${B}/cadastro`, 'Meu cadastro'],
+  [`${B}/prazos`, 'Prazos prometidos']] // claude-2 — V10-COM-06
 
 function useCarregar<T>(caminho: string | null, inicial: T): [T, () => void, string, (m: string) => void] {
   const [dados, setDados] = useState<T>(inicial)
@@ -276,6 +277,30 @@ function Pagamentos() {
   )
 }
 
+// ---- agenda de entrega (V10-LOG-02, claude-2) ----------------------------------------------
+function AgendaEntregas() {
+  const [lista, recarregar, erro, setErro] = useCarregar<any[]>('/agenda-entregas', [])
+  const [resp, setResp] = useState<any | null>(null)
+  const enviar = (a: any, body: any) => tentar(() => api(`/agenda-entregas/${a.id}/responder`, { body }), setErro, () => { setResp(null); recarregar() })
+  return (
+    <>
+      <div className="topo"><h1>Agenda de entrega</h1></div>
+      {erro && <div className="erro">{erro}</div>}
+      <div className="tabela"><table><thead><tr><th>Data</th><th>Janela</th><th>Situação</th><th>Quem recebe</th><th></th></tr></thead>
+        <tbody>{lista.map(a => <tr key={a.id}><td>{dataBR(a.data)}</td><td>{a.slot_inicio}–{a.slot_fim}</td><td>{a.status.replace(/_/g, ' ')}</td><td>{a.responsavel_recebimento ?? '—'}</td>
+          <td>{a.pode_responder && <button className="primario" onClick={() => setResp({ a, responsavel: '', janela: '' })}>Responder</button>}</td></tr>)}</tbody></table>
+        {lista.length === 0 && <div className="vazio">Nenhuma entrega agendada.</div>}</div>
+      {resp && <Modal titulo={`Entrega de ${dataBR(resp.a.data)}, ${resp.a.slot_inicio}–${resp.a.slot_fim}`} onFechar={() => setResp(null)}>
+        <div className="form">
+          <label className="span2">Quem vai receber no local<input value={resp.responsavel} onChange={e => setResp({ ...resp, responsavel: e.target.value })} /></label>
+          <label className="span2">Ou prefiro outra janela<input value={resp.janela} onChange={e => setResp({ ...resp, janela: e.target.value })} placeholder="Ex.: semana que vem, de manhã" /></label></div>
+        <div className="botoes"><button className="primario" onClick={() => enviar(resp.a, { acao: 'CONFIRMAR', responsavel_recebimento: resp.responsavel })}>Confirmar a data</button>
+          <button onClick={() => enviar(resp.a, { acao: 'OUTRA_JANELA', janela_sugerida: resp.janela })}>Pedir outra janela</button></div>
+      </Modal>}
+    </>
+  )
+}
+
 // ---- entregas (ERP-0300) --------------------------------------------------------------------
 function Entregas() {
   const [lista, recarregar, erro, setErro] = useCarregar<any[]>('/entregas', [])
@@ -501,6 +526,34 @@ function Autocadastro() {
   )
 }
 
+// claude-2 — V10-COM-06: marcos de prazo por item, com a origem da informação, e ciência de mudança de data
+function Prazos() {
+  const [d, recarregar, erro, setErro] = useCarregar<any>('/marcos', { marcos: [], avisos: [] })
+  const [resp, setResp] = useState<any | null>(null)
+  const pendentes = d.avisos.filter((a: any) => a.estado === 'PENDENTE')
+  return (
+    <>
+      <div className="topo"><h1>Prazos prometidos</h1></div>
+      {erro && <div className="erro">{erro}</div>}
+      {pendentes.map((a: any) => <div key={a.id} className="alerta">
+        O prazo mudou de {a.data_anterior ? dataBR(a.data_anterior) : '—'} para <strong>{a.data_nova ? dataBR(a.data_nova) : '—'}</strong>. {a.origem}: {a.motivo}
+        <div className="botoes"><button className="pequeno primario" onClick={() => setResp({ id: a.id, decisao: 'CONCORDO', resposta: '' })}>Responder</button></div></div>)}
+      <div className="tabela"><table><thead><tr><th>Formalização</th><th>Produto</th><th className="num">Qtd.</th><th>Data prometida</th><th>Origem da informação</th></tr></thead>
+        <tbody>{d.marcos.map((m: any) => <tr key={m.promessa_id}><td>{m.formalizacao}</td><td>{m.produto_id}</td><td className="num">{num(m.quantidade, 2)}</td><td>{dataBR(m.data_prometida)} (v{m.versao})</td><td>{m.origem}</td></tr>)}</tbody></table>
+        {d.marcos.length === 0 && <div className="vazio">Nenhum prazo prometido por item ainda.</div>}</div>
+      <h3>Avisos anteriores</h3>
+      <div className="tabela"><table><thead><tr><th>Antes</th><th>Agora</th><th>Motivo</th><th>Situação</th></tr></thead>
+        <tbody>{d.avisos.map((a: any) => <tr key={a.id}><td>{a.data_anterior ? dataBR(a.data_anterior) : '—'}</td><td>{a.data_nova ? dataBR(a.data_nova) : '—'}</td><td>{a.origem} — {a.motivo}</td><td><Situacao s={a.estado} /></td></tr>)}</tbody></table></div>
+      {resp && <Modal titulo="Sua resposta ao novo prazo" onFechar={() => setResp(null)} estreito>
+        <div className="form">
+          <label className="span4">Decisão<select value={resp.decisao} onChange={e => setResp({ ...resp, decisao: e.target.value })}><option value="CIENTE">Estou ciente</option><option value="CONCORDO">Concordo com o novo prazo</option><option value="DISCORDO">Não concordo</option></select></label>
+          <label className="span4">Comentário (obrigatório se não concordar)<textarea value={resp.resposta} onChange={e => setResp({ ...resp, resposta: e.target.value })} /></label></div>
+        <div className="botoes"><button className="primario" onClick={() => tentar(() => api(`/marcos/avisos/${resp.id}/ciencia`, { body: { decisao: resp.decisao, resposta: resp.resposta || null } }), setErro, () => { setResp(null); recarregar() })}>Enviar resposta</button></div>
+      </Modal>}
+    </>
+  )
+}
+
 function Protegido({ children }: { children: React.ReactNode }) {
   if (!tokenPortal('cliente')) return <Navigate to={`${B}/login`} replace />
   return <MolduraPortal portal="cliente" itens={ITENS}>{children}</MolduraPortal>
@@ -521,9 +574,11 @@ export default function PortalCliente() {
       <Route path="pedidos" element={<Protegido><Pedidos /></Protegido>} />
       <Route path="pagamentos" element={<Protegido><Pagamentos /></Protegido>} />
       <Route path="entregas" element={<Protegido><Entregas /></Protegido>} />
+      <Route path="agenda" element={<Protegido><AgendaEntregas /></Protegido>} />{/* claude-2 — V10 pacote A2 */}
       <Route path="devolucoes" element={<Protegido><Devolucoes /></Protegido>} />
       <Route path="chamados" element={<Protegido><Chamados /></Protegido>} />
       <Route path="avaliacoes" element={<Protegido><Avaliacoes /></Protegido>} />
+      <Route path="prazos" element={<Protegido><Prazos /></Protegido>} />{/* claude-2 — V10-COM-06 */}
       <Route path="cadastro" element={<Protegido><Cadastro /></Protegido>} />
       <Route path="*" element={<Navigate to={B} replace />} />
     </Routes>

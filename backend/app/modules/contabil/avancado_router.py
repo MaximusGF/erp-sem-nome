@@ -317,8 +317,12 @@ def gerar_espelhos(dados: EspelhosIn, ctx: Contexto = Depends(perm("CTB_PERIODOS
 @router.get("/consolidacao/espelhos")
 def listar_espelhos(data_base: date, grupo: str = "PADRAO", ctx: Contexto = Depends(perm(REL, "consultar")),
                     db: Session = Depends(get_db)):
+    # claude-2 — pentest PT19: só os espelhos em que uma das pontas é empresa do usuário
+    from app.modules.seguranca.service import coligadas_permitidas as _colig
+    minhas = {c.id for c in _colig(db, ctx.usuario)}
     return [_espelho_saida(e) for e in db.scalars(select(EspelhoConsolidacao).where(
-        EspelhoConsolidacao.grupo == grupo, EspelhoConsolidacao.data_base == data_base).order_by(EspelhoConsolidacao.id))]
+        EspelhoConsolidacao.grupo == grupo, EspelhoConsolidacao.data_base == data_base).order_by(EspelhoConsolidacao.id))
+        if e.coligada_credora_id in minhas or e.coligada_devedora_id in minhas]
 
 
 class JustificativaIn(BaseModel):

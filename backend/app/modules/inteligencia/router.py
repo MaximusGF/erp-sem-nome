@@ -86,9 +86,8 @@ def listar_compromissos(dossie_id: int | None = None, ctx: Contexto = Depends(pe
 
 @router.post("/compromissos", status_code=201)
 def criar_compromisso(dados: CompromissoIn, ctx: Contexto = Depends(perm(COMP, "incluir")), db: Session = Depends(get_db)):
-    from app.modules.formalizacao.models import DossieProjeto
-    if db.get(DossieProjeto, dados.dossie_id) is None:
-        raise RegraNegocio("Dossiê não encontrado")
+    from app.modules.formalizacao import service as _fs
+    _fs.dossie_visivel(db, ctx, dados.dossie_id)  # claude-2 — PT09 (27/11)
     c = cmp.novo_compromisso(db, ctx.coligada.id, dados, ctx.usuario.nome)
     cmp.snapshot_grafo(db, c.dossie_id, ctx.usuario.id)
     db.commit()
@@ -139,6 +138,8 @@ def remover_dependencia(id: int, ctx: Contexto = Depends(perm(COMP, "alterar")),
 
 @router.get("/dossies/{dossie_id}/grafo")
 def grafo(dossie_id: int, ctx: Contexto = Depends(perm(COMP, "consultar")), db: Session = Depends(get_db)):
+    from app.modules.formalizacao import service as _fs
+    _fs.dossie_visivel(db, ctx, dossie_id)  # claude-2 — PT09 (27/11)
     v = db.scalar(select(VersaoGrafo).where(VersaoGrafo.dossie_id == dossie_id).order_by(VersaoGrafo.numero.desc()))
     return {"versao": v.numero if v else None, "estado_validacao": v.estado_validacao if v else None,
             "compromissos": v.compromissos if v else [], "dependencias": v.dependencias if v else [], **cmp.saude_dossie(db, dossie_id)}
@@ -146,6 +147,8 @@ def grafo(dossie_id: int, ctx: Contexto = Depends(perm(COMP, "consultar")), db: 
 
 @router.get("/dossies/{dossie_id}/saude")
 def saude(dossie_id: int, ctx: Contexto = Depends(perm(COMP, "consultar")), db: Session = Depends(get_db)):
+    from app.modules.formalizacao import service as _fs
+    _fs.dossie_visivel(db, ctx, dossie_id)  # claude-2 — PT09 (27/11)
     return cmp.saude_dossie(db, dossie_id)
 
 
@@ -297,6 +300,7 @@ class PromessaIn(BaseModel):
 
 class AprovarPromessaIn(BaseModel):
     data_prometida: date | None = None
+    motivo: str | None = Field(default=None, max_length=300)  # claude-2 — V10-COM-06: vai no aviso ao cliente
 
 
 def _prom_out(p: PromessaEntrega) -> dict:
@@ -345,7 +349,7 @@ def aprovar_promessa(id: int, dados: AprovarPromessaIn, ctx: Contexto = Depends(
     p = db.get(PromessaEntrega, id)
     if p is None or p.coligada_id != ctx.coligada.id:
         raise HTTPException(404, "Promessa não encontrada")
-    prm.aprovar(db, p, dados.data_prometida, ctx.usuario.id)
+    prm.aprovar(db, p, dados.data_prometida, ctx.usuario.id, dados.motivo)
     db.commit()
     return _prom_out(p)
 
@@ -377,6 +381,8 @@ class RegraIn(BaseModel):
     custo_m2: Decimal = Decimal(0)
     desperdicio_percentual: Decimal = Decimal(0)
     embalagem_m2: Decimal | None = None
+    vigencia_inicio: date | None = None
+    vigencia_fim: date | None = None
 
 
 class ConfigIn(BaseModel):
@@ -388,6 +394,7 @@ def _regra_out(r: RegraConfigurador, ver_custo: bool) -> dict:
     d = {"id": r.id, "familia": r.familia, "versao": r.versao, "marca_id": r.marca_id, "modelos": r.modelos, "dimensoes": r.dimensoes,
          "acabamentos": r.acabamentos, "acionamentos": r.acionamentos, "preco_m2": r.preco_m2, "desperdicio_percentual": r.desperdicio_percentual,
          "embalagem_m2": r.embalagem_m2, "estado": r.estado,
+         "vigencia_inicio": r.vigencia_inicio, "vigencia_fim": r.vigencia_fim,
          "acessorios": [{k: v for k, v in a.items() if ver_custo or k != "custo"} for a in r.acessorios]}
     if ver_custo:
         d["custo_m2"] = r.custo_m2
@@ -515,3 +522,27 @@ def passaporte_publico(token: str, db: Session = Depends(get_db)):
     if p is None:
         raise HTTPException(404, "Passaporte não encontrado")
     return cfg.vista_passaporte(db, p, "PUBLICO")
+
+
+# claude-2 — V10 pacote C2: avisos de mudança de prazo e versões da promessa
+@router.get("/promessas/{id}/versoes")
+def versoes_promessa(id: int, ctx: Contexto = Depends(perm(PROM, "consultar")), db: Session = Depends(get_db)):
+    from app.modules.inteligencia.models import PromessaVersao
+    p = db.get(PromessaEntrega, id)
+    if p is None or p.coligada_id != ctx.coligada.id:
+        raise HTTPException(404, "Promessa não encontrada")
+    return [{"versao": v.versao, "data_estimada": v.data_estimada, "data_prometida": v.data_prometida, "motivo": v.motivo, "criado_em": v.criado_em}
+            for v in db.scalars(select(PromessaVersao).where(PromessaVersao.promessa_id == id).order_by(PromessaVersao.id))]
+
+
+@router.get("/comunicados-prazo")
+def comunicados_prazo(estado: str | None = None, ctx: Contexto = Depends(perm(PROM, "consultar")), db: Session = Depends(get_db)):
+    """Avisos de mudança de prazo ao cliente; `estado=PENDENTE` mostra os sem ciência."""
+    from app.modules.inteligencia.models import ComunicadoPrazo
+    st = select(ComunicadoPrazo).where(ComunicadoPrazo.coligada_id == ctx.coligada.id)
+    if estado:
+        st = st.where(ComunicadoPrazo.estado == estado)
+    return [{"id": c.id, "promessa_id": c.promessa_id, "versao_promessa": c.versao_promessa, "cliente_id": c.cliente_id,
+             "data_anterior": c.data_anterior, "data_nova": c.data_nova, "origem": c.origem, "motivo": c.motivo, "canais": c.canais,
+             "estado": c.estado, "ciencia_em": c.ciencia_em, "ciencia_versao": c.ciencia_versao, "resposta": c.resposta}
+            for c in db.scalars(st.order_by(ComunicadoPrazo.id.desc()).limit(300))]

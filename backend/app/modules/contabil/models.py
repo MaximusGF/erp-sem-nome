@@ -263,3 +263,20 @@ class EliminacaoConsolidacao(Timestamped, Base):
     valor: Mapped[Decimal] = mapped_column(Numeric(15, 2))  # positivo = reduz saldo devedor
     historico: Mapped[str] = mapped_column(String(200))
     usuario_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+
+
+# claude-2 — V10-CONT-03: calendário de fechamento com tarefas manuais, dono, prazo e dependência
+class TarefaFechamento(Timestamped, Base):
+    __tablename__ = "ctb_tarefas_fechamento"
+
+    coligada_id: Mapped[int] = mapped_column(ForeignKey("coligadas.id"), index=True)
+    competencia: Mapped[str] = mapped_column(String(7), index=True)  # AAAA-MM
+    tarefa: Mapped[str] = mapped_column(String(160))
+    responsavel_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"), index=True)
+    prazo: Mapped[date]
+    depende_de_id: Mapped[int | None] = mapped_column(ForeignKey("ctb_tarefas_fechamento.id"))
+    obrigatoria: Mapped[bool] = mapped_column(default=True, server_default="1")
+    estado: Mapped[str] = mapped_column(String(10), default="ABERTA", index=True)  # ABERTA | CONCLUIDA
+    evidencia: Mapped[str | None] = mapped_column(String(500))
+    concluida_em: Mapped[date | None]
+    concluida_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))

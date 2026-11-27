@@ -161,6 +161,9 @@ class NotificacaoAlertaBI(Base):
     destinatarios: Mapped[int] = mapped_column(default=0)
     reconhecido_por: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
     reconhecido_em: Mapped[datetime | None] = mapped_column(DateTime)
+    # claude-2 — V10 pacote E (V10-BI-03): falso positivo com motivo, para revisar o limiar
+    falso_positivo: Mapped[bool] = mapped_column(default=False)
+    motivo_falso_positivo: Mapped[str | None] = mapped_column(String(255))
 
 
 class RegraAnomaliaBI(Timestamped, Base):

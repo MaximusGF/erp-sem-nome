@@ -644,16 +644,23 @@ def historico_dia(conta_id: int, ctx: Contexto = Depends(perm(FEC, "consultar"))
 # ---- posição ------------------------------------------------------------------------------------------
 
 @router.get("/intradia")
-def intradia(data: date | None = None, ctx: Contexto = Depends(perm(POS, "consultar")), db: Session = Depends(get_db)):
-    return service.posicao_intradia(db, ctx.coligada.id, ctx.filiais_ids, data or date.today())
+def intradia(data: date | None = None, defasagem_dias_uteis: int = Query(3, ge=0, le=30),  # claude-2 — V10-FIN-05
+             ctx: Contexto = Depends(perm(POS, "consultar")), db: Session = Depends(get_db)):
+    from app.modules.tesouraria import cobrador
+    data = data or date.today()
+    return cobrador.anexar_fontes_posicao(db, ctx.coligada.id, service.posicao_intradia(
+        db, ctx.coligada.id, ctx.filiais_ids, data), data, defasagem_dias_uteis)
 
 
 @router.get("/fluxo-projetado")
 def fluxo(de: date, ate: date, pedidos: bool = True, recorrentes: bool = True,
+          defasagem_dias_uteis: int = Query(3, ge=0, le=30),  # claude-2 — V10-FIN-05
           ctx: Contexto = Depends(perm(POS, "consultar")), db: Session = Depends(get_db)):
     if (ate - de).days > 400:
         raise RegraNegocio("Período de até 400 dias")
-    return service.fluxo_projetado(db, ctx.coligada.id, ctx.filiais_ids, de, ate, pedidos, recorrentes)
+    from app.modules.tesouraria import cobrador
+    return cobrador.anexar_fontes_fluxo(db, ctx.coligada.id, service.fluxo_projetado(
+        db, ctx.coligada.id, ctx.filiais_ids, de, ate, pedidos, recorrentes), defasagem_dias_uteis)
 
 
 # ---- régua de cobrança ----------------------------------------------------------------------------
@@ -722,6 +729,89 @@ def executar_reguas(data: date | None = None, ctx: Contexto = Depends(perm(REG, 
     return r
 
 
+def _execucoes_da_filial(db: Session, ctx: Contexto, ids) -> set[int]:
+    """claude-2 — pentest PT19: a fila de cobrança listava títulos (cliente, documento, valor) de todas as empresas."""
+    from app.modules.tesouraria.models import ExecucaoRegua
+    ids = list(ids)
+    if not ids:
+        return set()
+    return set(db.scalars(select(ExecucaoRegua.id).join(Titulo, Titulo.id == ExecucaoRegua.titulo_id).where(
+        ExecucaoRegua.id.in_(ids), Titulo.filial_id.in_(ctx.filiais_ids))))
+
+
+def _exigir_execucao_da_filial(db: Session, ctx: Contexto, execucao_id: int) -> None:
+    if execucao_id not in _execucoes_da_filial(db, ctx, [execucao_id]):
+        raise HTTPException(404, "Ação da fila não encontrada")
+
+
 @router.get("/reguas/fila-manual")
 def fila_manual(ctx: Contexto = Depends(perm(REG, "consultar")), db: Session = Depends(get_db)):
-    return service.fila_manual(db)
+    itens = service.fila_manual(db)
+    minhas = _execucoes_da_filial(db, ctx, [i["execucao_id"] for i in itens])
+    return [i for i in itens if i["execucao_id"] in minhas]
+
+
+# claude-2 — V10 pacote E (V10-FIN-04): disputa de título
+class DisputaIn(BaseModel):
+    motivo: str = Field(min_length=3, max_length=255)
+    responsavel_id: int
+
+
+class DecisaoDisputaIn(BaseModel):
+    decisao: str
+    observacao: str = Field(min_length=3, max_length=200)
+
+
+@router.post("/titulos/{id}/disputa", status_code=201)
+def abrir_disputa(id: int, dados: DisputaIn, ctx: Contexto = Depends(perm(REG, "alterar")),
+                  db: Session = Depends(get_db)):
+    from app.modules.tesouraria import disputa
+    t = disputa.abrir(db, _titulo(db, id, ctx), dados.motivo, dados.responsavel_id, ctx.usuario.id)
+    db.commit()
+    return {"id": t.id, "em_disputa": t.em_disputa, "desde": t.disputa_desde}
+
+
+@router.post("/titulos/{id}/disputa/decidir")
+def decidir_disputa(id: int, dados: DecisaoDisputaIn, ctx: Contexto = Depends(perm(REG, "alterar")),
+                    db: Session = Depends(get_db)):
+    from app.modules.tesouraria import disputa
+    t = disputa.decidir(db, _titulo(db, id, ctx), dados.decisao, dados.observacao, ctx.usuario.id)
+    db.commit()
+    return {"id": t.id, "em_disputa": t.em_disputa}
+# claude-2 — V10 pacote E2 (AUT-048): fila manual atribuída ao cobrador, com prazo
+class AtribuirAcaoIn(BaseModel):
+    responsavel_id: int
+    prazo: date
+
+
+class ConcluirAcaoIn(BaseModel):
+    resultado: str = Field(min_length=3, max_length=120)
+
+
+@router.get("/reguas/fila-atribuida")
+def fila_atribuida(responsavel_id: int | None = None, incluir_concluidas: bool = False,
+                   ctx: Contexto = Depends(perm(REG, "consultar")), db: Session = Depends(get_db)):
+    from app.modules.tesouraria import cobrador
+    itens = cobrador.fila_atribuida(db, responsavel_id, incluir_concluidas)
+    minhas = _execucoes_da_filial(db, ctx, [i["execucao_id"] for i in itens])
+    return [i for i in itens if i["execucao_id"] in minhas]
+
+
+@router.post("/reguas/fila-manual/{execucao_id}/atribuir")
+def atribuir_acao(execucao_id: int, dados: AtribuirAcaoIn, ctx: Contexto = Depends(perm(REG, "alterar")),
+                  db: Session = Depends(get_db)):
+    from app.modules.tesouraria import cobrador
+    _exigir_execucao_da_filial(db, ctx, execucao_id)
+    a = cobrador.atribuir(db, execucao_id, dados.responsavel_id, dados.prazo, ctx.usuario.id)
+    db.commit()
+    return {"execucao_id": a.execucao_id, "responsavel_id": a.responsavel_id, "prazo": a.prazo}
+
+
+@router.post("/reguas/fila-manual/{execucao_id}/concluir")
+def concluir_acao(execucao_id: int, dados: ConcluirAcaoIn, ctx: Contexto = Depends(perm(REG, "alterar")),
+                  db: Session = Depends(get_db)):
+    from app.modules.tesouraria import cobrador
+    _exigir_execucao_da_filial(db, ctx, execucao_id)
+    a = cobrador.concluir(db, execucao_id, dados.resultado)
+    db.commit()
+    return {"execucao_id": a.execucao_id, "concluida_em": a.concluida_em}

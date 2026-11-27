@@ -209,6 +209,7 @@ export function EapProjeto() {
   const abrir = (id: number) => api(`/projetos/atividades/${id}`).then(setSel).catch(e => setErro(e.message))
   const acao = (caminho: string, body: any) => tentar(() => api(`/projetos/atividades/${sel.id}/${caminho}`, { body }), setErro, () => { carregar(); abrir(sel.id) })
   const salvar = () => tentar(() => api(form.id ? `/projetos/atividades/${form.id}` : '/projetos/atividades', { method: form.id ? 'PUT' : 'POST', body: {
+    origem_tipo: form.origem_tipo || null, origem_id: form.origem_tipo ? n(form.origem_id) : null, // claude-2 — V10 B2 (AUT-035)
     projeto_id: Number(projeto), codigo: form.codigo, pai_id: n(form.pai_id), descricao: form.descricao, marco: form.marco, entregavel: form.entregavel, esforco_previsto: Number(form.esforco_previsto || 0),
     custo_previsto: Number(form.custo_previsto || 0), inicio_previsto: form.inicio_previsto || null, fim_previsto: form.fim_previsto || null,
     dependencias: form.dependencias.map((d: any) => ({ antecessora_id: n(d.antecessora_id), tipo: d.tipo || 'FS', defasagem_dias: Number(d.defasagem_dias || 0) })) } }), setErro, r => { setForm(null); carregar(); abrir(r.id) })
@@ -223,7 +224,7 @@ export function EapProjeto() {
         <tbody>{lista.map(a => <tr key={a.id} className={`clicavel${sel?.id === a.id ? ' selecionada' : ''}`} onClick={() => abrir(a.id)}><td>{a.resumo ? <b>{a.codigo}</b> : a.codigo}</td><td>{a.pai}</td><td>{a.entregavel}</td><td>{a.marco ? 'sim' : ''}</td><td className="num">{num(a.esforco_previsto, 1)}</td><td className="num">{brl(a.custo_previsto)}</td><td>{dataBR(a.inicio_previsto)}</td><td>{dataBR(a.fim_previsto)}</td><td className="num">{num(a.percentual_concluido, 0)}</td><td><Situacao s={a.status} /></td></tr>)}</tbody></table>
         {lista.length === 0 && <div className="vazio">EAP vazia.</div>}</div>}
       {sel && <>
-        <h2>{sel.codigo} · {sel.entregavel}{sel.resumo && ' · resumo'}</h2>
+        <h2>{sel.codigo} · {sel.entregavel}{sel.resumo && ' · resumo'}{sel.previsao_estimada && ' · previsão estimada (evento externo)'}</h2>
         <div className="botoes">
           {sel.status === 'PLANEJADA' && pode('PRJ_EAP', 'alterar') && <button onClick={() => { setForm({ ...sel, pai_id: sel.pai_id ?? '', inicio_previsto: sel.inicio_previsto ?? '', fim_previsto: sel.fim_previsto ?? '', dependencias: sel.dependencias.map((d: any) => ({ antecessora_id: d.antecessora_id, tipo: d.tipo, defasagem_dias: d.defasagem_dias })) }) }}>Alterar</button>}
           {sel.status === 'PLANEJADA' && pode('PRJ_EAP', 'executar') && <button className="primario" onClick={() => acao('iniciar', { data: hoje() })}>Iniciar</button>}
@@ -251,6 +252,8 @@ export function EapProjeto() {
           <label>Início previsto<input type="date" value={form.inicio_previsto} onChange={e => setForm({ ...form, inicio_previsto: e.target.value })} /></label>
           <label>Fim previsto<input type="date" value={form.fim_previsto} onChange={e => setForm({ ...form, fim_previsto: e.target.value })} /></label>
           <label>Esforço previsto (h)<input type="number" step="0.5" value={form.esforco_previsto} onChange={e => setForm({ ...form, esforco_previsto: e.target.value })} /></label>
+          <label>Documento de origem<select value={form.origem_tipo ?? ''} onChange={e => setForm({ ...form, origem_tipo: e.target.value })}><option value="">Nenhum</option><option value="ORDEM_COMPRA">Ordem de compra</option><option value="ORDEM_SERVICO">Ordem de serviço</option><option value="AMBIENTE_ENGENHARIA">Ambiente da engenharia</option></select></label>
+          {form.origem_tipo && <label>Nº do documento<input type="number" value={form.origem_id ?? ''} onChange={e => setForm({ ...form, origem_id: e.target.value })} /></label>}
         </div>}
         <h3 className="secao-form">Valores e cálculos</h3>{<div className="form"><label>Custo previsto<input type="number" step="0.01" value={form.custo_previsto} onChange={e => setForm({ ...form, custo_previsto: e.target.value })} /></label></div>}
         <h3 className="secao-form">Dependências</h3>{<Grade cad={cad} linhas={form.dependencias} setLinhas={l => setForm({ ...form, dependencias: l })} nova={{ antecessora_id: '', tipo: 'FS', defasagem_dias: 0 }}
@@ -781,12 +784,17 @@ export function EntregasProjeto() {
         <div className="botoes">
           {['RASCUNHO', 'RECUSADA'].includes(sel.status) && pode('PRJ_ENTREGAS', 'alterar') && <button onClick={() => { setFormProjeto(String(sel.projeto_id)); setForm({ ...sel, atividade_id: sel.atividade_id ?? '', termo_assinado: sel.termo_assinado ?? '', pendencias: sel.pendencias ?? '', checkpoints: sel.checkpoints.map((c: any) => ({ criterio: c.criterio, evidencia: c.evidencia, resultado: c.resultado })) }) }}>Alterar</button>}
           {sel.status === 'RASCUNHO' && pode('PRJ_ENTREGAS', 'registrar') && <button className="primario" onClick={() => acao('registrar')}>Registrar entrega</button>}
-          {sel.status === 'ENTREGUE' && pode('PRJ_ENTREGAS', 'aceitar') && <button className="primario" onClick={() => setAceite({ termo_assinado: sel.termo_assinado ?? '', pendencias: '', com_ressalva: false, data: hoje(), resultados: Object.fromEntries(sel.checkpoints.map((c: any) => [c.id, c.resultado === 'PENDENTE' ? 'CONFORME' : c.resultado])) })}>Registrar aceite</button>}
+          {sel.status === 'ENTREGUE' && pode('PRJ_ENTREGAS', 'aceitar') && <button className="primario" onClick={() => setAceite({ termo_assinado: sel.termo_assinado ?? '', pendencias: '', ressalvas: [], com_ressalva: false, data: hoje(), resultados: Object.fromEntries(sel.checkpoints.map((c: any) => [c.id, c.resultado === 'PENDENTE' ? 'CONFORME' : c.resultado])) })}>Registrar aceite</button>}
           {sel.status === 'ENTREGUE' && pode('PRJ_ENTREGAS', 'recusar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo da recusa:'); if (m) acao('recusar', { motivo: m }) }}>Recusar</button>}
           {['RASCUNHO', 'RECUSADA'].includes(sel.status) && pode('PRJ_ENTREGAS', 'cancelar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo do cancelamento:'); if (m) acao('cancelar', { motivo: m }) }}>Cancelar</button>}
         </div>
         <div className="tabela"><table><thead><tr><th>Critério</th><th>Evidência</th><th>Resultado</th></tr></thead>
           <tbody>{sel.checkpoints.map((c: any) => <tr key={c.id}><td>{c.criterio}</td><td>{c.evidencia}</td><td><Situacao s={c.resultado} /></td></tr>)}</tbody></table></div>
+        {sel.ressalvas?.length > 0 && <><h2>Ressalvas do aceite</h2><div className="tabela"><table><thead><tr><th>Ressalva</th><th>Prazo</th><th>Situação</th><th>Pós-venda</th><th></th></tr></thead>
+          <tbody>{sel.ressalvas.map((r: any) => <tr key={r.id}><td>{r.descricao}</td><td>{dataBR(r.prazo)}</td><td><Situacao s={r.estado} /></td>
+            <td>{r.chamado_id ? `chamado #${r.chamado_id}` : 'sem destino'}</td>
+            <td className="acoes">{r.estado === 'ABERTA' && !r.chamado_id && pode('PRJ_ENTREGAS', 'aceitar') && <button className="pequeno" onClick={() => tentar(() => api(`/projetos/entregas/ressalvas/${r.id}/transferir`, { body: {} }), setErro, () => abrir(sel.id))}>Abrir chamado</button>}
+              {r.estado === 'ABERTA' && pode('PRJ_ENTREGAS', 'aceitar') && <button className="pequeno" onClick={() => tentar(() => api(`/projetos/entregas/ressalvas/${r.id}/resolver`, { body: {} }), setErro, () => abrir(sel.id))}>Resolvida</button>}</td></tr>)}</tbody></table></div></>}
         {termo && <><h2>Termo de entrega</h2><pre className="card" style={{ whiteSpace: 'pre-wrap' }}>{termo}</pre></>}
         <Eventos eventos={sel.eventos} />
       </>}
@@ -798,9 +806,19 @@ export function EntregasProjeto() {
           <label className="span2">Termo assinado *<input value={aceite.termo_assinado} onChange={e => setAceite({ ...aceite, termo_assinado: e.target.value })} /></label>
           <label>Data do aceite<input type="date" value={aceite.data} onChange={e => setAceite({ ...aceite, data: e.target.value })} /></label>
           <label className="check"><input type="checkbox" checked={aceite.com_ressalva} onChange={e => setAceite({ ...aceite, com_ressalva: e.target.checked })} /> Com ressalva</label>
-          {aceite.com_ressalva && <label className="span4">Pendências *<textarea rows={2} value={aceite.pendencias} onChange={e => setAceite({ ...aceite, pendencias: e.target.value })} /></label>}
+          {aceite.com_ressalva && <label className="span4">Pendências {aceite.ressalvas.length === 0 && '*'}<textarea rows={2} value={aceite.pendencias} onChange={e => setAceite({ ...aceite, pendencias: e.target.value })} /></label>}
         </div>
+        {/* claude-2 — V10 pacote B2 (V10-PROJ-05): punch list; cada ressalva vira chamado no pós-venda */}
+        {aceite.com_ressalva && <>
+          <h3 className="secao-form">Ressalvas com prazo (viram chamado no pós-venda)</h3>
+          {aceite.ressalvas.map((r: any, i: number) => <div className="form" key={i}>
+            <label className="span3">Ressalva<input value={r.descricao} onChange={e => setAceite({ ...aceite, ressalvas: aceite.ressalvas.map((x: any, j: number) => j === i ? { ...x, descricao: e.target.value } : x) })} /></label>
+            <label>Prazo<input type="date" value={r.prazo} onChange={e => setAceite({ ...aceite, ressalvas: aceite.ressalvas.map((x: any, j: number) => j === i ? { ...x, prazo: e.target.value } : x) })} /></label>
+            <button type="button" className="pequeno" onClick={() => setAceite({ ...aceite, ressalvas: aceite.ressalvas.filter((_: any, j: number) => j !== i) })}>Remover</button></div>)}
+          <button type="button" onClick={() => setAceite({ ...aceite, ressalvas: [...aceite.ressalvas, { descricao: '', prazo: hoje(15) }] })}>Adicionar ressalva</button>
+        </>}
         <div className="botoes"><button onClick={() => setAceite(null)}>Cancelar</button><button className="primario" onClick={() => acao('aceitar', { termo_assinado: aceite.termo_assinado || null, pendencias: aceite.pendencias || null, com_ressalva: aceite.com_ressalva, data: aceite.data || null,
+          ressalvas: aceite.com_ressalva ? aceite.ressalvas.filter((r: any) => r.descricao.trim()).map((r: any) => ({ descricao: r.descricao, prazo: r.prazo })) : [],
           resultados: Object.entries(aceite.resultados).map(([id, resultado]) => ({ id: Number(id), resultado })) }, () => setAceite(null))}>Registrar aceite</button></div>
       </Modal>}
       {form && <Modal largo titulo={form.id ? `Entrega ${form.numero}` : 'Nova entrega'} onFechar={() => setForm(null)}>

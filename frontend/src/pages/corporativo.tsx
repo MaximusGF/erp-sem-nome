@@ -548,7 +548,7 @@ export function MinhasPoliticas() {
         <tbody>{lista.map(p => (
           <tr key={p.id}><td>{p.codigo}</td><td>{p.titulo}</td><td>{p.tipo}</td><td>{p.revisao}</td><td>{dataBR(p.aprovada_em)}</td>
             <td>{p.pendente ? <span className="status ABERTO">PENDENTE</span> : <span className="status FATURADO">REGISTRADA</span>}</td>
-            <td className="acoes"><button className="pequeno" onClick={() => setAberta(p)}>Ler</button></td></tr>
+            <td className="acoes"><button className="pequeno" onClick={() => { setAberta(p); if (p.pendente) api(`/corporativo/politicas/${p.id}/visualizar`, { method: 'POST' }).catch(() => undefined) /* V10 F25: leitura registrada antes da ciência */ }}>Ler</button></td></tr>
         ))}</tbody>
       </table>{lista.length === 0 && <div className="vazio">Nenhuma política vigente.</div>}</div>
       {aberta && <Modal titulo={`${aberta.codigo} — ${aberta.titulo} (rev. ${aberta.revisao})`} onFechar={() => setAberta(null)} largo>

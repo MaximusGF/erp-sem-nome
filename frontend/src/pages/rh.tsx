@@ -6,6 +6,7 @@ import { useAuth } from '../auth'
 import { Holerite } from './folha'
 import { avisar, confirmar, pedirTexto } from '../components/Dialogo'
 import { rotuloCodigo } from '../rotulos'
+import { CadastroRostoModal } from './ponto_facial'  // claude-2 — rosto do ponto cadastrado na própria admissão
 
 const anoAtual = Number(hoje().slice(0, 4))
 const mesAtual = Number(hoje().slice(5, 7))
@@ -359,8 +360,12 @@ export function Admissoes() {
   const acao = async (a: any, nome: string, opcoes: any) => {
     setErro('')
     const r = await acaoEstado(`/folha/admissoes/${a.id}/${nome}`, opcoes, setErro)
-    if (r) { adm.carregar(); if (nome === 'efetivar') setResultado(r) }
+    if (r) { adm.carregar(); if (nome === 'efetivar') setResultado({ ...r, adm: a }) }
   }
+  // claude-2 — o rosto do ponto faz parte da admissão: cadastrado logo depois de efetivar (com o colaborador presente)
+  const [rosto, setRosto] = useState<any>(null)
+  const pessoaDoRosto = (a: any, funcionarioId: number, temUsuario: boolean) =>
+    ({ id: funcionarioId, nome: a.nome, matricula: a.matricula, cargo: a.cargo, departamento: deps.find(d => d.id === a.departamento_id)?.descricao, tem_usuario: temUsuario })
   const campo = (k: string, r: string, props: any = {}) => <label className={props.className ?? 'span1'}>{r}<input value={form[k] ?? ''} onChange={e => setForm({ ...form, [k]: e.target.value })} {...props} /></label>
   return <>
     <div className="topo"><h1>Admissão</h1>{pode('RH_ADMISSOES', 'incluir') && <button className="primario" onClick={() => { setErro(''); setAba('contexto'); setForm(novo()) }}>Nova admissão</button>}</div>
@@ -372,7 +377,9 @@ export function Admissoes() {
         <td className="acoes">{a.status === 'RASCUNHO' && <>
           {pode('RH_ADMISSOES', 'alterar') && <button className="pequeno" onClick={() => { setErro(''); setAba('contexto'); setForm({ ...a, documentos: a.documentos.map((d: any) => ({ ...d })) }) }}>Editar</button>}
           {pode('RH_ADMISSOES', 'efetivar') && <button className="pequeno primario" onClick={() => acao(a, 'efetivar', { confirmar: 'Efetivar a admissão? O funcionário será cadastrado e o S-2200 gerado.' })}>Efetivar</button>}
-          {pode('RH_ADMISSOES', 'cancelar') && <button className="pequeno perigo" onClick={() => acao(a, 'cancelar', { motivo: 'Motivo do cancelamento' })}>Cancelar</button>}</>}</td></tr>)}</tbody></table>
+          {pode('RH_ADMISSOES', 'cancelar') && <button className="pequeno perigo" onClick={() => acao(a, 'cancelar', { motivo: 'Motivo do cancelamento' })}>Cancelar</button>}</>}
+          {a.status === 'CONCLUIDA' && a.funcionario_id && (a.tem_rosto ? <span className="status APROVADO">Rosto do ponto cadastrado</span>
+            : pode('RH_PONTO', 'incluir') && <button className="pequeno" onClick={() => setRosto(pessoaDoRosto(a, a.funcionario_id, !!a.usuario_id))}>Cadastrar rosto do ponto</button>)}{/* claude-2 */}</td></tr>)}</tbody></table>
       {adm.lista.length === 0 && <div className="vazio">Nenhuma admissão.</div>}</div>
     {form && <Modal largo titulo={form.id ? `Admissão ${form.numero}` : 'Nova admissão'} onFechar={() => setForm(null)}>
       {erro && <div className="erro" style={{ whiteSpace: 'pre-wrap' }}>{erro}</div>}
@@ -416,7 +423,10 @@ export function Admissoes() {
     {resultado && <Modal estreito titulo="Admissão efetivada" onFechar={() => setResultado(null)}>
       <p>Funcionário cadastrado (#{resultado.funcionario_id}). Evento S-2200 gerado para o eSocial.</p>
       {resultado.senha_provisoria && <p>Conta criada. Senha provisória (exibida uma única vez): <strong>{resultado.senha_provisoria}</strong></p>}
-      <div className="botoes"><button onClick={() => setResultado(null)}>Fechar</button></div></Modal>}
+      {pode('RH_PONTO', 'incluir') && <p className="muted">Último passo: com o colaborador presente, cadastre o rosto dele para o ponto. Se ele não estiver aqui agora, faça depois pela lista de admissões concluídas.</p>}{/* claude-2 */}
+      <div className="botoes"><button onClick={() => setResultado(null)}>Fechar</button>
+        {pode('RH_PONTO', 'incluir') && resultado.adm && <button className="primario" onClick={() => { setRosto(pessoaDoRosto(resultado.adm, resultado.funcionario_id, !!resultado.usuario_id)); setResultado(null) }}>Cadastrar o rosto agora</button>}</div></Modal>}
+    {rosto && <CadastroRostoModal quem={rosto} onFechar={() => setRosto(null)} onCadastrado={() => adm.carregar()} />}{/* claude-2 */}
   </>
 }
 

@@ -1,3 +1,5 @@
+import { limparInstantaneos } from './offline_sw' // claude-2 — V10 B2 (AUT-033)
+
 const TOKEN_KEY = 'erp_token'
 const FILIAL_KEY = 'erp_filial'
 const COLIGADA_KEY = 'erp_coligada'
@@ -21,6 +23,7 @@ export const getColigada = () => ler(COLIGADA_KEY)
 export const setColigada = (id: string | null) => gravar(COLIGADA_KEY, id)
 
 export function sair() {
+  limparInstantaneos() // claude-2 — V10 B2 (AUT-033)
   setToken(null)
   setColigada(null)
   setFilial(null)

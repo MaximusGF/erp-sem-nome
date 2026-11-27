@@ -15,6 +15,10 @@ from app.modules.seguranca.service import Contexto, get_ctx
 
 router = APIRouter(prefix="/expansao", tags=["Expansão — marketing, showroom, PLM, PMO, inovação, BPM e TI"])
 
+# claude-2 — V10 pacote C3: consultas novas, antes das rotas genéricas /{tipo}/...
+from app.modules.expansao.c3_rotas import router as _rotas_c3  # noqa: E402
+router.include_router(_rotas_c3)
+
 DOMINIOS = {"EXP_MARKETING": "Marketing e eventos", "EXP_SHOWROOM": "Operação de showroom", "EXP_PLM": "Desenvolvimento de produtos e PLM",
             "EXP_PMO": "PMO e estratégia", "EXP_INOVACAO": "Inovação e melhoria contínua", "EXP_BPM": "Redesenho de processos (BPM)",
             "EXP_TI": "Mudança e liberação de TI"}

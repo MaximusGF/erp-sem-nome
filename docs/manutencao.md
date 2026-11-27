@@ -129,3 +129,12 @@ Nenhuma coluna nova em tabela existente.
   arrastar no calendário.
 - **Manutenção patrimonial (ERP-0229)**: continua no patrimônio para o bem sem equipamento; as duas não rodam juntas
   no mesmo bem (a execução de uma recusa a outra).
+
+## V10 — pacote B
+
+- **Contador por equipamento**: a leitura (horímetro) é registrada; plano com gatilho por uso gera 1 OS preventiva;
+  leitura menor que a anterior é recusada (AUT-030).
+- **Incidentes**: 3 paradas do equipamento em 30 dias geram OS preditiva (rotina `manutencao_incidentes`, V10-SUP-01).
+- Parada por quebra na Produção abre solicitação ligada ao equipamento e o centro fica interditado para apontamento até
+  a OS ser concluída (V10-PROD-05). Sensores de vibração dependem de contratação; hoje a leitura é manual ou importada.
+- Dev: `manutencao/gatilhos_v10.py`, `producao/manutencao_v10.py`; testes `test_v10_B_manutencao_uso.py`, `test_v10_B_parada_manutencao.py`.

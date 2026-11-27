@@ -286,6 +286,8 @@ def salvar_plano(db: Session, filiais: list[int], dados, usuario_id: int, p: Pla
         raise RegraNegocio("Próxima execução no passado")
     if e.pecas and not (dados.materiais_estimados or "").strip():
         raise RegraNegocio("Informe os materiais estimados: o equipamento tem peças compatíveis cadastradas")
+    if bool(dados.gatilho_uso_intervalo) != bool(dados.gatilho_uso_unidade):
+        raise RegraNegocio("Gatilho por uso: informe o intervalo e a unidade (horas, ciclos ou km)")
     novo = p is None
     if novo:
         p = PlanoPreventivo(filial_id=e.filial_id, numero=proximo_numero(db, e.filial_id, "MAN-PLN"),
@@ -346,6 +348,23 @@ def reprogramar_plano(db: Session, p: PlanoPreventivo, nova_data: date, motivo: 
     return p
 
 
+def os_do_plano(db: Session, p: PlanoPreventivo, e: Equipamento, inicio: datetime, usuario_id: int | None,
+                origem: str = "PLANO") -> OrdemManutencao:
+    """Cria a OS preventiva do plano (usada pela rotina de calendário e pelo gatilho por uso)."""
+    o = OrdemManutencao(filial_id=p.filial_id, numero=proximo_numero(db, p.filial_id, "MAN-OS"),
+                        tipo="PREVENTIVA", origem=origem, plano_id=p.id, equipamento_id=e.id,
+                        descricao_servico=f"Preventiva {p.descricao}\nChecklist: {p.checklist}",
+                        equipe_designada=p.tecnico_equipe, prioridade=p.prioridade, inicio_previsto=inicio,
+                        fim_previsto=inicio + timedelta(hours=float(p.tempo_padrao_horas)), status="ABERTA",
+                        valor_terceiros=ZERO, criado_por=usuario_id)
+    o.operacoes.extend(OperacaoOrdem(atividade=f"{t.etapa}. {t.descricao} — aceite: {t.criterio_aceite}"[:200],
+                                     tecnico=p.tecnico_equipe, horas=t.tempo_horas, status="PENDENTE")
+                       for t in p.tarefas)
+    db.add(o)
+    db.flush()
+    return o
+
+
 def gerar_preventivas(db: Session, filiais: list[int], ate: date | None, usuario_id: int | None,
                       plano_id: int | None = None) -> list[OrdemManutencao]:
     """OS preventiva de cada plano ativo com execução até `ate` (sem duplicar: um plano tem uma OS em aberto)."""
@@ -364,18 +383,7 @@ def gerar_preventivas(db: Session, filiais: list[int], ate: date | None, usuario
         e = db.get(Equipamento, p.equipamento_id)
         if e.status == "INATIVO":
             continue
-        inicio = datetime.combine(p.proxima_execucao, time(8, 0))
-        o = OrdemManutencao(filial_id=p.filial_id, numero=proximo_numero(db, p.filial_id, "MAN-OS"),
-                            tipo="PREVENTIVA", origem="PLANO", plano_id=p.id, equipamento_id=e.id,
-                            descricao_servico=f"Preventiva {p.descricao}\nChecklist: {p.checklist}",
-                            equipe_designada=p.tecnico_equipe, prioridade=p.prioridade, inicio_previsto=inicio,
-                            fim_previsto=inicio + timedelta(hours=float(p.tempo_padrao_horas)), status="ABERTA",
-                            valor_terceiros=ZERO, criado_por=usuario_id)
-        o.operacoes.extend(OperacaoOrdem(atividade=f"{t.etapa}. {t.descricao} — aceite: {t.criterio_aceite}"[:200],
-                                         tecnico=p.tecnico_equipe, horas=t.tempo_horas, status="PENDENTE")
-                           for t in p.tarefas)
-        db.add(o)
-        db.flush()
+        o = os_do_plano(db, p, e, datetime.combine(p.proxima_execucao, time(8, 0)), usuario_id)
         programada = p.proxima_execucao
         p.proxima_execucao = somar_periodo(programada, p.periodicidade)
         evento(db, "ORDEM", o.id, "Gerada", f"OS {o.numero} pelo plano {p.numero} para {programada:%d/%m/%Y}",
@@ -847,7 +855,7 @@ def concluir_ordem(db: Session, o: OrdemManutencao, dados, usuario_id: int) -> O
             total=o.valor_terceiros, vencimentos=[o.vencimento_terceiros or date.today()], origem=ORIGEM_OS,
             origem_id=o.id, historico=f"Serviço de terceiro na OS de manutenção {o.numero} — {e.codigo} "
                                       f"{o.documento_terceiros or ''}"[:200])
-        o.titulo_id = titulos[0].id
+        o.titulo_id = titulos[0].id if titulos else None  # claude-2 — financeiro pode estar desligado
     _liberar_reservas(db, o, f"Saldo não consumido na OS {o.numero}", usuario_id)
     _encerrar_paradas_da_ordem(db, o, o.concluida_em, usuario_id)
     _status_apos_manutencao(db, e, o.situacao_anterior)
@@ -1275,7 +1283,7 @@ def medir_contrato(db: Session, c: ContratoManutencao, dados, usuario_id: int) -
         parceiro_id=c.prestador_id, natureza_id=c.natureza_id or p.natureza_pagar_id, emissao=date.today(),
         total=total, vencimentos=[dados.vencimento], origem=ORIGEM_CONTRATO, origem_id=m.id,
         historico=f"Contrato de manutenção {c.numero} — competência {dados.competencia}"[:200])
-    m.titulo_id = titulos[0].id
+    m.titulo_id = titulos[0].id if titulos else None  # claude-2 — financeiro pode estar desligado
     for ch in chamados:
         ch.medicao_id = m.id
     evento(db, "CONTRATO", c.id, "Medição", f"{dados.competencia}: {total} ({len(chamados)} chamado(s), "

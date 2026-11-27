@@ -430,6 +430,13 @@ function Visitas({ c, ref_, acao }: { c: any; ref_: Ref; acao: any }) {
     setNovo({ etapa, ambiente_ids: ids, data_desejada: hoje(7), hora_desejada: '09:00', justificativa: '', desvio_id: null,
       origem_id: origem?.id ?? null, observacao: '' })
   }
+  // claude-2 — V10 pacote B2 (AUT-032): janelas livres (dias regulares com vaga) para escolher com um toque
+  const [janelas, setJanelas] = useState<any[]>([])
+  const etapaNovo = novo?.etapa
+  useEffect(() => {
+    if (!etapaNovo) { setJanelas([]); return }
+    api<any>(`${E}/contratos/${c.id}/janelas?etapa=${etapaNovo}&dias=21`).then(r => setJanelas(r.janelas ?? [])).catch(() => setJanelas([]))
+  }, [etapaNovo, c.id])
   const desviosAbertos = c.desvios.filter((d: any) => d.estado === 'ABERTO' && !['LIBERACAO_ANTECIPADA', 'PASSAGEM_PARCIAL'].includes(d.tipo))
 
   return (
@@ -463,6 +470,10 @@ function Visitas({ c, ref_, acao }: { c: any; ref_: Ref; acao: any }) {
             <label className="span1">Data desejada<input type="date" min={hoje()} value={novo.data_desejada} onChange={e => setNovo({ ...novo, data_desejada: e.target.value })} /></label>
             <label className="span1">Horário<input type="time" value={novo.hora_desejada} onChange={e => setNovo({ ...novo, hora_desejada: e.target.value })} /></label>
           </div>
+          {janelas.length > 0 && <><strong>Janelas livres</strong>
+            <div className="chips">{janelas.slice(0, 6).flatMap((j: any) => j.vagas.slice(0, 2).map((v: any) =>
+              <button type="button" key={`${j.data}${v.hora}${v.conferente_id}`} className="pequeno"
+                onClick={() => setNovo({ ...novo, data_desejada: j.data, hora_desejada: v.hora })}>{dataBR(j.data)} {v.hora} · {v.conferente}</button>))}</div></>}
           <p className="muted">Dias regulares: {ref_.configuracao.dias_regulares.map(d => DIAS_SEMANA[d]).join(', ')} · antecedência mínima de {ref_.configuracao.antecedencia_dias_uteis} dias úteis.
             {' '}{regularidade(ref_, novo.data_desejada)}</p>
           <strong>Ambientes</strong>

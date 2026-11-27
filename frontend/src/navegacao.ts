@@ -27,6 +27,9 @@ export const AREAS: Area[] = [
         ['/rh/meu-onboarding', 'Meu onboarding e tarefas de integração', 'PAINEL']] },
       { nome: 'Empresa e conta', telas: [['/portal/politicas', 'Políticas da empresa', 'PAINEL'], ['/seguranca/mfa', 'Meu MFA', 'PAINEL']] },
       { nome: 'Comunicação', telas: [['/chat', 'Chat interno', 'CHAT_INTERNO']] },
+      { nome: 'Caixa e avisos', telas: [['/meu-espaco/caixa', 'Minha caixa', 'PAINEL'], ['/meu-espaco/avisos', 'Avisos', 'PAINEL'], ['/meu-espaco/ponto', 'Meu ponto', 'RH_PORTAL'], ['/meu-espaco/dossie', 'Meu dossiê', 'RH_PORTAL']] }, // claude-2 — V10 pacote D
+      { nome: 'Meu espaço (início, jornada, documentos)', telas: [['/meu-espaco', 'Início', 'PAINEL'], ['/meu-espaco/jornada', 'Minha jornada e ponto', 'RH_PORTAL'], ['/meu-espaco/documentos', 'Meus documentos', 'PAINEL'], ['/meu-espaco/perfil', 'Meu perfil e acessos', 'PAINEL']] }, // claude-2 — V10 pacote D2
+      { nome: 'Ponto facial (piloto)', telas: [['/meu-espaco/ponto-facial', 'Bater ponto com o rosto', 'RH_PORTAL'], ['/folha/ponto-facial/minha-area', 'Ponto da minha equipe (gestor)', 'RH_PORTAL']] }, // claude-2 — ponto facial (piloto)
     ],
   },
   // ---- Operação ------------------------------------------------------------------------------------------------
@@ -38,11 +41,13 @@ export const AREAS: Area[] = [
         ['/comercial/formalizacoes', 'Formalização de vendas', 'CML_FORMALIZACOES'], ['/comercial/dossies', 'Dossiês de projeto', 'CML_DOSSIES'],
         ['/comercial/orcamentos', 'Orçamentos Salesforce/Focco', 'CML_FORMALIZACOES'], ['/comercial/marcas', 'Marcas e fluxos', 'CML_ESTRUTURA']] },
       { nome: 'Funil e carteira', telas: [['/crm/leads', 'Leads', 'CRM_LEADS'], ['/crm/oportunidades', 'Oportunidades (kanban)', 'CRM_OPORTUNIDADES'],
-        ['/crm/carteira', 'Carteira de clientes', 'CRM_CARTEIRA'], ['/crm/orcamentos', 'Orçamentos de venda', 'CRM_ORCAMENTOS'],
+        ['/crm/carteira', 'Carteira de clientes', 'CRM_CARTEIRA'], ['/crm/arquitetos', 'Ficha do arquiteto', 'CRM_CARTEIRA'], ['/crm/qr-evento', 'QR do evento (check-in)', 'CRM_LEADS'], // claude-2 — V10 pacote C
+         ['/crm/orcamentos', 'Orçamentos de venda', 'CRM_ORCAMENTOS'],
         ['/crm/metas', 'Metas de vendas', 'CRM_METAS'], ['/crm/equipes', 'Equipes e canais', 'CRM_EQUIPES'], ['/crm/revops', 'Revenue operations', 'CRM_REVOPS']] },
       { nome: 'Preço e margem', telas: [['/vendas/tabelas', 'Tabelas de preço', 'COM_TABELAS'], ['/crm/politicas-desconto', 'Política de descontos', 'CRM_DESCONTOS'],
         ['/crm/simulador', 'Simulador de margem', 'CRM_SIMULADOR'], ['/crm/catalogo-b2b', 'Catálogo B2B', 'CRM_CATALOGO']] },
-      { nome: 'Pedido, faturamento e entrega', telas: [['/vendas', 'Pedidos e notas de venda', 'MOV_VENDA'],
+      { nome: 'Pedido, faturamento e entrega', telas: [['/vendas', 'Pedidos e notas de venda', 'MOV_VENDA|COMERCIAL'],  // claude-2 — '|módulo': tela compartilhada com o Fiscal
+       
         ['/crm/reservas', 'Reserva e disponibilidade', 'CRM_RESERVAS'], ['/crm/separacao', 'Separação de vendas', 'CRM_SEPARACAO'],
         ['/crm/faturamento', 'Faturamento agrupado', 'CRM_FATURAMENTO'], ['/crm/expedicao', 'Expedição comercial', 'CRM_EXPEDICAO']] },
       { nome: 'Pós-venda e comissões', telas: [['/crm/trocas', 'Devoluções e trocas', 'CRM_TROCAS'], ['/crm/garantias', 'Pós-venda e garantia', 'CRM_GARANTIAS'],
@@ -63,6 +68,8 @@ export const AREAS: Area[] = [
         ['/servicos/agenda', 'Agenda de técnicos', 'SRV_AGENDA'], ['/servicos/execucao', 'Execução e checklist', 'SRV_ORDENS'],
         ['/servicos/faturamento', 'Faturamento de serviços', 'SRV_FATURAMENTO'], ['/servicos/garantias', 'Garantias', 'SRV_GARANTIAS'],
         ['/servicos/catalogo', 'Catálogo de serviços', 'SRV_CATALOGO']] },
+      // claude-2 — V10 pacote C2
+      { nome: 'Pós-venda e planejamento', telas: [['/servicos/pos-venda', 'Satisfação, reincidência e liberação técnica', 'SRV_ORDENS']] },
       { nome: 'Contratos', telas: [['/contratos/central', 'Central de contratos', 'CTR_CONTRATOS'],
         ['/contratos/contratos', 'Cadastro e minuta', 'CTR_CONTRATOS'], ['/contratos/obrigacoes', 'Cláusulas e obrigações', 'CTR_CLAUSULAS'],
         ['/contratos/assinaturas', 'Aprovação e assinatura', 'CTR_CONTRATOS'], ['/contratos/aditivos', 'Aditivos', 'CTR_ADITIVOS'],
@@ -82,7 +89,8 @@ export const AREAS: Area[] = [
         ['/compras/mapa', 'Mapa comparativo', 'CMP_RFQ'], ['/compras/negociacao', 'Negociação e rodadas', 'CMP_RFQ'],
         ['/compras/aprovacao', 'Aprovação da compra', 'CMP_COTACOES'], ['/compras/emergenciais', 'Compras emergenciais', 'CMP_EMERGENCIAIS'],
         ['/compras/compartilhadas', 'Compras compartilhadas', 'CMP_COMPARTILHADAS']] },
-      { nome: 'Pedido e recebimento', telas: [['/compras', 'Pedidos e notas de compra', 'MOV_COMPRA'],
+      { nome: 'Pedido e recebimento', telas: [['/compras', 'Pedidos e notas de compra', 'MOV_COMPRA|COMPRAS'],  // claude-2
+       
         ['/compras/ordens', 'Acompanhamento de OCs', 'CMP_ORDENS'], ['/compras/ordens-versoes', 'Versões e revisão de OC', 'CMP_ORDENS'], ['/compras/contratos', 'Compras por contrato', 'CMP_CONTRATOS'],
         ['/compras/recebimentos', 'Conferência de recebimento', 'CMP_RECEBIMENTOS'], ['/compras/nc-fornecimento', 'Não conformidade de fornecimento', 'CMP_RECEBIMENTOS'], ['/compras/notas', 'Notas do fornecedor (três vias)', 'CMP_NOTAS'],
         ['/compras/divergencias', 'Gestão de divergências', 'CMP_NOTAS'], ['/compras/devolucoes', 'Devolução ao fornecedor', 'CMP_DEVOLUCOES'],
@@ -91,6 +99,9 @@ export const AREAS: Area[] = [
         ['/compras/desenvolvimento-fornecedores', 'Desenvolvimento de fornecedores (convite, scorecard, bloqueio)', 'CMP_DESENV_FORNECEDOR'], ['/compras/homologacao', 'Homologação de fornecedores', 'CMP_HOMOLOGACAO'], ['/compras/avaliacao', 'Avaliação de fornecedores', 'CMP_AVALIACAO'],
         ['/compras/p2p', 'Visão P2P', 'CMP_COTACOES'], ['/compras/savings', 'Savings e resultados', 'CMP_SAVINGS'],
         ['/compras/categorias', 'Categorias de compra', 'CMP_CATEGORIAS'], ['/compras/alcadas', 'Alçadas de aprovação', 'CMP_ALCADAS']] },
+      // claude-2 — V10 pacote A
+      { nome: 'Prazos e recebimento sem nota', telas: [['/compras/remessas', 'Remessas e previsão de entrega', 'CMP_ORDENS'],
+        ['/compras/recebimentos-provisorios', 'Recebimentos provisórios (sem nota)', 'CMP_RECEBIMENTOS']] },
     ],
   },
   {
@@ -109,13 +120,18 @@ export const AREAS: Area[] = [
         ['/estoque/qualidade', 'Qualidade de recebimento', 'EST_QUALIDADE'], ['/estoque/locais', 'Locais de estoque', 'EST_LOCAIS']] },
       { nome: 'Inventário e reposição', telas: [['/estoque/inventarios', 'Inventário', 'EST_INVENTARIO'], ['/estoque/ajustes', 'Ajuste de inventário', 'EST_AJUSTES'],
         ['/estoque/reposicao', 'Reposição', 'EST_REPOSICAO'], ['/estoque/parametros', 'Parâmetros do estoque', 'EST_PARAMETROS']] },
+      // claude-2 — V10 pacote A
+      { nome: 'Recebimento e rotinas automáticas', telas: [['/estoque/agenda-doca', 'Agenda de doca', 'EST_ENTRADAS'],
+        ['/estoque/recebimento-bipagem', 'Recebimento com leitura de código', 'EST_CONFERENCIAS'], ['/estoque/ondas', 'Ondas de separação', 'EST_SEPARACAO'],
+        ['/estoque/reposicao-automatica', 'Reposição automática', 'EST_REPOSICAO'], ['/estoque/inventario-ciclico', 'Inventário cíclico', 'EST_INVENTARIO']] },
       { nome: 'Logística e transporte', telas: [['/logistica/painel', 'Painel logístico', 'LOG_INDICADORES'],
         ['/logistica/rotas', 'Transportadoras, rotas e trânsito', 'LOG_ROTAS'], ['/logistica/fretes', 'Contratação de frete', 'LOG_FRETES'],
         ['/logistica/ordens', 'Ordens de transporte', 'LOG_TRANSPORTES'], ['/logistica/roteirizacao', 'Roteirização', 'LOG_TRANSPORTES'],
         ['/logistica/romaneios', 'Romaneio de carga', 'LOG_TRANSPORTES'], ['/logistica/rastreamento', 'Rastreamento de cargas', 'LOG_TRANSPORTES'],
         ['/logistica/consolidacao', 'Consolidação de cargas', 'LOG_TRANSPORTES'], ['/logistica/containers', 'Containers', 'LOG_CONTAINERS'],
         ['/logistica/ocorrencias', 'Ocorrências de transporte', 'LOG_ENTREGAS'], ['/logistica/comprovantes', 'Comprovantes de entrega', 'LOG_ENTREGAS'],
-        ['/logistica/custos', 'Fretes e custos', 'LOG_CUSTOS'], ['/logistica/indicadores', 'Indicadores de entrega', 'LOG_INDICADORES']] },
+        ['/logistica/custos', 'Fretes e custos', 'LOG_CUSTOS'], ['/logistica/indicadores', 'Indicadores de entrega', 'LOG_INDICADORES'],
+        ['/logistica/agenda', 'Agenda de entrega', 'LOG_AGENDA']] },  // claude-2 — V10 pacote A2
     ],
   },
   {
@@ -130,7 +146,8 @@ export const AREAS: Area[] = [
         ['/producao/requisicoes', 'Requisição de materiais', 'PRD_REQUISICOES'], ['/producao/apontamentos', 'Apontamento de produção', 'PRD_APONTAMENTOS'],
         ['/producao/paradas', 'Paradas e perdas', 'PRD_PARADAS'], ['/producao/inspecoes', 'Inspeção em processo', 'PRD_INSPECOES'],
         ['/producao/entradas', 'Produto acabado e entrada', 'PRD_ENTRADAS'], ['/producao/retrabalhos', 'Reprocessamento e retrabalho', 'PRD_RETRABALHO'],
-        ['/producao/custeio', 'Custeio industrial', 'PRD_CUSTEIO'], ['/producao/encerramento', 'Encerramento da OP', 'PRD_ENCERRAMENTO']] },
+        ['/producao/custeio', 'Custeio industrial', 'PRD_CUSTEIO'], ['/producao/encerramento', 'Encerramento da OP', 'PRD_ENCERRAMENTO'],
+        ['/producao/posto', 'Posto de trabalho', 'PRD_APONTAMENTOS']] }, // claude-2 — V10 pacote B
       { nome: 'Qualidade', telas: [['/qualidade/painel', 'Painel da qualidade', 'QUA_PAINEL'], ['/qualidade/planos', 'Plano de controle', 'QUA_PLANOS'],
         ['/qualidade/recebimento', 'Inspeção de recebimento', 'EST_QUALIDADE'], ['/qualidade/inspecoes', 'Inspeção em estoque', 'QUA_INSPECOES'], ['/estoque/inspecao-retorno', 'Inspeção de retorno (devoluções)', 'QUA_INSPECOES'],
         ['/qualidade/nao-conformidades', 'Não conformidades', 'QUA_NC'], ['/qualidade/quarentenas', 'Quarentena e liberação', 'QUA_QUARENTENA'],
@@ -194,6 +211,7 @@ export const AREAS: Area[] = [
         ['/financeiro/recorrentes', 'Pagamentos recorrentes', 'FIN_RECORRENTES'], ['/financeiro/prestacoes', 'Prestação de contas', 'FIN_PRESTACAO'],
         ['/financeiro/emprestimos', 'Empréstimos e financiamentos', 'FIN_EMPRESTIMOS']] },
       { nome: 'Caixa e bancos', telas: [['/financeiro/caixa', 'Caixa e tesouraria', 'FIN_EXTRATO'],
+        ['/financeiro/fluxo-diario', 'Fluxo de caixa diário', 'FIN_FLUXO_DIARIO'], // claude-2 — fluxo de caixa diário
         ['/financeiro/programacao', 'Programação de pagamentos', 'FIN_PROGRAMACAO'], ['/financeiro/extrato', 'Extrato de caixa', 'FIN_EXTRATO'],
         ['/financeiro/fluxo', 'Fluxo de caixa', 'FIN_FLUXO'], ['/financeiro/contas', 'Contas bancárias', 'FIN_CONTAS'],
         ['/bancario/pagamentos', 'Fábrica de pagamentos', 'BAN_PAGAMENTOS'], ['/bancario/retornos', 'Retornos e conciliação', 'BAN_PAGAMENTOS'],
@@ -238,7 +256,8 @@ export const AREAS: Area[] = [
         ['/patrimonio/inventarios', 'Inventário patrimonial', 'PAT_INVENTARIO'], ['/patrimonio/ajustes', 'Ajustes e reavaliações', 'PAT_AJUSTES'],
         ['/patrimonio/baixas', 'Baixa e alienação', 'PAT_BAIXAS'], ['/patrimonio/manutencoes', 'Manutenção do patrimônio', 'PAT_MANUTENCAO'],
         ['/patrimonio/seguros', 'Seguros', 'PAT_SEGUROS'], ['/patrimonio/relatorios', 'Relatórios', 'PAT_RELATORIOS'],
-        ['/patrimonio/grupos', 'Grupos patrimoniais', 'PAT_GRUPOS'], ['/patrimonio/parametros', 'Parâmetros e importação', 'PAT_PARAMETROS']] },
+        ['/patrimonio/grupos', 'Grupos patrimoniais', 'PAT_GRUPOS'], ['/patrimonio/parametros', 'Parâmetros e importação', 'PAT_PARAMETROS'],
+        ['/patrimonio/leitura', 'Leitura de etiqueta (QR)', 'PAT_INVENTARIO']] },  // claude-2 — V10 pacote A2
     ],
   },
   {
@@ -249,7 +268,8 @@ export const AREAS: Area[] = [
         ['/fiscal/nfce', 'NFC-e (PDV)', 'FIS_NFCE'], ['/fiscal/nfse', 'NFS-e', 'FIS_NFSE'], ['/fiscal/cte', 'CT-e', 'FIS_CTE'],
         ['/fiscal/mdfe', 'MDF-e', 'FIS_MDFE'], ['/fiscal/complementares', 'NF-e complementar', 'FIS_COMPLEMENTAR'],
         ['/fiscal/devolucoes', 'Devoluções fiscais', 'FIS_DEVOLUCOES'], ['/fiscal/remessas', 'Remessas e retornos', 'FIS_REMESSAS'],
-        ['/fiscal/inutilizacoes', 'Inutilização de numeração', 'FIS_NFE'], ['/fiscal/certificados', 'Certificados digitais', 'FIS_CERTIFICADOS']] },
+        ['/fiscal/inutilizacoes', 'Inutilização de numeração', 'FIS_NFE'], ['/fiscal/certificados', 'Certificados digitais', 'FIS_CERTIFICADOS'],
+        ['/fiscal/notas-saida', 'Emitir nota fiscal de saída', 'MOV_VENDA|FISCAL'], ['/fiscal/notas-entrada', 'Notas fiscais de entrada', 'MOV_COMPRA|FISCAL']] }, // claude-2 — o Fiscal emite sozinho
       { nome: 'Documentos recebidos', telas: [['/fiscal/recebidos', 'Documentos recebidos (DF-e)', 'FIS_RECEBIDOS'],
         ['/fiscal/entradas-xml', 'Entrada de XML', 'FIS_ENTRADAS_XML']] },
       { nome: 'Apuração e obrigações', telas: [['/fiscal/livros', 'Livros fiscais', 'FIS_LIVROS'], ['/fiscal/apuracao', 'Apuração de impostos', 'FIS_APURACAO'],
@@ -269,7 +289,8 @@ export const AREAS: Area[] = [
     subs: [
       { nome: 'Colaboradores', telas: [['/folha/painel', 'Painel de RH', 'RH_PAINEL'], ['/folha/funcionarios', 'Funcionários', 'RH_FUNCIONARIOS'],
         ['/folha/movimentacoes', 'Movimentações e histórico', 'RH_MOVIMENTACOES'], ['/folha/identidades', 'Identidades e desligamento', 'RH_IDENTIDADES'],
-        ['/folha/cargos', 'Cargos e remuneração', 'RH_REMUNERACAO'], ['/folha/departamentos', 'Departamentos', 'RH_CADASTROS']] },
+        ['/folha/cargos', 'Cargos e remuneração', 'RH_REMUNERACAO'], ['/folha/departamentos', 'Departamentos', 'RH_CADASTROS'],
+        ['/folha/dossie', 'Dossiê do funcionário', 'RH_FUNCIONARIOS']] }, // claude-2 — V10 pacote D
       { nome: 'Recrutamento e admissão', telas: [['/folha/vagas', 'Requisição de vaga', 'RH_VAGAS'],
         ['/folha/recrutamento', 'Recrutamento e seleção', 'RH_RECRUTAMENTO'], ['/folha/admissoes', 'Admissão', 'RH_ADMISSOES']] },
       { nome: 'Jornada e ponto', telas: [['/folha/escalas', 'Escalas e jornadas', 'RH_ESCALAS'], ['/folha/ponto', 'Ponto eletrônico', 'RH_PONTO'],
@@ -291,6 +312,9 @@ export const AREAS: Area[] = [
         ['/rh/vagas-competencias', 'Vagas: competências e LGPD', 'RH_VAGAS'], ['/folha/sst-registros', 'CAT e exposições (S-2210/S-2240)', 'RH_SST']] },
       { nome: 'Atendimento e auditoria', telas: [['/folha/atendimento', 'Atendimento do RH', 'RH_ATENDIMENTO'],
         ['/folha/auditoria', 'Auditoria trabalhista', 'RH_AUDITORIA']] },
+      { nome: 'Ponto, escala, sucessão e SST (V10)', telas: [['/folha/ponto-rep', 'Relógios de ponto (REP)', 'RH_REGISTRADOR'], ['/folha/propostas-escala', 'Propostas de escala', 'RH_ESCALAS'], ['/rh/lacunas-sugestoes', 'Lacunas e sugestões de curso', 'RH_PDI'], ['/rh/calibracao-sucessao', 'Calibração e sucessão', 'RH_CALIBRACAO'], ['/folha/elegibilidade-sst', 'Elegibilidade SST', 'RH_SST']] }, // claude-2 — V10 pacote D2
+      { nome: 'Ponto facial (piloto)', telas: [['/folha/ponto-facial', 'Ponto facial: indicadores, almoço e cadastros', 'RH_PONTO']] }, // claude-2 — ponto facial (piloto)
+      { nome: 'Gestão de equipes', telas: [['/folha/gestores', 'Gestor imediato', 'RH_FUNCIONARIOS']] }, // claude-2 — gestor imediato
     ],
   },
   {
@@ -300,7 +324,7 @@ export const AREAS: Area[] = [
       { nome: 'Documentos', telas: [['/documentos', 'Biblioteca documental', 'DOC_DOCUMENTOS'], ['/documentos/modelos', 'Modelos e templates', 'DOC_MODELOS'],
         ['/documentos/geracao', 'Geração automática', 'DOC_GERACAO'], ['/documentos/assinaturas', 'Assinaturas eletrônicas', 'DOC_ASSINATURAS'],
         ['/documentos/versoes', 'Gestão de versões', 'DOC_DOCUMENTOS'], ['/documentos/temporalidade', 'Prazo de guarda e descarte', 'DOC_TEMPORALIDADE'],
-        ['/documentos/pesquisa', 'Pesquisa e auditoria', 'DOC_AUDITORIA'], ['/documentos/fiscal', 'Repositório fiscal eletrônico', 'DOC_FISCAL']] },
+        ['/documentos/pesquisa', 'Pesquisa e auditoria', 'DOC_AUDITORIA'], ['/documentos/fiscal', 'Repositório fiscal eletrônico', 'DOC_FISCAL'], ['/documentos/classificacao', 'Classificação de documentos', 'DOC_DOCUMENTOS']] },
       { nome: 'Privacidade (LGPD)', telas: [['/lgpd', 'Tratamentos de dados', 'LGPD_TRATAMENTOS'], ['/lgpd/consentimentos', 'Consentimentos', 'LGPD_CONSENTIMENTOS'],
         ['/lgpd/solicitacoes', 'Solicitações de titulares', 'LGPD_SOLICITACOES'], ['/lgpd/incidentes', 'Incidentes', 'LGPD_INCIDENTES'],
         ['/lgpd/bases', 'Bases legais e finalidades', 'LGPD_BASES'], ['/lgpd/operadores', 'Operadores', 'LGPD_OPERADORES'],
@@ -366,7 +390,7 @@ export const AREAS: Area[] = [
         ['/seguranca/incidentes', 'Incidentes de segurança', 'SEG_INCIDENTES']] },
       { nome: 'Integrações e importação', telas: [['/integracoes/sistemas', 'Sistemas e credenciais', 'INT_SISTEMAS'],
         ['/integracoes/monitor', 'Monitor de integrações', 'INT_MONITOR'], ['/integracoes/fluxos', 'Fluxos de integração F01–F18', 'INT_MONITOR'], ['/integracoes/identidades', 'Identidade entre sistemas', 'INT_SISTEMAS'], ['/inteligencia', 'IJP Intelligence (compromissos, riscos, promessas, configurador)', 'INT_COMPROMISSOS'], ['/integracoes/resolucao', 'Resolução cadastral', 'INT_MONITOR'],
-        ['/integracoes/traces', 'Trace das integrações', 'INT_MONITOR'], ['/integracoes/catalogo', 'Catálogo de APIs', 'INT_SISTEMAS'],
+        ['/integracoes/traces', 'Trace das integrações', 'INT_MONITOR'], ['/integracoes/incidentes', 'Incidentes de integração', 'INT_MONITOR'], ['/integracoes/catalogo', 'Catálogo de APIs', 'INT_SISTEMAS'],
         ['/integracoes/mapeamentos', 'Mapeamentos', 'INT_SISTEMAS'], ['/integracoes/webhooks', 'Webhooks', 'INT_SISTEMAS'],
         ['/importacao', 'Central de importações', 'IMP_CARGAS'], ['/importacao/conectores', 'Conectores e agendamentos', 'IMP_CONECTORES'],
         ['/importacao/pendencias', 'Pendências e de-para', 'IMP_CARGAS'], ['/importacao/aprovacoes', 'Aprovação de cargas', 'IMP_CARGAS'],
@@ -381,6 +405,9 @@ export const AREAS: Area[] = [
         ['/administracao/homologacao', 'Homologação', 'ADM_HOMOLOGACAO'], ['/administracao/incidentes', 'Incidentes, problemas e mudanças', 'ADM_ITSM'],
         ['/administracao/extensoes', 'Extensões e licenças', 'ADM_EXTENSOES'],
         ['/administracao/retencao-auditoria', 'Retenção da auditoria', 'SEG_RETENCAO']] },  // claude-1 — produção
+      { nome: 'Impacto de inativar filial', telas: [['/config/filiais-impacto', 'Impacto de inativar filial', 'CFG_FILIAIS']] }, // claude-2 — V10 pacote D2
+      { nome: 'Módulos em uso', telas: [['/config/modulos', 'Módulos em uso por empresa', 'CFG_FILIAIS']] }, // claude-2 — módulos em uso
+      { nome: 'Cadastros do grupo', telas: [['/config/cadastros-grupo', 'Distribuir cadastros entre as empresas', 'CFG_FILIAIS']] }, // claude-2 — PT10 (27/11)
     ],
   },
 ]

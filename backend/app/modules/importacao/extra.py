@@ -61,9 +61,48 @@ def _valor(v):
     return v
 
 
+_DIALETOS_BANCO = ("postgresql", "postgres", "mysql", "mariadb", "mssql", "oracle")
+
+
+def validar_dsn(dsn: str) -> None:
+    """Pentest PT11: o conector lia qualquer banco, inclusive o arquivo SQLite do próprio ERP (hash de senha, MFA,
+    dados de todas as empresas). Só dialetos de banco legado conhecidos, nunca o banco do ERP, destino de rede pela
+    política de destinos. SQLite só com IMPORTACAO_PERMITIR_SQLITE=true (testes/homologação)."""
+    import os
+    from sqlalchemy.engine import make_url
+    from sqlalchemy.exc import ArgumentError
+    from app.config import settings
+    from app.modules.seguranca.destinos import exigir_host_permitido
+    try:
+        url = make_url((dsn or "").strip())
+    except (ArgumentError, ValueError):
+        raise RegraNegocio("Endereço do banco legado inválido") from None
+    dialeto = url.get_backend_name()
+    proprio = make_url(settings.database_url)
+    if dialeto == "sqlite":
+        if os.getenv("IMPORTACAO_PERMITIR_SQLITE", "false").lower() != "true":
+            raise RegraNegocio("Banco legado SQLite não é aceito neste ambiente")
+        from pathlib import Path
+        if url.database in (None, "", ":memory:"):
+            raise RegraNegocio("Informe o arquivo do banco legado")
+        if (proprio.get_backend_name() == "sqlite" and proprio.database not in (None, "", ":memory:")
+                and Path(url.database).resolve() == Path(proprio.database).resolve()):
+            raise RegraNegocio("O conector não pode ler o banco do próprio ERP")
+        return
+    if dialeto not in _DIALETOS_BANCO:
+        raise RegraNegocio(f"Tipo de banco não aceito: {dialeto}. Use: PostgreSQL, MySQL/MariaDB, SQL Server ou Oracle")
+    if not url.host:
+        raise RegraNegocio("Informe o servidor do banco legado no endereço")
+    if (proprio.get_backend_name() == dialeto and (proprio.host or "").lower() == url.host.lower()
+            and (proprio.port or 0) == (url.port or 0) and proprio.database == url.database):
+        raise RegraNegocio("O conector não pode ler o banco do próprio ERP")
+    exigir_host_permitido(url.host, "Banco legado")
+
+
 def ler_banco(dsn: str, consulta: str, limite: int) -> list[dict]:
     from sqlalchemy import create_engine, text
     sql = validar_consulta(consulta)
+    validar_dsn(dsn)  # também na execução: o cadastro antigo ou a política podem ter mudado
     try:
         engine = create_engine(dsn, pool_pre_ping=True)
     except Exception as exc:  # noqa: BLE001 - DSN ruim ou driver ausente
@@ -110,17 +149,18 @@ TRANSPORTES_TESTE: dict[int, object] = {}  # conector_id → httpx.MockTransport
 def ler_api(url: str, cabecalhos: dict, caminho_lista: str | None, campo_proxima: str | None, limite: int,
             transporte=None) -> list[dict]:
     import httpx
-    if not url.lower().startswith(("https://", "http://")):
-        raise RegraNegocio("URL da API deve ser http(s)")
+    from app.modules.seguranca.destinos import exigir_url_permitida
     linhas, paginas, proxima = [], 0, url
     with httpx.Client(timeout=TIMEOUT_API, transport=transporte, follow_redirects=False) as c:
         while proxima and paginas < MAX_PAGINAS:
+            # pentest PT12: cada página — a URL da próxima vem da resposta remota e também pode apontar para dentro
+            exigir_url_permitida(str(proxima), "API de origem")
             try:
                 r = c.get(proxima, headers=cabecalhos)
             except httpx.HTTPError as exc:
-                raise RegraNegocio(f"API de origem indisponível: {exc}") from exc
-            if r.status_code >= 400:
-                raise RegraNegocio(f"API de origem respondeu {r.status_code}: {r.text[:200]}")
+                raise RegraNegocio(f"API de origem indisponível: {type(exc).__name__}") from exc
+            if r.status_code >= 400:  # sem o corpo: devolvê-lo transformava o conector em leitor de serviços alheios
+                raise RegraNegocio(f"API de origem respondeu {r.status_code}")
             try:
                 corpo = r.json()
             except ValueError as exc:

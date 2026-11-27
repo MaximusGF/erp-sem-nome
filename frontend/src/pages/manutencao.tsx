@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { api, brl, dataBR, hoje, num } from '../api'
 import { useAuth } from '../auth'
 import Modal from '../components/Modal'
+import { ProcedimentoVigente, VincularQr } from '../components/ProcedimentoVigente'
 import { Abas, Eventos, Grade, Sel, Situacao, n, pedirMotivo, tentar, useCad, useLista } from './estoque_wms'
 import { confirmar, pedirTexto } from '../components/Dialogo'
 
@@ -69,7 +70,8 @@ export function Equipamentos() {
         {lista.length === 0 && <div className="vazio">Nenhum equipamento.</div>}</div>
       {sel && <>
         <h2>{sel.codigo} · {sel.descricao}{sel.bem && ` · bem ${sel.bem}`}</h2>
-        <div className="botoes">
+        <ProcedimentoVigente entidade="EQUIPAMENTO" entidadeId={sel.id} />
+        <div className="botoes"><VincularQr entidade="EQUIPAMENTO" entidadeId={sel.id} rotulo="QR do equipamento" />
           {sel.status !== 'INATIVO' && pode('MAN_EQUIPAMENTOS', 'alterar') && <button onClick={editar}>Alterar</button>}
           {sel.status !== 'INATIVO' && pode('MAN_EQUIPAMENTOS', 'inativar') && <button className="perigo" onClick={async () => { const m = await pedirMotivo('Motivo da inativação'); if (m) tentar(() => api(`/manutencao/equipamentos/${sel.id}/inativar`, { body: { motivo: m } }), setErro, r => { setSel(r); carregar() }) }}>Inativar</button>}
           {sel.status === 'INATIVO' && pode('MAN_EQUIPAMENTOS', 'inativar') && <button onClick={() => tentar(() => api(`/manutencao/equipamentos/${sel.id}/reativar`, { body: {} }), setErro, r => { setSel(r); carregar() })}>Reativar</button>}
@@ -354,6 +356,7 @@ export function OrdensManutencao() {
           <td>{dh(o.inicio_previsto)}{o.atrasada && <span className="alerta"> atrasada</span>}</td><td className="num">{num(o.horas_previstas, 2)}</td><td className="num">{brl(o.status === 'CONCLUIDA' ? o.custo_total : o.custo_estimado)}</td><td><Situacao s={o.status} /></td></tr>)}</tbody></table>
         {lista.length === 0 && <div className="vazio">Nenhuma OS.</div>}</div>
       {sel && <>
+        <ProcedimentoVigente entidade="OS_MANUTENCAO" entidadeId={sel.id} />
         <h2>OS {sel.numero} · {sel.equipamento} <Situacao s={sel.status} /></h2>
         <div className="botoes">
           {sel.status === 'ABERTA' && pode('MAN_ORDENS', 'alterar') && <button onClick={() => { setForm({ ...sel, inicio_previsto: String(sel.inicio_previsto).slice(0, 16), fim_previsto: String(sel.fim_previsto).slice(0, 16), solicitacao_id: sel.solicitacao_id ?? '', custo_estimado: sel.custo_estimado ?? '', contrato_id: sel.contrato_id ?? '', fornecedor_id: sel.fornecedor_id ?? '', vencimento_terceiros: sel.vencimento_terceiros ?? '', documento_terceiros: sel.documento_terceiros ?? '', pecas: sel.pecas.map((x: any) => ({ produto_id: x.produto_id, local_id: x.local_id, quantidade: x.quantidade })) }) }}>Alterar</button>}
@@ -419,6 +422,7 @@ export function ExecucaoOS() {
         <tbody>{lista.map(o => <tr key={o.id} className={`clicavel${sel?.id === o.id ? ' selecionada' : ''}`} onClick={() => abrir(o.id)}><td>{o.numero}</td><td>{o.tipo}</td><td>{o.equipamento}</td><td>{o.equipe_designada}</td><td>{dh(o.inicio_previsto)}{o.atrasada && <span className="alerta"> atrasada</span>}</td><td>{o.prioridade}</td><td><Situacao s={o.status} /></td></tr>)}</tbody></table>
         {lista.length === 0 && <div className="vazio">Nenhuma OS liberada.</div>}</div>
       {sel && <>
+        <ProcedimentoVigente entidade="OS_MANUTENCAO" entidadeId={sel.id} />
         <h2>OS {sel.numero} · {sel.equipamento} <Situacao s={sel.status} />{sel.iniciada_em && ` · iniciada ${dh(sel.iniciada_em)}`}</h2>
         <div className="botoes">
           {sel.status === 'PLANEJADA' && pode('MAN_EXECUCAO', 'executar') && <button className="primario" onClick={async () => (await confirmar('Iniciar a execução (check-in)?')) && tentar(() => api(`/manutencao/ordens/${sel.id}/iniciar`, { body: {} }), setErro, depois)}>Iniciar</button>}

@@ -3,6 +3,7 @@
 | Documento | Para quem | Conteúdo |
 |---|---|---|
 | [Manual do usuário](manual-usuario.md) | Todos os usuários | Como entrar, navegar e usar cada área do menu; por que o sistema recusa uma ação; dúvidas frequentes |
+| [Guia dos fluxos](guia-dos-fluxos.md) | Todos os usuários | Como cada fluxo funciona de ponta a ponta (venda, engenharia, compra, estoque, entrega, produção, serviços, qualidade, financeiro, fiscal, contabilidade, pessoas, Meu espaço, patrimônio, contratos, portais): quem faz, passo a passo, recusas e o que ainda é manual |
 | [Guia das telas](guia-das-telas.md) ([página com filtro](https://claude.ai/artifact/6pDmJZyUvv1QZsg3jkSBgC), [PDF completo](pdf/00-guia-completo.pdf) e [PDF por área](pdf/)) | Todos os usuários | As 516 telas do menu por área e submódulo: o que cada uma faz e o que analista, gestor, gerente e diretor de cada módulo enxergam |
 | [Quem faz o quê](quem-faz-o-que.md) | Todos, diretoria e administradores | Como o acesso funciona, o que o administrador pode e não pode, quem participa do PDI e, módulo a módulo, quem registra, quem aprova e quem não pode |
 | [Guias rápidos por perfil](guias-rapidos.md) | Comprador, aprovador, financeiro, fiscal, contador, estoque, vendas, engenharia, qualidade, RH, administrador | O que olhar todo dia, tarefas mais comuns e regras que mais aparecem |
