@@ -66,6 +66,9 @@ MODULOS: dict[str, Modulo] = {
                  ("RH",)),
     "BI": Modulo("Análise e BI", "Painéis, cubos e indicadores. Desligado: as telas de análise somem; nada depende dele.",
                  ("BI", "CUBOS")),
+    "TI": Modulo("Engenharia de Sistemas", "Portal de demandas, triagem, backlog, sprints, qualidade, releases, base de "  # claude-2
+                 "conhecimento do setor de sistemas. "
+                 "Desligado: as telas somem; nenhum outro módulo depende dele.", ("TIP",)),  # claude-2 — 03/12/2026
 }
 _POR_RECURSO = {r: m for m, d in MODULOS.items() for r in d.recursos}
 _POR_PREFIXO = {p: m for m, d in MODULOS.items() for p in d.prefixos}
@@ -83,6 +86,7 @@ PACOTES = {
     "tesouraria": "FINANCEIRO", "fluxo_diario": "FINANCEIRO", "contabil": "CONTABIL", "controladoria": "CONTABIL",
     "patrimonio": "CONTABIL", "fiscal": "FISCAL", "folha": "RH", "ponto_facial": "RH", "desenvolvimento": "RH",
     "bi": "BI", "inteligencia": "BI",
+    "ti_projetos": "TI",  # claude-2 — 03/12/2026
 }
 
 # o que a própria contabilidade faz vale mesmo com ela desligada na filial (é uma ação explícita de quem a usa)

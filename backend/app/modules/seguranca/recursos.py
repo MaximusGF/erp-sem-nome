@@ -564,3 +564,25 @@ RECURSOS["RH_REGISTRADOR"] = ("RH", "Registradores de ponto (REP) autorizados po
 # claude-2 — fluxo de caixa diário: 'aprovar' é do diretor financeiro (autoriza, paga, transfere e fecha o dia)
 RECURSOS["FIN_FLUXO_DIARIO"] = ("FINANCEIRO", "Fluxo de caixa diário (mesa do diretor financeiro e conversa do dia)",
                                 ("consultar", "incluir", "alterar", "aprovar"))
+
+# claude-2 — Engenharia de Sistemas (03-04/12/2026): Demand Management · ITSM · ALM · gestão ágil. Segue o fluxo do
+# Setor de Dados e Sistemas: solicitação → classificação → fila equilibrada → sprint → homologação → release.
+SISTEMAS["TI"] = "Engenharia de Sistemas"
+RECURSOS["TIP_DEMANDAS"] = ("TI", "Portal de demandas ('abrir_restrito': tipos restritos; 'gerir_area': aprova e vê as do "
+                            "departamento; 'ver_todas': o setor vê todas)",
+                            ("consultar", "incluir", "abrir_restrito", "gerir_area", "ver_todas"))
+RECURSOS["TIP_TRIAGEM"] = ("TI", "Triagem técnica e classificação ('priorizar': muda a prioridade recomendada, com "
+                           "justificativa)", ("consultar", "triar", "priorizar"))
+RECURSOS["TIP_PORTFOLIO"] = ("TI", "Sistemas e projetos ('aprovar_mudanca': mudanças de escopo, prazo e orçamento)",
+                             CRUD + ("encerrar", "aprovar_mudanca"))
+RECURSOS["TIP_BACKLOG"] = ("TI", "Backlog, quadro e itens ('publicar' marca o item como em produção)", CRUD + ("publicar",))
+RECURSOS["TIP_SPRINTS"] = ("TI", "Sprints, cerimônias e ações de melhoria", CRUD)
+RECURSOS["TIP_QUALIDADE"] = ("TI", "Requisitos, casos de teste, execuções e revisão de código",
+                             CRUD + ("revisar_codigo", "executar_testes"))
+RECURSOS["TIP_HOMOLOGACAO"] = ("TI", "Homologar itens de qualquer demanda (qualidade e PO)", ("consultar", "aceitar"))
+RECURSOS["TIP_RELEASES"] = ("TI", "Pacotes de release e sincronização com a implantação", ("consultar", "incluir", "publicar"))
+RECURSOS["TIP_CONHECIMENTO"] = ("TI", "Base de conhecimento (soluções, procedimentos, erros conhecidos)", CRUD + ("publicar",))
+RECURSOS["TIP_PAINEL"] = ("TI", "Painéis da Engenharia de Sistemas ('gerencial': indicadores do setor)",
+                          ("consultar", "gerencial"))
+RECURSOS["TIP_CONFIG"] = ("TI", "Configuração: tipos de demanda, SLA, proporção da fila, WIP e Definição de Pronto",
+                          ("consultar", "alterar"))

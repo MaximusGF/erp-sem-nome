@@ -1051,3 +1051,74 @@ input::-ms-reveal, input::-ms-clear { display: none; } /* claude-2 — sem o olh
 .fp-pedidos h3 { margin: 0; }
 .fp-pedido { display: grid; gap: 8px; padding: 10px; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--border); }
 .fp-numero { font-size: 1.8rem; font-weight: 600; letter-spacing: .14em; color: var(--olive-texto); font-variant-numeric: tabular-nums; }
+
+/* claude-2 — Engenharia de Sistemas (04/12/2026). Cartão do quadro sem faixa lateral: prioridade, bloqueio e emergência vão no texto. */
+.kanban-cartao.ti-cartao { border-left-width: 1px; display: grid; gap: 4px; }
+.kanban-cartao.ti-bloqueado { background: var(--danger-bg); border-color: var(--danger-borda); }
+.kanban-cartao.ti-emergencial { border-color: var(--danger); }
+.kanban-coluna.ti-wip-estourado { border-color: var(--danger-borda); }
+.ti-cartao-topo { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.ti-cartao-pe { font-size: var(--tam-micro); }
+.ti-vazio-coluna { text-align: center; padding: 6px 0; }
+/* situações: fila (informação), em curso (atenção), feito (sucesso), fechado sem entrega (perigo) */
+.status.ti-ABERTA, .status.ti-AGUARDANDO_TRIAGEM, .status.ti-EM_TRIAGEM, .status.ti-EM_BACKLOG, .status.ti-BACKLOG, .status.ti-PRONTO_PARA_FAZER,
+.status.ti-PROPOSTO, .status.ti-PLANEJADA, .status.ti-RASCUNHO, .status.ti-PENDENTE, .status.ti-SOLICITADA, .status.ti-EM_ESTUDO
+  { background: var(--info-bg); color: var(--info); border-color: var(--info-borda); }
+.status.ti-AGUARDANDO_GESTOR, .status.ti-AGUARDANDO_INFORMACOES, .status.ti-DEVOLVIDA, .status.ti-EM_EXECUCAO, .status.ti-EM_HOMOLOGACAO,
+.status.ti-EM_ANDAMENTO, .status.ti-EM_DESENVOLVIMENTO, .status.ti-EM_REVISAO, .status.ti-EM_TESTES,
+.status.ti-ALTERACOES_SOLICITADAS, .status.ti-APROVADO, .status.ti-IMPLEMENTADO, .status.ti-SUSPENSO, .status.ti-ABERTO
+  { background: var(--warning-bg); color: var(--warning); border-color: var(--warning-borda); }
+.status.ti-IMPLANTADA, .status.ti-CONCLUIDA, .status.ti-CONCLUIDO, .status.ti-PRONTO_PARA_PUBLICAR, .status.ti-PUBLICADO, .status.ti-ENCERRADA,
+.status.ti-ENCERRADO, .status.ti-VALIDADO, .status.ti-APROVADA, .status.ti-r-PASSOU
+  { background: var(--success-bg); color: var(--success); border-color: var(--success-borda); }
+.status.ti-REJEITADA, .status.ti-CANCELADA, .status.ti-CANCELADO, .status.ti-DESCARTADO, .status.ti-r-FALHOU
+  { background: var(--danger-bg); color: var(--danger); border-color: var(--danger-borda); }
+.status.ti-DUPLICADA, .status.ti-TRANSFORMADA, .status.ti-ARQUIVADO, .status.ti-r-SEM_EXECUCAO, .status.ti-r-BLOQUEADO
+  { background: var(--surface-2); color: var(--muted); border-color: var(--border); }
+/* prioridade e SLA: texto com ponto de cor (nunca só a cor) */
+.ti-prio, .ti-sla { display: inline-flex; align-items: center; gap: 5px; font-size: var(--tam-micro); font-weight: 600; white-space: nowrap; }
+.ti-prio::before, .ti-sla::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.ti-prio-EXTRA_ALTO { color: var(--danger); }
+.ti-prio-ALTO { color: var(--warning); }
+.ti-prio-MEDIO { color: var(--info); }
+.ti-prio-BAIXO { color: var(--muted); }
+.ti-sla-VIOLADO, .ti-sla-VENCIDO { color: var(--danger); }
+.ti-sla-EM_RISCO { color: var(--warning); }
+.ti-sla-NO_PRAZO, .ti-sla-CUMPRIDO { color: var(--success); }
+.ti-sla-PAUSADO { color: var(--muted); }
+/* portal */
+.ti-tipos { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.ti-tipo { display: grid; gap: 4px; text-align: left; padding: 10px 12px; min-height: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.ti-tipo span { color: var(--muted); font-size: 13px; font-weight: 400; }
+.ti-tipo.on { border-color: var(--olive); background: var(--olive-50); }
+.ti-tipo:disabled { opacity: .55; }
+.ti-parecidas, .ti-pendencias, .ti-recomendacao { padding: 10px 14px; margin: 10px 0; border: 1px solid var(--warning-borda); background: var(--warning-bg); border-radius: var(--radius-sm); }
+.ti-parecidas ul, .ti-pendencias ul, .ti-recomendacao ul { margin: 4px 0 8px; padding-left: 18px; }
+.ti-decisoes, .ti-estrelas { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 12px; }
+.ti-conversa { display: grid; gap: 8px; }
+.ti-comentario { padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+.ti-comentario.interno { background: var(--surface-2); border-style: dashed; }
+.ti-anexos { margin: 4px 0 8px; padding-left: 18px; }
+.botao-arquivo { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--border-forte); border-radius: var(--radius-sm); cursor: pointer; font-size: 13px; }
+.botao-arquivo input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.botao-arquivo:focus-within { outline: 2px solid var(--foco); outline-offset: 2px; }
+.ti-homologar, .ti-sugestao { margin-bottom: 12px; }
+.ti-dod { list-style: none; padding: 0; margin: 4px 0 8px; display: grid; gap: 2px; }
+.ti-cerimonia { padding: 8px 0; border-bottom: 1px solid var(--border); }
+.ti-wip { margin-bottom: 10px; }
+.chip.ti-chip-alerta { border-color: var(--danger); color: var(--danger); cursor: default; }
+.ti-inline { display: inline-flex; gap: 6px; align-items: center; }
+.ti-duas { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin: 8px 0 16px; }
+/* gráfico de burndown: referência neutra tracejada, série em oliva 2px, grade recessiva */
+.ti-grafico svg { width: 100%; height: auto; display: block; }
+.ti-legenda { display: flex; gap: 16px; font-size: var(--tam-micro); color: var(--muted); margin-bottom: 4px; }
+.ti-legenda i { display: inline-block; width: 18px; height: 0; vertical-align: middle; margin-right: 4px; }
+.ti-leg-ideal { border-top: 2px dashed var(--muted); }
+.ti-leg-real { border-top: 2px solid var(--olive); }
+.ti-grade { stroke: var(--border); stroke-width: 1; }
+.ti-eixo { fill: var(--muted); font-size: 10px; }
+.ti-linha-ideal { fill: none; stroke: var(--muted); stroke-width: 2; stroke-dasharray: 5 4; }
+.ti-linha-real { fill: none; stroke: var(--olive); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.ti-cruz { stroke: var(--border-forte); stroke-width: 1; }
+.ti-ponto { fill: var(--olive); stroke: var(--surface); stroke-width: 2; }
+.ti-dica { font-size: var(--tam-micro); color: var(--muted); min-height: 1.4em; font-variant-numeric: tabular-nums; }

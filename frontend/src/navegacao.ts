@@ -12,7 +12,7 @@ export const SECOES: Record<Area['secao'], string> = { pessoal: '', operacao: 'O
 export const NOME_CURTO: Record<string, string> = {
   meu: 'Meu espaço', comercial: 'Comercial', servicos: 'Serviços', compras: 'Compras', estoque: 'Estoque', producao: 'Produção',
   projetos: 'Projetos', financeiro: 'Financeiro', contabil: 'Contábil', fiscal: 'Fiscal', pessoas: 'Pessoas',
-  conformidade: 'Documentos', analise: 'Análise e BI', cadastros: 'Cadastros', sistema: 'Sistema',
+  conformidade: 'Documentos', ti: 'TI', analise: 'Análise e BI', cadastros: 'Cadastros', sistema: 'Sistema',
 }
 
 export const AREAS: Area[] = [
@@ -333,6 +333,20 @@ export const AREAS: Area[] = [
       { nome: 'Fluxos de aprovação', telas: [['/workflow/processos', 'Processos e alçadas', 'WKF_PROCESSOS'],
         ['/workflow/fluxos', 'Editor de fluxos', 'WKF_PROCESSOS'], ['/workflow/formularios', 'Formulários', 'WKF_PROCESSOS'],
         ['/workflow/excecoes', 'Exceções autorizadas', 'WKF_PROCESSOS'], ['/workflow/rotinas', 'Rotinas agendadas', 'WKF_PROCESSOS']] },
+    ],
+  },
+  {  // claude-2 — Engenharia de Sistemas (04/12/2026): demandas, ITSM, ALM e ágil do setor de dados e sistemas
+    id: 'ti', nome: 'Engenharia de Sistemas', secao: 'gestao', icone: 'tela',
+    resumo: 'Demandas das áreas, triagem e priorização, portfólio, Scrum e Kanban, qualidade, releases e indicadores do setor.',
+    subs: [
+      { nome: 'Portal de demandas', telas: [['/ti/portal', 'Demandas ao setor de sistemas', 'TIP_DEMANDAS'], ['/ti/homologacoes', 'Homologar entregas', 'TIP_HOMOLOGACAO'],
+        ['/ti/conhecimento', 'Base de conhecimento', 'TIP_CONHECIMENTO']] },
+      { nome: 'Triagem e priorização', telas: [['/ti/triagem', 'Central de triagem', 'TIP_TRIAGEM'], ['/ti/fila', 'Fila equilibrada (1 · 2 · 1 · 3)', 'TIP_BACKLOG'],
+        ['/ti/incidentes', 'Incidentes e problemas', 'TIP_TRIAGEM']] },
+      { nome: 'Portfólio e ágil', telas: [['/ti/portfolio', 'Projetos e sistemas', 'TIP_PORTFOLIO'], ['/ti/sprints', 'Sprints e cerimônias', 'TIP_SPRINTS'],
+        ['/ti/equipe', 'Painel da equipe', 'TIP_BACKLOG']] },
+      { nome: 'Engenharia e qualidade', telas: [['/ti/revisoes', 'Revisões de código', 'TIP_QUALIDADE'], ['/ti/releases', 'Releases', 'TIP_RELEASES']] },
+      { nome: 'Indicadores e setor', telas: [['/ti/painel', 'Painel gerencial', 'TIP_PAINEL'], ['/ti/configuracao', 'Configuração', 'TIP_CONFIG']] },
     ],
   },
   {
