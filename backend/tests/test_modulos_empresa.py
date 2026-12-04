@@ -6,7 +6,7 @@ from test_folha_apoio import usuario
 
 M = "/api/config/modulos"
 TODOS = ("COMERCIAL", "SERVICOS", "COMPRAS", "ESTOQUE", "PRODUCAO", "PROJETOS", "EXPANSAO", "FINANCEIRO", "CONTABIL",
-         "FISCAL", "RH", "BI")
+         "FISCAL", "RH", "BI", "TI")  # TI: projetos de software (03/12/2026)
 
 
 def _id(client, path, campo, valor):

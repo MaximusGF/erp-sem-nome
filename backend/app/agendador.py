@@ -389,6 +389,9 @@ ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     "nfe_retentativas": ("Avaliar quais rejeições transitórias da NF-e já podem ser reenviadas (backoff e limite)",
                          _nfe_retentativas),
     "dfe_distribuicao": ("Consultar a distribuição DF-e por filial (respeitando o intervalo do NSU)", _dfe_distribuicao),
+    # claude-2 — Engenharia de Sistemas (04/12/2026)
+    "ti_prazos": ("Avisar SLA em risco, verificação pós-implantação, impedimentos e sprints vencidas",
+                  lambda db: __import__("app.modules.ti_projetos.painel", fromlist=["x"]).verificar_prazos(db)),
 }
 
 

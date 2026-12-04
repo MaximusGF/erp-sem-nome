@@ -319,6 +319,10 @@ from app.modules.modulos_empresa.service import router as modulos_empresa_router
 api.include_router(modulos_empresa_router)  # claude-2 — módulos em uso por filial
 from app.modules.cadastros.distribuicao import router as distribuicao_router  # noqa: E402  claude-2 — PT10 (27/11)
 api.include_router(distribuicao_router)  # claude-2 — o administrador distribui os cadastros do grupo entre as empresas
+from app.modules.ti_projetos.router import router as ti_projetos_router  # noqa: E402  claude-2 — Engenharia de Sistemas
+from app.modules.ti_projetos.router_agil import router as ti_agil_router  # noqa: E402  claude-2 — Engenharia de Sistemas
+api.include_router(ti_projetos_router)  # claude-2 — portal de demandas, triagem, conhecimento e painéis
+api.include_router(ti_agil_router)  # claude-2 — portfólio, quadro, sprints, qualidade e releases (04/12)
 
 
 @api.get("/health", tags=["Core"])

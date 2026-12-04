@@ -29,6 +29,8 @@ def criar_coligada(dados: ColigadaIn, db: Session = Depends(get_db)):
     from app.modules.engenharia.regras import garantir_padroes as padroes_engenharia
     padroes_engenharia(db)
     padroes_desenvolvimento(db)
+    from app.modules.ti_projetos.regras import garantir_empresa as padroes_ti  # claude-2 — Engenharia de Sistemas
+    padroes_ti(db, coligada.id)
     db.commit()
     db.refresh(coligada)
     return coligada

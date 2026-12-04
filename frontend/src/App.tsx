@@ -130,6 +130,8 @@ const PF = modulo(() => import('./pages/ponto_facial')) // claude-2 — ponto fa
 const GestorImediato = lazy(() => import('./pages/gestor_imediato'))  // claude-2 — gestor imediato
 const ModulosEmpresa = lazy(() => import('./pages/modulos_empresa'))  // claude-2 — módulos em uso por empresa
 const CadastrosGrupo = lazy(() => import('./pages/cadastros_grupo'))  // claude-2 — PT10 (27/11): distribuição pelo administrador
+const TIP = modulo(() => import('./pages/ti_portal')) // claude-2 — Engenharia de Sistemas: portal, triagem, conhecimento
+const TIA = modulo(() => import('./pages/ti_agil')) // claude-2 — Engenharia de Sistemas: portfólio, ágil, qualidade, releases, painéis
 const V10E = modulo(() => import('./pages/v10_pacote_e')) // claude-2 — V10 pacote E
 const PortalCliente = lazy(() => import('./pages/portal_cliente'))
 const PortalFornecedor = lazy(() => import('./pages/portal_fornecedor'))
@@ -137,6 +139,8 @@ const PortalFornecedor = lazy(() => import('./pages/portal_fornecedor'))
 const ROTAS: [string, React.ReactNode][] = [
   ['/financeiro/fluxo-diario', <FluxoDiario />],  // claude-2 — fluxo de caixa diário
   ['/meu-espaco/ponto-facial', <PF.MeuPontoFacial />], ['/folha/ponto-facial', <PF.GestaoPontoFacial />], ['/folha/ponto-facial/minha-area', <PF.MinhaAreaPonto />], ['/folha/gestores', <GestorImediato />], ['/config/modulos', <ModulosEmpresa />], ['/config/cadastros-grupo', <CadastrosGrupo />],  // claude-2 — ponto facial (piloto), gestor, módulos em uso
+  ['/ti/portal', <TIP.PortalDemandas />], ['/ti/demandas/:id', <TIP.DemandaDetalhe />], ['/ti/triagem', <TIP.TriagemTI />], ['/ti/homologacoes', <TIP.HomologacoesTI />], ['/ti/conhecimento', <TIP.ConhecimentoTI />], ['/ti/incidentes', <TIP.IncidentesTI />],  // claude-2 — Engenharia de Sistemas
+  ['/ti/portfolio', <TIA.PortfolioTI />], ['/ti/projetos/:id', <TIA.ProjetoDetalhe />], ['/ti/fila', <TIA.FilaTI />], ['/ti/sprints', <TIA.SprintsTI />], ['/ti/equipe', <TIA.EquipeTI />], ['/ti/revisoes', <TIA.RevisoesTI />], ['/ti/releases', <TIA.ReleasesTI />], ['/ti/painel', <TIA.PainelTI />], ['/ti/configuracao', <TIA.ConfiguracaoTI />],
   ['/', <Dashboard />], ['/area/:id', <Area />],
   // claude-1 — comercial
   ['/crm/leads', <Crm.Leads />], ['/crm/oportunidades', <Crm.Oportunidades />], ['/crm/carteira', <Crm.Carteira />], ['/crm/arquitetos', <Crm.FichaArquiteto />], ['/crm/qr-evento', <Crm.QrEvento />], // claude-2 — V10 pacote C
