@@ -77,7 +77,7 @@ def test_padroes_papeis_tipos_e_rotina(client):
     restritos = {t["codigo"]: t["pode_abrir"] for t in _ok(client.get(f"{T}/tipos", headers=h))}
     assert restritos["PESQUISA_INOVACAO"] is False and restritos["MELHORIA"] is True
     cfg = _ok(client.get(f"{T}/configuracao"))
-    assert len(cfg["papeis"]) == 10 and cfg["configuracao"]["proporcao_baixo"] == 3
+    assert len(cfg["papeis"]) == len(PAPEIS) == 13 and cfg["configuracao"]["proporcao_baixo"] == 3
     assert client.get(f"{T}/configuracao", headers=h).status_code == 403
 
 
@@ -213,17 +213,26 @@ def test_triagem_classificacao_auditavel_e_as_oito_decisoes(client):
     p = _ok(client.post(f"{T}/demandas/{d['id']}/responder", headers=h, json={"texto": "Manaus e Belém"}))
     assert p["status"] == "EM_TRIAGEM" and p["pausado_em"] is None
 
-    # aprovada: exatamente um destino; projeto novo exige portfólio
+    # aprovada: exatamente um destino; projeto quem aprova é o gestor de TI (a triagem só recomenda)
+    _, h_gti = _u(client, "GTI1", "TI_GESTOR")
     assert client.post(f"{T}/demandas/{d['id']}/decidir", headers=h_an, json={
         "decisao": "APROVADA_PLANEJAMENTO", "sustentacao": True, "projeto_id": 999999}).status_code == 422
-    assert client.post(f"{T}/demandas/{d['id']}/decidir", headers=h_an, json={
-        "decisao": "APROVADA_PLANEJAMENTO", "novo_projeto": {"nome": "Collab no ERP", "objetivo": "Trazer o Collab."}
-    }).status_code == 403
-    a = _ok(client.post(f"{T}/demandas/{d['id']}/decidir", json={
-        "decisao": "APROVADA_PLANEJAMENTO", "novo_projeto": {"nome": "Collab no ERP", "objetivo": "Trazer o Collab."}}))
-    assert a["status"] == "EM_BACKLOG" and a["decisao"] == "APROVADA_PLANEJAMENTO"
+    rec = _ok(client.post(f"{T}/demandas/{d['id']}/decidir", headers=h_an, json={
+        "decisao": "APROVADA_PLANEJAMENTO", "parecer": "Vale um projeto próprio", "prazo_compromisso": "2027-03-31",
+        "novo_projeto": {"nome": "Collab no ERP", "objetivo": "Trazer o Collab.", "previsao_fim": "2027-03-31"}}))
+    assert rec["status"] == "AGUARDANDO_APROVACAO" and rec["projeto"] is None and not rec["itens"]
+    assert "projeto novo “Collab no ERP”" in rec["pedido_aprovacao"]["resumo"] and rec["pedido_aprovacao_por"] == "ANA1"
+    assert "pedido_aprovacao" in _ok(client.get(f"{T}/demandas/{d['id']}", headers=h)) \
+        and _ok(client.get(f"{T}/demandas/{d['id']}", headers=h))["pedido_aprovacao"] is None  # fica no setor
+    assert client.post(f"{T}/demandas/{d['id']}/aprovacao", headers=h_an, json={"aprovado": True}).status_code == 403
+    fila = _ok(client.get(f"{T}/aprovacoes", headers=h_gti))
+    assert [x["id"] for x in fila["demandas"]] == [d["id"]] and fila["pode_aprovar"] is True
+    a = _ok(client.post(f"{T}/demandas/{d['id']}/aprovacao", headers=h_gti, json={"aprovado": True, "parecer": "Ok"}))
+    assert a["status"] == "EM_BACKLOG" and a["decisao"] == "APROVADA_PLANEJAMENTO" and a["aprovador_ti"] == "GTI1"
+    assert a["triador"] == "ANA1" and a["prazo_compromisso"] == "2027-03-31"
     prj = _ok(client.get(f"{T}/projetos/{a['projeto']['id']}"))
     assert prj["patrocinador"] == "SOL1" and prj["status"] == "PROPOSTO" and a["itens"][0]["status"] == "BACKLOG"
+    assert prj["aprovado_por"] == "GTI1" and prj["aguardando_aprovacao"] is False and prj["previsao_fim"] == "2027-03-31"
 
     # duplicada: quem pediu passa a acompanhar a original
     parecidas = _ok(client.get(f"{T}/demandas/similares", headers=h2,
@@ -271,7 +280,77 @@ def test_triagem_classificacao_auditavel_e_as_oito_decisoes(client):
                        json={"decisao": "VINCULADA", "sustentacao": True}).status_code == 422
     v = _ok(client.post(f"{T}/demandas/{es['id']}/decidir", headers=h_an,
                         json={"decisao": "VINCULADA", "projeto_id": prj["id"]}))
+    assert v["status"] == "AGUARDANDO_APROVACAO"  # entrar em projeto também passa pelo gestor de TI
+    assert client.post(f"{T}/demandas/{es['id']}/aprovacao", headers=h_gti,
+                       json={"aprovado": False, "parecer": "curto"}).status_code == 422
+    v = _ok(client.post(f"{T}/demandas/{es['id']}/aprovacao", headers=h_gti,
+                        json={"aprovado": False, "parecer": "Primeiro termine a fase 1 do projeto"}))
+    assert v["status"] == "EM_TRIAGEM" and not v["itens"][1:]
+    v = _ok(client.post(f"{T}/demandas/{es['id']}/decidir", headers=h_gti,
+                        json={"decisao": "VINCULADA", "projeto_id": prj["id"]}))  # o gestor decide direto
     assert v["status"] == "EM_BACKLOG" and v["projeto"]["id"] == prj["id"]
+    # correção no fluxo contínuo (sustentação) segue com a equipe, sem passar pelo gestor
+    sus = _demanda(client, h, titulo="Ajustar a máscara do CPF")
+    _ok(client.post(f"{T}/demandas/{sus['id']}/classificar", headers=h_an, json={}))
+    assert _ok(client.post(f"{T}/demandas/{sus['id']}/decidir", headers=h_an, json={
+        "decisao": "APROVADA_PLANEJAMENTO", "sustentacao": True}))["status"] == "EM_BACKLOG"
+
+
+def test_papeis_colaborador_sem_perfil_projeto_proposto_e_observador(client):
+    """Qualquer colaborador abre demanda; projeto proposto pelo PO só anda com a aprovação do gestor de TI."""
+    from pentest_v10 import _usuario as usuario_global
+    emp = _empresa_atual(client)
+    _, h_col, _ = usuario_global(client, "COLAB1", emp, {"PAINEL": ["consultar"]})
+    me = _ok(client.get("/api/auth/me", headers=h_col))
+    assert set(me["permissoes"]["TIP_DEMANDAS"]) == {"consultar", "incluir"}
+    assert "gerir_area" not in me["permissoes"]["TIP_DEMANDAS"] and "TIP_TRIAGEM" not in me["permissoes"]
+    d = _demanda(client, h_col, tipo_codigo="CORRECAO_BUG", titulo="Erro ao imprimir o pedido")
+    assert d["solicitante"] == "COLAB1" and d["id"] in {x["id"] for x in _ok(client.get(f"{T}/demandas", headers=h_col))}
+    assert client.get(f"{T}/triagem", headers=h_col).status_code == 403
+    assert client.get(f"{T}/aprovacoes", headers=h_col).status_code == 403
+
+    _, h_po = _u(client, "PO1", "TI_PO")
+    _, h_gti = _u(client, "GTI2", "TI_GESTOR")
+    prj = _ok(client.post(f"{T}/projetos", headers=h_po, json={"nome": "App de vendas", "objetivo": "Vender pelo celular"}),
+              201)
+    assert prj["aguardando_aprovacao"] is True and prj["aprovado_por"] is None
+    item = _ok(client.post(f"{T}/projetos/{prj['id']}/itens", headers=h_po, json={"titulo": "Tela de login",
+                                                                                  "tipo": "HISTORIA"}), 201)
+    r = _mover(client, h_po, item["id"], "PRONTO_PARA_FAZER", codigo=422)
+    assert "aprovação do gestor de TI" in r.text
+    assert client.post(f"{T}/projetos/{prj['id']}/acao/iniciar", headers=h_po, json={}).status_code == 422
+    assert client.post(f"{T}/projetos/{prj['id']}/aprovar", headers=h_po, json={}).status_code == 403
+    assert prj["id"] in {x["id"] for x in _ok(client.get(f"{T}/aprovacoes", headers=h_gti))["projetos"]}
+    ap = _ok(client.post(f"{T}/projetos/{prj['id']}/aprovar", headers=h_gti, json={"motivo": "Alinhado à meta do ano"}))
+    assert ap["aprovado_por"] == "GTI2" and ap["aguardando_aprovacao"] is False
+    _mover(client, h_po, item["id"], "PRONTO_PARA_FAZER")
+    assert client.post(f"{T}/projetos/{prj['id']}/aprovar", headers=h_gti, json={}).status_code == 422
+    # projeto criado pelo próprio gestor de TI já nasce aprovado
+    assert _ok(client.post(f"{T}/projetos", headers=h_gti, json={"nome": "Portal do cliente", "objetivo": "Segunda via"}),
+               201)["aguardando_aprovacao"] is False
+
+    _, h_obs = _u(client, "OBS1", "TI_OBSERVADOR")
+    assert _ok(client.get(f"{T}/painel/gerencial", headers=h_obs)) and _ok(client.get(f"{T}/aprovacoes", headers=h_obs))
+    assert client.post(f"{T}/projetos/{prj['id']}/aprovar", headers=h_obs, json={}).status_code == 403
+    assert client.post(f"{T}/projetos", headers=h_obs, json={"nome": "X", "objetivo": "Y"}).status_code == 403
+
+    # o setor promove outra pessoa a aprovar junto com o gestor de TI, e tira quando quiser (só pelo perfil)
+    u_apr, h_apr = _u(client, "APR1", "TI_APROVADOR")
+    assert {"APR1", "GTI2"} <= set(_ok(client.get(f"{T}/aprovacoes", headers=h_apr))["aprovadores"])
+    p2 = _ok(client.post(f"{T}/projetos", headers=h_po, json={"nome": "BI de vendas", "objetivo": "Painel diário"}), 201)
+    assert _ok(client.post(f"{T}/projetos/{p2['id']}/aprovar", headers=h_apr, json={}))["aprovado_por"] == "APR1"
+    _, h_an2 = _u(client, "ANA2", "TI_ANALISTA")
+    nd = _demanda(client, h_col, titulo="App de estoque para vendedores")
+    _ok(client.post(f"{T}/demandas/{nd['id']}/classificar", headers=h_an2, json={}))
+    assert _ok(client.post(f"{T}/demandas/{nd['id']}/decidir", headers=h_an2, json={
+        "decisao": "APROVADA_PLANEJAMENTO", "novo_projeto": {"nome": "Estoque no celular", "objetivo": "Vendedor consulta"}
+    }))["status"] == "AGUARDANDO_APROVACAO"
+    ok = _ok(client.post(f"{T}/demandas/{nd['id']}/aprovacao", headers=h_apr, json={"aprovado": True}))
+    assert ok["status"] == "EM_BACKLOG" and ok["aprovador_ti"] == "APR1"  # sem precisar do cadastro de portfólio
+    _ok(client.put(f"/api/usuarios/{u_apr['id']}/acessos", json={"acessos": [], "filiais": []}))
+    p3 = _ok(client.post(f"{T}/projetos", headers=h_po, json={"nome": "App de entregas", "objetivo": "Rastrear as entregas na rua"}), 201)
+    assert client.post(f"{T}/projetos/{p3['id']}/aprovar", headers=h_apr, json={}).status_code == 403
+    assert "APR1" not in _ok(client.get(f"{T}/aprovacoes", headers=h_gti))["aprovadores"]
 
 
 # ---- quadro e entrega --------------------------------------------------------------------------------------------
@@ -516,6 +595,8 @@ def test_mudanca_de_prazo_e_encerramento_do_projeto(client):
     prj = _ok(client.post(f"{T}/projetos", headers=h_po, json={
         "nome": "Portal do cliente", "objetivo": "Cliente acompanha o pedido", "previsao_fim": "2027-03-31",
         "orcamento_horas": 300}), 201)
+    assert "aprovação do gestor de TI" in client.post(f"{T}/projetos/{prj['id']}/acao/iniciar", headers=h_po, json={}).text
+    _ok(client.post(f"{T}/projetos/{prj['id']}/aprovar", json={"motivo": "Prioridade do comercial"}))
     _ok(client.post(f"{T}/projetos/{prj['id']}/acao/iniciar", headers=h_po, json={}))
     assert "solicitação de mudança" in client.put(f"{T}/projetos/{prj['id']}", headers=h_po,
                                                   json={"previsao_fim": "2027-05-31"}).text

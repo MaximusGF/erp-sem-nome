@@ -7,7 +7,7 @@ export const B = '/ti'
 export const SITUACAO: Record<string, string> = {
   // demanda
   ABERTA: 'Aberta', AGUARDANDO_GESTOR: 'Aguardando gestor da área', AGUARDANDO_TRIAGEM: 'Aguardando triagem',
-  EM_TRIAGEM: 'Em triagem', AGUARDANDO_INFORMACOES: 'Aguardando informações', DEVOLVIDA: 'Devolvida', EM_ESTUDO: 'Em estudo técnico',
+  EM_TRIAGEM: 'Em triagem', AGUARDANDO_APROVACAO: 'Aguardando o gestor de TI', AGUARDANDO_INFORMACOES: 'Aguardando informações', DEVOLVIDA: 'Devolvida', EM_ESTUDO: 'Em estudo técnico',
   EM_BACKLOG: 'No backlog', EM_EXECUCAO: 'Em execução', EM_HOMOLOGACAO: 'Em homologação', IMPLANTADA: 'Implantada',
   CONCLUIDA: 'Concluída', DUPLICADA: 'Duplicada', REJEITADA: 'Rejeitada', TRANSFORMADA: 'Transformada', CANCELADA: 'Cancelada',
   // projeto

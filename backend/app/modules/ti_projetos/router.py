@@ -70,17 +70,25 @@ def anexos(db: Session, ctx, entidade: str, id: int) -> list[dict]:
 
 def demanda_out(db: Session, ctx, d: DemandaTI, completo: bool = False) -> dict:
     out = cols(d)
-    n = nomes(db, [d.solicitante_id, d.triador_id, d.gestor_aprovador_id, d.classificado_por_id])
+    n = nomes(db, [d.solicitante_id, d.triador_id, d.gestor_aprovador_id, d.classificado_por_id, d.aprovador_ti_id,
+                   d.pedido_aprovacao_por_id])
     t = db.scalar(select(TipoDemanda).where(TipoDemanda.coligada_id == d.coligada_id, TipoDemanda.codigo == d.tipo_codigo))
     out.update(solicitante=n.get(d.solicitante_id), triador=n.get(d.triador_id), gestor_aprovador=n.get(d.gestor_aprovador_id),
                classificado_por=n.get(d.classificado_por_id), tipo_nome=t.nome if t else d.tipo_codigo,
-               fluxo=t.fluxo if t else None, sla=r.situacao_sla(d), departamento=None)
+               fluxo=t.fluxo if t else None, sla=r.situacao_sla(d), departamento=None,
+               aprovador_ti=n.get(d.aprovador_ti_id), pedido_aprovacao_por=n.get(d.pedido_aprovacao_por_id))
+    out["pedido_aprovacao"] = None
+    if d.pedido_aprovacao and dem.ve_tudo(ctx):
+        pedido = json.loads(d.pedido_aprovacao)
+        out["pedido_aprovacao"] = {"decisao": pedido.get("decisao"), "resumo": dem.resumo_pedido(db, pedido),
+                                   "parecer": pedido.get("parecer"), "prazo_compromisso": pedido.get("prazo_compromisso"),
+                                   "novo_projeto": pedido.get("novo_projeto")}
     if d.departamento_id:
         from app.modules.folha.models import Departamento
         dp = db.get(Departamento, d.departamento_id)
         out["departamento"] = dp.descricao if dp else None
     if not dem.ve_tudo(ctx):  # a avaliação técnica da triagem fica no setor
-        for k in [k for k in out if k.startswith("av_")]:
+        for k in [k for k in out if k.startswith("av_")] + ["parecer_aprovacao_ti"]:
             out.pop(k)
     if completo:
         out["historico"] = historico(db, ctx, "DEMANDA", d.id)
@@ -443,6 +451,32 @@ def gestor(id: int, dados: AprovarIn, ctx: Contexto = Depends(perm(DEM, "gerir_a
     return _pronto(db, ctx, dem.decidir_gestor(db, ctx, dem.obter(db, ctx, id), dados.aprovado, dados.parecer))
 
 
+@router.post("/demandas/{id}/aprovacao")
+def aprovacao_ti(id: int, dados: AprovarIn, ctx: Contexto = Depends(perm("TIP_APROVACAO", "aprovar")),
+                 db: Session = Depends(get_db)):
+    """O gestor de TI aprova (aplica a decisão recomendada pela triagem) ou devolve à triagem com o motivo."""
+    return _pronto(db, ctx, dem.decidir_aprovacao(db, ctx, dem.obter(db, ctx, id), dados.aprovado, dados.parecer))
+
+
+@router.get("/aprovacoes")
+def aprovacoes(ctx: Contexto = Depends(perm("TIP_APROVACAO", "consultar")), db: Session = Depends(get_db)):
+    """O que espera o gestor de TI: demandas que a triagem recomendou para projeto e projetos propostos."""
+    from app.modules.ti_projetos import agil
+    demandas = [demanda_out(db, ctx, d) for d in db.scalars(select(DemandaTI).where(
+        DemandaTI.coligada_id == ctx.coligada.id, DemandaTI.status == m.D_AGUARDANDO_APROVACAO).order_by(DemandaTI.id))]
+    projetos = [p for p in db.scalars(select(ProjetoTI).where(ProjetoTI.coligada_id == ctx.coligada.id,
+                                                              ProjetoTI.status == m.PROPOSTO).order_by(ProjetoTI.id))
+                if agil.aguardando_aprovacao(p)]
+    n = nomes(db, [p.responsavel_id for p in projetos])
+    return {"demandas": demandas, "projetos": [{"id": p.id, "codigo": p.codigo, "nome": p.nome, "objetivo": p.objetivo,
+                                                "metodo": p.metodo, "previsao_fim": p.previsao_fim,
+                                                "orcamento_horas": p.orcamento_horas, "responsavel": n.get(p.responsavel_id),
+                                                "criado_em": p.criado_em} for p in projetos],
+            "pode_aprovar": r.pode_aprovar(ctx),
+            # quem aprova hoje: muda só pelos perfis (Segurança → Perfis); os administradores também aprovam
+            "aprovadores": sorted(u.nome for u in r.usuarios_com(db, ctx.coligada.id, "TIP_APROVACAO", "aprovar"))}
+
+
 @router.post("/demandas/{id}/assumir")
 def assumir(id: int, ctx: Contexto = Depends(perm(TRI, "triar")), db: Session = Depends(get_db)):
     return _pronto(db, ctx, dem.assumir(db, ctx, dem.obter(db, ctx, id)))
@@ -591,7 +625,8 @@ def excluir_anexo(id: int, ctx: Contexto = Depends(perm(DEM, "consultar")), db: 
 def triagem(ctx: Contexto = Depends(perm(TRI, "consultar")), db: Session = Depends(get_db)):
     """Central de triagem: o que espera o setor, com SLA, recomendação de prioridade e possíveis duplicadas."""
     st = select(DemandaTI).where(DemandaTI.coligada_id == ctx.coligada.id, DemandaTI.status.in_(
-        (m.D_AGUARDANDO_TRIAGEM, m.D_EM_TRIAGEM, m.D_EM_ESTUDO, m.D_AGUARDANDO_INFO, m.D_DEVOLVIDA, m.D_AGUARDANDO_GESTOR)))
+        (m.D_AGUARDANDO_TRIAGEM, m.D_EM_TRIAGEM, m.D_EM_ESTUDO, m.D_AGUARDANDO_INFO, m.D_DEVOLVIDA, m.D_AGUARDANDO_GESTOR,
+         m.D_AGUARDANDO_APROVACAO)))
     saida = []
     for d in db.scalars(st.order_by(DemandaTI.id)):
         o = demanda_out(db, ctx, d)

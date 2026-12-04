@@ -32,6 +32,7 @@ D_ABERTA = "ABERTA"
 D_AGUARDANDO_GESTOR = "AGUARDANDO_GESTOR"          # aprovação do gestor da área (quando o tipo exige)
 D_AGUARDANDO_TRIAGEM = "AGUARDANDO_TRIAGEM"
 D_EM_TRIAGEM = "EM_TRIAGEM"
+D_AGUARDANDO_APROVACAO = "AGUARDANDO_APROVACAO"    # a triagem recomendou um projeto: quem aprova é o gestor de TI
 D_AGUARDANDO_INFO = "AGUARDANDO_INFORMACOES"       # pausa o SLA
 D_DEVOLVIDA = "DEVOLVIDA"                          # complementação pelo solicitante; pausa o SLA
 D_EM_ESTUDO = "EM_ESTUDO"                          # aprovada para estudo técnico
@@ -167,6 +168,10 @@ class ProjetoTI(Timestamped, Base):
     status: Mapped[str] = mapped_column(String(14), default=PROPOSTO, index=True)
     encerrado_em: Mapped[datetime | None] = mapped_column(DateTime)
     observacao: Mapped[str | None] = mapped_column(Text)
+    # aprovação do projeto pelo gestor de TI (04/12/2026); sem ela o projeto proposto não anda
+    aprovado_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    aprovado_em: Mapped[datetime | None] = mapped_column(DateTime)
+    parecer_aprovacao: Mapped[str | None] = mapped_column(Text)
 
 
 class MembroProjeto(Base):
@@ -252,6 +257,13 @@ class DemandaTI(Timestamped, Base):
     decisao: Mapped[str | None] = mapped_column(String(24))
     parecer: Mapped[str | None] = mapped_column(Text)
     aprovada_automaticamente: Mapped[bool] = mapped_column(default=False)
+    # decisão recomendada pela triagem que leva a projeto: espera o gestor de TI (JSON com os dados da decisão)
+    pedido_aprovacao: Mapped[str | None] = mapped_column(Text)
+    pedido_aprovacao_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    pedido_aprovacao_em: Mapped[datetime | None] = mapped_column(DateTime)
+    aprovador_ti_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    aprovado_ti_em: Mapped[datetime | None] = mapped_column(DateTime)
+    parecer_aprovacao_ti: Mapped[str | None] = mapped_column(Text)
     # avaliação técnica da triagem
     av_problema_existe: Mapped[bool | None] = mapped_column(Boolean)
     av_sistema_existente: Mapped[str | None] = mapped_column(Text)

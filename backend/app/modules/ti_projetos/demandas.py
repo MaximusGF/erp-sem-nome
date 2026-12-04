@@ -1,4 +1,5 @@
 """Portal de demandas, central de triagem e pós-implantação (Engenharia de Sistemas)."""
+import json
 from datetime import date, timedelta
 
 from fastapi import HTTPException
@@ -13,8 +14,9 @@ from app.modules.ti_projetos.models import (ComentarioTI, DemandaTI, ItemTI, Obs
 
 ORDEM_CRIT = {"BAIXA": 0, "MEDIA": 1, "ALTA": 2, "CRITICA": 3}
 ANTES_DA_EXECUCAO = (m.D_ABERTA, m.D_AGUARDANDO_GESTOR, m.D_AGUARDANDO_TRIAGEM, m.D_EM_TRIAGEM, m.D_AGUARDANDO_INFO,
-                     m.D_DEVOLVIDA, m.D_EM_ESTUDO, m.D_EM_BACKLOG)
-TRIAVEIS = (m.D_AGUARDANDO_TRIAGEM, m.D_EM_TRIAGEM, m.D_EM_ESTUDO)
+                     m.D_DEVOLVIDA, m.D_EM_ESTUDO, m.D_EM_BACKLOG, m.D_AGUARDANDO_APROVACAO)
+TRIAVEIS = (m.D_AGUARDANDO_TRIAGEM, m.D_EM_TRIAGEM, m.D_EM_ESTUDO, m.D_AGUARDANDO_APROVACAO)
+APROVACOES = ("APROVADA_PLANEJAMENTO", "APROVADA_ESTUDO", "VINCULADA")
 
 
 # ---- acesso -----------------------------------------------------------------------------------------------------
@@ -273,8 +275,10 @@ def decidir(db: Session, ctx, d: DemandaTI, decisao: str, dados: dict) -> Demand
     if d.status not in TRIAVEIS:
         raise RegraNegocio("A demanda não está em triagem")
     parecer = (dados.get("parecer") or "").strip()
-    if decisao in ("APROVADA_PLANEJAMENTO", "APROVADA_ESTUDO", "VINCULADA") and not d.prioridade:
+    if decisao in APROVACOES and not d.prioridade:
         raise RegraNegocio("Classifique a prioridade antes de aprovar")
+    if decisao in APROVACOES and _vai_para_projeto(db, ctx, dados) and not r.pode_aprovar(ctx):
+        return _pedir_aprovacao(db, ctx, d, decisao, dados)
     d.triador_id = d.triador_id or ctx.usuario.id
     d.triado_em, d.decisao, d.parecer = r.agora(), decisao, parecer or None
     r.responder(d)
@@ -347,6 +351,82 @@ def decidir(db: Session, ctx, d: DemandaTI, decisao: str, dados: dict) -> Demand
     return d
 
 
+def _vai_para_projeto(db: Session, ctx, dados: dict) -> bool:
+    """Projeto novo ou projeto que não seja o quadro de sustentação. Correção e melhoria no fluxo contínuo seguem com a
+    equipe, como a mudança padrão do ITIL, que não passa pelo comitê."""
+    if sum(bool(dados.get(k)) for k in ("projeto_id", "novo_projeto", "sustentacao")) != 1:
+        return False  # destino inválido: a própria decisão explica o que falta
+    if dados.get("novo_projeto"):
+        return True
+    if dados.get("projeto_id"):
+        from app.modules.ti_projetos import agil
+        return agil.projeto(db, ctx, int(dados["projeto_id"])).categoria != "SUSTENTACAO"
+    return False
+
+
+def _pedir_aprovacao(db: Session, ctx, d: DemandaTI, decisao: str, dados: dict) -> DemandaTI:
+    """A triagem recomenda; o gestor de TI aprova (e a decisão é aplicada como foi montada) ou devolve."""
+    if dados.get("projeto_id"):
+        from app.modules.ti_projetos import agil
+        if agil.projeto(db, ctx, int(dados["projeto_id"])).status in (m.ENCERRADO, m.CANCELADO):
+            raise RegraNegocio("Projeto encerrado não recebe demandas")
+    pedido = {k: v for k, v in dados.items() if v not in (None, False, "")}
+    pedido["decisao"] = decisao
+    d.pedido_aprovacao = json.dumps(pedido, default=str, ensure_ascii=False)
+    d.pedido_aprovacao_por_id, d.pedido_aprovacao_em = ctx.usuario.id, r.agora()
+    d.aprovador_ti_id = d.aprovado_ti_em = d.parecer_aprovacao_ti = None
+    d.triador_id = d.triador_id or ctx.usuario.id
+    r.responder(d)
+    _mudar(db, ctx, d, m.D_AGUARDANDO_APROVACAO, f"Recomendada ao gestor de TI: {resumo_pedido(db, pedido)}")
+    for uid in set(r.aprovadores(db, d.coligada_id)) - {ctx.usuario.id}:
+        r.avisar(db, uid, f"{d.numero}: projeto para aprovar", f"{d.titulo} — {resumo_pedido(db, pedido)}",
+                 f"/ti/demandas/{d.id}", "TI_DEMANDA", d.id)
+    _avisar_interessados(db, d, "aguardando o gestor de TI", "A triagem recomendou um projeto; falta a aprovação do "
+                         "gestor de TI.", ctx.usuario.id)
+    return d
+
+
+def resumo_pedido(db: Session, pedido: dict) -> str:
+    if pedido.get("novo_projeto"):
+        destino = f"projeto novo “{pedido['novo_projeto'].get('nome', '')}”"
+    else:
+        prj = db.get(ProjetoTI, int(pedido.get("projeto_id") or 0))
+        destino = f"projeto {prj.codigo} — {prj.nome}" if prj else "projeto"
+    acao = {"APROVADA_PLANEJAMENTO": "aprovar para o", "APROVADA_ESTUDO": "estudo técnico no",
+            "VINCULADA": "vincular ao"}.get(pedido.get("decisao"), "")
+    return f"{acao} {destino}".strip()
+
+
+def decidir_aprovacao(db: Session, ctx, d: DemandaTI, aprovado: bool, parecer: str | None) -> DemandaTI:
+    if d.status != m.D_AGUARDANDO_APROVACAO or not d.pedido_aprovacao:
+        raise RegraNegocio("A demanda não está esperando a aprovação do gestor de TI")
+    if not r.pode_aprovar(ctx):
+        raise HTTPException(403, "Quem aprova projeto é o gestor de TI")
+    parecer = (parecer or "").strip()
+    pedido = json.loads(d.pedido_aprovacao)
+    if not aprovado:
+        if len(parecer) < 10:
+            raise RegraNegocio("Explique à triagem por que não aprovou (pelo menos 10 caracteres)")
+        d.aprovador_ti_id, d.aprovado_ti_em, d.parecer_aprovacao_ti = ctx.usuario.id, r.agora(), parecer
+        _mudar(db, ctx, d, m.D_EM_TRIAGEM, f"Gestor de TI não aprovou: {parecer}")
+        r.avisar(db, d.pedido_aprovacao_por_id, f"{d.numero}: o gestor de TI não aprovou", parecer,
+                 f"/ti/demandas/{d.id}", "TI_DEMANDA", d.id)
+        return d
+    for k in ("prazo_compromisso",):
+        if isinstance(pedido.get(k), str):
+            pedido[k] = date.fromisoformat(pedido[k])
+    if isinstance((pedido.get("novo_projeto") or {}).get("previsao_fim"), str):
+        pedido["novo_projeto"]["previsao_fim"] = date.fromisoformat(pedido["novo_projeto"]["previsao_fim"])
+    d.aprovador_ti_id, d.aprovado_ti_em, d.parecer_aprovacao_ti = ctx.usuario.id, r.agora(), parecer or None
+    r.historico(db, d.coligada_id, "DEMANDA", d.id, d.status, d.status, ctx.usuario.id,
+                f"Aprovada pelo gestor de TI. {parecer}".strip())
+    decidir(db, ctx, d, pedido.pop("decisao"), pedido)
+    if d.pedido_aprovacao_por_id != ctx.usuario.id:
+        r.avisar(db, d.pedido_aprovacao_por_id, f"{d.numero}: aprovada pelo gestor de TI", parecer or d.titulo,
+                 f"/ti/demandas/{d.id}", "TI_DEMANDA", d.id)
+    return d
+
+
 def _destino(db: Session, ctx, d: DemandaTI, dados: dict, vinculada: bool = False) -> ProjetoTI:
     from app.modules.ti_projetos import agil
     escolhas = [bool(dados.get("projeto_id")), bool(dados.get("novo_projeto")), bool(dados.get("sustentacao"))]
@@ -357,10 +437,13 @@ def _destino(db: Session, ctx, d: DemandaTI, dados: dict, vinculada: bool = Fals
         prj = agil.projeto(db, ctx, int(dados["projeto_id"]))
         if prj.status in (m.ENCERRADO, m.CANCELADO):
             raise RegraNegocio("Projeto encerrado não recebe demandas")
+        if prj.categoria != "SUSTENTACAO" and prj.aprovado_em is None and r.pode_aprovar(ctx):
+            agil.marcar_aprovado(db, ctx, prj, f"Aprovado junto com a demanda {d.numero}")  # quem aprova é o gestor
         return prj
     if dados.get("sustentacao"):
         return projeto_sustentacao(db, d.coligada_id, ctx.usuario.id)
-    ctx.exigir("TIP_PORTFOLIO", "incluir")
+    if not r.pode_aprovar(ctx):  # a aprovação do gestor de TI (ou do aprovador promovido) já autoriza criar o projeto
+        ctx.exigir("TIP_PORTFOLIO", "incluir")
     novo = dict(dados["novo_projeto"])
     novo.setdefault("patrocinador_id", d.solicitante_id)
     novo.setdefault("modulo_erp", d.modulo_erp)

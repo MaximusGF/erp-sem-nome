@@ -125,7 +125,16 @@ def permissoes(db: Session, usuario: Usuario, coligada_id: int) -> tuple[dict[st
                 validas = set(RECURSOS.get(p.recurso, ("", "", ()))[2])
                 perms.setdefault(p.recurso, set()).update(a for a in p.acoes.split(",") if a in validas)
     perms.setdefault("PAINEL", set()).add("consultar")
+    for recurso, acoes in ACESSO_DE_TODOS.items():
+        perms.setdefault(recurso, set()).update(acoes)
     return perms, supervisor
+
+
+# claude-2 — 04/12/2026: qualquer colaborador abre e acompanha as próprias demandas ao setor de sistemas, homologa o que
+# pediu e lê a base de conhecimento, sem precisar de perfil (como o Self-Service do GLPI e o Portal user do iTop).
+# Aprovar as da área ('gerir_area') continua no perfil do gestor da área: o departamento vem do próprio usuário.
+ACESSO_DE_TODOS = {"TIP_DEMANDAS": ("consultar", "incluir"), "TIP_HOMOLOGACAO": ("consultar",),
+                   "TIP_CONHECIMENTO": ("consultar",)}
 
 
 @dataclass

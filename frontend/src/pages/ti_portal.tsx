@@ -260,6 +260,11 @@ function Decidir({ d, onFechar, onFeito }: { d: any; onFechar: () => void; onFei
     api<any[]>(`${B}/projetos?ativos=true`).then(setProjetos).catch(() => setProjetos([]))
   }, [])
   const comDestino = ['APROVADA_PLANEJAMENTO', 'APROVADA_ESTUDO'].includes(f.decisao)
+  const aprova = pode('TIP_APROVACAO', 'aprovar')
+  const escolhido = projetos.find(p => String(p.id) === String(f.projeto_id))
+  const vaiProjeto = ((comDestino && f.destino !== 'sustentacao') || f.decisao === 'VINCULADA')
+    && !(f.destino !== 'novo' && escolhido?.categoria === 'SUSTENTACAO')
+  const pedeAprovacao = vaiProjeto && !aprova
   const enviar = async () => {
     setErro('')
     const corpo: any = { decisao: f.decisao, parecer: textoOuNulo(f.parecer), prazo_compromisso: f.prazo_compromisso || null }
@@ -283,7 +288,7 @@ function Decidir({ d, onFechar, onFeito }: { d: any; onFechar: () => void; onFei
         <label className="span2">Destino<select value={f.destino} onChange={e => set('destino', e.target.value)}>
           <option value="sustentacao">Fluxo contínuo (Kanban de sustentação)</option>
           <option value="projeto" disabled={!projetos.length}>Projeto existente</option>
-          <option value="novo" disabled={!pode('TIP_PORTFOLIO', 'incluir')}>Projeto novo</option></select></label>
+          <option value="novo" disabled={aprova && !pode('TIP_PORTFOLIO', 'incluir')}>Projeto novo</option></select></label>
         {f.destino === 'projeto' && <label className="span2">Projeto<select value={f.projeto_id} onChange={e => set('projeto_id', e.target.value)}>
           <option value="">Escolha…</option>{projetos.map(p => <option key={p.id} value={p.id}>{p.codigo} — {p.nome}</option>)}</select></label>}
         {f.destino === 'novo' && <>
@@ -307,7 +312,10 @@ function Decidir({ d, onFechar, onFeito }: { d: any; onFechar: () => void; onFei
       <label className="span2">Parecer para o solicitante{['AGUARDANDO_INFORMACOES', 'DEVOLVIDA', 'REJEITADA'].includes(f.decisao) && ' (obrigatório)'}
         <textarea rows={3} value={f.parecer} onChange={e => set('parecer', e.target.value)} /></label>
     </div>
-    <div className="botoes"><button onClick={onFechar}>Cancelar</button><button className="primario" onClick={enviar}>Registrar decisão</button></div>
+    {pedeAprovacao && <div className="aviso">Projeto quem aprova é o gestor de TI: a decisão vai para ele como recomendação e
+      é aplicada assim que ele aprovar. Correção no fluxo contínuo (Kanban de sustentação) não precisa dessa aprovação.</div>}
+    <div className="botoes"><button onClick={onFechar}>Cancelar</button><button className="primario" onClick={enviar}>
+      {pedeAprovacao ? 'Enviar ao gestor de TI' : 'Registrar decisão'}</button></div>
   </Modal>
 }
 
@@ -351,6 +359,12 @@ export function DemandaDetalhe() {
   const minha = d.solicitante_id === me.usuario.id
   const setor = pode('TIP_DEMANDAS', 'ver_todas') || pode('TIP_TRIAGEM', 'triar')
   const triar = pode('TIP_TRIAGEM', 'triar')
+  const aprova = pode('TIP_APROVACAO', 'aprovar')
+  const aprovacao = async (aprovado: boolean) => {
+    const parecer = aprovado ? await pedirTexto('Comentário da aprovação (opcional)') : await pedirTexto('Por que não aprova? (volta para a triagem)')
+    if (!aprovado && !parecer) return
+    post('aprovacao', { aprovado, parecer: parecer || null }, aprovado ? 'Aprovada: a decisão da triagem foi aplicada.' : 'Devolvida à triagem.')
+  }
   const post = (acao: string, body: any = {}, ok = '') => executar(() => api(`${B}/demandas/${d.id}/${acao}`, { method: 'POST', body }), ok)
   const pedir = async (acao: string, pergunta: string, campo = 'texto', ok = '') => {
     const t = await pedirTexto(pergunta)
@@ -383,8 +397,12 @@ export function DemandaDetalhe() {
         {triar && ['AGUARDANDO_TRIAGEM', 'EM_TRIAGEM', 'EM_ESTUDO', 'EM_BACKLOG', 'EM_EXECUCAO'].includes(d.status) &&
           <button onClick={() => setJanela('classificar')}>Classificar</button>}
         {triar && aberta && <button onClick={() => setJanela('avaliar')}>Avaliação técnica</button>}
-        {triar && ['AGUARDANDO_TRIAGEM', 'EM_TRIAGEM', 'EM_ESTUDO'].includes(d.status) &&
-          <button className="primario" onClick={() => setJanela('decidir')}>Decidir</button>}
+        {aprova && d.status === 'AGUARDANDO_APROVACAO' && <>
+          <button className="primario" onClick={() => aprovacao(true)}>Aprovar projeto</button>
+          <button onClick={() => aprovacao(false)}>Devolver à triagem</button></>}
+        {triar && ['AGUARDANDO_TRIAGEM', 'EM_TRIAGEM', 'EM_ESTUDO', 'AGUARDANDO_APROVACAO'].includes(d.status) &&
+          <button className={d.status === 'AGUARDANDO_APROVACAO' ? '' : 'primario'} onClick={() => setJanela('decidir')}>
+            {d.status === 'AGUARDANDO_APROVACAO' ? 'Mudar a decisão' : 'Decidir'}</button>}
         {triar && d.status === 'EM_ESTUDO' && <button onClick={() => pedir('concluir-estudo', 'Conclusão do estudo técnico', 'texto', 'Estudo concluído.')}>Concluir estudo</button>}
         {(minha || setor) && d.status === 'AGUARDANDO_INFORMACOES' &&
           <button className="primario" onClick={() => pedir('responder', 'Sua resposta ao setor', 'texto', 'Resposta enviada.')}>Responder</button>}
@@ -399,6 +417,12 @@ export function DemandaDetalhe() {
     <p><Link to="/ti/portal">← Demandas</Link>{setor && <> · <Link to="/ti/triagem">Central de triagem</Link></>}</p>
     <Mensagens />
     {d.parecer && ['AGUARDANDO_INFORMACOES', 'DEVOLVIDA', 'REJEITADA'].includes(d.status) && <div className="aviso">Parecer do setor: {d.parecer}</div>}
+    {d.status === 'AGUARDANDO_APROVACAO' && <div className="aviso">
+      {d.pedido_aprovacao ? <>A triagem ({d.pedido_aprovacao_por}) recomenda <b>{d.pedido_aprovacao.resumo}</b>. Falta a aprovação
+        do gestor de TI.{d.pedido_aprovacao.parecer && <> Parecer da triagem: “{d.pedido_aprovacao.parecer}”</>}</>
+        : 'A triagem recomendou um projeto. Falta a aprovação do gestor de TI.'}</div>}
+    {setor && d.status === 'EM_TRIAGEM' && d.parecer_aprovacao_ti && <div className="aviso">
+      O gestor de TI ({d.aprovador_ti}) não aprovou: {d.parecer_aprovacao_ti}</div>}
     <div className="grade-dados">
       <div><div className="rotulo">Situação</div><div><Situacao s={d.status} /></div></div>
       <div><div className="rotulo">Tipo</div><div>{d.tipo_nome}{d.fluxo && <span className="muted"> · {d.fluxo.toLowerCase()}</span>}</div></div>
@@ -413,6 +437,8 @@ export function DemandaDetalhe() {
         : `${d.projeto.codigo} — ${d.projeto.nome}`}</div></div>}
       {d.incidente && <div><div className="rotulo">Incidente</div><div>{d.incidente.numero} · {d.incidente.prioridade} · {d.incidente.status}</div></div>}
       {d.gestor_aprovador && <div><div className="rotulo">Gestor da área</div><div>{d.gestor_aprovador} em {dataBR(d.gestor_aprovado_em)}</div></div>}
+      {d.aprovador_ti && !['EM_TRIAGEM', 'AGUARDANDO_APROVACAO'].includes(d.status) &&
+        <div><div className="rotulo">Gestor de TI</div><div>Aprovou em {dataBR(d.aprovado_ti_em)} · {d.aprovador_ti}</div></div>}
       {d.prazo_desejado && <div><div className="rotulo">Prazo desejado</div><div>{dataBR(d.prazo_desejado)}</div></div>}
       {d.verificacao_prevista && <div><div className="rotulo">Confirmar até</div><div>{dataBR(d.verificacao_prevista)}</div></div>}
       {d.satisfacao && <div><div className="rotulo">Satisfação</div><div>{d.satisfacao}/5</div></div>}
@@ -490,6 +516,57 @@ export function TriagemTI() {
         <td><Situacao s={d.status} /></td><td>{quando(d.prazo_primeira_resposta)} <Sla s={d.sla?.primeira_resposta} /></td>
         <td className={`num${d.possiveis_duplicadas ? ' vencido' : ''}`}>{d.possiveis_duplicadas || ''}</td></tr>)}
     </tbody></table>{!vis.length && <div className="vazio">Nada esperando triagem.</div>}</div>
+  </>
+}
+
+// ---- Aprovações do gestor de TI ----------------------------------------------------------------------------------
+
+export function AprovacoesTI() {
+  const nav = useNavigate()
+  const [dados, setDados] = useState<any>(null)
+  const carregar = useCallback(() => { api(`${B}/aprovacoes`).then(setDados).catch(e => setErro(e.message)) }, [])
+  const { executar, setErro, Mensagens } = useAcao(carregar)
+  useEffect(carregar, [carregar])
+  const demanda = async (d: any, aprovado: boolean) => {
+    const parecer = aprovado ? await pedirTexto('Comentário da aprovação (opcional)') : await pedirTexto('Por que não aprova? (volta para a triagem)')
+    if (!aprovado && !parecer) return
+    executar(() => api(`${B}/demandas/${d.id}/aprovacao`, { method: 'POST', body: { aprovado, parecer: parecer || null } }),
+      aprovado ? `${d.numero} aprovada.` : `${d.numero} devolvida à triagem.`)
+  }
+  const projeto = async (p: any) => {
+    const motivo = await pedirTexto(`Comentário da aprovação de ${p.codigo} (opcional)`)
+    executar(() => api(`${B}/projetos/${p.id}/aprovar`, { method: 'POST', body: { motivo: motivo || null } }), `${p.codigo} aprovado.`)
+  }
+  if (!dados) return <><Mensagens /><div className="carregando">Carregando…</div></>
+  const podeAprovar = dados.pode_aprovar
+  return <>
+    <div className="topo"><h1>Aprovações do gestor de TI</h1></div>
+    <p className="muted">Quem aprova projeto é o gestor de TI. Aqui ficam as demandas que a triagem recomendou para um projeto
+      (novo ou existente) e os projetos propostos no portfólio. Correção e melhoria no fluxo contínuo seguem direto com a equipe.</p>
+    <p className="muted">Quem aprova hoje: {dados.aprovadores.length ? dados.aprovadores.join(', ') : 'ninguém com perfil'} (e os
+      administradores). Para promover ou tirar alguém, dê ou remova o perfil "Aprovador de projetos" ou "Gestor de TI" em
+      Segurança → Perfis; vale na hora.</p>
+    <Mensagens />
+    <h3>Demandas recomendadas para projeto ({dados.demandas.length})</h3>
+    <div className="tabela"><table><thead><tr><th>Número</th><th>Título</th><th>Solicitante</th><th>Prioridade</th>
+      <th>Recomendação da triagem</th><th>Custo estimado</th>{podeAprovar && <th></th>}</tr></thead><tbody>
+      {dados.demandas.map((d: any) => <tr key={d.id}>
+        <td><Link to={`/ti/demandas/${d.id}`}>{d.numero}</Link></td><td style={{ whiteSpace: 'normal' }}>{d.titulo}</td>
+        <td>{d.solicitante}<div className="muted">{d.departamento ?? d.area}</div></td><td><Prioridade p={d.prioridade} /></td>
+        <td style={{ whiteSpace: 'normal', minWidth: 240 }}>{d.pedido_aprovacao?.resumo}<div className="muted">{d.pedido_aprovacao_por}{d.pedido_aprovacao?.parecer && ` — ${d.pedido_aprovacao.parecer}`}</div></td>
+        <td>{d.av_custo_horas != null ? `${d.av_custo_horas} h` : '—'}</td>
+        {podeAprovar && <td><div className="botoes"><button className="primario" onClick={() => demanda(d, true)}>Aprovar</button>
+          <button onClick={() => demanda(d, false)}>Devolver</button></div></td>}</tr>)}
+    </tbody></table>{!dados.demandas.length && <div className="vazio">Nenhuma demanda esperando aprovação.</div>}</div>
+    <h3>Projetos propostos ({dados.projetos.length})</h3>
+    <div className="tabela"><table><thead><tr><th>Projeto</th><th>Objetivo</th><th>Método</th><th>Responsável</th><th>Previsão</th>
+      <th className="num">Orçamento (h)</th>{podeAprovar && <th></th>}</tr></thead><tbody>
+      {dados.projetos.map((p: any) => <tr key={p.id}>
+        <td className="clicavel" onClick={() => nav(`/ti/projetos/${p.id}`)}>{p.codigo} — {p.nome}</td><td style={{ whiteSpace: 'normal' }}>{p.objetivo}</td>
+        <td>{p.metodo}</td><td>{p.responsavel ?? '—'}</td><td>{dataBR(p.previsao_fim) || '—'}</td>
+        <td className="num">{p.orcamento_horas ?? '—'}</td>
+        {podeAprovar && <td><button className="primario" onClick={() => projeto(p)}>Aprovar</button></td>}</tr>)}
+    </tbody></table>{!dados.projetos.length && <div className="vazio">Nenhum projeto esperando aprovação.</div>}</div>
   </>
 }
 

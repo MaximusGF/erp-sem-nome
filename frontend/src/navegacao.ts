@@ -341,7 +341,7 @@ export const AREAS: Area[] = [
     subs: [
       { nome: 'Portal de demandas', telas: [['/ti/portal', 'Demandas ao setor de sistemas', 'TIP_DEMANDAS'], ['/ti/homologacoes', 'Homologar entregas', 'TIP_HOMOLOGACAO'],
         ['/ti/conhecimento', 'Base de conhecimento', 'TIP_CONHECIMENTO']] },
-      { nome: 'Triagem e priorização', telas: [['/ti/triagem', 'Central de triagem', 'TIP_TRIAGEM'], ['/ti/fila', 'Fila equilibrada (1 · 2 · 1 · 3)', 'TIP_BACKLOG'],
+      { nome: 'Triagem e priorização', telas: [['/ti/triagem', 'Central de triagem', 'TIP_TRIAGEM'], ['/ti/aprovacoes', 'Aprovações do gestor de TI', 'TIP_APROVACAO'], ['/ti/fila', 'Fila equilibrada (1 · 2 · 1 · 3)', 'TIP_BACKLOG'],
         ['/ti/incidentes', 'Incidentes e problemas', 'TIP_TRIAGEM']] },
       { nome: 'Portfólio e ágil', telas: [['/ti/portfolio', 'Projetos e sistemas', 'TIP_PORTFOLIO'], ['/ti/sprints', 'Sprints e cerimônias', 'TIP_SPRINTS'],
         ['/ti/equipe', 'Painel da equipe', 'TIP_BACKLOG']] },

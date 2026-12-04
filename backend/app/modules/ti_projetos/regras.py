@@ -46,10 +46,22 @@ SLA_PADRAO_TIPO = (("INCIDENTE", "CRITICA", 1, 4), ("INCIDENTE", "ALTA", 2, 8), 
 
 CRUD = ("consultar", "incluir", "alterar")
 # papéis da especificação (uma pessoa pode acumular vários perfis; as permissões ficam por perfil)
+# Referências (04/12/2026): perfis do GLPI (Self-Service, Observer, Hotliner, Technician, Supervisor), do iTop (Portal
+# user, Service Desk Agent, Support Agent, Change Approver), papéis do OpenProject/Redmine/Taiga e níveis do Znuny.
+# Todo colaborador já abre demanda sem perfil (seguranca.service.ACESSO_DE_TODOS); quem aprova projeto é o gestor de TI.
 PAPEIS = {
-    "TI_SOLICITANTE": ("Solicitante — abre e acompanha as suas demandas", {
+    "TI_SOLICITANTE": ("Solicitante — abre e acompanha as suas demandas (todo colaborador já tem)", {
         "TIP_DEMANDAS": ("consultar", "incluir"), "TIP_HOMOLOGACAO": ("consultar",), "TIP_CONHECIMENTO": ("consultar",),
         "TIP_PAINEL": ("consultar",)}),
+    "TI_ATENDENTE": ("Atendente de 1º nível — registra, assume e encaminha, sem aprovar", {
+        "TIP_DEMANDAS": ("consultar", "incluir", "ver_todas"), "TIP_TRIAGEM": ("consultar", "triar"),
+        "TIP_CONHECIMENTO": ("consultar", "incluir", "alterar"), "TIP_HOMOLOGACAO": ("consultar",),
+        "TIP_PAINEL": ("consultar",)}),
+    "TI_OBSERVADOR": ("Observador — diretoria ou auditoria, só consulta (inclusive indicadores)", {
+        "TIP_DEMANDAS": ("consultar", "ver_todas"), "TIP_TRIAGEM": ("consultar",), "TIP_APROVACAO": ("consultar",),
+        "TIP_PORTFOLIO": ("consultar",), "TIP_BACKLOG": ("consultar",), "TIP_SPRINTS": ("consultar",),
+        "TIP_QUALIDADE": ("consultar",), "TIP_HOMOLOGACAO": ("consultar",), "TIP_RELEASES": ("consultar",),
+        "TIP_CONHECIMENTO": ("consultar",), "TIP_PAINEL": ("consultar", "gerencial"), "TIP_CONFIG": ("consultar",)}),
     "TI_GESTOR_AREA": ("Gestor solicitante — acompanha e aprova as do departamento", {
         "TIP_DEMANDAS": ("consultar", "incluir", "abrir_restrito", "gerir_area"), "TIP_HOMOLOGACAO": ("consultar",),
         "TIP_CONHECIMENTO": ("consultar",), "TIP_PAINEL": ("consultar",)}),
@@ -78,13 +90,16 @@ PAPEIS = {
         "TIP_PORTFOLIO": ("consultar", "alterar"), "TIP_BACKLOG": CRUD + ("publicar",), "TIP_SPRINTS": CRUD,
         "TIP_QUALIDADE": CRUD + ("revisar_codigo", "executar_testes"), "TIP_RELEASES": ("consultar", "incluir", "publicar"),
         "TIP_CONHECIMENTO": CRUD + ("publicar",), "TIP_PAINEL": ("consultar", "gerencial")}),
-    "TI_GESTOR": ("Gestor de TI — portfólio, capacidade e indicadores", {
+    "TI_GESTOR": ("Gestor de TI — aprova os projetos; portfólio, capacidade e indicadores", {
         "TIP_DEMANDAS": ("consultar", "incluir", "abrir_restrito", "ver_todas"),
-        "TIP_TRIAGEM": ("consultar", "triar", "priorizar"),
+        "TIP_TRIAGEM": ("consultar", "triar", "priorizar"), "TIP_APROVACAO": ("consultar", "aprovar"),
         "TIP_PORTFOLIO": CRUD + ("encerrar", "aprovar_mudanca"), "TIP_BACKLOG": CRUD + ("publicar",), "TIP_SPRINTS": CRUD,
         "TIP_QUALIDADE": CRUD + ("revisar_codigo", "executar_testes"), "TIP_HOMOLOGACAO": ("consultar", "aceitar"),
         "TIP_RELEASES": ("consultar", "incluir", "publicar"), "TIP_CONHECIMENTO": CRUD + ("publicar",), "TIP_PAINEL": ("consultar", "gerencial"),
         "TIP_CONFIG": ("consultar",)}),
+    "TI_APROVADOR": ("Aprovador de projetos — aprova junto com o gestor de TI, sem os demais poderes", {
+        "TIP_DEMANDAS": ("consultar", "ver_todas"), "TIP_TRIAGEM": ("consultar",), "TIP_APROVACAO": ("consultar", "aprovar"),
+        "TIP_PORTFOLIO": ("consultar",), "TIP_BACKLOG": ("consultar",), "TIP_PAINEL": ("consultar", "gerencial")}),
     "TI_ADMIN": ("Administrador — configurações, permissões e governança", {}),  # preenchido abaixo: tudo
 }
 
@@ -447,6 +462,17 @@ def usuarios_com(db: Session, coligada_id: int, recurso: str, acao: str) -> list
         if acao in perms.get(recurso, set()):
             saida.append(u)
     return saida
+
+
+def pode_aprovar(ctx) -> bool:
+    """Quem aprova projeto: o gestor de TI (TIP_APROVACAO aprovar) ou o administrador."""
+    return ctx.usuario.admin or ctx.pode("TIP_APROVACAO", "aprovar")
+
+
+def aprovadores(db: Session, coligada_id: int) -> list[int]:
+    """A quem avisar quando há projeto para aprovar; sem gestor de TI cadastrado, os administradores."""
+    ids = [u.id for u in usuarios_com(db, coligada_id, "TIP_APROVACAO", "aprovar")]
+    return ids or list(db.scalars(select(Usuario.id).where(Usuario.ativo.is_(True), Usuario.admin.is_(True))))
 
 
 def historico(db: Session, coligada_id: int, entidade: str, entidade_id: int, de: str | None, para: str,
