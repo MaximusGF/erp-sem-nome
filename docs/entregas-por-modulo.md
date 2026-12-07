@@ -80,6 +80,16 @@ O prefixo `{P}` de cada setor é:
 
 Cada setor ganha dois perfis prontos: `ENT_{P}_ATEND` (atendente) e `ENT_{P}_GESTOR` (aprova e configura). O administrador principal dá e tira esses perfis em Segurança → Perfis; a mudança vale na hora. Na área de cada módulo, o menu mostra "Entregas do setor" só para quem é do setor. Os demais colaboradores pedem pela central.
 
+## Módulo desligado na filial
+
+O que acontece quando o módulo do setor está desligado:
+
+- **Catálogo:** o setor some do catálogo. Com "Todas as filiais" selecionado, ele só aparece se alguma filial da empresa usar o módulo.
+- **Pedido novo:** a abertura é recusada com a orientação de ligar o módulo em Sistema › Módulos em uso.
+- **Encaminhamento:** a triagem de outro setor também não consegue encaminhar para ele.
+- **Pedidos que já existiam:** continuam consultáveis. Quem pediu ainda responde, aceita ou cancela. O setor não avança mais esses pedidos, porque módulo desligado permite consultar e não permite gravar, a mesma regra do resto do ERP. Para terminá-los, religue o módulo.
+- **Vários módulos desligados:** os setores são independentes. Desligar mais de um apenas tira cada um deles; os outros seguem iguais.
+
 ## Próximas etapas
 
 - **Integração com o que cada setor já tem.** Por exemplo:

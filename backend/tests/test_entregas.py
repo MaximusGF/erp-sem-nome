@@ -220,3 +220,37 @@ def test_tipo_com_gestor_imediato_passa_por_ele(client):
     r = _ok(client.post(f"{base}/gestor", headers=ha, json={"aprovado": True, "parecer": "Visita combinada comigo"}))
     assert r["status"] == "AGUARDANDO_TRIAGEM" and r["gestor_decidido_em"]
     assert _ok(client.post(f"{base}/assumir", headers=h_at))["status"] == "EM_TRIAGEM"
+
+
+def test_setor_com_modulo_desligado_nao_recebe_pedidos(client):
+    """Módulo desligado na filial: o setor some do catálogo, não recebe pedido nem encaminhamento; o que já existe
+    continua consultável e quem pediu ainda responde, aceita ou cancela."""
+    from test_modulos_empresa import _desligar
+    filial = client.get("/api/auth/me").json()["filiais"][0]["id"]
+    _, h = _colaborador(client, "COL1")
+    h = {**h, "X-Filial-Id": str(filial)}
+    _, h_cmp = _papel(client, "CMPAT", "COMPRAS")
+    h_cmp = {**h_cmp, "X-Filial-Id": str(filial)}
+    antes = _ok(_pedido(client, h), 201)  # pedido ao Financeiro antes de desligar
+    _desligar(client, filial, "FINANCEIRO")
+    _desligar(client, filial, "RH")  # mais de um desligado ao mesmo tempo
+    cat = {x["modulo"] for x in _ok(client.get(f"{E}/catalogo", headers=h))}
+    assert "FINANCEIRO" not in cat and "RH" not in cat and {"COMPRAS", "COMERCIAL", "FISCAL"} <= cat
+    r = _pedido(client, h)
+    assert r.status_code in (403, 422) and "não está em uso" in r.text
+    # o pedido antigo continua visível e quem pediu ainda pode cancelar
+    assert _ok(client.get(f"{E}/financeiro/pedidos/{antes['id']}", headers=h))["status"] == "AGUARDANDO_TRIAGEM"
+    assert _ok(client.post(f"{E}/financeiro/pedidos/{antes['id']}/cancelar", headers=h, json={"texto": "Desligaram"}))[
+        "status"] == "CANCELADO"
+    # compras não encaminha para um setor desligado
+    req = {"item": "Cadeiras", "quantidade": "4", "data_necessaria": "2026-12-30"}
+    p = _ok(client.post(f"{E}/compras/pedidos", headers=h, json={
+        "tipo_codigo": "REQUISICAO_COMPRA", "titulo": "Comprar cadeiras para a loja", "descricao": "Quatro cadeiras novas.",
+        "campos_valores": req}), 201)
+    r = client.post(f"{E}/compras/pedidos/{p['id']}/decidir", headers=h_cmp, json={
+        "decisao": "ENCAMINHAR", "modulo_destino": "FINANCEIRO", "tipo_destino": "PAGAMENTO"})
+    assert r.status_code == 422 and "não está em uso" in r.text
+    # religado, volta a receber
+    _desligar(client, filial, "FINANCEIRO", ligar=True)
+    assert "FINANCEIRO" in {x["modulo"] for x in _ok(client.get(f"{E}/catalogo", headers=h))}
+    assert _pedido(client, h).status_code == 201

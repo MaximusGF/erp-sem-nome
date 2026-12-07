@@ -69,12 +69,11 @@ def pedido_out(db: Session, ctx, p: PedidoEntrega, completo: bool = False) -> di
 @router.get("/catalogo")
 def catalogo(ctx: Contexto = Depends(get_ctx), db: Session = Depends(get_db)):
     """Setores a que o usuário pode pedir (módulo em uso na filial e permissão de abrir) e os tipos de cada um."""
-    from app.modules.modulos_empresa.service import ativo
     saida = []
     for modulo, (prefixo, nome, _sist) in SETORES.items():
         if not ctx.pode(recursos(modulo)["pedidos"], "incluir"):
             continue
-        if ctx.filial is not None and not ativo(db, ctx.filial.id, modulo):
+        if not sv.em_uso(db, ctx.coligada.id, ctx.filial.id if ctx.filial else None, modulo):
             continue
         cfg = sv.configuracao(db, ctx.coligada.id, modulo)
         tipos = [{"codigo": t.codigo, "nome": t.nome, "ajuda": t.ajuda, "campos": t.campos, "exige_gestor": t.exige_gestor,

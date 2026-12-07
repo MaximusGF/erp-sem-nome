@@ -34,6 +34,18 @@ def setor(modulo: str) -> str:
     return modulo
 
 
+def em_uso(db: Session, coligada_id: int, filial_id: int | None, modulo: str) -> bool:
+    """O setor recebe pedidos? Na filial de trabalho; sem filial ("todas"), se alguma filial da empresa usa o módulo."""
+    from app.modules.modulos_empresa.service import ativo, ativo_na_coligada
+    return ativo(db, filial_id, modulo) if filial_id is not None else ativo_na_coligada(db, coligada_id, modulo)
+
+
+def exigir_em_uso(db: Session, coligada_id: int, filial_id: int | None, modulo: str) -> None:
+    if not em_uso(db, coligada_id, filial_id, modulo):
+        raise RegraNegocio(f"O setor {SETORES[modulo][1]} não está em uso nesta empresa: não recebe pedidos. "
+                           "Quem administra as filiais pode ligá-lo em Sistema › Módulos em uso.")
+
+
 def prioridade(criticidade: str, urgencia: str) -> str:
     return MATRIZ.get((criticidade, urgencia), "BAIXA")
 
@@ -193,6 +205,7 @@ def situacao_sla(p: PedidoEntrega) -> dict:
 # ---- fluxo ---------------------------------------------------------------------------------------------------------
 
 def abrir(db: Session, ctx, modulo: str, dados: dict) -> PedidoEntrega:
+    exigir_em_uso(db, ctx.coligada.id, ctx.filial.id if ctx.filial else None, modulo)
     t = tipo(db, ctx.coligada.id, modulo, dados["tipo_codigo"])
     if not t.ativo:
         raise RegraNegocio("Este tipo de pedido está desativado")
@@ -302,6 +315,7 @@ def decidir(db: Session, ctx, p: PedidoEntrega, decisao: str, dados: dict) -> Pe
         destino = setor(dados.get("modulo_destino") or "")
         if destino == p.modulo:
             raise RegraNegocio("Escolha outro setor")
+        exigir_em_uso(db, p.coligada_id, p.filial_id, destino)
         td = tipo(db, p.coligada_id, destino, dados.get("tipo_destino") or "")
         novo = abrir_em_nome(db, ctx, p, destino, td)
         p.encaminhado_para_id = novo.id
