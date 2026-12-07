@@ -5,6 +5,7 @@ import sqlite3
 os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL", "sqlite://")
 os.environ["SEED_DEMO"] = "true"
 os.environ["AGENDADOR_ATIVO"] = "false"  # os testes chamam as rotinas diretamente
+os.environ["VIGILANCIA_ATIVA"] = "false"  # toda a suíte sai do mesmo IP; test_vigilancia liga e ajusta os limites
 os.environ["ADMIN_PASSWORD"] = "Teste@1234"
 os.environ.setdefault("ENCRYPTION_KEY", "chave-de-teste-para-certificados")
 

@@ -503,7 +503,10 @@ def _modulos_ativos(db: Session, coligada_id: int) -> set[str] | None:
 
 def modulos_permitidos(ctx, db: Session | None = None) -> set[str]:
     admin = ctx.usuario.admin
-    com_acesso = {r for r, acoes in ctx.perms.items() if acoes}
+    # claude-2 — 07/12/2026: o acesso que todo colaborador tem (pedir a um setor, portal do TI) não abre as tabelas
+    # do módulo; só conta o que vem de perfil além disso.
+    from app.modules.seguranca.service import ACESSO_DE_TODOS
+    com_acesso = {r for r, acoes in ctx.perms.items() if acoes and not set(acoes) <= set(ACESSO_DE_TODOS.get(r, ()))}
     ativos = _modulos_ativos(db, ctx.coligada.id) if db is not None else None
     saida = set()
     for chave, (_, regras) in MODULOS.items():

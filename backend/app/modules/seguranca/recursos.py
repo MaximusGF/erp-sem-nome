@@ -30,6 +30,8 @@ RECURSOS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "SEG_PERFIS": ("GLOBAIS", "Perfis de acesso", CRUD),
     "SEG_POLITICA": ("GLOBAIS", "Política de senhas", ("consultar", "alterar")),
     "SEG_AUDITORIA": ("GLOBAIS", "Auditoria e log de alterações", ("consultar",)),
+    "SEG_VIGILANCIA": ("GLOBAIS", "Vigilância e logs: erros do sistema, IPs bloqueados por enxurrada ou varredura "
+                       "('bloquear': bloquear e liberar IPs)", ("consultar", "bloquear")),  # claude-2 — 07/12/2026
     "SEG_SESSOES": ("GLOBAIS", "Usuários conectados", ("consultar", "excluir")),
     "CFG_COLIGADAS": ("GLOBAIS", "Coligadas", CRUD),
     "CFG_FILIAIS": ("GLOBAIS", "Filiais", CRUD),
@@ -588,3 +590,16 @@ RECURSOS["TIP_PAINEL"] = ("TI", "Painéis da Engenharia de Sistemas ('gerencial'
                           ("consultar", "gerencial"))
 RECURSOS["TIP_CONFIG"] = ("TI", "Configuração: tipos de demanda, SLA, proporção da fila, WIP e Definição de Pronto",
                           ("consultar", "alterar"))
+
+
+# claude-2 — 07/12/2026: entregas por módulo (app/modules/entregas). Quatro recursos por setor, com o prefixo do módulo
+# (assim desligar o módulo na filial também esconde as entregas dele).
+from app.modules.entregas.modulos import SETORES as _SETORES_ENTREGAS, recursos as _recursos_entregas  # noqa: E402
+for _mod, (_pre, _nome, _sist) in _SETORES_ENTREGAS.items():
+    _r = _recursos_entregas(_mod)
+    RECURSOS[_r["pedidos"]] = (_sist, f"Entregas de {_nome}: pedidos ao setor (todo colaborador abre e acompanha)",
+                               ("consultar", "incluir"))
+    RECURSOS[_r["atender"]] = (_sist, f"Entregas de {_nome}: triagem e quadro de atendimento", ("consultar", "triar", "atender"))
+    RECURSOS[_r["aprovar"]] = (_sist, f"Entregas de {_nome}: aprovação do gestor do setor", ("consultar", "aprovar"))
+    RECURSOS[_r["config"]] = (_sist, f"Entregas de {_nome}: tipos de pedido, prazos, campos e checklists",
+                              ("consultar", "alterar"))

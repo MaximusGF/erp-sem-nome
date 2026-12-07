@@ -69,6 +69,15 @@ class Settings:
     auditoria_alteracoes_retencao_meses = int(os.getenv("AUDITORIA_ALTERACOES_RETENCAO_MESES", "72"))
     auditoria_arquivo_dir = os.getenv("AUDITORIA_ARQUIVO_DIR", "/backups/auditoria-arquivo")
     auditoria_arquivo_limite = int(os.getenv("AUDITORIA_ARQUIVO_LIMITE", "50000"))  # linhas por tabela por rodada
+    # claude-2 — 07/12/2026: vigilância de requisições (app/vigilancia.py). Contagem por IP em cada worker; acima do
+    # limite o IP fica bloqueado (429) por VIGILANCIA_BLOQUEIO_MIN, abre incidente e avisa os administradores.
+    vigilancia_ativa = os.getenv("VIGILANCIA_ATIVA", "true").lower() == "true"
+    vigilancia_por_segundo = int(os.getenv("VIGILANCIA_POR_SEGUNDO", "60"))      # rajada por IP
+    vigilancia_por_minuto = int(os.getenv("VIGILANCIA_POR_MINUTO", "1500"))      # volume sustentado por IP
+    vigilancia_varredura = int(os.getenv("VIGILANCIA_VARREDURA", "60"))          # 401/403/404 por IP por minuto
+    vigilancia_global_por_segundo = int(os.getenv("VIGILANCIA_GLOBAL_POR_SEGUNDO", "800"))  # todos os IPs: só alerta
+    vigilancia_bloqueio_min = int(os.getenv("VIGILANCIA_BLOQUEIO_MIN", "15"))
+    vigilancia_ips_liberados = [p.strip() for p in os.getenv("VIGILANCIA_IPS_LIBERADOS", "").split(",") if p.strip()]
     # backup automático do banco (rotina administracao_operacao): plano diário criado uma vez, no volume montado
     backup_automatico = os.getenv("BACKUP_AUTOMATICO", "false").lower() == "true"
     backup_dir = os.getenv("BACKUP_DIR", "/backups")

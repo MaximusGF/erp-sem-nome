@@ -392,6 +392,9 @@ ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     # claude-2 — Engenharia de Sistemas (04/12/2026)
     "ti_prazos": ("Avisar SLA em risco, verificação pós-implantação, impedimentos e sprints vencidas",
                   lambda db: __import__("app.modules.ti_projetos.painel", fromlist=["x"]).verificar_prazos(db)),
+    # claude-2 — entregas por módulo (07/12/2026)
+    "entregas_prazos": ("Avisar prazos em risco ou vencidos das entregas de cada setor e concluir o aceite automático",
+                        lambda db: __import__("app.modules.entregas.service", fromlist=["x"]).verificar_prazos(db)),
 }
 
 

@@ -135,6 +135,9 @@ def permissoes(db: Session, usuario: Usuario, coligada_id: int) -> tuple[dict[st
 # Aprovar as da área ('gerir_area') continua no perfil do gestor da área: o departamento vem do próprio usuário.
 ACESSO_DE_TODOS = {"TIP_DEMANDAS": ("consultar", "incluir"), "TIP_HOMOLOGACAO": ("consultar",),
                    "TIP_CONHECIMENTO": ("consultar",)}
+# claude-2 — 07/12/2026: e pede a qualquer setor pela área de entregas dele (app/modules/entregas)
+from app.modules.entregas.modulos import SETORES as _SETORES_ENTREGAS, recursos as _recursos_entregas  # noqa: E402
+ACESSO_DE_TODOS.update({_recursos_entregas(m)["pedidos"]: ("consultar", "incluir") for m in _SETORES_ENTREGAS})
 
 
 @dataclass
