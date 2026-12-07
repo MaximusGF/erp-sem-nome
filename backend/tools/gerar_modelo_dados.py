@@ -162,7 +162,7 @@ def diagrama_modulos(tabelas: dict, por_modulo: dict) -> str:
                 pares[(a, b)] += 1
     linhas = ["flowchart LR"]
     for mod in sorted(por_modulo):
-        linhas.append(f"    {mod}[\"{NOMES[mod]}<br/>{len(por_modulo[mod])} tabelas\"]")
+        linhas.append(f"    {mod}[\"{NOMES[mod]} · {len(por_modulo[mod])} tabelas\"]")
     for (a, b), n in sorted(pares.items(), key=lambda x: -x[1]):
         if n >= 3 or b not in ("NUCLEO", "SEGURANCA", "CADASTROS"):
             linhas.append(f"    {a} -->|{n}| {b}")
@@ -190,7 +190,9 @@ def md_modulo(mod: str, nomes: list[str], tabelas: dict) -> str:
           "Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no "
           "dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é "
           "obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.", "",
-          "```mermaid", diagrama_er(tabelas, nomes, todas_colunas=False), "```", ""]
+          f"![Diagrama ER: {NOMES[mod]}](diagramas/{slug(mod)}.svg)", "",
+          "<details><summary>Código do diagrama (Mermaid)</summary>", "",
+          "```mermaid", diagrama_er(tabelas, nomes, todas_colunas=False), "```", "", "</details>", ""]
     if saem or entram:
         p += ["## Ligações com outros módulos", "", "| De | Coluna | Para | Módulo |", "|---|---|---|---|"]
         for o, c, d in saem:
@@ -234,7 +236,10 @@ def md_readme(tabelas: dict, por_modulo: dict, fluxo: str, pares: Counter) -> st
     p += ["", "## Como os módulos se ligam", "",
           "Cada seta é um conjunto de chaves estrangeiras de um módulo para outro (o número é quantas). Ligações "
           "com Núcleo, Segurança e Cadastros com menos de 3 chaves ficam de fora do desenho para ele ser legível; "
-          "estão nos arquivos de cada módulo.", "", "```mermaid", fluxo, "```", "",
+          "estão nos arquivos de cada módulo.", "", "![Como os módulos se ligam](diagramas/visao-geral.svg)", "",
+          "<details><summary>Código do diagrama (Mermaid)</summary>", "", "```mermaid", fluxo, "```", "", "</details>", "",
+          "O documento completo para ler ou imprimir está em [Modelo-de-dados-do-ERP.pdf](Modelo-de-dados-do-ERP.pdf) "
+          "(visão geral, o diagrama de cada módulo e o dicionário de todas as tabelas).", "",
           "## Tabelas mais referenciadas", "", "| Tabela | Módulo | Chaves que apontam para ela |", "|---|---|---|"]
     for nome, n in mais_ligadas:
         p.append(f"| `{nome}` | {NOMES[tabelas[nome]['modulo']]} | {n} |")
@@ -378,6 +383,65 @@ if (atual) { $('#modulo').value = T[atual].modulo; lista() }
 </script></body></html>""".replace("__DADOS__", dados)
 
 
+def esc(s) -> str:
+    return str(s if s is not None else "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def documento(tabelas: dict, por_modulo: dict, pares: Counter) -> str:
+    """Versão para impressão (vira o PDF): capa, visão geral, e por módulo o diagrama e o dicionário."""
+    total_cols = sum(len(t["colunas"]) for t in tabelas.values())
+    total_fks = sum(len(t["relacoes"]) for t in tabelas.values())
+    ordem = sorted(por_modulo, key=lambda m: -len(por_modulo[m]))
+    h = ["""<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Modelo de dados do ERP</title><style>
+@page{size:A3 landscape;margin:14mm}body{font:10.5pt/1.4 system-ui,Segoe UI,sans-serif;color:#2b2a26}
+h1{font-size:22pt;margin:0 0 6mm}h2{font-size:15pt;margin:8mm 0 3mm;color:#5e5b3f}h3{font-size:11.5pt;margin:5mm 0 1mm}
+.capa{height:240mm;display:flex;flex-direction:column;justify-content:center}.capa h1{font-size:34pt}.capa p{font-size:14pt;color:#5e5b3f}
+.modulo{page-break-before:always}.diagrama{width:100%;max-height:250mm;object-fit:contain;border:1px solid #e4dfd3;margin:2mm 0 5mm}
+table{border-collapse:collapse;width:100%;margin:1mm 0 4mm;page-break-inside:auto}tr{page-break-inside:avoid}
+th,td{border:1px solid #d9d3c4;padding:1.2mm 2mm;text-align:left;vertical-align:top;font-size:9pt}th{background:#efe9dc}
+code{font-size:8.8pt}.muted{color:#6f6a5c}.tabela{page-break-inside:avoid}
+</style></head><body>""",
+         f"""<div class="capa"><h1>Modelo de dados do ERP do Grupo IJP</h1>
+<p>Entidades e relacionamentos de todo o sistema</p>
+<p>{len(tabelas)} tabelas · {total_cols} colunas · {total_fks} chaves estrangeiras · {len(por_modulo)} grupos</p>
+<p class="muted">Gerado do código-fonte por backend/tools/gerar_modelo_dados.py</p></div>""",
+         '<div class="modulo"><h1>Visão geral</h1><h2>Módulos</h2><table><tr><th>Módulo</th><th>Tabelas</th><th>Colunas</th>'
+         '<th>Chaves estrangeiras</th></tr>']
+    for mod in ordem:
+        ns = por_modulo[mod]
+        h.append(f"<tr><td>{esc(NOMES[mod])}</td><td>{len(ns)}</td><td>{sum(len(tabelas[n]['colunas']) for n in ns)}</td>"
+                 f"<td>{sum(len(tabelas[n]['relacoes']) for n in ns)}</td></tr>")
+    h.append('</table><h2>Como os módulos se ligam</h2><p class="muted">Cada seta é um conjunto de chaves estrangeiras de um '
+             'módulo para outro; o número é quantas.</p><img class="diagrama" src="diagramas/visao-geral.svg"></div>')
+    for mod in ordem:
+        ns = por_modulo[mod]
+        h.append(f'<div class="modulo"><h1>{esc(NOMES[mod])}</h1><p class="muted">{len(ns)} tabelas, '
+                 f'{sum(len(tabelas[n]["colunas"]) for n in ns)} colunas, {sum(len(tabelas[n]["relacoes"]) for n in ns)} '
+                 'chaves estrangeiras. Caixas com "externa" são tabelas de outro módulo; linha cheia na ponta: ligação '
+                 'obrigatória; círculo: opcional; o rótulo é a coluna que liga.</p>'
+                 f'<img class="diagrama" src="diagramas/{slug(mod)}.svg"><h2>Tabelas</h2>'
+                 '<table><tr><th>Tabela</th><th>O que guarda</th><th>Colunas</th></tr>')
+        for n in ns:
+            h.append(f"<tr><td><code>{esc(n)}</code></td><td>{esc(tabelas[n]['descricao'])}</td>"
+                     f"<td>{len(tabelas[n]['colunas'])}</td></tr>")
+        h.append("</table><h2>Dicionário</h2>")
+        for n in ns:
+            t = tabelas[n]
+            h.append(f'<div class="tabela"><h3>{esc(n)}</h3><p class="muted">{esc(t["descricao"])}</p>'
+                     "<table><tr><th>Coluna</th><th>Tipo</th><th>Obrigatória</th><th>Chave</th><th>Padrão</th>"
+                     "<th>Descrição</th></tr>")
+            for c in t["colunas"]:
+                chave = " ".join(c["chaves"]) + (f" → {c['fk']}" if c["fk"] else "") + \
+                    (f" (ao excluir: {c['ao_excluir']})" if c["ao_excluir"] else "") + (" · índice" if c["indice"] else "")
+                h.append(f"<tr><td><code>{esc(c['nome'])}</code></td><td>{esc(c['tipo_completo'])}</td>"
+                         f"<td>{'não' if c['nulo'] else 'sim'}</td><td>{esc(chave.strip())}</td><td>{esc(c['padrao'])}</td>"
+                         f"<td>{esc(c['descricao'])}</td></tr>")
+            h.append("</table></div>")
+        h.append("</div>")
+    h.append("</body></html>")
+    return "\n".join(h)
+
+
 def main() -> None:
     tabelas = montar()
     por_modulo: dict[str, list[str]] = defaultdict(list)
@@ -391,6 +455,12 @@ def main() -> None:
     for mod, nomes in por_modulo.items():
         (SAIDA / f"{slug(mod)}.md").write_text(md_modulo(mod, nomes, tabelas), encoding="utf-8", newline="\n")
     (SAIDA / "visualizador.html").write_text(html(tabelas, dict(por_modulo)), encoding="utf-8", newline="\n")
+    # diagramas a desenhar (tools/renderizar_modelo_dados.mjs gera os SVG e o PDF) e a versão para impressão
+    (SAIDA / "diagramas").mkdir(exist_ok=True)
+    fontes = {"visao-geral": fluxo, **{slug(m): diagrama_er(tabelas, ns, todas_colunas=False) for m, ns in por_modulo.items()}}
+    (SAIDA / "diagramas" / "fontes.json").write_text(json.dumps(fontes, ensure_ascii=False, indent=1), encoding="utf-8",
+                                                     newline="\n")
+    (SAIDA / "documento.html").write_text(documento(tabelas, por_modulo, pares), encoding="utf-8", newline="\n")
     print(f"{len(tabelas)} tabelas em {len(por_modulo)} grupos em {SAIDA}")
     for mod in sorted(por_modulo, key=lambda m: -len(por_modulo[m])):
         print(f"  {mod:14} {len(por_modulo[mod]):4}")

@@ -45,39 +45,43 @@
 
 Cada seta é um conjunto de chaves estrangeiras de um módulo para outro (o número é quantas). Ligações com Núcleo, Segurança e Cadastros com menos de 3 chaves ficam de fora do desenho para ele ser legível; estão nos arquivos de cada módulo.
 
+![Como os módulos se ligam](diagramas/visao-geral.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
 ```mermaid
 flowchart LR
-    ADMINISTRACAO["Administração técnica<br/>29 tabelas"]
-    ANALISE["Análise (consultas, cubos e Atlas)<br/>5 tabelas"]
-    BI["BI<br/>15 tabelas"]
-    CADASTROS["Cadastros<br/>44 tabelas"]
-    COMERCIAL["Comercial, CRM e serviços<br/>101 tabelas"]
-    COMPRAS["Compras e portal do solicitante<br/>74 tabelas"]
-    CONTABIL["Contábil e controladoria<br/>35 tabelas"]
-    CORPORATIVO["Administração corporativa<br/>19 tabelas"]
-    DOCUMENTOS["Documentos<br/>17 tabelas"]
-    ENGENHARIA["Engenharia (projetos executivos e obras)<br/>29 tabelas"]
-    ENTREGAS["Entregas por setor<br/>5 tabelas"]
-    ESTOQUE["Estoque e logística<br/>81 tabelas"]
-    FINANCEIRO["Financeiro, tesouraria e cobrança<br/>74 tabelas"]
-    FISCAL["Fiscal<br/>34 tabelas"]
-    INTEGRACOES["Integrações e importações<br/>26 tabelas"]
-    INTELIGENCIA["Inteligência (compromissos, riscos e promessas)<br/>11 tabelas"]
-    JURIDICO["Contratos e jurídico<br/>27 tabelas"]
-    LGPD["LGPD e compliance<br/>13 tabelas"]
-    MANUTENCAO["Manutenção e facilities<br/>23 tabelas"]
-    MARKETING["Marketing, showroom e expansão<br/>4 tabelas"]
-    MOVIMENTOS["Movimentos (pedidos e notas de venda e compra)<br/>5 tabelas"]
-    NUCLEO["Empresas e filiais<br/>7 tabelas"]
-    PATRIMONIO["Patrimônio<br/>25 tabelas"]
-    PLATAFORMA["Plataforma (parâmetros, regras e tabelas)<br/>5 tabelas"]
-    PRODUCAO["Produção e MRP<br/>36 tabelas"]
-    PROJETOS["Projetos e obras<br/>34 tabelas"]
-    QUALIDADE["Qualidade<br/>29 tabelas"]
-    RH["RH e folha<br/>104 tabelas"]
-    SEGURANCA["Segurança (perfis e governança de acessos)<br/>39 tabelas"]
-    TI["Engenharia de Sistemas (TI)<br/>25 tabelas"]
-    WORKFLOW["Workflow e aprovações<br/>20 tabelas"]
+    ADMINISTRACAO["Administração técnica · 29 tabelas"]
+    ANALISE["Análise (consultas, cubos e Atlas) · 5 tabelas"]
+    BI["BI · 15 tabelas"]
+    CADASTROS["Cadastros · 44 tabelas"]
+    COMERCIAL["Comercial, CRM e serviços · 101 tabelas"]
+    COMPRAS["Compras e portal do solicitante · 74 tabelas"]
+    CONTABIL["Contábil e controladoria · 35 tabelas"]
+    CORPORATIVO["Administração corporativa · 19 tabelas"]
+    DOCUMENTOS["Documentos · 17 tabelas"]
+    ENGENHARIA["Engenharia (projetos executivos e obras) · 29 tabelas"]
+    ENTREGAS["Entregas por setor · 5 tabelas"]
+    ESTOQUE["Estoque e logística · 81 tabelas"]
+    FINANCEIRO["Financeiro, tesouraria e cobrança · 74 tabelas"]
+    FISCAL["Fiscal · 34 tabelas"]
+    INTEGRACOES["Integrações e importações · 26 tabelas"]
+    INTELIGENCIA["Inteligência (compromissos, riscos e promessas) · 11 tabelas"]
+    JURIDICO["Contratos e jurídico · 27 tabelas"]
+    LGPD["LGPD e compliance · 13 tabelas"]
+    MANUTENCAO["Manutenção e facilities · 23 tabelas"]
+    MARKETING["Marketing, showroom e expansão · 4 tabelas"]
+    MOVIMENTOS["Movimentos (pedidos e notas de venda e compra) · 5 tabelas"]
+    NUCLEO["Empresas e filiais · 7 tabelas"]
+    PATRIMONIO["Patrimônio · 25 tabelas"]
+    PLATAFORMA["Plataforma (parâmetros, regras e tabelas) · 5 tabelas"]
+    PRODUCAO["Produção e MRP · 36 tabelas"]
+    PROJETOS["Projetos e obras · 34 tabelas"]
+    QUALIDADE["Qualidade · 29 tabelas"]
+    RH["RH e folha · 104 tabelas"]
+    SEGURANCA["Segurança (perfis e governança de acessos) · 39 tabelas"]
+    TI["Engenharia de Sistemas (TI) · 25 tabelas"]
+    WORKFLOW["Workflow e aprovações · 20 tabelas"]
     RH -->|110| NUCLEO
     COMERCIAL -->|93| NUCLEO
     COMPRAS -->|87| NUCLEO
@@ -195,6 +199,10 @@ flowchart LR
     COMERCIAL -->|1| RH
     TI -->|1| RH
 ```
+
+</details>
+
+O documento completo para ler ou imprimir está em [Modelo-de-dados-do-ERP.pdf](Modelo-de-dados-do-ERP.pdf) (visão geral, o diagrama de cada módulo e o dicionário de todas as tabelas).
 
 ## Tabelas mais referenciadas
 

@@ -18,6 +18,10 @@
 
 Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
+![Diagrama ER: Entregas por setor](diagramas/entregas.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
 ```mermaid
 erDiagram
     ent_comentarios {
@@ -77,6 +81,8 @@ erDiagram
     usuarios |o--o{ ent_pedidos : "triador_id"
     coligadas ||--o{ ent_tipos : "coligada_id"
 ```
+
+</details>
 
 ## Ligações com outros módulos
 

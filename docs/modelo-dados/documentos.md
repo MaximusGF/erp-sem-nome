@@ -30,6 +30,10 @@
 
 Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
+![Diagrama ER: Documentos](diagramas/documentos.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
 ```mermaid
 erDiagram
     doc_acessos {
@@ -190,6 +194,8 @@ erDiagram
     usuarios |o--o{ doc_vinculos : "criado_por"
     doc_documentos ||--o{ doc_vinculos : "documento_id"
 ```
+
+</details>
 
 ## Ligações com outros módulos
 

@@ -40,6 +40,10 @@
 
 Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
+![Diagrama ER: Contratos e jurídico](diagramas/juridico.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
 ```mermaid
 erDiagram
     ctr_aditivos {
@@ -285,6 +289,8 @@ erDiagram
     jur_processos ||--o{ jur_provisoes : "processo_id"
     usuarios |o--o{ jur_provisoes : "usuario_id"
 ```
+
+</details>
 
 ## Ligações com outros módulos
 

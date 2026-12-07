@@ -42,6 +42,10 @@
 
 Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
+![Diagrama ER: Administração técnica](diagramas/administracao.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
 ```mermaid
 erDiagram
     adm_casos_teste {
@@ -229,6 +233,8 @@ erDiagram
     usuarios |o--o{ adm_tarefas : "responsavel_id"
     usuarios |o--o{ adm_verificacoes_saude : "usuario_id"
 ```
+
+</details>
 
 ## Ligações com outros módulos
 

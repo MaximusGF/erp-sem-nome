@@ -18,6 +18,10 @@
 
 Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
+![Diagrama ER: Plataforma (parâmetros, regras e tabelas)](diagramas/plataforma.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
 ```mermaid
 erDiagram
     plt_parametros_alteracoes {
@@ -53,6 +57,8 @@ erDiagram
     plt_regras ||--o{ plt_regras_execucoes : "regra_id"
     plt_tabelas ||--o{ plt_tabela_itens : "tabela_id"
 ```
+
+</details>
 
 ## Ligações com outros módulos
 

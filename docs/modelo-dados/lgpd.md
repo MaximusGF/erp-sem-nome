@@ -26,6 +26,10 @@
 
 Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
+![Diagrama ER: LGPD e compliance](diagramas/lgpd.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
 ```mermaid
 erDiagram
     lgpd_auditorias {
@@ -159,6 +163,8 @@ erDiagram
     lgpd_tratamentos ||--o{ lgpd_solicitacoes : "tratamento_id"
     coligadas ||--o{ lgpd_tratamentos : "coligada_id"
 ```
+
+</details>
 
 ## Ligações com outros módulos
 

@@ -52,6 +52,10 @@
 
 Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
+![Diagrama ER: Segurança (perfis e governança de acessos)](diagramas/seguranca.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
 ```mermaid
 erDiagram
     auditoria {
@@ -328,6 +332,8 @@ erDiagram
     filiais ||--o{ usuario_filiais : "filial_id"
     usuarios ||--o{ usuario_filiais : "usuario_id"
 ```
+
+</details>
 
 ## Ligações com outros módulos
 

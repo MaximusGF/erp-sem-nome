@@ -57,6 +57,10 @@
 
 Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
+![Diagrama ER: Cadastros](diagramas/cadastros.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
 ```mermaid
 erDiagram
     cad_aliases_parceiro {
@@ -388,6 +392,8 @@ erDiagram
     coligadas |o--o{ regioes : "coligada_id"
     coligadas |o--o{ vendedores : "coligada_id"
 ```
+
+</details>
 
 ## Ligações com outros módulos
 

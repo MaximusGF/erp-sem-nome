@@ -38,6 +38,10 @@
 
 Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
+![Diagrama ER: Patrimônio](diagramas/patrimonio.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
 ```mermaid
 erDiagram
     bens {
@@ -303,6 +307,8 @@ erDiagram
     filiais ||--o{ pat_transferencias : "filial_id"
     usuarios |o--o{ pat_transferencias : "solicitante_id"
 ```
+
+</details>
 
 ## Ligações com outros módulos
 

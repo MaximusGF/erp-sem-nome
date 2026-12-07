@@ -18,6 +18,10 @@
 
 Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
+![Diagrama ER: Análise (consultas, cubos e Atlas)](diagramas/analise.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
 ```mermaid
 erDiagram
     atlas_anotacoes {
@@ -52,6 +56,8 @@ erDiagram
     coligadas ||--o{ cubo_visoes : "coligada_id"
     usuarios ||--o{ cubo_visoes : "usuario_id"
 ```
+
+</details>
 
 ## Ligações com outros módulos
 

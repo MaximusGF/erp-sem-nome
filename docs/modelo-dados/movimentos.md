@@ -18,6 +18,10 @@
 
 Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
+![Diagrama ER: Movimentos (pedidos e notas de venda e compra)](diagramas/movimentos.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
 ```mermaid
 erDiagram
     itens_tabela_preco {
@@ -100,6 +104,8 @@ erDiagram
     tipos_movimento |o--o{ tipos_movimento : "tipo_destino_id"
     tipos_movimento |o--o{ tipos_movimento : "tipo_origem_devolucao_id"
 ```
+
+</details>
 
 ## Ligações com outros módulos
 

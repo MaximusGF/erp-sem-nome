@@ -94,6 +94,10 @@
 
 Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
+![Diagrama ER: Estoque e logística](diagramas/estoque.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
 ```mermaid
 erDiagram
     est_agenda_doca_v10 {
@@ -973,6 +977,8 @@ erDiagram
     locais_estoque ||--o{ saldos_estoque : "local_id"
     produtos ||--o{ saldos_estoque : "produto_id"
 ```
+
+</details>
 
 ## Ligações com outros módulos
 

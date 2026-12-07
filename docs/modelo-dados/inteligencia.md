@@ -24,6 +24,10 @@
 
 Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
+![Diagrama ER: Inteligência (compromissos, riscos e promessas)](diagramas/inteligencia.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
 ```mermaid
 erDiagram
     int_compromissos {
@@ -156,6 +160,8 @@ erDiagram
     usuarios ||--o{ int_simulacoes : "criado_por_id"
     cml_dossies ||--o{ int_simulacoes : "dossie_id"
 ```
+
+</details>
 
 ## Ligações com outros módulos
 

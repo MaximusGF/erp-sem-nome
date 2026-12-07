@@ -39,6 +39,10 @@
 
 Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
+![Diagrama ER: Integrações e importações](diagramas/integracoes.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
 ```mermaid
 erDiagram
     imp_aprovacoes {
@@ -231,6 +235,8 @@ erDiagram
     int_sistemas ||--o{ int_webhooks : "sistema_id"
     int_sistemas ||--o{ int_webhooks_recebidos : "sistema_id"
 ```
+
+</details>
 
 ## Ligações com outros módulos
 

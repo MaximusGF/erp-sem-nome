@@ -42,6 +42,10 @@
 
 Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
+![Diagrama ER: Engenharia (projetos executivos e obras)](diagramas/engenharia.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
 ```mermaid
 erDiagram
     eng_alteracoes {
@@ -326,6 +330,8 @@ erDiagram
     usuarios ||--o{ eng_solicitacoes : "solicitante_id"
     coligadas ||--o{ eng_tipos_eletro : "coligada_id"
 ```
+
+</details>
 
 ## Ligações com outros módulos
 
