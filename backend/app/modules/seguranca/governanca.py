@@ -678,6 +678,10 @@ def detectar_forca_bruta(db: Session, limite: int = 10, janela_min: int = 60) ->
             data_descoberta=agora(), ativos_afetados=f"Conta {email}; tela de login",
             responsavel_investigacao_id=responsavel, chave_deteccao=chave,
             medidas_contencao="Bloqueio automático pela política de tentativas"))
+        from app.vigilancia import alertar_admins  # claude-2 — 07/12/2026: o incidente agora também avisa
+        alertar_admins(db, f"Possível força bruta no login {email}",
+                       f"{total} tentativas de senha erradas em {janela_min} min. Veja em Segurança → Incidentes.",
+                       chave=chave, link="/seguranca/incidentes")
         abertos += 1
     db.flush()
     return abertos

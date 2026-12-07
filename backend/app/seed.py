@@ -203,6 +203,8 @@ def executar(db: Session) -> None:
     padroes_desenvolvimento(db)  # perfis de competências/PDI e escala inicial (idempotente)
     from app.modules.ti_projetos.regras import garantir_padroes as padroes_ti  # claude-2 — Engenharia de Sistemas
     padroes_ti(db)  # perfis dos 10 papéis, tipos de demanda, SLA e configuração de cada empresa (idempotente)
+    from app.modules.entregas.service import garantir_padroes as padroes_entregas  # claude-2 — entregas por módulo
+    padroes_entregas(db)  # perfis de atendente e gestor de cada setor, tipos de pedido e configuração (idempotente)
     db.commit()
 
 

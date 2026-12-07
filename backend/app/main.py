@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, FastAPI, Request
@@ -166,9 +167,24 @@ async def lifespan(aplicacao: FastAPI):
     if not getattr(aplicacao.state, "banco_pronto", False):  # os testes restauram um banco já montado
         _preparar_banco()
     tarefa = asyncio.create_task(agendador.laco()) if settings.agendador_ativo else None
+    descarga = asyncio.create_task(_descarga_auditoria()) if settings.agendador_ativo else None  # claude-2 — 07/12
     yield
-    if tarefa:
-        tarefa.cancel()
+    for t in (tarefa, descarga):
+        if t:
+            t.cancel()
+    from app.auditoria import descarregar
+    descarregar()  # o que ainda estava na fila de consultas
+
+
+async def _descarga_auditoria():
+    """claude-2 — 07/12/2026: grava a fila de consultas da auditoria mesmo quando o sistema fica quieto."""
+    from app.auditoria import descarregar
+    while True:
+        await asyncio.sleep(5)
+        try:
+            await asyncio.to_thread(descarregar)
+        except Exception:  # noqa: BLE001
+            logging.getLogger(__name__).exception("Falha na descarga da auditoria")
 
 
 docs = settings.habilitar_docs
@@ -211,6 +227,19 @@ app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_cr
 @app.exception_handler(RegraNegocio)
 async def _regra_negocio(_: Request, exc: RegraNegocio):
     return JSONResponse(status_code=422, content={"detail": str(exc)})
+
+
+@app.exception_handler(Exception)
+async def _erro_inesperado(request: Request, exc: Exception):  # claude-2 — 07/12/2026
+    """Erro não tratado: o rastro já foi gravado em seg_erros pelo middleware; o usuário recebe só o código."""
+    codigo = getattr(request.state, "erro_codigo", None)
+    if codigo is None:
+        from app.auditoria import registrar_erro
+        from app.limite_login import ip_cliente
+        codigo = registrar_erro(request, exc, ip_cliente(request))
+    return JSONResponse(status_code=500, content={
+        "detail": f"Erro inesperado no servidor. Código do erro: {codigo}. O administrador foi avisado.",
+        "codigo_erro": codigo})
 
 
 @app.exception_handler(IntegrityError)
@@ -323,6 +352,8 @@ from app.modules.ti_projetos.router import router as ti_projetos_router  # noqa:
 from app.modules.ti_projetos.router_agil import router as ti_agil_router  # noqa: E402  claude-2 — Engenharia de Sistemas
 api.include_router(ti_projetos_router)  # claude-2 — portal de demandas, triagem, conhecimento e painéis
 api.include_router(ti_agil_router)  # claude-2 — portfólio, quadro, sprints, qualidade e releases (04/12)
+from app.modules.entregas.router import router as entregas_router  # noqa: E402  claude-2 — entregas por módulo (07/12)
+api.include_router(entregas_router)
 
 
 @api.get("/health", tags=["Core"])

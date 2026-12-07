@@ -111,6 +111,41 @@ class Auditoria(Base):
     detalhe: Mapped[str | None] = mapped_column(Text)
 
 
+class ErroSistema(Base):
+    """claude-2 — 07/12/2026: erro inesperado (500) com o rastro técnico, consultável na tela de logs."""
+    __tablename__ = "seg_erros"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    data_hora: Mapped[datetime] = mapped_column(DateTime, index=True)
+    codigo: Mapped[str] = mapped_column(String(16), index=True)  # mostrado ao usuário: "Código do erro: E-…"
+    assinatura: Mapped[str] = mapped_column(String(64), index=True)  # agrupa o mesmo erro (tipo + rota + local)
+    usuario_id: Mapped[int | None] = mapped_column(index=True)
+    usuario_email: Mapped[str | None] = mapped_column(String(160))
+    ip: Mapped[str | None] = mapped_column(String(45))
+    metodo: Mapped[str] = mapped_column(String(8))
+    rota: Mapped[str] = mapped_column(String(250))
+    tipo: Mapped[str] = mapped_column(String(120))
+    mensagem: Mapped[str | None] = mapped_column(Text)
+    rastro: Mapped[str | None] = mapped_column(Text)
+
+
+class BloqueioIP(Base):
+    """claude-2 — 07/12/2026: IP bloqueado pela vigilância (enxurrada, varredura) ou manualmente."""
+    __tablename__ = "seg_bloqueios_ip"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ip: Mapped[str] = mapped_column(String(45), index=True)
+    motivo: Mapped[str] = mapped_column(String(12))  # ENXURRADA | VARREDURA | MANUAL
+    detalhe: Mapped[str | None] = mapped_column(Text)
+    inicio: Mapped[datetime] = mapped_column(DateTime, index=True)
+    fim: Mapped[datetime] = mapped_column(DateTime, index=True)
+    recusadas: Mapped[int] = mapped_column(default=0)  # requisições recusadas enquanto bloqueado
+    criado_por_id: Mapped[int | None] = mapped_column()
+    liberado_em: Mapped[datetime | None] = mapped_column(DateTime)
+    liberado_por_id: Mapped[int | None] = mapped_column()
+    incidente_id: Mapped[str | None] = mapped_column(String(20))
+
+
 class AuditoriaAlteracao(Base):
     """Log de alterações de dados (valor anterior x novo), por tabela e registro."""
     __tablename__ = "auditoria_alteracoes"

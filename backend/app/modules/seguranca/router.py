@@ -509,6 +509,103 @@ def auditoria(de: datetime | None = None, ate: datetime | None = None, usuario: 
              "status": a.status, "duracao_ms": a.duracao_ms, "detalhe": a.detalhe} for a in pag.aplicar(db, stmt)]
 
 
+# ---- vigilância e logs (claude-2 — 07/12/2026) ---------------------------------------------------------------------
+
+class BloqueioIn(BaseModel):
+    ip: str = Field(min_length=3, max_length=45)
+    minutos: int = Field(default=60, ge=1, le=60 * 24 * 30)
+    motivo: str = Field(min_length=5, max_length=500)
+
+
+@router.get("/seguranca/vigilancia/resumo", dependencies=[Depends(_alcance_global)])
+def vigilancia_resumo(_: seg.Contexto = Depends(seg.perm("SEG_VIGILANCIA")), db: Session = Depends(get_db)):
+    """Últimas 24 h: requisições por situação, erros, bloqueios ativos e os IPs que mais chamaram."""
+    from datetime import timedelta
+
+    from app.auditoria import descarregar
+    from app.config import settings as cfg
+    from app.modules.seguranca.models import BloqueioIP, ErroSistema
+    descarregar()
+    desde = datetime.now() - timedelta(hours=24)
+    por_status = {int(s): n for s, n in db.execute(select(Auditoria.status, func.count()).where(
+        Auditoria.data_hora >= desde).group_by(Auditoria.status))}
+    top = [{"ip": ip, "requisicoes": n} for ip, n in db.execute(
+        select(Auditoria.ip, func.count().label("n")).where(Auditoria.data_hora >= desde, Auditoria.ip.is_not(None))
+        .group_by(Auditoria.ip).order_by(func.count().desc()).limit(10))]
+    return {"requisicoes": sum(por_status.values()), "por_status": por_status,
+            "sucesso": sum(n for s, n in por_status.items() if s < 400),
+            "negadas": sum(n for s, n in por_status.items() if s in (401, 403, 404, 429)),
+            "erros": db.scalar(select(func.count(ErroSistema.id)).where(ErroSistema.data_hora >= desde)) or 0,
+            "bloqueios_ativos": db.scalar(select(func.count(BloqueioIP.id)).where(
+                BloqueioIP.fim > datetime.now(), BloqueioIP.liberado_em.is_(None))) or 0,
+            "mais_ativos": top,
+            "limites": {"ativa": cfg.vigilancia_ativa, "por_segundo": cfg.vigilancia_por_segundo,
+                        "por_minuto": cfg.vigilancia_por_minuto, "varredura": cfg.vigilancia_varredura,
+                        "global_por_segundo": cfg.vigilancia_global_por_segundo, "bloqueio_min": cfg.vigilancia_bloqueio_min}}
+
+
+@router.get("/seguranca/erros", dependencies=[Depends(_alcance_global)])
+def erros_sistema(codigo: str | None = Query(None, max_length=16), rota: str | None = Query(None, max_length=120),
+                  pag: Pagina = Depends(pagina), _: seg.Contexto = Depends(seg.perm("SEG_VIGILANCIA")),
+                  db: Session = Depends(get_db)):
+    from app.modules.seguranca.models import ErroSistema
+    stmt = select(ErroSistema).order_by(ErroSistema.id.desc())
+    if codigo:
+        stmt = stmt.where(ErroSistema.codigo == codigo.strip().upper())
+    if rota:
+        stmt = stmt.where(ErroSistema.rota.ilike(f"%{rota}%"))
+    return [{"id": e.id, "data_hora": e.data_hora, "codigo": e.codigo, "usuario": e.usuario_email, "ip": e.ip,
+             "metodo": e.metodo, "rota": e.rota, "tipo": e.tipo, "mensagem": e.mensagem, "rastro": e.rastro,
+             "assinatura": e.assinatura[:12]} for e in pag.aplicar(db, stmt)]
+
+
+@router.get("/seguranca/bloqueios", dependencies=[Depends(_alcance_global)])
+def bloqueios_ip(ativos: bool = False, pag: Pagina = Depends(pagina),
+                 _: seg.Contexto = Depends(seg.perm("SEG_VIGILANCIA")), db: Session = Depends(get_db)):
+    from app.modules.seguranca.models import BloqueioIP
+    stmt = select(BloqueioIP).order_by(BloqueioIP.id.desc())
+    if ativos:
+        stmt = stmt.where(BloqueioIP.fim > datetime.now(), BloqueioIP.liberado_em.is_(None))
+    lista = list(pag.aplicar(db, stmt))
+    nomes = {u.id: u.email for u in db.scalars(select(Usuario).where(Usuario.id.in_(
+        [x for b in lista for x in (b.criado_por_id, b.liberado_por_id) if x] or [0])))}
+    agora_ = datetime.now()
+    return [{"id": b.id, "ip": b.ip, "motivo": b.motivo, "detalhe": b.detalhe, "inicio": b.inicio, "fim": b.fim,
+             "recusadas": b.recusadas, "incidente": b.incidente_id, "criado_por": nomes.get(b.criado_por_id),
+             "liberado_em": b.liberado_em, "liberado_por": nomes.get(b.liberado_por_id),
+             "ativo": b.liberado_em is None and b.fim > agora_} for b in lista]
+
+
+@router.post("/seguranca/bloqueios", status_code=201, dependencies=[Depends(_alcance_global)])
+def bloquear_ip(dados: BloqueioIn, ctx: seg.Contexto = Depends(seg.perm("SEG_VIGILANCIA", "bloquear"))):
+    import ipaddress
+
+    from app import vigilancia as vig
+    try:
+        ipaddress.ip_address(dados.ip.strip())
+    except ValueError:
+        raise RegraNegocio("Informe um IP válido")
+    vig.registrar_bloqueio(dados.ip.strip(), "MANUAL", dados.motivo.strip(), minutos=dados.minutos,
+                           criado_por_id=ctx.usuario.id)
+    return {"ok": True}
+
+
+@router.post("/seguranca/bloqueios/{id}/liberar", dependencies=[Depends(_alcance_global)])
+def liberar_ip(id: int, ctx: seg.Contexto = Depends(seg.perm("SEG_VIGILANCIA", "bloquear")),
+               db: Session = Depends(get_db)):
+    from app import vigilancia as vig
+    from app.modules.seguranca.models import BloqueioIP
+    b = db.get(BloqueioIP, id)
+    if b is None:
+        raise HTTPException(404, "Bloqueio não encontrado")
+    if b.liberado_em is not None or b.fim <= datetime.now():
+        raise RegraNegocio("O bloqueio já terminou")
+    b.liberado_em, b.liberado_por_id = datetime.now(), ctx.usuario.id
+    db.commit()
+    vig.VIGIA.bloqueados.pop(b.ip, None)  # neste worker na hora; nos outros na próxima sincronia
+    return {"ok": True}
+
+
 @router.get("/seguranca/alteracoes", dependencies=[Depends(_alcance_global)])  # claude-2 — pentest PT08
 def alteracoes(tabela: str | None = None, registro_id: str | None = None, pag: Pagina = Depends(pagina),
                _: seg.Contexto = Depends(seg.perm("SEG_AUDITORIA")), db: Session = Depends(get_db)):

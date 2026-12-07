@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../auth'
 import Modal from '../components/Modal'
@@ -28,10 +29,24 @@ export default function PortalServicos() {
     <div className="topo"><h1>Serviços internos</h1></div>
     <p className="muted">Escolha o serviço, preencha o que ele pede e acompanhe. Quem atende resolve; quem pediu confirma (ou reabre).</p>
     <div className="abas">{abas.map(([k, v]) => <button key={k} className={aba === k ? 'ativa' : ''} onClick={() => setAba(k as any)}>{v}</button>)}</div>
-    {aba === 'catalogo' && <Catalogo irPara={() => setAba('minhas')} />}
+    {aba === 'catalogo' && <><SetoresEntregas /><Catalogo irPara={() => setAba('minhas')} /></>}
     {aba === 'minhas' && <Chamados url={`${P}/chamados/meus`} />}
     {aba === 'fila' && <Chamados url={`${P}/chamados/fila`} fila />}
     {aba === 'admin' && <Administrar />}
+  </>
+}
+
+/** claude-2 — 07/12/2026: o portal é a porta de entrada das entregas de cada setor (tipos, prazos e checklist do setor). */
+function SetoresEntregas() {
+  const [setores, setSetores] = useState<any[]>([])
+  useEffect(() => { api<any[]>('/entregas/catalogo').then(setSetores).catch(() => setSetores([])) }, [])
+  if (!setores.length) return null
+  return <>
+    <h3>Pedir a um setor</h3>
+    <p className="muted">Cada setor tem os seus tipos de pedido, prazos e o que precisa saber. <Link to="/entregas">Ver meus pedidos aos setores</Link></p>
+    <div className="cards">{setores.map(s => <Link key={s.modulo} to={`/entregas?setor=${s.modulo}`} className="card">
+      <div className="rotulo">{s.nome}</div><div className="muted">{s.tipos.slice(0, 4).map((t: any) => t.nome).join(' · ')}</div></Link>)}</div>
+    <h3>Outros serviços internos</h3>
   </>
 }
 

@@ -400,7 +400,7 @@ export const AREAS: Area[] = [
         ['/seguranca/revisoes', 'Revisão periódica de acesso', 'SEG_REVISOES'], ['/seguranca/desligamentos', 'Recertificação e desligamento', 'SEG_DESLIGAMENTOS']] },
       { nome: 'Segurança', telas: [['/seguranca/politica', 'Política de senha e MFA', 'SEG_POLITICA'], ['/seguranca/sso', 'Login e SSO', 'SEG_SSO'],
         ['/seguranca/sessoes', 'Dispositivos e sessões', 'SEG_SESSOES'], ['/seguranca/credenciais', 'Credenciais técnicas', 'SEG_CREDENCIAIS'],
-        ['/seguranca/auditoria', 'Auditoria', 'SEG_AUDITORIA'], ['/seguranca/logs-imutaveis', 'Logs imutáveis', 'SEG_LOGS'],
+        ['/seguranca/auditoria', 'Auditoria', 'SEG_AUDITORIA'], ['/seguranca/vigilancia', 'Vigilância e logs (erros, bloqueios, requisições)', 'SEG_VIGILANCIA'], ['/seguranca/logs-imutaveis', 'Logs imutáveis', 'SEG_LOGS'],
         ['/seguranca/incidentes', 'Incidentes de segurança', 'SEG_INCIDENTES']] },
       { nome: 'Integrações e importação', telas: [['/integracoes/sistemas', 'Sistemas e credenciais', 'INT_SISTEMAS'],
         ['/integracoes/monitor', 'Monitor de integrações', 'INT_MONITOR'], ['/integracoes/fluxos', 'Fluxos de integração F01–F18', 'INT_MONITOR'], ['/integracoes/identidades', 'Identidade entre sistemas', 'INT_SISTEMAS'], ['/inteligencia', 'IJP Intelligence (compromissos, riscos, promessas, configurador)', 'INT_COMPROMISSOS'], ['/integracoes/resolucao', 'Resolução cadastral', 'INT_MONITOR'],
@@ -425,6 +425,22 @@ export const AREAS: Area[] = [
     ],
   },
 ]
+
+// claude-2 — 07/12/2026: entregas por módulo. Cada área ganha "Entregas do setor" para quem é do setor (atendente,
+// gestor, configuração); os demais colaboradores pedem pela central em Meu espaço (/entregas).
+const ENTREGAS_POR_AREA: [string, string, string][] = [['comercial', 'comercial', 'CML'], ['servicos', 'servicos', 'SRV'],
+  ['compras', 'compras', 'CMP'], ['estoque', 'estoque', 'EST'], ['producao', 'producao', 'PRD'], ['projetos', 'projetos', 'PRJ'],
+  ['expansao', 'expansao', 'EXP'], ['financeiro', 'financeiro', 'FIN'], ['contabil', 'contabil', 'CTB'], ['fiscal', 'fiscal', 'FIS'],
+  ['pessoas', 'rh', 'RH'], ['analise', 'bi', 'BI']]
+for (const [areaId, mod, p] of ENTREGAS_POR_AREA) {
+  const area = AREAS.find(a => a.id === areaId)
+  if (!area) continue
+  area.subs.push({ nome: 'Entregas do setor', telas: [[`/entregas/${mod}/quadro`, 'Triagem e quadro de entregas', `${p}_ENT_ATENDER`],
+    [`/entregas/${mod}`, 'Pedidos recebidos pelo setor', `${p}_ENT_ATENDER`], [`/entregas/${mod}/aprovacoes`, 'Aprovações do gestor do setor', `${p}_ENT_APROVAR`],
+    [`/entregas/${mod}/painel`, 'Painel de entregas', `${p}_ENT_ATENDER`], [`/entregas/${mod}/configuracao`, 'Configuração das entregas', `${p}_ENT_CONFIG`]] })
+}
+const autoatendimento = AREAS.find(a => a.id === 'meu')?.subs.find(s => s.nome === 'Autoatendimento')
+autoatendimento?.telas.unshift(['/entregas', 'Pedir a um setor (entregas)', 'PAINEL'])
 
 export type Local = { area: Area; sub: Submodulo; tela: Tela }
 

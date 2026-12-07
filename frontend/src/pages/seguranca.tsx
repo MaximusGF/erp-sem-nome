@@ -328,3 +328,121 @@ export function Auditoria() {
     </>
   )
 }
+
+// ---- Vigilância e logs (claude-2 — 07/12/2026) -------------------------------------------------------------------
+// Toda requisição registrada (quem, IP, rota, situação, tempo), erros inesperados com rastro, IPs bloqueados por
+// enxurrada ou varredura (com liberação e bloqueio manual). Quem alterou cada dado: aba "Alterações" da Auditoria.
+
+const MOTIVO_BLOQUEIO: Record<string, string> = { ENXURRADA: 'Enxurrada de requisições', VARREDURA: 'Varredura (acessos negados)', MANUAL: 'Manual' }
+const hora = (v: string) => `${dataBR(v)} ${String(v).slice(11, 19)}`
+
+export function VigilanciaLogs() {
+  const [aba, setAba] = useState<'resumo' | 'requisicoes' | 'erros' | 'bloqueios'>('resumo')
+  const [resumo, setResumo] = useState<any>(null)
+  const [linhas, setLinhas] = useState<any[]>([])
+  const [filtro, setFiltro] = useState({ usuario: '', metodo: '', codigo: '', rota: '', ativos: true })
+  const [aberto, setAberto] = useState<any>(null)
+  const [novo, setNovo] = useState<any>(null)
+  const [erro, setErro] = useState('')
+  const [ok, setOk] = useState('')
+  const carregar = useCallback(() => {
+    setErro('')
+    const q = (o: Record<string, any>) => new URLSearchParams(Object.entries(o).filter(([, v]) => v !== '' && v !== false).map(([k, v]) => [k, String(v)])).toString()
+    if (aba === 'resumo') api('/seguranca/vigilancia/resumo').then(setResumo).catch(e => setErro(e.message))
+    else if (aba === 'requisicoes') api(`/seguranca/auditoria?${q({ usuario: filtro.usuario, metodo: filtro.metodo })}`).then(setLinhas).catch(e => setErro(e.message))
+    else if (aba === 'erros') api(`/seguranca/erros?${q({ codigo: filtro.codigo, rota: filtro.rota })}`).then(setLinhas).catch(e => setErro(e.message))
+    else api(`/seguranca/bloqueios?${q({ ativos: filtro.ativos })}`).then(setLinhas).catch(e => setErro(e.message))
+  }, [aba, filtro])
+  useEffect(carregar, [carregar])
+  const trocar = (a: typeof aba) => { setLinhas([]); setOk(''); setAba(a) }
+  const liberar = async (b: any) => {
+    if (!(await confirmar(`Liberar o IP ${b.ip}? Ele volta a acessar o sistema na hora.`))) return
+    try { await api(`/seguranca/bloqueios/${b.id}/liberar`, { method: 'POST' }); setOk(`IP ${b.ip} liberado.`); carregar() } catch (e: any) { setErro(e.message) }
+  }
+  const bloquear = async () => {
+    try {
+      await api('/seguranca/bloqueios', { method: 'POST', body: { ip: novo.ip.trim(), minutos: Number(novo.minutos), motivo: novo.motivo } })
+      setNovo(null); setOk('IP bloqueado.'); carregar()
+    } catch (e: any) { setErro(e.message) }
+  }
+  return (
+    <>
+      <div className="topo"><h1>Vigilância e logs</h1>
+        <div className="botoes" style={{ marginTop: 0 }}>
+          {([['resumo', 'Resumo'], ['requisicoes', 'Requisições'], ['erros', 'Erros do sistema'], ['bloqueios', 'IPs bloqueados']] as const).map(([k, t]) =>
+            <button key={k} className={aba === k ? 'primario' : ''} onClick={() => trocar(k)}>{t}</button>)}
+        </div>
+      </div>
+      <p className="muted">Toda chamada ao sistema fica registrada: quem fez, de qual IP, em qual tela/rota, se deu certo ou errado e em
+        quanto tempo. Quem alterou cada dado (valor antes e depois) está em <Link to="/seguranca/auditoria">Auditoria → Alterações de dados</Link>.
+        IP que faz requisições demais ou erra acessos em sequência é bloqueado por alguns minutos, vira incidente de segurança e os
+        administradores são avisados.</p>
+      {erro && <div className="erro">{erro}</div>}
+      {ok && <div className="ok">{ok}</div>}
+      {aba === 'resumo' && resumo && <>
+        <div className="cards">
+          {[['Requisições (24 h)', resumo.requisicoes], ['Deram certo', resumo.sucesso], ['Negadas ou recusadas', resumo.negadas],
+            ['Erros do sistema', resumo.erros], ['IPs bloqueados agora', resumo.bloqueios_ativos]].map(([r, v]) =>
+            <div key={r} className={`card kpi${(r === 'Erros do sistema' || r === 'IPs bloqueados agora') && v ? ' alerta' : ''}`}><div className="rotulo">{r}</div><div className="valor">{v}</div></div>)}
+        </div>
+        <h3>IPs que mais chamaram (24 h)</h3>
+        <div className="tabela"><table><thead><tr><th>IP</th><th className="num">Requisições</th></tr></thead>
+          <tbody>{resumo.mais_ativos.map((x: any) => <tr key={x.ip}><td>{x.ip}</td><td className="num">{x.requisicoes}</td></tr>)}</tbody></table></div>
+        <h3>Limites em uso</h3>
+        <p className="muted">{resumo.limites.ativa ? 'Vigilância ligada' : 'Vigilância DESLIGADA'} · por IP: {resumo.limites.por_segundo} por
+          segundo ou {resumo.limites.por_minuto} por minuto · varredura: {resumo.limites.varredura} acessos negados por minuto ·
+          bloqueio de {resumo.limites.bloqueio_min} min · alerta de volume total acima de {resumo.limites.global_por_segundo} por segundo.
+          Um ataque de milhões de requisições por segundo (DDoS) precisa ser barrado antes do servidor, na borda (Cloudflare/WAF);
+          aqui ele é detectado e avisado.</p>
+      </>}
+      {aba === 'requisicoes' && <>
+        <div className="filtros"><label>Usuário<input value={filtro.usuario} onChange={e => setFiltro({ ...filtro, usuario: e.target.value })} /></label>
+          <label>Método<select value={filtro.metodo} onChange={e => setFiltro({ ...filtro, metodo: e.target.value })}>
+            <option value="">Todos</option>{['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'LOGIN'].map(m => <option key={m}>{m}</option>)}</select></label></div>
+        <div className="tabela"><table>
+          <thead><tr><th>Data/hora</th><th>Usuário</th><th>IP</th><th>Método</th><th>Rota</th><th className="num">Situação</th><th className="num">Tempo (ms)</th></tr></thead>
+          <tbody>{linhas.map((a, i) => <tr key={i}><td>{hora(a.data_hora)}</td><td>{a.usuario ?? '—'}</td><td>{a.ip}</td><td>{a.metodo}</td>
+            <td style={{ whiteSpace: 'normal', wordBreak: 'break-all' }}>{a.rota}</td>
+            <td className={`num${a.status >= 500 ? ' vencido' : ''}`}>{a.status}</td><td className="num">{a.duracao_ms}</td></tr>)}</tbody>
+        </table>{!linhas.length && <div className="vazio">Nada registrado com esse filtro.</div>}</div>
+      </>}
+      {aba === 'erros' && <>
+        <div className="filtros"><label>Código do erro<input value={filtro.codigo} placeholder="E-…" onChange={e => setFiltro({ ...filtro, codigo: e.target.value })} /></label>
+          <label>Rota<input value={filtro.rota} onChange={e => setFiltro({ ...filtro, rota: e.target.value })} /></label></div>
+        <div className="tabela"><table>
+          <thead><tr><th>Data/hora</th><th>Código</th><th>Usuário</th><th>Rota</th><th>Erro</th></tr></thead>
+          <tbody>{linhas.map(e => <tr key={e.id} className="clicavel" onClick={() => setAberto(e)}><td>{hora(e.data_hora)}</td><td>{e.codigo}</td>
+            <td>{e.usuario ?? '—'}</td><td>{e.metodo} {e.rota}</td><td style={{ whiteSpace: 'normal' }}>{e.tipo.split('.').pop()}: {e.mensagem}</td></tr>)}</tbody>
+        </table>{!linhas.length && <div className="vazio">Nenhum erro inesperado registrado.</div>}</div>
+      </>}
+      {aba === 'bloqueios' && <>
+        <div className="filtros"><label className="check"><input type="checkbox" checked={filtro.ativos} onChange={e => setFiltro({ ...filtro, ativos: e.target.checked })} /> Só os ativos</label>
+          <button className="primario" onClick={() => setNovo({ ip: '', minutos: 60, motivo: '' })}>Bloquear um IP</button></div>
+        <div className="tabela"><table>
+          <thead><tr><th>IP</th><th>Motivo</th><th>Desde</th><th>Até</th><th className="num">Recusadas</th><th>Incidente</th><th>Situação</th><th></th></tr></thead>
+          <tbody>{linhas.map(b => <tr key={b.id}><td>{b.ip}</td><td style={{ whiteSpace: 'normal' }}>{MOTIVO_BLOQUEIO[b.motivo] ?? b.motivo}
+            <div className="muted">{b.detalhe}{b.criado_por && ` · por ${b.criado_por}`}</div></td>
+            <td>{hora(b.inicio)}</td><td>{hora(b.fim)}</td><td className="num">{b.recusadas}</td><td>{b.incidente ?? '—'}</td>
+            <td>{b.ativo ? 'Bloqueado' : b.liberado_em ? `Liberado por ${b.liberado_por ?? '—'}` : 'Terminou'}</td>
+            <td>{b.ativo && <button onClick={() => liberar(b)}>Liberar</button>}</td></tr>)}</tbody>
+        </table>{!linhas.length && <div className="vazio">Nenhum IP bloqueado.</div>}</div>
+      </>}
+      {aberto && <Modal titulo={`Erro ${aberto.codigo}`} onFechar={() => setAberto(null)} largo>
+        <p><b>{aberto.tipo}</b> em {aberto.metodo} {aberto.rota}</p>
+        <p className="muted">{hora(aberto.data_hora)} · {aberto.usuario ?? 'sem usuário'} · IP {aberto.ip} · grupo {aberto.assinatura}</p>
+        <p>{aberto.mensagem}</p>
+        <pre style={{ whiteSpace: 'pre-wrap', fontSize: 12, maxHeight: 420, overflow: 'auto' }}>{aberto.rastro}</pre>
+        <div className="botoes"><button onClick={() => setAberto(null)}>Fechar</button></div>
+      </Modal>}
+      {novo && <Modal titulo="Bloquear um IP" onFechar={() => setNovo(null)} estreito>
+        <div className="form">
+          <label className="span2">IP<input value={novo.ip} onChange={e => setNovo({ ...novo, ip: e.target.value })} /></label>
+          <label>Minutos<input type="number" min={1} value={novo.minutos} onChange={e => setNovo({ ...novo, minutos: e.target.value })} /></label>
+          <label className="span2">Motivo<textarea rows={2} value={novo.motivo} onChange={e => setNovo({ ...novo, motivo: e.target.value })} /></label>
+        </div>
+        <div className="botoes"><button onClick={() => setNovo(null)}>Cancelar</button>
+          <button className="primario" disabled={!novo.ip || novo.motivo.length < 5} onClick={bloquear}>Bloquear</button></div>
+      </Modal>}
+    </>
+  )
+}
