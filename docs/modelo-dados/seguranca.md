@@ -1,6 +1,6 @@
 # Segurança (perfis e governança de acessos)
 
-39 tabelas, 412 colunas, 70 chaves estrangeiras. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
+39 tabelas, 412 colunas, 70 chaves estrangeiras, em 11 diagramas. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
 
 [← Visão geral](README.md) · [Visualizador interativo](visualizador.html#SEGURANCA)
 
@@ -48,51 +48,32 @@
 | [`usuario_acessos`](#usuario-acessos) | Acesso do usuário a um sistema numa coligada: | 6 |
 | [`usuario_filiais`](#usuario-filiais) | Segurança estendida: se houver registros para a coligada, o usuário só enxerga essas filiais. | 3 |
 
-## Diagrama de entidades e relacionamentos
+## Diagramas de entidades e relacionamentos
 
-Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
+O módulo está dividido em grupos: uma tabela central e as que dependem dela. Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário. As ligações com tabelas de fora do grupo vêm listadas abaixo de cada diagrama. Linha `||--o{`: ligação obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
-![Diagrama ER: Segurança (perfis e governança de acessos)](diagramas/seguranca.svg)
+As ligações com `usuarios` (quem criou, aprovou ou é responsável), `coligadas` (empresa) e `filiais` ficam fora dos desenhos, porque quase toda tabela tem; elas aparecem como FK na caixa e no dicionário.
+
+### 1. perfis e as tabelas que dependem dela
+
+![perfis e as tabelas que dependem dela](diagramas/seguranca-1.svg)
 
 <details><summary>Código do diagrama (Mermaid)</summary>
 
 ```mermaid
 erDiagram
-    auditoria {
-        int id PK
-    }
-    auditoria_alteracoes {
-        int id PK
-    }
-    perfil_permissoes {
-        int id PK
-        int perfil_id FK
-    }
     perfis {
         int id PK
         int coligada_id FK
     }
-    politica_senha {
+    seg_solicitacoes_acesso {
         int id PK
-    }
-    seg_acessos_temporarios {
-        int id PK
-        int usuario_id FK
         int coligada_id FK
+        int solicitante_id FK
+        int beneficiario_id FK
         int perfil_id FK
-        int solicitacao_id FK
-        int concedido_por FK
-    }
-    seg_auditoria_arquivos {
-        int id PK
-    }
-    seg_bloqueios_ip {
-        int id PK
-    }
-    seg_campanhas_revisao {
-        int id PK
-        int coligada_id FK
-        int gestor_revisor_id FK
+        int gestor_aprovador_id FK
+        int seguranca_aprovador_id FK
     }
     seg_credenciais_tecnicas {
         int id PK
@@ -102,29 +83,17 @@ erDiagram
         int responsavel_id FK
         int perfil_padrao_id FK
     }
-    seg_credencial_rotacoes {
+    perfil_permissoes {
         int id PK
-        int credencial_id FK
-        int operador_id FK
+        int perfil_id FK
     }
-    seg_desligamento_sistemas {
+    seg_acessos_temporarios {
         int id PK
-        int desligamento_id FK
-    }
-    seg_desligamentos {
-        int id PK
+        int usuario_id FK
         int coligada_id FK
-        int usuario_id FK
-        int transferir_tarefas_para_id FK
-        int conferente_rh_gestor_id FK
-        int solicitante_id FK
-    }
-    seg_dispositivos {
-        int id PK
-        int usuario_id FK
-    }
-    seg_erros {
-        int id PK
+        int perfil_id FK
+        int solicitacao_id FK
+        int concedido_por FK
     }
     seg_escopos_registro {
         int id PK
@@ -139,21 +108,285 @@ erDiagram
         int perfil_id FK
         int autor_id FK
     }
-    seg_identidades_externas {
+    seg_revisao_itens {
+        int id PK
+        int campanha_id FK
+        int usuario_id FK
+        int perfil_id FK
+        int decidido_por FK
+    }
+    perfis ||--o{ seg_solicitacoes_acesso : "perfil_id"
+    perfis |o--o{ seg_credenciais_tecnicas : "perfil_padrao_id"
+    perfis ||--o{ perfil_permissoes : "perfil_id"
+    perfis ||--o{ seg_acessos_temporarios : "perfil_id"
+    seg_solicitacoes_acesso |o--o{ seg_acessos_temporarios : "solicitacao_id"
+    perfis |o--o{ seg_escopos_registro : "perfil_id"
+    perfis |o--o{ seg_historico_concessoes : "perfil_id"
+    perfis |o--o{ seg_revisao_itens : "perfil_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `seg_credenciais_tecnicas.provedor_id` → `seg_provedores_identidade` (Segurança (perfis e governança de acessos)); `seg_revisao_itens.campanha_id` → `seg_campanhas_revisao` (Segurança (perfis e governança de acessos)).
+
+### 2. perfis e as tabelas que dependem dela
+
+![perfis e as tabelas que dependem dela](diagramas/seguranca-2.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    perfis {
+        int id PK
+        int coligada_id FK
+    }
+    usuario_acessos {
+        int id PK
+        int usuario_id FK
+        int coligada_id FK
+        int perfil_id FK
+    }
+    perfis |o--o{ usuario_acessos : "perfil_id"
+```
+
+</details>
+
+### 3. seg_provedores_identidade e as tabelas que dependem dela
+
+![seg_provedores_identidade e as tabelas que dependem dela](diagramas/seguranca-3.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    seg_provedores_identidade {
+        int id PK
+        varchar codigo UK
+    }
+    seg_sso_estados {
+        int id PK
+        varchar state UK
+        int provedor_id FK
+    }
+    seg_sso_mapeamentos {
+        int id PK
+        int provedor_id FK
+    }
+    seg_provedores_identidade ||--o{ seg_sso_estados : "provedor_id"
+    seg_provedores_identidade ||--o{ seg_sso_mapeamentos : "provedor_id"
+```
+
+</details>
+
+### 4. seg_sod_regras e as tabelas que dependem dela
+
+![seg_sod_regras e as tabelas que dependem dela](diagramas/seguranca-4.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    seg_sod_regras {
+        int id PK
+        int coligada_id FK
+        int responsavel_id FK
+    }
+    seg_sod_conflitos {
+        int id PK
+        int regra_id FK
+    }
+    seg_sod_excecoes {
+        int id PK
+        int regra_id FK
+        int usuario_id FK
+        int solicitante_id FK
+        int aprovador_id FK
+    }
+    seg_sod_regras ||--o{ seg_sod_conflitos : "regra_id"
+    seg_sod_regras ||--o{ seg_sod_excecoes : "regra_id"
+```
+
+</details>
+
+### 5. seg_solicitacoes_acesso e as tabelas que dependem dela
+
+![seg_solicitacoes_acesso e as tabelas que dependem dela](diagramas/seguranca-5.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    seg_solicitacoes_acesso {
+        int id PK
+        int coligada_id FK
+        int solicitante_id FK
+        int beneficiario_id FK
+        int perfil_id FK
+        int gestor_aprovador_id FK
+        int seguranca_aprovador_id FK
+    }
+    seg_solicitacao_etapas {
+        int id PK
+        int solicitacao_id FK
+        int aprovador_id FK
+    }
+    seg_solicitacoes_acesso ||--o{ seg_solicitacao_etapas : "solicitacao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `seg_solicitacoes_acesso.perfil_id` → `perfis` (Segurança (perfis e governança de acessos)).
+
+### 6. seg_credenciais_tecnicas e as tabelas que dependem dela
+
+![seg_credenciais_tecnicas e as tabelas que dependem dela](diagramas/seguranca-6.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    seg_credenciais_tecnicas {
+        int id PK
+        int coligada_id FK
+        varchar id_credencial UK
+        int provedor_id FK
+        int responsavel_id FK
+        int perfil_padrao_id FK
+    }
+    seg_credencial_rotacoes {
+        int id PK
+        int credencial_id FK
+        int operador_id FK
+    }
+    seg_credenciais_tecnicas ||--o{ seg_credencial_rotacoes : "credencial_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `seg_credenciais_tecnicas.perfil_padrao_id` → `perfis` (Segurança (perfis e governança de acessos)); `seg_credenciais_tecnicas.provedor_id` → `seg_provedores_identidade` (Segurança (perfis e governança de acessos)).
+
+### 7. seg_desligamentos e as tabelas que dependem dela
+
+![seg_desligamentos e as tabelas que dependem dela](diagramas/seguranca-7.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    seg_desligamentos {
+        int id PK
+        int coligada_id FK
+        int usuario_id FK
+        int transferir_tarefas_para_id FK
+        int conferente_rh_gestor_id FK
+        int solicitante_id FK
+    }
+    seg_desligamento_sistemas {
+        int id PK
+        int desligamento_id FK
+    }
+    seg_desligamentos ||--o{ seg_desligamento_sistemas : "desligamento_id"
+```
+
+</details>
+
+### 8. seg_dispositivos e as tabelas que dependem dela
+
+![seg_dispositivos e as tabelas que dependem dela](diagramas/seguranca-8.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    seg_dispositivos {
         int id PK
         int usuario_id FK
     }
-    seg_incidente_acoes {
+    seg_sessao_detalhes {
         int id PK
-        int incidente_id FK
-        int responsavel_id FK
+        int sessao_id FK,UK
+        int dispositivo_id FK
+        int revogada_por FK
     }
+    seg_dispositivos |o--o{ seg_sessao_detalhes : "dispositivo_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `seg_sessao_detalhes.sessao_id` → `sessoes` (Segurança (perfis e governança de acessos)).
+
+### 9. seg_incidentes e as tabelas que dependem dela
+
+![seg_incidentes e as tabelas que dependem dela](diagramas/seguranca-9.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     seg_incidentes {
         int id PK
         int coligada_id FK
         varchar id_incidente UK
         int responsavel_investigacao_id FK
     }
+    seg_incidente_acoes {
+        int id PK
+        int incidente_id FK
+        int responsavel_id FK
+    }
+    seg_incidentes ||--o{ seg_incidente_acoes : "incidente_id"
+```
+
+</details>
+
+### 10. Tabelas sem ligação direta entre si: auditoria, auditoria_alteracoes, politica_senha…
+
+![Tabelas sem ligação direta entre si: auditoria, auditoria_alteracoes, politica_senha…](diagramas/seguranca-10.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    auditoria {
+        int id PK
+    }
+    auditoria_alteracoes {
+        int id PK
+    }
+    politica_senha {
+        int id PK
+    }
+    seg_auditoria_arquivos {
+        int id PK
+    }
+    seg_bloqueios_ip {
+        int id PK
+    }
+    seg_campanhas_revisao {
+        int id PK
+        int coligada_id FK
+        int gestor_revisor_id FK
+    }
+    seg_erros {
+        int id PK
+    }
+    seg_identidades_externas {
+        int id PK
+        int usuario_id FK
+    }
+```
+
+</details>
+
+### 11. Tabelas sem ligação direta entre si: seg_log_imutavel, seg_mfa, seg_politica_acesso…
+
+![Tabelas sem ligação direta entre si: seg_log_imutavel, seg_mfa, seg_politica_acesso…](diagramas/seguranca-11.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     seg_log_imutavel {
         int id PK
         int sequencia UK
@@ -171,66 +404,10 @@ erDiagram
         int usuario_id FK
         int autor_id FK
     }
-    seg_provedores_identidade {
-        int id PK
-        varchar codigo UK
-    }
-    seg_revisao_itens {
-        int id PK
-        int campanha_id FK
-        int usuario_id FK
-        int perfil_id FK
-        int decidido_por FK
-    }
     seg_senha_redefinicoes {
         int id PK
         int usuario_id FK
         varchar token_hash UK
-    }
-    seg_sessao_detalhes {
-        int id PK
-        int sessao_id FK,UK
-        int dispositivo_id FK
-        int revogada_por FK
-    }
-    seg_sod_conflitos {
-        int id PK
-        int regra_id FK
-    }
-    seg_sod_excecoes {
-        int id PK
-        int regra_id FK
-        int usuario_id FK
-        int solicitante_id FK
-        int aprovador_id FK
-    }
-    seg_sod_regras {
-        int id PK
-        int coligada_id FK
-        int responsavel_id FK
-    }
-    seg_solicitacao_etapas {
-        int id PK
-        int solicitacao_id FK
-        int aprovador_id FK
-    }
-    seg_solicitacoes_acesso {
-        int id PK
-        int coligada_id FK
-        int solicitante_id FK
-        int beneficiario_id FK
-        int perfil_id FK
-        int gestor_aprovador_id FK
-        int seguranca_aprovador_id FK
-    }
-    seg_sso_estados {
-        int id PK
-        varchar state UK
-        int provedor_id FK
-    }
-    seg_sso_mapeamentos {
-        int id PK
-        int provedor_id FK
     }
     senha_historico {
         int id PK
@@ -241,96 +418,11 @@ erDiagram
         varchar jti UK
         int usuario_id FK
     }
-    usuario_acessos {
-        int id PK
-        int usuario_id FK
-        int coligada_id FK
-        int perfil_id FK
-    }
     usuario_filiais {
         int id PK
         int usuario_id FK
         int filial_id FK
     }
-    coligadas {
-        externa nucleo
-    }
-    filiais {
-        externa nucleo
-    }
-    usuarios {
-        externa nucleo
-    }
-    perfis ||--o{ perfil_permissoes : "perfil_id"
-    coligadas |o--o{ perfis : "coligada_id"
-    coligadas ||--o{ seg_acessos_temporarios : "coligada_id"
-    usuarios |o--o{ seg_acessos_temporarios : "concedido_por"
-    perfis ||--o{ seg_acessos_temporarios : "perfil_id"
-    seg_solicitacoes_acesso |o--o{ seg_acessos_temporarios : "solicitacao_id"
-    usuarios ||--o{ seg_acessos_temporarios : "usuario_id"
-    coligadas ||--o{ seg_campanhas_revisao : "coligada_id"
-    usuarios ||--o{ seg_campanhas_revisao : "gestor_revisor_id"
-    coligadas ||--o{ seg_credenciais_tecnicas : "coligada_id"
-    perfis |o--o{ seg_credenciais_tecnicas : "perfil_padrao_id"
-    seg_provedores_identidade |o--o{ seg_credenciais_tecnicas : "provedor_id"
-    usuarios ||--o{ seg_credenciais_tecnicas : "responsavel_id"
-    seg_credenciais_tecnicas ||--o{ seg_credencial_rotacoes : "credencial_id"
-    usuarios ||--o{ seg_credencial_rotacoes : "operador_id"
-    seg_desligamentos ||--o{ seg_desligamento_sistemas : "desligamento_id"
-    coligadas ||--o{ seg_desligamentos : "coligada_id"
-    usuarios |o--o{ seg_desligamentos : "conferente_rh_gestor_id"
-    usuarios ||--o{ seg_desligamentos : "solicitante_id"
-    usuarios |o--o{ seg_desligamentos : "transferir_tarefas_para_id"
-    usuarios ||--o{ seg_desligamentos : "usuario_id"
-    usuarios ||--o{ seg_dispositivos : "usuario_id"
-    coligadas ||--o{ seg_escopos_registro : "coligada_id"
-    perfis |o--o{ seg_escopos_registro : "perfil_id"
-    usuarios |o--o{ seg_escopos_registro : "usuario_id"
-    usuarios |o--o{ seg_historico_concessoes : "autor_id"
-    coligadas |o--o{ seg_historico_concessoes : "coligada_id"
-    perfis |o--o{ seg_historico_concessoes : "perfil_id"
-    usuarios ||--o{ seg_historico_concessoes : "usuario_id"
-    usuarios ||--o{ seg_identidades_externas : "usuario_id"
-    seg_incidentes ||--o{ seg_incidente_acoes : "incidente_id"
-    usuarios |o--o{ seg_incidente_acoes : "responsavel_id"
-    coligadas ||--o{ seg_incidentes : "coligada_id"
-    usuarios ||--o{ seg_incidentes : "responsavel_investigacao_id"
-    usuarios ||--o{ seg_mfa : "usuario_id"
-    usuarios |o--o{ seg_politica_acesso : "alterado_por"
-    usuarios |o--o{ seg_politica_excecoes : "autor_id"
-    usuarios ||--o{ seg_politica_excecoes : "usuario_id"
-    seg_campanhas_revisao ||--o{ seg_revisao_itens : "campanha_id"
-    usuarios |o--o{ seg_revisao_itens : "decidido_por"
-    perfis |o--o{ seg_revisao_itens : "perfil_id"
-    usuarios ||--o{ seg_revisao_itens : "usuario_id"
-    usuarios ||--o{ seg_senha_redefinicoes : "usuario_id"
-    seg_dispositivos |o--o{ seg_sessao_detalhes : "dispositivo_id"
-    usuarios |o--o{ seg_sessao_detalhes : "revogada_por"
-    sessoes ||--o{ seg_sessao_detalhes : "sessao_id"
-    seg_sod_regras ||--o{ seg_sod_conflitos : "regra_id"
-    usuarios |o--o{ seg_sod_excecoes : "aprovador_id"
-    seg_sod_regras ||--o{ seg_sod_excecoes : "regra_id"
-    usuarios ||--o{ seg_sod_excecoes : "solicitante_id"
-    usuarios ||--o{ seg_sod_excecoes : "usuario_id"
-    coligadas ||--o{ seg_sod_regras : "coligada_id"
-    usuarios |o--o{ seg_sod_regras : "responsavel_id"
-    usuarios ||--o{ seg_solicitacao_etapas : "aprovador_id"
-    seg_solicitacoes_acesso ||--o{ seg_solicitacao_etapas : "solicitacao_id"
-    usuarios ||--o{ seg_solicitacoes_acesso : "beneficiario_id"
-    coligadas ||--o{ seg_solicitacoes_acesso : "coligada_id"
-    usuarios ||--o{ seg_solicitacoes_acesso : "gestor_aprovador_id"
-    perfis ||--o{ seg_solicitacoes_acesso : "perfil_id"
-    usuarios ||--o{ seg_solicitacoes_acesso : "seguranca_aprovador_id"
-    usuarios ||--o{ seg_solicitacoes_acesso : "solicitante_id"
-    seg_provedores_identidade ||--o{ seg_sso_estados : "provedor_id"
-    seg_provedores_identidade ||--o{ seg_sso_mapeamentos : "provedor_id"
-    usuarios ||--o{ senha_historico : "usuario_id"
-    usuarios ||--o{ sessoes : "usuario_id"
-    coligadas ||--o{ usuario_acessos : "coligada_id"
-    perfis |o--o{ usuario_acessos : "perfil_id"
-    usuarios ||--o{ usuario_acessos : "usuario_id"
-    filiais ||--o{ usuario_filiais : "filial_id"
-    usuarios ||--o{ usuario_filiais : "usuario_id"
 ```
 
 </details>
@@ -339,55 +431,6 @@ erDiagram
 
 | De | Coluna | Para | Módulo |
 |---|---|---|---|
-| `perfis` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `seg_acessos_temporarios` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `seg_acessos_temporarios` | `concedido_por` | `usuarios` | Empresas e filiais |
-| `seg_acessos_temporarios` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `seg_campanhas_revisao` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `seg_campanhas_revisao` | `gestor_revisor_id` | `usuarios` | Empresas e filiais |
-| `seg_credenciais_tecnicas` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `seg_credenciais_tecnicas` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `seg_credencial_rotacoes` | `operador_id` | `usuarios` | Empresas e filiais |
-| `seg_desligamentos` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `seg_desligamentos` | `conferente_rh_gestor_id` | `usuarios` | Empresas e filiais |
-| `seg_desligamentos` | `solicitante_id` | `usuarios` | Empresas e filiais |
-| `seg_desligamentos` | `transferir_tarefas_para_id` | `usuarios` | Empresas e filiais |
-| `seg_desligamentos` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `seg_dispositivos` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `seg_escopos_registro` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `seg_escopos_registro` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `seg_historico_concessoes` | `autor_id` | `usuarios` | Empresas e filiais |
-| `seg_historico_concessoes` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `seg_historico_concessoes` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `seg_identidades_externas` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `seg_incidente_acoes` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `seg_incidentes` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `seg_incidentes` | `responsavel_investigacao_id` | `usuarios` | Empresas e filiais |
-| `seg_mfa` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `seg_politica_acesso` | `alterado_por` | `usuarios` | Empresas e filiais |
-| `seg_politica_excecoes` | `autor_id` | `usuarios` | Empresas e filiais |
-| `seg_politica_excecoes` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `seg_revisao_itens` | `decidido_por` | `usuarios` | Empresas e filiais |
-| `seg_revisao_itens` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `seg_senha_redefinicoes` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `seg_sessao_detalhes` | `revogada_por` | `usuarios` | Empresas e filiais |
-| `seg_sod_excecoes` | `aprovador_id` | `usuarios` | Empresas e filiais |
-| `seg_sod_excecoes` | `solicitante_id` | `usuarios` | Empresas e filiais |
-| `seg_sod_excecoes` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `seg_sod_regras` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `seg_sod_regras` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `seg_solicitacao_etapas` | `aprovador_id` | `usuarios` | Empresas e filiais |
-| `seg_solicitacoes_acesso` | `beneficiario_id` | `usuarios` | Empresas e filiais |
-| `seg_solicitacoes_acesso` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `seg_solicitacoes_acesso` | `gestor_aprovador_id` | `usuarios` | Empresas e filiais |
-| `seg_solicitacoes_acesso` | `seguranca_aprovador_id` | `usuarios` | Empresas e filiais |
-| `seg_solicitacoes_acesso` | `solicitante_id` | `usuarios` | Empresas e filiais |
-| `senha_historico` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `sessoes` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `usuario_acessos` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `usuario_acessos` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `usuario_filiais` | `filial_id` | `filiais` | Empresas e filiais |
-| `usuario_filiais` | `usuario_id` | `usuarios` | Empresas e filiais |
 | `alcadas_aprovacao` | `perfil_id` | `perfis` | Compras e portal do solicitante (entra) |
 | `cargos` | `perfil_padrao_id` | `perfis` | RH e folha (entra) |
 | `imp_regras_aprovacao` | `perfil_id` | `perfis` | Integrações e importações (entra) |

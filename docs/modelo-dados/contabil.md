@@ -1,6 +1,6 @@
 # Contábil e controladoria
 
-35 tabelas, 344 colunas, 96 chaves estrangeiras. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
+35 tabelas, 344 colunas, 96 chaves estrangeiras, em 9 diagramas. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
 
 [← Visão geral](README.md) · [Visualizador interativo](visualizador.html#CONTABIL)
 
@@ -44,11 +44,15 @@
 | [`periodos_contabeis`](#periodos-contabeis) | Periodos contábeis | 5 |
 | [`plano_contas`](#plano-contas) | Plano de contas contábil da empresa. | 13 |
 
-## Diagrama de entidades e relacionamentos
+## Diagramas de entidades e relacionamentos
 
-Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
+O módulo está dividido em grupos: uma tabela central e as que dependem dela. Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário. As ligações com tabelas de fora do grupo vêm listadas abaixo de cada diagrama. Linha `||--o{`: ligação obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
-![Diagrama ER: Contábil e controladoria](diagramas/contabil.svg)
+As ligações com `usuarios` (quem criou, aprovou ou é responsável), `coligadas` (empresa) e `filiais` ficam fora dos desenhos, porque quase toda tabela tem; elas aparecem como FK na caixa e no dicionário.
+
+### 1. centros_custo e as tabelas que dependem dela
+
+![centros_custo e as tabelas que dependem dela](diagramas/contabil-1.svg)
 
 <details><summary>Código do diagrama (Mermaid)</summary>
 
@@ -57,17 +61,6 @@ erDiagram
     centros_custo {
         int id PK
         int coligada_id FK
-    }
-    ctb_competencias_lancadas {
-        int id PK
-        int programacao_id FK
-        int lancamento_id FK
-    }
-    ctb_conciliacoes {
-        int id PK
-        int coligada_id FK
-        int conta_id FK
-        int usuario_id FK
     }
     ctb_contratos_receita {
         int id PK
@@ -79,53 +72,6 @@ erDiagram
         int conta_ativo_contrato_id FK
         int centro_custo_id FK
     }
-    ctb_dimensao_valores {
-        int id PK
-        int dimensao_id FK
-    }
-    ctb_dimensoes {
-        int id PK
-        int coligada_id FK
-    }
-    ctb_eliminacoes {
-        int id PK
-        int usuario_id FK
-    }
-    ctb_espelhos_consolidacao {
-        int id PK
-        int coligada_credora_id FK
-        int coligada_devedora_id FK
-    }
-    ctb_eventos_baixa {
-        int id PK
-        int coligada_id FK
-        int natureza_id FK
-        int conta_id FK
-        int centro_custo_id FK
-    }
-    ctb_lote_itens {
-        int id PK
-        int lote_id FK
-        int filial_id FK
-        int lancamento_id FK
-    }
-    ctb_lotes {
-        int id PK
-        int coligada_id FK
-        int criado_por FK
-        int conferido_por FK
-        int efetivado_por FK
-    }
-    ctb_obrigacoes_desempenho {
-        int id PK
-        int contrato_id FK
-    }
-    ctb_partida_dimensoes {
-        int id PK
-        int partida_id FK
-        int dimensao_id FK
-        int valor_id FK
-    }
     ctb_programacoes_competencia {
         int id PK
         int coligada_id FK
@@ -134,56 +80,10 @@ erDiagram
         int conta_credito_id FK
         int centro_custo_id FK
     }
-    ctb_reaberturas {
-        int id PK
-        int coligada_id FK
-        int usuario_id FK
-    }
-    ctb_reconhecimentos_receita {
-        int id PK
-        int contrato_id FK
-        int obrigacao_id FK
-        int titulo_id FK
-        int lancamento_id FK
-    }
-    ctb_tarefas_fechamento {
-        int id PK
-        int coligada_id FK
-        int responsavel_id FK
-        int depende_de_id FK
-        int concluida_por_id FK
-    }
-    ctl_capex {
-        int id PK
-        int coligada_id FK
-        int centro_custo_id FK
-        int natureza_id FK
-        int aprovador_id FK
-    }
-    ctl_execucoes_rateio {
-        int id PK
-        int regra_id FK
-        int lancamento_id FK
-    }
     ctl_indicadores {
         int id PK
         int coligada_id FK
         int centro_custo_id FK
-    }
-    ctl_linhas {
-        int id PK
-        int versao_id FK
-        int natureza_id FK
-        int centro_custo_id FK
-    }
-    ctl_metas {
-        int id PK
-        int indicador_id FK
-    }
-    ctl_proposta_itens {
-        int id PK
-        int proposta_id FK
-        int natureza_id FK
     }
     ctl_propostas {
         int id PK
@@ -197,6 +97,57 @@ erDiagram
         int coligada_id FK
         int centro_origem_id FK
     }
+    partidas_contabeis {
+        int id PK
+        int lancamento_id FK
+        int conta_id FK
+        int centro_custo_id FK
+    }
+    ctb_eventos_baixa {
+        int id PK
+        int coligada_id FK
+        int natureza_id FK
+        int conta_id FK
+        int centro_custo_id FK
+    }
+    centros_custo |o--o{ ctb_contratos_receita : "centro_custo_id"
+    centros_custo |o--o{ ctb_programacoes_competencia : "centro_custo_id"
+    centros_custo |o--o{ ctl_indicadores : "centro_custo_id"
+    centros_custo ||--o{ ctl_propostas : "centro_custo_id"
+    centros_custo ||--o{ ctl_regras_rateio : "centro_origem_id"
+    centros_custo |o--o{ partidas_contabeis : "centro_custo_id"
+    centros_custo |o--o{ ctb_eventos_baixa : "centro_custo_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `ctb_contratos_receita.conta_ativo_contrato_id` → `plano_contas` (Contábil e controladoria); `ctb_contratos_receita.conta_diferida_id` → `plano_contas` (Contábil e controladoria); `ctb_contratos_receita.conta_receita_id` → `plano_contas` (Contábil e controladoria); `ctb_contratos_receita.parceiro_id` → `parceiros` (Cadastros); `ctb_eventos_baixa.conta_id` → `plano_contas` (Contábil e controladoria); `ctb_eventos_baixa.natureza_id` → `naturezas_financeiras` (Cadastros); `ctb_programacoes_competencia.conta_credito_id` → `plano_contas` (Contábil e controladoria); `ctb_programacoes_competencia.conta_debito_id` → `plano_contas` (Contábil e controladoria); `ctl_propostas.versao_id` → `ctl_versoes` (Contábil e controladoria); `partidas_contabeis.conta_id` → `plano_contas` (Contábil e controladoria); `partidas_contabeis.lancamento_id` → `lancamentos_contabeis` (Contábil e controladoria).
+
+### 2. centros_custo e as tabelas que dependem dela
+
+![centros_custo e as tabelas que dependem dela](diagramas/contabil-2.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    centros_custo {
+        int id PK
+        int coligada_id FK
+    }
+    ctl_capex {
+        int id PK
+        int coligada_id FK
+        int centro_custo_id FK
+        int natureza_id FK
+        int aprovador_id FK
+    }
+    ctl_linhas {
+        int id PK
+        int versao_id FK
+        int natureza_id FK
+        int centro_custo_id FK
+    }
     ctl_remanejamentos {
         int id PK
         int versao_id FK
@@ -207,11 +158,40 @@ erDiagram
         int solicitante_id FK
         int decisor_id FK
     }
-    ctl_versoes {
+    orcamentos_contabeis {
         int id PK
         int coligada_id FK
-        int base_versao_id FK
-        int aprovado_por FK
+        int conta_id FK
+        int centro_custo_id FK
+    }
+    centros_custo |o--o{ ctl_capex : "centro_custo_id"
+    centros_custo |o--o{ ctl_linhas : "centro_custo_id"
+    centros_custo |o--o{ ctl_remanejamentos : "centro_destino_id"
+    centros_custo |o--o{ ctl_remanejamentos : "centro_origem_id"
+    centros_custo |o--o{ orcamentos_contabeis : "centro_custo_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `ctl_capex.natureza_id` → `naturezas_financeiras` (Cadastros); `ctl_linhas.natureza_id` → `naturezas_financeiras` (Cadastros); `ctl_linhas.versao_id` → `ctl_versoes` (Contábil e controladoria); `ctl_remanejamentos.natureza_destino_id` → `naturezas_financeiras` (Cadastros); `ctl_remanejamentos.natureza_origem_id` → `naturezas_financeiras` (Cadastros); `ctl_remanejamentos.versao_id` → `ctl_versoes` (Contábil e controladoria); `orcamentos_contabeis.conta_id` → `plano_contas` (Contábil e controladoria).
+
+### 3. plano_contas e as tabelas que dependem dela
+
+![plano_contas e as tabelas que dependem dela](diagramas/contabil-3.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    plano_contas {
+        int id PK
+        int coligada_id FK
+    }
+    ctb_conciliacoes {
+        int id PK
+        int coligada_id FK
+        int conta_id FK
+        int usuario_id FK
     }
     eventos_contabeis {
         int id PK
@@ -220,158 +200,232 @@ erDiagram
         int conta_debito_id FK
         int conta_credito_id FK
     }
-    historicos_padrao {
-        int id PK
-        int coligada_id FK
+    parametros_contabeis {
+        int coligada_id PK,FK
+        varchar chave PK
+        int conta_id FK
     }
+    plano_contas ||--o{ ctb_conciliacoes : "conta_id"
+    plano_contas |o--o{ eventos_contabeis : "conta_credito_id"
+    plano_contas |o--o{ eventos_contabeis : "conta_debito_id"
+    plano_contas ||--o{ parametros_contabeis : "conta_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `eventos_contabeis.tipo_movimento_id` → `tipos_movimento` (Movimentos (pedidos e notas de venda e compra)).
+
+### 4. lancamentos_contabeis e as tabelas que dependem dela
+
+![lancamentos_contabeis e as tabelas que dependem dela](diagramas/contabil-4.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     lancamentos_contabeis {
         int id PK
         int coligada_id FK
         int filial_id FK
         int estorno_de_id FK
     }
-    orcamentos_contabeis {
+    ctb_competencias_lancadas {
+        int id PK
+        int programacao_id FK
+        int lancamento_id FK
+    }
+    ctb_lote_itens {
+        int id PK
+        int lote_id FK
+        int filial_id FK
+        int lancamento_id FK
+    }
+    ctb_reconhecimentos_receita {
+        int id PK
+        int contrato_id FK
+        int obrigacao_id FK
+        int titulo_id FK
+        int lancamento_id FK
+    }
+    ctl_execucoes_rateio {
+        int id PK
+        int regra_id FK
+        int lancamento_id FK
+    }
+    lancamentos_contabeis |o--o{ lancamentos_contabeis : "estorno_de_id"
+    lancamentos_contabeis |o--o{ ctb_competencias_lancadas : "lancamento_id"
+    lancamentos_contabeis |o--o{ ctb_lote_itens : "lancamento_id"
+    lancamentos_contabeis |o--o{ ctb_reconhecimentos_receita : "lancamento_id"
+    lancamentos_contabeis |o--o{ ctl_execucoes_rateio : "lancamento_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `ctb_competencias_lancadas.programacao_id` → `ctb_programacoes_competencia` (Contábil e controladoria); `ctb_lote_itens.lote_id` → `ctb_lotes` (Contábil e controladoria); `ctb_reconhecimentos_receita.contrato_id` → `ctb_contratos_receita` (Contábil e controladoria); `ctb_reconhecimentos_receita.obrigacao_id` → `ctb_obrigacoes_desempenho` (Contábil e controladoria); `ctb_reconhecimentos_receita.titulo_id` → `titulos` (Financeiro, tesouraria e cobrança); `ctl_execucoes_rateio.regra_id` → `ctl_regras_rateio` (Contábil e controladoria).
+
+### 5. ctb_contratos_receita e as tabelas que dependem dela
+
+![ctb_contratos_receita e as tabelas que dependem dela](diagramas/contabil-5.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    ctb_contratos_receita {
         int id PK
         int coligada_id FK
-        int conta_id FK
+        int filial_id FK
+        int parceiro_id FK
+        int conta_receita_id FK
+        int conta_diferida_id FK
+        int conta_ativo_contrato_id FK
         int centro_custo_id FK
     }
-    parametros_contabeis {
-        int coligada_id PK,FK
-        varchar chave PK
-        int conta_id FK
-    }
-    partidas_contabeis {
+    ctb_obrigacoes_desempenho {
         int id PK
-        int lancamento_id FK
-        int conta_id FK
+        int contrato_id FK
+    }
+    ctb_contratos_receita ||--o{ ctb_obrigacoes_desempenho : "contrato_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `ctb_contratos_receita.centro_custo_id` → `centros_custo` (Contábil e controladoria); `ctb_contratos_receita.conta_ativo_contrato_id` → `plano_contas` (Contábil e controladoria); `ctb_contratos_receita.conta_diferida_id` → `plano_contas` (Contábil e controladoria); `ctb_contratos_receita.conta_receita_id` → `plano_contas` (Contábil e controladoria); `ctb_contratos_receita.parceiro_id` → `parceiros` (Cadastros).
+
+### 6. ctb_dimensoes e as tabelas que dependem dela
+
+![ctb_dimensoes e as tabelas que dependem dela](diagramas/contabil-6.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    ctb_dimensoes {
+        int id PK
+        int coligada_id FK
+    }
+    ctb_dimensao_valores {
+        int id PK
+        int dimensao_id FK
+    }
+    ctb_partida_dimensoes {
+        int id PK
+        int partida_id FK
+        int dimensao_id FK
+        int valor_id FK
+    }
+    ctb_dimensoes ||--o{ ctb_dimensao_valores : "dimensao_id"
+    ctb_dimensoes ||--o{ ctb_partida_dimensoes : "dimensao_id"
+    ctb_dimensao_valores ||--o{ ctb_partida_dimensoes : "valor_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `ctb_partida_dimensoes.partida_id` → `partidas_contabeis` (Contábil e controladoria).
+
+### 7. ctl_indicadores e as tabelas que dependem dela
+
+![ctl_indicadores e as tabelas que dependem dela](diagramas/contabil-7.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    ctl_indicadores {
+        int id PK
+        int coligada_id FK
         int centro_custo_id FK
+    }
+    ctl_metas {
+        int id PK
+        int indicador_id FK
+    }
+    ctl_indicadores ||--o{ ctl_metas : "indicador_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `ctl_indicadores.centro_custo_id` → `centros_custo` (Contábil e controladoria).
+
+### 8. ctl_propostas e as tabelas que dependem dela
+
+![ctl_propostas e as tabelas que dependem dela](diagramas/contabil-8.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    ctl_propostas {
+        int id PK
+        int versao_id FK
+        int centro_custo_id FK
+        int solicitante_id FK
+        int decisor_id FK
+    }
+    ctl_proposta_itens {
+        int id PK
+        int proposta_id FK
+        int natureza_id FK
+    }
+    ctl_propostas ||--o{ ctl_proposta_itens : "proposta_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `ctl_proposta_itens.natureza_id` → `naturezas_financeiras` (Cadastros); `ctl_propostas.centro_custo_id` → `centros_custo` (Contábil e controladoria); `ctl_propostas.versao_id` → `ctl_versoes` (Contábil e controladoria).
+
+### 9. Tabelas sem ligação direta entre si: ctb_eliminacoes, ctb_espelhos_consolidacao, ctb_lotes…
+
+![Tabelas sem ligação direta entre si: ctb_eliminacoes, ctb_espelhos_consolidacao, ctb_lotes…](diagramas/contabil-9.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    ctb_eliminacoes {
+        int id PK
+        int usuario_id FK
+    }
+    ctb_espelhos_consolidacao {
+        int id PK
+        int coligada_credora_id FK
+        int coligada_devedora_id FK
+    }
+    ctb_lotes {
+        int id PK
+        int coligada_id FK
+        int criado_por FK
+        int conferido_por FK
+        int efetivado_por FK
+    }
+    ctb_reaberturas {
+        int id PK
+        int coligada_id FK
+        int usuario_id FK
+    }
+    ctb_tarefas_fechamento {
+        int id PK
+        int coligada_id FK
+        int responsavel_id FK
+        int depende_de_id FK
+        int concluida_por_id FK
+    }
+    ctl_versoes {
+        int id PK
+        int coligada_id FK
+        int base_versao_id FK
+        int aprovado_por FK
+    }
+    historicos_padrao {
+        int id PK
+        int coligada_id FK
     }
     periodos_contabeis {
         int id PK
         int coligada_id FK
     }
-    plano_contas {
-        int id PK
-        int coligada_id FK
-    }
-    coligadas {
-        externa nucleo
-    }
-    filiais {
-        externa nucleo
-    }
-    naturezas_financeiras {
-        externa cadastros
-    }
-    parceiros {
-        externa cadastros
-    }
-    tipos_movimento {
-        externa movimentos
-    }
-    titulos {
-        externa financeiro
-    }
-    usuarios {
-        externa nucleo
-    }
-    coligadas ||--o{ centros_custo : "coligada_id"
-    lancamentos_contabeis |o--o{ ctb_competencias_lancadas : "lancamento_id"
-    ctb_programacoes_competencia ||--o{ ctb_competencias_lancadas : "programacao_id"
-    coligadas ||--o{ ctb_conciliacoes : "coligada_id"
-    plano_contas ||--o{ ctb_conciliacoes : "conta_id"
-    usuarios |o--o{ ctb_conciliacoes : "usuario_id"
-    centros_custo |o--o{ ctb_contratos_receita : "centro_custo_id"
-    coligadas ||--o{ ctb_contratos_receita : "coligada_id"
-    plano_contas |o--o{ ctb_contratos_receita : "conta_ativo_contrato_id"
-    plano_contas ||--o{ ctb_contratos_receita : "conta_diferida_id"
-    plano_contas ||--o{ ctb_contratos_receita : "conta_receita_id"
-    filiais ||--o{ ctb_contratos_receita : "filial_id"
-    parceiros ||--o{ ctb_contratos_receita : "parceiro_id"
-    ctb_dimensoes ||--o{ ctb_dimensao_valores : "dimensao_id"
-    coligadas ||--o{ ctb_dimensoes : "coligada_id"
-    usuarios |o--o{ ctb_eliminacoes : "usuario_id"
-    coligadas ||--o{ ctb_espelhos_consolidacao : "coligada_credora_id"
-    coligadas ||--o{ ctb_espelhos_consolidacao : "coligada_devedora_id"
-    centros_custo |o--o{ ctb_eventos_baixa : "centro_custo_id"
-    coligadas ||--o{ ctb_eventos_baixa : "coligada_id"
-    plano_contas ||--o{ ctb_eventos_baixa : "conta_id"
-    naturezas_financeiras |o--o{ ctb_eventos_baixa : "natureza_id"
-    filiais |o--o{ ctb_lote_itens : "filial_id"
-    lancamentos_contabeis |o--o{ ctb_lote_itens : "lancamento_id"
-    ctb_lotes ||--o{ ctb_lote_itens : "lote_id"
-    coligadas ||--o{ ctb_lotes : "coligada_id"
-    usuarios |o--o{ ctb_lotes : "conferido_por"
-    usuarios |o--o{ ctb_lotes : "criado_por"
-    usuarios |o--o{ ctb_lotes : "efetivado_por"
-    ctb_contratos_receita ||--o{ ctb_obrigacoes_desempenho : "contrato_id"
-    ctb_dimensoes ||--o{ ctb_partida_dimensoes : "dimensao_id"
-    partidas_contabeis ||--o{ ctb_partida_dimensoes : "partida_id"
-    ctb_dimensao_valores ||--o{ ctb_partida_dimensoes : "valor_id"
-    centros_custo |o--o{ ctb_programacoes_competencia : "centro_custo_id"
-    coligadas ||--o{ ctb_programacoes_competencia : "coligada_id"
-    plano_contas ||--o{ ctb_programacoes_competencia : "conta_credito_id"
-    plano_contas ||--o{ ctb_programacoes_competencia : "conta_debito_id"
-    filiais |o--o{ ctb_programacoes_competencia : "filial_id"
-    coligadas ||--o{ ctb_reaberturas : "coligada_id"
-    usuarios |o--o{ ctb_reaberturas : "usuario_id"
-    ctb_contratos_receita ||--o{ ctb_reconhecimentos_receita : "contrato_id"
-    lancamentos_contabeis |o--o{ ctb_reconhecimentos_receita : "lancamento_id"
-    ctb_obrigacoes_desempenho |o--o{ ctb_reconhecimentos_receita : "obrigacao_id"
-    titulos |o--o{ ctb_reconhecimentos_receita : "titulo_id"
-    coligadas ||--o{ ctb_tarefas_fechamento : "coligada_id"
-    usuarios |o--o{ ctb_tarefas_fechamento : "concluida_por_id"
     ctb_tarefas_fechamento |o--o{ ctb_tarefas_fechamento : "depende_de_id"
-    usuarios ||--o{ ctb_tarefas_fechamento : "responsavel_id"
-    usuarios |o--o{ ctl_capex : "aprovador_id"
-    centros_custo |o--o{ ctl_capex : "centro_custo_id"
-    coligadas ||--o{ ctl_capex : "coligada_id"
-    naturezas_financeiras |o--o{ ctl_capex : "natureza_id"
-    lancamentos_contabeis |o--o{ ctl_execucoes_rateio : "lancamento_id"
-    ctl_regras_rateio ||--o{ ctl_execucoes_rateio : "regra_id"
-    centros_custo |o--o{ ctl_indicadores : "centro_custo_id"
-    coligadas ||--o{ ctl_indicadores : "coligada_id"
-    centros_custo |o--o{ ctl_linhas : "centro_custo_id"
-    naturezas_financeiras ||--o{ ctl_linhas : "natureza_id"
-    ctl_versoes ||--o{ ctl_linhas : "versao_id"
-    ctl_indicadores ||--o{ ctl_metas : "indicador_id"
-    naturezas_financeiras ||--o{ ctl_proposta_itens : "natureza_id"
-    ctl_propostas ||--o{ ctl_proposta_itens : "proposta_id"
-    centros_custo ||--o{ ctl_propostas : "centro_custo_id"
-    usuarios |o--o{ ctl_propostas : "decisor_id"
-    usuarios |o--o{ ctl_propostas : "solicitante_id"
-    ctl_versoes ||--o{ ctl_propostas : "versao_id"
-    centros_custo ||--o{ ctl_regras_rateio : "centro_origem_id"
-    coligadas ||--o{ ctl_regras_rateio : "coligada_id"
-    centros_custo |o--o{ ctl_remanejamentos : "centro_destino_id"
-    centros_custo |o--o{ ctl_remanejamentos : "centro_origem_id"
-    usuarios |o--o{ ctl_remanejamentos : "decisor_id"
-    naturezas_financeiras ||--o{ ctl_remanejamentos : "natureza_destino_id"
-    naturezas_financeiras ||--o{ ctl_remanejamentos : "natureza_origem_id"
-    usuarios |o--o{ ctl_remanejamentos : "solicitante_id"
-    ctl_versoes ||--o{ ctl_remanejamentos : "versao_id"
-    usuarios |o--o{ ctl_versoes : "aprovado_por"
     ctl_versoes |o--o{ ctl_versoes : "base_versao_id"
-    coligadas ||--o{ ctl_versoes : "coligada_id"
-    coligadas ||--o{ eventos_contabeis : "coligada_id"
-    plano_contas |o--o{ eventos_contabeis : "conta_credito_id"
-    plano_contas |o--o{ eventos_contabeis : "conta_debito_id"
-    tipos_movimento ||--o{ eventos_contabeis : "tipo_movimento_id"
-    coligadas ||--o{ historicos_padrao : "coligada_id"
-    coligadas ||--o{ lancamentos_contabeis : "coligada_id"
-    lancamentos_contabeis |o--o{ lancamentos_contabeis : "estorno_de_id"
-    filiais |o--o{ lancamentos_contabeis : "filial_id"
-    centros_custo |o--o{ orcamentos_contabeis : "centro_custo_id"
-    coligadas ||--o{ orcamentos_contabeis : "coligada_id"
-    plano_contas ||--o{ orcamentos_contabeis : "conta_id"
-    coligadas ||--o{ parametros_contabeis : "coligada_id"
-    plano_contas ||--o{ parametros_contabeis : "conta_id"
-    centros_custo |o--o{ partidas_contabeis : "centro_custo_id"
-    plano_contas ||--o{ partidas_contabeis : "conta_id"
-    lancamentos_contabeis ||--o{ partidas_contabeis : "lancamento_id"
-    coligadas ||--o{ periodos_contabeis : "coligada_id"
-    coligadas ||--o{ plano_contas : "coligada_id"
 ```
 
 </details>
@@ -380,55 +434,15 @@ erDiagram
 
 | De | Coluna | Para | Módulo |
 |---|---|---|---|
-| `centros_custo` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `ctb_conciliacoes` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `ctb_conciliacoes` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `ctb_contratos_receita` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `ctb_contratos_receita` | `filial_id` | `filiais` | Empresas e filiais |
 | `ctb_contratos_receita` | `parceiro_id` | `parceiros` | Cadastros |
-| `ctb_dimensoes` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `ctb_eliminacoes` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `ctb_espelhos_consolidacao` | `coligada_credora_id` | `coligadas` | Empresas e filiais |
-| `ctb_espelhos_consolidacao` | `coligada_devedora_id` | `coligadas` | Empresas e filiais |
-| `ctb_eventos_baixa` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `ctb_eventos_baixa` | `natureza_id` | `naturezas_financeiras` | Cadastros |
-| `ctb_lote_itens` | `filial_id` | `filiais` | Empresas e filiais |
-| `ctb_lotes` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `ctb_lotes` | `conferido_por` | `usuarios` | Empresas e filiais |
-| `ctb_lotes` | `criado_por` | `usuarios` | Empresas e filiais |
-| `ctb_lotes` | `efetivado_por` | `usuarios` | Empresas e filiais |
-| `ctb_programacoes_competencia` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `ctb_programacoes_competencia` | `filial_id` | `filiais` | Empresas e filiais |
-| `ctb_reaberturas` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `ctb_reaberturas` | `usuario_id` | `usuarios` | Empresas e filiais |
 | `ctb_reconhecimentos_receita` | `titulo_id` | `titulos` | Financeiro, tesouraria e cobrança |
-| `ctb_tarefas_fechamento` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `ctb_tarefas_fechamento` | `concluida_por_id` | `usuarios` | Empresas e filiais |
-| `ctb_tarefas_fechamento` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `ctl_capex` | `aprovador_id` | `usuarios` | Empresas e filiais |
-| `ctl_capex` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `ctl_capex` | `natureza_id` | `naturezas_financeiras` | Cadastros |
-| `ctl_indicadores` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `ctl_linhas` | `natureza_id` | `naturezas_financeiras` | Cadastros |
 | `ctl_proposta_itens` | `natureza_id` | `naturezas_financeiras` | Cadastros |
-| `ctl_propostas` | `decisor_id` | `usuarios` | Empresas e filiais |
-| `ctl_propostas` | `solicitante_id` | `usuarios` | Empresas e filiais |
-| `ctl_regras_rateio` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `ctl_remanejamentos` | `decisor_id` | `usuarios` | Empresas e filiais |
 | `ctl_remanejamentos` | `natureza_destino_id` | `naturezas_financeiras` | Cadastros |
 | `ctl_remanejamentos` | `natureza_origem_id` | `naturezas_financeiras` | Cadastros |
-| `ctl_remanejamentos` | `solicitante_id` | `usuarios` | Empresas e filiais |
-| `ctl_versoes` | `aprovado_por` | `usuarios` | Empresas e filiais |
-| `ctl_versoes` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `eventos_contabeis` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `eventos_contabeis` | `tipo_movimento_id` | `tipos_movimento` | Movimentos (pedidos e notas de venda e compra) |
-| `historicos_padrao` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `lancamentos_contabeis` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `lancamentos_contabeis` | `filial_id` | `filiais` | Empresas e filiais |
-| `orcamentos_contabeis` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `parametros_contabeis` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `periodos_contabeis` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `plano_contas` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `bens` | `centro_custo_id` | `centros_custo` | Patrimônio (entra) |
 | `contas_bancarias` | `conta_contabil_id` | `plano_contas` | Financeiro, tesouraria e cobrança (entra) |
 | `corp_cr_centros_custo` | `centro_custo_id` | `centros_custo` | Administração corporativa (entra) |

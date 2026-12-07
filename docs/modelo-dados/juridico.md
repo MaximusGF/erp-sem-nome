@@ -1,6 +1,6 @@
 # Contratos e jurídico
 
-27 tabelas, 355 colunas, 64 chaves estrangeiras. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
+27 tabelas, 355 colunas, 64 chaves estrangeiras, em 8 diagramas. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
 
 [← Visão geral](README.md) · [Visualizador interativo](visualizador.html#JURIDICO)
 
@@ -36,16 +36,57 @@
 | [`jur_procuracoes`](#jur-procuracoes) | Jur procuracoes | 19 |
 | [`jur_provisoes`](#jur-provisoes) | Histórico da provisão (CPC 25 / NBC TG 25): | 10 |
 
-## Diagrama de entidades e relacionamentos
+## Diagramas de entidades e relacionamentos
 
-Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
+O módulo está dividido em grupos: uma tabela central e as que dependem dela. Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário. As ligações com tabelas de fora do grupo vêm listadas abaixo de cada diagrama. Linha `||--o{`: ligação obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
-![Diagrama ER: Contratos e jurídico](diagramas/juridico.svg)
+As ligações com `usuarios` (quem criou, aprovou ou é responsável), `coligadas` (empresa) e `filiais` ficam fora dos desenhos, porque quase toda tabela tem; elas aparecem como FK na caixa e no dicionário.
+
+### 1. ctr_contratos e as tabelas que dependem dela
+
+![ctr_contratos e as tabelas que dependem dela](diagramas/juridico-1.svg)
 
 <details><summary>Código do diagrama (Mermaid)</summary>
 
 ```mermaid
 erDiagram
+    ctr_contratos {
+        int id PK
+        int coligada_id FK
+        int filial_id FK
+        int contraparte_id FK
+        int gestor_id FK
+        int responsavel_juridico_id FK
+        int natureza_financeira_id FK
+        int centro_custo_id FK
+        int envelope_id FK
+        int formalizacao_id FK
+    }
+    jur_processos {
+        int id PK
+        int coligada_id FK
+        int filial_id FK
+        int conta_despesa_id FK
+        int conta_provisao_id FK
+        int contrato_id FK
+        int responsavel_id FK
+    }
+    ctr_garantias {
+        int id PK
+        int contrato_id FK
+        int titulo_id FK
+    }
+    ctr_medicoes {
+        int id PK
+        int contrato_id FK
+        int aceite_gestor_id FK
+        int titulo_id FK
+    }
+    ctr_obrigacoes {
+        int id PK
+        int contrato_id FK
+        int responsavel_id FK
+    }
     ctr_aditivos {
         int id PK
         int contrato_id FK
@@ -62,15 +103,27 @@ erDiagram
         int contrato_id FK
         int usuario_id FK
     }
-    ctr_clausulas {
-        int id PK
-        int contrato_id FK
-        int modelo_id FK
-    }
-    ctr_clausulas_modelo {
-        int id PK
-        int coligada_id FK
-    }
+    ctr_contratos |o--o{ jur_processos : "contrato_id"
+    ctr_contratos ||--o{ ctr_garantias : "contrato_id"
+    ctr_contratos ||--o{ ctr_medicoes : "contrato_id"
+    ctr_contratos ||--o{ ctr_obrigacoes : "contrato_id"
+    ctr_contratos ||--o{ ctr_aditivos : "contrato_id"
+    ctr_contratos |o--o{ ctr_alertas : "contrato_id"
+    ctr_contratos ||--o{ ctr_aprovacoes : "contrato_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `ctr_contratos.centro_custo_id` → `centros_custo` (Contábil e controladoria); `ctr_contratos.contraparte_id` → `parceiros` (Cadastros); `ctr_contratos.envelope_id` → `doc_envelopes` (Documentos); `ctr_contratos.formalizacao_id` → `cml_formalizacoes` (Comercial, CRM e serviços); `ctr_contratos.natureza_financeira_id` → `naturezas_financeiras` (Cadastros); `ctr_garantias.titulo_id` → `titulos` (Financeiro, tesouraria e cobrança); `ctr_medicoes.titulo_id` → `titulos` (Financeiro, tesouraria e cobrança); `jur_processos.conta_despesa_id` → `plano_contas` (Contábil e controladoria); `jur_processos.conta_provisao_id` → `plano_contas` (Contábil e controladoria).
+
+### 2. ctr_contratos e as tabelas que dependem dela
+
+![ctr_contratos e as tabelas que dependem dela](diagramas/juridico-2.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     ctr_contratos {
         int id PK
         int coligada_id FK
@@ -83,38 +136,15 @@ erDiagram
         int envelope_id FK
         int formalizacao_id FK
     }
+    ctr_clausulas {
+        int id PK
+        int contrato_id FK
+        int modelo_id FK
+    }
     ctr_eventos {
         int id PK
         int contrato_id FK
         int usuario_id FK
-    }
-    ctr_garantia_coberturas {
-        int id PK
-        int garantia_id FK
-    }
-    ctr_garantias {
-        int id PK
-        int contrato_id FK
-        int titulo_id FK
-    }
-    ctr_medicao_itens {
-        int id PK
-        int medicao_id FK
-    }
-    ctr_medicoes {
-        int id PK
-        int contrato_id FK
-        int aceite_gestor_id FK
-        int titulo_id FK
-    }
-    ctr_obrigacao_entregas {
-        int id PK
-        int obrigacao_id FK
-    }
-    ctr_obrigacoes {
-        int id PK
-        int contrato_id FK
-        int responsavel_id FK
     }
     ctr_parcelas {
         int id PK
@@ -142,6 +172,39 @@ erDiagram
         int aprovado_por FK
         int titulo_id FK
     }
+    ctr_contratos ||--o{ ctr_clausulas : "contrato_id"
+    ctr_contratos ||--o{ ctr_eventos : "contrato_id"
+    ctr_contratos ||--o{ ctr_parcelas : "contrato_id"
+    ctr_contratos ||--o{ ctr_partes : "contrato_id"
+    ctr_contratos ||--o{ ctr_reajustes : "contrato_id"
+    ctr_contratos ||--o{ ctr_renovacoes : "contrato_id"
+    ctr_contratos ||--o{ ctr_rescisoes : "contrato_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `ctr_clausulas.modelo_id` → `ctr_clausulas_modelo` (Contratos e jurídico); `ctr_contratos.centro_custo_id` → `centros_custo` (Contábil e controladoria); `ctr_contratos.contraparte_id` → `parceiros` (Cadastros); `ctr_contratos.envelope_id` → `doc_envelopes` (Documentos); `ctr_contratos.formalizacao_id` → `cml_formalizacoes` (Comercial, CRM e serviços); `ctr_contratos.natureza_financeira_id` → `naturezas_financeiras` (Cadastros); `ctr_parcelas.titulo_id` → `titulos` (Financeiro, tesouraria e cobrança); `ctr_partes.parceiro_id` → `parceiros` (Cadastros); `ctr_rescisoes.titulo_id` → `titulos` (Financeiro, tesouraria e cobrança).
+
+### 3. ctr_contratos e as tabelas que dependem dela
+
+![ctr_contratos e as tabelas que dependem dela](diagramas/juridico-3.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    ctr_contratos {
+        int id PK
+        int coligada_id FK
+        int filial_id FK
+        int contraparte_id FK
+        int gestor_id FK
+        int responsavel_juridico_id FK
+        int natureza_financeira_id FK
+        int centro_custo_id FK
+        int envelope_id FK
+        int formalizacao_id FK
+    }
     ctr_signatarios {
         int id PK
         int contrato_id FK
@@ -150,6 +213,38 @@ erDiagram
         int id PK
         int contrato_id FK
         int usuario_id FK
+    }
+    jur_procuracoes {
+        int id PK
+        int coligada_id FK
+        int processo_id FK
+        int contrato_id FK
+    }
+    ctr_contratos ||--o{ ctr_signatarios : "contrato_id"
+    ctr_contratos ||--o{ ctr_versoes : "contrato_id"
+    ctr_contratos |o--o{ jur_procuracoes : "contrato_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `ctr_contratos.centro_custo_id` → `centros_custo` (Contábil e controladoria); `ctr_contratos.contraparte_id` → `parceiros` (Cadastros); `ctr_contratos.envelope_id` → `doc_envelopes` (Documentos); `ctr_contratos.formalizacao_id` → `cml_formalizacoes` (Comercial, CRM e serviços); `ctr_contratos.natureza_financeira_id` → `naturezas_financeiras` (Cadastros); `jur_procuracoes.processo_id` → `jur_processos` (Contratos e jurídico).
+
+### 4. jur_processos e as tabelas que dependem dela
+
+![jur_processos e as tabelas que dependem dela](diagramas/juridico-4.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    jur_processos {
+        int id PK
+        int coligada_id FK
+        int filial_id FK
+        int conta_despesa_id FK
+        int conta_provisao_id FK
+        int contrato_id FK
+        int responsavel_id FK
     }
     jur_andamentos {
         int id PK
@@ -170,124 +265,108 @@ erDiagram
         int processo_id FK
         int responsavel_id FK
     }
-    jur_processos {
-        int id PK
-        int coligada_id FK
-        int filial_id FK
-        int conta_despesa_id FK
-        int conta_provisao_id FK
-        int contrato_id FK
-        int responsavel_id FK
-    }
-    jur_procuracoes {
-        int id PK
-        int coligada_id FK
-        int processo_id FK
-        int contrato_id FK
-    }
     jur_provisoes {
         int id PK
         int processo_id FK
         int lancamento_id FK
         int usuario_id FK
     }
-    centros_custo {
-        externa contabil
-    }
-    cml_formalizacoes {
-        externa comercial
-    }
-    coligadas {
-        externa nucleo
-    }
-    doc_envelopes {
-        externa documentos
-    }
-    filiais {
-        externa nucleo
-    }
-    lancamentos_contabeis {
-        externa contabil
-    }
-    naturezas_financeiras {
-        externa cadastros
-    }
-    parceiros {
-        externa cadastros
-    }
-    plano_contas {
-        externa contabil
-    }
-    titulos {
-        externa financeiro
-    }
-    usuarios {
-        externa nucleo
-    }
-    usuarios |o--o{ ctr_aditivos : "aprovado_por"
-    ctr_contratos ||--o{ ctr_aditivos : "contrato_id"
-    coligadas ||--o{ ctr_alertas : "coligada_id"
-    ctr_contratos |o--o{ ctr_alertas : "contrato_id"
-    usuarios |o--o{ ctr_alertas : "destinatario_id"
-    ctr_contratos ||--o{ ctr_aprovacoes : "contrato_id"
-    usuarios |o--o{ ctr_aprovacoes : "usuario_id"
-    ctr_contratos ||--o{ ctr_clausulas : "contrato_id"
-    ctr_clausulas_modelo |o--o{ ctr_clausulas : "modelo_id"
-    coligadas ||--o{ ctr_clausulas_modelo : "coligada_id"
-    centros_custo |o--o{ ctr_contratos : "centro_custo_id"
-    coligadas ||--o{ ctr_contratos : "coligada_id"
-    parceiros ||--o{ ctr_contratos : "contraparte_id"
-    doc_envelopes |o--o{ ctr_contratos : "envelope_id"
-    filiais ||--o{ ctr_contratos : "filial_id"
-    cml_formalizacoes |o--o{ ctr_contratos : "formalizacao_id"
-    usuarios ||--o{ ctr_contratos : "gestor_id"
-    naturezas_financeiras |o--o{ ctr_contratos : "natureza_financeira_id"
-    usuarios ||--o{ ctr_contratos : "responsavel_juridico_id"
-    ctr_contratos ||--o{ ctr_eventos : "contrato_id"
-    usuarios |o--o{ ctr_eventos : "usuario_id"
-    ctr_garantias ||--o{ ctr_garantia_coberturas : "garantia_id"
-    ctr_contratos ||--o{ ctr_garantias : "contrato_id"
-    titulos |o--o{ ctr_garantias : "titulo_id"
-    ctr_medicoes ||--o{ ctr_medicao_itens : "medicao_id"
-    usuarios |o--o{ ctr_medicoes : "aceite_gestor_id"
-    ctr_contratos ||--o{ ctr_medicoes : "contrato_id"
-    titulos |o--o{ ctr_medicoes : "titulo_id"
-    ctr_obrigacoes ||--o{ ctr_obrigacao_entregas : "obrigacao_id"
-    ctr_contratos ||--o{ ctr_obrigacoes : "contrato_id"
-    usuarios ||--o{ ctr_obrigacoes : "responsavel_id"
-    ctr_contratos ||--o{ ctr_parcelas : "contrato_id"
-    titulos |o--o{ ctr_parcelas : "titulo_id"
-    ctr_contratos ||--o{ ctr_partes : "contrato_id"
-    parceiros ||--o{ ctr_partes : "parceiro_id"
-    usuarios |o--o{ ctr_reajustes : "autorizado_por"
-    ctr_contratos ||--o{ ctr_reajustes : "contrato_id"
-    ctr_contratos ||--o{ ctr_renovacoes : "contrato_id"
-    usuarios |o--o{ ctr_renovacoes : "decidido_por"
-    usuarios |o--o{ ctr_rescisoes : "aprovado_por"
-    ctr_contratos ||--o{ ctr_rescisoes : "contrato_id"
-    titulos |o--o{ ctr_rescisoes : "titulo_id"
-    ctr_contratos ||--o{ ctr_signatarios : "contrato_id"
-    ctr_contratos ||--o{ ctr_versoes : "contrato_id"
-    usuarios |o--o{ ctr_versoes : "usuario_id"
     jur_processos ||--o{ jur_andamentos : "processo_id"
-    usuarios |o--o{ jur_andamentos : "usuario_id"
     jur_processos ||--o{ jur_audiencias : "processo_id"
-    parceiros |o--o{ jur_partes : "parceiro_id"
     jur_processos ||--o{ jur_partes : "processo_id"
     jur_processos ||--o{ jur_prazos : "processo_id"
-    usuarios |o--o{ jur_prazos : "responsavel_id"
-    coligadas ||--o{ jur_processos : "coligada_id"
-    plano_contas |o--o{ jur_processos : "conta_despesa_id"
-    plano_contas |o--o{ jur_processos : "conta_provisao_id"
-    ctr_contratos |o--o{ jur_processos : "contrato_id"
-    filiais ||--o{ jur_processos : "filial_id"
-    usuarios |o--o{ jur_processos : "responsavel_id"
-    coligadas ||--o{ jur_procuracoes : "coligada_id"
-    ctr_contratos |o--o{ jur_procuracoes : "contrato_id"
-    jur_processos |o--o{ jur_procuracoes : "processo_id"
-    lancamentos_contabeis |o--o{ jur_provisoes : "lancamento_id"
     jur_processos ||--o{ jur_provisoes : "processo_id"
-    usuarios |o--o{ jur_provisoes : "usuario_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `jur_partes.parceiro_id` → `parceiros` (Cadastros); `jur_processos.conta_despesa_id` → `plano_contas` (Contábil e controladoria); `jur_processos.conta_provisao_id` → `plano_contas` (Contábil e controladoria); `jur_processos.contrato_id` → `ctr_contratos` (Contratos e jurídico); `jur_provisoes.lancamento_id` → `lancamentos_contabeis` (Contábil e controladoria).
+
+### 5. ctr_garantias e as tabelas que dependem dela
+
+![ctr_garantias e as tabelas que dependem dela](diagramas/juridico-5.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    ctr_garantias {
+        int id PK
+        int contrato_id FK
+        int titulo_id FK
+    }
+    ctr_garantia_coberturas {
+        int id PK
+        int garantia_id FK
+    }
+    ctr_garantias ||--o{ ctr_garantia_coberturas : "garantia_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `ctr_garantias.contrato_id` → `ctr_contratos` (Contratos e jurídico); `ctr_garantias.titulo_id` → `titulos` (Financeiro, tesouraria e cobrança).
+
+### 6. ctr_medicoes e as tabelas que dependem dela
+
+![ctr_medicoes e as tabelas que dependem dela](diagramas/juridico-6.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    ctr_medicoes {
+        int id PK
+        int contrato_id FK
+        int aceite_gestor_id FK
+        int titulo_id FK
+    }
+    ctr_medicao_itens {
+        int id PK
+        int medicao_id FK
+    }
+    ctr_medicoes ||--o{ ctr_medicao_itens : "medicao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `ctr_medicoes.contrato_id` → `ctr_contratos` (Contratos e jurídico); `ctr_medicoes.titulo_id` → `titulos` (Financeiro, tesouraria e cobrança).
+
+### 7. ctr_obrigacoes e as tabelas que dependem dela
+
+![ctr_obrigacoes e as tabelas que dependem dela](diagramas/juridico-7.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    ctr_obrigacoes {
+        int id PK
+        int contrato_id FK
+        int responsavel_id FK
+    }
+    ctr_obrigacao_entregas {
+        int id PK
+        int obrigacao_id FK
+    }
+    ctr_obrigacoes ||--o{ ctr_obrigacao_entregas : "obrigacao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `ctr_obrigacoes.contrato_id` → `ctr_contratos` (Contratos e jurídico).
+
+### 8. Tabelas sem ligação direta entre si: ctr_clausulas_modelo
+
+![Tabelas sem ligação direta entre si: ctr_clausulas_modelo](diagramas/juridico-8.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    ctr_clausulas_modelo {
+        int id PK
+        int coligada_id FK
+    }
 ```
 
 </details>
@@ -296,43 +375,20 @@ erDiagram
 
 | De | Coluna | Para | Módulo |
 |---|---|---|---|
-| `ctr_aditivos` | `aprovado_por` | `usuarios` | Empresas e filiais |
-| `ctr_alertas` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `ctr_alertas` | `destinatario_id` | `usuarios` | Empresas e filiais |
-| `ctr_aprovacoes` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `ctr_clausulas_modelo` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `ctr_contratos` | `centro_custo_id` | `centros_custo` | Contábil e controladoria |
-| `ctr_contratos` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `ctr_contratos` | `contraparte_id` | `parceiros` | Cadastros |
 | `ctr_contratos` | `envelope_id` | `doc_envelopes` | Documentos |
-| `ctr_contratos` | `filial_id` | `filiais` | Empresas e filiais |
 | `ctr_contratos` | `formalizacao_id` | `cml_formalizacoes` | Comercial, CRM e serviços |
-| `ctr_contratos` | `gestor_id` | `usuarios` | Empresas e filiais |
 | `ctr_contratos` | `natureza_financeira_id` | `naturezas_financeiras` | Cadastros |
-| `ctr_contratos` | `responsavel_juridico_id` | `usuarios` | Empresas e filiais |
-| `ctr_eventos` | `usuario_id` | `usuarios` | Empresas e filiais |
 | `ctr_garantias` | `titulo_id` | `titulos` | Financeiro, tesouraria e cobrança |
-| `ctr_medicoes` | `aceite_gestor_id` | `usuarios` | Empresas e filiais |
 | `ctr_medicoes` | `titulo_id` | `titulos` | Financeiro, tesouraria e cobrança |
-| `ctr_obrigacoes` | `responsavel_id` | `usuarios` | Empresas e filiais |
 | `ctr_parcelas` | `titulo_id` | `titulos` | Financeiro, tesouraria e cobrança |
 | `ctr_partes` | `parceiro_id` | `parceiros` | Cadastros |
-| `ctr_reajustes` | `autorizado_por` | `usuarios` | Empresas e filiais |
-| `ctr_renovacoes` | `decidido_por` | `usuarios` | Empresas e filiais |
-| `ctr_rescisoes` | `aprovado_por` | `usuarios` | Empresas e filiais |
 | `ctr_rescisoes` | `titulo_id` | `titulos` | Financeiro, tesouraria e cobrança |
-| `ctr_versoes` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `jur_andamentos` | `usuario_id` | `usuarios` | Empresas e filiais |
 | `jur_partes` | `parceiro_id` | `parceiros` | Cadastros |
-| `jur_prazos` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `jur_processos` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `jur_processos` | `conta_despesa_id` | `plano_contas` | Contábil e controladoria |
 | `jur_processos` | `conta_provisao_id` | `plano_contas` | Contábil e controladoria |
-| `jur_processos` | `filial_id` | `filiais` | Empresas e filiais |
-| `jur_processos` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `jur_procuracoes` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `jur_provisoes` | `lancamento_id` | `lancamentos_contabeis` | Contábil e controladoria |
-| `jur_provisoes` | `usuario_id` | `usuarios` | Empresas e filiais |
 | `prj_projeto_contratos` | `contrato_id` | `ctr_contratos` | Projetos e obras (entra) |
 
 ## Dicionário das tabelas

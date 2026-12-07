@@ -1,6 +1,6 @@
 # Integrações e importações
 
-26 tabelas, 311 colunas, 47 chaves estrangeiras. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
+26 tabelas, 311 colunas, 47 chaves estrangeiras, em 7 diagramas. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
 
 [← Visão geral](README.md) · [Visualizador interativo](visualizador.html#INTEGRACOES)
 
@@ -35,44 +35,23 @@
 | [`int_webhooks`](#int-webhooks) | Assinatura de eventos por um sistema externo, com HMAC e política de retentativa (ERP-0332). | 10 |
 | [`int_webhooks_recebidos`](#int-webhooks-recebidos) | Evento que chegou de fora (banco/PSP/provedor), com idempotência própria (ERP-0337/0342). | 11 |
 
-## Diagrama de entidades e relacionamentos
+## Diagramas de entidades e relacionamentos
 
-Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
+O módulo está dividido em grupos: uma tabela central e as que dependem dela. Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário. As ligações com tabelas de fora do grupo vêm listadas abaixo de cada diagrama. Linha `||--o{`: ligação obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
-![Diagrama ER: Integrações e importações](diagramas/integracoes.svg)
+As ligações com `usuarios` (quem criou, aprovou ou é responsável), `coligadas` (empresa) e `filiais` ficam fora dos desenhos, porque quase toda tabela tem; elas aparecem como FK na caixa e no dicionário.
+
+### 1. int_sistemas e as tabelas que dependem dela
+
+![int_sistemas e as tabelas que dependem dela](diagramas/integracoes-1.svg)
 
 <details><summary>Código do diagrama (Mermaid)</summary>
 
 ```mermaid
 erDiagram
-    imp_aprovacoes {
+    int_sistemas {
         int id PK
-        int job_id FK,UK
-        int regra_id FK
-        int solicitado_por FK
-        int decidido_por FK
-    }
-    imp_conector_execucoes {
-        int id PK
-        int conector_id FK
-        int job_id FK
-    }
-    imp_conectores {
-        int id PK
-        int coligada_id FK
-        int filial_id FK
-        int sistema_id FK
-        int usuario_id FK
-    }
-    imp_de_para {
-        int id PK
-        int coligada_id FK
-        int usuario_id FK
-    }
-    imp_historico_legado {
-        int id PK
-        int coligada_id FK
-        int job_id FK
+        varchar codigo UK
     }
     imp_jobs {
         int id PK
@@ -81,23 +60,12 @@ erDiagram
         int sistema_id FK
         int usuario_id FK
     }
-    imp_linhas {
-        int id PK
-        int job_id FK
-    }
-    imp_marcacoes_ponto {
-        int id PK
-        int filial_id FK
-        int funcionario_id FK
-        int job_id FK
-    }
-    imp_modelos {
-        int id PK
-    }
-    imp_regras_aprovacao {
+    imp_conectores {
         int id PK
         int coligada_id FK
-        int perfil_id FK
+        int filial_id FK
+        int sistema_id FK
+        int usuario_id FK
     }
     int_chaves_api {
         int id PK
@@ -105,28 +73,6 @@ erDiagram
         varchar prefixo UK
         int coligada_id FK
         int filial_id FK
-    }
-    int_entregas_webhook {
-        int id PK
-        int evento_id FK
-        int assinatura_id FK
-    }
-    int_eventos_saida {
-        int id PK
-    }
-    int_incidentes {
-        int id PK
-        int coligada_id FK
-        int fechado_por FK
-    }
-    int_mapeamentos {
-        int id PK
-        int sistema_id FK
-    }
-    int_operacao_pendencias {
-        int id PK
-        int operacao_id FK
-        int pendencia_id FK
     }
     int_operacoes {
         int id PK
@@ -140,10 +86,167 @@ erDiagram
         int coligada_id FK
         int resolvido_por FK
     }
+    int_referencias_externas {
+        int id PK
+        int sistema_id FK
+    }
+    int_webhooks {
+        int id PK
+        int sistema_id FK
+    }
+    int_sistemas |o--o{ imp_jobs : "sistema_id"
+    int_sistemas |o--o{ imp_conectores : "sistema_id"
+    int_sistemas ||--o{ int_chaves_api : "sistema_id"
+    int_chaves_api |o--o{ int_operacoes : "chave_id"
+    int_sistemas ||--o{ int_operacoes : "sistema_id"
+    int_sistemas ||--o{ int_pendencias_cadastrais : "sistema_id"
+    int_sistemas ||--o{ int_referencias_externas : "sistema_id"
+    int_sistemas ||--o{ int_webhooks : "sistema_id"
+```
+
+</details>
+
+### 2. int_sistemas e as tabelas que dependem dela
+
+![int_sistemas e as tabelas que dependem dela](diagramas/integracoes-2.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    int_sistemas {
+        int id PK
+        varchar codigo UK
+    }
+    int_mapeamentos {
+        int id PK
+        int sistema_id FK
+    }
+    int_webhooks_recebidos {
+        int id PK
+        int sistema_id FK
+    }
+    int_sistemas ||--o{ int_mapeamentos : "sistema_id"
+    int_sistemas ||--o{ int_webhooks_recebidos : "sistema_id"
+```
+
+</details>
+
+### 3. imp_jobs e as tabelas que dependem dela
+
+![imp_jobs e as tabelas que dependem dela](diagramas/integracoes-3.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    imp_jobs {
+        int id PK
+        int coligada_id FK
+        int filial_id FK
+        int sistema_id FK
+        int usuario_id FK
+    }
+    imp_aprovacoes {
+        int id PK
+        int job_id FK,UK
+        int regra_id FK
+        int solicitado_por FK
+        int decidido_por FK
+    }
+    imp_conector_execucoes {
+        int id PK
+        int conector_id FK
+        int job_id FK
+    }
+    imp_historico_legado {
+        int id PK
+        int coligada_id FK
+        int job_id FK
+    }
+    imp_linhas {
+        int id PK
+        int job_id FK
+    }
+    imp_marcacoes_ponto {
+        int id PK
+        int filial_id FK
+        int funcionario_id FK
+        int job_id FK
+    }
+    imp_jobs ||--o{ imp_aprovacoes : "job_id"
+    imp_jobs |o--o{ imp_conector_execucoes : "job_id"
+    imp_jobs |o--o{ imp_historico_legado : "job_id"
+    imp_jobs ||--o{ imp_linhas : "job_id"
+    imp_jobs |o--o{ imp_marcacoes_ponto : "job_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `imp_aprovacoes.regra_id` → `imp_regras_aprovacao` (Integrações e importações); `imp_conector_execucoes.conector_id` → `imp_conectores` (Integrações e importações); `imp_jobs.sistema_id` → `int_sistemas` (Integrações e importações); `imp_marcacoes_ponto.funcionario_id` → `funcionarios` (RH e folha).
+
+### 4. int_eventos_saida e as tabelas que dependem dela
+
+![int_eventos_saida e as tabelas que dependem dela](diagramas/integracoes-4.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    int_eventos_saida {
+        int id PK
+    }
+    int_entregas_webhook {
+        int id PK
+        int evento_id FK
+        int assinatura_id FK
+    }
     int_reacoes_execucoes {
         int id PK
         int evento_id FK
     }
+    int_eventos_saida ||--o{ int_entregas_webhook : "evento_id"
+    int_eventos_saida ||--o{ int_reacoes_execucoes : "evento_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `int_entregas_webhook.assinatura_id` → `int_webhooks` (Integrações e importações).
+
+### 5. int_operacoes e as tabelas que dependem dela
+
+![int_operacoes e as tabelas que dependem dela](diagramas/integracoes-5.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    int_operacoes {
+        int id PK
+        int sistema_id FK
+        int chave_id FK
+        int coligada_id FK
+    }
+    int_operacao_pendencias {
+        int id PK
+        int operacao_id FK
+        int pendencia_id FK
+    }
+    int_operacoes ||--o{ int_operacao_pendencias : "operacao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `int_operacao_pendencias.pendencia_id` → `int_pendencias_cadastrais` (Integrações e importações); `int_operacoes.chave_id` → `int_chaves_api` (Integrações e importações); `int_operacoes.sistema_id` → `int_sistemas` (Integrações e importações).
+
+### 6. int_referencias_externas e as tabelas que dependem dela
+
+![int_referencias_externas e as tabelas que dependem dela](diagramas/integracoes-6.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     int_referencias_externas {
         int id PK
         int sistema_id FK
@@ -154,9 +257,38 @@ erDiagram
         int empresa_origem_id FK
         int verificado_por_id FK
     }
-    int_sistemas {
+    int_referencias_externas ||--o{ int_referencias_meta : "referencia_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `int_referencias_externas.sistema_id` → `int_sistemas` (Integrações e importações).
+
+### 7. Tabelas sem ligação direta entre si: imp_de_para, imp_modelos, imp_regras_aprovacao…
+
+![Tabelas sem ligação direta entre si: imp_de_para, imp_modelos, imp_regras_aprovacao…](diagramas/integracoes-7.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    imp_de_para {
         int id PK
-        varchar codigo UK
+        int coligada_id FK
+        int usuario_id FK
+    }
+    imp_modelos {
+        int id PK
+    }
+    imp_regras_aprovacao {
+        int id PK
+        int coligada_id FK
+        int perfil_id FK
+    }
+    int_incidentes {
+        int id PK
+        int coligada_id FK
+        int fechado_por FK
     }
     int_spans {
         int id PK
@@ -164,108 +296,18 @@ erDiagram
     int_versoes_api {
         int id PK
     }
-    int_webhooks {
-        int id PK
-        int sistema_id FK
-    }
-    int_webhooks_recebidos {
-        int id PK
-        int sistema_id FK
-    }
-    coligadas {
-        externa nucleo
-    }
-    filiais {
-        externa nucleo
-    }
-    funcionarios {
-        externa rh
-    }
-    perfis {
-        externa seguranca
-    }
-    usuarios {
-        externa nucleo
-    }
-    usuarios |o--o{ imp_aprovacoes : "decidido_por"
-    imp_jobs ||--o{ imp_aprovacoes : "job_id"
-    imp_regras_aprovacao |o--o{ imp_aprovacoes : "regra_id"
-    usuarios |o--o{ imp_aprovacoes : "solicitado_por"
-    imp_conectores ||--o{ imp_conector_execucoes : "conector_id"
-    imp_jobs |o--o{ imp_conector_execucoes : "job_id"
-    coligadas ||--o{ imp_conectores : "coligada_id"
-    filiais |o--o{ imp_conectores : "filial_id"
-    int_sistemas |o--o{ imp_conectores : "sistema_id"
-    usuarios |o--o{ imp_conectores : "usuario_id"
-    coligadas ||--o{ imp_de_para : "coligada_id"
-    usuarios |o--o{ imp_de_para : "usuario_id"
-    coligadas ||--o{ imp_historico_legado : "coligada_id"
-    imp_jobs |o--o{ imp_historico_legado : "job_id"
-    coligadas ||--o{ imp_jobs : "coligada_id"
-    filiais |o--o{ imp_jobs : "filial_id"
-    int_sistemas |o--o{ imp_jobs : "sistema_id"
-    usuarios |o--o{ imp_jobs : "usuario_id"
-    imp_jobs ||--o{ imp_linhas : "job_id"
-    filiais ||--o{ imp_marcacoes_ponto : "filial_id"
-    funcionarios ||--o{ imp_marcacoes_ponto : "funcionario_id"
-    imp_jobs |o--o{ imp_marcacoes_ponto : "job_id"
-    coligadas ||--o{ imp_regras_aprovacao : "coligada_id"
-    perfis |o--o{ imp_regras_aprovacao : "perfil_id"
-    coligadas ||--o{ int_chaves_api : "coligada_id"
-    filiais |o--o{ int_chaves_api : "filial_id"
-    int_sistemas ||--o{ int_chaves_api : "sistema_id"
-    int_webhooks ||--o{ int_entregas_webhook : "assinatura_id"
-    int_eventos_saida ||--o{ int_entregas_webhook : "evento_id"
-    coligadas ||--o{ int_incidentes : "coligada_id"
-    usuarios |o--o{ int_incidentes : "fechado_por"
-    int_sistemas ||--o{ int_mapeamentos : "sistema_id"
-    int_operacoes ||--o{ int_operacao_pendencias : "operacao_id"
-    int_pendencias_cadastrais ||--o{ int_operacao_pendencias : "pendencia_id"
-    int_chaves_api |o--o{ int_operacoes : "chave_id"
-    coligadas ||--o{ int_operacoes : "coligada_id"
-    int_sistemas ||--o{ int_operacoes : "sistema_id"
-    coligadas ||--o{ int_pendencias_cadastrais : "coligada_id"
-    usuarios |o--o{ int_pendencias_cadastrais : "resolvido_por"
-    int_sistemas ||--o{ int_pendencias_cadastrais : "sistema_id"
-    int_eventos_saida ||--o{ int_reacoes_execucoes : "evento_id"
-    int_sistemas ||--o{ int_referencias_externas : "sistema_id"
-    coligadas |o--o{ int_referencias_meta : "empresa_origem_id"
-    int_referencias_externas ||--o{ int_referencias_meta : "referencia_id"
-    usuarios |o--o{ int_referencias_meta : "verificado_por_id"
-    int_sistemas ||--o{ int_webhooks : "sistema_id"
-    int_sistemas ||--o{ int_webhooks_recebidos : "sistema_id"
 ```
 
 </details>
+
+Ligações deste grupo com tabelas de fora do desenho: `imp_regras_aprovacao.perfil_id` → `perfis` (Segurança (perfis e governança de acessos)).
 
 ## Ligações com outros módulos
 
 | De | Coluna | Para | Módulo |
 |---|---|---|---|
-| `imp_aprovacoes` | `decidido_por` | `usuarios` | Empresas e filiais |
-| `imp_aprovacoes` | `solicitado_por` | `usuarios` | Empresas e filiais |
-| `imp_conectores` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `imp_conectores` | `filial_id` | `filiais` | Empresas e filiais |
-| `imp_conectores` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `imp_de_para` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `imp_de_para` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `imp_historico_legado` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `imp_jobs` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `imp_jobs` | `filial_id` | `filiais` | Empresas e filiais |
-| `imp_jobs` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `imp_marcacoes_ponto` | `filial_id` | `filiais` | Empresas e filiais |
 | `imp_marcacoes_ponto` | `funcionario_id` | `funcionarios` | RH e folha |
-| `imp_regras_aprovacao` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `imp_regras_aprovacao` | `perfil_id` | `perfis` | Segurança (perfis e governança de acessos) |
-| `int_chaves_api` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `int_chaves_api` | `filial_id` | `filiais` | Empresas e filiais |
-| `int_incidentes` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `int_incidentes` | `fechado_por` | `usuarios` | Empresas e filiais |
-| `int_operacoes` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `int_pendencias_cadastrais` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `int_pendencias_cadastrais` | `resolvido_por` | `usuarios` | Empresas e filiais |
-| `int_referencias_meta` | `empresa_origem_id` | `coligadas` | Empresas e filiais |
-| `int_referencias_meta` | `verificado_por_id` | `usuarios` | Empresas e filiais |
 | `adm_parametros_integracao` | `sistema_externo_id` | `int_sistemas` | Administração técnica (entra) |
 | `cad_propostas_saneamento` | `sistema_id` | `int_sistemas` | Cadastros (entra) |
 | `cml_orcamentos_externos` | `sistema_id` | `int_sistemas` | Comercial, CRM e serviços (entra) |
@@ -438,7 +480,7 @@ Linha do arquivo com o que foi lido, o resultado e o registro que ela criou (ERP
 
 Marcação importada do relógio (AFD da Portaria 671 ou da 1510) ou de planilha; a apuração da jornada é da folha.
 
-Únicas em conjunto: (funcionario_id, data_hora); (rep, nsr)
+Únicas em conjunto: (rep, nsr); (funcionario_id, data_hora)
 
 | Coluna | Tipo | Obrigatória | Chave | Padrão | Descrição |
 |---|---|---|---|---|---|

@@ -1,6 +1,6 @@
 # Movimentos (pedidos e notas de venda e compra)
 
-5 tabelas, 142 colunas, 19 chaves estrangeiras. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
+5 tabelas, 142 colunas, 19 chaves estrangeiras, em 3 diagramas. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
 
 [← Visão geral](README.md) · [Visualizador interativo](visualizador.html#MOVIMENTOS)
 
@@ -14,26 +14,23 @@
 | [`tabelas_preco`](#tabelas-preco) | Tabelas preço | 8 |
 | [`tipos_movimento`](#tipos-movimento) | Tipos de movimento (pedido de venda, nota de compra, transferência...). | 28 |
 
-## Diagrama de entidades e relacionamentos
+## Diagramas de entidades e relacionamentos
 
-Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
+O módulo está dividido em grupos: uma tabela central e as que dependem dela. Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário. As ligações com tabelas de fora do grupo vêm listadas abaixo de cada diagrama. Linha `||--o{`: ligação obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
-![Diagrama ER: Movimentos (pedidos e notas de venda e compra)](diagramas/movimentos.svg)
+As ligações com `usuarios` (quem criou, aprovou ou é responsável), `coligadas` (empresa) e `filiais` ficam fora dos desenhos, porque quase toda tabela tem; elas aparecem como FK na caixa e no dicionário.
+
+### 1. tabelas_preco e as tabelas que dependem dela
+
+![tabelas_preco e as tabelas que dependem dela](diagramas/movimentos-1.svg)
 
 <details><summary>Código do diagrama (Mermaid)</summary>
 
 ```mermaid
 erDiagram
-    itens_tabela_preco {
+    tabelas_preco {
         int id PK
-        int tabela_id FK
-        int produto_id FK
-    }
-    movimento_itens {
-        int id PK
-        int movimento_id FK
-        int produto_id FK
-        int item_origem_id FK
+        varchar codigo UK
     }
     movimentos {
         int id PK
@@ -48,10 +45,64 @@ erDiagram
         int local_destino_id FK
         int movimento_origem_id FK
     }
-    tabelas_preco {
+    itens_tabela_preco {
         int id PK
-        varchar codigo UK
+        int tabela_id FK
+        int produto_id FK
     }
+    movimentos |o--o{ movimentos : "movimento_origem_id"
+    tabelas_preco |o--o{ movimentos : "tabela_preco_id"
+    tabelas_preco ||--o{ itens_tabela_preco : "tabela_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `itens_tabela_preco.produto_id` → `produtos` (Cadastros); `movimentos.condicao_pagamento_id` → `condicoes_pagamento` (Cadastros); `movimentos.local_destino_id` → `locais_estoque` (Estoque e logística); `movimentos.local_id` → `locais_estoque` (Estoque e logística); `movimentos.natureza_id` → `naturezas_financeiras` (Cadastros); `movimentos.parceiro_id` → `parceiros` (Cadastros); `movimentos.tipo_id` → `tipos_movimento` (Movimentos (pedidos e notas de venda e compra)); `movimentos.vendedor_id` → `vendedores` (Cadastros).
+
+### 2. movimentos e as tabelas que dependem dela
+
+![movimentos e as tabelas que dependem dela](diagramas/movimentos-2.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    movimentos {
+        int id PK
+        int filial_id FK
+        int tipo_id FK
+        int parceiro_id FK
+        int vendedor_id FK
+        int condicao_pagamento_id FK
+        int tabela_preco_id FK
+        int natureza_id FK
+        int local_id FK
+        int local_destino_id FK
+        int movimento_origem_id FK
+    }
+    movimento_itens {
+        int id PK
+        int movimento_id FK
+        int produto_id FK
+        int item_origem_id FK
+    }
+    movimentos |o--o{ movimentos : "movimento_origem_id"
+    movimento_itens |o--o{ movimento_itens : "item_origem_id"
+    movimentos ||--o{ movimento_itens : "movimento_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `movimento_itens.produto_id` → `produtos` (Cadastros); `movimentos.condicao_pagamento_id` → `condicoes_pagamento` (Cadastros); `movimentos.local_destino_id` → `locais_estoque` (Estoque e logística); `movimentos.local_id` → `locais_estoque` (Estoque e logística); `movimentos.natureza_id` → `naturezas_financeiras` (Cadastros); `movimentos.parceiro_id` → `parceiros` (Cadastros); `movimentos.tabela_preco_id` → `tabelas_preco` (Movimentos (pedidos e notas de venda e compra)); `movimentos.tipo_id` → `tipos_movimento` (Movimentos (pedidos e notas de venda e compra)); `movimentos.vendedor_id` → `vendedores` (Cadastros).
+
+### 3. Tabelas sem ligação direta entre si: tipos_movimento
+
+![Tabelas sem ligação direta entre si: tipos_movimento](diagramas/movimentos-3.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     tipos_movimento {
         int id PK
         int coligada_id FK
@@ -60,52 +111,13 @@ erDiagram
         int tipo_destino_id FK
         int natureza_id FK
     }
-    coligadas {
-        externa nucleo
-    }
-    condicoes_pagamento {
-        externa cadastros
-    }
-    filiais {
-        externa nucleo
-    }
-    locais_estoque {
-        externa estoque
-    }
-    naturezas_financeiras {
-        externa cadastros
-    }
-    parceiros {
-        externa cadastros
-    }
-    produtos {
-        externa cadastros
-    }
-    vendedores {
-        externa cadastros
-    }
-    produtos ||--o{ itens_tabela_preco : "produto_id"
-    tabelas_preco ||--o{ itens_tabela_preco : "tabela_id"
-    movimento_itens |o--o{ movimento_itens : "item_origem_id"
-    movimentos ||--o{ movimento_itens : "movimento_id"
-    produtos ||--o{ movimento_itens : "produto_id"
-    condicoes_pagamento |o--o{ movimentos : "condicao_pagamento_id"
-    filiais ||--o{ movimentos : "filial_id"
-    locais_estoque |o--o{ movimentos : "local_destino_id"
-    locais_estoque |o--o{ movimentos : "local_id"
-    movimentos |o--o{ movimentos : "movimento_origem_id"
-    naturezas_financeiras |o--o{ movimentos : "natureza_id"
-    parceiros |o--o{ movimentos : "parceiro_id"
-    tabelas_preco |o--o{ movimentos : "tabela_preco_id"
-    tipos_movimento ||--o{ movimentos : "tipo_id"
-    vendedores |o--o{ movimentos : "vendedor_id"
-    coligadas |o--o{ tipos_movimento : "coligada_id"
-    naturezas_financeiras |o--o{ tipos_movimento : "natureza_id"
     tipos_movimento |o--o{ tipos_movimento : "tipo_destino_id"
     tipos_movimento |o--o{ tipos_movimento : "tipo_origem_devolucao_id"
 ```
 
 </details>
+
+Ligações deste grupo com tabelas de fora do desenho: `tipos_movimento.natureza_id` → `naturezas_financeiras` (Cadastros).
 
 ## Ligações com outros módulos
 
@@ -114,13 +126,11 @@ erDiagram
 | `itens_tabela_preco` | `produto_id` | `produtos` | Cadastros |
 | `movimento_itens` | `produto_id` | `produtos` | Cadastros |
 | `movimentos` | `condicao_pagamento_id` | `condicoes_pagamento` | Cadastros |
-| `movimentos` | `filial_id` | `filiais` | Empresas e filiais |
 | `movimentos` | `local_destino_id` | `locais_estoque` | Estoque e logística |
 | `movimentos` | `local_id` | `locais_estoque` | Estoque e logística |
 | `movimentos` | `natureza_id` | `naturezas_financeiras` | Cadastros |
 | `movimentos` | `parceiro_id` | `parceiros` | Cadastros |
 | `movimentos` | `vendedor_id` | `vendedores` | Cadastros |
-| `tipos_movimento` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `tipos_movimento` | `natureza_id` | `naturezas_financeiras` | Cadastros |
 | `cml_formalizacoes` | `movimento_id` | `movimentos` | Comercial, CRM e serviços (entra) |
 | `cml_formalizacoes` | `tabela_preco_id` | `tabelas_preco` | Comercial, CRM e serviços (entra) |

@@ -1,6 +1,6 @@
 # Workflow e aprovações
 
-20 tabelas, 228 colunas, 58 chaves estrangeiras. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
+20 tabelas, 228 colunas, 58 chaves estrangeiras, em 6 diagramas. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
 
 [← Visão geral](README.md) · [Visualizador interativo](visualizador.html#WORKFLOW)
 
@@ -29,11 +29,82 @@
 | [`wkf_tarefas`](#wkf-tarefas) | Uma etapa de aprovação da instância (ERP-0346/0347: | 17 |
 | [`wkf_transicoes`](#wkf-transicoes) | Ação que leva de um estado a outro, com condição sobre os dados do documento e quem pode executá-la. | 9 |
 
-## Diagrama de entidades e relacionamentos
+## Diagramas de entidades e relacionamentos
 
-Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
+O módulo está dividido em grupos: uma tabela central e as que dependem dela. Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário. As ligações com tabelas de fora do grupo vêm listadas abaixo de cada diagrama. Linha `||--o{`: ligação obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
-![Diagrama ER: Workflow e aprovações](diagramas/workflow.svg)
+As ligações com `usuarios` (quem criou, aprovou ou é responsável), `coligadas` (empresa) e `filiais` ficam fora dos desenhos, porque quase toda tabela tem; elas aparecem como FK na caixa e no dicionário.
+
+### 1. wkf_processos e as tabelas que dependem dela
+
+![wkf_processos e as tabelas que dependem dela](diagramas/workflow-1.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    wkf_processos {
+        int id PK
+    }
+    wkf_instancias {
+        int id PK
+        int processo_id FK
+        int coligada_id FK
+        int filial_id FK
+        int centro_custo_id FK
+        int natureza_id FK
+        int solicitante_id FK
+    }
+    wkf_documentos_fluxo {
+        int id PK
+        int processo_id FK
+        int coligada_id FK
+    }
+    wkf_niveis_alcada {
+        int id PK
+        int processo_id FK
+        int coligada_id FK
+        int perfil_id FK
+        int aprovador_id FK
+        int centro_custo_id FK
+        int natureza_id FK
+    }
+    wkf_delegacoes {
+        int id PK
+        int coligada_id FK
+        int usuario_origem_id FK
+        int substituto_id FK
+        int processo_id FK
+        int criada_por_id FK
+        int aprovada_por_id FK
+        int revogada_por_id FK
+    }
+    wkf_estados {
+        int id PK
+        int processo_id FK
+        int responsavel_perfil_id FK
+    }
+    wkf_transicoes {
+        int id PK
+        int processo_id FK
+        int perfil_id FK
+        int formulario_id FK
+    }
+    wkf_processos ||--o{ wkf_instancias : "processo_id"
+    wkf_processos ||--o{ wkf_documentos_fluxo : "processo_id"
+    wkf_processos ||--o{ wkf_niveis_alcada : "processo_id"
+    wkf_processos |o--o{ wkf_delegacoes : "processo_id"
+    wkf_processos ||--o{ wkf_estados : "processo_id"
+    wkf_processos ||--o{ wkf_transicoes : "processo_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `wkf_estados.responsavel_perfil_id` → `perfis` (Segurança (perfis e governança de acessos)); `wkf_instancias.centro_custo_id` → `centros_custo` (Contábil e controladoria); `wkf_instancias.natureza_id` → `naturezas_financeiras` (Cadastros); `wkf_niveis_alcada.centro_custo_id` → `centros_custo` (Contábil e controladoria); `wkf_niveis_alcada.natureza_id` → `naturezas_financeiras` (Cadastros); `wkf_niveis_alcada.perfil_id` → `perfis` (Segurança (perfis e governança de acessos)); `wkf_transicoes.formulario_id` → `wkf_formularios` (Workflow e aprovações); `wkf_transicoes.perfil_id` → `perfis` (Segurança (perfis e governança de acessos)).
+
+### 2. chat_conversas e as tabelas que dependem dela
+
+![chat_conversas e as tabelas que dependem dela](diagramas/workflow-2.svg)
 
 <details><summary>Código do diagrama (Mermaid)</summary>
 
@@ -56,43 +127,43 @@ erDiagram
         int usuario_id FK
         int adicionado_por_id FK
     }
-    wkf_delegacoes {
-        int id PK
-        int coligada_id FK
-        int usuario_origem_id FK
-        int substituto_id FK
-        int processo_id FK
-        int criada_por_id FK
-        int aprovada_por_id FK
-        int revogada_por_id FK
-    }
-    wkf_documentos_fluxo {
-        int id PK
-        int processo_id FK
-        int coligada_id FK
-    }
-    wkf_estados {
-        int id PK
-        int processo_id FK
-        int responsavel_perfil_id FK
-    }
-    wkf_eventos {
-        int id PK
-        int instancia_id FK
-        int usuario_id FK
-    }
-    wkf_excecoes {
-        int id PK
-        int coligada_id FK
-        int solicitante_id FK
-        int aprovador_id FK
-    }
-    wkf_execucoes_rotina {
-        int id PK
-    }
+    chat_conversas ||--o{ chat_mensagens : "conversa_id"
+    chat_conversas ||--o{ chat_participantes : "conversa_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `chat_conversas.dossie_id` → `cml_dossies` (Comercial, CRM e serviços); `chat_conversas.eng_contrato_id` → `eng_contratos` (Engenharia (projetos executivos e obras)).
+
+### 3. wkf_formularios e as tabelas que dependem dela
+
+![wkf_formularios e as tabelas que dependem dela](diagramas/workflow-3.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     wkf_formularios {
         int id PK
     }
+    wkf_respostas_formulario {
+        int id PK
+        int formulario_id FK
+        int usuario_id FK
+    }
+    wkf_formularios ||--o{ wkf_respostas_formulario : "formulario_id"
+```
+
+</details>
+
+### 4. wkf_instancias e as tabelas que dependem dela
+
+![wkf_instancias e as tabelas que dependem dela](diagramas/workflow-4.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     wkf_instancias {
         int id PK
         int processo_id FK
@@ -102,41 +173,9 @@ erDiagram
         int natureza_id FK
         int solicitante_id FK
     }
-    wkf_niveis_alcada {
+    wkf_eventos {
         int id PK
-        int processo_id FK
-        int coligada_id FK
-        int perfil_id FK
-        int aprovador_id FK
-        int centro_custo_id FK
-        int natureza_id FK
-    }
-    wkf_notificacoes {
-        int id PK
-        int usuario_id FK
-    }
-    wkf_passos_fluxo {
-        int id PK
-        int documento_fluxo_id FK
-        int usuario_id FK
-        int resposta_formulario_id FK
-    }
-    wkf_pendencias {
-        int id PK
-        int coligada_id FK
-        int responsavel_id FK
-        int encerrada_por FK
-    }
-    wkf_preferencias_notificacao {
-        int id PK
-        int usuario_id FK
-    }
-    wkf_processos {
-        int id PK
-    }
-    wkf_respostas_formulario {
-        int id PK
-        int formulario_id FK
+        int instancia_id FK
         int usuario_id FK
     }
     wkf_tarefas {
@@ -151,94 +190,72 @@ erDiagram
         int reivindicada_por_id FK
         int perfil_origem_id FK
     }
-    wkf_transicoes {
-        int id PK
-        int processo_id FK
-        int perfil_id FK
-        int formulario_id FK
-    }
-    centros_custo {
-        externa contabil
-    }
-    cml_dossies {
-        externa comercial
-    }
-    coligadas {
-        externa nucleo
-    }
-    eng_contratos {
-        externa engenharia
-    }
-    filiais {
-        externa nucleo
-    }
-    naturezas_financeiras {
-        externa cadastros
-    }
-    perfis {
-        externa seguranca
-    }
-    usuarios {
-        externa nucleo
-    }
-    usuarios ||--o{ chat_conversas : "criada_por_id"
-    cml_dossies |o--o{ chat_conversas : "dossie_id"
-    eng_contratos |o--o{ chat_conversas : "eng_contrato_id"
-    usuarios ||--o{ chat_mensagens : "autor_id"
-    chat_conversas ||--o{ chat_mensagens : "conversa_id"
-    usuarios |o--o{ chat_participantes : "adicionado_por_id"
-    chat_conversas ||--o{ chat_participantes : "conversa_id"
-    usuarios ||--o{ chat_participantes : "usuario_id"
-    usuarios |o--o{ wkf_delegacoes : "aprovada_por_id"
-    coligadas ||--o{ wkf_delegacoes : "coligada_id"
-    usuarios |o--o{ wkf_delegacoes : "criada_por_id"
-    wkf_processos |o--o{ wkf_delegacoes : "processo_id"
-    usuarios |o--o{ wkf_delegacoes : "revogada_por_id"
-    usuarios ||--o{ wkf_delegacoes : "substituto_id"
-    usuarios ||--o{ wkf_delegacoes : "usuario_origem_id"
-    coligadas ||--o{ wkf_documentos_fluxo : "coligada_id"
-    wkf_processos ||--o{ wkf_documentos_fluxo : "processo_id"
-    wkf_processos ||--o{ wkf_estados : "processo_id"
-    perfis |o--o{ wkf_estados : "responsavel_perfil_id"
     wkf_instancias ||--o{ wkf_eventos : "instancia_id"
-    usuarios |o--o{ wkf_eventos : "usuario_id"
-    usuarios |o--o{ wkf_excecoes : "aprovador_id"
-    coligadas ||--o{ wkf_excecoes : "coligada_id"
-    usuarios ||--o{ wkf_excecoes : "solicitante_id"
-    centros_custo |o--o{ wkf_instancias : "centro_custo_id"
-    coligadas ||--o{ wkf_instancias : "coligada_id"
-    filiais |o--o{ wkf_instancias : "filial_id"
-    naturezas_financeiras |o--o{ wkf_instancias : "natureza_id"
-    wkf_processos ||--o{ wkf_instancias : "processo_id"
-    usuarios ||--o{ wkf_instancias : "solicitante_id"
-    usuarios |o--o{ wkf_niveis_alcada : "aprovador_id"
-    centros_custo |o--o{ wkf_niveis_alcada : "centro_custo_id"
-    coligadas ||--o{ wkf_niveis_alcada : "coligada_id"
-    naturezas_financeiras |o--o{ wkf_niveis_alcada : "natureza_id"
-    perfis |o--o{ wkf_niveis_alcada : "perfil_id"
-    wkf_processos ||--o{ wkf_niveis_alcada : "processo_id"
-    usuarios ||--o{ wkf_notificacoes : "usuario_id"
-    wkf_documentos_fluxo ||--o{ wkf_passos_fluxo : "documento_fluxo_id"
-    wkf_respostas_formulario |o--o{ wkf_passos_fluxo : "resposta_formulario_id"
-    usuarios |o--o{ wkf_passos_fluxo : "usuario_id"
-    coligadas ||--o{ wkf_pendencias : "coligada_id"
-    usuarios |o--o{ wkf_pendencias : "encerrada_por"
-    usuarios ||--o{ wkf_pendencias : "responsavel_id"
-    usuarios ||--o{ wkf_preferencias_notificacao : "usuario_id"
-    wkf_formularios ||--o{ wkf_respostas_formulario : "formulario_id"
-    usuarios |o--o{ wkf_respostas_formulario : "usuario_id"
-    usuarios |o--o{ wkf_tarefas : "aprovador_id"
-    usuarios |o--o{ wkf_tarefas : "decidido_por_id"
     wkf_tarefas |o--o{ wkf_tarefas : "escalonada_de_id"
     wkf_instancias ||--o{ wkf_tarefas : "instancia_id"
-    wkf_niveis_alcada |o--o{ wkf_tarefas : "nivel_id"
-    perfis |o--o{ wkf_tarefas : "perfil_id"
-    perfis |o--o{ wkf_tarefas : "perfil_origem_id"
-    usuarios |o--o{ wkf_tarefas : "por_delegacao_de_id"
-    usuarios |o--o{ wkf_tarefas : "reivindicada_por_id"
-    wkf_formularios |o--o{ wkf_transicoes : "formulario_id"
-    perfis |o--o{ wkf_transicoes : "perfil_id"
-    wkf_processos ||--o{ wkf_transicoes : "processo_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `wkf_instancias.centro_custo_id` → `centros_custo` (Contábil e controladoria); `wkf_instancias.natureza_id` → `naturezas_financeiras` (Cadastros); `wkf_instancias.processo_id` → `wkf_processos` (Workflow e aprovações); `wkf_tarefas.nivel_id` → `wkf_niveis_alcada` (Workflow e aprovações); `wkf_tarefas.perfil_id` → `perfis` (Segurança (perfis e governança de acessos)); `wkf_tarefas.perfil_origem_id` → `perfis` (Segurança (perfis e governança de acessos)).
+
+### 5. wkf_documentos_fluxo e as tabelas que dependem dela
+
+![wkf_documentos_fluxo e as tabelas que dependem dela](diagramas/workflow-5.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    wkf_documentos_fluxo {
+        int id PK
+        int processo_id FK
+        int coligada_id FK
+    }
+    wkf_passos_fluxo {
+        int id PK
+        int documento_fluxo_id FK
+        int usuario_id FK
+        int resposta_formulario_id FK
+    }
+    wkf_documentos_fluxo ||--o{ wkf_passos_fluxo : "documento_fluxo_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `wkf_documentos_fluxo.processo_id` → `wkf_processos` (Workflow e aprovações); `wkf_passos_fluxo.resposta_formulario_id` → `wkf_respostas_formulario` (Workflow e aprovações).
+
+### 6. Tabelas sem ligação direta entre si: wkf_excecoes, wkf_execucoes_rotina, wkf_notificacoes…
+
+![Tabelas sem ligação direta entre si: wkf_excecoes, wkf_execucoes_rotina, wkf_notificacoes…](diagramas/workflow-6.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    wkf_excecoes {
+        int id PK
+        int coligada_id FK
+        int solicitante_id FK
+        int aprovador_id FK
+    }
+    wkf_execucoes_rotina {
+        int id PK
+    }
+    wkf_notificacoes {
+        int id PK
+        int usuario_id FK
+    }
+    wkf_pendencias {
+        int id PK
+        int coligada_id FK
+        int responsavel_id FK
+        int encerrada_por FK
+    }
+    wkf_preferencias_notificacao {
+        int id PK
+        int usuario_id FK
+    }
 ```
 
 </details>
@@ -247,47 +264,16 @@ erDiagram
 
 | De | Coluna | Para | Módulo |
 |---|---|---|---|
-| `chat_conversas` | `criada_por_id` | `usuarios` | Empresas e filiais |
 | `chat_conversas` | `dossie_id` | `cml_dossies` | Comercial, CRM e serviços |
 | `chat_conversas` | `eng_contrato_id` | `eng_contratos` | Engenharia (projetos executivos e obras) |
-| `chat_mensagens` | `autor_id` | `usuarios` | Empresas e filiais |
-| `chat_participantes` | `adicionado_por_id` | `usuarios` | Empresas e filiais |
-| `chat_participantes` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `wkf_delegacoes` | `aprovada_por_id` | `usuarios` | Empresas e filiais |
-| `wkf_delegacoes` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `wkf_delegacoes` | `criada_por_id` | `usuarios` | Empresas e filiais |
-| `wkf_delegacoes` | `revogada_por_id` | `usuarios` | Empresas e filiais |
-| `wkf_delegacoes` | `substituto_id` | `usuarios` | Empresas e filiais |
-| `wkf_delegacoes` | `usuario_origem_id` | `usuarios` | Empresas e filiais |
-| `wkf_documentos_fluxo` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `wkf_estados` | `responsavel_perfil_id` | `perfis` | Segurança (perfis e governança de acessos) |
-| `wkf_eventos` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `wkf_excecoes` | `aprovador_id` | `usuarios` | Empresas e filiais |
-| `wkf_excecoes` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `wkf_excecoes` | `solicitante_id` | `usuarios` | Empresas e filiais |
 | `wkf_instancias` | `centro_custo_id` | `centros_custo` | Contábil e controladoria |
-| `wkf_instancias` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `wkf_instancias` | `filial_id` | `filiais` | Empresas e filiais |
 | `wkf_instancias` | `natureza_id` | `naturezas_financeiras` | Cadastros |
-| `wkf_instancias` | `solicitante_id` | `usuarios` | Empresas e filiais |
-| `wkf_niveis_alcada` | `aprovador_id` | `usuarios` | Empresas e filiais |
 | `wkf_niveis_alcada` | `centro_custo_id` | `centros_custo` | Contábil e controladoria |
-| `wkf_niveis_alcada` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `wkf_niveis_alcada` | `natureza_id` | `naturezas_financeiras` | Cadastros |
 | `wkf_niveis_alcada` | `perfil_id` | `perfis` | Segurança (perfis e governança de acessos) |
-| `wkf_notificacoes` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `wkf_passos_fluxo` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `wkf_pendencias` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `wkf_pendencias` | `encerrada_por` | `usuarios` | Empresas e filiais |
-| `wkf_pendencias` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `wkf_preferencias_notificacao` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `wkf_respostas_formulario` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `wkf_tarefas` | `aprovador_id` | `usuarios` | Empresas e filiais |
-| `wkf_tarefas` | `decidido_por_id` | `usuarios` | Empresas e filiais |
 | `wkf_tarefas` | `perfil_id` | `perfis` | Segurança (perfis e governança de acessos) |
 | `wkf_tarefas` | `perfil_origem_id` | `perfis` | Segurança (perfis e governança de acessos) |
-| `wkf_tarefas` | `por_delegacao_de_id` | `usuarios` | Empresas e filiais |
-| `wkf_tarefas` | `reivindicada_por_id` | `usuarios` | Empresas e filiais |
 | `wkf_transicoes` | `perfil_id` | `perfis` | Segurança (perfis e governança de acessos) |
 | `adm_execucao_tratativas` | `execucao_id` | `wkf_execucoes_rotina` | Administração técnica (entra) |
 

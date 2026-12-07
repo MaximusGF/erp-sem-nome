@@ -1,6 +1,6 @@
 # Compras e portal do solicitante
 
-74 tabelas, 955 colunas, 234 chaves estrangeiras. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
+74 tabelas, 955 colunas, 234 chaves estrangeiras, em 22 diagramas. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
 
 [← Visão geral](README.md) · [Visualizador interativo](visualizador.html#COMPRAS)
 
@@ -83,113 +83,61 @@
 | [`requisicao_itens`](#requisicao-itens) | Requisição itens | 10 |
 | [`requisicoes`](#requisicoes) | Requisições | 35 |
 
-## Diagrama de entidades e relacionamentos
+## Diagramas de entidades e relacionamentos
 
-Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
+O módulo está dividido em grupos: uma tabela central e as que dependem dela. Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário. As ligações com tabelas de fora do grupo vêm listadas abaixo de cada diagrama. Linha `||--o{`: ligação obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
-![Diagrama ER: Compras e portal do solicitante](diagramas/compras.svg)
+As ligações com `usuarios` (quem criou, aprovou ou é responsável), `coligadas` (empresa) e `filiais` ficam fora dos desenhos, porque quase toda tabela tem; elas aparecem como FK na caixa e no dicionário.
+
+### 1. ordens_compra e as tabelas que dependem dela
+
+![ordens_compra e as tabelas que dependem dela](diagramas/compras-1.svg)
 
 <details><summary>Código do diagrama (Mermaid)</summary>
 
 ```mermaid
 erDiagram
-    alcadas_aprovacao {
+    ordens_compra {
         int id PK
-        int coligada_id FK
-        int perfil_id FK
-        int aprovador_id FK
-        int substituto_id FK
-    }
-    cmp_aprovacao_votos {
-        int id PK
-        int requisicao_id FK
-        int usuario_id FK
-        int substituindo_id FK
-    }
-    cmp_avaliacao_metricas {
-        int id PK
-        int avaliacao_id FK
-    }
-    cmp_avaliacoes {
-        int id PK
-        int coligada_id FK
-        int fornecedor_id FK
-        int avaliador_id FK
-    }
-    cmp_avaliacoes_tecnicas {
-        int id PK
-        int rfq_id FK
-        int cotacao_id FK,UK
-        int avaliador_id FK
-    }
-    cmp_categorias {
-        int id PK
-        int coligada_id FK
-        int comprador_id FK
-    }
-    cmp_ciclos_fornecedor {
-        int id PK
-        int coligada_id FK
-        int fornecedor_id FK
-        int responsavel_id FK
-    }
-    cmp_compartilhada_itens {
-        int id PK
-        int compartilhada_id FK
         int filial_id FK
-        int requisicao_origem_id FK
-        int produto_id FK
+        int requisicao_id FK
+        int cotacao_id FK
+        int fornecedor_id FK
+        int condicao_pagamento_id FK
+        int natureza_id FK
+        int emitida_por FK
         int local_id FK
     }
-    cmp_compartilhada_rateios {
+    cmp_oc_itens {
         int id PK
-        int compartilhada_id FK
-        int nota_id FK
+        int ordem_id FK
+        int requisicao_item_id FK
+        int cotacao_item_id FK
+        int produto_id FK
+    }
+    cmp_notas {
+        int id PK
         int filial_id FK
-    }
-    cmp_compartilhadas {
-        int id PK
-        int coligada_id FK
-        int filial_compradora_id FK
-        int requisicao_id FK,UK
-        int criado_por FK
-    }
-    cmp_contrato_itens {
-        int id PK
-        int contrato_id FK
-        int produto_id FK
-    }
-    cmp_contrato_liberacoes {
-        int id PK
-        int contrato_id FK
-        int requisicao_id FK
         int ordem_id FK
-        int usuario_id FK
-    }
-    cmp_contrato_reajustes {
-        int id PK
-        int contrato_id FK
-        int usuario_id FK
-    }
-    cmp_contratos {
-        int id PK
-        int coligada_id FK
         int fornecedor_id FK
-        int categoria_id FK
+        int entrada_xml_id FK
         int condicao_pagamento_id FK
-        int rfq_id FK
-        int ativado_por FK
+        int natureza_id FK
+        int liberada_por FK
     }
-    cmp_custos_adicionais {
+    cmp_recebimentos {
         int id PK
+        int filial_id FK
         int ordem_id FK
-        int fornecedor_id FK
+        int local_id FK
+        varchar chave_idempotencia UK
+        int conferente_id FK
     }
-    cmp_devolucao_itens {
+    ptl_avisos_embarque {
         int id PK
-        int devolucao_id FK
-        int recebimento_item_id FK
-        int produto_id FK
+        int conta_id FK
+        int parceiro_id FK
+        int ordem_id FK
     }
     cmp_devolucoes {
         int id PK
@@ -210,50 +158,61 @@ erDiagram
         int oc_item_id FK
         int resolvida_por FK
     }
-    cmp_emergenciais {
+    cmp_savings {
+        int id PK
+        int filial_id FK
+        int ordem_id FK,UK
+        int rfq_id FK
+        int comprador_id FK
+        int validado_por FK
+    }
+    ordens_compra ||--o{ cmp_oc_itens : "ordem_id"
+    ordens_compra ||--o{ cmp_notas : "ordem_id"
+    ordens_compra ||--o{ cmp_recebimentos : "ordem_id"
+    ordens_compra ||--o{ ptl_avisos_embarque : "ordem_id"
+    ordens_compra ||--o{ cmp_devolucoes : "ordem_id"
+    cmp_recebimentos ||--o{ cmp_devolucoes : "recebimento_id"
+    cmp_notas |o--o{ cmp_divergencias : "nota_id"
+    cmp_oc_itens |o--o{ cmp_divergencias : "oc_item_id"
+    ordens_compra ||--o{ cmp_divergencias : "ordem_id"
+    cmp_recebimentos |o--o{ cmp_divergencias : "recebimento_id"
+    ordens_compra ||--o{ cmp_savings : "ordem_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `cmp_devolucoes.fornecedor_id` → `parceiros` (Cadastros); `cmp_devolucoes.local_id` → `locais_estoque` (Estoque e logística); `cmp_notas.condicao_pagamento_id` → `condicoes_pagamento` (Cadastros); `cmp_notas.entrada_xml_id` → `fis_entradas_xml` (Fiscal); `cmp_notas.fornecedor_id` → `parceiros` (Cadastros); `cmp_notas.natureza_id` → `naturezas_financeiras` (Cadastros); `cmp_oc_itens.cotacao_item_id` → `cotacao_itens` (Compras e portal do solicitante); `cmp_oc_itens.produto_id` → `produtos` (Cadastros); `cmp_oc_itens.requisicao_item_id` → `requisicao_itens` (Compras e portal do solicitante); `cmp_recebimentos.local_id` → `locais_estoque` (Estoque e logística); `cmp_savings.rfq_id` → `cmp_rfqs` (Compras e portal do solicitante); `ordens_compra.condicao_pagamento_id` → `condicoes_pagamento` (Cadastros); `ordens_compra.cotacao_id` → `cotacoes` (Compras e portal do solicitante); `ordens_compra.fornecedor_id` → `parceiros` (Cadastros); `ordens_compra.local_id` → `locais_estoque` (Estoque e logística); `ordens_compra.natureza_id` → `naturezas_financeiras` (Cadastros); `ordens_compra.requisicao_id` → `requisicoes` (Compras e portal do solicitante); `ptl_avisos_embarque.conta_id` → `ptl_contas` (Comercial, CRM e serviços); `ptl_avisos_embarque.parceiro_id` → `parceiros` (Cadastros).
+
+### 2. ordens_compra e as tabelas que dependem dela
+
+![ordens_compra e as tabelas que dependem dela](diagramas/compras-2.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    ordens_compra {
         int id PK
         int filial_id FK
         int requisicao_id FK
+        int cotacao_id FK
         int fornecedor_id FK
         int condicao_pagamento_id FK
-        int solicitante_id FK
-        int aprovador_id FK
+        int natureza_id FK
+        int emitida_por FK
+        int local_id FK
     }
-    cmp_emergencial_evidencias {
+    cmp_contrato_liberacoes {
         int id PK
-        int emergencial_id FK
-    }
-    cmp_eventos {
-        int id PK
-        int filial_id FK
+        int contrato_id FK
+        int requisicao_id FK
+        int ordem_id FK
         int usuario_id FK
     }
-    cmp_excecoes_fornecedor {
+    cmp_custos_adicionais {
         int id PK
-        int ciclo_id FK
-        int solicitante_id FK
-        int aprovado_por_id FK
-    }
-    cmp_fornecedor_documentos {
-        int id PK
-        int ciclo_id FK
-        int revisado_por_id FK
-    }
-    cmp_homologacao_documentos {
-        int id PK
-        int homologacao_id FK
-    }
-    cmp_homologacoes {
-        int id PK
-        int coligada_id FK
+        int ordem_id FK
         int fornecedor_id FK
-        int categoria_id FK
-        int solicitante_id FK
-        int aprovado_por FK
-    }
-    cmp_metas {
-        int id PK
-        int coligada_id FK
     }
     cmp_nc_fornecimento {
         int id PK
@@ -265,6 +224,237 @@ erDiagram
         int correcao_verificada_por_id FK
         int aberta_por_id FK
     }
+    cmp_oc_followups {
+        int id PK
+        int ordem_id FK
+        int escalonado_para FK
+        int usuario_id FK
+    }
+    cmp_oc_propostas_data {
+        int id PK
+        int ordem_id FK
+        int decidido_por_id FK
+    }
+    cmp_oc_revisoes {
+        int id PK
+        int ordem_id FK
+        int usuario_id FK
+    }
+    ptl_notas_enviadas {
+        int id PK
+        int conta_id FK
+        int parceiro_id FK
+        int ordem_id FK
+        int nota_id FK,UK
+    }
+    ordens_compra |o--o{ cmp_contrato_liberacoes : "ordem_id"
+    ordens_compra ||--o{ cmp_custos_adicionais : "ordem_id"
+    ordens_compra ||--o{ cmp_nc_fornecimento : "ordem_id"
+    ordens_compra ||--o{ cmp_oc_followups : "ordem_id"
+    ordens_compra ||--o{ cmp_oc_propostas_data : "ordem_id"
+    ordens_compra ||--o{ cmp_oc_revisoes : "ordem_id"
+    ordens_compra ||--o{ ptl_notas_enviadas : "ordem_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `cmp_contrato_liberacoes.contrato_id` → `cmp_contratos` (Compras e portal do solicitante); `cmp_contrato_liberacoes.requisicao_id` → `requisicoes` (Compras e portal do solicitante); `cmp_custos_adicionais.fornecedor_id` → `parceiros` (Cadastros); `cmp_nc_fornecimento.divergencia_id` → `cmp_divergencias` (Compras e portal do solicitante); `cmp_nc_fornecimento.fornecedor_id` → `parceiros` (Cadastros); `cmp_nc_fornecimento.oc_item_id` → `cmp_oc_itens` (Compras e portal do solicitante); `ordens_compra.condicao_pagamento_id` → `condicoes_pagamento` (Cadastros); `ordens_compra.cotacao_id` → `cotacoes` (Compras e portal do solicitante); `ordens_compra.fornecedor_id` → `parceiros` (Cadastros); `ordens_compra.local_id` → `locais_estoque` (Estoque e logística); `ordens_compra.natureza_id` → `naturezas_financeiras` (Cadastros); `ordens_compra.requisicao_id` → `requisicoes` (Compras e portal do solicitante); `ptl_notas_enviadas.conta_id` → `ptl_contas` (Comercial, CRM e serviços); `ptl_notas_enviadas.nota_id` → `cmp_notas` (Compras e portal do solicitante); `ptl_notas_enviadas.parceiro_id` → `parceiros` (Cadastros).
+
+### 3. ordens_compra e as tabelas que dependem dela
+
+![ordens_compra e as tabelas que dependem dela](diagramas/compras-3.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    ordens_compra {
+        int id PK
+        int filial_id FK
+        int requisicao_id FK
+        int cotacao_id FK
+        int fornecedor_id FK
+        int condicao_pagamento_id FK
+        int natureza_id FK
+        int emitida_por FK
+        int local_id FK
+    }
+    ptl_ocorrencias {
+        int id PK
+        int conta_id FK
+        int parceiro_id FK
+        int coligada_id FK
+        int ordem_id FK
+    }
+    ordens_compra ||--o{ ptl_ocorrencias : "ordem_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `ordens_compra.condicao_pagamento_id` → `condicoes_pagamento` (Cadastros); `ordens_compra.cotacao_id` → `cotacoes` (Compras e portal do solicitante); `ordens_compra.fornecedor_id` → `parceiros` (Cadastros); `ordens_compra.local_id` → `locais_estoque` (Estoque e logística); `ordens_compra.natureza_id` → `naturezas_financeiras` (Cadastros); `ordens_compra.requisicao_id` → `requisicoes` (Compras e portal do solicitante); `ptl_ocorrencias.conta_id` → `ptl_contas` (Comercial, CRM e serviços); `ptl_ocorrencias.parceiro_id` → `parceiros` (Cadastros).
+
+### 4. requisicoes e as tabelas que dependem dela
+
+![requisicoes e as tabelas que dependem dela](diagramas/compras-4.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    requisicoes {
+        int id PK
+        int filial_id FK
+        int solicitante_id FK
+        int categoria_id FK
+        int centro_custo_id FK
+        int natureza_id FK
+        int comprador_id FK
+        int triado_por FK
+    }
+    cmp_rfqs {
+        int id PK
+        int filial_id FK
+        int requisicao_id FK
+        int categoria_id FK
+        int comprador_id FK
+        int adjudicada_por FK
+    }
+    cotacoes {
+        int id PK
+        int requisicao_id FK
+        int fornecedor_id FK
+        int condicao_pagamento_id FK
+        int rfq_id FK
+    }
+    por_solicitacoes {
+        int id PK
+        int coligada_id FK
+        int filial_id FK
+        int solicitante_id FK
+        int departamento_id FK
+        int centro_custo_id FK
+        int natureza_id FK
+        int local_entrega_id FK
+        int fornecedor_sugerido_id FK
+        int requisicao_id FK
+        int titulo_financeiro_id FK
+    }
+    cmp_compartilhadas {
+        int id PK
+        int coligada_id FK
+        int filial_compradora_id FK
+        int requisicao_id FK,UK
+        int criado_por FK
+    }
+    requisicao_itens {
+        int id PK
+        int requisicao_id FK
+        int produto_id FK
+    }
+    cmp_emergenciais {
+        int id PK
+        int filial_id FK
+        int requisicao_id FK
+        int fornecedor_id FK
+        int condicao_pagamento_id FK
+        int solicitante_id FK
+        int aprovador_id FK
+    }
+    cmp_aprovacao_votos {
+        int id PK
+        int requisicao_id FK
+        int usuario_id FK
+        int substituindo_id FK
+    }
+    requisicoes ||--o{ cmp_rfqs : "requisicao_id"
+    requisicoes ||--o{ cotacoes : "requisicao_id"
+    cmp_rfqs |o--o{ cotacoes : "rfq_id"
+    requisicoes |o--o{ por_solicitacoes : "requisicao_id"
+    requisicoes ||--o{ cmp_compartilhadas : "requisicao_id"
+    requisicoes ||--o{ requisicao_itens : "requisicao_id"
+    requisicoes ||--o{ cmp_emergenciais : "requisicao_id"
+    requisicoes ||--o{ cmp_aprovacao_votos : "requisicao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `cmp_emergenciais.condicao_pagamento_id` → `condicoes_pagamento` (Cadastros); `cmp_emergenciais.fornecedor_id` → `parceiros` (Cadastros); `cmp_rfqs.categoria_id` → `cmp_categorias` (Compras e portal do solicitante); `cotacoes.condicao_pagamento_id` → `condicoes_pagamento` (Cadastros); `cotacoes.fornecedor_id` → `parceiros` (Cadastros); `por_solicitacoes.centro_custo_id` → `centros_custo` (Contábil e controladoria); `por_solicitacoes.departamento_id` → `departamentos` (RH e folha); `por_solicitacoes.fornecedor_sugerido_id` → `parceiros` (Cadastros); `por_solicitacoes.local_entrega_id` → `locais_estoque` (Estoque e logística); `por_solicitacoes.natureza_id` → `naturezas_financeiras` (Cadastros); `por_solicitacoes.titulo_financeiro_id` → `titulos` (Financeiro, tesouraria e cobrança); `requisicao_itens.produto_id` → `produtos` (Cadastros); `requisicoes.categoria_id` → `cmp_categorias` (Compras e portal do solicitante); `requisicoes.centro_custo_id` → `centros_custo` (Contábil e controladoria); `requisicoes.natureza_id` → `naturezas_financeiras` (Cadastros).
+
+### 5. requisicoes e as tabelas que dependem dela
+
+![requisicoes e as tabelas que dependem dela](diagramas/compras-5.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    requisicoes {
+        int id PK
+        int filial_id FK
+        int solicitante_id FK
+        int categoria_id FK
+        int centro_custo_id FK
+        int natureza_id FK
+        int comprador_id FK
+        int triado_por FK
+    }
+    cmp_compartilhada_itens {
+        int id PK
+        int compartilhada_id FK
+        int filial_id FK
+        int requisicao_origem_id FK
+        int produto_id FK
+        int local_id FK
+    }
+    cmp_triagem_checklist {
+        int id PK
+        int requisicao_id FK
+    }
+    requisicao_aprovacoes {
+        int id PK
+        int requisicao_id FK
+        int usuario_id FK
+    }
+    requisicoes ||--o{ cmp_compartilhada_itens : "requisicao_origem_id"
+    requisicoes ||--o{ cmp_triagem_checklist : "requisicao_id"
+    requisicoes ||--o{ requisicao_aprovacoes : "requisicao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `cmp_compartilhada_itens.compartilhada_id` → `cmp_compartilhadas` (Compras e portal do solicitante); `cmp_compartilhada_itens.local_id` → `locais_estoque` (Estoque e logística); `cmp_compartilhada_itens.produto_id` → `produtos` (Cadastros); `requisicoes.categoria_id` → `cmp_categorias` (Compras e portal do solicitante); `requisicoes.centro_custo_id` → `centros_custo` (Contábil e controladoria); `requisicoes.natureza_id` → `naturezas_financeiras` (Cadastros).
+
+### 6. cmp_rfqs e as tabelas que dependem dela
+
+![cmp_rfqs e as tabelas que dependem dela](diagramas/compras-6.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    cmp_rfqs {
+        int id PK
+        int filial_id FK
+        int requisicao_id FK
+        int categoria_id FK
+        int comprador_id FK
+        int adjudicada_por FK
+    }
+    cmp_contratos {
+        int id PK
+        int coligada_id FK
+        int fornecedor_id FK
+        int categoria_id FK
+        int condicao_pagamento_id FK
+        int rfq_id FK
+        int ativado_por FK
+    }
+    cmp_avaliacoes_tecnicas {
+        int id PK
+        int rfq_id FK
+        int cotacao_id FK,UK
+        int avaliador_id FK
+    }
     cmp_negociacoes {
         int id PK
         int rfq_id FK
@@ -273,27 +463,41 @@ erDiagram
         int cotacao_id FK
         int usuario_id FK
     }
-    cmp_nota_itens {
+    cmp_rfq_convidados {
         int id PK
-        int nota_id FK
-        int oc_item_id FK
-    }
-    cmp_notas {
-        int id PK
-        int filial_id FK
-        int ordem_id FK
+        int rfq_id FK
         int fornecedor_id FK
-        int entrada_xml_id FK
-        int condicao_pagamento_id FK
-        int natureza_id FK
-        int liberada_por FK
     }
-    cmp_oc_followups {
+    cmp_rfq_envelopes {
         int id PK
-        int ordem_id FK
-        int escalonado_para FK
+        int rfq_id FK,UK
+        int aberto_por_id FK
+    }
+    cmp_rfq_versoes_v10 {
+        int id PK
+        int rfq_id FK
         int usuario_id FK
     }
+    cmp_rfqs |o--o{ cmp_contratos : "rfq_id"
+    cmp_rfqs ||--o{ cmp_avaliacoes_tecnicas : "rfq_id"
+    cmp_rfqs ||--o{ cmp_negociacoes : "rfq_id"
+    cmp_rfqs ||--o{ cmp_rfq_convidados : "rfq_id"
+    cmp_rfqs ||--o{ cmp_rfq_envelopes : "rfq_id"
+    cmp_rfqs ||--o{ cmp_rfq_versoes_v10 : "rfq_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `cmp_avaliacoes_tecnicas.cotacao_id` → `cotacoes` (Compras e portal do solicitante); `cmp_contratos.categoria_id` → `cmp_categorias` (Compras e portal do solicitante); `cmp_contratos.condicao_pagamento_id` → `condicoes_pagamento` (Cadastros); `cmp_contratos.fornecedor_id` → `parceiros` (Cadastros); `cmp_negociacoes.cotacao_anterior_id` → `cotacoes` (Compras e portal do solicitante); `cmp_negociacoes.cotacao_id` → `cotacoes` (Compras e portal do solicitante); `cmp_negociacoes.fornecedor_id` → `parceiros` (Cadastros); `cmp_rfq_convidados.fornecedor_id` → `parceiros` (Cadastros); `cmp_rfqs.categoria_id` → `cmp_categorias` (Compras e portal do solicitante); `cmp_rfqs.requisicao_id` → `requisicoes` (Compras e portal do solicitante).
+
+### 7. cmp_oc_itens e as tabelas que dependem dela
+
+![cmp_oc_itens e as tabelas que dependem dela](diagramas/compras-7.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     cmp_oc_itens {
         int id PK
         int ordem_id FK
@@ -301,28 +505,71 @@ erDiagram
         int cotacao_item_id FK
         int produto_id FK
     }
+    cmp_recebimento_itens {
+        int id PK
+        int recebimento_id FK
+        int oc_item_id FK
+    }
+    cmp_nota_itens {
+        int id PK
+        int nota_id FK
+        int oc_item_id FK
+    }
     cmp_oc_linhas_v10 {
         int id PK
         int oc_item_id FK,UK
-    }
-    cmp_oc_propostas_data {
-        int id PK
-        int ordem_id FK
-        int decidido_por_id FK
     }
     cmp_oc_remessas_v10 {
         int id PK
         int oc_item_id FK
         int aviso_id FK
     }
-    cmp_oc_revisoes {
+    cmp_saving_itens {
         int id PK
-        int ordem_id FK
-        int usuario_id FK
+        int saving_id FK
+        int oc_item_id FK
     }
-    cmp_parametros_v10 {
+    cmp_oc_itens ||--o{ cmp_recebimento_itens : "oc_item_id"
+    cmp_oc_itens ||--o{ cmp_nota_itens : "oc_item_id"
+    cmp_oc_itens ||--o{ cmp_oc_linhas_v10 : "oc_item_id"
+    cmp_oc_itens ||--o{ cmp_oc_remessas_v10 : "oc_item_id"
+    cmp_oc_itens ||--o{ cmp_saving_itens : "oc_item_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `cmp_nota_itens.nota_id` → `cmp_notas` (Compras e portal do solicitante); `cmp_oc_itens.cotacao_item_id` → `cotacao_itens` (Compras e portal do solicitante); `cmp_oc_itens.ordem_id` → `ordens_compra` (Compras e portal do solicitante); `cmp_oc_itens.produto_id` → `produtos` (Cadastros); `cmp_oc_itens.requisicao_item_id` → `requisicao_itens` (Compras e portal do solicitante); `cmp_oc_remessas_v10.aviso_id` → `ptl_avisos_embarque` (Compras e portal do solicitante); `cmp_recebimento_itens.recebimento_id` → `cmp_recebimentos` (Compras e portal do solicitante); `cmp_saving_itens.saving_id` → `cmp_savings` (Compras e portal do solicitante).
+
+### 8. cmp_ciclos_fornecedor e as tabelas que dependem dela
+
+![cmp_ciclos_fornecedor e as tabelas que dependem dela](diagramas/compras-8.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    cmp_ciclos_fornecedor {
         int id PK
-        int coligada_id FK,UK
+        int coligada_id FK
+        int fornecedor_id FK
+        int responsavel_id FK
+    }
+    cmp_scorecards {
+        int id PK
+        int ciclo_id FK
+        int regra_id FK
+        int publicado_por_id FK
+    }
+    cmp_excecoes_fornecedor {
+        int id PK
+        int ciclo_id FK
+        int solicitante_id FK
+        int aprovado_por_id FK
+    }
+    cmp_fornecedor_documentos {
+        int id PK
+        int ciclo_id FK
+        int revisado_por_id FK
     }
     cmp_pilotos_fornecedor_v10 {
         int id PK
@@ -342,11 +589,86 @@ erDiagram
         int aprovado_qualidade_por_id FK
         int homologacao_id FK
     }
-    cmp_recebimento_itens {
+    cmp_ciclos_fornecedor ||--o{ cmp_scorecards : "ciclo_id"
+    cmp_ciclos_fornecedor ||--o{ cmp_excecoes_fornecedor : "ciclo_id"
+    cmp_ciclos_fornecedor ||--o{ cmp_fornecedor_documentos : "ciclo_id"
+    cmp_ciclos_fornecedor ||--o{ cmp_pilotos_fornecedor_v10 : "ciclo_id"
+    cmp_ciclos_fornecedor ||--o{ cmp_planos_melhoria : "ciclo_id"
+    cmp_scorecards |o--o{ cmp_planos_melhoria : "scorecard_id"
+    cmp_ciclos_fornecedor ||--o{ cmp_qualificacoes : "ciclo_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `cmp_ciclos_fornecedor.fornecedor_id` → `parceiros` (Cadastros); `cmp_qualificacoes.categoria_id` → `cmp_categorias` (Compras e portal do solicitante); `cmp_qualificacoes.homologacao_id` → `cmp_homologacoes` (Compras e portal do solicitante); `cmp_scorecards.regra_id` → `cmp_regras_scorecard` (Compras e portal do solicitante).
+
+### 9. cmp_categorias e as tabelas que dependem dela
+
+![cmp_categorias e as tabelas que dependem dela](diagramas/compras-9.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    cmp_categorias {
         int id PK
-        int recebimento_id FK
-        int oc_item_id FK
+        int coligada_id FK
+        int comprador_id FK
     }
+    cmp_homologacoes {
+        int id PK
+        int coligada_id FK
+        int fornecedor_id FK
+        int categoria_id FK
+        int solicitante_id FK
+        int aprovado_por FK
+    }
+    cmp_categorias ||--o{ cmp_homologacoes : "categoria_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `cmp_homologacoes.fornecedor_id` → `parceiros` (Cadastros).
+
+### 10. cmp_notas e as tabelas que dependem dela
+
+![cmp_notas e as tabelas que dependem dela](diagramas/compras-10.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    cmp_notas {
+        int id PK
+        int filial_id FK
+        int ordem_id FK
+        int fornecedor_id FK
+        int entrada_xml_id FK
+        int condicao_pagamento_id FK
+        int natureza_id FK
+        int liberada_por FK
+    }
+    cmp_compartilhada_rateios {
+        int id PK
+        int compartilhada_id FK
+        int nota_id FK
+        int filial_id FK
+    }
+    cmp_notas ||--o{ cmp_compartilhada_rateios : "nota_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `cmp_compartilhada_rateios.compartilhada_id` → `cmp_compartilhadas` (Compras e portal do solicitante); `cmp_notas.condicao_pagamento_id` → `condicoes_pagamento` (Cadastros); `cmp_notas.entrada_xml_id` → `fis_entradas_xml` (Fiscal); `cmp_notas.fornecedor_id` → `parceiros` (Cadastros); `cmp_notas.natureza_id` → `naturezas_financeiras` (Cadastros); `cmp_notas.ordem_id` → `ordens_compra` (Compras e portal do solicitante).
+
+### 11. cmp_recebimentos e as tabelas que dependem dela
+
+![cmp_recebimentos e as tabelas que dependem dela](diagramas/compras-11.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     cmp_recebimentos {
         int id PK
         int filial_id FK
@@ -360,61 +682,21 @@ erDiagram
         int recebimento_id FK,UK
         int criado_por FK
     }
-    cmp_regras_scorecard {
-        int id PK
-        int coligada_id FK
-    }
-    cmp_rfq_convidados {
-        int id PK
-        int rfq_id FK
-        int fornecedor_id FK
-    }
-    cmp_rfq_envelopes {
-        int id PK
-        int rfq_id FK,UK
-        int aberto_por_id FK
-    }
-    cmp_rfq_versoes_v10 {
-        int id PK
-        int rfq_id FK
-        int usuario_id FK
-    }
-    cmp_rfqs {
-        int id PK
-        int filial_id FK
-        int requisicao_id FK
-        int categoria_id FK
-        int comprador_id FK
-        int adjudicada_por FK
-    }
-    cmp_saving_itens {
-        int id PK
-        int saving_id FK
-        int oc_item_id FK
-    }
-    cmp_savings {
-        int id PK
-        int filial_id FK
-        int ordem_id FK,UK
-        int rfq_id FK
-        int comprador_id FK
-        int validado_por FK
-    }
-    cmp_scorecards {
-        int id PK
-        int ciclo_id FK
-        int regra_id FK
-        int publicado_por_id FK
-    }
-    cmp_triagem_checklist {
-        int id PK
-        int requisicao_id FK
-    }
-    cotacao_itens {
-        int id PK
-        int cotacao_id FK
-        int requisicao_item_id FK
-    }
+    cmp_recebimentos ||--o{ cmp_recebimentos_provisorios_v10 : "recebimento_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `cmp_recebimentos.local_id` → `locais_estoque` (Estoque e logística); `cmp_recebimentos.ordem_id` → `ordens_compra` (Compras e portal do solicitante).
+
+### 12. cotacoes e as tabelas que dependem dela
+
+![cotacoes e as tabelas que dependem dela](diagramas/compras-12.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     cotacoes {
         int id PK
         int requisicao_id FK
@@ -422,62 +704,26 @@ erDiagram
         int condicao_pagamento_id FK
         int rfq_id FK
     }
-    ordens_compra {
+    cotacao_itens {
         int id PK
-        int filial_id FK
-        int requisicao_id FK
         int cotacao_id FK
-        int fornecedor_id FK
-        int condicao_pagamento_id FK
-        int natureza_id FK
-        int emitida_por FK
-        int local_id FK
+        int requisicao_item_id FK
     }
-    por_carrinho_itens {
-        int id PK
-        int usuario_id FK
-        int coligada_id FK
-        int produto_id FK
-    }
-    por_chamados {
-        int id PK
-        int coligada_id FK
-        int filial_id FK
-        int servico_id FK
-        int solicitante_id FK
-        int executor_id FK
-    }
-    por_pendencias_chamado {
-        int id PK
-        int chamado_id FK
-        int perguntado_por_id FK
-    }
-    por_recebimentos {
-        int id PK
-        int solicitacao_id FK
-        int item_id FK
-        int usuario_id FK
-    }
-    por_servicos {
-        int id PK
-        int coligada_id FK
-    }
-    por_solicitacao_eventos {
-        int id PK
-        int solicitacao_id FK
-        int usuario_id FK
-    }
-    por_solicitacao_itens {
-        int id PK
-        int solicitacao_id FK
-        int produto_id FK
-        int centro_custo_id FK
-    }
-    por_solicitacao_rateios {
-        int id PK
-        int solicitacao_id FK
-        int centro_custo_id FK
-    }
+    cotacoes ||--o{ cotacao_itens : "cotacao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `cotacao_itens.requisicao_item_id` → `requisicao_itens` (Compras e portal do solicitante); `cotacoes.condicao_pagamento_id` → `condicoes_pagamento` (Cadastros); `cotacoes.fornecedor_id` → `parceiros` (Cadastros); `cotacoes.requisicao_id` → `requisicoes` (Compras e portal do solicitante); `cotacoes.rfq_id` → `cmp_rfqs` (Compras e portal do solicitante).
+
+### 13. por_solicitacoes e as tabelas que dependem dela
+
+![por_solicitacoes e as tabelas que dependem dela](diagramas/compras-13.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     por_solicitacoes {
         int id PK
         int coligada_id FK
@@ -491,15 +737,279 @@ erDiagram
         int requisicao_id FK
         int titulo_financeiro_id FK
     }
-    ptl_aviso_volumes {
+    por_solicitacao_itens {
         int id PK
-        int aviso_id FK
+        int solicitacao_id FK
+        int produto_id FK
+        int centro_custo_id FK
     }
+    por_recebimentos {
+        int id PK
+        int solicitacao_id FK
+        int item_id FK
+        int usuario_id FK
+    }
+    por_solicitacao_eventos {
+        int id PK
+        int solicitacao_id FK
+        int usuario_id FK
+    }
+    por_solicitacao_rateios {
+        int id PK
+        int solicitacao_id FK
+        int centro_custo_id FK
+    }
+    por_solicitacoes ||--o{ por_solicitacao_itens : "solicitacao_id"
+    por_solicitacao_itens |o--o{ por_recebimentos : "item_id"
+    por_solicitacoes ||--o{ por_recebimentos : "solicitacao_id"
+    por_solicitacoes ||--o{ por_solicitacao_eventos : "solicitacao_id"
+    por_solicitacoes ||--o{ por_solicitacao_rateios : "solicitacao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `por_solicitacao_itens.centro_custo_id` → `centros_custo` (Contábil e controladoria); `por_solicitacao_itens.produto_id` → `produtos` (Cadastros); `por_solicitacao_rateios.centro_custo_id` → `centros_custo` (Contábil e controladoria); `por_solicitacoes.centro_custo_id` → `centros_custo` (Contábil e controladoria); `por_solicitacoes.departamento_id` → `departamentos` (RH e folha); `por_solicitacoes.fornecedor_sugerido_id` → `parceiros` (Cadastros); `por_solicitacoes.local_entrega_id` → `locais_estoque` (Estoque e logística); `por_solicitacoes.natureza_id` → `naturezas_financeiras` (Cadastros); `por_solicitacoes.requisicao_id` → `requisicoes` (Compras e portal do solicitante); `por_solicitacoes.titulo_financeiro_id` → `titulos` (Financeiro, tesouraria e cobrança).
+
+### 14. cmp_contratos e as tabelas que dependem dela
+
+![cmp_contratos e as tabelas que dependem dela](diagramas/compras-14.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    cmp_contratos {
+        int id PK
+        int coligada_id FK
+        int fornecedor_id FK
+        int categoria_id FK
+        int condicao_pagamento_id FK
+        int rfq_id FK
+        int ativado_por FK
+    }
+    cmp_contrato_itens {
+        int id PK
+        int contrato_id FK
+        int produto_id FK
+    }
+    cmp_contrato_reajustes {
+        int id PK
+        int contrato_id FK
+        int usuario_id FK
+    }
+    cmp_contratos ||--o{ cmp_contrato_itens : "contrato_id"
+    cmp_contratos ||--o{ cmp_contrato_reajustes : "contrato_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `cmp_contrato_itens.produto_id` → `produtos` (Cadastros); `cmp_contratos.categoria_id` → `cmp_categorias` (Compras e portal do solicitante); `cmp_contratos.condicao_pagamento_id` → `condicoes_pagamento` (Cadastros); `cmp_contratos.fornecedor_id` → `parceiros` (Cadastros); `cmp_contratos.rfq_id` → `cmp_rfqs` (Compras e portal do solicitante).
+
+### 15. cmp_homologacoes e as tabelas que dependem dela
+
+![cmp_homologacoes e as tabelas que dependem dela](diagramas/compras-15.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    cmp_homologacoes {
+        int id PK
+        int coligada_id FK
+        int fornecedor_id FK
+        int categoria_id FK
+        int solicitante_id FK
+        int aprovado_por FK
+    }
+    cmp_homologacao_documentos {
+        int id PK
+        int homologacao_id FK
+    }
+    cmp_homologacoes ||--o{ cmp_homologacao_documentos : "homologacao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `cmp_homologacoes.categoria_id` → `cmp_categorias` (Compras e portal do solicitante); `cmp_homologacoes.fornecedor_id` → `parceiros` (Cadastros).
+
+### 16. ptl_avisos_embarque e as tabelas que dependem dela
+
+![ptl_avisos_embarque e as tabelas que dependem dela](diagramas/compras-16.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     ptl_avisos_embarque {
         int id PK
         int conta_id FK
         int parceiro_id FK
         int ordem_id FK
+    }
+    ptl_aviso_volumes {
+        int id PK
+        int aviso_id FK
+    }
+    ptl_avisos_embarque ||--o{ ptl_aviso_volumes : "aviso_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `ptl_avisos_embarque.conta_id` → `ptl_contas` (Comercial, CRM e serviços); `ptl_avisos_embarque.ordem_id` → `ordens_compra` (Compras e portal do solicitante); `ptl_avisos_embarque.parceiro_id` → `parceiros` (Cadastros).
+
+### 17. cmp_avaliacoes e as tabelas que dependem dela
+
+![cmp_avaliacoes e as tabelas que dependem dela](diagramas/compras-17.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    cmp_avaliacoes {
+        int id PK
+        int coligada_id FK
+        int fornecedor_id FK
+        int avaliador_id FK
+    }
+    cmp_avaliacao_metricas {
+        int id PK
+        int avaliacao_id FK
+    }
+    cmp_avaliacoes ||--o{ cmp_avaliacao_metricas : "avaliacao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `cmp_avaliacoes.fornecedor_id` → `parceiros` (Cadastros).
+
+### 18. cmp_devolucoes e as tabelas que dependem dela
+
+![cmp_devolucoes e as tabelas que dependem dela](diagramas/compras-18.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    cmp_devolucoes {
+        int id PK
+        int filial_id FK
+        int fornecedor_id FK
+        int ordem_id FK
+        int recebimento_id FK
+        int local_id FK
+        int solicitante_id FK
+        int inspecionado_por FK
+    }
+    cmp_devolucao_itens {
+        int id PK
+        int devolucao_id FK
+        int recebimento_item_id FK
+        int produto_id FK
+    }
+    cmp_devolucoes ||--o{ cmp_devolucao_itens : "devolucao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `cmp_devolucao_itens.produto_id` → `produtos` (Cadastros); `cmp_devolucao_itens.recebimento_item_id` → `cmp_recebimento_itens` (Compras e portal do solicitante); `cmp_devolucoes.fornecedor_id` → `parceiros` (Cadastros); `cmp_devolucoes.local_id` → `locais_estoque` (Estoque e logística); `cmp_devolucoes.ordem_id` → `ordens_compra` (Compras e portal do solicitante); `cmp_devolucoes.recebimento_id` → `cmp_recebimentos` (Compras e portal do solicitante).
+
+### 19. cmp_emergenciais e as tabelas que dependem dela
+
+![cmp_emergenciais e as tabelas que dependem dela](diagramas/compras-19.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    cmp_emergenciais {
+        int id PK
+        int filial_id FK
+        int requisicao_id FK
+        int fornecedor_id FK
+        int condicao_pagamento_id FK
+        int solicitante_id FK
+        int aprovador_id FK
+    }
+    cmp_emergencial_evidencias {
+        int id PK
+        int emergencial_id FK
+    }
+    cmp_emergenciais ||--o{ cmp_emergencial_evidencias : "emergencial_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `cmp_emergenciais.condicao_pagamento_id` → `condicoes_pagamento` (Cadastros); `cmp_emergenciais.fornecedor_id` → `parceiros` (Cadastros); `cmp_emergenciais.requisicao_id` → `requisicoes` (Compras e portal do solicitante).
+
+### 20. por_chamados e as tabelas que dependem dela
+
+![por_chamados e as tabelas que dependem dela](diagramas/compras-20.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    por_chamados {
+        int id PK
+        int coligada_id FK
+        int filial_id FK
+        int servico_id FK
+        int solicitante_id FK
+        int executor_id FK
+    }
+    por_pendencias_chamado {
+        int id PK
+        int chamado_id FK
+        int perguntado_por_id FK
+    }
+    por_chamados ||--o{ por_pendencias_chamado : "chamado_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `por_chamados.servico_id` → `por_servicos` (Compras e portal do solicitante).
+
+### 21. Tabelas sem ligação direta entre si: alcadas_aprovacao, cmp_eventos, cmp_metas…
+
+![Tabelas sem ligação direta entre si: alcadas_aprovacao, cmp_eventos, cmp_metas…](diagramas/compras-21.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    alcadas_aprovacao {
+        int id PK
+        int coligada_id FK
+        int perfil_id FK
+        int aprovador_id FK
+        int substituto_id FK
+    }
+    cmp_eventos {
+        int id PK
+        int filial_id FK
+        int usuario_id FK
+    }
+    cmp_metas {
+        int id PK
+        int coligada_id FK
+    }
+    cmp_parametros_v10 {
+        int id PK
+        int coligada_id FK,UK
+    }
+    cmp_regras_scorecard {
+        int id PK
+        int coligada_id FK
+    }
+    por_carrinho_itens {
+        int id PK
+        int usuario_id FK
+        int coligada_id FK
+        int produto_id FK
+    }
+    por_servicos {
+        int id PK
+        int coligada_id FK
     }
     ptl_documentos {
         int id PK
@@ -508,6 +1018,20 @@ erDiagram
         int documento_cadastro_id FK
         int decidido_por FK
     }
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `alcadas_aprovacao.perfil_id` → `perfis` (Segurança (perfis e governança de acessos)); `por_carrinho_itens.produto_id` → `produtos` (Cadastros); `ptl_documentos.conta_id` → `ptl_contas` (Comercial, CRM e serviços); `ptl_documentos.documento_cadastro_id` → `cad_fornecedor_documentos` (Cadastros); `ptl_documentos.parceiro_id` → `parceiros` (Cadastros).
+
+### 22. Tabelas sem ligação direta entre si: ptl_fornecedor_perfis, ptl_mensagens
+
+![Tabelas sem ligação direta entre si: ptl_fornecedor_perfis, ptl_mensagens](diagramas/compras-22.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     ptl_fornecedor_perfis {
         int id PK
         int parceiro_id FK,UK
@@ -516,468 +1040,70 @@ erDiagram
         int id PK
         int parceiro_id FK
     }
-    ptl_notas_enviadas {
-        int id PK
-        int conta_id FK
-        int parceiro_id FK
-        int ordem_id FK
-        int nota_id FK,UK
-    }
-    ptl_ocorrencias {
-        int id PK
-        int conta_id FK
-        int parceiro_id FK
-        int coligada_id FK
-        int ordem_id FK
-    }
-    requisicao_aprovacoes {
-        int id PK
-        int requisicao_id FK
-        int usuario_id FK
-    }
-    requisicao_itens {
-        int id PK
-        int requisicao_id FK
-        int produto_id FK
-    }
-    requisicoes {
-        int id PK
-        int filial_id FK
-        int solicitante_id FK
-        int categoria_id FK
-        int centro_custo_id FK
-        int natureza_id FK
-        int comprador_id FK
-        int triado_por FK
-    }
-    cad_fornecedor_documentos {
-        externa cadastros
-    }
-    centros_custo {
-        externa contabil
-    }
-    coligadas {
-        externa nucleo
-    }
-    condicoes_pagamento {
-        externa cadastros
-    }
-    departamentos {
-        externa rh
-    }
-    filiais {
-        externa nucleo
-    }
-    fis_entradas_xml {
-        externa fiscal
-    }
-    locais_estoque {
-        externa estoque
-    }
-    naturezas_financeiras {
-        externa cadastros
-    }
-    parceiros {
-        externa cadastros
-    }
-    perfis {
-        externa seguranca
-    }
-    produtos {
-        externa cadastros
-    }
-    ptl_contas {
-        externa comercial
-    }
-    titulos {
-        externa financeiro
-    }
-    usuarios {
-        externa nucleo
-    }
-    usuarios |o--o{ alcadas_aprovacao : "aprovador_id"
-    coligadas ||--o{ alcadas_aprovacao : "coligada_id"
-    perfis |o--o{ alcadas_aprovacao : "perfil_id"
-    usuarios |o--o{ alcadas_aprovacao : "substituto_id"
-    requisicoes ||--o{ cmp_aprovacao_votos : "requisicao_id"
-    usuarios |o--o{ cmp_aprovacao_votos : "substituindo_id"
-    usuarios ||--o{ cmp_aprovacao_votos : "usuario_id"
-    cmp_avaliacoes ||--o{ cmp_avaliacao_metricas : "avaliacao_id"
-    usuarios |o--o{ cmp_avaliacoes : "avaliador_id"
-    coligadas ||--o{ cmp_avaliacoes : "coligada_id"
-    parceiros ||--o{ cmp_avaliacoes : "fornecedor_id"
-    usuarios ||--o{ cmp_avaliacoes_tecnicas : "avaliador_id"
-    cotacoes ||--o{ cmp_avaliacoes_tecnicas : "cotacao_id"
-    cmp_rfqs ||--o{ cmp_avaliacoes_tecnicas : "rfq_id"
-    coligadas ||--o{ cmp_categorias : "coligada_id"
-    usuarios |o--o{ cmp_categorias : "comprador_id"
-    coligadas ||--o{ cmp_ciclos_fornecedor : "coligada_id"
-    parceiros ||--o{ cmp_ciclos_fornecedor : "fornecedor_id"
-    usuarios ||--o{ cmp_ciclos_fornecedor : "responsavel_id"
-    cmp_compartilhadas ||--o{ cmp_compartilhada_itens : "compartilhada_id"
-    filiais ||--o{ cmp_compartilhada_itens : "filial_id"
-    locais_estoque |o--o{ cmp_compartilhada_itens : "local_id"
-    produtos |o--o{ cmp_compartilhada_itens : "produto_id"
-    requisicoes ||--o{ cmp_compartilhada_itens : "requisicao_origem_id"
-    cmp_compartilhadas ||--o{ cmp_compartilhada_rateios : "compartilhada_id"
-    filiais ||--o{ cmp_compartilhada_rateios : "filial_id"
-    cmp_notas ||--o{ cmp_compartilhada_rateios : "nota_id"
-    coligadas ||--o{ cmp_compartilhadas : "coligada_id"
-    usuarios |o--o{ cmp_compartilhadas : "criado_por"
-    filiais ||--o{ cmp_compartilhadas : "filial_compradora_id"
-    requisicoes ||--o{ cmp_compartilhadas : "requisicao_id"
-    cmp_contratos ||--o{ cmp_contrato_itens : "contrato_id"
-    produtos |o--o{ cmp_contrato_itens : "produto_id"
-    cmp_contratos ||--o{ cmp_contrato_liberacoes : "contrato_id"
-    ordens_compra |o--o{ cmp_contrato_liberacoes : "ordem_id"
-    requisicoes ||--o{ cmp_contrato_liberacoes : "requisicao_id"
-    usuarios |o--o{ cmp_contrato_liberacoes : "usuario_id"
-    cmp_contratos ||--o{ cmp_contrato_reajustes : "contrato_id"
-    usuarios |o--o{ cmp_contrato_reajustes : "usuario_id"
-    usuarios |o--o{ cmp_contratos : "ativado_por"
-    cmp_categorias |o--o{ cmp_contratos : "categoria_id"
-    coligadas ||--o{ cmp_contratos : "coligada_id"
-    condicoes_pagamento |o--o{ cmp_contratos : "condicao_pagamento_id"
-    parceiros ||--o{ cmp_contratos : "fornecedor_id"
-    cmp_rfqs |o--o{ cmp_contratos : "rfq_id"
-    parceiros |o--o{ cmp_custos_adicionais : "fornecedor_id"
-    ordens_compra ||--o{ cmp_custos_adicionais : "ordem_id"
-    cmp_devolucoes ||--o{ cmp_devolucao_itens : "devolucao_id"
-    produtos |o--o{ cmp_devolucao_itens : "produto_id"
-    cmp_recebimento_itens ||--o{ cmp_devolucao_itens : "recebimento_item_id"
-    filiais ||--o{ cmp_devolucoes : "filial_id"
-    parceiros ||--o{ cmp_devolucoes : "fornecedor_id"
-    usuarios |o--o{ cmp_devolucoes : "inspecionado_por"
-    locais_estoque |o--o{ cmp_devolucoes : "local_id"
-    ordens_compra ||--o{ cmp_devolucoes : "ordem_id"
-    cmp_recebimentos ||--o{ cmp_devolucoes : "recebimento_id"
-    usuarios |o--o{ cmp_devolucoes : "solicitante_id"
-    filiais ||--o{ cmp_divergencias : "filial_id"
-    cmp_notas |o--o{ cmp_divergencias : "nota_id"
-    cmp_oc_itens |o--o{ cmp_divergencias : "oc_item_id"
-    ordens_compra ||--o{ cmp_divergencias : "ordem_id"
-    cmp_recebimentos |o--o{ cmp_divergencias : "recebimento_id"
-    usuarios |o--o{ cmp_divergencias : "resolvida_por"
-    usuarios |o--o{ cmp_emergenciais : "aprovador_id"
-    condicoes_pagamento |o--o{ cmp_emergenciais : "condicao_pagamento_id"
-    filiais ||--o{ cmp_emergenciais : "filial_id"
-    parceiros ||--o{ cmp_emergenciais : "fornecedor_id"
-    requisicoes ||--o{ cmp_emergenciais : "requisicao_id"
-    usuarios ||--o{ cmp_emergenciais : "solicitante_id"
-    cmp_emergenciais ||--o{ cmp_emergencial_evidencias : "emergencial_id"
-    filiais |o--o{ cmp_eventos : "filial_id"
-    usuarios |o--o{ cmp_eventos : "usuario_id"
-    usuarios |o--o{ cmp_excecoes_fornecedor : "aprovado_por_id"
-    cmp_ciclos_fornecedor ||--o{ cmp_excecoes_fornecedor : "ciclo_id"
-    usuarios ||--o{ cmp_excecoes_fornecedor : "solicitante_id"
-    cmp_ciclos_fornecedor ||--o{ cmp_fornecedor_documentos : "ciclo_id"
-    usuarios |o--o{ cmp_fornecedor_documentos : "revisado_por_id"
-    cmp_homologacoes ||--o{ cmp_homologacao_documentos : "homologacao_id"
-    usuarios |o--o{ cmp_homologacoes : "aprovado_por"
-    cmp_categorias ||--o{ cmp_homologacoes : "categoria_id"
-    coligadas ||--o{ cmp_homologacoes : "coligada_id"
-    parceiros ||--o{ cmp_homologacoes : "fornecedor_id"
-    usuarios |o--o{ cmp_homologacoes : "solicitante_id"
-    coligadas ||--o{ cmp_metas : "coligada_id"
-    usuarios ||--o{ cmp_nc_fornecimento : "aberta_por_id"
-    usuarios |o--o{ cmp_nc_fornecimento : "correcao_verificada_por_id"
-    cmp_divergencias |o--o{ cmp_nc_fornecimento : "divergencia_id"
-    filiais ||--o{ cmp_nc_fornecimento : "filial_id"
-    parceiros ||--o{ cmp_nc_fornecimento : "fornecedor_id"
-    cmp_oc_itens |o--o{ cmp_nc_fornecimento : "oc_item_id"
-    ordens_compra ||--o{ cmp_nc_fornecimento : "ordem_id"
-    cotacoes |o--o{ cmp_negociacoes : "cotacao_anterior_id"
-    cotacoes ||--o{ cmp_negociacoes : "cotacao_id"
-    parceiros ||--o{ cmp_negociacoes : "fornecedor_id"
-    cmp_rfqs ||--o{ cmp_negociacoes : "rfq_id"
-    usuarios |o--o{ cmp_negociacoes : "usuario_id"
-    cmp_notas ||--o{ cmp_nota_itens : "nota_id"
-    cmp_oc_itens ||--o{ cmp_nota_itens : "oc_item_id"
-    condicoes_pagamento |o--o{ cmp_notas : "condicao_pagamento_id"
-    fis_entradas_xml |o--o{ cmp_notas : "entrada_xml_id"
-    filiais ||--o{ cmp_notas : "filial_id"
-    parceiros ||--o{ cmp_notas : "fornecedor_id"
-    usuarios |o--o{ cmp_notas : "liberada_por"
-    naturezas_financeiras |o--o{ cmp_notas : "natureza_id"
-    ordens_compra ||--o{ cmp_notas : "ordem_id"
-    usuarios |o--o{ cmp_oc_followups : "escalonado_para"
-    ordens_compra ||--o{ cmp_oc_followups : "ordem_id"
-    usuarios |o--o{ cmp_oc_followups : "usuario_id"
-    cotacao_itens |o--o{ cmp_oc_itens : "cotacao_item_id"
-    ordens_compra ||--o{ cmp_oc_itens : "ordem_id"
-    produtos |o--o{ cmp_oc_itens : "produto_id"
-    requisicao_itens |o--o{ cmp_oc_itens : "requisicao_item_id"
-    cmp_oc_itens ||--o{ cmp_oc_linhas_v10 : "oc_item_id"
-    usuarios |o--o{ cmp_oc_propostas_data : "decidido_por_id"
-    ordens_compra ||--o{ cmp_oc_propostas_data : "ordem_id"
-    ptl_avisos_embarque |o--o{ cmp_oc_remessas_v10 : "aviso_id"
-    cmp_oc_itens ||--o{ cmp_oc_remessas_v10 : "oc_item_id"
-    ordens_compra ||--o{ cmp_oc_revisoes : "ordem_id"
-    usuarios |o--o{ cmp_oc_revisoes : "usuario_id"
-    coligadas ||--o{ cmp_parametros_v10 : "coligada_id"
-    cmp_ciclos_fornecedor ||--o{ cmp_pilotos_fornecedor_v10 : "ciclo_id"
-    cmp_ciclos_fornecedor ||--o{ cmp_planos_melhoria : "ciclo_id"
-    cmp_scorecards |o--o{ cmp_planos_melhoria : "scorecard_id"
-    usuarios |o--o{ cmp_planos_melhoria : "validado_por_id"
-    usuarios |o--o{ cmp_qualificacoes : "aprovado_compras_por_id"
-    usuarios |o--o{ cmp_qualificacoes : "aprovado_qualidade_por_id"
-    cmp_categorias ||--o{ cmp_qualificacoes : "categoria_id"
-    cmp_ciclos_fornecedor ||--o{ cmp_qualificacoes : "ciclo_id"
-    cmp_homologacoes |o--o{ cmp_qualificacoes : "homologacao_id"
-    cmp_oc_itens ||--o{ cmp_recebimento_itens : "oc_item_id"
-    cmp_recebimentos ||--o{ cmp_recebimento_itens : "recebimento_id"
-    usuarios |o--o{ cmp_recebimentos : "conferente_id"
-    filiais ||--o{ cmp_recebimentos : "filial_id"
-    locais_estoque |o--o{ cmp_recebimentos : "local_id"
-    ordens_compra ||--o{ cmp_recebimentos : "ordem_id"
-    usuarios |o--o{ cmp_recebimentos_provisorios_v10 : "criado_por"
-    cmp_recebimentos ||--o{ cmp_recebimentos_provisorios_v10 : "recebimento_id"
-    coligadas ||--o{ cmp_regras_scorecard : "coligada_id"
-    parceiros ||--o{ cmp_rfq_convidados : "fornecedor_id"
-    cmp_rfqs ||--o{ cmp_rfq_convidados : "rfq_id"
-    usuarios |o--o{ cmp_rfq_envelopes : "aberto_por_id"
-    cmp_rfqs ||--o{ cmp_rfq_envelopes : "rfq_id"
-    cmp_rfqs ||--o{ cmp_rfq_versoes_v10 : "rfq_id"
-    usuarios |o--o{ cmp_rfq_versoes_v10 : "usuario_id"
-    usuarios |o--o{ cmp_rfqs : "adjudicada_por"
-    cmp_categorias |o--o{ cmp_rfqs : "categoria_id"
-    usuarios |o--o{ cmp_rfqs : "comprador_id"
-    filiais ||--o{ cmp_rfqs : "filial_id"
-    requisicoes ||--o{ cmp_rfqs : "requisicao_id"
-    cmp_oc_itens ||--o{ cmp_saving_itens : "oc_item_id"
-    cmp_savings ||--o{ cmp_saving_itens : "saving_id"
-    usuarios |o--o{ cmp_savings : "comprador_id"
-    filiais ||--o{ cmp_savings : "filial_id"
-    ordens_compra ||--o{ cmp_savings : "ordem_id"
-    cmp_rfqs |o--o{ cmp_savings : "rfq_id"
-    usuarios |o--o{ cmp_savings : "validado_por"
-    cmp_ciclos_fornecedor ||--o{ cmp_scorecards : "ciclo_id"
-    usuarios |o--o{ cmp_scorecards : "publicado_por_id"
-    cmp_regras_scorecard ||--o{ cmp_scorecards : "regra_id"
-    requisicoes ||--o{ cmp_triagem_checklist : "requisicao_id"
-    cotacoes ||--o{ cotacao_itens : "cotacao_id"
-    requisicao_itens ||--o{ cotacao_itens : "requisicao_item_id"
-    condicoes_pagamento |o--o{ cotacoes : "condicao_pagamento_id"
-    parceiros ||--o{ cotacoes : "fornecedor_id"
-    requisicoes ||--o{ cotacoes : "requisicao_id"
-    cmp_rfqs |o--o{ cotacoes : "rfq_id"
-    condicoes_pagamento |o--o{ ordens_compra : "condicao_pagamento_id"
-    cotacoes ||--o{ ordens_compra : "cotacao_id"
-    usuarios |o--o{ ordens_compra : "emitida_por"
-    filiais ||--o{ ordens_compra : "filial_id"
-    parceiros ||--o{ ordens_compra : "fornecedor_id"
-    locais_estoque |o--o{ ordens_compra : "local_id"
-    naturezas_financeiras |o--o{ ordens_compra : "natureza_id"
-    requisicoes ||--o{ ordens_compra : "requisicao_id"
-    coligadas ||--o{ por_carrinho_itens : "coligada_id"
-    produtos |o--o{ por_carrinho_itens : "produto_id"
-    usuarios ||--o{ por_carrinho_itens : "usuario_id"
-    coligadas ||--o{ por_chamados : "coligada_id"
-    usuarios |o--o{ por_chamados : "executor_id"
-    filiais |o--o{ por_chamados : "filial_id"
-    por_servicos ||--o{ por_chamados : "servico_id"
-    usuarios ||--o{ por_chamados : "solicitante_id"
-    por_chamados ||--o{ por_pendencias_chamado : "chamado_id"
-    usuarios ||--o{ por_pendencias_chamado : "perguntado_por_id"
-    por_solicitacao_itens |o--o{ por_recebimentos : "item_id"
-    por_solicitacoes ||--o{ por_recebimentos : "solicitacao_id"
-    usuarios |o--o{ por_recebimentos : "usuario_id"
-    coligadas ||--o{ por_servicos : "coligada_id"
-    por_solicitacoes ||--o{ por_solicitacao_eventos : "solicitacao_id"
-    usuarios |o--o{ por_solicitacao_eventos : "usuario_id"
-    centros_custo |o--o{ por_solicitacao_itens : "centro_custo_id"
-    produtos |o--o{ por_solicitacao_itens : "produto_id"
-    por_solicitacoes ||--o{ por_solicitacao_itens : "solicitacao_id"
-    centros_custo ||--o{ por_solicitacao_rateios : "centro_custo_id"
-    por_solicitacoes ||--o{ por_solicitacao_rateios : "solicitacao_id"
-    centros_custo |o--o{ por_solicitacoes : "centro_custo_id"
-    coligadas ||--o{ por_solicitacoes : "coligada_id"
-    departamentos |o--o{ por_solicitacoes : "departamento_id"
-    filiais ||--o{ por_solicitacoes : "filial_id"
-    parceiros |o--o{ por_solicitacoes : "fornecedor_sugerido_id"
-    locais_estoque |o--o{ por_solicitacoes : "local_entrega_id"
-    naturezas_financeiras |o--o{ por_solicitacoes : "natureza_id"
-    requisicoes |o--o{ por_solicitacoes : "requisicao_id"
-    usuarios ||--o{ por_solicitacoes : "solicitante_id"
-    titulos |o--o{ por_solicitacoes : "titulo_financeiro_id"
-    ptl_avisos_embarque ||--o{ ptl_aviso_volumes : "aviso_id"
-    ptl_contas ||--o{ ptl_avisos_embarque : "conta_id"
-    ordens_compra ||--o{ ptl_avisos_embarque : "ordem_id"
-    parceiros ||--o{ ptl_avisos_embarque : "parceiro_id"
-    ptl_contas ||--o{ ptl_documentos : "conta_id"
-    usuarios |o--o{ ptl_documentos : "decidido_por"
-    cad_fornecedor_documentos |o--o{ ptl_documentos : "documento_cadastro_id"
-    parceiros ||--o{ ptl_documentos : "parceiro_id"
-    parceiros ||--o{ ptl_fornecedor_perfis : "parceiro_id"
-    parceiros ||--o{ ptl_mensagens : "parceiro_id"
-    ptl_contas ||--o{ ptl_notas_enviadas : "conta_id"
-    cmp_notas ||--o{ ptl_notas_enviadas : "nota_id"
-    ordens_compra ||--o{ ptl_notas_enviadas : "ordem_id"
-    parceiros ||--o{ ptl_notas_enviadas : "parceiro_id"
-    coligadas ||--o{ ptl_ocorrencias : "coligada_id"
-    ptl_contas ||--o{ ptl_ocorrencias : "conta_id"
-    ordens_compra ||--o{ ptl_ocorrencias : "ordem_id"
-    parceiros ||--o{ ptl_ocorrencias : "parceiro_id"
-    requisicoes ||--o{ requisicao_aprovacoes : "requisicao_id"
-    usuarios |o--o{ requisicao_aprovacoes : "usuario_id"
-    produtos |o--o{ requisicao_itens : "produto_id"
-    requisicoes ||--o{ requisicao_itens : "requisicao_id"
-    cmp_categorias |o--o{ requisicoes : "categoria_id"
-    centros_custo |o--o{ requisicoes : "centro_custo_id"
-    usuarios |o--o{ requisicoes : "comprador_id"
-    filiais ||--o{ requisicoes : "filial_id"
-    naturezas_financeiras |o--o{ requisicoes : "natureza_id"
-    usuarios ||--o{ requisicoes : "solicitante_id"
-    usuarios |o--o{ requisicoes : "triado_por"
 ```
 
 </details>
+
+Ligações deste grupo com tabelas de fora do desenho: `ptl_fornecedor_perfis.parceiro_id` → `parceiros` (Cadastros); `ptl_mensagens.parceiro_id` → `parceiros` (Cadastros).
 
 ## Ligações com outros módulos
 
 | De | Coluna | Para | Módulo |
 |---|---|---|---|
-| `alcadas_aprovacao` | `aprovador_id` | `usuarios` | Empresas e filiais |
-| `alcadas_aprovacao` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `alcadas_aprovacao` | `perfil_id` | `perfis` | Segurança (perfis e governança de acessos) |
-| `alcadas_aprovacao` | `substituto_id` | `usuarios` | Empresas e filiais |
-| `cmp_aprovacao_votos` | `substituindo_id` | `usuarios` | Empresas e filiais |
-| `cmp_aprovacao_votos` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `cmp_avaliacoes` | `avaliador_id` | `usuarios` | Empresas e filiais |
-| `cmp_avaliacoes` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `cmp_avaliacoes` | `fornecedor_id` | `parceiros` | Cadastros |
-| `cmp_avaliacoes_tecnicas` | `avaliador_id` | `usuarios` | Empresas e filiais |
-| `cmp_categorias` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `cmp_categorias` | `comprador_id` | `usuarios` | Empresas e filiais |
-| `cmp_ciclos_fornecedor` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `cmp_ciclos_fornecedor` | `fornecedor_id` | `parceiros` | Cadastros |
-| `cmp_ciclos_fornecedor` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `cmp_compartilhada_itens` | `filial_id` | `filiais` | Empresas e filiais |
 | `cmp_compartilhada_itens` | `local_id` | `locais_estoque` | Estoque e logística |
 | `cmp_compartilhada_itens` | `produto_id` | `produtos` | Cadastros |
-| `cmp_compartilhada_rateios` | `filial_id` | `filiais` | Empresas e filiais |
-| `cmp_compartilhadas` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `cmp_compartilhadas` | `criado_por` | `usuarios` | Empresas e filiais |
-| `cmp_compartilhadas` | `filial_compradora_id` | `filiais` | Empresas e filiais |
 | `cmp_contrato_itens` | `produto_id` | `produtos` | Cadastros |
-| `cmp_contrato_liberacoes` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `cmp_contrato_reajustes` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `cmp_contratos` | `ativado_por` | `usuarios` | Empresas e filiais |
-| `cmp_contratos` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `cmp_contratos` | `condicao_pagamento_id` | `condicoes_pagamento` | Cadastros |
 | `cmp_contratos` | `fornecedor_id` | `parceiros` | Cadastros |
 | `cmp_custos_adicionais` | `fornecedor_id` | `parceiros` | Cadastros |
 | `cmp_devolucao_itens` | `produto_id` | `produtos` | Cadastros |
-| `cmp_devolucoes` | `filial_id` | `filiais` | Empresas e filiais |
 | `cmp_devolucoes` | `fornecedor_id` | `parceiros` | Cadastros |
-| `cmp_devolucoes` | `inspecionado_por` | `usuarios` | Empresas e filiais |
 | `cmp_devolucoes` | `local_id` | `locais_estoque` | Estoque e logística |
-| `cmp_devolucoes` | `solicitante_id` | `usuarios` | Empresas e filiais |
-| `cmp_divergencias` | `filial_id` | `filiais` | Empresas e filiais |
-| `cmp_divergencias` | `resolvida_por` | `usuarios` | Empresas e filiais |
-| `cmp_emergenciais` | `aprovador_id` | `usuarios` | Empresas e filiais |
 | `cmp_emergenciais` | `condicao_pagamento_id` | `condicoes_pagamento` | Cadastros |
-| `cmp_emergenciais` | `filial_id` | `filiais` | Empresas e filiais |
 | `cmp_emergenciais` | `fornecedor_id` | `parceiros` | Cadastros |
-| `cmp_emergenciais` | `solicitante_id` | `usuarios` | Empresas e filiais |
-| `cmp_eventos` | `filial_id` | `filiais` | Empresas e filiais |
-| `cmp_eventos` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `cmp_excecoes_fornecedor` | `aprovado_por_id` | `usuarios` | Empresas e filiais |
-| `cmp_excecoes_fornecedor` | `solicitante_id` | `usuarios` | Empresas e filiais |
-| `cmp_fornecedor_documentos` | `revisado_por_id` | `usuarios` | Empresas e filiais |
-| `cmp_homologacoes` | `aprovado_por` | `usuarios` | Empresas e filiais |
-| `cmp_homologacoes` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `cmp_homologacoes` | `fornecedor_id` | `parceiros` | Cadastros |
-| `cmp_homologacoes` | `solicitante_id` | `usuarios` | Empresas e filiais |
-| `cmp_metas` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `cmp_nc_fornecimento` | `aberta_por_id` | `usuarios` | Empresas e filiais |
-| `cmp_nc_fornecimento` | `correcao_verificada_por_id` | `usuarios` | Empresas e filiais |
-| `cmp_nc_fornecimento` | `filial_id` | `filiais` | Empresas e filiais |
 | `cmp_nc_fornecimento` | `fornecedor_id` | `parceiros` | Cadastros |
 | `cmp_negociacoes` | `fornecedor_id` | `parceiros` | Cadastros |
-| `cmp_negociacoes` | `usuario_id` | `usuarios` | Empresas e filiais |
 | `cmp_notas` | `condicao_pagamento_id` | `condicoes_pagamento` | Cadastros |
 | `cmp_notas` | `entrada_xml_id` | `fis_entradas_xml` | Fiscal |
-| `cmp_notas` | `filial_id` | `filiais` | Empresas e filiais |
 | `cmp_notas` | `fornecedor_id` | `parceiros` | Cadastros |
-| `cmp_notas` | `liberada_por` | `usuarios` | Empresas e filiais |
 | `cmp_notas` | `natureza_id` | `naturezas_financeiras` | Cadastros |
-| `cmp_oc_followups` | `escalonado_para` | `usuarios` | Empresas e filiais |
-| `cmp_oc_followups` | `usuario_id` | `usuarios` | Empresas e filiais |
 | `cmp_oc_itens` | `produto_id` | `produtos` | Cadastros |
-| `cmp_oc_propostas_data` | `decidido_por_id` | `usuarios` | Empresas e filiais |
-| `cmp_oc_revisoes` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `cmp_parametros_v10` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `cmp_planos_melhoria` | `validado_por_id` | `usuarios` | Empresas e filiais |
-| `cmp_qualificacoes` | `aprovado_compras_por_id` | `usuarios` | Empresas e filiais |
-| `cmp_qualificacoes` | `aprovado_qualidade_por_id` | `usuarios` | Empresas e filiais |
-| `cmp_recebimentos` | `conferente_id` | `usuarios` | Empresas e filiais |
-| `cmp_recebimentos` | `filial_id` | `filiais` | Empresas e filiais |
 | `cmp_recebimentos` | `local_id` | `locais_estoque` | Estoque e logística |
-| `cmp_recebimentos_provisorios_v10` | `criado_por` | `usuarios` | Empresas e filiais |
-| `cmp_regras_scorecard` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `cmp_rfq_convidados` | `fornecedor_id` | `parceiros` | Cadastros |
-| `cmp_rfq_envelopes` | `aberto_por_id` | `usuarios` | Empresas e filiais |
-| `cmp_rfq_versoes_v10` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `cmp_rfqs` | `adjudicada_por` | `usuarios` | Empresas e filiais |
-| `cmp_rfqs` | `comprador_id` | `usuarios` | Empresas e filiais |
-| `cmp_rfqs` | `filial_id` | `filiais` | Empresas e filiais |
-| `cmp_savings` | `comprador_id` | `usuarios` | Empresas e filiais |
-| `cmp_savings` | `filial_id` | `filiais` | Empresas e filiais |
-| `cmp_savings` | `validado_por` | `usuarios` | Empresas e filiais |
-| `cmp_scorecards` | `publicado_por_id` | `usuarios` | Empresas e filiais |
 | `cotacoes` | `condicao_pagamento_id` | `condicoes_pagamento` | Cadastros |
 | `cotacoes` | `fornecedor_id` | `parceiros` | Cadastros |
 | `ordens_compra` | `condicao_pagamento_id` | `condicoes_pagamento` | Cadastros |
-| `ordens_compra` | `emitida_por` | `usuarios` | Empresas e filiais |
-| `ordens_compra` | `filial_id` | `filiais` | Empresas e filiais |
 | `ordens_compra` | `fornecedor_id` | `parceiros` | Cadastros |
 | `ordens_compra` | `local_id` | `locais_estoque` | Estoque e logística |
 | `ordens_compra` | `natureza_id` | `naturezas_financeiras` | Cadastros |
-| `por_carrinho_itens` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `por_carrinho_itens` | `produto_id` | `produtos` | Cadastros |
-| `por_carrinho_itens` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `por_chamados` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `por_chamados` | `executor_id` | `usuarios` | Empresas e filiais |
-| `por_chamados` | `filial_id` | `filiais` | Empresas e filiais |
-| `por_chamados` | `solicitante_id` | `usuarios` | Empresas e filiais |
-| `por_pendencias_chamado` | `perguntado_por_id` | `usuarios` | Empresas e filiais |
-| `por_recebimentos` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `por_servicos` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `por_solicitacao_eventos` | `usuario_id` | `usuarios` | Empresas e filiais |
 | `por_solicitacao_itens` | `centro_custo_id` | `centros_custo` | Contábil e controladoria |
 | `por_solicitacao_itens` | `produto_id` | `produtos` | Cadastros |
 | `por_solicitacao_rateios` | `centro_custo_id` | `centros_custo` | Contábil e controladoria |
 | `por_solicitacoes` | `centro_custo_id` | `centros_custo` | Contábil e controladoria |
-| `por_solicitacoes` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `por_solicitacoes` | `departamento_id` | `departamentos` | RH e folha |
-| `por_solicitacoes` | `filial_id` | `filiais` | Empresas e filiais |
 | `por_solicitacoes` | `fornecedor_sugerido_id` | `parceiros` | Cadastros |
 | `por_solicitacoes` | `local_entrega_id` | `locais_estoque` | Estoque e logística |
 | `por_solicitacoes` | `natureza_id` | `naturezas_financeiras` | Cadastros |
-| `por_solicitacoes` | `solicitante_id` | `usuarios` | Empresas e filiais |
 | `por_solicitacoes` | `titulo_financeiro_id` | `titulos` | Financeiro, tesouraria e cobrança |
 | `ptl_avisos_embarque` | `conta_id` | `ptl_contas` | Comercial, CRM e serviços |
 | `ptl_avisos_embarque` | `parceiro_id` | `parceiros` | Cadastros |
 | `ptl_documentos` | `conta_id` | `ptl_contas` | Comercial, CRM e serviços |
-| `ptl_documentos` | `decidido_por` | `usuarios` | Empresas e filiais |
 | `ptl_documentos` | `documento_cadastro_id` | `cad_fornecedor_documentos` | Cadastros |
 | `ptl_documentos` | `parceiro_id` | `parceiros` | Cadastros |
 | `ptl_fornecedor_perfis` | `parceiro_id` | `parceiros` | Cadastros |
 | `ptl_mensagens` | `parceiro_id` | `parceiros` | Cadastros |
 | `ptl_notas_enviadas` | `conta_id` | `ptl_contas` | Comercial, CRM e serviços |
 | `ptl_notas_enviadas` | `parceiro_id` | `parceiros` | Cadastros |
-| `ptl_ocorrencias` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `ptl_ocorrencias` | `conta_id` | `ptl_contas` | Comercial, CRM e serviços |
 | `ptl_ocorrencias` | `parceiro_id` | `parceiros` | Cadastros |
-| `requisicao_aprovacoes` | `usuario_id` | `usuarios` | Empresas e filiais |
 | `requisicao_itens` | `produto_id` | `produtos` | Cadastros |
 | `requisicoes` | `centro_custo_id` | `centros_custo` | Contábil e controladoria |
-| `requisicoes` | `comprador_id` | `usuarios` | Empresas e filiais |
-| `requisicoes` | `filial_id` | `filiais` | Empresas e filiais |
 | `requisicoes` | `natureza_id` | `naturezas_financeiras` | Cadastros |
-| `requisicoes` | `solicitante_id` | `usuarios` | Empresas e filiais |
-| `requisicoes` | `triado_por` | `usuarios` | Empresas e filiais |
 | `est_agenda_doca_v10` | `ordem_id` | `ordens_compra` | Estoque e logística (entra) |
 | `est_entradas_previstas_v10` | `aviso_id` | `ptl_avisos_embarque` | Estoque e logística (entra) |
 | `est_entradas_previstas_v10` | `ordem_id` | `ordens_compra` | Estoque e logística (entra) |

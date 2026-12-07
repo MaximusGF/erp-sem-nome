@@ -1,6 +1,6 @@
 # BI
 
-15 tabelas, 212 colunas, 33 chaves estrangeiras. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
+15 tabelas, 212 colunas, 33 chaves estrangeiras, em 7 diagramas. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
 
 [← Visão geral](README.md) · [Visualizador interativo](visualizador.html#BI)
 
@@ -24,53 +24,30 @@
 | [`bi_regras_anomalia`](#bi-regras-anomalia) | Bi regras anomalia | 12 |
 | [`bi_relatorios`](#bi-relatorios) | Modelo de relatório gerencial: | 19 |
 
-## Diagrama de entidades e relacionamentos
+## Diagramas de entidades e relacionamentos
 
-Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
+O módulo está dividido em grupos: uma tabela central e as que dependem dela. Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário. As ligações com tabelas de fora do grupo vêm listadas abaixo de cada diagrama. Linha `||--o{`: ligação obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
-![Diagrama ER: BI](diagramas/bi.svg)
+As ligações com `usuarios` (quem criou, aprovou ou é responsável), `coligadas` (empresa) e `filiais` ficam fora dos desenhos, porque quase toda tabela tem; elas aparecem como FK na caixa e no dicionário.
+
+### 1. bi_relatorios e as tabelas que dependem dela
+
+![bi_relatorios e as tabelas que dependem dela](diagramas/bi-1.svg)
 
 <details><summary>Código do diagrama (Mermaid)</summary>
 
 ```mermaid
 erDiagram
+    bi_relatorios {
+        int id PK
+        int coligada_id FK
+        int proprietario_id FK
+    }
     bi_agendamentos {
         int id PK
         int coligada_id FK
         int relatorio_id FK
         int criado_por FK
-    }
-    bi_alerta_notificacoes {
-        int id PK
-        int alerta_id FK
-        int reconhecido_por FK
-    }
-    bi_alertas {
-        int id PK
-        int coligada_id FK
-        int escalonar_para_id FK
-        int criado_por FK
-    }
-    bi_anomalias {
-        int id PK
-        int coligada_id FK
-        int regra_id FK
-        int filial_id FK
-        int revisado_por FK
-    }
-    bi_auditorias {
-        int id PK
-        int coligada_id FK
-        int executado_por FK
-    }
-    bi_dashboard_cards {
-        int id PK
-        int dashboard_id FK
-    }
-    bi_dashboards {
-        int id PK
-        int coligada_id FK
-        int proprietario_id FK
     }
     bi_execucoes {
         int id PK
@@ -79,113 +56,150 @@ erDiagram
         int relatorio_id FK
         int executado_por FK
     }
+    bi_relatorios ||--o{ bi_agendamentos : "relatorio_id"
+    bi_agendamentos |o--o{ bi_execucoes : "agendamento_id"
+    bi_relatorios ||--o{ bi_execucoes : "relatorio_id"
+```
+
+</details>
+
+### 2. bi_alertas e as tabelas que dependem dela
+
+![bi_alertas e as tabelas que dependem dela](diagramas/bi-2.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    bi_alertas {
+        int id PK
+        int coligada_id FK
+        int escalonar_para_id FK
+        int criado_por FK
+    }
+    bi_alerta_notificacoes {
+        int id PK
+        int alerta_id FK
+        int reconhecido_por FK
+    }
+    bi_alertas ||--o{ bi_alerta_notificacoes : "alerta_id"
+```
+
+</details>
+
+### 3. bi_auditorias e as tabelas que dependem dela
+
+![bi_auditorias e as tabelas que dependem dela](diagramas/bi-3.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    bi_auditorias {
+        int id PK
+        int coligada_id FK
+        int executado_por FK
+    }
     bi_inconsistencias {
         int id PK
         int auditoria_id FK
         int tratada_por FK
     }
-    bi_indicador_catalogo {
+    bi_auditorias ||--o{ bi_inconsistencias : "auditoria_id"
+```
+
+</details>
+
+### 4. bi_dashboards e as tabelas que dependem dela
+
+![bi_dashboards e as tabelas que dependem dela](diagramas/bi-4.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    bi_dashboards {
         int id PK
-        int indicador_id FK,UK
+        int coligada_id FK
+        int proprietario_id FK
     }
+    bi_dashboard_cards {
+        int id PK
+        int dashboard_id FK
+    }
+    bi_dashboards ||--o{ bi_dashboard_cards : "dashboard_id"
+```
+
+</details>
+
+### 5. bi_indicadores e as tabelas que dependem dela
+
+![bi_indicadores e as tabelas que dependem dela](diagramas/bi-5.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     bi_indicadores {
         int id PK
         int coligada_id FK
         int responsavel_id FK
     }
-    bi_previsao_pontos {
+    bi_indicador_catalogo {
         int id PK
-        int previsao_id FK
+        int indicador_id FK,UK
     }
+    bi_indicadores ||--o{ bi_indicador_catalogo : "indicador_id"
+```
+
+</details>
+
+### 6. bi_previsoes e as tabelas que dependem dela
+
+![bi_previsoes e as tabelas que dependem dela](diagramas/bi-6.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     bi_previsoes {
         int id PK
         int coligada_id FK
         int criado_por FK
     }
+    bi_previsao_pontos {
+        int id PK
+        int previsao_id FK
+    }
+    bi_previsoes ||--o{ bi_previsao_pontos : "previsao_id"
+```
+
+</details>
+
+### 7. bi_regras_anomalia e as tabelas que dependem dela
+
+![bi_regras_anomalia e as tabelas que dependem dela](diagramas/bi-7.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     bi_regras_anomalia {
         int id PK
         int coligada_id FK
         int responsavel_id FK
     }
-    bi_relatorios {
+    bi_anomalias {
         int id PK
         int coligada_id FK
-        int proprietario_id FK
+        int regra_id FK
+        int filial_id FK
+        int revisado_por FK
     }
-    coligadas {
-        externa nucleo
-    }
-    filiais {
-        externa nucleo
-    }
-    usuarios {
-        externa nucleo
-    }
-    coligadas ||--o{ bi_agendamentos : "coligada_id"
-    usuarios ||--o{ bi_agendamentos : "criado_por"
-    bi_relatorios ||--o{ bi_agendamentos : "relatorio_id"
-    bi_alertas ||--o{ bi_alerta_notificacoes : "alerta_id"
-    usuarios |o--o{ bi_alerta_notificacoes : "reconhecido_por"
-    coligadas ||--o{ bi_alertas : "coligada_id"
-    usuarios ||--o{ bi_alertas : "criado_por"
-    usuarios |o--o{ bi_alertas : "escalonar_para_id"
-    coligadas ||--o{ bi_anomalias : "coligada_id"
-    filiais ||--o{ bi_anomalias : "filial_id"
     bi_regras_anomalia ||--o{ bi_anomalias : "regra_id"
-    usuarios |o--o{ bi_anomalias : "revisado_por"
-    coligadas ||--o{ bi_auditorias : "coligada_id"
-    usuarios ||--o{ bi_auditorias : "executado_por"
-    bi_dashboards ||--o{ bi_dashboard_cards : "dashboard_id"
-    coligadas ||--o{ bi_dashboards : "coligada_id"
-    usuarios ||--o{ bi_dashboards : "proprietario_id"
-    bi_agendamentos |o--o{ bi_execucoes : "agendamento_id"
-    coligadas ||--o{ bi_execucoes : "coligada_id"
-    usuarios |o--o{ bi_execucoes : "executado_por"
-    bi_relatorios ||--o{ bi_execucoes : "relatorio_id"
-    bi_auditorias ||--o{ bi_inconsistencias : "auditoria_id"
-    usuarios |o--o{ bi_inconsistencias : "tratada_por"
-    bi_indicadores ||--o{ bi_indicador_catalogo : "indicador_id"
-    coligadas ||--o{ bi_indicadores : "coligada_id"
-    usuarios |o--o{ bi_indicadores : "responsavel_id"
-    bi_previsoes ||--o{ bi_previsao_pontos : "previsao_id"
-    coligadas ||--o{ bi_previsoes : "coligada_id"
-    usuarios ||--o{ bi_previsoes : "criado_por"
-    coligadas ||--o{ bi_regras_anomalia : "coligada_id"
-    usuarios ||--o{ bi_regras_anomalia : "responsavel_id"
-    coligadas ||--o{ bi_relatorios : "coligada_id"
-    usuarios ||--o{ bi_relatorios : "proprietario_id"
 ```
 
 </details>
-
-## Ligações com outros módulos
-
-| De | Coluna | Para | Módulo |
-|---|---|---|---|
-| `bi_agendamentos` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `bi_agendamentos` | `criado_por` | `usuarios` | Empresas e filiais |
-| `bi_alerta_notificacoes` | `reconhecido_por` | `usuarios` | Empresas e filiais |
-| `bi_alertas` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `bi_alertas` | `criado_por` | `usuarios` | Empresas e filiais |
-| `bi_alertas` | `escalonar_para_id` | `usuarios` | Empresas e filiais |
-| `bi_anomalias` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `bi_anomalias` | `filial_id` | `filiais` | Empresas e filiais |
-| `bi_anomalias` | `revisado_por` | `usuarios` | Empresas e filiais |
-| `bi_auditorias` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `bi_auditorias` | `executado_por` | `usuarios` | Empresas e filiais |
-| `bi_dashboards` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `bi_dashboards` | `proprietario_id` | `usuarios` | Empresas e filiais |
-| `bi_execucoes` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `bi_execucoes` | `executado_por` | `usuarios` | Empresas e filiais |
-| `bi_inconsistencias` | `tratada_por` | `usuarios` | Empresas e filiais |
-| `bi_indicadores` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `bi_indicadores` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `bi_previsoes` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `bi_previsoes` | `criado_por` | `usuarios` | Empresas e filiais |
-| `bi_regras_anomalia` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `bi_regras_anomalia` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `bi_relatorios` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `bi_relatorios` | `proprietario_id` | `usuarios` | Empresas e filiais |
 
 ## Dicionário das tabelas
 

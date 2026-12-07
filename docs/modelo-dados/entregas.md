@@ -1,6 +1,6 @@
 # Entregas por setor
 
-5 tabelas, 80 colunas, 16 chaves estrangeiras. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
+5 tabelas, 80 colunas, 16 chaves estrangeiras, em 2 diagramas. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
 
 [← Visão geral](README.md) · [Visualizador interativo](visualizador.html#ENTREGAS)
 
@@ -14,30 +14,20 @@
 | [`ent_pedidos`](#ent-pedidos) | Pedido de um colaborador a um setor, com triagem, aprovações, execução no quadro, entrega e aceite com nota. | 47 |
 | [`ent_tipos`](#ent-tipos) | Tipo de pedido que um setor recebe, com campos, prazos de resposta e solução, checklist e quem aprova. | 14 |
 
-## Diagrama de entidades e relacionamentos
+## Diagramas de entidades e relacionamentos
 
-Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
+O módulo está dividido em grupos: uma tabela central e as que dependem dela. Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário. As ligações com tabelas de fora do grupo vêm listadas abaixo de cada diagrama. Linha `||--o{`: ligação obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
-![Diagrama ER: Entregas por setor](diagramas/entregas.svg)
+As ligações com `usuarios` (quem criou, aprovou ou é responsável), `coligadas` (empresa) e `filiais` ficam fora dos desenhos, porque quase toda tabela tem; elas aparecem como FK na caixa e no dicionário.
+
+### 1. ent_pedidos e as tabelas que dependem dela
+
+![ent_pedidos e as tabelas que dependem dela](diagramas/entregas-1.svg)
 
 <details><summary>Código do diagrama (Mermaid)</summary>
 
 ```mermaid
 erDiagram
-    ent_comentarios {
-        int id PK
-        int pedido_id FK
-        int usuario_id FK
-    }
-    ent_configuracao {
-        int id PK
-        int coligada_id FK
-    }
-    ent_historico {
-        int id PK
-        int pedido_id FK
-        int usuario_id FK
-    }
     ent_pedidos {
         int id PK
         int coligada_id FK
@@ -51,54 +41,44 @@ erDiagram
         int origem_id FK
         int responsavel_id FK
     }
-    ent_tipos {
+    ent_comentarios {
         int id PK
-        int coligada_id FK
+        int pedido_id FK
+        int usuario_id FK
     }
-    coligadas {
-        externa nucleo
+    ent_historico {
+        int id PK
+        int pedido_id FK
+        int usuario_id FK
     }
-    filiais {
-        externa nucleo
-    }
-    usuarios {
-        externa nucleo
-    }
-    ent_pedidos ||--o{ ent_comentarios : "pedido_id"
-    usuarios ||--o{ ent_comentarios : "usuario_id"
-    coligadas ||--o{ ent_configuracao : "coligada_id"
-    ent_pedidos ||--o{ ent_historico : "pedido_id"
-    usuarios ||--o{ ent_historico : "usuario_id"
-    usuarios |o--o{ ent_pedidos : "aprovador_id"
-    coligadas ||--o{ ent_pedidos : "coligada_id"
     ent_pedidos |o--o{ ent_pedidos : "duplicado_de_id"
     ent_pedidos |o--o{ ent_pedidos : "encaminhado_para_id"
-    filiais |o--o{ ent_pedidos : "filial_id"
-    usuarios |o--o{ ent_pedidos : "gestor_id"
     ent_pedidos |o--o{ ent_pedidos : "origem_id"
-    usuarios |o--o{ ent_pedidos : "responsavel_id"
-    usuarios ||--o{ ent_pedidos : "solicitante_id"
-    usuarios |o--o{ ent_pedidos : "triador_id"
-    coligadas ||--o{ ent_tipos : "coligada_id"
+    ent_pedidos ||--o{ ent_comentarios : "pedido_id"
+    ent_pedidos ||--o{ ent_historico : "pedido_id"
 ```
 
 </details>
 
-## Ligações com outros módulos
+### 2. Tabelas sem ligação direta entre si: ent_configuracao, ent_tipos
 
-| De | Coluna | Para | Módulo |
-|---|---|---|---|
-| `ent_comentarios` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `ent_configuracao` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `ent_historico` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `ent_pedidos` | `aprovador_id` | `usuarios` | Empresas e filiais |
-| `ent_pedidos` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `ent_pedidos` | `filial_id` | `filiais` | Empresas e filiais |
-| `ent_pedidos` | `gestor_id` | `usuarios` | Empresas e filiais |
-| `ent_pedidos` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `ent_pedidos` | `solicitante_id` | `usuarios` | Empresas e filiais |
-| `ent_pedidos` | `triador_id` | `usuarios` | Empresas e filiais |
-| `ent_tipos` | `coligada_id` | `coligadas` | Empresas e filiais |
+![Tabelas sem ligação direta entre si: ent_configuracao, ent_tipos](diagramas/entregas-2.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    ent_configuracao {
+        int id PK
+        int coligada_id FK
+    }
+    ent_tipos {
+        int id PK
+        int coligada_id FK
+    }
+```
+
+</details>
 
 ## Dicionário das tabelas
 

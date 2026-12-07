@@ -1,6 +1,6 @@
 # Empresas e filiais
 
-7 tabelas, 76 colunas, 4 chaves estrangeiras. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
+7 tabelas, 76 colunas, 4 chaves estrangeiras, em 3 diagramas. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
 
 [← Visão geral](README.md) · [Visualizador interativo](visualizador.html#NUCLEO)
 
@@ -16,21 +16,47 @@
 | [`sequencias_reservas`](#sequencias-reservas) | Faixa reservada (contingência, talão manual, migração): | 9 |
 | [`usuarios`](#usuarios) | Usuários | 15 |
 
-## Diagrama de entidades e relacionamentos
+## Diagramas de entidades e relacionamentos
 
-Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
+O módulo está dividido em grupos: uma tabela central e as que dependem dela. Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário. As ligações com tabelas de fora do grupo vêm listadas abaixo de cada diagrama. Linha `||--o{`: ligação obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
-![Diagrama ER: Empresas e filiais](diagramas/nucleo.svg)
+As ligações com `usuarios` (quem criou, aprovou ou é responsável), `coligadas` (empresa) e `filiais` ficam fora dos desenhos, porque quase toda tabela tem; elas aparecem como FK na caixa e no dicionário.
+
+### 1. usuarios e as tabelas que dependem dela
+
+![usuarios e as tabelas que dependem dela](diagramas/nucleo-1.svg)
 
 <details><summary>Código do diagrama (Mermaid)</summary>
 
 ```mermaid
 erDiagram
+    usuarios {
+        int id PK
+        varchar email UK
+    }
     cfg_modulos_filial {
         int id PK
         int filial_id FK
         int alterado_por_id FK
     }
+    sequencias_reservas {
+        int id PK
+        int usuario_id FK
+    }
+    usuarios |o--o{ cfg_modulos_filial : "alterado_por_id"
+    usuarios |o--o{ sequencias_reservas : "usuario_id"
+```
+
+</details>
+
+### 2. coligadas e as tabelas que dependem dela
+
+![coligadas e as tabelas que dependem dela](diagramas/nucleo-2.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     coligadas {
         int id PK
         int codigo UK
@@ -41,6 +67,19 @@ erDiagram
         int coligada_id FK
         varchar cnpj UK
     }
+    coligadas ||--o{ filiais : "coligada_id"
+```
+
+</details>
+
+### 3. Tabelas sem ligação direta entre si: sequencias_config, sequencias_documento
+
+![Tabelas sem ligação direta entre si: sequencias_config, sequencias_documento](diagramas/nucleo-3.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     sequencias_config {
         int id PK
         varchar escopo UK
@@ -49,18 +88,6 @@ erDiagram
         int id PK
         varchar escopo UK
     }
-    sequencias_reservas {
-        int id PK
-        int usuario_id FK
-    }
-    usuarios {
-        int id PK
-        varchar email UK
-    }
-    usuarios |o--o{ cfg_modulos_filial : "alterado_por_id"
-    filiais ||--o{ cfg_modulos_filial : "filial_id"
-    coligadas ||--o{ filiais : "coligada_id"
-    usuarios |o--o{ sequencias_reservas : "usuario_id"
 ```
 
 </details>

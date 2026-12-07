@@ -1,6 +1,6 @@
 # Engenharia (projetos executivos e obras)
 
-29 tabelas, 374 colunas, 88 chaves estrangeiras. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
+29 tabelas, 374 colunas, 88 chaves estrangeiras, em 8 diagramas. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
 
 [← Visão geral](README.md) · [Visualizador interativo](visualizador.html#ENGENHARIA)
 
@@ -38,61 +38,20 @@
 | [`eng_solicitacoes`](#eng-solicitacoes) | Pedido de vistoria ou medição para um conjunto de ambientes. | 31 |
 | [`eng_tipos_eletro`](#eng-tipos-eletro) | Eng tipos eletro | 4 |
 
-## Diagrama de entidades e relacionamentos
+## Diagramas de entidades e relacionamentos
 
-Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
+O módulo está dividido em grupos: uma tabela central e as que dependem dela. Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário. As ligações com tabelas de fora do grupo vêm listadas abaixo de cada diagrama. Linha `||--o{`: ligação obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
-![Diagrama ER: Engenharia (projetos executivos e obras)](diagramas/engenharia.svg)
+As ligações com `usuarios` (quem criou, aprovou ou é responsável), `coligadas` (empresa) e `filiais` ficam fora dos desenhos, porque quase toda tabela tem; elas aparecem como FK na caixa e no dicionário.
+
+### 1. eng_contratos e as tabelas que dependem dela
+
+![eng_contratos e as tabelas que dependem dela](diagramas/engenharia-1.svg)
 
 <details><summary>Código do diagrama (Mermaid)</summary>
 
 ```mermaid
 erDiagram
-    eng_alteracoes {
-        int id PK
-        int contrato_id FK
-        int ambiente_id FK
-        int responsavel_id FK
-        int estado_por_id FK
-    }
-    eng_ambiente_eletros {
-        int id PK
-        int ambiente_id FK
-        int tipo_eletro_id FK
-    }
-    eng_ambiente_respostas {
-        int id PK
-        int ambiente_id FK
-        int item_id FK
-    }
-    eng_ambientes {
-        int id PK
-        int contrato_id FK
-        int alterado_por_id FK
-        int ambiente_comercial_id FK
-    }
-    eng_apontamentos {
-        int id PK
-        int revisao_id FK
-        int responsavel_id FK
-        int tratado_por_id FK
-        int registrado_por_id FK
-    }
-    eng_briefings {
-        int id PK
-        int contrato_id FK
-        int aprovado_por_id FK
-        int criado_por_id FK
-    }
-    eng_checklist_itens {
-        int id PK
-        int coligada_id FK
-    }
-    eng_configuracoes {
-        int id PK
-        int coligada_id FK,UK
-        int atualizado_por_id FK
-    }
     eng_contratos {
         int id PK
         int coligada_id FK
@@ -103,6 +62,21 @@ erDiagram
         int formalizacao_id FK
         int criado_por_id FK
         int atualizado_por_id FK
+    }
+    eng_ambientes {
+        int id PK
+        int contrato_id FK
+        int alterado_por_id FK
+        int ambiente_comercial_id FK
+    }
+    eng_solicitacoes {
+        int id PK
+        int contrato_id FK
+        int conferente_id FK
+        int decisao_por_id FK
+        int origem_id FK
+        int solicitante_id FK
+        int confirmada_por_id FK
     }
     eng_desenvolvimentos {
         int id PK
@@ -119,11 +93,120 @@ erDiagram
         int responsavel_id FK
         int criado_por_id FK
     }
+    eng_briefings {
+        int id PK
+        int contrato_id FK
+        int aprovado_por_id FK
+        int criado_por_id FK
+    }
+    eng_passagens {
+        int id PK
+        int contrato_id FK
+        int desvio_id FK
+        int solicitante_id FK
+        int decisao_por_id FK
+        int realizada_por_id FK
+    }
+    eng_alteracoes {
+        int id PK
+        int contrato_id FK
+        int ambiente_id FK
+        int responsavel_id FK
+        int estado_por_id FK
+    }
+    eng_contratos ||--o{ eng_ambientes : "contrato_id"
+    eng_contratos ||--o{ eng_solicitacoes : "contrato_id"
+    eng_solicitacoes |o--o{ eng_solicitacoes : "origem_id"
+    eng_ambientes ||--o{ eng_desenvolvimentos : "ambiente_id"
+    eng_briefings ||--o{ eng_desenvolvimentos : "briefing_id"
+    eng_contratos ||--o{ eng_desenvolvimentos : "contrato_id"
+    eng_contratos ||--o{ eng_desvios : "contrato_id"
+    eng_contratos ||--o{ eng_briefings : "contrato_id"
+    eng_contratos ||--o{ eng_passagens : "contrato_id"
+    eng_desvios |o--o{ eng_passagens : "desvio_id"
+    eng_ambientes ||--o{ eng_alteracoes : "ambiente_id"
+    eng_contratos ||--o{ eng_alteracoes : "contrato_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `eng_ambientes.ambiente_comercial_id` → `cml_ambientes` (Comercial, CRM e serviços); `eng_contratos.cliente_id` → `parceiros` (Cadastros); `eng_contratos.dossie_id` → `cml_dossies` (Comercial, CRM e serviços); `eng_contratos.formalizacao_id` → `cml_formalizacoes` (Comercial, CRM e serviços); `eng_contratos.projetista_id` → `eng_projetistas` (Engenharia (projetos executivos e obras)).
+
+### 2. eng_contratos e as tabelas que dependem dela
+
+![eng_contratos e as tabelas que dependem dela](diagramas/engenharia-2.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    eng_contratos {
+        int id PK
+        int coligada_id FK
+        int cliente_id FK
+        int consultor_id FK
+        int projetista_id FK
+        int dossie_id FK
+        int formalizacao_id FK
+        int criado_por_id FK
+        int atualizado_por_id FK
+    }
     eng_documentos {
         int id PK
         int contrato_id FK
         int enviado_por_id FK
         int validado_por_id FK
+    }
+    eng_eventos {
+        int id PK
+        int contrato_id FK
+        int usuario_id FK
+    }
+    eng_liberacoes {
+        int id PK
+        int contrato_id FK
+        int desvio_id FK
+        int solicitante_id FK
+        int decisao_por_id FK
+    }
+    eng_contratos ||--o{ eng_documentos : "contrato_id"
+    eng_contratos ||--o{ eng_eventos : "contrato_id"
+    eng_contratos ||--o{ eng_liberacoes : "contrato_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `eng_contratos.cliente_id` → `parceiros` (Cadastros); `eng_contratos.dossie_id` → `cml_dossies` (Comercial, CRM e serviços); `eng_contratos.formalizacao_id` → `cml_formalizacoes` (Comercial, CRM e serviços); `eng_contratos.projetista_id` → `eng_projetistas` (Engenharia (projetos executivos e obras)); `eng_liberacoes.desvio_id` → `eng_desvios` (Engenharia (projetos executivos e obras)).
+
+### 3. eng_ambientes e as tabelas que dependem dela
+
+![eng_ambientes e as tabelas que dependem dela](diagramas/engenharia-3.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    eng_ambientes {
+        int id PK
+        int contrato_id FK
+        int alterado_por_id FK
+        int ambiente_comercial_id FK
+    }
+    eng_execucoes {
+        int id PK
+        int solicitacao_id FK
+        int ambiente_id FK
+        int conferente_id FK
+    }
+    eng_ambiente_eletros {
+        int id PK
+        int ambiente_id FK
+        int tipo_eletro_id FK
+    }
+    eng_ambiente_respostas {
+        int id PK
+        int ambiente_id FK
+        int item_id FK
     }
     eng_envios_offline {
         int id PK
@@ -131,10 +214,45 @@ erDiagram
         int ambiente_id FK
         int usuario_id FK
     }
-    eng_eventos {
+    eng_passagem_ambientes {
         int id PK
-        int contrato_id FK
-        int usuario_id FK
+        int passagem_id FK
+        int ambiente_id FK
+    }
+    eng_reaberturas {
+        int id PK
+        int ambiente_id FK
+        int reaberto_por_id FK
+    }
+    eng_solicitacao_ambientes {
+        int id PK
+        int solicitacao_id FK
+        int ambiente_id FK
+    }
+    eng_ambientes ||--o{ eng_execucoes : "ambiente_id"
+    eng_ambientes ||--o{ eng_ambiente_eletros : "ambiente_id"
+    eng_ambientes ||--o{ eng_ambiente_respostas : "ambiente_id"
+    eng_ambientes ||--o{ eng_envios_offline : "ambiente_id"
+    eng_ambientes ||--o{ eng_passagem_ambientes : "ambiente_id"
+    eng_ambientes ||--o{ eng_reaberturas : "ambiente_id"
+    eng_ambientes ||--o{ eng_solicitacao_ambientes : "ambiente_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `eng_ambiente_eletros.tipo_eletro_id` → `eng_tipos_eletro` (Engenharia (projetos executivos e obras)); `eng_ambiente_respostas.item_id` → `eng_checklist_itens` (Engenharia (projetos executivos e obras)); `eng_ambientes.ambiente_comercial_id` → `cml_ambientes` (Comercial, CRM e serviços); `eng_ambientes.contrato_id` → `eng_contratos` (Engenharia (projetos executivos e obras)); `eng_envios_offline.solicitacao_id` → `eng_solicitacoes` (Engenharia (projetos executivos e obras)); `eng_execucoes.solicitacao_id` → `eng_solicitacoes` (Engenharia (projetos executivos e obras)); `eng_passagem_ambientes.passagem_id` → `eng_passagens` (Engenharia (projetos executivos e obras)); `eng_solicitacao_ambientes.solicitacao_id` → `eng_solicitacoes` (Engenharia (projetos executivos e obras)).
+
+### 4. eng_checklist_itens e as tabelas que dependem dela
+
+![eng_checklist_itens e as tabelas que dependem dela](diagramas/engenharia-4.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    eng_checklist_itens {
+        int id PK
+        int coligada_id FK
     }
     eng_execucao_arquivos {
         int id PK
@@ -146,70 +264,28 @@ erDiagram
         int execucao_id FK
         int item_id FK
     }
-    eng_execucoes {
-        int id PK
-        int solicitacao_id FK
-        int ambiente_id FK
-        int conferente_id FK
-    }
-    eng_liberacoes {
-        int id PK
-        int contrato_id FK
-        int desvio_id FK
-        int solicitante_id FK
-        int decisao_por_id FK
-    }
     eng_medidas {
         int id PK
         int execucao_id FK
         int item_id FK
     }
-    eng_passagem_ambientes {
-        int id PK
-        int passagem_id FK
-        int ambiente_id FK
-    }
-    eng_passagens {
-        int id PK
-        int contrato_id FK
-        int desvio_id FK
-        int solicitante_id FK
-        int decisao_por_id FK
-        int realizada_por_id FK
-    }
-    eng_pendencias_tecnicas {
-        int id PK
-        int desenvolvimento_id FK
-        int registrada_por_id FK
-        int resolvida_por_id FK
-    }
-    eng_projetistas {
-        int id PK
-        int coligada_id FK
-    }
-    eng_reaberturas {
-        int id PK
-        int ambiente_id FK
-        int reaberto_por_id FK
-    }
-    eng_reagendamentos {
-        int id PK
-        int solicitacao_id FK
-        int conferente_id FK
-        int proposto_por_id FK
-        int decidido_por_id FK
-    }
-    eng_revisoes {
-        int id PK
-        int desenvolvimento_id FK
-        int autor_id FK
-        int revisor_id FK
-    }
-    eng_solicitacao_ambientes {
-        int id PK
-        int solicitacao_id FK
-        int ambiente_id FK
-    }
+    eng_checklist_itens |o--o{ eng_execucao_arquivos : "item_id"
+    eng_checklist_itens ||--o{ eng_execucao_itens : "item_id"
+    eng_checklist_itens |o--o{ eng_medidas : "item_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `eng_execucao_arquivos.execucao_id` → `eng_execucoes` (Engenharia (projetos executivos e obras)); `eng_execucao_itens.execucao_id` → `eng_execucoes` (Engenharia (projetos executivos e obras)); `eng_medidas.execucao_id` → `eng_execucoes` (Engenharia (projetos executivos e obras)).
+
+### 5. eng_solicitacoes e as tabelas que dependem dela
+
+![eng_solicitacoes e as tabelas que dependem dela](diagramas/engenharia-5.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     eng_solicitacoes {
         int id PK
         int contrato_id FK
@@ -219,116 +295,107 @@ erDiagram
         int solicitante_id FK
         int confirmada_por_id FK
     }
+    eng_reagendamentos {
+        int id PK
+        int solicitacao_id FK
+        int conferente_id FK
+        int proposto_por_id FK
+        int decidido_por_id FK
+    }
+    eng_solicitacoes |o--o{ eng_solicitacoes : "origem_id"
+    eng_solicitacoes ||--o{ eng_reagendamentos : "solicitacao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `eng_solicitacoes.contrato_id` → `eng_contratos` (Engenharia (projetos executivos e obras)).
+
+### 6. eng_desenvolvimentos e as tabelas que dependem dela
+
+![eng_desenvolvimentos e as tabelas que dependem dela](diagramas/engenharia-6.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    eng_desenvolvimentos {
+        int id PK
+        int contrato_id FK
+        int ambiente_id FK
+        int briefing_id FK
+        int projetista_id FK
+        int liberado_por_id FK
+        int aceite_registrado_por_id FK
+    }
+    eng_revisoes {
+        int id PK
+        int desenvolvimento_id FK
+        int autor_id FK
+        int revisor_id FK
+    }
+    eng_pendencias_tecnicas {
+        int id PK
+        int desenvolvimento_id FK
+        int registrada_por_id FK
+        int resolvida_por_id FK
+    }
+    eng_desenvolvimentos ||--o{ eng_revisoes : "desenvolvimento_id"
+    eng_desenvolvimentos ||--o{ eng_pendencias_tecnicas : "desenvolvimento_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `eng_desenvolvimentos.ambiente_id` → `eng_ambientes` (Engenharia (projetos executivos e obras)); `eng_desenvolvimentos.briefing_id` → `eng_briefings` (Engenharia (projetos executivos e obras)); `eng_desenvolvimentos.contrato_id` → `eng_contratos` (Engenharia (projetos executivos e obras)).
+
+### 7. eng_revisoes e as tabelas que dependem dela
+
+![eng_revisoes e as tabelas que dependem dela](diagramas/engenharia-7.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    eng_revisoes {
+        int id PK
+        int desenvolvimento_id FK
+        int autor_id FK
+        int revisor_id FK
+    }
+    eng_apontamentos {
+        int id PK
+        int revisao_id FK
+        int responsavel_id FK
+        int tratado_por_id FK
+        int registrado_por_id FK
+    }
+    eng_revisoes ||--o{ eng_apontamentos : "revisao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `eng_revisoes.desenvolvimento_id` → `eng_desenvolvimentos` (Engenharia (projetos executivos e obras)).
+
+### 8. Tabelas sem ligação direta entre si: eng_configuracoes, eng_projetistas, eng_tipos_eletro
+
+![Tabelas sem ligação direta entre si: eng_configuracoes, eng_projetistas, eng_tipos_eletro](diagramas/engenharia-8.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    eng_configuracoes {
+        int id PK
+        int coligada_id FK,UK
+        int atualizado_por_id FK
+    }
+    eng_projetistas {
+        int id PK
+        int coligada_id FK
+    }
     eng_tipos_eletro {
         int id PK
         int coligada_id FK
     }
-    cml_ambientes {
-        externa comercial
-    }
-    cml_dossies {
-        externa comercial
-    }
-    cml_formalizacoes {
-        externa comercial
-    }
-    coligadas {
-        externa nucleo
-    }
-    parceiros {
-        externa cadastros
-    }
-    usuarios {
-        externa nucleo
-    }
-    eng_ambientes ||--o{ eng_alteracoes : "ambiente_id"
-    eng_contratos ||--o{ eng_alteracoes : "contrato_id"
-    usuarios |o--o{ eng_alteracoes : "estado_por_id"
-    usuarios ||--o{ eng_alteracoes : "responsavel_id"
-    eng_ambientes ||--o{ eng_ambiente_eletros : "ambiente_id"
-    eng_tipos_eletro ||--o{ eng_ambiente_eletros : "tipo_eletro_id"
-    eng_ambientes ||--o{ eng_ambiente_respostas : "ambiente_id"
-    eng_checklist_itens ||--o{ eng_ambiente_respostas : "item_id"
-    usuarios |o--o{ eng_ambientes : "alterado_por_id"
-    cml_ambientes |o--o{ eng_ambientes : "ambiente_comercial_id"
-    eng_contratos ||--o{ eng_ambientes : "contrato_id"
-    usuarios ||--o{ eng_apontamentos : "registrado_por_id"
-    usuarios |o--o{ eng_apontamentos : "responsavel_id"
-    eng_revisoes ||--o{ eng_apontamentos : "revisao_id"
-    usuarios |o--o{ eng_apontamentos : "tratado_por_id"
-    usuarios |o--o{ eng_briefings : "aprovado_por_id"
-    eng_contratos ||--o{ eng_briefings : "contrato_id"
-    usuarios ||--o{ eng_briefings : "criado_por_id"
-    coligadas ||--o{ eng_checklist_itens : "coligada_id"
-    usuarios |o--o{ eng_configuracoes : "atualizado_por_id"
-    coligadas ||--o{ eng_configuracoes : "coligada_id"
-    usuarios |o--o{ eng_contratos : "atualizado_por_id"
-    parceiros ||--o{ eng_contratos : "cliente_id"
-    coligadas ||--o{ eng_contratos : "coligada_id"
-    usuarios ||--o{ eng_contratos : "consultor_id"
-    usuarios ||--o{ eng_contratos : "criado_por_id"
-    cml_dossies |o--o{ eng_contratos : "dossie_id"
-    cml_formalizacoes |o--o{ eng_contratos : "formalizacao_id"
-    eng_projetistas |o--o{ eng_contratos : "projetista_id"
-    usuarios |o--o{ eng_desenvolvimentos : "aceite_registrado_por_id"
-    eng_ambientes ||--o{ eng_desenvolvimentos : "ambiente_id"
-    eng_briefings ||--o{ eng_desenvolvimentos : "briefing_id"
-    eng_contratos ||--o{ eng_desenvolvimentos : "contrato_id"
-    usuarios |o--o{ eng_desenvolvimentos : "liberado_por_id"
-    usuarios ||--o{ eng_desenvolvimentos : "projetista_id"
-    eng_contratos ||--o{ eng_desvios : "contrato_id"
-    usuarios ||--o{ eng_desvios : "criado_por_id"
-    usuarios |o--o{ eng_desvios : "responsavel_id"
-    eng_contratos ||--o{ eng_documentos : "contrato_id"
-    usuarios ||--o{ eng_documentos : "enviado_por_id"
-    usuarios |o--o{ eng_documentos : "validado_por_id"
-    eng_ambientes ||--o{ eng_envios_offline : "ambiente_id"
-    eng_solicitacoes ||--o{ eng_envios_offline : "solicitacao_id"
-    usuarios ||--o{ eng_envios_offline : "usuario_id"
-    eng_contratos ||--o{ eng_eventos : "contrato_id"
-    usuarios |o--o{ eng_eventos : "usuario_id"
-    eng_execucoes ||--o{ eng_execucao_arquivos : "execucao_id"
-    eng_checklist_itens |o--o{ eng_execucao_arquivos : "item_id"
-    eng_execucoes ||--o{ eng_execucao_itens : "execucao_id"
-    eng_checklist_itens ||--o{ eng_execucao_itens : "item_id"
-    eng_ambientes ||--o{ eng_execucoes : "ambiente_id"
-    usuarios ||--o{ eng_execucoes : "conferente_id"
-    eng_solicitacoes ||--o{ eng_execucoes : "solicitacao_id"
-    eng_contratos ||--o{ eng_liberacoes : "contrato_id"
-    usuarios |o--o{ eng_liberacoes : "decisao_por_id"
-    eng_desvios |o--o{ eng_liberacoes : "desvio_id"
-    usuarios ||--o{ eng_liberacoes : "solicitante_id"
-    eng_execucoes ||--o{ eng_medidas : "execucao_id"
-    eng_checklist_itens |o--o{ eng_medidas : "item_id"
-    eng_ambientes ||--o{ eng_passagem_ambientes : "ambiente_id"
-    eng_passagens ||--o{ eng_passagem_ambientes : "passagem_id"
-    eng_contratos ||--o{ eng_passagens : "contrato_id"
-    usuarios |o--o{ eng_passagens : "decisao_por_id"
-    eng_desvios |o--o{ eng_passagens : "desvio_id"
-    usuarios |o--o{ eng_passagens : "realizada_por_id"
-    usuarios ||--o{ eng_passagens : "solicitante_id"
-    eng_desenvolvimentos ||--o{ eng_pendencias_tecnicas : "desenvolvimento_id"
-    usuarios ||--o{ eng_pendencias_tecnicas : "registrada_por_id"
-    usuarios |o--o{ eng_pendencias_tecnicas : "resolvida_por_id"
-    coligadas ||--o{ eng_projetistas : "coligada_id"
-    eng_ambientes ||--o{ eng_reaberturas : "ambiente_id"
-    usuarios ||--o{ eng_reaberturas : "reaberto_por_id"
-    usuarios |o--o{ eng_reagendamentos : "conferente_id"
-    usuarios |o--o{ eng_reagendamentos : "decidido_por_id"
-    usuarios ||--o{ eng_reagendamentos : "proposto_por_id"
-    eng_solicitacoes ||--o{ eng_reagendamentos : "solicitacao_id"
-    usuarios ||--o{ eng_revisoes : "autor_id"
-    eng_desenvolvimentos ||--o{ eng_revisoes : "desenvolvimento_id"
-    usuarios |o--o{ eng_revisoes : "revisor_id"
-    eng_ambientes ||--o{ eng_solicitacao_ambientes : "ambiente_id"
-    eng_solicitacoes ||--o{ eng_solicitacao_ambientes : "solicitacao_id"
-    usuarios |o--o{ eng_solicitacoes : "conferente_id"
-    usuarios |o--o{ eng_solicitacoes : "confirmada_por_id"
-    eng_contratos ||--o{ eng_solicitacoes : "contrato_id"
-    usuarios |o--o{ eng_solicitacoes : "decisao_por_id"
-    eng_solicitacoes |o--o{ eng_solicitacoes : "origem_id"
-    usuarios ||--o{ eng_solicitacoes : "solicitante_id"
-    coligadas ||--o{ eng_tipos_eletro : "coligada_id"
 ```
 
 </details>
@@ -337,54 +404,10 @@ erDiagram
 
 | De | Coluna | Para | Módulo |
 |---|---|---|---|
-| `eng_alteracoes` | `estado_por_id` | `usuarios` | Empresas e filiais |
-| `eng_alteracoes` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `eng_ambientes` | `alterado_por_id` | `usuarios` | Empresas e filiais |
 | `eng_ambientes` | `ambiente_comercial_id` | `cml_ambientes` | Comercial, CRM e serviços |
-| `eng_apontamentos` | `registrado_por_id` | `usuarios` | Empresas e filiais |
-| `eng_apontamentos` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `eng_apontamentos` | `tratado_por_id` | `usuarios` | Empresas e filiais |
-| `eng_briefings` | `aprovado_por_id` | `usuarios` | Empresas e filiais |
-| `eng_briefings` | `criado_por_id` | `usuarios` | Empresas e filiais |
-| `eng_checklist_itens` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `eng_configuracoes` | `atualizado_por_id` | `usuarios` | Empresas e filiais |
-| `eng_configuracoes` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `eng_contratos` | `atualizado_por_id` | `usuarios` | Empresas e filiais |
 | `eng_contratos` | `cliente_id` | `parceiros` | Cadastros |
-| `eng_contratos` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `eng_contratos` | `consultor_id` | `usuarios` | Empresas e filiais |
-| `eng_contratos` | `criado_por_id` | `usuarios` | Empresas e filiais |
 | `eng_contratos` | `dossie_id` | `cml_dossies` | Comercial, CRM e serviços |
 | `eng_contratos` | `formalizacao_id` | `cml_formalizacoes` | Comercial, CRM e serviços |
-| `eng_desenvolvimentos` | `aceite_registrado_por_id` | `usuarios` | Empresas e filiais |
-| `eng_desenvolvimentos` | `liberado_por_id` | `usuarios` | Empresas e filiais |
-| `eng_desenvolvimentos` | `projetista_id` | `usuarios` | Empresas e filiais |
-| `eng_desvios` | `criado_por_id` | `usuarios` | Empresas e filiais |
-| `eng_desvios` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `eng_documentos` | `enviado_por_id` | `usuarios` | Empresas e filiais |
-| `eng_documentos` | `validado_por_id` | `usuarios` | Empresas e filiais |
-| `eng_envios_offline` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `eng_eventos` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `eng_execucoes` | `conferente_id` | `usuarios` | Empresas e filiais |
-| `eng_liberacoes` | `decisao_por_id` | `usuarios` | Empresas e filiais |
-| `eng_liberacoes` | `solicitante_id` | `usuarios` | Empresas e filiais |
-| `eng_passagens` | `decisao_por_id` | `usuarios` | Empresas e filiais |
-| `eng_passagens` | `realizada_por_id` | `usuarios` | Empresas e filiais |
-| `eng_passagens` | `solicitante_id` | `usuarios` | Empresas e filiais |
-| `eng_pendencias_tecnicas` | `registrada_por_id` | `usuarios` | Empresas e filiais |
-| `eng_pendencias_tecnicas` | `resolvida_por_id` | `usuarios` | Empresas e filiais |
-| `eng_projetistas` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `eng_reaberturas` | `reaberto_por_id` | `usuarios` | Empresas e filiais |
-| `eng_reagendamentos` | `conferente_id` | `usuarios` | Empresas e filiais |
-| `eng_reagendamentos` | `decidido_por_id` | `usuarios` | Empresas e filiais |
-| `eng_reagendamentos` | `proposto_por_id` | `usuarios` | Empresas e filiais |
-| `eng_revisoes` | `autor_id` | `usuarios` | Empresas e filiais |
-| `eng_revisoes` | `revisor_id` | `usuarios` | Empresas e filiais |
-| `eng_solicitacoes` | `conferente_id` | `usuarios` | Empresas e filiais |
-| `eng_solicitacoes` | `confirmada_por_id` | `usuarios` | Empresas e filiais |
-| `eng_solicitacoes` | `decisao_por_id` | `usuarios` | Empresas e filiais |
-| `eng_solicitacoes` | `solicitante_id` | `usuarios` | Empresas e filiais |
-| `eng_tipos_eletro` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `chat_conversas` | `eng_contrato_id` | `eng_contratos` | Workflow e aprovações (entra) |
 | `log_agendamentos` | `ambiente_id` | `eng_ambientes` | Estoque e logística (entra) |
 | `log_agendamentos` | `contrato_id` | `eng_contratos` | Estoque e logística (entra) |

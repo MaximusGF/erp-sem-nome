@@ -122,8 +122,45 @@ def _aspas(texto: str, n: int = 60) -> str:
     return texto[:n] + ("…" if len(texto) > n else "")
 
 
-def diagrama_er(tabelas: dict, nomes: list[str], todas_colunas: bool) -> str:
-    """erDiagram com as tabelas dadas; vizinhas de fora entram como caixas sem colunas."""
+UBIQUAS = {"usuarios", "coligadas", "filiais"}  # quase toda tabela liga nelas: ficam fora do desenho, ditas em texto
+MAX_GRUPO = 8  # tabelas por diagrama, para caber legível numa página
+
+
+def grupos_do_modulo(nomes: list[str], tabelas: dict) -> list[dict]:
+    """Divide o módulo em grupos pequenos: uma tabela central e as que dependem dela (chave estrangeira para ela).
+    A central se repete como contexto quando tem muitas dependentes; as tabelas soltas vão em blocos por nome."""
+    dentro = set(nomes)
+    filhos: dict[str, list[str]] = defaultdict(list)
+    for o in nomes:
+        for r in tabelas[o]["relacoes"]:
+            if r["tabela"] in dentro and r["tabela"] != o and o not in filhos[r["tabela"]]:
+                filhos[r["tabela"]].append(o)
+    livres, grupos = set(nomes), []
+    for hub in sorted(nomes, key=lambda n: (-len(filhos[n]), n)):
+        dependentes = [f for f in sorted(filhos[hub], key=lambda f: (-len(filhos[f]), f)) if f in livres]
+        if not dependentes:
+            continue
+        proprio = hub in livres
+        livres.discard(hub)
+        for i in range(0, len(dependentes), MAX_GRUPO - 1):
+            fatia = dependentes[i:i + MAX_GRUPO - 1]
+            livres -= set(fatia)
+            grupos.append({"central": hub, "tabelas": [hub] + fatia,
+                           "proprias": ([hub] if proprio and i == 0 else []) + fatia})
+    soltas = sorted(livres)
+    for i in range(0, len(soltas), MAX_GRUPO):
+        fatia = soltas[i:i + MAX_GRUPO]
+        grupos.append({"central": None, "tabelas": fatia, "proprias": fatia})
+    for g in grupos:
+        g["titulo"] = (f"{g['central']} e as tabelas que dependem dela" if g["central"]
+                       else "Tabelas sem ligação direta entre si: " + ", ".join(g["tabelas"][:3]) + ("…" if len(g["tabelas"]) > 3 else ""))
+    return grupos
+
+
+def diagrama_er(tabelas: dict, nomes: list[str], todas_colunas: bool, ignorar: set | None = None,
+                com_externas: bool = True) -> str:
+    """erDiagram com as tabelas dadas; vizinhas de fora entram como caixas sem colunas (com o módulo delas)."""
+    ignorar = UBIQUAS if ignorar is None else ignorar
     dentro = set(nomes)
     linhas = ["erDiagram"]
     externas = set()
@@ -137,7 +174,7 @@ def diagrama_er(tabelas: dict, nomes: list[str], todas_colunas: bool) -> str:
             linhas.append(f"        {c['tipo']} {c['nome']}{(' ' + chave) if chave else ''}{comentario}")
         linhas.append("    }")
         for r in t["relacoes"]:
-            if r["tabela"] not in dentro:
+            if r["tabela"] not in dentro and r["tabela"] not in ignorar and com_externas:
                 externas.add(r["tabela"])
     for nome in sorted(externas):
         linhas.append(f"    {_m(nome)} {{\n        externa {_m(tabelas[nome]['modulo'].lower())}\n    }}")
@@ -145,12 +182,15 @@ def diagrama_er(tabelas: dict, nomes: list[str], todas_colunas: bool) -> str:
     for nome in nomes:
         for r in tabelas[nome]["relacoes"]:
             chave = (r["tabela"], nome, r["coluna"])
-            if chave in vistos:
+            if chave in vistos or (r["tabela"] not in dentro and (r["tabela"] in ignorar or not com_externas)):
                 continue
             vistos.add(chave)
             card = "||--o{" if r["obrigatoria"] else "|o--o{"
             linhas.append(f"    {_m(r['tabela'])} {card} {_m(nome)} : \"{r['coluna']}\"")
     return "\n".join(linhas)
+
+
+FRACAS = ("NUCLEO", "SEGURANCA", "CADASTROS")
 
 
 def diagrama_modulos(tabelas: dict, por_modulo: dict) -> str:
@@ -160,13 +200,25 @@ def diagrama_modulos(tabelas: dict, por_modulo: dict) -> str:
             a, b = t["modulo"], tabelas[r["tabela"]]["modulo"]
             if a != b:
                 pares[(a, b)] += 1
+    fortes = [(a, b, n) for (a, b), n in pares.items() if n >= 5 and b not in FRACAS]
+    usados = {x for a, b, _ in fortes for x in (a, b)}
     linhas = ["flowchart LR"]
-    for mod in sorted(por_modulo):
-        linhas.append(f"    {mod}[\"{NOMES[mod]} · {len(por_modulo[mod])} tabelas\"]")
-    for (a, b), n in sorted(pares.items(), key=lambda x: -x[1]):
-        if n >= 3 or b not in ("NUCLEO", "SEGURANCA", "CADASTROS"):
-            linhas.append(f"    {a} -->|{n}| {b}")
+    for mod in sorted(usados):
+        linhas.append(f"    {mod}[\"{NOMES[mod]}\"]")
+    for a, b, n in sorted(fortes, key=lambda x: -x[2]):
+        linhas.append(f"    {a} -->|{n}| {b}")
     return "\n".join(linhas), pares
+
+
+def ligacoes_fora(tabelas: dict, g: dict) -> list[tuple[str, str, str, str]]:
+    """(tabela, coluna, destino, módulo do destino) das chaves que saem do grupo, sem as ubíquas."""
+    dentro = set(g["tabelas"])
+    return sorted({(n, r["coluna"], r["tabela"], NOMES[tabelas[r["tabela"]]["modulo"]]) for n in g["tabelas"]
+                   for r in tabelas[n]["relacoes"] if r["tabela"] not in dentro and r["tabela"] not in UBIQUAS})
+
+
+NOTA_UBIQUAS = ("As ligações com `usuarios` (quem criou, aprovou ou é responsável), `coligadas` (empresa) e `filiais` "
+                "ficam fora dos desenhos, porque quase toda tabela tem; elas aparecem como FK na caixa e no dicionário.")
 
 
 # ---- Markdown ------------------------------------------------------------------------------------------------------
@@ -175,24 +227,32 @@ def md_modulo(mod: str, nomes: list[str], tabelas: dict) -> str:
     total_cols = sum(len(tabelas[n]["colunas"]) for n in nomes)
     total_fks = sum(len(tabelas[n]["relacoes"]) for n in nomes)
     saem = sorted({(n, r["coluna"], r["tabela"]) for n in nomes for r in tabelas[n]["relacoes"]
-                   if tabelas[r["tabela"]]["modulo"] != mod})
+                   if tabelas[r["tabela"]]["modulo"] != mod and r["tabela"] not in UBIQUAS})
     entram = sorted({(o, r["coluna"], r["tabela"]) for o, t in tabelas.items() if t["modulo"] != mod
                      for r in t["relacoes"] if r["tabela"] in nomes})
+    grupos = grupos_do_modulo(nomes, tabelas)
     p = [f"# {NOMES[mod]}", "",
-         f"{len(nomes)} tabelas, {total_cols} colunas, {total_fks} chaves estrangeiras. "
+         f"{len(nomes)} tabelas, {total_cols} colunas, {total_fks} chaves estrangeiras, em {len(grupos)} diagramas. "
          "Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.", "",
          "[← Visão geral](README.md) · [Visualizador interativo](visualizador.html#" + mod + ")", "",
          "## Tabelas", "", "| Tabela | O que guarda | Colunas |", "|---|---|---|"]
     for n in nomes:
         t = tabelas[n]
         p.append(f"| [`{n}`](#{slug(n)}) | {t['descricao'].replace('|', '/')} | {len(t['colunas'])} |")
-    p += ["", "## Diagrama de entidades e relacionamentos", "",
-          "Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no "
-          "dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é "
-          "obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.", "",
-          f"![Diagrama ER: {NOMES[mod]}](diagramas/{slug(mod)}.svg)", "",
-          "<details><summary>Código do diagrama (Mermaid)</summary>", "",
-          "```mermaid", diagrama_er(tabelas, nomes, todas_colunas=False), "```", "", "</details>", ""]
+    p += ["", "## Diagramas de entidades e relacionamentos", "",
+          "O módulo está dividido em grupos: uma tabela central e as que dependem dela. Cada caixa mostra as chaves "
+          "(PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário. As ligações com "
+          "tabelas de fora do grupo vêm listadas abaixo de cada diagrama. Linha `||--o{`: ligação obrigatória; `|o--o{`: opcional. O rótulo é a "
+          "coluna que liga.", "", NOTA_UBIQUAS, ""]
+    for i, g in enumerate(grupos, start=1):
+        p += [f"### {i}. {g['titulo']}", "", f"![{g['titulo']}](diagramas/{slug(mod)}-{i}.svg)", "",
+              "<details><summary>Código do diagrama (Mermaid)</summary>", "",
+              "```mermaid", diagrama_er(tabelas, g["tabelas"], todas_colunas=False, com_externas=False), "```", "",
+              "</details>", ""]
+        fora = ligacoes_fora(tabelas, g)
+        if fora:
+            p += ["Ligações deste grupo com tabelas de fora do desenho: " + "; ".join(
+                f"`{a}.{c}` → `{d}` ({m})" for a, c, d, m in fora) + ".", ""]
     if saem or entram:
         p += ["## Ligações com outros módulos", "", "| De | Coluna | Para | Módulo |", "|---|---|---|---|"]
         for o, c, d in saem:
@@ -234,12 +294,13 @@ def md_readme(tabelas: dict, por_modulo: dict, fluxo: str, pares: Counter) -> st
         p.append(f"| [{NOMES[mod]}]({slug(mod)}.md) | {len(ns)} | {sum(len(tabelas[n]['colunas']) for n in ns)} | "
                  f"{sum(len(tabelas[n]['relacoes']) for n in ns)} |")
     p += ["", "## Como os módulos se ligam", "",
-          "Cada seta é um conjunto de chaves estrangeiras de um módulo para outro (o número é quantas). Ligações "
-          "com Núcleo, Segurança e Cadastros com menos de 3 chaves ficam de fora do desenho para ele ser legível; "
-          "estão nos arquivos de cada módulo.", "", "![Como os módulos se ligam](diagramas/visao-geral.svg)", "",
+          "O desenho mostra só as ligações fortes (5 chaves estrangeiras ou mais, sem contar Núcleo, Segurança e "
+          "Cadastros, que quase todo módulo usa). A lista completa está na tabela logo abaixo.", "", "![Como os módulos se ligam](diagramas/visao-geral.svg)", "",
           "<details><summary>Código do diagrama (Mermaid)</summary>", "", "```mermaid", fluxo, "```", "", "</details>", "",
           "O documento completo para ler ou imprimir está em [Modelo-de-dados-do-ERP.pdf](Modelo-de-dados-do-ERP.pdf) "
           "(visão geral, o diagrama de cada módulo e o dicionário de todas as tabelas).", "",
+          "### Todas as ligações entre módulos", "", "| De | Para | Chaves estrangeiras |", "|---|---|---|",
+          *[f"| {NOMES[a]} | {NOMES[b]} | {n} |" for (a, b), n in sorted(pares.items(), key=lambda x: (-x[1], x[0]))], "",
           "## Tabelas mais referenciadas", "", "| Tabela | Módulo | Chaves que apontam para ela |", "|---|---|---|"]
     for nome, n in mais_ligadas:
         p.append(f"| `{nome}` | {NOMES[tabelas[nome]['modulo']]} | {n} |")
@@ -299,18 +360,19 @@ $('#resumo').textContent = `${Object.keys(T).length} tabelas, ${totalCols} colun
 const mods = Object.entries(M).sort((a, b) => a[1].nome.localeCompare(b[1].nome));
 $('#modulo').innerHTML = '<option value="">Todos os módulos</option>' + mods.map(([k, m]) => `<option value="${k}">${m.nome} (${m.tabelas.length})</option>`).join('');
 function er(nomes, todas) {
+  const UB = new Set(['usuarios', 'coligadas', 'filiais']);  // ligações que quase toda tabela tem: fora do desenho
   const dentro = new Set(nomes), ext = new Set(), L = ['erDiagram'];
   for (const n of nomes) {
     const t = T[n]; L.push(`  ${nomeOk(n)} {`);
     for (const c of (todas ? t.colunas : t.colunas.filter(c => c.chaves.length)))
       L.push(`    ${c.tipo} ${c.nome}${c.chaves.length ? ' ' + c.chaves.join(',') : ''}${todas ? ` "${aspas(c.descricao)}"` : ''}`);
     L.push('  }');
-    t.relacoes.forEach(r => { if (!dentro.has(r.tabela)) ext.add(r.tabela) });
+    t.relacoes.forEach(r => { if (!dentro.has(r.tabela) && !UB.has(r.tabela)) ext.add(r.tabela) });
   }
   for (const n of ext) L.push(`  ${nomeOk(n)} {\\n    externa ${T[n].modulo.toLowerCase()}\\n  }`);
   const vistos = new Set();
   for (const n of nomes) for (const r of T[n].relacoes) {
-    const k = r.tabela + '>' + n + '>' + r.coluna; if (vistos.has(k)) continue; vistos.add(k);
+    const k = r.tabela + '>' + n + '>' + r.coluna; if (vistos.has(k) || (UB.has(r.tabela) && !dentro.has(r.tabela))) continue; vistos.add(k);
     L.push(`  ${nomeOk(r.tabela)} ${r.obrigatoria ? '||--o{' : '|o--o{'} ${nomeOk(n)} : "${r.coluna}"`);
   }
   return L.join('\\n');
@@ -388,56 +450,84 @@ def esc(s) -> str:
 
 
 def documento(tabelas: dict, por_modulo: dict, pares: Counter) -> str:
-    """Versão para impressão (vira o PDF): capa, visão geral, e por módulo o diagrama e o dicionário."""
+    """Versão para impressão (vira o PDF): capa, visão geral e, por módulo, cada grupo numa página com o diagrama e
+    o dicionário das tabelas do grupo, em tamanho de leitura."""
     total_cols = sum(len(t["colunas"]) for t in tabelas.values())
     total_fks = sum(len(t["relacoes"]) for t in tabelas.values())
     ordem = sorted(por_modulo, key=lambda m: -len(por_modulo[m]))
     h = ["""<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Modelo de dados do ERP</title><style>
-@page{size:A3 landscape;margin:14mm}body{font:10.5pt/1.4 system-ui,Segoe UI,sans-serif;color:#2b2a26}
-h1{font-size:22pt;margin:0 0 6mm}h2{font-size:15pt;margin:8mm 0 3mm;color:#5e5b3f}h3{font-size:11.5pt;margin:5mm 0 1mm}
-.capa{height:240mm;display:flex;flex-direction:column;justify-content:center}.capa h1{font-size:34pt}.capa p{font-size:14pt;color:#5e5b3f}
-.modulo{page-break-before:always}.diagrama{width:100%;max-height:250mm;object-fit:contain;border:1px solid #e4dfd3;margin:2mm 0 5mm}
-table{border-collapse:collapse;width:100%;margin:1mm 0 4mm;page-break-inside:auto}tr{page-break-inside:avoid}
-th,td{border:1px solid #d9d3c4;padding:1.2mm 2mm;text-align:left;vertical-align:top;font-size:9pt}th{background:#efe9dc}
-code{font-size:8.8pt}.muted{color:#6f6a5c}.tabela{page-break-inside:avoid}
+@page{size:A3 landscape;margin:14mm}body{font:11pt/1.45 system-ui,Segoe UI,sans-serif;color:#2b2a26}
+h1{font-size:24pt;margin:0 0 5mm}h2{font-size:16pt;margin:6mm 0 3mm;color:#5e5b3f}h3{font-size:12.5pt;margin:5mm 0 1mm}
+.capa{height:240mm;display:flex;flex-direction:column;justify-content:center}.capa h1{font-size:36pt}.capa p{font-size:15pt;color:#5e5b3f}
+.pagina{page-break-before:always}
+.diagrama{display:block;max-width:100%;max-height:235mm;margin:3mm auto 6mm;border:1px solid #e4dfd3;padding:3mm}
+table{border-collapse:collapse;width:100%;margin:1mm 0 4mm}tr{page-break-inside:avoid}
+th,td{border:1px solid #d9d3c4;padding:1.5mm 2.2mm;text-align:left;vertical-align:top;font-size:10pt}th{background:#efe9dc}
+code{font-size:9.8pt}.muted{color:#6f6a5c}.cols{columns:2;column-gap:10mm}
 </style></head><body>""",
          f"""<div class="capa"><h1>Modelo de dados do ERP do Grupo IJP</h1>
 <p>Entidades e relacionamentos de todo o sistema</p>
-<p>{len(tabelas)} tabelas · {total_cols} colunas · {total_fks} chaves estrangeiras · {len(por_modulo)} grupos</p>
+<p>{len(tabelas)} tabelas · {total_cols} colunas · {total_fks} chaves estrangeiras · {len(por_modulo)} módulos</p>
 <p class="muted">Gerado do código-fonte por backend/tools/gerar_modelo_dados.py</p></div>""",
-         '<div class="modulo"><h1>Visão geral</h1><h2>Módulos</h2><table><tr><th>Módulo</th><th>Tabelas</th><th>Colunas</th>'
-         '<th>Chaves estrangeiras</th></tr>']
+         '<div class="pagina"><h1>Visão geral</h1><h2>Módulos</h2><table><tr><th>Módulo</th><th>Tabelas</th><th>Colunas</th>'
+         '<th>Chaves estrangeiras</th><th>Diagramas</th></tr>']
+    grupos_por = {m: grupos_do_modulo(por_modulo[m], tabelas) for m in ordem}
     for mod in ordem:
         ns = por_modulo[mod]
         h.append(f"<tr><td>{esc(NOMES[mod])}</td><td>{len(ns)}</td><td>{sum(len(tabelas[n]['colunas']) for n in ns)}</td>"
-                 f"<td>{sum(len(tabelas[n]['relacoes']) for n in ns)}</td></tr>")
-    h.append('</table><h2>Como os módulos se ligam</h2><p class="muted">Cada seta é um conjunto de chaves estrangeiras de um '
-             'módulo para outro; o número é quantas.</p><img class="diagrama" src="diagramas/visao-geral.svg"></div>')
+                 f"<td>{sum(len(tabelas[n]['relacoes']) for n in ns)}</td><td>{len(grupos_por[mod])}</td></tr>")
+    h.append('</table><h2>Como ler os diagramas</h2><p>Cada módulo é dividido em grupos pequenos: uma tabela central e '
+             'as que dependem dela. Cada caixa mostra as chaves: PK (chave primária), FK (aponta para outra tabela) e UK '
+             '(valor único). As ligações com tabelas de fora do grupo vêm listadas abaixo de cada diagrama. Na linha, a ponta com '
+             'dois traços indica ligação obrigatória e a com círculo, opcional; o rótulo é a coluna que liga.</p>'
+             f'<p>{esc(NOTA_UBIQUAS.replace("`", ""))}</p></div>')
+    h.append('<div class="pagina"><h1>Como os módulos se ligam</h1><p class="muted">Só as ligações fortes: 5 chaves '
+             'estrangeiras ou mais, sem contar Núcleo, Segurança e Cadastros, que quase todo módulo usa. O número na seta '
+             'é quantas chaves.</p><img class="diagrama" src="diagramas/visao-geral.svg"></div>')
+    h.append('<div class="pagina"><h1>Todas as ligações entre módulos</h1><div class="cols"><table><tr><th>De</th>'
+             '<th>Para</th><th>Chaves</th></tr>')
+    for (a, b), n in sorted(pares.items(), key=lambda x: (-x[1], x[0])):
+        h.append(f"<tr><td>{esc(NOMES[a])}</td><td>{esc(NOMES[b])}</td><td>{n}</td></tr>")
+    h.append("</table></div></div>")
+
+    def dicionario(n: str) -> str:
+        t = tabelas[n]
+        linhas = [f'<h3>{esc(n)}</h3><p class="muted">{esc(t["descricao"])}</p>'
+                  "<table><tr><th>Coluna</th><th>Tipo</th><th>Obrigatória</th><th>Chave</th><th>Padrão</th>"
+                  "<th>Descrição</th></tr>"]
+        for c in t["colunas"]:
+            chave = " ".join(c["chaves"]) + (f" → {c['fk']}" if c["fk"] else "") + \
+                (f" (ao excluir: {c['ao_excluir']})" if c["ao_excluir"] else "") + (" · índice" if c["indice"] else "")
+            linhas.append(f"<tr><td><code>{esc(c['nome'])}</code></td><td>{esc(c['tipo_completo'])}</td>"
+                          f"<td>{'não' if c['nulo'] else 'sim'}</td><td>{esc(chave.strip())}</td>"
+                          f"<td>{esc(c['padrao'])}</td><td>{esc(c['descricao'])}</td></tr>")
+        if t["unicas_compostas"]:
+            linhas.append("</table><p class='muted'>Únicas em conjunto: "
+                          + esc("; ".join("(" + ", ".join(u) + ")" for u in t["unicas_compostas"])) + "</p>")
+        else:
+            linhas.append("</table>")
+        return "".join(linhas)
+
     for mod in ordem:
-        ns = por_modulo[mod]
-        h.append(f'<div class="modulo"><h1>{esc(NOMES[mod])}</h1><p class="muted">{len(ns)} tabelas, '
+        ns, grupos = por_modulo[mod], grupos_por[mod]
+        h.append(f'<div class="pagina"><h1>{esc(NOMES[mod])}</h1><p class="muted">{len(ns)} tabelas, '
                  f'{sum(len(tabelas[n]["colunas"]) for n in ns)} colunas, {sum(len(tabelas[n]["relacoes"]) for n in ns)} '
-                 'chaves estrangeiras. Caixas com "externa" são tabelas de outro módulo; linha cheia na ponta: ligação '
-                 'obrigatória; círculo: opcional; o rótulo é a coluna que liga.</p>'
-                 f'<img class="diagrama" src="diagramas/{slug(mod)}.svg"><h2>Tabelas</h2>'
-                 '<table><tr><th>Tabela</th><th>O que guarda</th><th>Colunas</th></tr>')
+                 f'chaves estrangeiras, em {len(grupos)} diagramas.</p><table><tr><th>Tabela</th><th>O que guarda</th>'
+                 '<th>Colunas</th><th>Diagrama</th></tr>')
+        onde = {n: i for i, g in enumerate(grupos, start=1) for n in g["proprias"]}
         for n in ns:
             h.append(f"<tr><td><code>{esc(n)}</code></td><td>{esc(tabelas[n]['descricao'])}</td>"
-                     f"<td>{len(tabelas[n]['colunas'])}</td></tr>")
-        h.append("</table><h2>Dicionário</h2>")
-        for n in ns:
-            t = tabelas[n]
-            h.append(f'<div class="tabela"><h3>{esc(n)}</h3><p class="muted">{esc(t["descricao"])}</p>'
-                     "<table><tr><th>Coluna</th><th>Tipo</th><th>Obrigatória</th><th>Chave</th><th>Padrão</th>"
-                     "<th>Descrição</th></tr>")
-            for c in t["colunas"]:
-                chave = " ".join(c["chaves"]) + (f" → {c['fk']}" if c["fk"] else "") + \
-                    (f" (ao excluir: {c['ao_excluir']})" if c["ao_excluir"] else "") + (" · índice" if c["indice"] else "")
-                h.append(f"<tr><td><code>{esc(c['nome'])}</code></td><td>{esc(c['tipo_completo'])}</td>"
-                         f"<td>{'não' if c['nulo'] else 'sim'}</td><td>{esc(chave.strip())}</td><td>{esc(c['padrao'])}</td>"
-                         f"<td>{esc(c['descricao'])}</td></tr>")
-            h.append("</table></div>")
-        h.append("</div>")
+                     f"<td>{len(tabelas[n]['colunas'])}</td><td>{onde.get(n, '')}</td></tr>")
+        h.append("</table></div>")
+        for i, g in enumerate(grupos, start=1):
+            h.append(f'<div class="pagina"><h2>{esc(NOMES[mod])} · diagrama {i} de {len(grupos)}</h2>'
+                     f'<p class="muted">{esc(g["titulo"])}</p><img class="diagrama" src="diagramas/{slug(mod)}-{i}.svg">')
+            fora = ligacoes_fora(tabelas, g)
+            if fora:
+                h.append('<p class="muted"><b>Ligações com tabelas de fora do desenho:</b> ' + esc("; ".join(
+                    f"{a}.{c} → {d} ({m})" for a, c, d, m in fora)) + ".</p>")
+            h.extend(dicionario(n) for n in g["proprias"])
+            h.append("</div>")
     h.append("</body></html>")
     return "\n".join(h)
 
@@ -457,7 +547,12 @@ def main() -> None:
     (SAIDA / "visualizador.html").write_text(html(tabelas, dict(por_modulo)), encoding="utf-8", newline="\n")
     # diagramas a desenhar (tools/renderizar_modelo_dados.mjs gera os SVG e o PDF) e a versão para impressão
     (SAIDA / "diagramas").mkdir(exist_ok=True)
-    fontes = {"visao-geral": fluxo, **{slug(m): diagrama_er(tabelas, ns, todas_colunas=False) for m, ns in por_modulo.items()}}
+    for antigo in (SAIDA / "diagramas").glob("*.svg"):
+        antigo.unlink()
+    fontes = {"visao-geral": fluxo}
+    for m, ns in por_modulo.items():
+        for i, g in enumerate(grupos_do_modulo(ns, tabelas), start=1):
+            fontes[f"{slug(m)}-{i}"] = diagrama_er(tabelas, g["tabelas"], todas_colunas=False, com_externas=False)
     (SAIDA / "diagramas" / "fontes.json").write_text(json.dumps(fontes, ensure_ascii=False, indent=1), encoding="utf-8",
                                                      newline="\n")
     (SAIDA / "documento.html").write_text(documento(tabelas, por_modulo, pares), encoding="utf-8", newline="\n")

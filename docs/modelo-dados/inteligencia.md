@@ -1,6 +1,6 @@
 # Inteligência (compromissos, riscos e promessas)
 
-11 tabelas, 162 colunas, 34 chaves estrangeiras. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
+11 tabelas, 162 colunas, 34 chaves estrangeiras, em 4 diagramas. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
 
 [← Visão geral](README.md) · [Visualizador interativo](visualizador.html#INTELIGENCIA)
 
@@ -20,11 +20,50 @@
 | [`int_riscos`](#int-riscos) | Int riscos | 18 |
 | [`int_simulacoes`](#int-simulacoes) | Int simulacoes | 15 |
 
-## Diagrama de entidades e relacionamentos
+## Diagramas de entidades e relacionamentos
 
-Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
+O módulo está dividido em grupos: uma tabela central e as que dependem dela. Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário. As ligações com tabelas de fora do grupo vêm listadas abaixo de cada diagrama. Linha `||--o{`: ligação obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
-![Diagrama ER: Inteligência (compromissos, riscos e promessas)](diagramas/inteligencia.svg)
+As ligações com `usuarios` (quem criou, aprovou ou é responsável), `coligadas` (empresa) e `filiais` ficam fora dos desenhos, porque quase toda tabela tem; elas aparecem como FK na caixa e no dicionário.
+
+### 1. int_promessas e as tabelas que dependem dela
+
+![int_promessas e as tabelas que dependem dela](diagramas/inteligencia-1.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    int_promessas {
+        int id PK
+        int coligada_id FK
+        int filial_id FK
+        int produto_id FK
+        int local_id FK
+        int aprovada_por_id FK
+        int criado_por_id FK
+    }
+    int_comunicados_prazo {
+        int id PK
+        int coligada_id FK
+        int promessa_id FK
+        int cliente_id FK
+    }
+    int_promessas_versoes {
+        int id PK
+        int promessa_id FK
+    }
+    int_promessas ||--o{ int_comunicados_prazo : "promessa_id"
+    int_promessas ||--o{ int_promessas_versoes : "promessa_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `int_comunicados_prazo.cliente_id` → `parceiros` (Cadastros); `int_promessas.local_id` → `locais_estoque` (Estoque e logística); `int_promessas.produto_id` → `produtos` (Cadastros).
+
+### 2. int_compromissos e as tabelas que dependem dela
+
+![int_compromissos e as tabelas que dependem dela](diagramas/inteligencia-2.svg)
 
 <details><summary>Código do diagrama (Mermaid)</summary>
 
@@ -37,11 +76,34 @@ erDiagram
         int dossie_id FK
         int executor_id FK
     }
-    int_comunicados_prazo {
+    int_dependencias {
+        int id PK
+        int predecessor_id FK
+        int sucessor_id FK
+        int criado_por_id FK
+    }
+    int_compromissos ||--o{ int_dependencias : "predecessor_id"
+    int_compromissos ||--o{ int_dependencias : "sucessor_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `int_compromissos.dossie_id` → `cml_dossies` (Comercial, CRM e serviços).
+
+### 3. int_regras_configurador e as tabelas que dependem dela
+
+![int_regras_configurador e as tabelas que dependem dela](diagramas/inteligencia-3.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    int_regras_configurador {
         int id PK
         int coligada_id FK
-        int promessa_id FK
-        int cliente_id FK
+        int marca_id FK
+        int publicada_por_id FK
+        int criada_por_id FK
     }
     int_configuracoes {
         int id PK
@@ -50,12 +112,21 @@ erDiagram
         int produto_base_id FK
         int criada_por_id FK
     }
-    int_dependencias {
-        int id PK
-        int predecessor_id FK
-        int sucessor_id FK
-        int criado_por_id FK
-    }
+    int_regras_configurador ||--o{ int_configuracoes : "regra_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `int_configuracoes.produto_base_id` → `produtos` (Cadastros); `int_regras_configurador.marca_id` → `cad_marcas` (Cadastros).
+
+### 4. Tabelas sem ligação direta entre si: int_grafo_versoes, int_passaportes, int_riscos…
+
+![Tabelas sem ligação direta entre si: int_grafo_versoes, int_passaportes, int_riscos…](diagramas/inteligencia-4.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     int_grafo_versoes {
         int id PK
         int dossie_id FK
@@ -69,26 +140,6 @@ erDiagram
         int fornecedor_id FK
         int cliente_id FK
     }
-    int_promessas {
-        int id PK
-        int coligada_id FK
-        int filial_id FK
-        int produto_id FK
-        int local_id FK
-        int aprovada_por_id FK
-        int criado_por_id FK
-    }
-    int_promessas_versoes {
-        int id PK
-        int promessa_id FK
-    }
-    int_regras_configurador {
-        int id PK
-        int coligada_id FK
-        int marca_id FK
-        int publicada_por_id FK
-        int criada_por_id FK
-    }
     int_riscos {
         int id PK
         varchar uuid UK
@@ -101,100 +152,26 @@ erDiagram
         int dossie_id FK
         int criado_por_id FK
     }
-    cad_marcas {
-        externa cadastros
-    }
-    cml_dossies {
-        externa comercial
-    }
-    coligadas {
-        externa nucleo
-    }
-    filiais {
-        externa nucleo
-    }
-    locais_estoque {
-        externa estoque
-    }
-    parceiros {
-        externa cadastros
-    }
-    produtos {
-        externa cadastros
-    }
-    usuarios {
-        externa nucleo
-    }
-    coligadas ||--o{ int_compromissos : "coligada_id"
-    cml_dossies ||--o{ int_compromissos : "dossie_id"
-    usuarios |o--o{ int_compromissos : "executor_id"
-    parceiros |o--o{ int_comunicados_prazo : "cliente_id"
-    coligadas ||--o{ int_comunicados_prazo : "coligada_id"
-    int_promessas ||--o{ int_comunicados_prazo : "promessa_id"
-    coligadas ||--o{ int_configuracoes : "coligada_id"
-    usuarios ||--o{ int_configuracoes : "criada_por_id"
-    produtos ||--o{ int_configuracoes : "produto_base_id"
-    int_regras_configurador ||--o{ int_configuracoes : "regra_id"
-    usuarios ||--o{ int_dependencias : "criado_por_id"
-    int_compromissos ||--o{ int_dependencias : "predecessor_id"
-    int_compromissos ||--o{ int_dependencias : "sucessor_id"
-    usuarios |o--o{ int_grafo_versoes : "criado_por_id"
-    cml_dossies ||--o{ int_grafo_versoes : "dossie_id"
-    parceiros |o--o{ int_passaportes : "cliente_id"
-    coligadas ||--o{ int_passaportes : "coligada_id"
-    parceiros |o--o{ int_passaportes : "fornecedor_id"
-    produtos ||--o{ int_passaportes : "produto_id"
-    usuarios |o--o{ int_promessas : "aprovada_por_id"
-    coligadas ||--o{ int_promessas : "coligada_id"
-    usuarios ||--o{ int_promessas : "criado_por_id"
-    filiais ||--o{ int_promessas : "filial_id"
-    locais_estoque ||--o{ int_promessas : "local_id"
-    produtos ||--o{ int_promessas : "produto_id"
-    int_promessas ||--o{ int_promessas_versoes : "promessa_id"
-    coligadas ||--o{ int_regras_configurador : "coligada_id"
-    usuarios ||--o{ int_regras_configurador : "criada_por_id"
-    cad_marcas |o--o{ int_regras_configurador : "marca_id"
-    usuarios |o--o{ int_regras_configurador : "publicada_por_id"
-    coligadas ||--o{ int_riscos : "coligada_id"
-    usuarios |o--o{ int_riscos : "responsavel_id"
-    usuarios ||--o{ int_simulacoes : "criado_por_id"
-    cml_dossies ||--o{ int_simulacoes : "dossie_id"
 ```
 
 </details>
+
+Ligações deste grupo com tabelas de fora do desenho: `int_grafo_versoes.dossie_id` → `cml_dossies` (Comercial, CRM e serviços); `int_passaportes.cliente_id` → `parceiros` (Cadastros); `int_passaportes.fornecedor_id` → `parceiros` (Cadastros); `int_passaportes.produto_id` → `produtos` (Cadastros); `int_simulacoes.dossie_id` → `cml_dossies` (Comercial, CRM e serviços).
 
 ## Ligações com outros módulos
 
 | De | Coluna | Para | Módulo |
 |---|---|---|---|
-| `int_compromissos` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `int_compromissos` | `dossie_id` | `cml_dossies` | Comercial, CRM e serviços |
-| `int_compromissos` | `executor_id` | `usuarios` | Empresas e filiais |
 | `int_comunicados_prazo` | `cliente_id` | `parceiros` | Cadastros |
-| `int_comunicados_prazo` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `int_configuracoes` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `int_configuracoes` | `criada_por_id` | `usuarios` | Empresas e filiais |
 | `int_configuracoes` | `produto_base_id` | `produtos` | Cadastros |
-| `int_dependencias` | `criado_por_id` | `usuarios` | Empresas e filiais |
-| `int_grafo_versoes` | `criado_por_id` | `usuarios` | Empresas e filiais |
 | `int_grafo_versoes` | `dossie_id` | `cml_dossies` | Comercial, CRM e serviços |
 | `int_passaportes` | `cliente_id` | `parceiros` | Cadastros |
-| `int_passaportes` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `int_passaportes` | `fornecedor_id` | `parceiros` | Cadastros |
 | `int_passaportes` | `produto_id` | `produtos` | Cadastros |
-| `int_promessas` | `aprovada_por_id` | `usuarios` | Empresas e filiais |
-| `int_promessas` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `int_promessas` | `criado_por_id` | `usuarios` | Empresas e filiais |
-| `int_promessas` | `filial_id` | `filiais` | Empresas e filiais |
 | `int_promessas` | `local_id` | `locais_estoque` | Estoque e logística |
 | `int_promessas` | `produto_id` | `produtos` | Cadastros |
-| `int_regras_configurador` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `int_regras_configurador` | `criada_por_id` | `usuarios` | Empresas e filiais |
 | `int_regras_configurador` | `marca_id` | `cad_marcas` | Cadastros |
-| `int_regras_configurador` | `publicada_por_id` | `usuarios` | Empresas e filiais |
-| `int_riscos` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `int_riscos` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `int_simulacoes` | `criado_por_id` | `usuarios` | Empresas e filiais |
 | `int_simulacoes` | `dossie_id` | `cml_dossies` | Comercial, CRM e serviços |
 | `crm_orcamento_itens` | `configuracao_id` | `int_configuracoes` | Comercial, CRM e serviços (entra) |
 

@@ -1,6 +1,6 @@
 # Marketing, showroom e expansão
 
-4 tabelas, 36 colunas, 10 chaves estrangeiras. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
+4 tabelas, 36 colunas, 10 chaves estrangeiras, em 1 diagramas. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
 
 [← Visão geral](README.md) · [Visualizador interativo](visualizador.html#MARKETING)
 
@@ -13,16 +13,27 @@
 | [`exp_itens`](#exp-itens) | Exp itens | 6 |
 | [`exp_registros`](#exp-registros) | Exp registros | 13 |
 
-## Diagrama de entidades e relacionamentos
+## Diagramas de entidades e relacionamentos
 
-Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
+O módulo está dividido em grupos: uma tabela central e as que dependem dela. Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário. As ligações com tabelas de fora do grupo vêm listadas abaixo de cada diagrama. Linha `||--o{`: ligação obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
-![Diagrama ER: Marketing, showroom e expansão](diagramas/marketing.svg)
+As ligações com `usuarios` (quem criou, aprovou ou é responsável), `coligadas` (empresa) e `filiais` ficam fora dos desenhos, porque quase toda tabela tem; elas aparecem como FK na caixa e no dicionário.
+
+### 1. exp_registros e as tabelas que dependem dela
+
+![exp_registros e as tabelas que dependem dela](diagramas/marketing-1.svg)
 
 <details><summary>Código do diagrama (Mermaid)</summary>
 
 ```mermaid
 erDiagram
+    exp_registros {
+        int id PK
+        int coligada_id FK
+        int filial_id FK
+        int responsavel_id FK
+        int criado_por_id FK
+    }
     exp_anexos {
         int id PK
         int registro_id FK
@@ -38,47 +49,12 @@ erDiagram
         int registro_id FK
         int criado_por_id FK
     }
-    exp_registros {
-        int id PK
-        int coligada_id FK
-        int filial_id FK
-        int responsavel_id FK
-        int criado_por_id FK
-    }
-    coligadas {
-        externa nucleo
-    }
-    filiais {
-        externa nucleo
-    }
-    usuarios {
-        externa nucleo
-    }
-    usuarios ||--o{ exp_anexos : "enviado_por_id"
     exp_registros ||--o{ exp_anexos : "registro_id"
     exp_registros ||--o{ exp_eventos : "registro_id"
-    usuarios |o--o{ exp_eventos : "usuario_id"
-    usuarios ||--o{ exp_itens : "criado_por_id"
     exp_registros ||--o{ exp_itens : "registro_id"
-    coligadas ||--o{ exp_registros : "coligada_id"
-    usuarios ||--o{ exp_registros : "criado_por_id"
-    filiais |o--o{ exp_registros : "filial_id"
-    usuarios |o--o{ exp_registros : "responsavel_id"
 ```
 
 </details>
-
-## Ligações com outros módulos
-
-| De | Coluna | Para | Módulo |
-|---|---|---|---|
-| `exp_anexos` | `enviado_por_id` | `usuarios` | Empresas e filiais |
-| `exp_eventos` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `exp_itens` | `criado_por_id` | `usuarios` | Empresas e filiais |
-| `exp_registros` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `exp_registros` | `criado_por_id` | `usuarios` | Empresas e filiais |
-| `exp_registros` | `filial_id` | `filiais` | Empresas e filiais |
-| `exp_registros` | `responsavel_id` | `usuarios` | Empresas e filiais |
 
 ## Dicionário das tabelas
 

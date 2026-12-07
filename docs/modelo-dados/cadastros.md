@@ -1,6 +1,6 @@
 # Cadastros
 
-44 tabelas, 423 colunas, 80 chaves estrangeiras. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
+44 tabelas, 423 colunas, 80 chaves estrangeiras, em 10 diagramas. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
 
 [← Visão geral](README.md) · [Visualizador interativo](visualizador.html#CADASTROS)
 
@@ -53,25 +53,37 @@
 | [`regioes`](#regioes) | Regioes | 6 |
 | [`vendedores`](#vendedores) | Vendedores. | 9 |
 
-## Diagrama de entidades e relacionamentos
+## Diagramas de entidades e relacionamentos
 
-Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
+O módulo está dividido em grupos: uma tabela central e as que dependem dela. Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário. As ligações com tabelas de fora do grupo vêm listadas abaixo de cada diagrama. Linha `||--o{`: ligação obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
-![Diagrama ER: Cadastros](diagramas/cadastros.svg)
+As ligações com `usuarios` (quem criou, aprovou ou é responsável), `coligadas` (empresa) e `filiais` ficam fora dos desenhos, porque quase toda tabela tem; elas aparecem como FK na caixa e no dicionário.
+
+### 1. parceiros e as tabelas que dependem dela
+
+![parceiros e as tabelas que dependem dela](diagramas/cadastros-1.svg)
 
 <details><summary>Código do diagrama (Mermaid)</summary>
 
 ```mermaid
 erDiagram
+    parceiros {
+        int id PK
+        int coligada_id FK
+        varchar cpf_cnpj UK
+        int grupo_id FK
+        int regiao_id FK
+    }
+    cad_marcas {
+        int id PK
+        int coligada_id FK
+        varchar codigo UK
+        int fabricante_id FK
+    }
     cad_aliases_parceiro {
         int id PK
         int principal_id FK
         int alias_id FK
-    }
-    cad_avaliacoes_qualidade {
-        int id PK
-        int regra_id FK
-        int usuario_id FK
     }
     cad_bloqueios_credito {
         int id PK
@@ -79,45 +91,15 @@ erDiagram
         int usuario_id FK
         int desbloqueado_por FK
     }
-    cad_casos {
-        int id PK
-        int coligada_id FK
-        int responsavel_id FK
-        int solicitante_id FK
-        int homologado_por_id FK
-        int publicado_por_id FK
-    }
-    cad_classificacao_uf {
-        int id PK
-        int classificacao_id FK
-    }
-    cad_classificacoes_fiscais {
-        int id PK
-        varchar codigo UK
-    }
     cad_cliente_perfil {
         int id PK
         int parceiro_id FK,UK
         int vendedor_id FK
         int condicao_id FK
     }
-    cad_colecoes {
-        int id PK
-        int coligada_id FK
-        varchar codigo UK
-        int marca_id FK
-    }
-    cad_conflitos_dados {
-        int id PK
-        int decidido_por_id FK
-    }
     cad_contatos {
         int id PK
         int parceiro_id FK
-    }
-    cad_conversoes_unidade {
-        int id PK
-        int produto_id FK
     }
     cad_enderecos {
         int id PK
@@ -129,11 +111,35 @@ erDiagram
         int b_id FK
         int usuario_id FK
     }
-    cad_familias {
+    parceiros |o--o{ cad_marcas : "fabricante_id"
+    parceiros ||--o{ cad_aliases_parceiro : "alias_id"
+    parceiros ||--o{ cad_aliases_parceiro : "principal_id"
+    parceiros ||--o{ cad_bloqueios_credito : "parceiro_id"
+    parceiros ||--o{ cad_cliente_perfil : "parceiro_id"
+    parceiros ||--o{ cad_contatos : "parceiro_id"
+    parceiros ||--o{ cad_enderecos : "parceiro_id"
+    parceiros ||--o{ cad_falsos_positivos : "a_id"
+    parceiros ||--o{ cad_falsos_positivos : "b_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `cad_cliente_perfil.condicao_id` → `condicoes_pagamento` (Cadastros); `cad_cliente_perfil.vendedor_id` → `vendedores` (Cadastros); `parceiros.grupo_id` → `grupos_parceiro` (Cadastros); `parceiros.regiao_id` → `regioes` (Cadastros).
+
+### 2. parceiros e as tabelas que dependem dela
+
+![parceiros e as tabelas que dependem dela](diagramas/cadastros-2.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    parceiros {
         int id PK
         int coligada_id FK
-        varchar codigo UK
-        int pai_id FK
+        varchar cpf_cnpj UK
+        int grupo_id FK
+        int regiao_id FK
     }
     cad_fornecedor_avaliacoes {
         int id PK
@@ -150,27 +156,55 @@ erDiagram
         int condicao_id FK
         int homologado_por FK
     }
-    cad_homologacoes_registro {
-        int id PK
-        int homologado_por_id FK
-    }
     cad_limites_condicao {
         int id PK
         int parceiro_id FK
         int condicao_id FK
     }
-    cad_limites_grupo {
+    cad_propostas_saneamento {
         int id PK
-        int grupo_id FK,UK
+        int coligada_id FK
+        int parceiro_id FK
+        int principal_id FK
+        int sistema_id FK
+        int solicitante_id FK
+        int decidido_por_id FK
     }
-    cad_marcas {
+    produtos_fornecedor {
+        int id PK
+        int parceiro_id FK
+        int produto_id FK
+    }
+    parceiros ||--o{ cad_fornecedor_avaliacoes : "parceiro_id"
+    parceiros ||--o{ cad_fornecedor_documentos : "parceiro_id"
+    parceiros ||--o{ cad_fornecedor_homologacao : "parceiro_id"
+    parceiros ||--o{ cad_limites_condicao : "parceiro_id"
+    parceiros ||--o{ cad_propostas_saneamento : "parceiro_id"
+    parceiros |o--o{ cad_propostas_saneamento : "principal_id"
+    parceiros ||--o{ produtos_fornecedor : "parceiro_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `cad_fornecedor_homologacao.condicao_id` → `condicoes_pagamento` (Cadastros); `cad_limites_condicao.condicao_id` → `condicoes_pagamento` (Cadastros); `cad_propostas_saneamento.sistema_id` → `int_sistemas` (Integrações e importações); `parceiros.grupo_id` → `grupos_parceiro` (Cadastros); `parceiros.regiao_id` → `regioes` (Cadastros); `produtos_fornecedor.produto_id` → `produtos` (Cadastros).
+
+### 3. produtos e as tabelas que dependem dela
+
+![produtos e as tabelas que dependem dela](diagramas/cadastros-3.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    produtos {
         int id PK
         int coligada_id FK
         varchar codigo UK
-        int fabricante_id FK
+        int grupo_id FK
     }
-    cad_parametros_credito {
+    cad_conversoes_unidade {
         int id PK
+        int produto_id FK
     }
     cad_produto_atributos {
         int id PK
@@ -196,23 +230,166 @@ erDiagram
         int produto_pai_id FK
         int produto_id FK,UK
     }
-    cad_propostas_saneamento {
+    produtos |o--o{ cad_conversoes_unidade : "produto_id"
+    produtos ||--o{ cad_produto_atributos : "produto_id"
+    produtos ||--o{ cad_produto_classificacao : "produto_id"
+    produtos ||--o{ cad_produto_complemento : "produto_id"
+    produtos ||--o{ cad_produto_imagens : "produto_id"
+    produtos ||--o{ cad_produto_variantes : "produto_id"
+    produtos ||--o{ cad_produto_variantes : "produto_pai_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `cad_produto_classificacao.colecao_id` → `cad_colecoes` (Cadastros); `cad_produto_classificacao.familia_id` → `cad_familias` (Cadastros); `cad_produto_classificacao.marca_id` → `cad_marcas` (Cadastros); `produtos.grupo_id` → `grupos_estoque` (Cadastros).
+
+### 4. cad_marcas e as tabelas que dependem dela
+
+![cad_marcas e as tabelas que dependem dela](diagramas/cadastros-4.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    cad_marcas {
         int id PK
         int coligada_id FK
-        int parceiro_id FK
-        int principal_id FK
-        int sistema_id FK
-        int solicitante_id FK
-        int decidido_por_id FK
+        varchar codigo UK
+        int fabricante_id FK
     }
+    cad_colecoes {
+        int id PK
+        int coligada_id FK
+        varchar codigo UK
+        int marca_id FK
+    }
+    cad_marcas |o--o{ cad_colecoes : "marca_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `cad_marcas.fabricante_id` → `parceiros` (Cadastros).
+
+### 5. grupos_estoque e as tabelas que dependem dela
+
+![grupos_estoque e as tabelas que dependem dela](diagramas/cadastros-5.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    grupos_estoque {
+        int id PK
+        int coligada_id FK
+        varchar codigo UK
+    }
+    cad_template_ficha_grupo {
+        int id PK
+        int grupo_id FK
+    }
+    grupos_estoque ||--o{ cad_template_ficha_grupo : "grupo_id"
+```
+
+</details>
+
+### 6. grupos_parceiro e as tabelas que dependem dela
+
+![grupos_parceiro e as tabelas que dependem dela](diagramas/cadastros-6.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    grupos_parceiro {
+        int id PK
+        int coligada_id FK
+        varchar codigo UK
+    }
+    cad_limites_grupo {
+        int id PK
+        int grupo_id FK,UK
+    }
+    grupos_parceiro ||--o{ cad_limites_grupo : "grupo_id"
+```
+
+</details>
+
+### 7. cad_classificacoes_fiscais e as tabelas que dependem dela
+
+![cad_classificacoes_fiscais e as tabelas que dependem dela](diagramas/cadastros-7.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    cad_classificacoes_fiscais {
+        int id PK
+        varchar codigo UK
+    }
+    cad_classificacao_uf {
+        int id PK
+        int classificacao_id FK
+    }
+    cad_classificacoes_fiscais ||--o{ cad_classificacao_uf : "classificacao_id"
+```
+
+</details>
+
+### 8. cad_regras_qualidade e as tabelas que dependem dela
+
+![cad_regras_qualidade e as tabelas que dependem dela](diagramas/cadastros-8.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     cad_regras_qualidade {
         int id PK
         int criada_por_id FK
         int publicada_por_id FK
     }
-    cad_template_ficha_grupo {
+    cad_avaliacoes_qualidade {
         int id PK
-        int grupo_id FK
+        int regra_id FK
+        int usuario_id FK
+    }
+    cad_regras_qualidade ||--o{ cad_avaliacoes_qualidade : "regra_id"
+```
+
+</details>
+
+### 9. Tabelas sem ligação direta entre si: cad_casos, cad_conflitos_dados, cad_familias…
+
+![Tabelas sem ligação direta entre si: cad_casos, cad_conflitos_dados, cad_familias…](diagramas/cadastros-9.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    cad_casos {
+        int id PK
+        int coligada_id FK
+        int responsavel_id FK
+        int solicitante_id FK
+        int homologado_por_id FK
+        int publicado_por_id FK
+    }
+    cad_conflitos_dados {
+        int id PK
+        int decidido_por_id FK
+    }
+    cad_familias {
+        int id PK
+        int coligada_id FK
+        varchar codigo UK
+        int pai_id FK
+    }
+    cad_homologacoes_registro {
+        int id PK
+        int homologado_por_id FK
+    }
+    cad_parametros_credito {
+        int id PK
     }
     cad_unidades {
         int id PK
@@ -228,6 +405,21 @@ erDiagram
         int filial_id FK
         int marca_id FK
     }
+    cad_familias |o--o{ cad_familias : "pai_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `corp_filial_marcas.marca_id` → `cml_marcas` (Comercial, CRM e serviços).
+
+### 10. Tabelas sem ligação direta entre si: corp_filial_perfil, corp_filial_regimes, fin_titulo_bloqueios…
+
+![Tabelas sem ligação direta entre si: corp_filial_perfil, corp_filial_regimes, fin_titulo_bloqueios…](diagramas/cadastros-10.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     corp_filial_perfil {
         int id PK
         int filial_id FK,UK
@@ -244,39 +436,11 @@ erDiagram
         int bloqueado_por_id FK
         int liberado_por_id FK
     }
-    grupos_estoque {
-        int id PK
-        int coligada_id FK
-        varchar codigo UK
-    }
-    grupos_parceiro {
-        int id PK
-        int coligada_id FK
-        varchar codigo UK
-    }
     naturezas_financeiras {
         int id PK
         int coligada_id FK
         varchar codigo UK
         int conta_contabil_id FK
-    }
-    parceiros {
-        int id PK
-        int coligada_id FK
-        varchar cpf_cnpj UK
-        int grupo_id FK
-        int regiao_id FK
-    }
-    produtos {
-        int id PK
-        int coligada_id FK
-        varchar codigo UK
-        int grupo_id FK
-    }
-    produtos_fornecedor {
-        int id PK
-        int parceiro_id FK
-        int produto_id FK
     }
     regioes {
         int id PK
@@ -287,158 +451,21 @@ erDiagram
         int id PK
         int coligada_id FK
     }
-    cml_marcas {
-        externa comercial
-    }
-    coligadas {
-        externa nucleo
-    }
-    contas_bancarias {
-        externa financeiro
-    }
-    filiais {
-        externa nucleo
-    }
-    int_sistemas {
-        externa integracoes
-    }
-    plano_contas {
-        externa contabil
-    }
-    titulos {
-        externa financeiro
-    }
-    usuarios {
-        externa nucleo
-    }
-    parceiros ||--o{ cad_aliases_parceiro : "alias_id"
-    parceiros ||--o{ cad_aliases_parceiro : "principal_id"
-    cad_regras_qualidade ||--o{ cad_avaliacoes_qualidade : "regra_id"
-    usuarios |o--o{ cad_avaliacoes_qualidade : "usuario_id"
-    usuarios |o--o{ cad_bloqueios_credito : "desbloqueado_por"
-    parceiros ||--o{ cad_bloqueios_credito : "parceiro_id"
-    usuarios |o--o{ cad_bloqueios_credito : "usuario_id"
-    coligadas ||--o{ cad_casos : "coligada_id"
-    usuarios |o--o{ cad_casos : "homologado_por_id"
-    usuarios |o--o{ cad_casos : "publicado_por_id"
-    usuarios |o--o{ cad_casos : "responsavel_id"
-    usuarios ||--o{ cad_casos : "solicitante_id"
-    cad_classificacoes_fiscais ||--o{ cad_classificacao_uf : "classificacao_id"
-    condicoes_pagamento |o--o{ cad_cliente_perfil : "condicao_id"
-    parceiros ||--o{ cad_cliente_perfil : "parceiro_id"
-    vendedores |o--o{ cad_cliente_perfil : "vendedor_id"
-    coligadas |o--o{ cad_colecoes : "coligada_id"
-    cad_marcas |o--o{ cad_colecoes : "marca_id"
-    usuarios |o--o{ cad_conflitos_dados : "decidido_por_id"
-    parceiros ||--o{ cad_contatos : "parceiro_id"
-    produtos |o--o{ cad_conversoes_unidade : "produto_id"
-    parceiros ||--o{ cad_enderecos : "parceiro_id"
-    parceiros ||--o{ cad_falsos_positivos : "a_id"
-    parceiros ||--o{ cad_falsos_positivos : "b_id"
-    usuarios ||--o{ cad_falsos_positivos : "usuario_id"
-    coligadas |o--o{ cad_familias : "coligada_id"
-    cad_familias |o--o{ cad_familias : "pai_id"
-    usuarios |o--o{ cad_fornecedor_avaliacoes : "avaliador_id"
-    parceiros ||--o{ cad_fornecedor_avaliacoes : "parceiro_id"
-    parceiros ||--o{ cad_fornecedor_documentos : "parceiro_id"
-    condicoes_pagamento |o--o{ cad_fornecedor_homologacao : "condicao_id"
-    usuarios |o--o{ cad_fornecedor_homologacao : "homologado_por"
-    parceiros ||--o{ cad_fornecedor_homologacao : "parceiro_id"
-    usuarios |o--o{ cad_homologacoes_registro : "homologado_por_id"
-    condicoes_pagamento ||--o{ cad_limites_condicao : "condicao_id"
-    parceiros ||--o{ cad_limites_condicao : "parceiro_id"
-    grupos_parceiro ||--o{ cad_limites_grupo : "grupo_id"
-    coligadas |o--o{ cad_marcas : "coligada_id"
-    parceiros |o--o{ cad_marcas : "fabricante_id"
-    produtos ||--o{ cad_produto_atributos : "produto_id"
-    cad_colecoes |o--o{ cad_produto_classificacao : "colecao_id"
-    cad_familias |o--o{ cad_produto_classificacao : "familia_id"
-    cad_marcas |o--o{ cad_produto_classificacao : "marca_id"
-    produtos ||--o{ cad_produto_classificacao : "produto_id"
-    produtos ||--o{ cad_produto_complemento : "produto_id"
-    produtos ||--o{ cad_produto_imagens : "produto_id"
-    produtos ||--o{ cad_produto_variantes : "produto_id"
-    produtos ||--o{ cad_produto_variantes : "produto_pai_id"
-    coligadas ||--o{ cad_propostas_saneamento : "coligada_id"
-    usuarios |o--o{ cad_propostas_saneamento : "decidido_por_id"
-    parceiros ||--o{ cad_propostas_saneamento : "parceiro_id"
-    parceiros |o--o{ cad_propostas_saneamento : "principal_id"
-    int_sistemas |o--o{ cad_propostas_saneamento : "sistema_id"
-    usuarios ||--o{ cad_propostas_saneamento : "solicitante_id"
-    usuarios ||--o{ cad_regras_qualidade : "criada_por_id"
-    usuarios |o--o{ cad_regras_qualidade : "publicada_por_id"
-    grupos_estoque ||--o{ cad_template_ficha_grupo : "grupo_id"
-    coligadas |o--o{ condicoes_pagamento : "coligada_id"
-    filiais ||--o{ corp_filial_marcas : "filial_id"
-    cml_marcas ||--o{ corp_filial_marcas : "marca_id"
-    contas_bancarias |o--o{ corp_filial_perfil : "conta_bancaria_padrao_id"
-    filiais ||--o{ corp_filial_perfil : "filial_id"
-    filiais ||--o{ corp_filial_regimes : "filial_id"
-    usuarios ||--o{ corp_filial_regimes : "registrado_por_id"
-    usuarios ||--o{ fin_titulo_bloqueios : "bloqueado_por_id"
-    usuarios |o--o{ fin_titulo_bloqueios : "liberado_por_id"
-    titulos ||--o{ fin_titulo_bloqueios : "titulo_id"
-    coligadas |o--o{ grupos_estoque : "coligada_id"
-    coligadas |o--o{ grupos_parceiro : "coligada_id"
-    coligadas |o--o{ naturezas_financeiras : "coligada_id"
-    plano_contas |o--o{ naturezas_financeiras : "conta_contabil_id"
-    coligadas |o--o{ parceiros : "coligada_id"
-    grupos_parceiro |o--o{ parceiros : "grupo_id"
-    regioes |o--o{ parceiros : "regiao_id"
-    coligadas |o--o{ produtos : "coligada_id"
-    grupos_estoque |o--o{ produtos : "grupo_id"
-    parceiros ||--o{ produtos_fornecedor : "parceiro_id"
-    produtos ||--o{ produtos_fornecedor : "produto_id"
-    coligadas |o--o{ regioes : "coligada_id"
-    coligadas |o--o{ vendedores : "coligada_id"
 ```
 
 </details>
+
+Ligações deste grupo com tabelas de fora do desenho: `corp_filial_perfil.conta_bancaria_padrao_id` → `contas_bancarias` (Financeiro, tesouraria e cobrança); `fin_titulo_bloqueios.titulo_id` → `titulos` (Financeiro, tesouraria e cobrança); `naturezas_financeiras.conta_contabil_id` → `plano_contas` (Contábil e controladoria).
 
 ## Ligações com outros módulos
 
 | De | Coluna | Para | Módulo |
 |---|---|---|---|
-| `cad_avaliacoes_qualidade` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `cad_bloqueios_credito` | `desbloqueado_por` | `usuarios` | Empresas e filiais |
-| `cad_bloqueios_credito` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `cad_casos` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `cad_casos` | `homologado_por_id` | `usuarios` | Empresas e filiais |
-| `cad_casos` | `publicado_por_id` | `usuarios` | Empresas e filiais |
-| `cad_casos` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `cad_casos` | `solicitante_id` | `usuarios` | Empresas e filiais |
-| `cad_colecoes` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `cad_conflitos_dados` | `decidido_por_id` | `usuarios` | Empresas e filiais |
-| `cad_falsos_positivos` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `cad_familias` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `cad_fornecedor_avaliacoes` | `avaliador_id` | `usuarios` | Empresas e filiais |
-| `cad_fornecedor_homologacao` | `homologado_por` | `usuarios` | Empresas e filiais |
-| `cad_homologacoes_registro` | `homologado_por_id` | `usuarios` | Empresas e filiais |
-| `cad_marcas` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `cad_propostas_saneamento` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `cad_propostas_saneamento` | `decidido_por_id` | `usuarios` | Empresas e filiais |
 | `cad_propostas_saneamento` | `sistema_id` | `int_sistemas` | Integrações e importações |
-| `cad_propostas_saneamento` | `solicitante_id` | `usuarios` | Empresas e filiais |
-| `cad_regras_qualidade` | `criada_por_id` | `usuarios` | Empresas e filiais |
-| `cad_regras_qualidade` | `publicada_por_id` | `usuarios` | Empresas e filiais |
-| `condicoes_pagamento` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `corp_filial_marcas` | `filial_id` | `filiais` | Empresas e filiais |
 | `corp_filial_marcas` | `marca_id` | `cml_marcas` | Comercial, CRM e serviços |
 | `corp_filial_perfil` | `conta_bancaria_padrao_id` | `contas_bancarias` | Financeiro, tesouraria e cobrança |
-| `corp_filial_perfil` | `filial_id` | `filiais` | Empresas e filiais |
-| `corp_filial_regimes` | `filial_id` | `filiais` | Empresas e filiais |
-| `corp_filial_regimes` | `registrado_por_id` | `usuarios` | Empresas e filiais |
-| `fin_titulo_bloqueios` | `bloqueado_por_id` | `usuarios` | Empresas e filiais |
-| `fin_titulo_bloqueios` | `liberado_por_id` | `usuarios` | Empresas e filiais |
 | `fin_titulo_bloqueios` | `titulo_id` | `titulos` | Financeiro, tesouraria e cobrança |
-| `grupos_estoque` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `grupos_parceiro` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `naturezas_financeiras` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `naturezas_financeiras` | `conta_contabil_id` | `plano_contas` | Contábil e controladoria |
-| `parceiros` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `produtos` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `regioes` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `vendedores` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `acordos` | `parceiro_id` | `parceiros` | Financeiro, tesouraria e cobrança (entra) |
 | `ban_favorecidos` | `parceiro_id` | `parceiros` | Financeiro, tesouraria e cobrança (entra) |
 | `bens` | `fornecedor_id` | `parceiros` | Patrimônio (entra) |

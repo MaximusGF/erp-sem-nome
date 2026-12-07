@@ -1,6 +1,6 @@
 # Documentos
 
-17 tabelas, 215 colunas, 47 chaves estrangeiras. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
+17 tabelas, 215 colunas, 47 chaves estrangeiras, em 6 diagramas. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
 
 [← Visão geral](README.md) · [Visualizador interativo](visualizador.html#DOCUMENTOS)
 
@@ -26,43 +26,20 @@
 | [`doc_versoes`](#doc-versoes) | Doc versoes | 13 |
 | [`doc_vinculos`](#doc-vinculos) | Doc vinculos | 10 |
 
-## Diagrama de entidades e relacionamentos
+## Diagramas de entidades e relacionamentos
 
-Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
+O módulo está dividido em grupos: uma tabela central e as que dependem dela. Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário. As ligações com tabelas de fora do grupo vêm listadas abaixo de cada diagrama. Linha `||--o{`: ligação obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
-![Diagrama ER: Documentos](diagramas/documentos.svg)
+As ligações com `usuarios` (quem criou, aprovou ou é responsável), `coligadas` (empresa) e `filiais` ficam fora dos desenhos, porque quase toda tabela tem; elas aparecem como FK na caixa e no dicionário.
+
+### 1. doc_documentos e as tabelas que dependem dela
+
+![doc_documentos e as tabelas que dependem dela](diagramas/documentos-1.svg)
 
 <details><summary>Código do diagrama (Mermaid)</summary>
 
 ```mermaid
 erDiagram
-    doc_acessos {
-        int id PK
-        int documento_id FK
-        int usuario_id FK
-    }
-    doc_ciencias {
-        int id PK
-        int documento_id FK
-        int usuario_id FK
-    }
-    doc_classes {
-        int id PK
-        int coligada_id FK
-    }
-    doc_descartes {
-        int id PK
-        int coligada_id FK
-        int classe_id FK
-        int solicitante_id FK
-        int aprovador_id FK
-    }
-    doc_documento_classes {
-        int id PK
-        int documento_id FK,UK
-        int classe_id FK
-        int vinculado_por FK
-    }
     doc_documentos {
         int id PK
         int coligada_id FK
@@ -78,6 +55,28 @@ erDiagram
         varchar codigo_verificacao UK
         int criado_por FK
     }
+    doc_versoes {
+        int id PK
+        int documento_id FK
+        int editor_id FK
+        int aprovado_por FK
+    }
+    doc_acessos {
+        int id PK
+        int documento_id FK
+        int usuario_id FK
+    }
+    doc_ciencias {
+        int id PK
+        int documento_id FK
+        int usuario_id FK
+    }
+    doc_documento_classes {
+        int id PK
+        int documento_id FK,UK
+        int classe_id FK
+        int vinculado_por FK
+    }
     doc_eventos {
         int id PK
         int documento_id FK
@@ -91,10 +90,65 @@ erDiagram
         int documento_id FK
         int responsavel_id FK
     }
-    doc_modelo_revisoes {
+    doc_documentos ||--o{ doc_envelopes : "documento_id"
+    doc_documentos ||--o{ doc_versoes : "documento_id"
+    doc_documentos ||--o{ doc_acessos : "documento_id"
+    doc_documentos ||--o{ doc_ciencias : "documento_id"
+    doc_documentos ||--o{ doc_documento_classes : "documento_id"
+    doc_documentos ||--o{ doc_eventos : "documento_id"
+    doc_documentos |o--o{ doc_geracoes : "documento_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `doc_documento_classes.classe_id` → `doc_classes` (Documentos); `doc_geracoes.modelo_id` → `doc_modelos` (Documentos).
+
+### 2. doc_documentos e as tabelas que dependem dela
+
+![doc_documentos e as tabelas que dependem dela](diagramas/documentos-2.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    doc_documentos {
         int id PK
-        int modelo_id FK
-        int aprovado_por FK
+        int coligada_id FK
+        int filial_id FK
+        int proprietario_id FK
+        int descarte_solicitado_por FK
+    }
+    doc_textos {
+        int id PK
+        int versao_id FK,UK
+        int documento_id FK
+    }
+    doc_vinculos {
+        int id PK
+        int coligada_id FK
+        int documento_id FK
+        varchar codigo UK
+        int criado_por FK
+    }
+    doc_documentos ||--o{ doc_textos : "documento_id"
+    doc_documentos ||--o{ doc_vinculos : "documento_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `doc_textos.versao_id` → `doc_versoes` (Documentos).
+
+### 3. doc_classes e as tabelas que dependem dela
+
+![doc_classes e as tabelas que dependem dela](diagramas/documentos-3.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    doc_classes {
+        int id PK
+        int coligada_id FK
     }
     doc_modelos {
         int id PK
@@ -104,9 +158,62 @@ erDiagram
         int enviado_por FK
         int aprovado_por FK
     }
-    doc_regras_classificacao {
+    doc_descartes {
         int id PK
         int coligada_id FK
+        int classe_id FK
+        int solicitante_id FK
+        int aprovador_id FK
+    }
+    doc_classes |o--o{ doc_modelos : "classe_id"
+    doc_classes |o--o{ doc_descartes : "classe_id"
+```
+
+</details>
+
+### 4. doc_modelos e as tabelas que dependem dela
+
+![doc_modelos e as tabelas que dependem dela](diagramas/documentos-4.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    doc_modelos {
+        int id PK
+        int coligada_id FK
+        int classe_id FK
+        int criado_por FK
+        int enviado_por FK
+        int aprovado_por FK
+    }
+    doc_modelo_revisoes {
+        int id PK
+        int modelo_id FK
+        int aprovado_por FK
+    }
+    doc_modelos ||--o{ doc_modelo_revisoes : "modelo_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `doc_modelos.classe_id` → `doc_classes` (Documentos).
+
+### 5. doc_envelopes e as tabelas que dependem dela
+
+![doc_envelopes e as tabelas que dependem dela](diagramas/documentos-5.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    doc_envelopes {
+        int id PK
+        int coligada_id FK
+        int filial_id FK
+        int documento_id FK
+        varchar codigo_verificacao UK
+        int criado_por FK
     }
     doc_signatarios {
         int id PK
@@ -114,85 +221,30 @@ erDiagram
         int usuario_id FK
         varchar token_hash UK
     }
-    doc_textos {
+    doc_envelopes ||--o{ doc_signatarios : "envelope_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `doc_envelopes.documento_id` → `doc_documentos` (Documentos).
+
+### 6. Tabelas sem ligação direta entre si: doc_regras_classificacao, doc_trilha
+
+![Tabelas sem ligação direta entre si: doc_regras_classificacao, doc_trilha](diagramas/documentos-6.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    doc_regras_classificacao {
         int id PK
-        int versao_id FK,UK
-        int documento_id FK
+        int coligada_id FK
     }
     doc_trilha {
         int id PK
         int coligada_id FK
         int usuario_id FK
     }
-    doc_versoes {
-        int id PK
-        int documento_id FK
-        int editor_id FK
-        int aprovado_por FK
-    }
-    doc_vinculos {
-        int id PK
-        int coligada_id FK
-        int documento_id FK
-        varchar codigo UK
-        int criado_por FK
-    }
-    coligadas {
-        externa nucleo
-    }
-    filiais {
-        externa nucleo
-    }
-    usuarios {
-        externa nucleo
-    }
-    doc_documentos ||--o{ doc_acessos : "documento_id"
-    usuarios ||--o{ doc_acessos : "usuario_id"
-    doc_documentos ||--o{ doc_ciencias : "documento_id"
-    usuarios ||--o{ doc_ciencias : "usuario_id"
-    coligadas ||--o{ doc_classes : "coligada_id"
-    usuarios |o--o{ doc_descartes : "aprovador_id"
-    doc_classes |o--o{ doc_descartes : "classe_id"
-    coligadas ||--o{ doc_descartes : "coligada_id"
-    usuarios ||--o{ doc_descartes : "solicitante_id"
-    doc_classes ||--o{ doc_documento_classes : "classe_id"
-    doc_documentos ||--o{ doc_documento_classes : "documento_id"
-    usuarios ||--o{ doc_documento_classes : "vinculado_por"
-    coligadas ||--o{ doc_documentos : "coligada_id"
-    usuarios |o--o{ doc_documentos : "descarte_solicitado_por"
-    filiais ||--o{ doc_documentos : "filial_id"
-    usuarios ||--o{ doc_documentos : "proprietario_id"
-    coligadas ||--o{ doc_envelopes : "coligada_id"
-    usuarios ||--o{ doc_envelopes : "criado_por"
-    doc_documentos ||--o{ doc_envelopes : "documento_id"
-    filiais ||--o{ doc_envelopes : "filial_id"
-    doc_documentos ||--o{ doc_eventos : "documento_id"
-    usuarios ||--o{ doc_eventos : "usuario_id"
-    coligadas ||--o{ doc_geracoes : "coligada_id"
-    doc_documentos |o--o{ doc_geracoes : "documento_id"
-    filiais ||--o{ doc_geracoes : "filial_id"
-    doc_modelos ||--o{ doc_geracoes : "modelo_id"
-    usuarios ||--o{ doc_geracoes : "responsavel_id"
-    usuarios ||--o{ doc_modelo_revisoes : "aprovado_por"
-    doc_modelos ||--o{ doc_modelo_revisoes : "modelo_id"
-    usuarios |o--o{ doc_modelos : "aprovado_por"
-    doc_classes |o--o{ doc_modelos : "classe_id"
-    coligadas ||--o{ doc_modelos : "coligada_id"
-    usuarios ||--o{ doc_modelos : "criado_por"
-    usuarios |o--o{ doc_modelos : "enviado_por"
-    coligadas ||--o{ doc_regras_classificacao : "coligada_id"
-    doc_envelopes ||--o{ doc_signatarios : "envelope_id"
-    usuarios |o--o{ doc_signatarios : "usuario_id"
-    doc_documentos ||--o{ doc_textos : "documento_id"
-    doc_versoes ||--o{ doc_textos : "versao_id"
-    coligadas ||--o{ doc_trilha : "coligada_id"
-    usuarios |o--o{ doc_trilha : "usuario_id"
-    usuarios |o--o{ doc_versoes : "aprovado_por"
-    doc_documentos ||--o{ doc_versoes : "documento_id"
-    usuarios ||--o{ doc_versoes : "editor_id"
-    coligadas ||--o{ doc_vinculos : "coligada_id"
-    usuarios |o--o{ doc_vinculos : "criado_por"
-    doc_documentos ||--o{ doc_vinculos : "documento_id"
 ```
 
 </details>
@@ -201,37 +253,6 @@ erDiagram
 
 | De | Coluna | Para | Módulo |
 |---|---|---|---|
-| `doc_acessos` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `doc_ciencias` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `doc_classes` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `doc_descartes` | `aprovador_id` | `usuarios` | Empresas e filiais |
-| `doc_descartes` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `doc_descartes` | `solicitante_id` | `usuarios` | Empresas e filiais |
-| `doc_documento_classes` | `vinculado_por` | `usuarios` | Empresas e filiais |
-| `doc_documentos` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `doc_documentos` | `descarte_solicitado_por` | `usuarios` | Empresas e filiais |
-| `doc_documentos` | `filial_id` | `filiais` | Empresas e filiais |
-| `doc_documentos` | `proprietario_id` | `usuarios` | Empresas e filiais |
-| `doc_envelopes` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `doc_envelopes` | `criado_por` | `usuarios` | Empresas e filiais |
-| `doc_envelopes` | `filial_id` | `filiais` | Empresas e filiais |
-| `doc_eventos` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `doc_geracoes` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `doc_geracoes` | `filial_id` | `filiais` | Empresas e filiais |
-| `doc_geracoes` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `doc_modelo_revisoes` | `aprovado_por` | `usuarios` | Empresas e filiais |
-| `doc_modelos` | `aprovado_por` | `usuarios` | Empresas e filiais |
-| `doc_modelos` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `doc_modelos` | `criado_por` | `usuarios` | Empresas e filiais |
-| `doc_modelos` | `enviado_por` | `usuarios` | Empresas e filiais |
-| `doc_regras_classificacao` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `doc_signatarios` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `doc_trilha` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `doc_trilha` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `doc_versoes` | `aprovado_por` | `usuarios` | Empresas e filiais |
-| `doc_versoes` | `editor_id` | `usuarios` | Empresas e filiais |
-| `doc_vinculos` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `doc_vinculos` | `criado_por` | `usuarios` | Empresas e filiais |
 | `corp_politica_ciencias` | `documento_id` | `doc_documentos` | Administração corporativa (entra) |
 | `ctr_contratos` | `envelope_id` | `doc_envelopes` | Contratos e jurídico (entra) |
 | `rh_dossie_documentos` | `documento_id` | `doc_documentos` | RH e folha (entra) |

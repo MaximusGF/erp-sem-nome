@@ -1,6 +1,6 @@
 # Projetos e obras
 
-34 tabelas, 377 colunas, 97 chaves estrangeiras. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
+34 tabelas, 377 colunas, 97 chaves estrangeiras, em 13 diagramas. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
 
 [← Visão geral](README.md) · [Visualizador interativo](visualizador.html#PROJETOS)
 
@@ -43,37 +43,52 @@
 | [`prj_risco_planos`](#prj-risco-planos) | Prj risco planos | 7 |
 | [`prj_riscos`](#prj-riscos) | Prj riscos | 16 |
 
-## Diagrama de entidades e relacionamentos
+## Diagramas de entidades e relacionamentos
 
-Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
+O módulo está dividido em grupos: uma tabela central e as que dependem dela. Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário. As ligações com tabelas de fora do grupo vêm listadas abaixo de cada diagrama. Linha `||--o{`: ligação obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
-![Diagrama ER: Projetos e obras](diagramas/projetos.svg)
+As ligações com `usuarios` (quem criou, aprovou ou é responsável), `coligadas` (empresa) e `filiais` ficam fora dos desenhos, porque quase toda tabela tem; elas aparecem como FK na caixa e no dicionário.
+
+### 1. prj_projetos e as tabelas que dependem dela
+
+![prj_projetos e as tabelas que dependem dela](diagramas/projetos-1.svg)
 
 <details><summary>Código do diagrama (Mermaid)</summary>
 
 ```mermaid
 erDiagram
-    prj_aceites_tecnicos {
+    prj_projetos {
         int id PK
-        int entrega_id FK
-        int arquivo_id FK
-        int avaliador_id FK
-    }
-    prj_alocacao_semanas {
-        int id PK
-        int alocacao_id FK
+        int coligada_id FK
+        int filial_id FK
+        int cliente_id FK
+        int gerente_id FK
         int centro_custo_id FK
+        int local_estoque_id FK
+        int criado_por FK
+    }
+    prj_atividades {
+        int id PK
+        int projeto_id FK
+        int pai_id FK
+    }
+    prj_entregas {
+        int id PK
+        int projeto_id FK
+        int atividade_id FK
+        int responsavel_entrega_id FK
+    }
+    prj_mudancas {
+        int id PK
+        int projeto_id FK
+        int aprovador_id FK
+        int criado_por FK
     }
     prj_alocacoes {
         int id PK
         int projeto_id FK
         int atividade_id FK
         int funcionario_id FK
-    }
-    prj_apontamento_eventos {
-        int id PK
-        int apontamento_id FK
-        int conta_custo_id FK
     }
     prj_apontamentos {
         int id PK
@@ -83,31 +98,12 @@ erDiagram
         int aprovador_id FK
         int criado_por FK
     }
-    prj_atividades {
-        int id PK
-        int projeto_id FK
-        int pai_id FK
-    }
-    prj_consumo_linhas {
-        int id PK
-        int consumo_id FK
-        int produto_id FK
-    }
     prj_consumos {
         int id PK
         int projeto_id FK
         int atividade_id FK
         int local_id FK
         int criado_por FK
-    }
-    prj_dependencias {
-        int id PK
-        int atividade_id FK
-        int antecessora_id FK
-    }
-    prj_despesa_itens {
-        int id PK
-        int despesa_id FK
     }
     prj_despesas {
         int id PK
@@ -117,16 +113,196 @@ erDiagram
         int aprovador_id FK
         int criado_por FK
     }
+    prj_atividades |o--o{ prj_atividades : "pai_id"
+    prj_projetos ||--o{ prj_atividades : "projeto_id"
+    prj_atividades |o--o{ prj_entregas : "atividade_id"
+    prj_projetos ||--o{ prj_entregas : "projeto_id"
+    prj_projetos ||--o{ prj_mudancas : "projeto_id"
+    prj_atividades |o--o{ prj_alocacoes : "atividade_id"
+    prj_projetos ||--o{ prj_alocacoes : "projeto_id"
+    prj_atividades ||--o{ prj_apontamentos : "atividade_id"
+    prj_projetos ||--o{ prj_apontamentos : "projeto_id"
+    prj_atividades |o--o{ prj_consumos : "atividade_id"
+    prj_projetos ||--o{ prj_consumos : "projeto_id"
+    prj_atividades |o--o{ prj_despesas : "atividade_id"
+    prj_projetos ||--o{ prj_despesas : "projeto_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `prj_alocacoes.funcionario_id` → `funcionarios` (RH e folha); `prj_apontamentos.funcionario_id` → `funcionarios` (RH e folha); `prj_consumos.local_id` → `locais_estoque` (Estoque e logística); `prj_despesas.fornecedor_id` → `parceiros` (Cadastros); `prj_projetos.centro_custo_id` → `centros_custo` (Contábil e controladoria); `prj_projetos.cliente_id` → `parceiros` (Cadastros); `prj_projetos.local_estoque_id` → `locais_estoque` (Estoque e logística).
+
+### 2. prj_projetos e as tabelas que dependem dela
+
+![prj_projetos e as tabelas que dependem dela](diagramas/projetos-2.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    prj_projetos {
+        int id PK
+        int coligada_id FK
+        int filial_id FK
+        int cliente_id FK
+        int gerente_id FK
+        int centro_custo_id FK
+        int local_estoque_id FK
+        int criado_por FK
+    }
     prj_encerramentos {
         int id PK
         int projeto_id FK,UK
         int aprovador_id FK
         int criado_por FK
     }
+    prj_medicoes {
+        int id PK
+        int projeto_id FK
+        int atividade_id FK
+        int fiscal_responsavel_id FK
+        int aprovador_id FK
+        int criado_por FK
+    }
+    prj_riscos {
+        int id PK
+        int projeto_id FK
+        int responsavel_id FK
+    }
+    prj_equipe {
+        int id PK
+        int projeto_id FK
+        int funcionario_id FK
+    }
+    prj_eventos {
+        int id PK
+        int projeto_id FK
+        int usuario_id FK
+    }
+    prj_linhas_base {
+        int id PK
+        int projeto_id FK
+        int criada_por_id FK
+    }
+    prj_marcos {
+        int id PK
+        int projeto_id FK
+        int atividade_id FK
+    }
+    prj_projetos ||--o{ prj_encerramentos : "projeto_id"
+    prj_projetos ||--o{ prj_medicoes : "projeto_id"
+    prj_projetos ||--o{ prj_riscos : "projeto_id"
+    prj_projetos ||--o{ prj_equipe : "projeto_id"
+    prj_projetos ||--o{ prj_eventos : "projeto_id"
+    prj_projetos ||--o{ prj_linhas_base : "projeto_id"
+    prj_projetos ||--o{ prj_marcos : "projeto_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `prj_equipe.funcionario_id` → `funcionarios` (RH e folha); `prj_marcos.atividade_id` → `prj_atividades` (Projetos e obras); `prj_medicoes.atividade_id` → `prj_atividades` (Projetos e obras); `prj_projetos.centro_custo_id` → `centros_custo` (Contábil e controladoria); `prj_projetos.cliente_id` → `parceiros` (Cadastros); `prj_projetos.local_estoque_id` → `locais_estoque` (Estoque e logística).
+
+### 3. prj_projetos e as tabelas que dependem dela
+
+![prj_projetos e as tabelas que dependem dela](diagramas/projetos-3.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    prj_projetos {
+        int id PK
+        int coligada_id FK
+        int filial_id FK
+        int cliente_id FK
+        int gerente_id FK
+        int centro_custo_id FK
+        int local_estoque_id FK
+        int criado_por FK
+    }
+    prj_projeto_contratos {
+        int id PK
+        int projeto_id FK
+        int contrato_id FK
+    }
+    prj_projeto_empresas {
+        int id PK
+        int projeto_id FK
+        int parceiro_id FK
+    }
+    prj_requisicoes {
+        int id PK
+        int projeto_id FK
+        int atividade_id FK
+        int requisicao_id FK,UK
+        int criado_por FK
+    }
+    prj_projetos ||--o{ prj_projeto_contratos : "projeto_id"
+    prj_projetos ||--o{ prj_projeto_empresas : "projeto_id"
+    prj_projetos ||--o{ prj_requisicoes : "projeto_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `prj_projeto_contratos.contrato_id` → `ctr_contratos` (Contratos e jurídico); `prj_projeto_empresas.parceiro_id` → `parceiros` (Cadastros); `prj_projetos.centro_custo_id` → `centros_custo` (Contábil e controladoria); `prj_projetos.cliente_id` → `parceiros` (Cadastros); `prj_projetos.local_estoque_id` → `locais_estoque` (Estoque e logística); `prj_requisicoes.atividade_id` → `prj_atividades` (Projetos e obras); `prj_requisicoes.requisicao_id` → `requisicoes` (Compras e portal do solicitante).
+
+### 4. prj_atividades e as tabelas que dependem dela
+
+![prj_atividades e as tabelas que dependem dela](diagramas/projetos-4.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    prj_atividades {
+        int id PK
+        int projeto_id FK
+        int pai_id FK
+    }
+    prj_dependencias {
+        int id PK
+        int atividade_id FK
+        int antecessora_id FK
+    }
+    prj_mudanca_itens {
+        int id PK
+        int mudanca_id FK
+        int atividade_id FK
+    }
+    prj_atividades |o--o{ prj_atividades : "pai_id"
+    prj_atividades ||--o{ prj_dependencias : "antecessora_id"
+    prj_atividades ||--o{ prj_dependencias : "atividade_id"
+    prj_atividades |o--o{ prj_mudanca_itens : "atividade_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `prj_atividades.projeto_id` → `prj_projetos` (Projetos e obras); `prj_mudanca_itens.mudanca_id` → `prj_mudancas` (Projetos e obras).
+
+### 5. prj_entregas e as tabelas que dependem dela
+
+![prj_entregas e as tabelas que dependem dela](diagramas/projetos-5.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    prj_entregas {
+        int id PK
+        int projeto_id FK
+        int atividade_id FK
+        int responsavel_entrega_id FK
+    }
     prj_entrega_arquivos {
         int id PK
         int entrega_id FK
         int enviado_por_id FK
+    }
+    prj_aceites_tecnicos {
+        int id PK
+        int entrega_id FK
+        int arquivo_id FK
+        int avaliador_id FK
     }
     prj_entrega_checkpoints {
         int id PK
@@ -145,45 +321,160 @@ erDiagram
         int mudanca_id FK
         int criada_por_id FK
     }
-    prj_entregas {
+    prj_entregas ||--o{ prj_entrega_arquivos : "entrega_id"
+    prj_entrega_arquivos |o--o{ prj_aceites_tecnicos : "arquivo_id"
+    prj_entregas ||--o{ prj_aceites_tecnicos : "entrega_id"
+    prj_entregas ||--o{ prj_entrega_checkpoints : "entrega_id"
+    prj_entregas ||--o{ prj_entrega_ressalvas : "entrega_id"
+    prj_entregas ||--o{ prj_entrega_revisoes : "entrega_nova_id"
+    prj_entregas ||--o{ prj_entrega_revisoes : "entrega_origem_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `prj_entrega_ressalvas.chamado_id` → `srv_chamados` (Comercial, CRM e serviços); `prj_entrega_revisoes.mudanca_id` → `prj_mudancas` (Projetos e obras); `prj_entregas.atividade_id` → `prj_atividades` (Projetos e obras); `prj_entregas.projeto_id` → `prj_projetos` (Projetos e obras).
+
+### 6. prj_alocacoes e as tabelas que dependem dela
+
+![prj_alocacoes e as tabelas que dependem dela](diagramas/projetos-6.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    prj_alocacoes {
         int id PK
         int projeto_id FK
         int atividade_id FK
-        int responsavel_entrega_id FK
-    }
-    prj_equipe {
-        int id PK
-        int projeto_id FK
         int funcionario_id FK
     }
-    prj_eventos {
+    prj_alocacao_semanas {
+        int id PK
+        int alocacao_id FK
+        int centro_custo_id FK
+    }
+    prj_alocacoes ||--o{ prj_alocacao_semanas : "alocacao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `prj_alocacao_semanas.centro_custo_id` → `centros_custo` (Contábil e controladoria); `prj_alocacoes.atividade_id` → `prj_atividades` (Projetos e obras); `prj_alocacoes.funcionario_id` → `funcionarios` (RH e folha); `prj_alocacoes.projeto_id` → `prj_projetos` (Projetos e obras).
+
+### 7. prj_apontamentos e as tabelas que dependem dela
+
+![prj_apontamentos e as tabelas que dependem dela](diagramas/projetos-7.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    prj_apontamentos {
         int id PK
         int projeto_id FK
-        int usuario_id FK
+        int atividade_id FK
+        int funcionario_id FK
+        int aprovador_id FK
+        int criado_por FK
     }
-    prj_importacoes {
+    prj_apontamento_eventos {
         int id PK
-        int coligada_id FK
-        int usuario_id FK
+        int apontamento_id FK
+        int conta_custo_id FK
+    }
+    prj_apontamentos ||--o{ prj_apontamento_eventos : "apontamento_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `prj_apontamento_eventos.conta_custo_id` → `plano_contas` (Contábil e controladoria); `prj_apontamentos.atividade_id` → `prj_atividades` (Projetos e obras); `prj_apontamentos.funcionario_id` → `funcionarios` (RH e folha); `prj_apontamentos.projeto_id` → `prj_projetos` (Projetos e obras).
+
+### 8. prj_consumos e as tabelas que dependem dela
+
+![prj_consumos e as tabelas que dependem dela](diagramas/projetos-8.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    prj_consumos {
+        int id PK
+        int projeto_id FK
+        int atividade_id FK
+        int local_id FK
+        int criado_por FK
+    }
+    prj_consumo_linhas {
+        int id PK
+        int consumo_id FK
+        int produto_id FK
+    }
+    prj_consumos ||--o{ prj_consumo_linhas : "consumo_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `prj_consumo_linhas.produto_id` → `produtos` (Cadastros); `prj_consumos.atividade_id` → `prj_atividades` (Projetos e obras); `prj_consumos.local_id` → `locais_estoque` (Estoque e logística); `prj_consumos.projeto_id` → `prj_projetos` (Projetos e obras).
+
+### 9. prj_despesas e as tabelas que dependem dela
+
+![prj_despesas e as tabelas que dependem dela](diagramas/projetos-9.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    prj_despesas {
+        int id PK
+        int projeto_id FK
+        int atividade_id FK
+        int fornecedor_id FK
+        int aprovador_id FK
+        int criado_por FK
+    }
+    prj_despesa_itens {
+        int id PK
+        int despesa_id FK
+    }
+    prj_despesas ||--o{ prj_despesa_itens : "despesa_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `prj_despesas.atividade_id` → `prj_atividades` (Projetos e obras); `prj_despesas.fornecedor_id` → `parceiros` (Cadastros); `prj_despesas.projeto_id` → `prj_projetos` (Projetos e obras).
+
+### 10. prj_encerramentos e as tabelas que dependem dela
+
+![prj_encerramentos e as tabelas que dependem dela](diagramas/projetos-10.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    prj_encerramentos {
+        int id PK
+        int projeto_id FK,UK
+        int aprovador_id FK
+        int criado_por FK
     }
     prj_licoes {
         int id PK
         int encerramento_id FK
     }
-    prj_linhas_base {
-        int id PK
-        int projeto_id FK
-        int criada_por_id FK
-    }
-    prj_marcos {
-        int id PK
-        int projeto_id FK
-        int atividade_id FK
-    }
-    prj_medicao_itens {
-        int id PK
-        int medicao_id FK
-    }
+    prj_encerramentos ||--o{ prj_licoes : "encerramento_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `prj_encerramentos.projeto_id` → `prj_projetos` (Projetos e obras).
+
+### 11. prj_medicoes e as tabelas que dependem dela
+
+![prj_medicoes e as tabelas que dependem dela](diagramas/projetos-11.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     prj_medicoes {
         int id PK
         int projeto_id FK
@@ -192,16 +483,54 @@ erDiagram
         int aprovador_id FK
         int criado_por FK
     }
-    prj_mudanca_itens {
+    prj_medicao_itens {
         int id PK
-        int mudanca_id FK
-        int atividade_id FK
+        int medicao_id FK
     }
-    prj_mudancas {
+    prj_medicoes ||--o{ prj_medicao_itens : "medicao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `prj_medicoes.atividade_id` → `prj_atividades` (Projetos e obras); `prj_medicoes.projeto_id` → `prj_projetos` (Projetos e obras).
+
+### 12. prj_riscos e as tabelas que dependem dela
+
+![prj_riscos e as tabelas que dependem dela](diagramas/projetos-12.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    prj_riscos {
         int id PK
         int projeto_id FK
-        int aprovador_id FK
-        int criado_por FK
+        int responsavel_id FK
+    }
+    prj_risco_planos {
+        int id PK
+        int risco_id FK
+        int responsavel_id FK
+    }
+    prj_riscos ||--o{ prj_risco_planos : "risco_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `prj_riscos.projeto_id` → `prj_projetos` (Projetos e obras).
+
+### 13. Tabelas sem ligação direta entre si: prj_importacoes, prj_parametros
+
+![Tabelas sem ligação direta entre si: prj_importacoes, prj_parametros](diagramas/projetos-13.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    prj_importacoes {
+        int id PK
+        int coligada_id FK
+        int usuario_id FK
     }
     prj_parametros {
         int coligada_id PK,FK
@@ -214,218 +543,25 @@ erDiagram
         int natureza_receber_id FK
         int natureza_pagar_id FK
     }
-    prj_projeto_contratos {
-        int id PK
-        int projeto_id FK
-        int contrato_id FK
-    }
-    prj_projeto_empresas {
-        int id PK
-        int projeto_id FK
-        int parceiro_id FK
-    }
-    prj_projetos {
-        int id PK
-        int coligada_id FK
-        int filial_id FK
-        int cliente_id FK
-        int gerente_id FK
-        int centro_custo_id FK
-        int local_estoque_id FK
-        int criado_por FK
-    }
-    prj_requisicoes {
-        int id PK
-        int projeto_id FK
-        int atividade_id FK
-        int requisicao_id FK,UK
-        int criado_por FK
-    }
-    prj_risco_planos {
-        int id PK
-        int risco_id FK
-        int responsavel_id FK
-    }
-    prj_riscos {
-        int id PK
-        int projeto_id FK
-        int responsavel_id FK
-    }
-    centros_custo {
-        externa contabil
-    }
-    coligadas {
-        externa nucleo
-    }
-    ctr_contratos {
-        externa juridico
-    }
-    filiais {
-        externa nucleo
-    }
-    funcionarios {
-        externa rh
-    }
-    locais_estoque {
-        externa estoque
-    }
-    naturezas_financeiras {
-        externa cadastros
-    }
-    parceiros {
-        externa cadastros
-    }
-    plano_contas {
-        externa contabil
-    }
-    produtos {
-        externa cadastros
-    }
-    requisicoes {
-        externa compras
-    }
-    srv_chamados {
-        externa comercial
-    }
-    usuarios {
-        externa nucleo
-    }
-    prj_entrega_arquivos |o--o{ prj_aceites_tecnicos : "arquivo_id"
-    usuarios ||--o{ prj_aceites_tecnicos : "avaliador_id"
-    prj_entregas ||--o{ prj_aceites_tecnicos : "entrega_id"
-    prj_alocacoes ||--o{ prj_alocacao_semanas : "alocacao_id"
-    centros_custo |o--o{ prj_alocacao_semanas : "centro_custo_id"
-    prj_atividades |o--o{ prj_alocacoes : "atividade_id"
-    funcionarios ||--o{ prj_alocacoes : "funcionario_id"
-    prj_projetos ||--o{ prj_alocacoes : "projeto_id"
-    prj_apontamentos ||--o{ prj_apontamento_eventos : "apontamento_id"
-    plano_contas |o--o{ prj_apontamento_eventos : "conta_custo_id"
-    usuarios |o--o{ prj_apontamentos : "aprovador_id"
-    prj_atividades ||--o{ prj_apontamentos : "atividade_id"
-    usuarios |o--o{ prj_apontamentos : "criado_por"
-    funcionarios ||--o{ prj_apontamentos : "funcionario_id"
-    prj_projetos ||--o{ prj_apontamentos : "projeto_id"
-    prj_atividades |o--o{ prj_atividades : "pai_id"
-    prj_projetos ||--o{ prj_atividades : "projeto_id"
-    prj_consumos ||--o{ prj_consumo_linhas : "consumo_id"
-    produtos ||--o{ prj_consumo_linhas : "produto_id"
-    prj_atividades |o--o{ prj_consumos : "atividade_id"
-    usuarios |o--o{ prj_consumos : "criado_por"
-    locais_estoque ||--o{ prj_consumos : "local_id"
-    prj_projetos ||--o{ prj_consumos : "projeto_id"
-    prj_atividades ||--o{ prj_dependencias : "antecessora_id"
-    prj_atividades ||--o{ prj_dependencias : "atividade_id"
-    prj_despesas ||--o{ prj_despesa_itens : "despesa_id"
-    usuarios |o--o{ prj_despesas : "aprovador_id"
-    prj_atividades |o--o{ prj_despesas : "atividade_id"
-    usuarios |o--o{ prj_despesas : "criado_por"
-    parceiros |o--o{ prj_despesas : "fornecedor_id"
-    prj_projetos ||--o{ prj_despesas : "projeto_id"
-    usuarios ||--o{ prj_encerramentos : "aprovador_id"
-    usuarios |o--o{ prj_encerramentos : "criado_por"
-    prj_projetos ||--o{ prj_encerramentos : "projeto_id"
-    prj_entregas ||--o{ prj_entrega_arquivos : "entrega_id"
-    usuarios ||--o{ prj_entrega_arquivos : "enviado_por_id"
-    prj_entregas ||--o{ prj_entrega_checkpoints : "entrega_id"
-    srv_chamados |o--o{ prj_entrega_ressalvas : "chamado_id"
-    prj_entregas ||--o{ prj_entrega_ressalvas : "entrega_id"
-    usuarios |o--o{ prj_entrega_ressalvas : "responsavel_id"
-    usuarios ||--o{ prj_entrega_revisoes : "criada_por_id"
-    prj_entregas ||--o{ prj_entrega_revisoes : "entrega_nova_id"
-    prj_entregas ||--o{ prj_entrega_revisoes : "entrega_origem_id"
-    prj_mudancas ||--o{ prj_entrega_revisoes : "mudanca_id"
-    prj_atividades |o--o{ prj_entregas : "atividade_id"
-    prj_projetos ||--o{ prj_entregas : "projeto_id"
-    usuarios ||--o{ prj_entregas : "responsavel_entrega_id"
-    funcionarios ||--o{ prj_equipe : "funcionario_id"
-    prj_projetos ||--o{ prj_equipe : "projeto_id"
-    prj_projetos ||--o{ prj_eventos : "projeto_id"
-    usuarios |o--o{ prj_eventos : "usuario_id"
-    coligadas ||--o{ prj_importacoes : "coligada_id"
-    usuarios |o--o{ prj_importacoes : "usuario_id"
-    prj_encerramentos ||--o{ prj_licoes : "encerramento_id"
-    usuarios ||--o{ prj_linhas_base : "criada_por_id"
-    prj_projetos ||--o{ prj_linhas_base : "projeto_id"
-    prj_atividades |o--o{ prj_marcos : "atividade_id"
-    prj_projetos ||--o{ prj_marcos : "projeto_id"
-    prj_medicoes ||--o{ prj_medicao_itens : "medicao_id"
-    usuarios |o--o{ prj_medicoes : "aprovador_id"
-    prj_atividades |o--o{ prj_medicoes : "atividade_id"
-    usuarios |o--o{ prj_medicoes : "criado_por"
-    usuarios ||--o{ prj_medicoes : "fiscal_responsavel_id"
-    prj_projetos ||--o{ prj_medicoes : "projeto_id"
-    prj_atividades |o--o{ prj_mudanca_itens : "atividade_id"
-    prj_mudancas ||--o{ prj_mudanca_itens : "mudanca_id"
-    usuarios |o--o{ prj_mudancas : "aprovador_id"
-    usuarios |o--o{ prj_mudancas : "criado_por"
-    prj_projetos ||--o{ prj_mudancas : "projeto_id"
-    coligadas ||--o{ prj_parametros : "coligada_id"
-    plano_contas |o--o{ prj_parametros : "conta_clientes_id"
-    plano_contas |o--o{ prj_parametros : "conta_custo_id"
-    plano_contas |o--o{ prj_parametros : "conta_estoque_id"
-    plano_contas |o--o{ prj_parametros : "conta_fornecedores_id"
-    plano_contas |o--o{ prj_parametros : "conta_mao_obra_id"
-    plano_contas |o--o{ prj_parametros : "conta_receita_id"
-    naturezas_financeiras |o--o{ prj_parametros : "natureza_pagar_id"
-    naturezas_financeiras |o--o{ prj_parametros : "natureza_receber_id"
-    ctr_contratos ||--o{ prj_projeto_contratos : "contrato_id"
-    prj_projetos ||--o{ prj_projeto_contratos : "projeto_id"
-    parceiros ||--o{ prj_projeto_empresas : "parceiro_id"
-    prj_projetos ||--o{ prj_projeto_empresas : "projeto_id"
-    centros_custo |o--o{ prj_projetos : "centro_custo_id"
-    parceiros |o--o{ prj_projetos : "cliente_id"
-    coligadas ||--o{ prj_projetos : "coligada_id"
-    usuarios |o--o{ prj_projetos : "criado_por"
-    filiais ||--o{ prj_projetos : "filial_id"
-    usuarios ||--o{ prj_projetos : "gerente_id"
-    locais_estoque |o--o{ prj_projetos : "local_estoque_id"
-    prj_atividades |o--o{ prj_requisicoes : "atividade_id"
-    usuarios |o--o{ prj_requisicoes : "criado_por"
-    prj_projetos ||--o{ prj_requisicoes : "projeto_id"
-    requisicoes ||--o{ prj_requisicoes : "requisicao_id"
-    usuarios ||--o{ prj_risco_planos : "responsavel_id"
-    prj_riscos ||--o{ prj_risco_planos : "risco_id"
-    prj_projetos ||--o{ prj_riscos : "projeto_id"
-    usuarios ||--o{ prj_riscos : "responsavel_id"
 ```
 
 </details>
+
+Ligações deste grupo com tabelas de fora do desenho: `prj_parametros.conta_clientes_id` → `plano_contas` (Contábil e controladoria); `prj_parametros.conta_custo_id` → `plano_contas` (Contábil e controladoria); `prj_parametros.conta_estoque_id` → `plano_contas` (Contábil e controladoria); `prj_parametros.conta_fornecedores_id` → `plano_contas` (Contábil e controladoria); `prj_parametros.conta_mao_obra_id` → `plano_contas` (Contábil e controladoria); `prj_parametros.conta_receita_id` → `plano_contas` (Contábil e controladoria); `prj_parametros.natureza_pagar_id` → `naturezas_financeiras` (Cadastros); `prj_parametros.natureza_receber_id` → `naturezas_financeiras` (Cadastros).
 
 ## Ligações com outros módulos
 
 | De | Coluna | Para | Módulo |
 |---|---|---|---|
-| `prj_aceites_tecnicos` | `avaliador_id` | `usuarios` | Empresas e filiais |
 | `prj_alocacao_semanas` | `centro_custo_id` | `centros_custo` | Contábil e controladoria |
 | `prj_alocacoes` | `funcionario_id` | `funcionarios` | RH e folha |
 | `prj_apontamento_eventos` | `conta_custo_id` | `plano_contas` | Contábil e controladoria |
-| `prj_apontamentos` | `aprovador_id` | `usuarios` | Empresas e filiais |
-| `prj_apontamentos` | `criado_por` | `usuarios` | Empresas e filiais |
 | `prj_apontamentos` | `funcionario_id` | `funcionarios` | RH e folha |
 | `prj_consumo_linhas` | `produto_id` | `produtos` | Cadastros |
-| `prj_consumos` | `criado_por` | `usuarios` | Empresas e filiais |
 | `prj_consumos` | `local_id` | `locais_estoque` | Estoque e logística |
-| `prj_despesas` | `aprovador_id` | `usuarios` | Empresas e filiais |
-| `prj_despesas` | `criado_por` | `usuarios` | Empresas e filiais |
 | `prj_despesas` | `fornecedor_id` | `parceiros` | Cadastros |
-| `prj_encerramentos` | `aprovador_id` | `usuarios` | Empresas e filiais |
-| `prj_encerramentos` | `criado_por` | `usuarios` | Empresas e filiais |
-| `prj_entrega_arquivos` | `enviado_por_id` | `usuarios` | Empresas e filiais |
 | `prj_entrega_ressalvas` | `chamado_id` | `srv_chamados` | Comercial, CRM e serviços |
-| `prj_entrega_ressalvas` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `prj_entrega_revisoes` | `criada_por_id` | `usuarios` | Empresas e filiais |
-| `prj_entregas` | `responsavel_entrega_id` | `usuarios` | Empresas e filiais |
 | `prj_equipe` | `funcionario_id` | `funcionarios` | RH e folha |
-| `prj_eventos` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `prj_importacoes` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `prj_importacoes` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `prj_linhas_base` | `criada_por_id` | `usuarios` | Empresas e filiais |
-| `prj_medicoes` | `aprovador_id` | `usuarios` | Empresas e filiais |
-| `prj_medicoes` | `criado_por` | `usuarios` | Empresas e filiais |
-| `prj_medicoes` | `fiscal_responsavel_id` | `usuarios` | Empresas e filiais |
-| `prj_mudancas` | `aprovador_id` | `usuarios` | Empresas e filiais |
-| `prj_mudancas` | `criado_por` | `usuarios` | Empresas e filiais |
-| `prj_parametros` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `prj_parametros` | `conta_clientes_id` | `plano_contas` | Contábil e controladoria |
 | `prj_parametros` | `conta_custo_id` | `plano_contas` | Contábil e controladoria |
 | `prj_parametros` | `conta_estoque_id` | `plano_contas` | Contábil e controladoria |
@@ -438,15 +574,8 @@ erDiagram
 | `prj_projeto_empresas` | `parceiro_id` | `parceiros` | Cadastros |
 | `prj_projetos` | `centro_custo_id` | `centros_custo` | Contábil e controladoria |
 | `prj_projetos` | `cliente_id` | `parceiros` | Cadastros |
-| `prj_projetos` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `prj_projetos` | `criado_por` | `usuarios` | Empresas e filiais |
-| `prj_projetos` | `filial_id` | `filiais` | Empresas e filiais |
-| `prj_projetos` | `gerente_id` | `usuarios` | Empresas e filiais |
 | `prj_projetos` | `local_estoque_id` | `locais_estoque` | Estoque e logística |
-| `prj_requisicoes` | `criado_por` | `usuarios` | Empresas e filiais |
 | `prj_requisicoes` | `requisicao_id` | `requisicoes` | Compras e portal do solicitante |
-| `prj_risco_planos` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `prj_riscos` | `responsavel_id` | `usuarios` | Empresas e filiais |
 | `prd_ordens` | `projeto_id` | `prj_projetos` | Produção e MRP (entra) |
 | `rh_requisitos_competencia` | `projeto_id` | `prj_projetos` | RH e folha (entra) |
 

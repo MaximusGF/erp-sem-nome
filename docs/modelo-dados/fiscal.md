@@ -1,6 +1,6 @@
 # Fiscal
 
-34 tabelas, 502 colunas, 67 chaves estrangeiras. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
+34 tabelas, 502 colunas, 67 chaves estrangeiras, em 9 diagramas. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
 
 [← Visão geral](README.md) · [Visualizador interativo](visualizador.html#FISCAL)
 
@@ -43,11 +43,177 @@
 | [`inutilizacoes_nfe`](#inutilizacoes-nfe) | Faixa de numeração de NF-e inutilizada na SEFAZ (quebra de sequência). | 16 |
 | [`regras_fiscais`](#regras-fiscais) | Regra de tributação. Filtros vazios valem para todos; vence a regra de maior prioridade e mais específica. | 34 |
 
-## Diagrama de entidades e relacionamentos
+## Diagramas de entidades e relacionamentos
 
-Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
+O módulo está dividido em grupos: uma tabela central e as que dependem dela. Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário. As ligações com tabelas de fora do grupo vêm listadas abaixo de cada diagrama. Linha `||--o{`: ligação obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
-![Diagrama ER: Fiscal](diagramas/fiscal.svg)
+As ligações com `usuarios` (quem criou, aprovou ou é responsável), `coligadas` (empresa) e `filiais` ficam fora dos desenhos, porque quase toda tabela tem; elas aparecem como FK na caixa e no dicionário.
+
+### 1. regras_fiscais e as tabelas que dependem dela
+
+![regras_fiscais e as tabelas que dependem dela](diagramas/fiscal-1.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    regras_fiscais {
+        int id PK
+        int coligada_id FK
+        int tipo_movimento_id FK
+        int grupo_estoque_id FK
+    }
+    fis_regras_escopo {
+        int id PK
+        int regra_id FK,UK
+        int filial_id FK
+        int publicada_por_id FK
+    }
+    fis_regras_versoes {
+        int id PK
+        int regra_id FK
+        int alterada_por_id FK
+    }
+    regras_fiscais ||--o{ fis_regras_escopo : "regra_id"
+    regras_fiscais ||--o{ fis_regras_versoes : "regra_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `regras_fiscais.grupo_estoque_id` → `grupos_estoque` (Cadastros); `regras_fiscais.tipo_movimento_id` → `tipos_movimento` (Movimentos (pedidos e notas de venda e compra)).
+
+### 2. fis_obrigacoes e as tabelas que dependem dela
+
+![fis_obrigacoes e as tabelas que dependem dela](diagramas/fiscal-2.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    fis_obrigacoes {
+        int id PK
+        int filial_id FK
+        int responsavel_id FK
+    }
+    fis_obrigacoes_entregas {
+        int id PK
+        int obrigacao_id FK
+    }
+    fis_obrigacoes ||--o{ fis_obrigacoes_entregas : "obrigacao_id"
+```
+
+</details>
+
+### 3. fis_regras_entrada e as tabelas que dependem dela
+
+![fis_regras_entrada e as tabelas que dependem dela](diagramas/fiscal-3.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    fis_regras_entrada {
+        int id PK
+        int parceiro_id FK
+        int tipo_movimento_id FK
+        int natureza_id FK
+        int condicao_id FK
+    }
+    fis_entradas_xml {
+        int id PK
+        int filial_id FK
+        varchar chave UK
+        int parceiro_id FK
+        int regra_id FK
+        int movimento_id FK
+    }
+    fis_regras_entrada |o--o{ fis_entradas_xml : "regra_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `fis_entradas_xml.movimento_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `fis_entradas_xml.parceiro_id` → `parceiros` (Cadastros); `fis_regras_entrada.condicao_id` → `condicoes_pagamento` (Cadastros); `fis_regras_entrada.natureza_id` → `naturezas_financeiras` (Cadastros); `fis_regras_entrada.parceiro_id` → `parceiros` (Cadastros); `fis_regras_entrada.tipo_movimento_id` → `tipos_movimento` (Movimentos (pedidos e notas de venda e compra)).
+
+### 4. fis_regras_retencao e as tabelas que dependem dela
+
+![fis_regras_retencao e as tabelas que dependem dela](diagramas/fiscal-4.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    fis_regras_retencao {
+        int id PK
+        int coligada_id FK
+        int natureza_id FK
+        int orgao_parceiro_id FK
+        int natureza_recolhimento_id FK
+    }
+    fis_retencoes {
+        int id PK
+        int titulo_id FK
+        int regra_id FK
+        int titulo_recolhimento_id FK
+        int baixa_id FK
+    }
+    fis_regras_retencao ||--o{ fis_retencoes : "regra_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `fis_regras_retencao.natureza_id` → `naturezas_financeiras` (Cadastros); `fis_regras_retencao.natureza_recolhimento_id` → `naturezas_financeiras` (Cadastros); `fis_regras_retencao.orgao_parceiro_id` → `parceiros` (Cadastros); `fis_retencoes.baixa_id` → `baixas` (Financeiro, tesouraria e cobrança); `fis_retencoes.titulo_id` → `titulos` (Financeiro, tesouraria e cobrança); `fis_retencoes.titulo_recolhimento_id` → `titulos` (Financeiro, tesouraria e cobrança).
+
+### 5. fis_reinf_lotes e as tabelas que dependem dela
+
+![fis_reinf_lotes e as tabelas que dependem dela](diagramas/fiscal-5.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    fis_reinf_lotes {
+        int id PK
+        int filial_id FK
+    }
+    fis_reinf_eventos {
+        int id PK
+        int lote_id FK
+        varchar id_evento UK
+    }
+    fis_reinf_lotes ||--o{ fis_reinf_eventos : "lote_id"
+```
+
+</details>
+
+### 6. fis_rejeicoes_nfe e as tabelas que dependem dela
+
+![fis_rejeicoes_nfe e as tabelas que dependem dela](diagramas/fiscal-6.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    fis_rejeicoes_nfe {
+        int id PK
+        int movimento_id FK
+        int filial_id FK
+    }
+    fis_retentativas_nfe {
+        int id PK
+        int movimento_id FK,UK
+        int filial_id FK
+        int ultima_rejeicao_id FK
+    }
+    fis_rejeicoes_nfe ||--o{ fis_retentativas_nfe : "ultima_rejeicao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `fis_rejeicoes_nfe.movimento_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `fis_retentativas_nfe.movimento_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)).
+
+### 7. Tabelas sem ligação direta entre si: ajustes_apuracao, aliquotas_uf, apuracoes_fiscais…
+
+![Tabelas sem ligação direta entre si: ajustes_apuracao, aliquotas_uf, apuracoes_fiscais…](diagramas/fiscal-7.svg)
 
 <details><summary>Código do diagrama (Mermaid)</summary>
 
@@ -87,6 +253,20 @@ erDiagram
     fis_controle_nsu {
         int filial_id PK,FK
     }
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `eventos_nfe.movimento_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `fis_config_nfce.condicao_id` → `condicoes_pagamento` (Cadastros); `fis_config_nfce.conta_caixa_id` → `contas_bancarias` (Financeiro, tesouraria e cobrança); `fis_config_nfce.parceiro_consumidor_id` → `parceiros` (Cadastros); `fis_config_nfce.tipo_movimento_id` → `tipos_movimento` (Movimentos (pedidos e notas de venda e compra)).
+
+### 8. Tabelas sem ligação direta entre si: fis_cte, fis_documentos_recebidos, fis_eventos_documento…
+
+![Tabelas sem ligação direta entre si: fis_cte, fis_documentos_recebidos, fis_eventos_documento…](diagramas/fiscal-8.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     fis_cte {
         int id PK
         int filial_id FK
@@ -98,14 +278,6 @@ erDiagram
     fis_documentos_recebidos {
         int id PK
         int filial_id FK
-        int movimento_id FK
-    }
-    fis_entradas_xml {
-        int id PK
-        int filial_id FK
-        varchar chave UK
-        int parceiro_id FK
-        int regra_id FK
         int movimento_id FK
     }
     fis_eventos_documento {
@@ -132,6 +304,20 @@ erDiagram
         int id PK
         int movimento_id FK,UK
     }
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `fis_cte.destinatario_id` → `parceiros` (Cadastros); `fis_cte.remetente_id` → `parceiros` (Cadastros); `fis_cte.titulo_id` → `titulos` (Financeiro, tesouraria e cobrança); `fis_documentos_recebidos.movimento_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `fis_nfce_pagamentos.movimento_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `fis_nfce_vendas.movimento_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)).
+
+### 9. Tabelas sem ligação direta entre si: fis_nfe_complementar, fis_nfse, fis_parametros_reforma…
+
+![Tabelas sem ligação direta entre si: fis_nfe_complementar, fis_nfse, fis_parametros_reforma…](diagramas/fiscal-9.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     fis_nfe_complementar {
         int id PK
         int filial_id FK
@@ -147,57 +333,9 @@ erDiagram
         int titulo_id FK
         varchar chave UK
     }
-    fis_obrigacoes {
-        int id PK
-        int filial_id FK
-        int responsavel_id FK
-    }
-    fis_obrigacoes_entregas {
-        int id PK
-        int obrigacao_id FK
-    }
     fis_parametros_reforma {
         int id PK
         int ano UK
-    }
-    fis_regras_entrada {
-        int id PK
-        int parceiro_id FK
-        int tipo_movimento_id FK
-        int natureza_id FK
-        int condicao_id FK
-    }
-    fis_regras_escopo {
-        int id PK
-        int regra_id FK,UK
-        int filial_id FK
-        int publicada_por_id FK
-    }
-    fis_regras_retencao {
-        int id PK
-        int coligada_id FK
-        int natureza_id FK
-        int orgao_parceiro_id FK
-        int natureza_recolhimento_id FK
-    }
-    fis_regras_versoes {
-        int id PK
-        int regra_id FK
-        int alterada_por_id FK
-    }
-    fis_reinf_eventos {
-        int id PK
-        int lote_id FK
-        varchar id_evento UK
-    }
-    fis_reinf_lotes {
-        int id PK
-        int filial_id FK
-    }
-    fis_rejeicoes_nfe {
-        int id PK
-        int movimento_id FK
-        int filial_id FK
     }
     fis_remessas {
         int id PK
@@ -205,198 +343,52 @@ erDiagram
         int movimento_id FK,UK
         int parceiro_id FK
     }
-    fis_retencoes {
-        int id PK
-        int titulo_id FK
-        int regra_id FK
-        int titulo_recolhimento_id FK
-        int baixa_id FK
-    }
-    fis_retentativas_nfe {
-        int id PK
-        int movimento_id FK,UK
-        int filial_id FK
-        int ultima_rejeicao_id FK
-    }
     inutilizacoes_nfe {
         int id PK
         int filial_id FK
     }
-    regras_fiscais {
-        int id PK
-        int coligada_id FK
-        int tipo_movimento_id FK
-        int grupo_estoque_id FK
-    }
-    baixas {
-        externa financeiro
-    }
-    coligadas {
-        externa nucleo
-    }
-    condicoes_pagamento {
-        externa cadastros
-    }
-    contas_bancarias {
-        externa financeiro
-    }
-    filiais {
-        externa nucleo
-    }
-    grupos_estoque {
-        externa cadastros
-    }
-    movimentos {
-        externa movimentos
-    }
-    naturezas_financeiras {
-        externa cadastros
-    }
-    parceiros {
-        externa cadastros
-    }
-    tipos_movimento {
-        externa movimentos
-    }
-    titulos {
-        externa financeiro
-    }
-    usuarios {
-        externa nucleo
-    }
-    filiais ||--o{ ajustes_apuracao : "filial_id"
-    filiais ||--o{ apuracoes_fiscais : "filial_id"
-    filiais ||--o{ certificados_digitais : "filial_id"
-    filiais ||--o{ eventos_nfe : "filial_id"
-    movimentos |o--o{ eventos_nfe : "movimento_id"
-    condicoes_pagamento ||--o{ fis_config_nfce : "condicao_id"
-    contas_bancarias ||--o{ fis_config_nfce : "conta_caixa_id"
-    filiais ||--o{ fis_config_nfce : "filial_id"
-    parceiros ||--o{ fis_config_nfce : "parceiro_consumidor_id"
-    tipos_movimento ||--o{ fis_config_nfce : "tipo_movimento_id"
-    filiais ||--o{ fis_controle_nsu : "filial_id"
-    parceiros ||--o{ fis_cte : "destinatario_id"
-    filiais ||--o{ fis_cte : "filial_id"
-    parceiros ||--o{ fis_cte : "remetente_id"
-    titulos |o--o{ fis_cte : "titulo_id"
-    filiais ||--o{ fis_documentos_recebidos : "filial_id"
-    movimentos |o--o{ fis_documentos_recebidos : "movimento_id"
-    filiais ||--o{ fis_entradas_xml : "filial_id"
-    movimentos |o--o{ fis_entradas_xml : "movimento_id"
-    parceiros |o--o{ fis_entradas_xml : "parceiro_id"
-    fis_regras_entrada |o--o{ fis_entradas_xml : "regra_id"
-    filiais ||--o{ fis_liberacoes_geracao : "filial_id"
-    usuarios |o--o{ fis_liberacoes_geracao : "usuario_id"
-    filiais ||--o{ fis_mdfe : "filial_id"
-    movimentos ||--o{ fis_nfce_pagamentos : "movimento_id"
-    movimentos ||--o{ fis_nfce_vendas : "movimento_id"
-    filiais ||--o{ fis_nfe_complementar : "filial_id"
-    movimentos ||--o{ fis_nfe_complementar : "movimento_origem_id"
-    titulos |o--o{ fis_nfe_complementar : "titulo_id"
-    filiais ||--o{ fis_nfse : "filial_id"
-    naturezas_financeiras |o--o{ fis_nfse : "natureza_id"
-    titulos |o--o{ fis_nfse : "titulo_id"
-    parceiros ||--o{ fis_nfse : "tomador_id"
-    filiais ||--o{ fis_obrigacoes : "filial_id"
-    usuarios |o--o{ fis_obrigacoes : "responsavel_id"
-    fis_obrigacoes ||--o{ fis_obrigacoes_entregas : "obrigacao_id"
-    condicoes_pagamento |o--o{ fis_regras_entrada : "condicao_id"
-    naturezas_financeiras |o--o{ fis_regras_entrada : "natureza_id"
-    parceiros |o--o{ fis_regras_entrada : "parceiro_id"
-    tipos_movimento ||--o{ fis_regras_entrada : "tipo_movimento_id"
-    filiais |o--o{ fis_regras_escopo : "filial_id"
-    usuarios |o--o{ fis_regras_escopo : "publicada_por_id"
-    regras_fiscais ||--o{ fis_regras_escopo : "regra_id"
-    coligadas ||--o{ fis_regras_retencao : "coligada_id"
-    naturezas_financeiras |o--o{ fis_regras_retencao : "natureza_id"
-    naturezas_financeiras |o--o{ fis_regras_retencao : "natureza_recolhimento_id"
-    parceiros ||--o{ fis_regras_retencao : "orgao_parceiro_id"
-    usuarios |o--o{ fis_regras_versoes : "alterada_por_id"
-    regras_fiscais ||--o{ fis_regras_versoes : "regra_id"
-    fis_reinf_lotes ||--o{ fis_reinf_eventos : "lote_id"
-    filiais ||--o{ fis_reinf_lotes : "filial_id"
-    filiais ||--o{ fis_rejeicoes_nfe : "filial_id"
-    movimentos ||--o{ fis_rejeicoes_nfe : "movimento_id"
-    filiais ||--o{ fis_remessas : "filial_id"
-    movimentos ||--o{ fis_remessas : "movimento_id"
-    parceiros ||--o{ fis_remessas : "parceiro_id"
-    baixas |o--o{ fis_retencoes : "baixa_id"
-    fis_regras_retencao ||--o{ fis_retencoes : "regra_id"
-    titulos ||--o{ fis_retencoes : "titulo_id"
-    titulos |o--o{ fis_retencoes : "titulo_recolhimento_id"
-    filiais ||--o{ fis_retentativas_nfe : "filial_id"
-    movimentos ||--o{ fis_retentativas_nfe : "movimento_id"
-    fis_rejeicoes_nfe ||--o{ fis_retentativas_nfe : "ultima_rejeicao_id"
-    filiais ||--o{ inutilizacoes_nfe : "filial_id"
-    coligadas |o--o{ regras_fiscais : "coligada_id"
-    grupos_estoque |o--o{ regras_fiscais : "grupo_estoque_id"
-    tipos_movimento |o--o{ regras_fiscais : "tipo_movimento_id"
 ```
 
 </details>
+
+Ligações deste grupo com tabelas de fora do desenho: `fis_nfe_complementar.movimento_origem_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `fis_nfe_complementar.titulo_id` → `titulos` (Financeiro, tesouraria e cobrança); `fis_nfse.natureza_id` → `naturezas_financeiras` (Cadastros); `fis_nfse.titulo_id` → `titulos` (Financeiro, tesouraria e cobrança); `fis_nfse.tomador_id` → `parceiros` (Cadastros); `fis_remessas.movimento_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `fis_remessas.parceiro_id` → `parceiros` (Cadastros).
 
 ## Ligações com outros módulos
 
 | De | Coluna | Para | Módulo |
 |---|---|---|---|
-| `ajustes_apuracao` | `filial_id` | `filiais` | Empresas e filiais |
-| `apuracoes_fiscais` | `filial_id` | `filiais` | Empresas e filiais |
-| `certificados_digitais` | `filial_id` | `filiais` | Empresas e filiais |
-| `eventos_nfe` | `filial_id` | `filiais` | Empresas e filiais |
 | `eventos_nfe` | `movimento_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
 | `fis_config_nfce` | `condicao_id` | `condicoes_pagamento` | Cadastros |
 | `fis_config_nfce` | `conta_caixa_id` | `contas_bancarias` | Financeiro, tesouraria e cobrança |
-| `fis_config_nfce` | `filial_id` | `filiais` | Empresas e filiais |
 | `fis_config_nfce` | `parceiro_consumidor_id` | `parceiros` | Cadastros |
 | `fis_config_nfce` | `tipo_movimento_id` | `tipos_movimento` | Movimentos (pedidos e notas de venda e compra) |
-| `fis_controle_nsu` | `filial_id` | `filiais` | Empresas e filiais |
 | `fis_cte` | `destinatario_id` | `parceiros` | Cadastros |
-| `fis_cte` | `filial_id` | `filiais` | Empresas e filiais |
 | `fis_cte` | `remetente_id` | `parceiros` | Cadastros |
 | `fis_cte` | `titulo_id` | `titulos` | Financeiro, tesouraria e cobrança |
-| `fis_documentos_recebidos` | `filial_id` | `filiais` | Empresas e filiais |
 | `fis_documentos_recebidos` | `movimento_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
-| `fis_entradas_xml` | `filial_id` | `filiais` | Empresas e filiais |
 | `fis_entradas_xml` | `movimento_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
 | `fis_entradas_xml` | `parceiro_id` | `parceiros` | Cadastros |
-| `fis_liberacoes_geracao` | `filial_id` | `filiais` | Empresas e filiais |
-| `fis_liberacoes_geracao` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `fis_mdfe` | `filial_id` | `filiais` | Empresas e filiais |
 | `fis_nfce_pagamentos` | `movimento_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
 | `fis_nfce_vendas` | `movimento_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
-| `fis_nfe_complementar` | `filial_id` | `filiais` | Empresas e filiais |
 | `fis_nfe_complementar` | `movimento_origem_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
 | `fis_nfe_complementar` | `titulo_id` | `titulos` | Financeiro, tesouraria e cobrança |
-| `fis_nfse` | `filial_id` | `filiais` | Empresas e filiais |
 | `fis_nfse` | `natureza_id` | `naturezas_financeiras` | Cadastros |
 | `fis_nfse` | `titulo_id` | `titulos` | Financeiro, tesouraria e cobrança |
 | `fis_nfse` | `tomador_id` | `parceiros` | Cadastros |
-| `fis_obrigacoes` | `filial_id` | `filiais` | Empresas e filiais |
-| `fis_obrigacoes` | `responsavel_id` | `usuarios` | Empresas e filiais |
 | `fis_regras_entrada` | `condicao_id` | `condicoes_pagamento` | Cadastros |
 | `fis_regras_entrada` | `natureza_id` | `naturezas_financeiras` | Cadastros |
 | `fis_regras_entrada` | `parceiro_id` | `parceiros` | Cadastros |
 | `fis_regras_entrada` | `tipo_movimento_id` | `tipos_movimento` | Movimentos (pedidos e notas de venda e compra) |
-| `fis_regras_escopo` | `filial_id` | `filiais` | Empresas e filiais |
-| `fis_regras_escopo` | `publicada_por_id` | `usuarios` | Empresas e filiais |
-| `fis_regras_retencao` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `fis_regras_retencao` | `natureza_id` | `naturezas_financeiras` | Cadastros |
 | `fis_regras_retencao` | `natureza_recolhimento_id` | `naturezas_financeiras` | Cadastros |
 | `fis_regras_retencao` | `orgao_parceiro_id` | `parceiros` | Cadastros |
-| `fis_regras_versoes` | `alterada_por_id` | `usuarios` | Empresas e filiais |
-| `fis_reinf_lotes` | `filial_id` | `filiais` | Empresas e filiais |
-| `fis_rejeicoes_nfe` | `filial_id` | `filiais` | Empresas e filiais |
 | `fis_rejeicoes_nfe` | `movimento_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
-| `fis_remessas` | `filial_id` | `filiais` | Empresas e filiais |
 | `fis_remessas` | `movimento_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
 | `fis_remessas` | `parceiro_id` | `parceiros` | Cadastros |
 | `fis_retencoes` | `baixa_id` | `baixas` | Financeiro, tesouraria e cobrança |
 | `fis_retencoes` | `titulo_id` | `titulos` | Financeiro, tesouraria e cobrança |
 | `fis_retencoes` | `titulo_recolhimento_id` | `titulos` | Financeiro, tesouraria e cobrança |
-| `fis_retentativas_nfe` | `filial_id` | `filiais` | Empresas e filiais |
 | `fis_retentativas_nfe` | `movimento_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
-| `inutilizacoes_nfe` | `filial_id` | `filiais` | Empresas e filiais |
-| `regras_fiscais` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `regras_fiscais` | `grupo_estoque_id` | `grupos_estoque` | Cadastros |
 | `regras_fiscais` | `tipo_movimento_id` | `tipos_movimento` | Movimentos (pedidos e notas de venda e compra) |
 | `cmp_notas` | `entrada_xml_id` | `fis_entradas_xml` | Compras e portal do solicitante (entra) |

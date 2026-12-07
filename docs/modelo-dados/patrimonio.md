@@ -1,6 +1,6 @@
 # Patrimônio
 
-25 tabelas, 317 colunas, 81 chaves estrangeiras. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
+25 tabelas, 317 colunas, 81 chaves estrangeiras, em 7 diagramas. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
 
 [← Visão geral](README.md) · [Visualizador interativo](visualizador.html#PATRIMONIO)
 
@@ -34,11 +34,15 @@
 | [`pat_transferencia_itens`](#pat-transferencia-itens) | Pat transferência itens | 7 |
 | [`pat_transferencias`](#pat-transferencias) | Pat transferencias | 17 |
 
-## Diagrama de entidades e relacionamentos
+## Diagramas de entidades e relacionamentos
 
-Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
+O módulo está dividido em grupos: uma tabela central e as que dependem dela. Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário. As ligações com tabelas de fora do grupo vêm listadas abaixo de cada diagrama. Linha `||--o{`: ligação obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
-![Diagrama ER: Patrimônio](diagramas/patrimonio.svg)
+As ligações com `usuarios` (quem criou, aprovou ou é responsável), `coligadas` (empresa) e `filiais` ficam fora dos desenhos, porque quase toda tabela tem; elas aparecem como FK na caixa e no dicionário.
+
+### 1. bens e as tabelas que dependem dela
+
+![bens e as tabelas que dependem dela](diagramas/patrimonio-1.svg)
 
 <details><summary>Código do diagrama (Mermaid)</summary>
 
@@ -52,22 +56,6 @@ erDiagram
         int fornecedor_id FK
         int centro_custo_id FK
     }
-    calculos_depreciacao {
-        int id PK
-        int filial_id FK
-    }
-    depreciacoes {
-        int id PK
-        int bem_id FK
-        int calculo_id FK
-    }
-    grupos_patrimoniais {
-        int id PK
-        int coligada_id FK
-        int conta_ativo_id FK
-        int conta_depreciacao_acumulada_id FK
-        int conta_despesa_id FK
-    }
     pat_ajustes {
         int id PK
         int filial_id FK
@@ -76,26 +64,22 @@ erDiagram
         int solicitante_id FK
         int aprovador_id FK
     }
+    pat_manutencoes {
+        int id PK
+        int filial_id FK
+        int bem_id FK
+        int anterior_id FK
+        int ajuste_id FK
+        int usuario_id FK
+    }
+    depreciacoes {
+        int id PK
+        int bem_id FK
+        int calculo_id FK
+    }
     pat_apontamentos_uso {
         int id PK
         int bem_id FK
-    }
-    pat_aquisicao_custos {
-        int id PK
-        int aquisicao_id FK
-    }
-    pat_aquisicoes {
-        int id PK
-        int filial_id FK
-        int grupo_id FK
-        int conta_patrimonial_id FK
-        int fornecedor_id FK
-        int movimento_id FK
-        int movimento_item_id FK
-        int centro_custo_id FK
-        int local_id FK
-        int solicitante_id FK
-        int aprovador_id FK
     }
     pat_baixas {
         int id PK
@@ -109,54 +93,48 @@ erDiagram
     pat_bens_info {
         int bem_id PK,FK
     }
-    pat_eventos {
-        int id PK
-        int filial_id FK
-        int usuario_id FK
-    }
     pat_historicos_valor {
         int id PK
         int bem_id FK
         int conta_id FK
         int usuario_id FK
     }
-    pat_importacoes {
+    bens ||--o{ pat_ajustes : "bem_id"
+    pat_ajustes |o--o{ pat_manutencoes : "ajuste_id"
+    pat_manutencoes |o--o{ pat_manutencoes : "anterior_id"
+    bens ||--o{ pat_manutencoes : "bem_id"
+    bens ||--o{ depreciacoes : "bem_id"
+    bens ||--o{ pat_apontamentos_uso : "bem_id"
+    bens ||--o{ pat_baixas : "bem_id"
+    bens ||--o{ pat_bens_info : "bem_id"
+    bens ||--o{ pat_historicos_valor : "bem_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `bens.centro_custo_id` → `centros_custo` (Contábil e controladoria); `bens.fornecedor_id` → `parceiros` (Cadastros); `bens.grupo_id` → `grupos_patrimoniais` (Patrimônio); `depreciacoes.calculo_id` → `calculos_depreciacao` (Patrimônio); `pat_ajustes.conta_contrapartida_id` → `plano_contas` (Contábil e controladoria); `pat_baixas.comprador_id` → `parceiros` (Cadastros); `pat_baixas.movimento_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `pat_historicos_valor.conta_id` → `plano_contas` (Contábil e controladoria).
+
+### 2. bens e as tabelas que dependem dela
+
+![bens e as tabelas que dependem dela](diagramas/patrimonio-2.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    bens {
         int id PK
-        int coligada_id FK
         int filial_id FK
-        int usuario_id FK
+        varchar plaqueta UK
+        int grupo_id FK
+        int fornecedor_id FK
+        int centro_custo_id FK
     }
     pat_inventario_itens {
         int id PK
         int inventario_id FK
         int bem_id FK
         int coletado_por_id FK
-    }
-    pat_inventarios {
-        int id PK
-        int filial_id FK
-        int centro_custo_id FK
-        int usuario_id FK
-    }
-    pat_manutencao_servicos {
-        int id PK
-        int manutencao_id FK
-    }
-    pat_manutencoes {
-        int id PK
-        int filial_id FK
-        int bem_id FK
-        int anterior_id FK
-        int ajuste_id FK
-        int usuario_id FK
-    }
-    pat_parametros {
-        int coligada_id PK,FK
-        int conta_contrapartida_aquisicao_id FK
-        int conta_obras_andamento_id FK
-        int conta_reserva_reavaliacao_id FK
-        int conta_perda_valor_id FK
-        int conta_receita_alienacao_id FK
     }
     pat_planos {
         int id PK
@@ -172,18 +150,6 @@ erDiagram
         int seguro_id FK
         int bem_id FK
     }
-    pat_seguros {
-        int id PK
-        int coligada_id FK
-        int filial_id FK
-        int seguradora_id FK
-        int apolice_anterior_id FK
-    }
-    pat_transferencia_aceites {
-        int id PK
-        int transferencia_id FK
-        int usuario_id FK
-    }
     pat_transferencia_itens {
         int id PK
         int transferencia_id FK
@@ -191,6 +157,60 @@ erDiagram
         int filial_anterior_id FK
         int centro_custo_anterior_id FK
     }
+    bens |o--o{ pat_inventario_itens : "bem_id"
+    bens ||--o{ pat_planos : "bem_id"
+    bens ||--o{ pat_saldos_iniciais : "bem_id"
+    bens ||--o{ pat_seguro_coberturas : "bem_id"
+    bens ||--o{ pat_transferencia_itens : "bem_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `bens.centro_custo_id` → `centros_custo` (Contábil e controladoria); `bens.fornecedor_id` → `parceiros` (Cadastros); `bens.grupo_id` → `grupos_patrimoniais` (Patrimônio); `pat_inventario_itens.inventario_id` → `pat_inventarios` (Patrimônio); `pat_planos.conta_acumulada_id` → `plano_contas` (Contábil e controladoria); `pat_planos.conta_despesa_id` → `plano_contas` (Contábil e controladoria); `pat_seguro_coberturas.seguro_id` → `pat_seguros` (Patrimônio); `pat_transferencia_itens.centro_custo_anterior_id` → `centros_custo` (Contábil e controladoria); `pat_transferencia_itens.transferencia_id` → `pat_transferencias` (Patrimônio).
+
+### 3. grupos_patrimoniais e as tabelas que dependem dela
+
+![grupos_patrimoniais e as tabelas que dependem dela](diagramas/patrimonio-3.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    grupos_patrimoniais {
+        int id PK
+        int coligada_id FK
+        int conta_ativo_id FK
+        int conta_depreciacao_acumulada_id FK
+        int conta_despesa_id FK
+    }
+    pat_aquisicoes {
+        int id PK
+        int filial_id FK
+        int grupo_id FK
+        int conta_patrimonial_id FK
+        int fornecedor_id FK
+        int movimento_id FK
+        int movimento_item_id FK
+        int centro_custo_id FK
+        int local_id FK
+        int solicitante_id FK
+        int aprovador_id FK
+    }
+    grupos_patrimoniais ||--o{ pat_aquisicoes : "grupo_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `grupos_patrimoniais.conta_ativo_id` → `plano_contas` (Contábil e controladoria); `grupos_patrimoniais.conta_depreciacao_acumulada_id` → `plano_contas` (Contábil e controladoria); `grupos_patrimoniais.conta_despesa_id` → `plano_contas` (Contábil e controladoria); `pat_aquisicoes.centro_custo_id` → `centros_custo` (Contábil e controladoria); `pat_aquisicoes.conta_patrimonial_id` → `plano_contas` (Contábil e controladoria); `pat_aquisicoes.fornecedor_id` → `parceiros` (Cadastros); `pat_aquisicoes.local_id` → `locais_estoque` (Estoque e logística); `pat_aquisicoes.movimento_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `pat_aquisicoes.movimento_item_id` → `movimento_itens` (Movimentos (pedidos e notas de venda e compra)).
+
+### 4. pat_transferencias e as tabelas que dependem dela
+
+![pat_transferencias e as tabelas que dependem dela](diagramas/patrimonio-4.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     pat_transferencias {
         int id PK
         int filial_id FK
@@ -198,162 +218,149 @@ erDiagram
         int centro_custo_destino_id FK
         int solicitante_id FK
     }
-    centros_custo {
-        externa contabil
+    pat_transferencia_aceites {
+        int id PK
+        int transferencia_id FK
+        int usuario_id FK
     }
-    coligadas {
-        externa nucleo
-    }
-    filiais {
-        externa nucleo
-    }
-    locais_estoque {
-        externa estoque
-    }
-    movimento_itens {
-        externa movimentos
-    }
-    movimentos {
-        externa movimentos
-    }
-    parceiros {
-        externa cadastros
-    }
-    plano_contas {
-        externa contabil
-    }
-    usuarios {
-        externa nucleo
-    }
-    centros_custo |o--o{ bens : "centro_custo_id"
-    filiais ||--o{ bens : "filial_id"
-    parceiros |o--o{ bens : "fornecedor_id"
-    grupos_patrimoniais ||--o{ bens : "grupo_id"
-    filiais ||--o{ calculos_depreciacao : "filial_id"
-    bens ||--o{ depreciacoes : "bem_id"
-    calculos_depreciacao ||--o{ depreciacoes : "calculo_id"
-    coligadas ||--o{ grupos_patrimoniais : "coligada_id"
-    plano_contas |o--o{ grupos_patrimoniais : "conta_ativo_id"
-    plano_contas |o--o{ grupos_patrimoniais : "conta_depreciacao_acumulada_id"
-    plano_contas |o--o{ grupos_patrimoniais : "conta_despesa_id"
-    usuarios |o--o{ pat_ajustes : "aprovador_id"
-    bens ||--o{ pat_ajustes : "bem_id"
-    plano_contas |o--o{ pat_ajustes : "conta_contrapartida_id"
-    filiais ||--o{ pat_ajustes : "filial_id"
-    usuarios |o--o{ pat_ajustes : "solicitante_id"
-    bens ||--o{ pat_apontamentos_uso : "bem_id"
-    pat_aquisicoes ||--o{ pat_aquisicao_custos : "aquisicao_id"
-    usuarios |o--o{ pat_aquisicoes : "aprovador_id"
-    centros_custo |o--o{ pat_aquisicoes : "centro_custo_id"
-    plano_contas |o--o{ pat_aquisicoes : "conta_patrimonial_id"
-    filiais ||--o{ pat_aquisicoes : "filial_id"
-    parceiros |o--o{ pat_aquisicoes : "fornecedor_id"
-    grupos_patrimoniais ||--o{ pat_aquisicoes : "grupo_id"
-    locais_estoque |o--o{ pat_aquisicoes : "local_id"
-    movimentos |o--o{ pat_aquisicoes : "movimento_id"
-    movimento_itens |o--o{ pat_aquisicoes : "movimento_item_id"
-    usuarios |o--o{ pat_aquisicoes : "solicitante_id"
-    usuarios |o--o{ pat_baixas : "aprovador_id"
-    bens ||--o{ pat_baixas : "bem_id"
-    parceiros |o--o{ pat_baixas : "comprador_id"
-    filiais ||--o{ pat_baixas : "filial_id"
-    movimentos |o--o{ pat_baixas : "movimento_id"
-    usuarios |o--o{ pat_baixas : "solicitante_id"
-    bens ||--o{ pat_bens_info : "bem_id"
-    filiais |o--o{ pat_eventos : "filial_id"
-    usuarios |o--o{ pat_eventos : "usuario_id"
-    bens ||--o{ pat_historicos_valor : "bem_id"
-    plano_contas |o--o{ pat_historicos_valor : "conta_id"
-    usuarios |o--o{ pat_historicos_valor : "usuario_id"
-    coligadas ||--o{ pat_importacoes : "coligada_id"
-    filiais ||--o{ pat_importacoes : "filial_id"
-    usuarios |o--o{ pat_importacoes : "usuario_id"
-    bens |o--o{ pat_inventario_itens : "bem_id"
-    usuarios |o--o{ pat_inventario_itens : "coletado_por_id"
-    pat_inventarios ||--o{ pat_inventario_itens : "inventario_id"
-    centros_custo |o--o{ pat_inventarios : "centro_custo_id"
-    filiais ||--o{ pat_inventarios : "filial_id"
-    usuarios |o--o{ pat_inventarios : "usuario_id"
-    pat_manutencoes ||--o{ pat_manutencao_servicos : "manutencao_id"
-    pat_ajustes |o--o{ pat_manutencoes : "ajuste_id"
-    pat_manutencoes |o--o{ pat_manutencoes : "anterior_id"
-    bens ||--o{ pat_manutencoes : "bem_id"
-    filiais ||--o{ pat_manutencoes : "filial_id"
-    usuarios |o--o{ pat_manutencoes : "usuario_id"
-    coligadas ||--o{ pat_parametros : "coligada_id"
-    plano_contas |o--o{ pat_parametros : "conta_contrapartida_aquisicao_id"
-    plano_contas |o--o{ pat_parametros : "conta_obras_andamento_id"
-    plano_contas |o--o{ pat_parametros : "conta_perda_valor_id"
-    plano_contas |o--o{ pat_parametros : "conta_receita_alienacao_id"
-    plano_contas |o--o{ pat_parametros : "conta_reserva_reavaliacao_id"
-    bens ||--o{ pat_planos : "bem_id"
-    plano_contas |o--o{ pat_planos : "conta_acumulada_id"
-    plano_contas |o--o{ pat_planos : "conta_despesa_id"
-    bens ||--o{ pat_saldos_iniciais : "bem_id"
-    bens ||--o{ pat_seguro_coberturas : "bem_id"
-    pat_seguros ||--o{ pat_seguro_coberturas : "seguro_id"
-    pat_seguros |o--o{ pat_seguros : "apolice_anterior_id"
-    coligadas ||--o{ pat_seguros : "coligada_id"
-    filiais ||--o{ pat_seguros : "filial_id"
-    parceiros |o--o{ pat_seguros : "seguradora_id"
     pat_transferencias ||--o{ pat_transferencia_aceites : "transferencia_id"
-    usuarios |o--o{ pat_transferencia_aceites : "usuario_id"
-    bens ||--o{ pat_transferencia_itens : "bem_id"
-    centros_custo |o--o{ pat_transferencia_itens : "centro_custo_anterior_id"
-    filiais |o--o{ pat_transferencia_itens : "filial_anterior_id"
-    pat_transferencias ||--o{ pat_transferencia_itens : "transferencia_id"
-    centros_custo |o--o{ pat_transferencias : "centro_custo_destino_id"
-    filiais |o--o{ pat_transferencias : "filial_destino_id"
-    filiais ||--o{ pat_transferencias : "filial_id"
-    usuarios |o--o{ pat_transferencias : "solicitante_id"
 ```
 
 </details>
+
+Ligações deste grupo com tabelas de fora do desenho: `pat_transferencias.centro_custo_destino_id` → `centros_custo` (Contábil e controladoria).
+
+### 5. pat_aquisicoes e as tabelas que dependem dela
+
+![pat_aquisicoes e as tabelas que dependem dela](diagramas/patrimonio-5.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    pat_aquisicoes {
+        int id PK
+        int filial_id FK
+        int grupo_id FK
+        int conta_patrimonial_id FK
+        int fornecedor_id FK
+        int movimento_id FK
+        int movimento_item_id FK
+        int centro_custo_id FK
+        int local_id FK
+        int solicitante_id FK
+        int aprovador_id FK
+    }
+    pat_aquisicao_custos {
+        int id PK
+        int aquisicao_id FK
+    }
+    pat_aquisicoes ||--o{ pat_aquisicao_custos : "aquisicao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `pat_aquisicoes.centro_custo_id` → `centros_custo` (Contábil e controladoria); `pat_aquisicoes.conta_patrimonial_id` → `plano_contas` (Contábil e controladoria); `pat_aquisicoes.fornecedor_id` → `parceiros` (Cadastros); `pat_aquisicoes.grupo_id` → `grupos_patrimoniais` (Patrimônio); `pat_aquisicoes.local_id` → `locais_estoque` (Estoque e logística); `pat_aquisicoes.movimento_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `pat_aquisicoes.movimento_item_id` → `movimento_itens` (Movimentos (pedidos e notas de venda e compra)).
+
+### 6. pat_manutencoes e as tabelas que dependem dela
+
+![pat_manutencoes e as tabelas que dependem dela](diagramas/patrimonio-6.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    pat_manutencoes {
+        int id PK
+        int filial_id FK
+        int bem_id FK
+        int anterior_id FK
+        int ajuste_id FK
+        int usuario_id FK
+    }
+    pat_manutencao_servicos {
+        int id PK
+        int manutencao_id FK
+    }
+    pat_manutencoes |o--o{ pat_manutencoes : "anterior_id"
+    pat_manutencoes ||--o{ pat_manutencao_servicos : "manutencao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `pat_manutencoes.ajuste_id` → `pat_ajustes` (Patrimônio); `pat_manutencoes.bem_id` → `bens` (Patrimônio).
+
+### 7. Tabelas sem ligação direta entre si: calculos_depreciacao, pat_eventos, pat_importacoes…
+
+![Tabelas sem ligação direta entre si: calculos_depreciacao, pat_eventos, pat_importacoes…](diagramas/patrimonio-7.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    calculos_depreciacao {
+        int id PK
+        int filial_id FK
+    }
+    pat_eventos {
+        int id PK
+        int filial_id FK
+        int usuario_id FK
+    }
+    pat_importacoes {
+        int id PK
+        int coligada_id FK
+        int filial_id FK
+        int usuario_id FK
+    }
+    pat_inventarios {
+        int id PK
+        int filial_id FK
+        int centro_custo_id FK
+        int usuario_id FK
+    }
+    pat_parametros {
+        int coligada_id PK,FK
+        int conta_contrapartida_aquisicao_id FK
+        int conta_obras_andamento_id FK
+        int conta_reserva_reavaliacao_id FK
+        int conta_perda_valor_id FK
+        int conta_receita_alienacao_id FK
+    }
+    pat_seguros {
+        int id PK
+        int coligada_id FK
+        int filial_id FK
+        int seguradora_id FK
+        int apolice_anterior_id FK
+    }
+    pat_seguros |o--o{ pat_seguros : "apolice_anterior_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `pat_inventarios.centro_custo_id` → `centros_custo` (Contábil e controladoria); `pat_parametros.conta_contrapartida_aquisicao_id` → `plano_contas` (Contábil e controladoria); `pat_parametros.conta_obras_andamento_id` → `plano_contas` (Contábil e controladoria); `pat_parametros.conta_perda_valor_id` → `plano_contas` (Contábil e controladoria); `pat_parametros.conta_receita_alienacao_id` → `plano_contas` (Contábil e controladoria); `pat_parametros.conta_reserva_reavaliacao_id` → `plano_contas` (Contábil e controladoria); `pat_seguros.seguradora_id` → `parceiros` (Cadastros).
 
 ## Ligações com outros módulos
 
 | De | Coluna | Para | Módulo |
 |---|---|---|---|
 | `bens` | `centro_custo_id` | `centros_custo` | Contábil e controladoria |
-| `bens` | `filial_id` | `filiais` | Empresas e filiais |
 | `bens` | `fornecedor_id` | `parceiros` | Cadastros |
-| `calculos_depreciacao` | `filial_id` | `filiais` | Empresas e filiais |
-| `grupos_patrimoniais` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `grupos_patrimoniais` | `conta_ativo_id` | `plano_contas` | Contábil e controladoria |
 | `grupos_patrimoniais` | `conta_depreciacao_acumulada_id` | `plano_contas` | Contábil e controladoria |
 | `grupos_patrimoniais` | `conta_despesa_id` | `plano_contas` | Contábil e controladoria |
-| `pat_ajustes` | `aprovador_id` | `usuarios` | Empresas e filiais |
 | `pat_ajustes` | `conta_contrapartida_id` | `plano_contas` | Contábil e controladoria |
-| `pat_ajustes` | `filial_id` | `filiais` | Empresas e filiais |
-| `pat_ajustes` | `solicitante_id` | `usuarios` | Empresas e filiais |
-| `pat_aquisicoes` | `aprovador_id` | `usuarios` | Empresas e filiais |
 | `pat_aquisicoes` | `centro_custo_id` | `centros_custo` | Contábil e controladoria |
 | `pat_aquisicoes` | `conta_patrimonial_id` | `plano_contas` | Contábil e controladoria |
-| `pat_aquisicoes` | `filial_id` | `filiais` | Empresas e filiais |
 | `pat_aquisicoes` | `fornecedor_id` | `parceiros` | Cadastros |
 | `pat_aquisicoes` | `local_id` | `locais_estoque` | Estoque e logística |
 | `pat_aquisicoes` | `movimento_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
 | `pat_aquisicoes` | `movimento_item_id` | `movimento_itens` | Movimentos (pedidos e notas de venda e compra) |
-| `pat_aquisicoes` | `solicitante_id` | `usuarios` | Empresas e filiais |
-| `pat_baixas` | `aprovador_id` | `usuarios` | Empresas e filiais |
 | `pat_baixas` | `comprador_id` | `parceiros` | Cadastros |
-| `pat_baixas` | `filial_id` | `filiais` | Empresas e filiais |
 | `pat_baixas` | `movimento_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
-| `pat_baixas` | `solicitante_id` | `usuarios` | Empresas e filiais |
-| `pat_eventos` | `filial_id` | `filiais` | Empresas e filiais |
-| `pat_eventos` | `usuario_id` | `usuarios` | Empresas e filiais |
 | `pat_historicos_valor` | `conta_id` | `plano_contas` | Contábil e controladoria |
-| `pat_historicos_valor` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `pat_importacoes` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `pat_importacoes` | `filial_id` | `filiais` | Empresas e filiais |
-| `pat_importacoes` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `pat_inventario_itens` | `coletado_por_id` | `usuarios` | Empresas e filiais |
 | `pat_inventarios` | `centro_custo_id` | `centros_custo` | Contábil e controladoria |
-| `pat_inventarios` | `filial_id` | `filiais` | Empresas e filiais |
-| `pat_inventarios` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `pat_manutencoes` | `filial_id` | `filiais` | Empresas e filiais |
-| `pat_manutencoes` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `pat_parametros` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `pat_parametros` | `conta_contrapartida_aquisicao_id` | `plano_contas` | Contábil e controladoria |
 | `pat_parametros` | `conta_obras_andamento_id` | `plano_contas` | Contábil e controladoria |
 | `pat_parametros` | `conta_perda_valor_id` | `plano_contas` | Contábil e controladoria |
@@ -361,16 +368,9 @@ erDiagram
 | `pat_parametros` | `conta_reserva_reavaliacao_id` | `plano_contas` | Contábil e controladoria |
 | `pat_planos` | `conta_acumulada_id` | `plano_contas` | Contábil e controladoria |
 | `pat_planos` | `conta_despesa_id` | `plano_contas` | Contábil e controladoria |
-| `pat_seguros` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `pat_seguros` | `filial_id` | `filiais` | Empresas e filiais |
 | `pat_seguros` | `seguradora_id` | `parceiros` | Cadastros |
-| `pat_transferencia_aceites` | `usuario_id` | `usuarios` | Empresas e filiais |
 | `pat_transferencia_itens` | `centro_custo_anterior_id` | `centros_custo` | Contábil e controladoria |
-| `pat_transferencia_itens` | `filial_anterior_id` | `filiais` | Empresas e filiais |
 | `pat_transferencias` | `centro_custo_destino_id` | `centros_custo` | Contábil e controladoria |
-| `pat_transferencias` | `filial_destino_id` | `filiais` | Empresas e filiais |
-| `pat_transferencias` | `filial_id` | `filiais` | Empresas e filiais |
-| `pat_transferencias` | `solicitante_id` | `usuarios` | Empresas e filiais |
 | `man_equipamentos` | `bem_id` | `bens` | Manutenção e facilities (entra) |
 
 ## Dicionário das tabelas

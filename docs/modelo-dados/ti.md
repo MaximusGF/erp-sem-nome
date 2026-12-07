@@ -1,6 +1,6 @@
 # Engenharia de Sistemas (TI)
 
-25 tabelas, 363 colunas, 86 chaves estrangeiras. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
+25 tabelas, 363 colunas, 86 chaves estrangeiras, em 6 diagramas. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
 
 [← Visão geral](README.md) · [Visualizador interativo](visualizador.html#TI)
 
@@ -34,61 +34,43 @@
 | [`ti_sla`](#ti-sla) | SLA dinâmico: primeira resposta e solução por criticidade, opcionalmente por tipo (o específico vence). | 8 |
 | [`ti_tipos_demanda`](#ti-tipos-demanda) | Tipo de demanda e o fluxo que ele segue (configurável): | 15 |
 
-## Diagrama de entidades e relacionamentos
+## Diagramas de entidades e relacionamentos
 
-Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
+O módulo está dividido em grupos: uma tabela central e as que dependem dela. Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário. As ligações com tabelas de fora do grupo vêm listadas abaixo de cada diagrama. Linha `||--o{`: ligação obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
-![Diagrama ER: Engenharia de Sistemas (TI)](diagramas/ti.svg)
+As ligações com `usuarios` (quem criou, aprovou ou é responsável), `coligadas` (empresa) e `filiais` ficam fora dos desenhos, porque quase toda tabela tem; elas aparecem como FK na caixa e no dicionário.
+
+### 1. ti_projetos e as tabelas que dependem dela
+
+![ti_projetos e as tabelas que dependem dela](diagramas/ti-1.svg)
 
 <details><summary>Código do diagrama (Mermaid)</summary>
 
 ```mermaid
 erDiagram
-    ti_acoes_melhoria {
-        int id PK
-        int cerimonia_id FK
-        int responsavel_id FK
-    }
-    ti_anexos {
-        int id PK
-        int coligada_id FK
-        int enviado_por_id FK
-    }
-    ti_apontamentos {
-        int id PK
-        int coligada_id FK
-        int item_id FK
-        int usuario_id FK
-    }
-    ti_artigos {
+    ti_projetos {
         int id PK
         int coligada_id FK
         int produto_id FK
-        int problema_id FK
+        int patrocinador_id FK
+        int responsavel_id FK
+        int po_id FK
+        int scrum_master_id FK
+        int tech_lead_id FK
+        int aprovado_por_id FK
+    }
+    ti_itens {
+        int id PK
+        int projeto_id FK
         int demanda_id FK
-        int autor_id FK
-    }
-    ti_casos_teste {
-        int id PK
-        int projeto_id FK
-        int requisito_id FK
-        int item_id FK
-    }
-    ti_cerimonias {
-        int id PK
-        int coligada_id FK
-        int projeto_id FK
+        int epico_id FK
+        int pai_id FK
         int iteracao_id FK
-        int registrado_por_id FK
-    }
-    ti_comentarios {
-        int id PK
-        int coligada_id FK
-        int usuario_id FK
-    }
-    ti_configuracao {
-        int id PK
-        int coligada_id FK,UK
+        int responsavel_id FK
+        int suite_teste_id FK
+        int mudanca_id FK
+        int release_id FK
+        int aceito_por_id FK
     }
     ti_demandas {
         int id PK
@@ -107,32 +89,105 @@ erDiagram
         int projeto_id FK
         int incidente_id FK
     }
-    ti_dependencias {
-        int id PK
-        int item_id FK
-        int depende_de_id FK
-    }
     ti_epicos {
         int id PK
         int projeto_id FK
     }
-    ti_execucoes_teste {
+    ti_iteracoes {
         int id PK
-        int caso_id FK
-        int item_id FK
-        int defeito_id FK
-        int executado_por_id FK
+        int projeto_id FK
     }
-    ti_historico {
+    ti_requisitos {
+        int id PK
+        int projeto_id FK
+        int epico_id FK
+        int demanda_id FK
+        int aprovado_por_id FK
+    }
+    ti_casos_teste {
+        int id PK
+        int projeto_id FK
+        int requisito_id FK
+        int item_id FK
+    }
+    ti_cerimonias {
         int id PK
         int coligada_id FK
+        int projeto_id FK
+        int iteracao_id FK
+        int registrado_por_id FK
+    }
+    ti_demandas |o--o{ ti_itens : "demanda_id"
+    ti_epicos |o--o{ ti_itens : "epico_id"
+    ti_iteracoes |o--o{ ti_itens : "iteracao_id"
+    ti_itens |o--o{ ti_itens : "pai_id"
+    ti_projetos ||--o{ ti_itens : "projeto_id"
+    ti_demandas |o--o{ ti_demandas : "duplicada_de_id"
+    ti_demandas |o--o{ ti_demandas : "origem_id"
+    ti_projetos |o--o{ ti_demandas : "projeto_id"
+    ti_demandas |o--o{ ti_demandas : "transformada_em_id"
+    ti_projetos ||--o{ ti_epicos : "projeto_id"
+    ti_projetos ||--o{ ti_iteracoes : "projeto_id"
+    ti_demandas |o--o{ ti_requisitos : "demanda_id"
+    ti_epicos |o--o{ ti_requisitos : "epico_id"
+    ti_projetos ||--o{ ti_requisitos : "projeto_id"
+    ti_itens |o--o{ ti_casos_teste : "item_id"
+    ti_projetos ||--o{ ti_casos_teste : "projeto_id"
+    ti_requisitos |o--o{ ti_casos_teste : "requisito_id"
+    ti_iteracoes |o--o{ ti_cerimonias : "iteracao_id"
+    ti_projetos |o--o{ ti_cerimonias : "projeto_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `ti_demandas.departamento_id` → `departamentos` (RH e folha); `ti_demandas.incidente_id` → `adm_incidentes_ti` (Administração técnica); `ti_demandas.produto_id` → `ti_produtos` (Engenharia de Sistemas (TI)); `ti_itens.mudanca_id` → `adm_mudancas` (Administração técnica); `ti_itens.release_id` → `adm_releases` (Administração técnica); `ti_itens.suite_teste_id` → `adm_suites_teste` (Administração técnica); `ti_projetos.produto_id` → `ti_produtos` (Engenharia de Sistemas (TI)).
+
+### 2. ti_projetos e as tabelas que dependem dela
+
+![ti_projetos e as tabelas que dependem dela](diagramas/ti-2.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    ti_projetos {
+        int id PK
+        int coligada_id FK
+        int produto_id FK
+        int patrocinador_id FK
+        int responsavel_id FK
+        int po_id FK
+        int scrum_master_id FK
+        int tech_lead_id FK
+        int aprovado_por_id FK
+    }
+    ti_membros {
+        int id PK
+        int projeto_id FK
         int usuario_id FK
     }
-    ti_item_requisitos {
+    ti_mudancas_escopo {
         int id PK
-        int item_id FK
-        int requisito_id FK
+        int projeto_id FK
+        int solicitante_id FK
+        int decidido_por_id FK
     }
+    ti_projetos ||--o{ ti_membros : "projeto_id"
+    ti_projetos ||--o{ ti_mudancas_escopo : "projeto_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `ti_projetos.produto_id` → `ti_produtos` (Engenharia de Sistemas (TI)).
+
+### 3. ti_itens e as tabelas que dependem dela
+
+![ti_itens e as tabelas que dependem dela](diagramas/ti-3.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     ti_itens {
         int id PK
         int projeto_id FK
@@ -146,24 +201,150 @@ erDiagram
         int release_id FK
         int aceito_por_id FK
     }
-    ti_iteracoes {
+    ti_apontamentos {
         int id PK
-        int projeto_id FK
-    }
-    ti_membros {
-        int id PK
-        int projeto_id FK
+        int coligada_id FK
+        int item_id FK
         int usuario_id FK
     }
-    ti_mudancas_escopo {
+    ti_dependencias {
         int id PK
-        int projeto_id FK
+        int item_id FK
+        int depende_de_id FK
+    }
+    ti_execucoes_teste {
+        int id PK
+        int caso_id FK
+        int item_id FK
+        int defeito_id FK
+        int executado_por_id FK
+    }
+    ti_item_requisitos {
+        int id PK
+        int item_id FK
+        int requisito_id FK
+    }
+    ti_revisoes_codigo {
+        int id PK
+        int item_id FK
+        int autor_id FK
+        int revisor_id FK
+    }
+    ti_itens |o--o{ ti_itens : "pai_id"
+    ti_itens |o--o{ ti_apontamentos : "item_id"
+    ti_itens ||--o{ ti_dependencias : "depende_de_id"
+    ti_itens ||--o{ ti_dependencias : "item_id"
+    ti_itens |o--o{ ti_execucoes_teste : "defeito_id"
+    ti_itens |o--o{ ti_execucoes_teste : "item_id"
+    ti_itens ||--o{ ti_item_requisitos : "item_id"
+    ti_itens ||--o{ ti_revisoes_codigo : "item_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `ti_execucoes_teste.caso_id` → `ti_casos_teste` (Engenharia de Sistemas (TI)); `ti_item_requisitos.requisito_id` → `ti_requisitos` (Engenharia de Sistemas (TI)); `ti_itens.demanda_id` → `ti_demandas` (Engenharia de Sistemas (TI)); `ti_itens.epico_id` → `ti_epicos` (Engenharia de Sistemas (TI)); `ti_itens.iteracao_id` → `ti_iteracoes` (Engenharia de Sistemas (TI)); `ti_itens.mudanca_id` → `adm_mudancas` (Administração técnica); `ti_itens.projeto_id` → `ti_projetos` (Engenharia de Sistemas (TI)); `ti_itens.release_id` → `adm_releases` (Administração técnica); `ti_itens.suite_teste_id` → `adm_suites_teste` (Administração técnica).
+
+### 4. ti_demandas e as tabelas que dependem dela
+
+![ti_demandas e as tabelas que dependem dela](diagramas/ti-4.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    ti_demandas {
+        int id PK
+        int coligada_id FK
         int solicitante_id FK
-        int decidido_por_id FK
+        int departamento_id FK
+        int produto_id FK
+        int classificado_por_id FK
+        int gestor_aprovador_id FK
+        int triador_id FK
+        int pedido_aprovacao_por_id FK
+        int aprovador_ti_id FK
+        int duplicada_de_id FK
+        int transformada_em_id FK
+        int origem_id FK
+        int projeto_id FK
+        int incidente_id FK
+    }
+    ti_artigos {
+        int id PK
+        int coligada_id FK
+        int produto_id FK
+        int problema_id FK
+        int demanda_id FK
+        int autor_id FK
     }
     ti_observadores {
         int id PK
         int demanda_id FK
+        int usuario_id FK
+    }
+    ti_demandas |o--o{ ti_demandas : "duplicada_de_id"
+    ti_demandas |o--o{ ti_demandas : "origem_id"
+    ti_demandas |o--o{ ti_demandas : "transformada_em_id"
+    ti_demandas |o--o{ ti_artigos : "demanda_id"
+    ti_demandas ||--o{ ti_observadores : "demanda_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `ti_artigos.problema_id` → `adm_problemas` (Administração técnica); `ti_artigos.produto_id` → `ti_produtos` (Engenharia de Sistemas (TI)); `ti_demandas.departamento_id` → `departamentos` (RH e folha); `ti_demandas.incidente_id` → `adm_incidentes_ti` (Administração técnica); `ti_demandas.produto_id` → `ti_produtos` (Engenharia de Sistemas (TI)); `ti_demandas.projeto_id` → `ti_projetos` (Engenharia de Sistemas (TI)).
+
+### 5. ti_cerimonias e as tabelas que dependem dela
+
+![ti_cerimonias e as tabelas que dependem dela](diagramas/ti-5.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    ti_cerimonias {
+        int id PK
+        int coligada_id FK
+        int projeto_id FK
+        int iteracao_id FK
+        int registrado_por_id FK
+    }
+    ti_acoes_melhoria {
+        int id PK
+        int cerimonia_id FK
+        int responsavel_id FK
+    }
+    ti_cerimonias ||--o{ ti_acoes_melhoria : "cerimonia_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `ti_cerimonias.iteracao_id` → `ti_iteracoes` (Engenharia de Sistemas (TI)); `ti_cerimonias.projeto_id` → `ti_projetos` (Engenharia de Sistemas (TI)).
+
+### 6. Tabelas sem ligação direta entre si: ti_anexos, ti_comentarios, ti_configuracao…
+
+![Tabelas sem ligação direta entre si: ti_anexos, ti_comentarios, ti_configuracao…](diagramas/ti-6.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    ti_anexos {
+        int id PK
+        int coligada_id FK
+        int enviado_por_id FK
+    }
+    ti_comentarios {
+        int id PK
+        int coligada_id FK
+        int usuario_id FK
+    }
+    ti_configuracao {
+        int id PK
+        int coligada_id FK,UK
+    }
+    ti_historico {
+        int id PK
+        int coligada_id FK
         int usuario_id FK
     }
     ti_produtos {
@@ -173,30 +354,6 @@ erDiagram
         int tech_lead_id FK
         int item_configuracao_id FK
     }
-    ti_projetos {
-        int id PK
-        int coligada_id FK
-        int produto_id FK
-        int patrocinador_id FK
-        int responsavel_id FK
-        int po_id FK
-        int scrum_master_id FK
-        int tech_lead_id FK
-        int aprovado_por_id FK
-    }
-    ti_requisitos {
-        int id PK
-        int projeto_id FK
-        int epico_id FK
-        int demanda_id FK
-        int aprovado_por_id FK
-    }
-    ti_revisoes_codigo {
-        int id PK
-        int item_id FK
-        int autor_id FK
-        int revisor_id FK
-    }
     ti_sla {
         int id PK
         int coligada_id FK
@@ -205,177 +362,23 @@ erDiagram
         int id PK
         int coligada_id FK
     }
-    adm_incidentes_ti {
-        externa administracao
-    }
-    adm_itens_configuracao {
-        externa administracao
-    }
-    adm_mudancas {
-        externa administracao
-    }
-    adm_problemas {
-        externa administracao
-    }
-    adm_releases {
-        externa administracao
-    }
-    adm_suites_teste {
-        externa administracao
-    }
-    coligadas {
-        externa nucleo
-    }
-    departamentos {
-        externa rh
-    }
-    usuarios {
-        externa nucleo
-    }
-    ti_cerimonias ||--o{ ti_acoes_melhoria : "cerimonia_id"
-    usuarios |o--o{ ti_acoes_melhoria : "responsavel_id"
-    coligadas ||--o{ ti_anexos : "coligada_id"
-    usuarios ||--o{ ti_anexos : "enviado_por_id"
-    coligadas ||--o{ ti_apontamentos : "coligada_id"
-    ti_itens |o--o{ ti_apontamentos : "item_id"
-    usuarios ||--o{ ti_apontamentos : "usuario_id"
-    usuarios ||--o{ ti_artigos : "autor_id"
-    coligadas ||--o{ ti_artigos : "coligada_id"
-    ti_demandas |o--o{ ti_artigos : "demanda_id"
-    adm_problemas |o--o{ ti_artigos : "problema_id"
-    ti_produtos |o--o{ ti_artigos : "produto_id"
-    ti_itens |o--o{ ti_casos_teste : "item_id"
-    ti_projetos ||--o{ ti_casos_teste : "projeto_id"
-    ti_requisitos |o--o{ ti_casos_teste : "requisito_id"
-    coligadas ||--o{ ti_cerimonias : "coligada_id"
-    ti_iteracoes |o--o{ ti_cerimonias : "iteracao_id"
-    ti_projetos |o--o{ ti_cerimonias : "projeto_id"
-    usuarios ||--o{ ti_cerimonias : "registrado_por_id"
-    coligadas ||--o{ ti_comentarios : "coligada_id"
-    usuarios ||--o{ ti_comentarios : "usuario_id"
-    coligadas ||--o{ ti_configuracao : "coligada_id"
-    usuarios |o--o{ ti_demandas : "aprovador_ti_id"
-    usuarios |o--o{ ti_demandas : "classificado_por_id"
-    coligadas ||--o{ ti_demandas : "coligada_id"
-    departamentos |o--o{ ti_demandas : "departamento_id"
-    ti_demandas |o--o{ ti_demandas : "duplicada_de_id"
-    usuarios |o--o{ ti_demandas : "gestor_aprovador_id"
-    adm_incidentes_ti |o--o{ ti_demandas : "incidente_id"
-    ti_demandas |o--o{ ti_demandas : "origem_id"
-    usuarios |o--o{ ti_demandas : "pedido_aprovacao_por_id"
-    ti_produtos |o--o{ ti_demandas : "produto_id"
-    ti_projetos |o--o{ ti_demandas : "projeto_id"
-    usuarios ||--o{ ti_demandas : "solicitante_id"
-    ti_demandas |o--o{ ti_demandas : "transformada_em_id"
-    usuarios |o--o{ ti_demandas : "triador_id"
-    ti_itens ||--o{ ti_dependencias : "depende_de_id"
-    ti_itens ||--o{ ti_dependencias : "item_id"
-    ti_projetos ||--o{ ti_epicos : "projeto_id"
-    ti_casos_teste ||--o{ ti_execucoes_teste : "caso_id"
-    ti_itens |o--o{ ti_execucoes_teste : "defeito_id"
-    usuarios ||--o{ ti_execucoes_teste : "executado_por_id"
-    ti_itens |o--o{ ti_execucoes_teste : "item_id"
-    coligadas ||--o{ ti_historico : "coligada_id"
-    usuarios ||--o{ ti_historico : "usuario_id"
-    ti_itens ||--o{ ti_item_requisitos : "item_id"
-    ti_requisitos ||--o{ ti_item_requisitos : "requisito_id"
-    usuarios |o--o{ ti_itens : "aceito_por_id"
-    ti_demandas |o--o{ ti_itens : "demanda_id"
-    ti_epicos |o--o{ ti_itens : "epico_id"
-    ti_iteracoes |o--o{ ti_itens : "iteracao_id"
-    adm_mudancas |o--o{ ti_itens : "mudanca_id"
-    ti_itens |o--o{ ti_itens : "pai_id"
-    ti_projetos ||--o{ ti_itens : "projeto_id"
-    adm_releases |o--o{ ti_itens : "release_id"
-    usuarios |o--o{ ti_itens : "responsavel_id"
-    adm_suites_teste |o--o{ ti_itens : "suite_teste_id"
-    ti_projetos ||--o{ ti_iteracoes : "projeto_id"
-    ti_projetos ||--o{ ti_membros : "projeto_id"
-    usuarios ||--o{ ti_membros : "usuario_id"
-    usuarios |o--o{ ti_mudancas_escopo : "decidido_por_id"
-    ti_projetos ||--o{ ti_mudancas_escopo : "projeto_id"
-    usuarios ||--o{ ti_mudancas_escopo : "solicitante_id"
-    ti_demandas ||--o{ ti_observadores : "demanda_id"
-    usuarios ||--o{ ti_observadores : "usuario_id"
-    coligadas ||--o{ ti_produtos : "coligada_id"
-    usuarios |o--o{ ti_produtos : "dono_id"
-    adm_itens_configuracao |o--o{ ti_produtos : "item_configuracao_id"
-    usuarios |o--o{ ti_produtos : "tech_lead_id"
-    usuarios |o--o{ ti_projetos : "aprovado_por_id"
-    coligadas ||--o{ ti_projetos : "coligada_id"
-    usuarios |o--o{ ti_projetos : "patrocinador_id"
-    usuarios |o--o{ ti_projetos : "po_id"
-    ti_produtos |o--o{ ti_projetos : "produto_id"
-    usuarios |o--o{ ti_projetos : "responsavel_id"
-    usuarios |o--o{ ti_projetos : "scrum_master_id"
-    usuarios |o--o{ ti_projetos : "tech_lead_id"
-    usuarios |o--o{ ti_requisitos : "aprovado_por_id"
-    ti_demandas |o--o{ ti_requisitos : "demanda_id"
-    ti_epicos |o--o{ ti_requisitos : "epico_id"
-    ti_projetos ||--o{ ti_requisitos : "projeto_id"
-    usuarios ||--o{ ti_revisoes_codigo : "autor_id"
-    ti_itens ||--o{ ti_revisoes_codigo : "item_id"
-    usuarios |o--o{ ti_revisoes_codigo : "revisor_id"
-    coligadas ||--o{ ti_sla : "coligada_id"
-    coligadas ||--o{ ti_tipos_demanda : "coligada_id"
 ```
 
 </details>
+
+Ligações deste grupo com tabelas de fora do desenho: `ti_produtos.item_configuracao_id` → `adm_itens_configuracao` (Administração técnica).
 
 ## Ligações com outros módulos
 
 | De | Coluna | Para | Módulo |
 |---|---|---|---|
-| `ti_acoes_melhoria` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `ti_anexos` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `ti_anexos` | `enviado_por_id` | `usuarios` | Empresas e filiais |
-| `ti_apontamentos` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `ti_apontamentos` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `ti_artigos` | `autor_id` | `usuarios` | Empresas e filiais |
-| `ti_artigos` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `ti_artigos` | `problema_id` | `adm_problemas` | Administração técnica |
-| `ti_cerimonias` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `ti_cerimonias` | `registrado_por_id` | `usuarios` | Empresas e filiais |
-| `ti_comentarios` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `ti_comentarios` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `ti_configuracao` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `ti_demandas` | `aprovador_ti_id` | `usuarios` | Empresas e filiais |
-| `ti_demandas` | `classificado_por_id` | `usuarios` | Empresas e filiais |
-| `ti_demandas` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `ti_demandas` | `departamento_id` | `departamentos` | RH e folha |
-| `ti_demandas` | `gestor_aprovador_id` | `usuarios` | Empresas e filiais |
 | `ti_demandas` | `incidente_id` | `adm_incidentes_ti` | Administração técnica |
-| `ti_demandas` | `pedido_aprovacao_por_id` | `usuarios` | Empresas e filiais |
-| `ti_demandas` | `solicitante_id` | `usuarios` | Empresas e filiais |
-| `ti_demandas` | `triador_id` | `usuarios` | Empresas e filiais |
-| `ti_execucoes_teste` | `executado_por_id` | `usuarios` | Empresas e filiais |
-| `ti_historico` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `ti_historico` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `ti_itens` | `aceito_por_id` | `usuarios` | Empresas e filiais |
 | `ti_itens` | `mudanca_id` | `adm_mudancas` | Administração técnica |
 | `ti_itens` | `release_id` | `adm_releases` | Administração técnica |
-| `ti_itens` | `responsavel_id` | `usuarios` | Empresas e filiais |
 | `ti_itens` | `suite_teste_id` | `adm_suites_teste` | Administração técnica |
-| `ti_membros` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `ti_mudancas_escopo` | `decidido_por_id` | `usuarios` | Empresas e filiais |
-| `ti_mudancas_escopo` | `solicitante_id` | `usuarios` | Empresas e filiais |
-| `ti_observadores` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `ti_produtos` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `ti_produtos` | `dono_id` | `usuarios` | Empresas e filiais |
 | `ti_produtos` | `item_configuracao_id` | `adm_itens_configuracao` | Administração técnica |
-| `ti_produtos` | `tech_lead_id` | `usuarios` | Empresas e filiais |
-| `ti_projetos` | `aprovado_por_id` | `usuarios` | Empresas e filiais |
-| `ti_projetos` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `ti_projetos` | `patrocinador_id` | `usuarios` | Empresas e filiais |
-| `ti_projetos` | `po_id` | `usuarios` | Empresas e filiais |
-| `ti_projetos` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `ti_projetos` | `scrum_master_id` | `usuarios` | Empresas e filiais |
-| `ti_projetos` | `tech_lead_id` | `usuarios` | Empresas e filiais |
-| `ti_requisitos` | `aprovado_por_id` | `usuarios` | Empresas e filiais |
-| `ti_revisoes_codigo` | `autor_id` | `usuarios` | Empresas e filiais |
-| `ti_revisoes_codigo` | `revisor_id` | `usuarios` | Empresas e filiais |
-| `ti_sla` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `ti_tipos_demanda` | `coligada_id` | `coligadas` | Empresas e filiais |
 
 ## Dicionário das tabelas
 

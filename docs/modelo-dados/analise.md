@@ -1,6 +1,6 @@
 # Análise (consultas, cubos e Atlas)
 
-5 tabelas, 42 colunas, 4 chaves estrangeiras. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
+5 tabelas, 42 colunas, 4 chaves estrangeiras, em 1 diagramas. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
 
 [← Visão geral](README.md) · [Visualizador interativo](visualizador.html#ANALISE)
 
@@ -14,11 +14,15 @@
 | [`dic_colunas`](#dic-colunas) | Dicionário de dados: coluna de uma tabela consultável (sem colunas sensíveis). | 8 |
 | [`dic_tabelas`](#dic-tabelas) | Dicionário de dados: tabela ou visão consultável (regenerado na subida a partir dos modelos). | 6 |
 
-## Diagrama de entidades e relacionamentos
+## Diagramas de entidades e relacionamentos
 
-Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
+O módulo está dividido em grupos: uma tabela central e as que dependem dela. Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário. As ligações com tabelas de fora do grupo vêm listadas abaixo de cada diagrama. Linha `||--o{`: ligação obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
-![Diagrama ER: Análise (consultas, cubos e Atlas)](diagramas/analise.svg)
+As ligações com `usuarios` (quem criou, aprovou ou é responsável), `coligadas` (empresa) e `filiais` ficam fora dos desenhos, porque quase toda tabela tem; elas aparecem como FK na caixa e no dicionário.
+
+### 1. Tabelas sem ligação direta entre si: atlas_anotacoes, consultas_sql, cubo_visoes…
+
+![Tabelas sem ligação direta entre si: atlas_anotacoes, consultas_sql, cubo_visoes…](diagramas/analise-1.svg)
 
 <details><summary>Código do diagrama (Mermaid)</summary>
 
@@ -45,28 +49,9 @@ erDiagram
     dic_tabelas {
         varchar tabela PK
     }
-    coligadas {
-        externa nucleo
-    }
-    usuarios {
-        externa nucleo
-    }
-    usuarios |o--o{ atlas_anotacoes : "usuario_id"
-    coligadas |o--o{ consultas_sql : "coligada_id"
-    coligadas ||--o{ cubo_visoes : "coligada_id"
-    usuarios ||--o{ cubo_visoes : "usuario_id"
 ```
 
 </details>
-
-## Ligações com outros módulos
-
-| De | Coluna | Para | Módulo |
-|---|---|---|---|
-| `atlas_anotacoes` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `consultas_sql` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `cubo_visoes` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `cubo_visoes` | `usuario_id` | `usuarios` | Empresas e filiais |
 
 ## Dicionário das tabelas
 

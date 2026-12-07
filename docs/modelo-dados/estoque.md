@@ -1,6 +1,6 @@
 # Estoque e logística
 
-81 tabelas, 1027 colunas, 287 chaves estrangeiras. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
+81 tabelas, 1027 colunas, 287 chaves estrangeiras, em 25 diagramas. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
 
 [← Visão geral](README.md) · [Visualizador interativo](visualizador.html#ESTOQUE)
 
@@ -90,90 +90,45 @@
 | [`log_volumes`](#log-volumes) | Log volumes | 8 |
 | [`saldos_estoque`](#saldos-estoque) | Saldo atual de cada produto por local de estoque. | 5 |
 
-## Diagrama de entidades e relacionamentos
+## Diagramas de entidades e relacionamentos
 
-Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
+O módulo está dividido em grupos: uma tabela central e as que dependem dela. Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário. As ligações com tabelas de fora do grupo vêm listadas abaixo de cada diagrama. Linha `||--o{`: ligação obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
-![Diagrama ER: Estoque e logística](diagramas/estoque.svg)
+As ligações com `usuarios` (quem criou, aprovou ou é responsável), `coligadas` (empresa) e `filiais` ficam fora dos desenhos, porque quase toda tabela tem; elas aparecem como FK na caixa e no dicionário.
+
+### 1. locais_estoque e as tabelas que dependem dela
+
+![locais_estoque e as tabelas que dependem dela](diagramas/estoque-1.svg)
 
 <details><summary>Código do diagrama (Mermaid)</summary>
 
 ```mermaid
 erDiagram
-    est_agenda_doca_v10 {
+    locais_estoque {
         int id PK
         int filial_id FK
-        int fornecedor_id FK
-        int ordem_id FK
-        int criado_por FK
     }
-    est_ajuste_itens {
+    est_enderecos {
         int id PK
-        int ajuste_id FK
-        int produto_id FK
-        int lote_id FK
-        int endereco_id FK
-        int conta_contabil_id FK
-    }
-    est_ajustes {
-        int id PK
-        int filial_id FK
-        int inventario_id FK
         int local_id FK
-        int solicitante_id FK
-        int aprovador_id FK
+        int produto_fixo_id FK
     }
-    est_amostras_v10 {
+    est_reservas {
         int id PK
         int filial_id FK
-        int produto_id FK
-        int lote_id FK
-        int local_id FK
-        int reserva_id FK
-    }
-    est_conferencia_bipagens_v10 {
-        int id PK
-        int conferencia_id FK
-        int item_id FK
-        int produto_id FK
-        int operador_id FK
-    }
-    est_conferencia_contagens {
-        int id PK
-        int item_id FK
-        int operador_id FK
-    }
-    est_conferencia_itens {
-        int id PK
-        int conferencia_id FK
-        int produto_id FK
-    }
-    est_conferencias {
-        int id PK
-        int filial_id FK
-        int responsavel_id FK
-    }
-    est_consignacao_config {
-        int id PK
-        int coligada_id FK,UK
-        int tipo_remessa_id FK
-        int tipo_retorno_id FK
-        int tipo_venda_id FK
-        int tipo_entrada_id FK
-        int tipo_devolucao_id FK
-        int tipo_compra_id FK
-    }
-    est_consignacao_eventos {
-        int id PK
-        int consignacao_id FK
-        int item_id FK
         int movimento_id FK
+        int parceiro_id FK
+        int local_id FK
         int usuario_id FK
     }
-    est_consignacao_itens {
+    est_separacoes {
         int id PK
-        int consignacao_id FK
-        int produto_id FK
+        int filial_id FK
+        int movimento_id FK
+        int reserva_id FK
+        int parceiro_id FK
+        int local_id FK
+        int operador_id FK
     }
     est_consignacoes {
         int id PK
@@ -181,31 +136,6 @@ erDiagram
         int parceiro_id FK
         int local_id FK
         int condicao_pagamento_id FK
-    }
-    est_criterios_inspecao {
-        int id PK
-        int plano_id FK
-    }
-    est_enderecos {
-        int id PK
-        int local_id FK
-        int produto_fixo_id FK
-    }
-    est_ensaios {
-        int id PK
-        int inspecao_id FK
-    }
-    est_entrada_linhas {
-        int id PK
-        int entrada_id FK
-        int produto_id FK
-        int endereco_id FK
-        int lote_id FK
-    }
-    est_entrada_prevista_volumes_v10 {
-        int id PK
-        int entrada_id FK
-        int recebido_por FK
     }
     est_entradas {
         int id PK
@@ -215,48 +145,99 @@ erDiagram
         int conferencia_id FK
         int usuario_id FK
     }
-    est_entradas_previstas_v10 {
+    est_inventarios {
         int id PK
-        int aviso_id FK,UK
-        int ordem_id FK
+        int filial_id FK
+        int local_id FK
+        int responsavel_id FK
+    }
+    est_series {
+        int id PK
+        int coligada_id FK
+        int produto_id FK
+        int lote_id FK
+        int fornecedor_id FK
+        int cliente_id FK
+        int local_id FK
+        int endereco_id FK
+    }
+    locais_estoque ||--o{ est_enderecos : "local_id"
+    locais_estoque ||--o{ est_reservas : "local_id"
+    locais_estoque ||--o{ est_separacoes : "local_id"
+    est_reservas |o--o{ est_separacoes : "reserva_id"
+    locais_estoque ||--o{ est_consignacoes : "local_id"
+    locais_estoque ||--o{ est_entradas : "local_id"
+    locais_estoque ||--o{ est_inventarios : "local_id"
+    est_enderecos |o--o{ est_series : "endereco_id"
+    locais_estoque |o--o{ est_series : "local_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `est_consignacoes.condicao_pagamento_id` → `condicoes_pagamento` (Cadastros); `est_consignacoes.parceiro_id` → `parceiros` (Cadastros); `est_enderecos.produto_fixo_id` → `produtos` (Cadastros); `est_entradas.conferencia_id` → `est_conferencias` (Estoque e logística); `est_entradas.fornecedor_id` → `parceiros` (Cadastros); `est_reservas.movimento_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `est_reservas.parceiro_id` → `parceiros` (Cadastros); `est_separacoes.movimento_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `est_separacoes.parceiro_id` → `parceiros` (Cadastros); `est_series.cliente_id` → `parceiros` (Cadastros); `est_series.fornecedor_id` → `parceiros` (Cadastros); `est_series.lote_id` → `est_lotes` (Estoque e logística); `est_series.produto_id` → `produtos` (Cadastros).
+
+### 2. locais_estoque e as tabelas que dependem dela
+
+![locais_estoque e as tabelas que dependem dela](diagramas/estoque-2.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    locais_estoque {
+        int id PK
         int filial_id FK
     }
-    est_eventos {
+    est_ajustes {
         int id PK
         int filial_id FK
-        int usuario_id FK
+        int inventario_id FK
+        int local_id FK
+        int solicitante_id FK
+        int aprovador_id FK
+    }
+    est_reposicao_parametros {
+        int id PK
+        int filial_id FK
+        int produto_id FK
+        int local_id FK
+    }
+    est_requisicoes {
+        int id PK
+        int filial_id FK
+        int solicitante_id FK
+        int local_id FK
+        int centro_custo_id FK
+        int conta_despesa_id FK
+        int reserva_id FK
+        int aprovador_id FK
+    }
+    est_transferencias {
+        int id PK
+        int coligada_id FK
+        int filial_origem_id FK
+        int local_origem_id FK
+        int filial_destino_id FK
+        int local_destino_id FK
+        int solicitante_id FK
+        int autorizador_id FK
+        int transportadora_id FK
+        int rota_id FK
+        int conferencia_id FK
+    }
+    est_amostras_v10 {
+        int id PK
+        int filial_id FK
+        int produto_id FK
+        int lote_id FK
+        int local_id FK
+        int reserva_id FK
     }
     est_eventos_serie {
         int id PK
         int serie_id FK
         int local_id FK
         int usuario_id FK
-    }
-    est_expedicao_ocorrencias {
-        int id PK
-        int expedicao_id FK
-        int usuario_id FK
-    }
-    est_expedicao_volumes {
-        int id PK
-        int expedicao_id FK
-    }
-    est_expedicoes {
-        int id PK
-        int filial_id FK
-        int separacao_id FK,UK
-        int movimento_id FK
-        int transportadora_id FK
-        int rota_id FK
-    }
-    est_inspecoes {
-        int id PK
-        int filial_id FK
-        int plano_id FK
-        int lote_id FK
-        int entrada_id FK
-        int responsavel_id FK
-        int decidido_por FK
     }
     est_inspecoes_retorno {
         int id PK
@@ -267,60 +248,36 @@ erDiagram
         int parceiro_id FK
         int inspetor_id FK
     }
+    locais_estoque ||--o{ est_ajustes : "local_id"
+    locais_estoque ||--o{ est_reposicao_parametros : "local_id"
+    locais_estoque ||--o{ est_requisicoes : "local_id"
+    locais_estoque ||--o{ est_transferencias : "local_destino_id"
+    locais_estoque ||--o{ est_transferencias : "local_origem_id"
+    locais_estoque ||--o{ est_amostras_v10 : "local_id"
+    locais_estoque |o--o{ est_eventos_serie : "local_id"
+    locais_estoque ||--o{ est_inspecoes_retorno : "local_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `est_ajustes.inventario_id` → `est_inventarios` (Estoque e logística); `est_amostras_v10.lote_id` → `est_lotes` (Estoque e logística); `est_amostras_v10.produto_id` → `produtos` (Cadastros); `est_amostras_v10.reserva_id` → `est_reservas` (Estoque e logística); `est_eventos_serie.serie_id` → `est_series` (Estoque e logística); `est_inspecoes_retorno.movimento_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `est_inspecoes_retorno.parceiro_id` → `parceiros` (Cadastros); `est_inspecoes_retorno.produto_id` → `produtos` (Cadastros); `est_reposicao_parametros.produto_id` → `produtos` (Cadastros); `est_requisicoes.centro_custo_id` → `centros_custo` (Contábil e controladoria); `est_requisicoes.conta_despesa_id` → `plano_contas` (Contábil e controladoria); `est_requisicoes.reserva_id` → `est_reservas` (Estoque e logística); `est_transferencias.conferencia_id` → `est_conferencias` (Estoque e logística); `est_transferencias.rota_id` → `log_rotas` (Estoque e logística); `est_transferencias.transportadora_id` → `parceiros` (Cadastros).
+
+### 3. locais_estoque e as tabelas que dependem dela
+
+![locais_estoque e as tabelas que dependem dela](diagramas/estoque-3.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    locais_estoque {
+        int id PK
+        int filial_id FK
+    }
     est_inventario_ciclico_v10 {
         int id PK
         int filial_id FK,UK
         int local_id FK
-    }
-    est_inventario_itens {
-        int id PK
-        int inventario_id FK
-        int endereco_id FK
-        int produto_id FK
-        int lote_id FK
-        int operador_1_id FK
-        int operador_2_id FK
-    }
-    est_inventarios {
-        int id PK
-        int filial_id FK
-        int local_id FK
-        int responsavel_id FK
-    }
-    est_lotes {
-        int id PK
-        int coligada_id FK
-        int produto_id FK
-        int fornecedor_id FK
-    }
-    est_onda_separacoes_v10 {
-        int id PK
-        int onda_id FK
-        int separacao_id FK,UK
-    }
-    est_onda_tarefas_v10 {
-        int id PK
-        int onda_id FK
-        int linha_id FK,UK
-        int operador_id FK
-    }
-    est_ondas_v10 {
-        int id PK
-        int filial_id FK
-        int usuario_id FK
-    }
-    est_parametros {
-        int coligada_id PK,FK
-        int conta_estoque_id FK
-        int conta_perdas_id FK
-        int conta_sobras_id FK
-        int conta_transito_id FK
-        int conta_reavaliacao_id FK
-        int conta_consumo_id FK
-    }
-    est_planos_inspecao {
-        int id PK
-        int coligada_id FK
     }
     est_posicoes {
         int id PK
@@ -328,10 +285,6 @@ erDiagram
         int local_id FK
         int endereco_id FK
         int lote_id FK
-    }
-    est_produtos_wms {
-        int produto_id PK,FK
-        int plano_inspecao_id FK
     }
     est_rastreio {
         int id PK
@@ -351,17 +304,6 @@ erDiagram
         int solicitante_id FK
         int aprovador_id FK
     }
-    est_reposicao_auto_v10 {
-        int id PK
-        int filial_id FK,UK
-        int usuario_id FK
-    }
-    est_reposicao_parametros {
-        int id PK
-        int filial_id FK
-        int produto_id FK
-        int local_id FK
-    }
     est_reposicao_sugestoes {
         int id PK
         int filial_id FK
@@ -370,35 +312,51 @@ erDiagram
         int local_id FK
         int requisicao_id FK
     }
-    est_requisicao_linhas {
+    kardex {
         int id PK
-        int requisicao_id FK
         int produto_id FK
-        int lote_id FK
+        int local_id FK
     }
-    est_requisicoes {
+    saldos_estoque {
+        int id PK
+        int produto_id FK
+        int local_id FK
+    }
+    locais_estoque ||--o{ est_inventario_ciclico_v10 : "local_id"
+    locais_estoque ||--o{ est_posicoes : "local_id"
+    locais_estoque ||--o{ est_rastreio : "local_id"
+    locais_estoque ||--o{ est_reavaliacoes : "local_id"
+    locais_estoque ||--o{ est_reposicao_sugestoes : "local_id"
+    locais_estoque ||--o{ kardex : "local_id"
+    locais_estoque ||--o{ saldos_estoque : "local_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `est_posicoes.endereco_id` → `est_enderecos` (Estoque e logística); `est_posicoes.lote_id` → `est_lotes` (Estoque e logística); `est_posicoes.produto_id` → `produtos` (Cadastros); `est_rastreio.endereco_id` → `est_enderecos` (Estoque e logística); `est_rastreio.lote_id` → `est_lotes` (Estoque e logística); `est_rastreio.parceiro_id` → `parceiros` (Cadastros); `est_rastreio.produto_id` → `produtos` (Cadastros); `est_rastreio.serie_id` → `est_series` (Estoque e logística); `est_reavaliacoes.conta_contrapartida_id` → `plano_contas` (Contábil e controladoria); `est_reavaliacoes.produto_id` → `produtos` (Cadastros); `est_reposicao_sugestoes.parametro_id` → `est_reposicao_parametros` (Estoque e logística); `est_reposicao_sugestoes.produto_id` → `produtos` (Cadastros); `est_reposicao_sugestoes.requisicao_id` → `requisicoes` (Compras e portal do solicitante); `kardex.produto_id` → `produtos` (Cadastros); `saldos_estoque.produto_id` → `produtos` (Cadastros).
+
+### 4. est_lotes e as tabelas que dependem dela
+
+![est_lotes e as tabelas que dependem dela](diagramas/estoque-4.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    est_lotes {
+        int id PK
+        int coligada_id FK
+        int produto_id FK
+        int fornecedor_id FK
+    }
+    est_inspecoes {
         int id PK
         int filial_id FK
-        int solicitante_id FK
-        int local_id FK
-        int centro_custo_id FK
-        int conta_despesa_id FK
-        int reserva_id FK
-        int aprovador_id FK
-    }
-    est_reserva_itens {
-        int id PK
-        int reserva_id FK
-        int produto_id FK
+        int plano_id FK
         int lote_id FK
-    }
-    est_reservas {
-        int id PK
-        int filial_id FK
-        int movimento_id FK
-        int parceiro_id FK
-        int local_id FK
-        int usuario_id FK
+        int entrada_id FK
+        int responsavel_id FK
+        int decidido_por FK
     }
     est_separacao_linhas {
         int id PK
@@ -409,24 +367,69 @@ erDiagram
         int endereco_coletado_id FK
         int lote_coletado_id FK
     }
-    est_separacoes {
+    est_ajuste_itens {
         int id PK
-        int filial_id FK
-        int movimento_id FK
-        int reserva_id FK
-        int parceiro_id FK
-        int local_id FK
-        int operador_id FK
+        int ajuste_id FK
+        int produto_id FK
+        int lote_id FK
+        int endereco_id FK
+        int conta_contabil_id FK
     }
-    est_series {
+    est_entrada_linhas {
+        int id PK
+        int entrada_id FK
+        int produto_id FK
+        int endereco_id FK
+        int lote_id FK
+    }
+    est_inventario_itens {
+        int id PK
+        int inventario_id FK
+        int endereco_id FK
+        int produto_id FK
+        int lote_id FK
+        int operador_1_id FK
+        int operador_2_id FK
+    }
+    est_requisicao_linhas {
+        int id PK
+        int requisicao_id FK
+        int produto_id FK
+        int lote_id FK
+    }
+    est_reserva_itens {
+        int id PK
+        int reserva_id FK
+        int produto_id FK
+        int lote_id FK
+    }
+    est_lotes ||--o{ est_inspecoes : "lote_id"
+    est_lotes |o--o{ est_separacao_linhas : "lote_coletado_id"
+    est_lotes |o--o{ est_separacao_linhas : "lote_id"
+    est_lotes |o--o{ est_ajuste_itens : "lote_id"
+    est_lotes |o--o{ est_entrada_linhas : "lote_id"
+    est_lotes |o--o{ est_inventario_itens : "lote_id"
+    est_lotes |o--o{ est_requisicao_linhas : "lote_id"
+    est_lotes |o--o{ est_reserva_itens : "lote_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `est_ajuste_itens.ajuste_id` → `est_ajustes` (Estoque e logística); `est_ajuste_itens.conta_contabil_id` → `plano_contas` (Contábil e controladoria); `est_ajuste_itens.endereco_id` → `est_enderecos` (Estoque e logística); `est_ajuste_itens.produto_id` → `produtos` (Cadastros); `est_entrada_linhas.endereco_id` → `est_enderecos` (Estoque e logística); `est_entrada_linhas.entrada_id` → `est_entradas` (Estoque e logística); `est_entrada_linhas.produto_id` → `produtos` (Cadastros); `est_inspecoes.entrada_id` → `est_entradas` (Estoque e logística); `est_inspecoes.plano_id` → `est_planos_inspecao` (Estoque e logística); `est_inventario_itens.endereco_id` → `est_enderecos` (Estoque e logística); `est_inventario_itens.inventario_id` → `est_inventarios` (Estoque e logística); `est_inventario_itens.produto_id` → `produtos` (Cadastros); `est_lotes.fornecedor_id` → `parceiros` (Cadastros); `est_lotes.produto_id` → `produtos` (Cadastros); `est_requisicao_linhas.produto_id` → `produtos` (Cadastros); `est_requisicao_linhas.requisicao_id` → `est_requisicoes` (Estoque e logística); `est_reserva_itens.produto_id` → `produtos` (Cadastros); `est_reserva_itens.reserva_id` → `est_reservas` (Estoque e logística); `est_separacao_linhas.endereco_coletado_id` → `est_enderecos` (Estoque e logística); `est_separacao_linhas.endereco_id` → `est_enderecos` (Estoque e logística); `est_separacao_linhas.produto_id` → `produtos` (Cadastros); `est_separacao_linhas.separacao_id` → `est_separacoes` (Estoque e logística).
+
+### 5. est_lotes e as tabelas que dependem dela
+
+![est_lotes e as tabelas que dependem dela](diagramas/estoque-5.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    est_lotes {
         int id PK
         int coligada_id FK
         int produto_id FK
-        int lote_id FK
         int fornecedor_id FK
-        int cliente_id FK
-        int local_id FK
-        int endereco_id FK
     }
     est_transferencia_itens {
         int id PK
@@ -434,135 +437,21 @@ erDiagram
         int produto_id FK
         int lote_id FK
     }
-    est_transferencias {
-        int id PK
-        int coligada_id FK
-        int filial_origem_id FK
-        int local_origem_id FK
-        int filial_destino_id FK
-        int local_destino_id FK
-        int solicitante_id FK
-        int autorizador_id FK
-        int transportadora_id FK
-        int rota_id FK
-        int conferencia_id FK
-    }
-    est_volume_conferencias_v10 {
-        int id PK
-        int volume_id FK,UK
-        int conferente_id FK
-    }
-    est_volume_itens {
-        int id PK
-        int volume_id FK
-        int produto_id FK
-    }
-    kardex {
-        int id PK
-        int produto_id FK
-        int local_id FK
-    }
-    locais_estoque {
-        int id PK
-        int filial_id FK
-    }
-    log_agenda_equipes {
-        int id PK
-        int filial_id FK
-    }
-    log_agendamentos {
-        int id PK
-        int filial_id FK
-        int movimento_id FK
-        int parceiro_id FK
-        int contrato_id FK
-        int ambiente_id FK
-        int equipe_id FK
-        int roteiro_id FK
-    }
-    log_comprovantes {
-        int id PK
-        int parada_id FK,UK
-        int registrado_por FK
-    }
-    log_consolidacao_itens {
-        int id PK
-        int consolidacao_id FK
-        int movimento_id FK
-        int movimento_item_id FK
-        int produto_id FK
-    }
-    log_consolidacoes {
-        int id PK
-        int filial_id FK
-    }
-    log_container_cargas {
-        int id PK
-        int container_id FK
-        int movimento_id FK
-        int produto_id FK
-        int ordem_compra_id FK
-    }
-    log_containers {
-        int id PK
-        int coligada_id FK
-        int fornecedor_id FK
-    }
-    log_contratacoes {
-        int id PK
-        int filial_id FK
-        int pedido_id FK
-        int transportadora_id FK
-        int responsavel_id FK
-    }
-    log_cotacoes {
-        int id PK
-        int contratacao_id FK
-        int transportadora_id FK
-        int tabela_id FK
-    }
-    log_custo_rateios {
-        int id PK
-        int custo_id FK
-        int movimento_id FK
-    }
-    log_custos {
-        int id PK
-        int filial_id FK
-        int ordem_id FK
-        int consolidacao_id FK
-        int transportadora_id FK
-        int centro_custo_id FK
-        int natureza_id FK
-        int lancado_por FK
-        int aprovado_por FK
-        int titulo_id FK
-    }
-    log_entrega_itens {
-        int id PK
-        int parada_id FK
-        int movimento_item_id FK
-        int produto_id FK
-    }
-    log_eventos {
-        int id PK
-        int ordem_id FK
-        int container_id FK
-        int parada_id FK
-        int usuario_id FK
-    }
-    log_ocorrencia_acoes {
-        int id PK
-        int ocorrencia_id FK
-    }
-    log_ocorrencias {
-        int id PK
-        int filial_id FK
-        int ordem_id FK
-        int parada_id FK
-        int transportadora_id FK
-        int titulo_id FK
-    }
+    est_lotes |o--o{ est_transferencia_itens : "lote_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `est_lotes.fornecedor_id` → `parceiros` (Cadastros); `est_lotes.produto_id` → `produtos` (Cadastros); `est_transferencia_itens.produto_id` → `produtos` (Cadastros); `est_transferencia_itens.transferencia_id` → `est_transferencias` (Estoque e logística).
+
+### 6. log_ordens e as tabelas que dependem dela
+
+![log_ordens e as tabelas que dependem dela](diagramas/estoque-6.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     log_ordens {
         int id PK
         int filial_id FK
@@ -580,11 +469,639 @@ erDiagram
         int parceiro_id FK
         int movimento_id FK
     }
+    log_custos {
+        int id PK
+        int filial_id FK
+        int ordem_id FK
+        int consolidacao_id FK
+        int transportadora_id FK
+        int centro_custo_id FK
+        int natureza_id FK
+        int lancado_por FK
+        int aprovado_por FK
+        int titulo_id FK
+    }
+    log_ocorrencias {
+        int id PK
+        int filial_id FK
+        int ordem_id FK
+        int parada_id FK
+        int transportadora_id FK
+        int titulo_id FK
+    }
     log_romaneios {
         int id PK
         int filial_id FK
         int ordem_id FK
         int transportadora_id FK
+    }
+    log_eventos {
+        int id PK
+        int ordem_id FK
+        int container_id FK
+        int parada_id FK
+        int usuario_id FK
+    }
+    log_ordens ||--o{ log_paradas : "ordem_id"
+    log_ordens |o--o{ log_custos : "ordem_id"
+    log_ordens ||--o{ log_ocorrencias : "ordem_id"
+    log_paradas |o--o{ log_ocorrencias : "parada_id"
+    log_ordens ||--o{ log_romaneios : "ordem_id"
+    log_ordens |o--o{ log_eventos : "ordem_id"
+    log_paradas |o--o{ log_eventos : "parada_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `log_custos.centro_custo_id` → `centros_custo` (Contábil e controladoria); `log_custos.consolidacao_id` → `log_consolidacoes` (Estoque e logística); `log_custos.natureza_id` → `naturezas_financeiras` (Cadastros); `log_custos.titulo_id` → `titulos` (Financeiro, tesouraria e cobrança); `log_custos.transportadora_id` → `parceiros` (Cadastros); `log_eventos.container_id` → `log_containers` (Estoque e logística); `log_ocorrencias.titulo_id` → `titulos` (Financeiro, tesouraria e cobrança); `log_ocorrencias.transportadora_id` → `parceiros` (Cadastros); `log_ordens.consolidacao_id` → `log_consolidacoes` (Estoque e logística); `log_ordens.contratacao_id` → `log_contratacoes` (Estoque e logística); `log_ordens.cte_id` → `fis_cte` (Fiscal); `log_ordens.mdfe_id` → `fis_mdfe` (Fiscal); `log_ordens.roteiro_id` → `log_roteiros` (Estoque e logística); `log_ordens.transportadora_id` → `parceiros` (Cadastros); `log_paradas.movimento_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `log_paradas.parceiro_id` → `parceiros` (Cadastros); `log_romaneios.transportadora_id` → `parceiros` (Cadastros).
+
+### 7. log_paradas e as tabelas que dependem dela
+
+![log_paradas e as tabelas que dependem dela](diagramas/estoque-7.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    log_paradas {
+        int id PK
+        int ordem_id FK
+        int parceiro_id FK
+        int movimento_id FK
+    }
+    log_comprovantes {
+        int id PK
+        int parada_id FK,UK
+        int registrado_por FK
+    }
+    log_entrega_itens {
+        int id PK
+        int parada_id FK
+        int movimento_item_id FK
+        int produto_id FK
+    }
+    log_volumes {
+        int id PK
+        int romaneio_id FK
+        int parada_id FK
+        int movimento_id FK
+    }
+    log_paradas ||--o{ log_comprovantes : "parada_id"
+    log_paradas ||--o{ log_entrega_itens : "parada_id"
+    log_paradas ||--o{ log_volumes : "parada_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `log_entrega_itens.movimento_item_id` → `movimento_itens` (Movimentos (pedidos e notas de venda e compra)); `log_entrega_itens.produto_id` → `produtos` (Cadastros); `log_paradas.movimento_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `log_paradas.ordem_id` → `log_ordens` (Estoque e logística); `log_paradas.parceiro_id` → `parceiros` (Cadastros); `log_volumes.movimento_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `log_volumes.romaneio_id` → `log_romaneios` (Estoque e logística).
+
+### 8. est_conferencias e as tabelas que dependem dela
+
+![est_conferencias e as tabelas que dependem dela](diagramas/estoque-8.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    est_conferencias {
+        int id PK
+        int filial_id FK
+        int responsavel_id FK
+    }
+    est_conferencia_itens {
+        int id PK
+        int conferencia_id FK
+        int produto_id FK
+    }
+    est_conferencia_bipagens_v10 {
+        int id PK
+        int conferencia_id FK
+        int item_id FK
+        int produto_id FK
+        int operador_id FK
+    }
+    est_conferencias ||--o{ est_conferencia_itens : "conferencia_id"
+    est_conferencias ||--o{ est_conferencia_bipagens_v10 : "conferencia_id"
+    est_conferencia_itens ||--o{ est_conferencia_bipagens_v10 : "item_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `est_conferencia_bipagens_v10.produto_id` → `produtos` (Cadastros); `est_conferencia_itens.produto_id` → `produtos` (Cadastros).
+
+### 9. est_planos_inspecao e as tabelas que dependem dela
+
+![est_planos_inspecao e as tabelas que dependem dela](diagramas/estoque-9.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    est_planos_inspecao {
+        int id PK
+        int coligada_id FK
+    }
+    est_criterios_inspecao {
+        int id PK
+        int plano_id FK
+    }
+    est_produtos_wms {
+        int produto_id PK,FK
+        int plano_inspecao_id FK
+    }
+    est_planos_inspecao ||--o{ est_criterios_inspecao : "plano_id"
+    est_planos_inspecao |o--o{ est_produtos_wms : "plano_inspecao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `est_produtos_wms.produto_id` → `produtos` (Cadastros).
+
+### 10. est_separacoes e as tabelas que dependem dela
+
+![est_separacoes e as tabelas que dependem dela](diagramas/estoque-10.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    est_separacoes {
+        int id PK
+        int filial_id FK
+        int movimento_id FK
+        int reserva_id FK
+        int parceiro_id FK
+        int local_id FK
+        int operador_id FK
+    }
+    est_expedicoes {
+        int id PK
+        int filial_id FK
+        int separacao_id FK,UK
+        int movimento_id FK
+        int transportadora_id FK
+        int rota_id FK
+    }
+    est_onda_separacoes_v10 {
+        int id PK
+        int onda_id FK
+        int separacao_id FK,UK
+    }
+    est_separacoes ||--o{ est_expedicoes : "separacao_id"
+    est_separacoes ||--o{ est_onda_separacoes_v10 : "separacao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `est_expedicoes.movimento_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `est_expedicoes.rota_id` → `log_rotas` (Estoque e logística); `est_expedicoes.transportadora_id` → `parceiros` (Cadastros); `est_onda_separacoes_v10.onda_id` → `est_ondas_v10` (Estoque e logística); `est_separacoes.local_id` → `locais_estoque` (Estoque e logística); `est_separacoes.movimento_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `est_separacoes.parceiro_id` → `parceiros` (Cadastros); `est_separacoes.reserva_id` → `est_reservas` (Estoque e logística).
+
+### 11. log_consolidacoes e as tabelas que dependem dela
+
+![log_consolidacoes e as tabelas que dependem dela](diagramas/estoque-11.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    log_consolidacoes {
+        int id PK
+        int filial_id FK
+    }
+    log_consolidacao_itens {
+        int id PK
+        int consolidacao_id FK
+        int movimento_id FK
+        int movimento_item_id FK
+        int produto_id FK
+    }
+    log_consolidacoes ||--o{ log_consolidacao_itens : "consolidacao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `log_consolidacao_itens.movimento_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `log_consolidacao_itens.movimento_item_id` → `movimento_itens` (Movimentos (pedidos e notas de venda e compra)); `log_consolidacao_itens.produto_id` → `produtos` (Cadastros).
+
+### 12. log_roteiros e as tabelas que dependem dela
+
+![log_roteiros e as tabelas que dependem dela](diagramas/estoque-12.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    log_roteiros {
+        int id PK
+        int filial_id FK
+        int aprovado_por FK
+    }
+    log_agendamentos {
+        int id PK
+        int filial_id FK
+        int movimento_id FK
+        int parceiro_id FK
+        int contrato_id FK
+        int ambiente_id FK
+        int equipe_id FK
+        int roteiro_id FK
+    }
+    log_roteiro_paradas {
+        int id PK
+        int roteiro_id FK
+        int movimento_id FK
+        int parceiro_id FK
+    }
+    log_roteiros |o--o{ log_agendamentos : "roteiro_id"
+    log_roteiros ||--o{ log_roteiro_paradas : "roteiro_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `log_agendamentos.ambiente_id` → `eng_ambientes` (Engenharia (projetos executivos e obras)); `log_agendamentos.contrato_id` → `eng_contratos` (Engenharia (projetos executivos e obras)); `log_agendamentos.equipe_id` → `log_agenda_equipes` (Estoque e logística); `log_agendamentos.movimento_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `log_agendamentos.parceiro_id` → `parceiros` (Cadastros); `log_roteiro_paradas.movimento_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `log_roteiro_paradas.parceiro_id` → `parceiros` (Cadastros).
+
+### 13. est_conferencia_itens e as tabelas que dependem dela
+
+![est_conferencia_itens e as tabelas que dependem dela](diagramas/estoque-13.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    est_conferencia_itens {
+        int id PK
+        int conferencia_id FK
+        int produto_id FK
+    }
+    est_conferencia_contagens {
+        int id PK
+        int item_id FK
+        int operador_id FK
+    }
+    est_conferencia_itens ||--o{ est_conferencia_contagens : "item_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `est_conferencia_itens.conferencia_id` → `est_conferencias` (Estoque e logística); `est_conferencia_itens.produto_id` → `produtos` (Cadastros).
+
+### 14. est_consignacoes e as tabelas que dependem dela
+
+![est_consignacoes e as tabelas que dependem dela](diagramas/estoque-14.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    est_consignacoes {
+        int id PK
+        int filial_id FK
+        int parceiro_id FK
+        int local_id FK
+        int condicao_pagamento_id FK
+    }
+    est_consignacao_itens {
+        int id PK
+        int consignacao_id FK
+        int produto_id FK
+    }
+    est_consignacao_eventos {
+        int id PK
+        int consignacao_id FK
+        int item_id FK
+        int movimento_id FK
+        int usuario_id FK
+    }
+    est_consignacoes ||--o{ est_consignacao_itens : "consignacao_id"
+    est_consignacoes ||--o{ est_consignacao_eventos : "consignacao_id"
+    est_consignacao_itens |o--o{ est_consignacao_eventos : "item_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `est_consignacao_eventos.movimento_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `est_consignacao_itens.produto_id` → `produtos` (Cadastros); `est_consignacoes.condicao_pagamento_id` → `condicoes_pagamento` (Cadastros); `est_consignacoes.local_id` → `locais_estoque` (Estoque e logística); `est_consignacoes.parceiro_id` → `parceiros` (Cadastros).
+
+### 15. est_expedicao_volumes e as tabelas que dependem dela
+
+![est_expedicao_volumes e as tabelas que dependem dela](diagramas/estoque-15.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    est_expedicao_volumes {
+        int id PK
+        int expedicao_id FK
+    }
+    est_volume_conferencias_v10 {
+        int id PK
+        int volume_id FK,UK
+        int conferente_id FK
+    }
+    est_volume_itens {
+        int id PK
+        int volume_id FK
+        int produto_id FK
+    }
+    est_expedicao_volumes ||--o{ est_volume_conferencias_v10 : "volume_id"
+    est_expedicao_volumes ||--o{ est_volume_itens : "volume_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `est_expedicao_volumes.expedicao_id` → `est_expedicoes` (Estoque e logística); `est_volume_itens.produto_id` → `produtos` (Cadastros).
+
+### 16. est_expedicoes e as tabelas que dependem dela
+
+![est_expedicoes e as tabelas que dependem dela](diagramas/estoque-16.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    est_expedicoes {
+        int id PK
+        int filial_id FK
+        int separacao_id FK,UK
+        int movimento_id FK
+        int transportadora_id FK
+        int rota_id FK
+    }
+    est_expedicao_ocorrencias {
+        int id PK
+        int expedicao_id FK
+        int usuario_id FK
+    }
+    est_expedicoes ||--o{ est_expedicao_ocorrencias : "expedicao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `est_expedicoes.movimento_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `est_expedicoes.rota_id` → `log_rotas` (Estoque e logística); `est_expedicoes.separacao_id` → `est_separacoes` (Estoque e logística); `est_expedicoes.transportadora_id` → `parceiros` (Cadastros).
+
+### 17. est_ondas_v10 e as tabelas que dependem dela
+
+![est_ondas_v10 e as tabelas que dependem dela](diagramas/estoque-17.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    est_ondas_v10 {
+        int id PK
+        int filial_id FK
+        int usuario_id FK
+    }
+    est_onda_tarefas_v10 {
+        int id PK
+        int onda_id FK
+        int linha_id FK,UK
+        int operador_id FK
+    }
+    est_ondas_v10 ||--o{ est_onda_tarefas_v10 : "onda_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `est_onda_tarefas_v10.linha_id` → `est_separacao_linhas` (Estoque e logística).
+
+### 18. log_containers e as tabelas que dependem dela
+
+![log_containers e as tabelas que dependem dela](diagramas/estoque-18.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    log_containers {
+        int id PK
+        int coligada_id FK
+        int fornecedor_id FK
+    }
+    log_container_cargas {
+        int id PK
+        int container_id FK
+        int movimento_id FK
+        int produto_id FK
+        int ordem_compra_id FK
+    }
+    log_containers ||--o{ log_container_cargas : "container_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `log_container_cargas.movimento_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `log_container_cargas.ordem_compra_id` → `ordens_compra` (Compras e portal do solicitante); `log_container_cargas.produto_id` → `produtos` (Cadastros); `log_containers.fornecedor_id` → `parceiros` (Cadastros).
+
+### 19. log_contratacoes e as tabelas que dependem dela
+
+![log_contratacoes e as tabelas que dependem dela](diagramas/estoque-19.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    log_contratacoes {
+        int id PK
+        int filial_id FK
+        int pedido_id FK
+        int transportadora_id FK
+        int responsavel_id FK
+    }
+    log_cotacoes {
+        int id PK
+        int contratacao_id FK
+        int transportadora_id FK
+        int tabela_id FK
+    }
+    log_contratacoes ||--o{ log_cotacoes : "contratacao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `log_contratacoes.pedido_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `log_contratacoes.transportadora_id` → `parceiros` (Cadastros); `log_cotacoes.tabela_id` → `log_tabelas_frete` (Estoque e logística); `log_cotacoes.transportadora_id` → `parceiros` (Cadastros).
+
+### 20. log_tabelas_frete e as tabelas que dependem dela
+
+![log_tabelas_frete e as tabelas que dependem dela](diagramas/estoque-20.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    log_tabelas_frete {
+        int id PK
+        int coligada_id FK
+        int transportadora_id FK
+    }
+    log_tabela_faixas {
+        int id PK
+        int tabela_id FK
+    }
+    log_tabelas_frete ||--o{ log_tabela_faixas : "tabela_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `log_tabelas_frete.transportadora_id` → `parceiros` (Cadastros).
+
+### 21. est_entradas_previstas_v10 e as tabelas que dependem dela
+
+![est_entradas_previstas_v10 e as tabelas que dependem dela](diagramas/estoque-21.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    est_entradas_previstas_v10 {
+        int id PK
+        int aviso_id FK,UK
+        int ordem_id FK
+        int filial_id FK
+    }
+    est_entrada_prevista_volumes_v10 {
+        int id PK
+        int entrada_id FK
+        int recebido_por FK
+    }
+    est_entradas_previstas_v10 ||--o{ est_entrada_prevista_volumes_v10 : "entrada_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `est_entradas_previstas_v10.aviso_id` → `ptl_avisos_embarque` (Compras e portal do solicitante); `est_entradas_previstas_v10.ordem_id` → `ordens_compra` (Compras e portal do solicitante).
+
+### 22. est_inspecoes e as tabelas que dependem dela
+
+![est_inspecoes e as tabelas que dependem dela](diagramas/estoque-22.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    est_inspecoes {
+        int id PK
+        int filial_id FK
+        int plano_id FK
+        int lote_id FK
+        int entrada_id FK
+        int responsavel_id FK
+        int decidido_por FK
+    }
+    est_ensaios {
+        int id PK
+        int inspecao_id FK
+    }
+    est_inspecoes ||--o{ est_ensaios : "inspecao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `est_inspecoes.entrada_id` → `est_entradas` (Estoque e logística); `est_inspecoes.lote_id` → `est_lotes` (Estoque e logística); `est_inspecoes.plano_id` → `est_planos_inspecao` (Estoque e logística).
+
+### 23. log_custos e as tabelas que dependem dela
+
+![log_custos e as tabelas que dependem dela](diagramas/estoque-23.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    log_custos {
+        int id PK
+        int filial_id FK
+        int ordem_id FK
+        int consolidacao_id FK
+        int transportadora_id FK
+        int centro_custo_id FK
+        int natureza_id FK
+        int lancado_por FK
+        int aprovado_por FK
+        int titulo_id FK
+    }
+    log_custo_rateios {
+        int id PK
+        int custo_id FK
+        int movimento_id FK
+    }
+    log_custos ||--o{ log_custo_rateios : "custo_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `log_custo_rateios.movimento_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `log_custos.centro_custo_id` → `centros_custo` (Contábil e controladoria); `log_custos.consolidacao_id` → `log_consolidacoes` (Estoque e logística); `log_custos.natureza_id` → `naturezas_financeiras` (Cadastros); `log_custos.ordem_id` → `log_ordens` (Estoque e logística); `log_custos.titulo_id` → `titulos` (Financeiro, tesouraria e cobrança); `log_custos.transportadora_id` → `parceiros` (Cadastros).
+
+### 24. log_ocorrencias e as tabelas que dependem dela
+
+![log_ocorrencias e as tabelas que dependem dela](diagramas/estoque-24.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    log_ocorrencias {
+        int id PK
+        int filial_id FK
+        int ordem_id FK
+        int parada_id FK
+        int transportadora_id FK
+        int titulo_id FK
+    }
+    log_ocorrencia_acoes {
+        int id PK
+        int ocorrencia_id FK
+    }
+    log_ocorrencias ||--o{ log_ocorrencia_acoes : "ocorrencia_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `log_ocorrencias.ordem_id` → `log_ordens` (Estoque e logística); `log_ocorrencias.parada_id` → `log_paradas` (Estoque e logística); `log_ocorrencias.titulo_id` → `titulos` (Financeiro, tesouraria e cobrança); `log_ocorrencias.transportadora_id` → `parceiros` (Cadastros).
+
+### 25. Tabelas sem ligação direta entre si: est_agenda_doca_v10, est_consignacao_config, est_eventos…
+
+![Tabelas sem ligação direta entre si: est_agenda_doca_v10, est_consignacao_config, est_eventos…](diagramas/estoque-25.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    est_agenda_doca_v10 {
+        int id PK
+        int filial_id FK
+        int fornecedor_id FK
+        int ordem_id FK
+        int criado_por FK
+    }
+    est_consignacao_config {
+        int id PK
+        int coligada_id FK,UK
+        int tipo_remessa_id FK
+        int tipo_retorno_id FK
+        int tipo_venda_id FK
+        int tipo_entrada_id FK
+        int tipo_devolucao_id FK
+        int tipo_compra_id FK
+    }
+    est_eventos {
+        int id PK
+        int filial_id FK
+        int usuario_id FK
+    }
+    est_parametros {
+        int coligada_id PK,FK
+        int conta_estoque_id FK
+        int conta_perdas_id FK
+        int conta_sobras_id FK
+        int conta_transito_id FK
+        int conta_reavaliacao_id FK
+        int conta_consumo_id FK
+    }
+    est_reposicao_auto_v10 {
+        int id PK
+        int filial_id FK,UK
+        int usuario_id FK
+    }
+    log_agenda_equipes {
+        int id PK
+        int filial_id FK
     }
     log_rotas {
         int id PK
@@ -593,415 +1110,28 @@ erDiagram
         int filial_destino_id FK
         int transportadora_id FK
     }
-    log_roteiro_paradas {
-        int id PK
-        int roteiro_id FK
-        int movimento_id FK
-        int parceiro_id FK
-    }
-    log_roteiros {
-        int id PK
-        int filial_id FK
-        int aprovado_por FK
-    }
-    log_tabela_faixas {
-        int id PK
-        int tabela_id FK
-    }
-    log_tabelas_frete {
-        int id PK
-        int coligada_id FK
-        int transportadora_id FK
-    }
     log_transportadoras {
         int id PK
         int coligada_id FK
         int parceiro_id FK
     }
-    log_volumes {
-        int id PK
-        int romaneio_id FK
-        int parada_id FK
-        int movimento_id FK
-    }
-    saldos_estoque {
-        int id PK
-        int produto_id FK
-        int local_id FK
-    }
-    centros_custo {
-        externa contabil
-    }
-    coligadas {
-        externa nucleo
-    }
-    condicoes_pagamento {
-        externa cadastros
-    }
-    eng_ambientes {
-        externa engenharia
-    }
-    eng_contratos {
-        externa engenharia
-    }
-    filiais {
-        externa nucleo
-    }
-    fis_cte {
-        externa fiscal
-    }
-    fis_mdfe {
-        externa fiscal
-    }
-    movimento_itens {
-        externa movimentos
-    }
-    movimentos {
-        externa movimentos
-    }
-    naturezas_financeiras {
-        externa cadastros
-    }
-    ordens_compra {
-        externa compras
-    }
-    parceiros {
-        externa cadastros
-    }
-    plano_contas {
-        externa contabil
-    }
-    produtos {
-        externa cadastros
-    }
-    ptl_avisos_embarque {
-        externa compras
-    }
-    requisicoes {
-        externa compras
-    }
-    tipos_movimento {
-        externa movimentos
-    }
-    titulos {
-        externa financeiro
-    }
-    usuarios {
-        externa nucleo
-    }
-    usuarios |o--o{ est_agenda_doca_v10 : "criado_por"
-    filiais ||--o{ est_agenda_doca_v10 : "filial_id"
-    parceiros ||--o{ est_agenda_doca_v10 : "fornecedor_id"
-    ordens_compra |o--o{ est_agenda_doca_v10 : "ordem_id"
-    est_ajustes ||--o{ est_ajuste_itens : "ajuste_id"
-    plano_contas |o--o{ est_ajuste_itens : "conta_contabil_id"
-    est_enderecos |o--o{ est_ajuste_itens : "endereco_id"
-    est_lotes |o--o{ est_ajuste_itens : "lote_id"
-    produtos ||--o{ est_ajuste_itens : "produto_id"
-    usuarios |o--o{ est_ajustes : "aprovador_id"
-    filiais ||--o{ est_ajustes : "filial_id"
-    est_inventarios |o--o{ est_ajustes : "inventario_id"
-    locais_estoque ||--o{ est_ajustes : "local_id"
-    usuarios ||--o{ est_ajustes : "solicitante_id"
-    filiais ||--o{ est_amostras_v10 : "filial_id"
-    locais_estoque ||--o{ est_amostras_v10 : "local_id"
-    est_lotes |o--o{ est_amostras_v10 : "lote_id"
-    produtos ||--o{ est_amostras_v10 : "produto_id"
-    est_reservas |o--o{ est_amostras_v10 : "reserva_id"
-    est_conferencias ||--o{ est_conferencia_bipagens_v10 : "conferencia_id"
-    est_conferencia_itens ||--o{ est_conferencia_bipagens_v10 : "item_id"
-    usuarios ||--o{ est_conferencia_bipagens_v10 : "operador_id"
-    produtos ||--o{ est_conferencia_bipagens_v10 : "produto_id"
-    est_conferencia_itens ||--o{ est_conferencia_contagens : "item_id"
-    usuarios ||--o{ est_conferencia_contagens : "operador_id"
-    est_conferencias ||--o{ est_conferencia_itens : "conferencia_id"
-    produtos ||--o{ est_conferencia_itens : "produto_id"
-    filiais ||--o{ est_conferencias : "filial_id"
-    usuarios |o--o{ est_conferencias : "responsavel_id"
-    coligadas ||--o{ est_consignacao_config : "coligada_id"
-    tipos_movimento |o--o{ est_consignacao_config : "tipo_compra_id"
-    tipos_movimento |o--o{ est_consignacao_config : "tipo_devolucao_id"
-    tipos_movimento |o--o{ est_consignacao_config : "tipo_entrada_id"
-    tipos_movimento |o--o{ est_consignacao_config : "tipo_remessa_id"
-    tipos_movimento |o--o{ est_consignacao_config : "tipo_retorno_id"
-    tipos_movimento |o--o{ est_consignacao_config : "tipo_venda_id"
-    est_consignacoes ||--o{ est_consignacao_eventos : "consignacao_id"
-    est_consignacao_itens |o--o{ est_consignacao_eventos : "item_id"
-    movimentos |o--o{ est_consignacao_eventos : "movimento_id"
-    usuarios |o--o{ est_consignacao_eventos : "usuario_id"
-    est_consignacoes ||--o{ est_consignacao_itens : "consignacao_id"
-    produtos ||--o{ est_consignacao_itens : "produto_id"
-    condicoes_pagamento |o--o{ est_consignacoes : "condicao_pagamento_id"
-    filiais ||--o{ est_consignacoes : "filial_id"
-    locais_estoque ||--o{ est_consignacoes : "local_id"
-    parceiros ||--o{ est_consignacoes : "parceiro_id"
-    est_planos_inspecao ||--o{ est_criterios_inspecao : "plano_id"
-    locais_estoque ||--o{ est_enderecos : "local_id"
-    produtos |o--o{ est_enderecos : "produto_fixo_id"
-    est_inspecoes ||--o{ est_ensaios : "inspecao_id"
-    est_enderecos |o--o{ est_entrada_linhas : "endereco_id"
-    est_entradas ||--o{ est_entrada_linhas : "entrada_id"
-    est_lotes |o--o{ est_entrada_linhas : "lote_id"
-    produtos ||--o{ est_entrada_linhas : "produto_id"
-    est_entradas_previstas_v10 ||--o{ est_entrada_prevista_volumes_v10 : "entrada_id"
-    usuarios |o--o{ est_entrada_prevista_volumes_v10 : "recebido_por"
-    est_conferencias |o--o{ est_entradas : "conferencia_id"
-    filiais ||--o{ est_entradas : "filial_id"
-    parceiros |o--o{ est_entradas : "fornecedor_id"
-    locais_estoque ||--o{ est_entradas : "local_id"
-    usuarios |o--o{ est_entradas : "usuario_id"
-    ptl_avisos_embarque ||--o{ est_entradas_previstas_v10 : "aviso_id"
-    filiais ||--o{ est_entradas_previstas_v10 : "filial_id"
-    ordens_compra ||--o{ est_entradas_previstas_v10 : "ordem_id"
-    filiais |o--o{ est_eventos : "filial_id"
-    usuarios |o--o{ est_eventos : "usuario_id"
-    locais_estoque |o--o{ est_eventos_serie : "local_id"
-    est_series ||--o{ est_eventos_serie : "serie_id"
-    usuarios |o--o{ est_eventos_serie : "usuario_id"
-    est_expedicoes ||--o{ est_expedicao_ocorrencias : "expedicao_id"
-    usuarios |o--o{ est_expedicao_ocorrencias : "usuario_id"
-    est_expedicoes ||--o{ est_expedicao_volumes : "expedicao_id"
-    filiais ||--o{ est_expedicoes : "filial_id"
-    movimentos |o--o{ est_expedicoes : "movimento_id"
-    log_rotas |o--o{ est_expedicoes : "rota_id"
-    est_separacoes ||--o{ est_expedicoes : "separacao_id"
-    parceiros |o--o{ est_expedicoes : "transportadora_id"
-    usuarios |o--o{ est_inspecoes : "decidido_por"
-    est_entradas |o--o{ est_inspecoes : "entrada_id"
-    filiais ||--o{ est_inspecoes : "filial_id"
-    est_lotes ||--o{ est_inspecoes : "lote_id"
-    est_planos_inspecao |o--o{ est_inspecoes : "plano_id"
-    usuarios |o--o{ est_inspecoes : "responsavel_id"
-    filiais ||--o{ est_inspecoes_retorno : "filial_id"
-    usuarios |o--o{ est_inspecoes_retorno : "inspetor_id"
-    locais_estoque ||--o{ est_inspecoes_retorno : "local_id"
-    movimentos ||--o{ est_inspecoes_retorno : "movimento_id"
-    parceiros |o--o{ est_inspecoes_retorno : "parceiro_id"
-    produtos ||--o{ est_inspecoes_retorno : "produto_id"
-    filiais ||--o{ est_inventario_ciclico_v10 : "filial_id"
-    locais_estoque ||--o{ est_inventario_ciclico_v10 : "local_id"
-    est_enderecos |o--o{ est_inventario_itens : "endereco_id"
-    est_inventarios ||--o{ est_inventario_itens : "inventario_id"
-    est_lotes |o--o{ est_inventario_itens : "lote_id"
-    usuarios |o--o{ est_inventario_itens : "operador_1_id"
-    usuarios |o--o{ est_inventario_itens : "operador_2_id"
-    produtos ||--o{ est_inventario_itens : "produto_id"
-    filiais ||--o{ est_inventarios : "filial_id"
-    locais_estoque ||--o{ est_inventarios : "local_id"
-    usuarios |o--o{ est_inventarios : "responsavel_id"
-    coligadas ||--o{ est_lotes : "coligada_id"
-    parceiros |o--o{ est_lotes : "fornecedor_id"
-    produtos ||--o{ est_lotes : "produto_id"
-    est_ondas_v10 ||--o{ est_onda_separacoes_v10 : "onda_id"
-    est_separacoes ||--o{ est_onda_separacoes_v10 : "separacao_id"
-    est_separacao_linhas ||--o{ est_onda_tarefas_v10 : "linha_id"
-    est_ondas_v10 ||--o{ est_onda_tarefas_v10 : "onda_id"
-    usuarios |o--o{ est_onda_tarefas_v10 : "operador_id"
-    filiais ||--o{ est_ondas_v10 : "filial_id"
-    usuarios |o--o{ est_ondas_v10 : "usuario_id"
-    coligadas ||--o{ est_parametros : "coligada_id"
-    plano_contas |o--o{ est_parametros : "conta_consumo_id"
-    plano_contas |o--o{ est_parametros : "conta_estoque_id"
-    plano_contas |o--o{ est_parametros : "conta_perdas_id"
-    plano_contas |o--o{ est_parametros : "conta_reavaliacao_id"
-    plano_contas |o--o{ est_parametros : "conta_sobras_id"
-    plano_contas |o--o{ est_parametros : "conta_transito_id"
-    coligadas ||--o{ est_planos_inspecao : "coligada_id"
-    est_enderecos |o--o{ est_posicoes : "endereco_id"
-    locais_estoque ||--o{ est_posicoes : "local_id"
-    est_lotes |o--o{ est_posicoes : "lote_id"
-    produtos ||--o{ est_posicoes : "produto_id"
-    est_planos_inspecao |o--o{ est_produtos_wms : "plano_inspecao_id"
-    produtos ||--o{ est_produtos_wms : "produto_id"
-    est_enderecos |o--o{ est_rastreio : "endereco_id"
-    locais_estoque ||--o{ est_rastreio : "local_id"
-    est_lotes |o--o{ est_rastreio : "lote_id"
-    parceiros |o--o{ est_rastreio : "parceiro_id"
-    produtos ||--o{ est_rastreio : "produto_id"
-    est_series |o--o{ est_rastreio : "serie_id"
-    usuarios |o--o{ est_reavaliacoes : "aprovador_id"
-    plano_contas |o--o{ est_reavaliacoes : "conta_contrapartida_id"
-    filiais ||--o{ est_reavaliacoes : "filial_id"
-    locais_estoque ||--o{ est_reavaliacoes : "local_id"
-    produtos ||--o{ est_reavaliacoes : "produto_id"
-    usuarios ||--o{ est_reavaliacoes : "solicitante_id"
-    filiais ||--o{ est_reposicao_auto_v10 : "filial_id"
-    usuarios |o--o{ est_reposicao_auto_v10 : "usuario_id"
-    filiais ||--o{ est_reposicao_parametros : "filial_id"
-    locais_estoque ||--o{ est_reposicao_parametros : "local_id"
-    produtos ||--o{ est_reposicao_parametros : "produto_id"
-    filiais ||--o{ est_reposicao_sugestoes : "filial_id"
-    locais_estoque ||--o{ est_reposicao_sugestoes : "local_id"
-    est_reposicao_parametros ||--o{ est_reposicao_sugestoes : "parametro_id"
-    produtos ||--o{ est_reposicao_sugestoes : "produto_id"
-    requisicoes |o--o{ est_reposicao_sugestoes : "requisicao_id"
-    est_lotes |o--o{ est_requisicao_linhas : "lote_id"
-    produtos ||--o{ est_requisicao_linhas : "produto_id"
-    est_requisicoes ||--o{ est_requisicao_linhas : "requisicao_id"
-    usuarios |o--o{ est_requisicoes : "aprovador_id"
-    centros_custo |o--o{ est_requisicoes : "centro_custo_id"
-    plano_contas |o--o{ est_requisicoes : "conta_despesa_id"
-    filiais ||--o{ est_requisicoes : "filial_id"
-    locais_estoque ||--o{ est_requisicoes : "local_id"
-    est_reservas |o--o{ est_requisicoes : "reserva_id"
-    usuarios ||--o{ est_requisicoes : "solicitante_id"
-    est_lotes |o--o{ est_reserva_itens : "lote_id"
-    produtos ||--o{ est_reserva_itens : "produto_id"
-    est_reservas ||--o{ est_reserva_itens : "reserva_id"
-    filiais ||--o{ est_reservas : "filial_id"
-    locais_estoque ||--o{ est_reservas : "local_id"
-    movimentos |o--o{ est_reservas : "movimento_id"
-    parceiros |o--o{ est_reservas : "parceiro_id"
-    usuarios |o--o{ est_reservas : "usuario_id"
-    est_enderecos |o--o{ est_separacao_linhas : "endereco_coletado_id"
-    est_enderecos |o--o{ est_separacao_linhas : "endereco_id"
-    est_lotes |o--o{ est_separacao_linhas : "lote_coletado_id"
-    est_lotes |o--o{ est_separacao_linhas : "lote_id"
-    produtos ||--o{ est_separacao_linhas : "produto_id"
-    est_separacoes ||--o{ est_separacao_linhas : "separacao_id"
-    filiais ||--o{ est_separacoes : "filial_id"
-    locais_estoque ||--o{ est_separacoes : "local_id"
-    movimentos |o--o{ est_separacoes : "movimento_id"
-    usuarios |o--o{ est_separacoes : "operador_id"
-    parceiros |o--o{ est_separacoes : "parceiro_id"
-    est_reservas |o--o{ est_separacoes : "reserva_id"
-    parceiros |o--o{ est_series : "cliente_id"
-    coligadas ||--o{ est_series : "coligada_id"
-    est_enderecos |o--o{ est_series : "endereco_id"
-    parceiros |o--o{ est_series : "fornecedor_id"
-    locais_estoque |o--o{ est_series : "local_id"
-    est_lotes |o--o{ est_series : "lote_id"
-    produtos ||--o{ est_series : "produto_id"
-    est_lotes |o--o{ est_transferencia_itens : "lote_id"
-    produtos ||--o{ est_transferencia_itens : "produto_id"
-    est_transferencias ||--o{ est_transferencia_itens : "transferencia_id"
-    usuarios |o--o{ est_transferencias : "autorizador_id"
-    coligadas ||--o{ est_transferencias : "coligada_id"
-    est_conferencias |o--o{ est_transferencias : "conferencia_id"
-    filiais ||--o{ est_transferencias : "filial_destino_id"
-    filiais ||--o{ est_transferencias : "filial_origem_id"
-    locais_estoque ||--o{ est_transferencias : "local_destino_id"
-    locais_estoque ||--o{ est_transferencias : "local_origem_id"
-    log_rotas |o--o{ est_transferencias : "rota_id"
-    usuarios ||--o{ est_transferencias : "solicitante_id"
-    parceiros |o--o{ est_transferencias : "transportadora_id"
-    usuarios ||--o{ est_volume_conferencias_v10 : "conferente_id"
-    est_expedicao_volumes ||--o{ est_volume_conferencias_v10 : "volume_id"
-    produtos ||--o{ est_volume_itens : "produto_id"
-    est_expedicao_volumes ||--o{ est_volume_itens : "volume_id"
-    locais_estoque ||--o{ kardex : "local_id"
-    produtos ||--o{ kardex : "produto_id"
-    filiais ||--o{ locais_estoque : "filial_id"
-    filiais ||--o{ log_agenda_equipes : "filial_id"
-    eng_ambientes |o--o{ log_agendamentos : "ambiente_id"
-    eng_contratos |o--o{ log_agendamentos : "contrato_id"
-    log_agenda_equipes ||--o{ log_agendamentos : "equipe_id"
-    filiais ||--o{ log_agendamentos : "filial_id"
-    movimentos ||--o{ log_agendamentos : "movimento_id"
-    parceiros ||--o{ log_agendamentos : "parceiro_id"
-    log_roteiros |o--o{ log_agendamentos : "roteiro_id"
-    log_paradas ||--o{ log_comprovantes : "parada_id"
-    usuarios |o--o{ log_comprovantes : "registrado_por"
-    log_consolidacoes ||--o{ log_consolidacao_itens : "consolidacao_id"
-    movimentos ||--o{ log_consolidacao_itens : "movimento_id"
-    movimento_itens ||--o{ log_consolidacao_itens : "movimento_item_id"
-    produtos ||--o{ log_consolidacao_itens : "produto_id"
-    filiais ||--o{ log_consolidacoes : "filial_id"
-    log_containers ||--o{ log_container_cargas : "container_id"
-    movimentos |o--o{ log_container_cargas : "movimento_id"
-    ordens_compra |o--o{ log_container_cargas : "ordem_compra_id"
-    produtos ||--o{ log_container_cargas : "produto_id"
-    coligadas ||--o{ log_containers : "coligada_id"
-    parceiros ||--o{ log_containers : "fornecedor_id"
-    filiais ||--o{ log_contratacoes : "filial_id"
-    movimentos |o--o{ log_contratacoes : "pedido_id"
-    usuarios |o--o{ log_contratacoes : "responsavel_id"
-    parceiros |o--o{ log_contratacoes : "transportadora_id"
-    log_contratacoes ||--o{ log_cotacoes : "contratacao_id"
-    log_tabelas_frete |o--o{ log_cotacoes : "tabela_id"
-    parceiros ||--o{ log_cotacoes : "transportadora_id"
-    log_custos ||--o{ log_custo_rateios : "custo_id"
-    movimentos |o--o{ log_custo_rateios : "movimento_id"
-    usuarios |o--o{ log_custos : "aprovado_por"
-    centros_custo |o--o{ log_custos : "centro_custo_id"
-    log_consolidacoes |o--o{ log_custos : "consolidacao_id"
-    filiais ||--o{ log_custos : "filial_id"
-    usuarios |o--o{ log_custos : "lancado_por"
-    naturezas_financeiras |o--o{ log_custos : "natureza_id"
-    log_ordens |o--o{ log_custos : "ordem_id"
-    titulos |o--o{ log_custos : "titulo_id"
-    parceiros ||--o{ log_custos : "transportadora_id"
-    movimento_itens |o--o{ log_entrega_itens : "movimento_item_id"
-    log_paradas ||--o{ log_entrega_itens : "parada_id"
-    produtos ||--o{ log_entrega_itens : "produto_id"
-    log_containers |o--o{ log_eventos : "container_id"
-    log_ordens |o--o{ log_eventos : "ordem_id"
-    log_paradas |o--o{ log_eventos : "parada_id"
-    usuarios |o--o{ log_eventos : "usuario_id"
-    log_ocorrencias ||--o{ log_ocorrencia_acoes : "ocorrencia_id"
-    filiais ||--o{ log_ocorrencias : "filial_id"
-    log_ordens ||--o{ log_ocorrencias : "ordem_id"
-    log_paradas |o--o{ log_ocorrencias : "parada_id"
-    titulos |o--o{ log_ocorrencias : "titulo_id"
-    parceiros |o--o{ log_ocorrencias : "transportadora_id"
-    log_consolidacoes |o--o{ log_ordens : "consolidacao_id"
-    log_contratacoes |o--o{ log_ordens : "contratacao_id"
-    fis_cte |o--o{ log_ordens : "cte_id"
-    filiais ||--o{ log_ordens : "filial_id"
-    fis_mdfe |o--o{ log_ordens : "mdfe_id"
-    log_roteiros |o--o{ log_ordens : "roteiro_id"
-    parceiros |o--o{ log_ordens : "transportadora_id"
-    movimentos |o--o{ log_paradas : "movimento_id"
-    log_ordens ||--o{ log_paradas : "ordem_id"
-    parceiros ||--o{ log_paradas : "parceiro_id"
-    filiais ||--o{ log_romaneios : "filial_id"
-    log_ordens ||--o{ log_romaneios : "ordem_id"
-    parceiros |o--o{ log_romaneios : "transportadora_id"
-    coligadas ||--o{ log_rotas : "coligada_id"
-    filiais |o--o{ log_rotas : "filial_destino_id"
-    filiais ||--o{ log_rotas : "filial_origem_id"
-    parceiros |o--o{ log_rotas : "transportadora_id"
-    movimentos |o--o{ log_roteiro_paradas : "movimento_id"
-    parceiros ||--o{ log_roteiro_paradas : "parceiro_id"
-    log_roteiros ||--o{ log_roteiro_paradas : "roteiro_id"
-    usuarios |o--o{ log_roteiros : "aprovado_por"
-    filiais ||--o{ log_roteiros : "filial_id"
-    log_tabelas_frete ||--o{ log_tabela_faixas : "tabela_id"
-    coligadas ||--o{ log_tabelas_frete : "coligada_id"
-    parceiros ||--o{ log_tabelas_frete : "transportadora_id"
-    coligadas ||--o{ log_transportadoras : "coligada_id"
-    parceiros ||--o{ log_transportadoras : "parceiro_id"
-    movimentos |o--o{ log_volumes : "movimento_id"
-    log_paradas ||--o{ log_volumes : "parada_id"
-    log_romaneios ||--o{ log_volumes : "romaneio_id"
-    locais_estoque ||--o{ saldos_estoque : "local_id"
-    produtos ||--o{ saldos_estoque : "produto_id"
 ```
 
 </details>
+
+Ligações deste grupo com tabelas de fora do desenho: `est_agenda_doca_v10.fornecedor_id` → `parceiros` (Cadastros); `est_agenda_doca_v10.ordem_id` → `ordens_compra` (Compras e portal do solicitante); `est_consignacao_config.tipo_compra_id` → `tipos_movimento` (Movimentos (pedidos e notas de venda e compra)); `est_consignacao_config.tipo_devolucao_id` → `tipos_movimento` (Movimentos (pedidos e notas de venda e compra)); `est_consignacao_config.tipo_entrada_id` → `tipos_movimento` (Movimentos (pedidos e notas de venda e compra)); `est_consignacao_config.tipo_remessa_id` → `tipos_movimento` (Movimentos (pedidos e notas de venda e compra)); `est_consignacao_config.tipo_retorno_id` → `tipos_movimento` (Movimentos (pedidos e notas de venda e compra)); `est_consignacao_config.tipo_venda_id` → `tipos_movimento` (Movimentos (pedidos e notas de venda e compra)); `est_parametros.conta_consumo_id` → `plano_contas` (Contábil e controladoria); `est_parametros.conta_estoque_id` → `plano_contas` (Contábil e controladoria); `est_parametros.conta_perdas_id` → `plano_contas` (Contábil e controladoria); `est_parametros.conta_reavaliacao_id` → `plano_contas` (Contábil e controladoria); `est_parametros.conta_sobras_id` → `plano_contas` (Contábil e controladoria); `est_parametros.conta_transito_id` → `plano_contas` (Contábil e controladoria); `log_rotas.transportadora_id` → `parceiros` (Cadastros); `log_transportadoras.parceiro_id` → `parceiros` (Cadastros).
 
 ## Ligações com outros módulos
 
 | De | Coluna | Para | Módulo |
 |---|---|---|---|
-| `est_agenda_doca_v10` | `criado_por` | `usuarios` | Empresas e filiais |
-| `est_agenda_doca_v10` | `filial_id` | `filiais` | Empresas e filiais |
 | `est_agenda_doca_v10` | `fornecedor_id` | `parceiros` | Cadastros |
 | `est_agenda_doca_v10` | `ordem_id` | `ordens_compra` | Compras e portal do solicitante |
 | `est_ajuste_itens` | `conta_contabil_id` | `plano_contas` | Contábil e controladoria |
 | `est_ajuste_itens` | `produto_id` | `produtos` | Cadastros |
-| `est_ajustes` | `aprovador_id` | `usuarios` | Empresas e filiais |
-| `est_ajustes` | `filial_id` | `filiais` | Empresas e filiais |
-| `est_ajustes` | `solicitante_id` | `usuarios` | Empresas e filiais |
-| `est_amostras_v10` | `filial_id` | `filiais` | Empresas e filiais |
 | `est_amostras_v10` | `produto_id` | `produtos` | Cadastros |
-| `est_conferencia_bipagens_v10` | `operador_id` | `usuarios` | Empresas e filiais |
 | `est_conferencia_bipagens_v10` | `produto_id` | `produtos` | Cadastros |
-| `est_conferencia_contagens` | `operador_id` | `usuarios` | Empresas e filiais |
 | `est_conferencia_itens` | `produto_id` | `produtos` | Cadastros |
-| `est_conferencias` | `filial_id` | `filiais` | Empresas e filiais |
-| `est_conferencias` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `est_consignacao_config` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `est_consignacao_config` | `tipo_compra_id` | `tipos_movimento` | Movimentos (pedidos e notas de venda e compra) |
 | `est_consignacao_config` | `tipo_devolucao_id` | `tipos_movimento` | Movimentos (pedidos e notas de venda e compra) |
 | `est_consignacao_config` | `tipo_entrada_id` | `tipos_movimento` | Movimentos (pedidos e notas de venda e compra) |
@@ -1009,156 +1139,86 @@ erDiagram
 | `est_consignacao_config` | `tipo_retorno_id` | `tipos_movimento` | Movimentos (pedidos e notas de venda e compra) |
 | `est_consignacao_config` | `tipo_venda_id` | `tipos_movimento` | Movimentos (pedidos e notas de venda e compra) |
 | `est_consignacao_eventos` | `movimento_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
-| `est_consignacao_eventos` | `usuario_id` | `usuarios` | Empresas e filiais |
 | `est_consignacao_itens` | `produto_id` | `produtos` | Cadastros |
 | `est_consignacoes` | `condicao_pagamento_id` | `condicoes_pagamento` | Cadastros |
-| `est_consignacoes` | `filial_id` | `filiais` | Empresas e filiais |
 | `est_consignacoes` | `parceiro_id` | `parceiros` | Cadastros |
 | `est_enderecos` | `produto_fixo_id` | `produtos` | Cadastros |
 | `est_entrada_linhas` | `produto_id` | `produtos` | Cadastros |
-| `est_entrada_prevista_volumes_v10` | `recebido_por` | `usuarios` | Empresas e filiais |
-| `est_entradas` | `filial_id` | `filiais` | Empresas e filiais |
 | `est_entradas` | `fornecedor_id` | `parceiros` | Cadastros |
-| `est_entradas` | `usuario_id` | `usuarios` | Empresas e filiais |
 | `est_entradas_previstas_v10` | `aviso_id` | `ptl_avisos_embarque` | Compras e portal do solicitante |
-| `est_entradas_previstas_v10` | `filial_id` | `filiais` | Empresas e filiais |
 | `est_entradas_previstas_v10` | `ordem_id` | `ordens_compra` | Compras e portal do solicitante |
-| `est_eventos` | `filial_id` | `filiais` | Empresas e filiais |
-| `est_eventos` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `est_eventos_serie` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `est_expedicao_ocorrencias` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `est_expedicoes` | `filial_id` | `filiais` | Empresas e filiais |
 | `est_expedicoes` | `movimento_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
 | `est_expedicoes` | `transportadora_id` | `parceiros` | Cadastros |
-| `est_inspecoes` | `decidido_por` | `usuarios` | Empresas e filiais |
-| `est_inspecoes` | `filial_id` | `filiais` | Empresas e filiais |
-| `est_inspecoes` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `est_inspecoes_retorno` | `filial_id` | `filiais` | Empresas e filiais |
-| `est_inspecoes_retorno` | `inspetor_id` | `usuarios` | Empresas e filiais |
 | `est_inspecoes_retorno` | `movimento_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
 | `est_inspecoes_retorno` | `parceiro_id` | `parceiros` | Cadastros |
 | `est_inspecoes_retorno` | `produto_id` | `produtos` | Cadastros |
-| `est_inventario_ciclico_v10` | `filial_id` | `filiais` | Empresas e filiais |
-| `est_inventario_itens` | `operador_1_id` | `usuarios` | Empresas e filiais |
-| `est_inventario_itens` | `operador_2_id` | `usuarios` | Empresas e filiais |
 | `est_inventario_itens` | `produto_id` | `produtos` | Cadastros |
-| `est_inventarios` | `filial_id` | `filiais` | Empresas e filiais |
-| `est_inventarios` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `est_lotes` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `est_lotes` | `fornecedor_id` | `parceiros` | Cadastros |
 | `est_lotes` | `produto_id` | `produtos` | Cadastros |
-| `est_onda_tarefas_v10` | `operador_id` | `usuarios` | Empresas e filiais |
-| `est_ondas_v10` | `filial_id` | `filiais` | Empresas e filiais |
-| `est_ondas_v10` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `est_parametros` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `est_parametros` | `conta_consumo_id` | `plano_contas` | Contábil e controladoria |
 | `est_parametros` | `conta_estoque_id` | `plano_contas` | Contábil e controladoria |
 | `est_parametros` | `conta_perdas_id` | `plano_contas` | Contábil e controladoria |
 | `est_parametros` | `conta_reavaliacao_id` | `plano_contas` | Contábil e controladoria |
 | `est_parametros` | `conta_sobras_id` | `plano_contas` | Contábil e controladoria |
 | `est_parametros` | `conta_transito_id` | `plano_contas` | Contábil e controladoria |
-| `est_planos_inspecao` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `est_posicoes` | `produto_id` | `produtos` | Cadastros |
 | `est_produtos_wms` | `produto_id` | `produtos` | Cadastros |
 | `est_rastreio` | `parceiro_id` | `parceiros` | Cadastros |
 | `est_rastreio` | `produto_id` | `produtos` | Cadastros |
-| `est_reavaliacoes` | `aprovador_id` | `usuarios` | Empresas e filiais |
 | `est_reavaliacoes` | `conta_contrapartida_id` | `plano_contas` | Contábil e controladoria |
-| `est_reavaliacoes` | `filial_id` | `filiais` | Empresas e filiais |
 | `est_reavaliacoes` | `produto_id` | `produtos` | Cadastros |
-| `est_reavaliacoes` | `solicitante_id` | `usuarios` | Empresas e filiais |
-| `est_reposicao_auto_v10` | `filial_id` | `filiais` | Empresas e filiais |
-| `est_reposicao_auto_v10` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `est_reposicao_parametros` | `filial_id` | `filiais` | Empresas e filiais |
 | `est_reposicao_parametros` | `produto_id` | `produtos` | Cadastros |
-| `est_reposicao_sugestoes` | `filial_id` | `filiais` | Empresas e filiais |
 | `est_reposicao_sugestoes` | `produto_id` | `produtos` | Cadastros |
 | `est_reposicao_sugestoes` | `requisicao_id` | `requisicoes` | Compras e portal do solicitante |
 | `est_requisicao_linhas` | `produto_id` | `produtos` | Cadastros |
-| `est_requisicoes` | `aprovador_id` | `usuarios` | Empresas e filiais |
 | `est_requisicoes` | `centro_custo_id` | `centros_custo` | Contábil e controladoria |
 | `est_requisicoes` | `conta_despesa_id` | `plano_contas` | Contábil e controladoria |
-| `est_requisicoes` | `filial_id` | `filiais` | Empresas e filiais |
-| `est_requisicoes` | `solicitante_id` | `usuarios` | Empresas e filiais |
 | `est_reserva_itens` | `produto_id` | `produtos` | Cadastros |
-| `est_reservas` | `filial_id` | `filiais` | Empresas e filiais |
 | `est_reservas` | `movimento_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
 | `est_reservas` | `parceiro_id` | `parceiros` | Cadastros |
-| `est_reservas` | `usuario_id` | `usuarios` | Empresas e filiais |
 | `est_separacao_linhas` | `produto_id` | `produtos` | Cadastros |
-| `est_separacoes` | `filial_id` | `filiais` | Empresas e filiais |
 | `est_separacoes` | `movimento_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
-| `est_separacoes` | `operador_id` | `usuarios` | Empresas e filiais |
 | `est_separacoes` | `parceiro_id` | `parceiros` | Cadastros |
 | `est_series` | `cliente_id` | `parceiros` | Cadastros |
-| `est_series` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `est_series` | `fornecedor_id` | `parceiros` | Cadastros |
 | `est_series` | `produto_id` | `produtos` | Cadastros |
 | `est_transferencia_itens` | `produto_id` | `produtos` | Cadastros |
-| `est_transferencias` | `autorizador_id` | `usuarios` | Empresas e filiais |
-| `est_transferencias` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `est_transferencias` | `filial_destino_id` | `filiais` | Empresas e filiais |
-| `est_transferencias` | `filial_origem_id` | `filiais` | Empresas e filiais |
-| `est_transferencias` | `solicitante_id` | `usuarios` | Empresas e filiais |
 | `est_transferencias` | `transportadora_id` | `parceiros` | Cadastros |
-| `est_volume_conferencias_v10` | `conferente_id` | `usuarios` | Empresas e filiais |
 | `est_volume_itens` | `produto_id` | `produtos` | Cadastros |
 | `kardex` | `produto_id` | `produtos` | Cadastros |
-| `locais_estoque` | `filial_id` | `filiais` | Empresas e filiais |
-| `log_agenda_equipes` | `filial_id` | `filiais` | Empresas e filiais |
 | `log_agendamentos` | `ambiente_id` | `eng_ambientes` | Engenharia (projetos executivos e obras) |
 | `log_agendamentos` | `contrato_id` | `eng_contratos` | Engenharia (projetos executivos e obras) |
-| `log_agendamentos` | `filial_id` | `filiais` | Empresas e filiais |
 | `log_agendamentos` | `movimento_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
 | `log_agendamentos` | `parceiro_id` | `parceiros` | Cadastros |
-| `log_comprovantes` | `registrado_por` | `usuarios` | Empresas e filiais |
 | `log_consolidacao_itens` | `movimento_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
 | `log_consolidacao_itens` | `movimento_item_id` | `movimento_itens` | Movimentos (pedidos e notas de venda e compra) |
 | `log_consolidacao_itens` | `produto_id` | `produtos` | Cadastros |
-| `log_consolidacoes` | `filial_id` | `filiais` | Empresas e filiais |
 | `log_container_cargas` | `movimento_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
 | `log_container_cargas` | `ordem_compra_id` | `ordens_compra` | Compras e portal do solicitante |
 | `log_container_cargas` | `produto_id` | `produtos` | Cadastros |
-| `log_containers` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `log_containers` | `fornecedor_id` | `parceiros` | Cadastros |
-| `log_contratacoes` | `filial_id` | `filiais` | Empresas e filiais |
 | `log_contratacoes` | `pedido_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
-| `log_contratacoes` | `responsavel_id` | `usuarios` | Empresas e filiais |
 | `log_contratacoes` | `transportadora_id` | `parceiros` | Cadastros |
 | `log_cotacoes` | `transportadora_id` | `parceiros` | Cadastros |
 | `log_custo_rateios` | `movimento_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
-| `log_custos` | `aprovado_por` | `usuarios` | Empresas e filiais |
 | `log_custos` | `centro_custo_id` | `centros_custo` | Contábil e controladoria |
-| `log_custos` | `filial_id` | `filiais` | Empresas e filiais |
-| `log_custos` | `lancado_por` | `usuarios` | Empresas e filiais |
 | `log_custos` | `natureza_id` | `naturezas_financeiras` | Cadastros |
 | `log_custos` | `titulo_id` | `titulos` | Financeiro, tesouraria e cobrança |
 | `log_custos` | `transportadora_id` | `parceiros` | Cadastros |
 | `log_entrega_itens` | `movimento_item_id` | `movimento_itens` | Movimentos (pedidos e notas de venda e compra) |
 | `log_entrega_itens` | `produto_id` | `produtos` | Cadastros |
-| `log_eventos` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `log_ocorrencias` | `filial_id` | `filiais` | Empresas e filiais |
 | `log_ocorrencias` | `titulo_id` | `titulos` | Financeiro, tesouraria e cobrança |
 | `log_ocorrencias` | `transportadora_id` | `parceiros` | Cadastros |
 | `log_ordens` | `cte_id` | `fis_cte` | Fiscal |
-| `log_ordens` | `filial_id` | `filiais` | Empresas e filiais |
 | `log_ordens` | `mdfe_id` | `fis_mdfe` | Fiscal |
 | `log_ordens` | `transportadora_id` | `parceiros` | Cadastros |
 | `log_paradas` | `movimento_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
 | `log_paradas` | `parceiro_id` | `parceiros` | Cadastros |
-| `log_romaneios` | `filial_id` | `filiais` | Empresas e filiais |
 | `log_romaneios` | `transportadora_id` | `parceiros` | Cadastros |
-| `log_rotas` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `log_rotas` | `filial_destino_id` | `filiais` | Empresas e filiais |
-| `log_rotas` | `filial_origem_id` | `filiais` | Empresas e filiais |
 | `log_rotas` | `transportadora_id` | `parceiros` | Cadastros |
 | `log_roteiro_paradas` | `movimento_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
 | `log_roteiro_paradas` | `parceiro_id` | `parceiros` | Cadastros |
-| `log_roteiros` | `aprovado_por` | `usuarios` | Empresas e filiais |
-| `log_roteiros` | `filial_id` | `filiais` | Empresas e filiais |
-| `log_tabelas_frete` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `log_tabelas_frete` | `transportadora_id` | `parceiros` | Cadastros |
-| `log_transportadoras` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `log_transportadoras` | `parceiro_id` | `parceiros` | Cadastros |
 | `log_volumes` | `movimento_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
 | `saldos_estoque` | `produto_id` | `produtos` | Cadastros |

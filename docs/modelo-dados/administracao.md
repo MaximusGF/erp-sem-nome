@@ -1,6 +1,6 @@
 # Administração técnica
 
-29 tabelas, 321 colunas, 35 chaves estrangeiras. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
+29 tabelas, 321 colunas, 35 chaves estrangeiras, em 10 diagramas. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
 
 [← Visão geral](README.md) · [Visualizador interativo](visualizador.html#ADMINISTRACAO)
 
@@ -38,23 +38,24 @@
 | [`adm_tarefas`](#adm-tarefas) | Configuração de uma rotina do agendador (ROTINAS): | 14 |
 | [`adm_verificacoes_saude`](#adm-verificacoes-saude) | Adm verificacoes saude | 6 |
 
-## Diagrama de entidades e relacionamentos
+## Diagramas de entidades e relacionamentos
 
-Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
+O módulo está dividido em grupos: uma tabela central e as que dependem dela. Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário. As ligações com tabelas de fora do grupo vêm listadas abaixo de cada diagrama. Linha `||--o{`: ligação obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
-![Diagrama ER: Administração técnica](diagramas/administracao.svg)
+As ligações com `usuarios` (quem criou, aprovou ou é responsável), `coligadas` (empresa) e `filiais` ficam fora dos desenhos, porque quase toda tabela tem; elas aparecem como FK na caixa e no dicionário.
+
+### 1. adm_configuracoes e as tabelas que dependem dela
+
+![adm_configuracoes e as tabelas que dependem dela](diagramas/administracao-1.svg)
 
 <details><summary>Código do diagrama (Mermaid)</summary>
 
 ```mermaid
 erDiagram
-    adm_casos_teste {
+    adm_configuracoes {
         int id PK
-        int suite_id FK
-    }
-    adm_config_logs {
-        int id PK
-        varchar servico UK
+        varchar chave UK
+        int responsavel_id FK
     }
     adm_configuracao_valores {
         int id PK
@@ -67,37 +68,23 @@ erDiagram
         int configuracao_id FK
         int autor_id FK
     }
-    adm_configuracoes {
-        int id PK
-        varchar chave UK
-        int responsavel_id FK
-    }
-    adm_execucao_tratativas {
-        int id PK
-        int execucao_id FK
-        int responsavel_id FK
-    }
-    adm_execucoes_backup {
-        int id PK
-        int plano_id FK
-    }
-    adm_extensoes {
+    adm_configuracoes ||--o{ adm_configuracao_valores : "configuracao_id"
+    adm_configuracoes ||--o{ adm_configuracao_versoes : "configuracao_id"
+```
+
+</details>
+
+### 2. adm_itens_configuracao e as tabelas que dependem dela
+
+![adm_itens_configuracao e as tabelas que dependem dela](diagramas/administracao-2.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    adm_itens_configuracao {
         int id PK
         varchar codigo UK
-    }
-    adm_feature_alvos {
-        int id PK
-        int flag_id FK
-        int coligada_id FK
-    }
-    adm_feature_flags {
-        int id PK
-        varchar chave_feature UK
-        int responsavel_id FK
-    }
-    adm_filas {
-        int id PK
-        varchar nome_fila UK
     }
     adm_incidentes_ti {
         int id PK
@@ -105,28 +92,6 @@ erDiagram
         int item_configuracao_id FK
         int responsavel_id FK
         int problema_id FK
-    }
-    adm_integracao_roteamentos {
-        int id PK
-        int parametro_id FK
-    }
-    adm_itens_configuracao {
-        int id PK
-        varchar codigo UK
-    }
-    adm_limites_alerta {
-        int id PK
-    }
-    adm_log_indices {
-        int id PK
-        int config_id FK
-    }
-    adm_manutencao {
-        int id PK
-        int alterado_por FK
-    }
-    adm_metricas_banco {
-        int id PK
     }
     adm_mudancas {
         int id PK
@@ -137,31 +102,29 @@ erDiagram
         int solicitante_id FK
         int aprovador_id FK
     }
-    adm_parametros_integracao {
-        int id PK
-        int sistema_externo_id FK
-    }
+    adm_itens_configuracao |o--o{ adm_incidentes_ti : "item_configuracao_id"
+    adm_itens_configuracao |o--o{ adm_mudancas : "item_configuracao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `adm_incidentes_ti.problema_id` → `adm_problemas` (Administração técnica); `adm_mudancas.problema_id` → `adm_problemas` (Administração técnica); `adm_mudancas.release_id` → `adm_releases` (Administração técnica).
+
+### 3. adm_planos_backup e as tabelas que dependem dela
+
+![adm_planos_backup e as tabelas que dependem dela](diagramas/administracao-3.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     adm_planos_backup {
         int id PK
         varchar nome UK
     }
-    adm_problemas {
+    adm_execucoes_backup {
         int id PK
-        varchar numero UK
-        int responsavel_id FK
-    }
-    adm_release_itens {
-        int id PK
-        int release_id FK
-    }
-    adm_releases {
-        int id PK
-        int solicitante_id FK
-        int responsavel_aprovacao_id FK
-    }
-    adm_repositorios_storage {
-        int id PK
-        varchar repositorio UK
+        int plano_id FK
     }
     adm_restauracoes {
         int id PK
@@ -169,10 +132,177 @@ erDiagram
         int execucao_id FK
         int responsavel_id FK
     }
+    adm_planos_backup ||--o{ adm_execucoes_backup : "plano_id"
+    adm_execucoes_backup ||--o{ adm_restauracoes : "execucao_id"
+    adm_planos_backup ||--o{ adm_restauracoes : "plano_id"
+```
+
+</details>
+
+### 4. adm_releases e as tabelas que dependem dela
+
+![adm_releases e as tabelas que dependem dela](diagramas/administracao-4.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    adm_releases {
+        int id PK
+        int solicitante_id FK
+        int responsavel_aprovacao_id FK
+    }
+    adm_release_itens {
+        int id PK
+        int release_id FK
+    }
+    adm_releases ||--o{ adm_release_itens : "release_id"
+```
+
+</details>
+
+### 5. adm_config_logs e as tabelas que dependem dela
+
+![adm_config_logs e as tabelas que dependem dela](diagramas/administracao-5.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    adm_config_logs {
+        int id PK
+        varchar servico UK
+    }
+    adm_log_indices {
+        int id PK
+        int config_id FK
+    }
+    adm_config_logs ||--o{ adm_log_indices : "config_id"
+```
+
+</details>
+
+### 6. adm_feature_flags e as tabelas que dependem dela
+
+![adm_feature_flags e as tabelas que dependem dela](diagramas/administracao-6.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    adm_feature_flags {
+        int id PK
+        varchar chave_feature UK
+        int responsavel_id FK
+    }
+    adm_feature_alvos {
+        int id PK
+        int flag_id FK
+        int coligada_id FK
+    }
+    adm_feature_flags ||--o{ adm_feature_alvos : "flag_id"
+```
+
+</details>
+
+### 7. adm_parametros_integracao e as tabelas que dependem dela
+
+![adm_parametros_integracao e as tabelas que dependem dela](diagramas/administracao-7.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    adm_parametros_integracao {
+        int id PK
+        int sistema_externo_id FK
+    }
+    adm_integracao_roteamentos {
+        int id PK
+        int parametro_id FK
+    }
+    adm_parametros_integracao ||--o{ adm_integracao_roteamentos : "parametro_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `adm_parametros_integracao.sistema_externo_id` → `int_sistemas` (Integrações e importações).
+
+### 8. adm_suites_teste e as tabelas que dependem dela
+
+![adm_suites_teste e as tabelas que dependem dela](diagramas/administracao-8.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     adm_suites_teste {
         int id PK
         int responsavel_id FK
     }
+    adm_casos_teste {
+        int id PK
+        int suite_id FK
+    }
+    adm_suites_teste ||--o{ adm_casos_teste : "suite_id"
+```
+
+</details>
+
+### 9. Tabelas sem ligação direta entre si: adm_execucao_tratativas, adm_extensoes, adm_filas…
+
+![Tabelas sem ligação direta entre si: adm_execucao_tratativas, adm_extensoes, adm_filas…](diagramas/administracao-9.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    adm_execucao_tratativas {
+        int id PK
+        int execucao_id FK
+        int responsavel_id FK
+    }
+    adm_extensoes {
+        int id PK
+        varchar codigo UK
+    }
+    adm_filas {
+        int id PK
+        varchar nome_fila UK
+    }
+    adm_limites_alerta {
+        int id PK
+    }
+    adm_manutencao {
+        int id PK
+        int alterado_por FK
+    }
+    adm_metricas_banco {
+        int id PK
+    }
+    adm_problemas {
+        int id PK
+        varchar numero UK
+        int responsavel_id FK
+    }
+    adm_repositorios_storage {
+        int id PK
+        varchar repositorio UK
+    }
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `adm_execucao_tratativas.execucao_id` → `wkf_execucoes_rotina` (Workflow e aprovações).
+
+### 10. Tabelas sem ligação direta entre si: adm_tarefas, adm_verificacoes_saude
+
+![Tabelas sem ligação direta entre si: adm_tarefas, adm_verificacoes_saude](diagramas/administracao-10.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     adm_tarefas {
         int id PK
         varchar nome_job UK
@@ -182,56 +312,6 @@ erDiagram
         int id PK
         int usuario_id FK
     }
-    coligadas {
-        externa nucleo
-    }
-    filiais {
-        externa nucleo
-    }
-    int_sistemas {
-        externa integracoes
-    }
-    usuarios {
-        externa nucleo
-    }
-    wkf_execucoes_rotina {
-        externa workflow
-    }
-    adm_suites_teste ||--o{ adm_casos_teste : "suite_id"
-    coligadas ||--o{ adm_configuracao_valores : "coligada_id"
-    adm_configuracoes ||--o{ adm_configuracao_valores : "configuracao_id"
-    filiais |o--o{ adm_configuracao_valores : "filial_id"
-    usuarios |o--o{ adm_configuracao_versoes : "autor_id"
-    adm_configuracoes ||--o{ adm_configuracao_versoes : "configuracao_id"
-    usuarios |o--o{ adm_configuracoes : "responsavel_id"
-    wkf_execucoes_rotina ||--o{ adm_execucao_tratativas : "execucao_id"
-    usuarios |o--o{ adm_execucao_tratativas : "responsavel_id"
-    adm_planos_backup ||--o{ adm_execucoes_backup : "plano_id"
-    coligadas |o--o{ adm_feature_alvos : "coligada_id"
-    adm_feature_flags ||--o{ adm_feature_alvos : "flag_id"
-    usuarios |o--o{ adm_feature_flags : "responsavel_id"
-    adm_itens_configuracao |o--o{ adm_incidentes_ti : "item_configuracao_id"
-    adm_problemas |o--o{ adm_incidentes_ti : "problema_id"
-    usuarios |o--o{ adm_incidentes_ti : "responsavel_id"
-    adm_parametros_integracao ||--o{ adm_integracao_roteamentos : "parametro_id"
-    adm_config_logs ||--o{ adm_log_indices : "config_id"
-    usuarios |o--o{ adm_manutencao : "alterado_por"
-    usuarios |o--o{ adm_mudancas : "aprovador_id"
-    adm_itens_configuracao |o--o{ adm_mudancas : "item_configuracao_id"
-    adm_problemas |o--o{ adm_mudancas : "problema_id"
-    adm_releases |o--o{ adm_mudancas : "release_id"
-    usuarios |o--o{ adm_mudancas : "solicitante_id"
-    int_sistemas |o--o{ adm_parametros_integracao : "sistema_externo_id"
-    usuarios |o--o{ adm_problemas : "responsavel_id"
-    adm_releases ||--o{ adm_release_itens : "release_id"
-    usuarios |o--o{ adm_releases : "responsavel_aprovacao_id"
-    usuarios |o--o{ adm_releases : "solicitante_id"
-    adm_execucoes_backup ||--o{ adm_restauracoes : "execucao_id"
-    adm_planos_backup ||--o{ adm_restauracoes : "plano_id"
-    usuarios |o--o{ adm_restauracoes : "responsavel_id"
-    usuarios |o--o{ adm_suites_teste : "responsavel_id"
-    usuarios |o--o{ adm_tarefas : "responsavel_id"
-    usuarios |o--o{ adm_verificacoes_saude : "usuario_id"
 ```
 
 </details>
@@ -240,26 +320,8 @@ erDiagram
 
 | De | Coluna | Para | Módulo |
 |---|---|---|---|
-| `adm_configuracao_valores` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `adm_configuracao_valores` | `filial_id` | `filiais` | Empresas e filiais |
-| `adm_configuracao_versoes` | `autor_id` | `usuarios` | Empresas e filiais |
-| `adm_configuracoes` | `responsavel_id` | `usuarios` | Empresas e filiais |
 | `adm_execucao_tratativas` | `execucao_id` | `wkf_execucoes_rotina` | Workflow e aprovações |
-| `adm_execucao_tratativas` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `adm_feature_alvos` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `adm_feature_flags` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `adm_incidentes_ti` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `adm_manutencao` | `alterado_por` | `usuarios` | Empresas e filiais |
-| `adm_mudancas` | `aprovador_id` | `usuarios` | Empresas e filiais |
-| `adm_mudancas` | `solicitante_id` | `usuarios` | Empresas e filiais |
 | `adm_parametros_integracao` | `sistema_externo_id` | `int_sistemas` | Integrações e importações |
-| `adm_problemas` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `adm_releases` | `responsavel_aprovacao_id` | `usuarios` | Empresas e filiais |
-| `adm_releases` | `solicitante_id` | `usuarios` | Empresas e filiais |
-| `adm_restauracoes` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `adm_suites_teste` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `adm_tarefas` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `adm_verificacoes_saude` | `usuario_id` | `usuarios` | Empresas e filiais |
 | `ti_artigos` | `problema_id` | `adm_problemas` | Engenharia de Sistemas (TI) (entra) |
 | `ti_demandas` | `incidente_id` | `adm_incidentes_ti` | Engenharia de Sistemas (TI) (entra) |
 | `ti_itens` | `mudanca_id` | `adm_mudancas` | Engenharia de Sistemas (TI) (entra) |

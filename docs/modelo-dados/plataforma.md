@@ -1,6 +1,6 @@
 # Plataforma (parâmetros, regras e tabelas)
 
-5 tabelas, 47 colunas, 5 chaves estrangeiras. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
+5 tabelas, 47 colunas, 5 chaves estrangeiras, em 3 diagramas. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
 
 [← Visão geral](README.md) · [Visualizador interativo](visualizador.html#PLATAFORMA)
 
@@ -14,11 +14,57 @@
 | [`plt_tabela_itens`](#plt-tabela-itens) | Plt tabela itens | 8 |
 | [`plt_tabelas`](#plt-tabelas) | Tabela de domínio (códigos oficiais ou da empresa) com colunas livres e vigência por item. | 8 |
 
-## Diagrama de entidades e relacionamentos
+## Diagramas de entidades e relacionamentos
 
-Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
+O módulo está dividido em grupos: uma tabela central e as que dependem dela. Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário. As ligações com tabelas de fora do grupo vêm listadas abaixo de cada diagrama. Linha `||--o{`: ligação obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
-![Diagrama ER: Plataforma (parâmetros, regras e tabelas)](diagramas/plataforma.svg)
+As ligações com `usuarios` (quem criou, aprovou ou é responsável), `coligadas` (empresa) e `filiais` ficam fora dos desenhos, porque quase toda tabela tem; elas aparecem como FK na caixa e no dicionário.
+
+### 1. plt_regras e as tabelas que dependem dela
+
+![plt_regras e as tabelas que dependem dela](diagramas/plataforma-1.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    plt_regras {
+        int id PK
+        int coligada_id FK
+    }
+    plt_regras_execucoes {
+        int id PK
+        int regra_id FK
+    }
+    plt_regras ||--o{ plt_regras_execucoes : "regra_id"
+```
+
+</details>
+
+### 2. plt_tabelas e as tabelas que dependem dela
+
+![plt_tabelas e as tabelas que dependem dela](diagramas/plataforma-2.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    plt_tabelas {
+        int id PK
+        varchar codigo UK
+    }
+    plt_tabela_itens {
+        int id PK
+        int tabela_id FK
+    }
+    plt_tabelas ||--o{ plt_tabela_itens : "tabela_id"
+```
+
+</details>
+
+### 3. Tabelas sem ligação direta entre si: plt_parametros_alteracoes
+
+![Tabelas sem ligação direta entre si: plt_parametros_alteracoes](diagramas/plataforma-3.svg)
 
 <details><summary>Código do diagrama (Mermaid)</summary>
 
@@ -29,44 +75,9 @@ erDiagram
         int coligada_id FK
         int usuario_id FK
     }
-    plt_regras {
-        int id PK
-        int coligada_id FK
-    }
-    plt_regras_execucoes {
-        int id PK
-        int regra_id FK
-    }
-    plt_tabela_itens {
-        int id PK
-        int tabela_id FK
-    }
-    plt_tabelas {
-        int id PK
-        varchar codigo UK
-    }
-    coligadas {
-        externa nucleo
-    }
-    usuarios {
-        externa nucleo
-    }
-    coligadas ||--o{ plt_parametros_alteracoes : "coligada_id"
-    usuarios |o--o{ plt_parametros_alteracoes : "usuario_id"
-    coligadas ||--o{ plt_regras : "coligada_id"
-    plt_regras ||--o{ plt_regras_execucoes : "regra_id"
-    plt_tabelas ||--o{ plt_tabela_itens : "tabela_id"
 ```
 
 </details>
-
-## Ligações com outros módulos
-
-| De | Coluna | Para | Módulo |
-|---|---|---|---|
-| `plt_parametros_alteracoes` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `plt_parametros_alteracoes` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `plt_regras` | `coligada_id` | `coligadas` | Empresas e filiais |
 
 ## Dicionário das tabelas
 

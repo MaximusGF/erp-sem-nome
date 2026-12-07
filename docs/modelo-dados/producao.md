@@ -1,6 +1,6 @@
 # Produção e MRP
 
-36 tabelas, 481 colunas, 125 chaves estrangeiras. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
+36 tabelas, 481 colunas, 125 chaves estrangeiras, em 12 diagramas. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
 
 [← Visão geral](README.md) · [Visualizador interativo](visualizador.html#PRODUCAO)
 
@@ -45,151 +45,20 @@
 | [`prd_roteiros`](#prd-roteiros) | Roteiro de fabricação por produto e versão: | 10 |
 | [`prd_sequencias`](#prd-sequencias) | Prd sequencias | 8 |
 
-## Diagrama de entidades e relacionamentos
+## Diagramas de entidades e relacionamentos
 
-Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
+O módulo está dividido em grupos: uma tabela central e as que dependem dela. Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário. As ligações com tabelas de fora do grupo vêm listadas abaixo de cada diagrama. Linha `||--o{`: ligação obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
-![Diagrama ER: Produção e MRP](diagramas/producao.svg)
+As ligações com `usuarios` (quem criou, aprovou ou é responsável), `coligadas` (empresa) e `filiais` ficam fora dos desenhos, porque quase toda tabela tem; elas aparecem como FK na caixa e no dicionário.
+
+### 1. prd_ordens e as tabelas que dependem dela
+
+![prd_ordens e as tabelas que dependem dela](diagramas/producao-1.svg)
 
 <details><summary>Código do diagrama (Mermaid)</summary>
 
 ```mermaid
 erDiagram
-    prd_apontamento_consumos {
-        int id PK
-        int apontamento_id FK
-        int componente_id FK
-        int produto_id FK
-        int lote_id FK
-    }
-    prd_apontamentos {
-        int id PK
-        int filial_id FK
-        int ordem_id FK
-        int operacao_id FK
-        int centro_trabalho_id FK
-        int funcionario_id FK
-    }
-    prd_centro_equipamentos {
-        int id PK
-        int centro_trabalho_id FK
-        int equipamento_id FK
-    }
-    prd_centros_trabalho {
-        int id PK
-        int filial_id FK
-        int centro_custo_id FK
-    }
-    prd_custos_adicionais {
-        int id PK
-        int filial_id FK
-        int ordem_id FK
-        int conta_credito_id FK
-    }
-    prd_custos_padrao {
-        int id PK
-        int coligada_id FK
-        int produto_id FK
-        int ficha_id FK
-        int roteiro_id FK
-        int aprovado_por FK
-    }
-    prd_encerramento_pendencias {
-        int id PK
-        int encerramento_id FK
-    }
-    prd_encerramentos {
-        int id PK
-        int filial_id FK
-        int ordem_id FK
-        int lancamento_id FK
-        int aprovado_por FK
-    }
-    prd_entradas {
-        int id PK
-        int filial_id FK
-        int ordem_id FK
-        int produto_id FK
-        int lote_id FK
-        int local_id FK
-    }
-    prd_eventos {
-        int id PK
-        int filial_id FK
-        int usuario_id FK
-    }
-    prd_ficha_itens {
-        int id PK
-        int ficha_id FK
-        int componente_id FK
-        int substituto_id FK
-    }
-    prd_fichas {
-        int id PK
-        int coligada_id FK
-        int produto_id FK
-    }
-    prd_impedimentos {
-        int id PK
-        int filial_id FK
-        int operacao_id FK
-        int ordem_id FK
-        int aberto_por FK
-        int resolvido_por FK
-    }
-    prd_inspecao_medicoes {
-        int id PK
-        int inspecao_id FK
-    }
-    prd_inspecoes {
-        int id PK
-        int filial_id FK
-        int ordem_id FK
-        int operacao_id FK
-        int registrada_por FK
-    }
-    prd_mps {
-        int id PK
-        int filial_id FK
-        int produto_id FK
-        int local_id FK
-        int centro_gargalo_id FK
-    }
-    prd_mps_semanas {
-        int id PK
-        int mps_id FK
-    }
-    prd_mrp {
-        int id PK
-        int filial_id FK
-        int local_id FK
-        int usuario_id FK
-        int requisicao_id FK
-    }
-    prd_mrp_demandas {
-        int id PK
-        int mrp_id FK
-        int produto_id FK
-    }
-    prd_mrp_recomendacoes {
-        int id PK
-        int mrp_id FK
-        int produto_id FK
-        int ficha_id FK
-        int ordem_id FK
-        int requisicao_id FK
-    }
-    prd_ordem_componentes {
-        int id PK
-        int ordem_id FK
-        int produto_id FK
-        int lote_id FK
-    }
-    prd_ordem_operacoes {
-        int id PK
-        int ordem_id FK
-        int centro_trabalho_id FK
-    }
     prd_ordens {
         int id PK
         int filial_id FK
@@ -203,9 +72,24 @@ erDiagram
         int reserva_id FK
         int projeto_id FK
     }
-    prd_parada_ocorrencias {
+    prd_ordem_operacoes {
         int id PK
-        int parada_id FK
+        int ordem_id FK
+        int centro_trabalho_id FK
+    }
+    prd_apontamentos {
+        int id PK
+        int filial_id FK
+        int ordem_id FK
+        int operacao_id FK
+        int centro_trabalho_id FK
+        int funcionario_id FK
+    }
+    prd_ordem_componentes {
+        int id PK
+        int ordem_id FK
+        int produto_id FK
+        int lote_id FK
     }
     prd_paradas {
         int id PK
@@ -213,6 +97,414 @@ erDiagram
         int centro_trabalho_id FK
         int ordem_id FK
         int equipamento_id FK
+    }
+    prd_encerramentos {
+        int id PK
+        int filial_id FK
+        int ordem_id FK
+        int lancamento_id FK
+        int aprovado_por FK
+    }
+    prd_inspecoes {
+        int id PK
+        int filial_id FK
+        int ordem_id FK
+        int operacao_id FK
+        int registrada_por FK
+    }
+    prd_requisicoes {
+        int id PK
+        int filial_id FK
+        int ordem_id FK
+        int local_id FK
+        int atendida_por FK
+    }
+    prd_ordens ||--o{ prd_ordem_operacoes : "ordem_id"
+    prd_ordem_operacoes |o--o{ prd_apontamentos : "operacao_id"
+    prd_ordens ||--o{ prd_apontamentos : "ordem_id"
+    prd_ordens ||--o{ prd_ordem_componentes : "ordem_id"
+    prd_ordens |o--o{ prd_paradas : "ordem_id"
+    prd_ordens ||--o{ prd_encerramentos : "ordem_id"
+    prd_ordem_operacoes ||--o{ prd_inspecoes : "operacao_id"
+    prd_ordens ||--o{ prd_inspecoes : "ordem_id"
+    prd_ordens ||--o{ prd_requisicoes : "ordem_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `prd_apontamentos.centro_trabalho_id` → `prd_centros_trabalho` (Produção e MRP); `prd_apontamentos.funcionario_id` → `funcionarios` (RH e folha); `prd_encerramentos.lancamento_id` → `lancamentos_contabeis` (Contábil e controladoria); `prd_ordem_componentes.lote_id` → `est_lotes` (Estoque e logística); `prd_ordem_componentes.produto_id` → `produtos` (Cadastros); `prd_ordem_operacoes.centro_trabalho_id` → `prd_centros_trabalho` (Produção e MRP); `prd_ordens.centro_custo_id` → `centros_custo` (Contábil e controladoria); `prd_ordens.ficha_id` → `prd_fichas` (Produção e MRP); `prd_ordens.local_destino_id` → `locais_estoque` (Estoque e logística); `prd_ordens.local_origem_id` → `locais_estoque` (Estoque e logística); `prd_ordens.mrp_id` → `prd_mrp` (Produção e MRP); `prd_ordens.produto_id` → `produtos` (Cadastros); `prd_ordens.projeto_id` → `prj_projetos` (Projetos e obras); `prd_ordens.reserva_id` → `est_reservas` (Estoque e logística); `prd_ordens.roteiro_id` → `prd_roteiros` (Produção e MRP); `prd_paradas.centro_trabalho_id` → `prd_centros_trabalho` (Produção e MRP); `prd_paradas.equipamento_id` → `man_equipamentos` (Manutenção e facilities); `prd_requisicoes.local_id` → `locais_estoque` (Estoque e logística).
+
+### 2. prd_ordens e as tabelas que dependem dela
+
+![prd_ordens e as tabelas que dependem dela](diagramas/producao-2.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    prd_ordens {
+        int id PK
+        int filial_id FK
+        int produto_id FK
+        int ficha_id FK
+        int roteiro_id FK
+        int local_origem_id FK
+        int local_destino_id FK
+        int centro_custo_id FK
+        int mrp_id FK
+        int reserva_id FK
+        int projeto_id FK
+    }
+    prd_retrabalhos {
+        int id PK
+        int filial_id FK
+        int ordem_origem_id FK
+        int produto_id FK
+        int local_id FK
+        int solicitante_id FK
+        int aprovador_id FK
+    }
+    prd_custos_adicionais {
+        int id PK
+        int filial_id FK
+        int ordem_id FK
+        int conta_credito_id FK
+    }
+    prd_entradas {
+        int id PK
+        int filial_id FK
+        int ordem_id FK
+        int produto_id FK
+        int lote_id FK
+        int local_id FK
+    }
+    prd_impedimentos {
+        int id PK
+        int filial_id FK
+        int operacao_id FK
+        int ordem_id FK
+        int aberto_por FK
+        int resolvido_por FK
+    }
+    prd_mrp_recomendacoes {
+        int id PK
+        int mrp_id FK
+        int produto_id FK
+        int ficha_id FK
+        int ordem_id FK
+        int requisicao_id FK
+    }
+    prd_posto_sessoes {
+        int id PK
+        int filial_id FK
+        int ordem_id FK
+        int operacao_id FK
+        int centro_trabalho_id FK
+        int usuario_id FK
+        int parada_id FK
+        int apontamento_id FK
+        varchar chave_conclusao UK
+    }
+    prd_ordens ||--o{ prd_retrabalhos : "ordem_origem_id"
+    prd_ordens ||--o{ prd_custos_adicionais : "ordem_id"
+    prd_ordens ||--o{ prd_entradas : "ordem_id"
+    prd_ordens ||--o{ prd_impedimentos : "ordem_id"
+    prd_ordens |o--o{ prd_mrp_recomendacoes : "ordem_id"
+    prd_ordens ||--o{ prd_posto_sessoes : "ordem_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `prd_custos_adicionais.conta_credito_id` → `plano_contas` (Contábil e controladoria); `prd_entradas.local_id` → `locais_estoque` (Estoque e logística); `prd_entradas.lote_id` → `est_lotes` (Estoque e logística); `prd_entradas.produto_id` → `produtos` (Cadastros); `prd_impedimentos.operacao_id` → `prd_ordem_operacoes` (Produção e MRP); `prd_mrp_recomendacoes.ficha_id` → `prd_fichas` (Produção e MRP); `prd_mrp_recomendacoes.mrp_id` → `prd_mrp` (Produção e MRP); `prd_mrp_recomendacoes.produto_id` → `produtos` (Cadastros); `prd_mrp_recomendacoes.requisicao_id` → `requisicoes` (Compras e portal do solicitante); `prd_ordens.centro_custo_id` → `centros_custo` (Contábil e controladoria); `prd_ordens.ficha_id` → `prd_fichas` (Produção e MRP); `prd_ordens.local_destino_id` → `locais_estoque` (Estoque e logística); `prd_ordens.local_origem_id` → `locais_estoque` (Estoque e logística); `prd_ordens.mrp_id` → `prd_mrp` (Produção e MRP); `prd_ordens.produto_id` → `produtos` (Cadastros); `prd_ordens.projeto_id` → `prj_projetos` (Projetos e obras); `prd_ordens.reserva_id` → `est_reservas` (Estoque e logística); `prd_ordens.roteiro_id` → `prd_roteiros` (Produção e MRP); `prd_posto_sessoes.apontamento_id` → `prd_apontamentos` (Produção e MRP); `prd_posto_sessoes.centro_trabalho_id` → `prd_centros_trabalho` (Produção e MRP); `prd_posto_sessoes.operacao_id` → `prd_ordem_operacoes` (Produção e MRP); `prd_posto_sessoes.parada_id` → `prd_paradas` (Produção e MRP); `prd_retrabalhos.local_id` → `locais_estoque` (Estoque e logística); `prd_retrabalhos.produto_id` → `produtos` (Cadastros).
+
+### 3. prd_centros_trabalho e as tabelas que dependem dela
+
+![prd_centros_trabalho e as tabelas que dependem dela](diagramas/producao-3.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    prd_centros_trabalho {
+        int id PK
+        int filial_id FK
+        int centro_custo_id FK
+    }
+    prd_mps {
+        int id PK
+        int filial_id FK
+        int produto_id FK
+        int local_id FK
+        int centro_gargalo_id FK
+    }
+    prd_centro_equipamentos {
+        int id PK
+        int centro_trabalho_id FK
+        int equipamento_id FK
+    }
+    prd_retrabalho_etapas {
+        int id PK
+        int retrabalho_id FK
+        int centro_trabalho_id FK
+    }
+    prd_roteiro_operacoes {
+        int id PK
+        int roteiro_id FK
+        int centro_trabalho_id FK
+    }
+    prd_sequencias {
+        int id PK
+        int filial_id FK
+        int centro_trabalho_id FK
+        int aceita_por FK
+    }
+    prd_centros_trabalho |o--o{ prd_mps : "centro_gargalo_id"
+    prd_centros_trabalho ||--o{ prd_centro_equipamentos : "centro_trabalho_id"
+    prd_centros_trabalho |o--o{ prd_retrabalho_etapas : "centro_trabalho_id"
+    prd_centros_trabalho ||--o{ prd_roteiro_operacoes : "centro_trabalho_id"
+    prd_centros_trabalho ||--o{ prd_sequencias : "centro_trabalho_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `prd_centro_equipamentos.equipamento_id` → `man_equipamentos` (Manutenção e facilities); `prd_centros_trabalho.centro_custo_id` → `centros_custo` (Contábil e controladoria); `prd_mps.local_id` → `locais_estoque` (Estoque e logística); `prd_mps.produto_id` → `produtos` (Cadastros); `prd_retrabalho_etapas.retrabalho_id` → `prd_retrabalhos` (Produção e MRP); `prd_roteiro_operacoes.roteiro_id` → `prd_roteiros` (Produção e MRP).
+
+### 4. prd_fichas e as tabelas que dependem dela
+
+![prd_fichas e as tabelas que dependem dela](diagramas/producao-4.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    prd_fichas {
+        int id PK
+        int coligada_id FK
+        int produto_id FK
+    }
+    prd_custos_padrao {
+        int id PK
+        int coligada_id FK
+        int produto_id FK
+        int ficha_id FK
+        int roteiro_id FK
+        int aprovado_por FK
+    }
+    prd_ficha_itens {
+        int id PK
+        int ficha_id FK
+        int componente_id FK
+        int substituto_id FK
+    }
+    prd_fichas |o--o{ prd_custos_padrao : "ficha_id"
+    prd_fichas ||--o{ prd_ficha_itens : "ficha_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `prd_custos_padrao.produto_id` → `produtos` (Cadastros); `prd_custos_padrao.roteiro_id` → `prd_roteiros` (Produção e MRP); `prd_ficha_itens.componente_id` → `produtos` (Cadastros); `prd_ficha_itens.substituto_id` → `produtos` (Cadastros); `prd_fichas.produto_id` → `produtos` (Cadastros).
+
+### 5. prd_mrp e as tabelas que dependem dela
+
+![prd_mrp e as tabelas que dependem dela](diagramas/producao-5.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    prd_mrp {
+        int id PK
+        int filial_id FK
+        int local_id FK
+        int usuario_id FK
+        int requisicao_id FK
+    }
+    prd_mrp_demandas {
+        int id PK
+        int mrp_id FK
+        int produto_id FK
+    }
+    prd_mrp ||--o{ prd_mrp_demandas : "mrp_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `prd_mrp.local_id` → `locais_estoque` (Estoque e logística); `prd_mrp.requisicao_id` → `requisicoes` (Compras e portal do solicitante); `prd_mrp_demandas.produto_id` → `produtos` (Cadastros).
+
+### 6. prd_apontamentos e as tabelas que dependem dela
+
+![prd_apontamentos e as tabelas que dependem dela](diagramas/producao-6.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    prd_apontamentos {
+        int id PK
+        int filial_id FK
+        int ordem_id FK
+        int operacao_id FK
+        int centro_trabalho_id FK
+        int funcionario_id FK
+    }
+    prd_apontamento_consumos {
+        int id PK
+        int apontamento_id FK
+        int componente_id FK
+        int produto_id FK
+        int lote_id FK
+    }
+    prd_apontamentos ||--o{ prd_apontamento_consumos : "apontamento_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `prd_apontamento_consumos.componente_id` → `prd_ordem_componentes` (Produção e MRP); `prd_apontamento_consumos.lote_id` → `est_lotes` (Estoque e logística); `prd_apontamento_consumos.produto_id` → `produtos` (Cadastros); `prd_apontamentos.centro_trabalho_id` → `prd_centros_trabalho` (Produção e MRP); `prd_apontamentos.funcionario_id` → `funcionarios` (RH e folha); `prd_apontamentos.operacao_id` → `prd_ordem_operacoes` (Produção e MRP); `prd_apontamentos.ordem_id` → `prd_ordens` (Produção e MRP).
+
+### 7. prd_ordem_componentes e as tabelas que dependem dela
+
+![prd_ordem_componentes e as tabelas que dependem dela](diagramas/producao-7.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    prd_ordem_componentes {
+        int id PK
+        int ordem_id FK
+        int produto_id FK
+        int lote_id FK
+    }
+    prd_requisicao_itens {
+        int id PK
+        int requisicao_id FK
+        int componente_id FK
+        int produto_id FK
+        int lote_id FK
+    }
+    prd_ordem_componentes ||--o{ prd_requisicao_itens : "componente_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `prd_ordem_componentes.lote_id` → `est_lotes` (Estoque e logística); `prd_ordem_componentes.ordem_id` → `prd_ordens` (Produção e MRP); `prd_ordem_componentes.produto_id` → `produtos` (Cadastros); `prd_requisicao_itens.lote_id` → `est_lotes` (Estoque e logística); `prd_requisicao_itens.produto_id` → `produtos` (Cadastros); `prd_requisicao_itens.requisicao_id` → `prd_requisicoes` (Produção e MRP).
+
+### 8. prd_paradas e as tabelas que dependem dela
+
+![prd_paradas e as tabelas que dependem dela](diagramas/producao-8.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    prd_paradas {
+        int id PK
+        int filial_id FK
+        int centro_trabalho_id FK
+        int ordem_id FK
+        int equipamento_id FK
+    }
+    prd_parada_ocorrencias {
+        int id PK
+        int parada_id FK
+    }
+    prd_paradas ||--o{ prd_parada_ocorrencias : "parada_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `prd_paradas.centro_trabalho_id` → `prd_centros_trabalho` (Produção e MRP); `prd_paradas.equipamento_id` → `man_equipamentos` (Manutenção e facilities); `prd_paradas.ordem_id` → `prd_ordens` (Produção e MRP).
+
+### 9. prd_encerramentos e as tabelas que dependem dela
+
+![prd_encerramentos e as tabelas que dependem dela](diagramas/producao-9.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    prd_encerramentos {
+        int id PK
+        int filial_id FK
+        int ordem_id FK
+        int lancamento_id FK
+        int aprovado_por FK
+    }
+    prd_encerramento_pendencias {
+        int id PK
+        int encerramento_id FK
+    }
+    prd_encerramentos ||--o{ prd_encerramento_pendencias : "encerramento_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `prd_encerramentos.lancamento_id` → `lancamentos_contabeis` (Contábil e controladoria); `prd_encerramentos.ordem_id` → `prd_ordens` (Produção e MRP).
+
+### 10. prd_inspecoes e as tabelas que dependem dela
+
+![prd_inspecoes e as tabelas que dependem dela](diagramas/producao-10.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    prd_inspecoes {
+        int id PK
+        int filial_id FK
+        int ordem_id FK
+        int operacao_id FK
+        int registrada_por FK
+    }
+    prd_inspecao_medicoes {
+        int id PK
+        int inspecao_id FK
+    }
+    prd_inspecoes ||--o{ prd_inspecao_medicoes : "inspecao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `prd_inspecoes.operacao_id` → `prd_ordem_operacoes` (Produção e MRP); `prd_inspecoes.ordem_id` → `prd_ordens` (Produção e MRP).
+
+### 11. prd_mps e as tabelas que dependem dela
+
+![prd_mps e as tabelas que dependem dela](diagramas/producao-11.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    prd_mps {
+        int id PK
+        int filial_id FK
+        int produto_id FK
+        int local_id FK
+        int centro_gargalo_id FK
+    }
+    prd_mps_semanas {
+        int id PK
+        int mps_id FK
+    }
+    prd_mps ||--o{ prd_mps_semanas : "mps_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `prd_mps.centro_gargalo_id` → `prd_centros_trabalho` (Produção e MRP); `prd_mps.local_id` → `locais_estoque` (Estoque e logística); `prd_mps.produto_id` → `produtos` (Cadastros).
+
+### 12. Tabelas sem ligação direta entre si: prd_eventos, prd_param_planejamento, prd_parametros…
+
+![Tabelas sem ligação direta entre si: prd_eventos, prd_param_planejamento, prd_parametros…](diagramas/producao-12.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    prd_eventos {
+        int id PK
+        int filial_id FK
+        int usuario_id FK
     }
     prd_param_planejamento {
         int id PK
@@ -234,231 +526,16 @@ erDiagram
         int coligada_id FK
         int produto_id FK
     }
-    prd_posto_sessoes {
-        int id PK
-        int filial_id FK
-        int ordem_id FK
-        int operacao_id FK
-        int centro_trabalho_id FK
-        int usuario_id FK
-        int parada_id FK
-        int apontamento_id FK
-        varchar chave_conclusao UK
-    }
-    prd_requisicao_itens {
-        int id PK
-        int requisicao_id FK
-        int componente_id FK
-        int produto_id FK
-        int lote_id FK
-    }
-    prd_requisicoes {
-        int id PK
-        int filial_id FK
-        int ordem_id FK
-        int local_id FK
-        int atendida_por FK
-    }
-    prd_retrabalho_etapas {
-        int id PK
-        int retrabalho_id FK
-        int centro_trabalho_id FK
-    }
-    prd_retrabalhos {
-        int id PK
-        int filial_id FK
-        int ordem_origem_id FK
-        int produto_id FK
-        int local_id FK
-        int solicitante_id FK
-        int aprovador_id FK
-    }
-    prd_roteiro_operacoes {
-        int id PK
-        int roteiro_id FK
-        int centro_trabalho_id FK
-    }
     prd_roteiros {
         int id PK
         int coligada_id FK
         int produto_id FK
     }
-    prd_sequencias {
-        int id PK
-        int filial_id FK
-        int centro_trabalho_id FK
-        int aceita_por FK
-    }
-    centros_custo {
-        externa contabil
-    }
-    coligadas {
-        externa nucleo
-    }
-    est_lotes {
-        externa estoque
-    }
-    est_reservas {
-        externa estoque
-    }
-    filiais {
-        externa nucleo
-    }
-    funcionarios {
-        externa rh
-    }
-    lancamentos_contabeis {
-        externa contabil
-    }
-    locais_estoque {
-        externa estoque
-    }
-    man_equipamentos {
-        externa manutencao
-    }
-    plano_contas {
-        externa contabil
-    }
-    prj_projetos {
-        externa projetos
-    }
-    produtos {
-        externa cadastros
-    }
-    requisicoes {
-        externa compras
-    }
-    usuarios {
-        externa nucleo
-    }
-    prd_apontamentos ||--o{ prd_apontamento_consumos : "apontamento_id"
-    prd_ordem_componentes ||--o{ prd_apontamento_consumos : "componente_id"
-    est_lotes |o--o{ prd_apontamento_consumos : "lote_id"
-    produtos ||--o{ prd_apontamento_consumos : "produto_id"
-    prd_centros_trabalho ||--o{ prd_apontamentos : "centro_trabalho_id"
-    filiais ||--o{ prd_apontamentos : "filial_id"
-    funcionarios |o--o{ prd_apontamentos : "funcionario_id"
-    prd_ordem_operacoes |o--o{ prd_apontamentos : "operacao_id"
-    prd_ordens ||--o{ prd_apontamentos : "ordem_id"
-    prd_centros_trabalho ||--o{ prd_centro_equipamentos : "centro_trabalho_id"
-    man_equipamentos ||--o{ prd_centro_equipamentos : "equipamento_id"
-    centros_custo |o--o{ prd_centros_trabalho : "centro_custo_id"
-    filiais ||--o{ prd_centros_trabalho : "filial_id"
-    plano_contas |o--o{ prd_custos_adicionais : "conta_credito_id"
-    filiais ||--o{ prd_custos_adicionais : "filial_id"
-    prd_ordens ||--o{ prd_custos_adicionais : "ordem_id"
-    usuarios |o--o{ prd_custos_padrao : "aprovado_por"
-    coligadas ||--o{ prd_custos_padrao : "coligada_id"
-    prd_fichas |o--o{ prd_custos_padrao : "ficha_id"
-    produtos ||--o{ prd_custos_padrao : "produto_id"
-    prd_roteiros |o--o{ prd_custos_padrao : "roteiro_id"
-    prd_encerramentos ||--o{ prd_encerramento_pendencias : "encerramento_id"
-    usuarios |o--o{ prd_encerramentos : "aprovado_por"
-    filiais ||--o{ prd_encerramentos : "filial_id"
-    lancamentos_contabeis |o--o{ prd_encerramentos : "lancamento_id"
-    prd_ordens ||--o{ prd_encerramentos : "ordem_id"
-    filiais ||--o{ prd_entradas : "filial_id"
-    locais_estoque ||--o{ prd_entradas : "local_id"
-    est_lotes |o--o{ prd_entradas : "lote_id"
-    prd_ordens ||--o{ prd_entradas : "ordem_id"
-    produtos ||--o{ prd_entradas : "produto_id"
-    filiais |o--o{ prd_eventos : "filial_id"
-    usuarios |o--o{ prd_eventos : "usuario_id"
-    produtos ||--o{ prd_ficha_itens : "componente_id"
-    prd_fichas ||--o{ prd_ficha_itens : "ficha_id"
-    produtos |o--o{ prd_ficha_itens : "substituto_id"
-    coligadas ||--o{ prd_fichas : "coligada_id"
-    produtos ||--o{ prd_fichas : "produto_id"
-    usuarios |o--o{ prd_impedimentos : "aberto_por"
-    filiais ||--o{ prd_impedimentos : "filial_id"
-    prd_ordem_operacoes ||--o{ prd_impedimentos : "operacao_id"
-    prd_ordens ||--o{ prd_impedimentos : "ordem_id"
-    usuarios |o--o{ prd_impedimentos : "resolvido_por"
-    prd_inspecoes ||--o{ prd_inspecao_medicoes : "inspecao_id"
-    filiais ||--o{ prd_inspecoes : "filial_id"
-    prd_ordem_operacoes ||--o{ prd_inspecoes : "operacao_id"
-    prd_ordens ||--o{ prd_inspecoes : "ordem_id"
-    usuarios |o--o{ prd_inspecoes : "registrada_por"
-    prd_centros_trabalho |o--o{ prd_mps : "centro_gargalo_id"
-    filiais ||--o{ prd_mps : "filial_id"
-    locais_estoque ||--o{ prd_mps : "local_id"
-    produtos ||--o{ prd_mps : "produto_id"
-    prd_mps ||--o{ prd_mps_semanas : "mps_id"
-    filiais ||--o{ prd_mrp : "filial_id"
-    locais_estoque ||--o{ prd_mrp : "local_id"
-    requisicoes |o--o{ prd_mrp : "requisicao_id"
-    usuarios |o--o{ prd_mrp : "usuario_id"
-    prd_mrp ||--o{ prd_mrp_demandas : "mrp_id"
-    produtos ||--o{ prd_mrp_demandas : "produto_id"
-    prd_fichas |o--o{ prd_mrp_recomendacoes : "ficha_id"
-    prd_mrp ||--o{ prd_mrp_recomendacoes : "mrp_id"
-    prd_ordens |o--o{ prd_mrp_recomendacoes : "ordem_id"
-    produtos ||--o{ prd_mrp_recomendacoes : "produto_id"
-    requisicoes |o--o{ prd_mrp_recomendacoes : "requisicao_id"
-    est_lotes |o--o{ prd_ordem_componentes : "lote_id"
-    prd_ordens ||--o{ prd_ordem_componentes : "ordem_id"
-    produtos ||--o{ prd_ordem_componentes : "produto_id"
-    prd_centros_trabalho ||--o{ prd_ordem_operacoes : "centro_trabalho_id"
-    prd_ordens ||--o{ prd_ordem_operacoes : "ordem_id"
-    centros_custo |o--o{ prd_ordens : "centro_custo_id"
-    prd_fichas |o--o{ prd_ordens : "ficha_id"
-    filiais ||--o{ prd_ordens : "filial_id"
-    locais_estoque ||--o{ prd_ordens : "local_destino_id"
-    locais_estoque ||--o{ prd_ordens : "local_origem_id"
-    prd_mrp |o--o{ prd_ordens : "mrp_id"
-    produtos ||--o{ prd_ordens : "produto_id"
-    prj_projetos |o--o{ prd_ordens : "projeto_id"
-    est_reservas |o--o{ prd_ordens : "reserva_id"
-    prd_roteiros |o--o{ prd_ordens : "roteiro_id"
-    prd_paradas ||--o{ prd_parada_ocorrencias : "parada_id"
-    prd_centros_trabalho ||--o{ prd_paradas : "centro_trabalho_id"
-    man_equipamentos |o--o{ prd_paradas : "equipamento_id"
-    filiais ||--o{ prd_paradas : "filial_id"
-    prd_ordens |o--o{ prd_paradas : "ordem_id"
-    coligadas ||--o{ prd_param_planejamento : "coligada_id"
-    produtos ||--o{ prd_param_planejamento : "produto_id"
-    coligadas ||--o{ prd_parametros : "coligada_id"
-    plano_contas |o--o{ prd_parametros : "conta_acabados_id"
-    plano_contas |o--o{ prd_parametros : "conta_indiretos_id"
-    plano_contas |o--o{ prd_parametros : "conta_mao_obra_id"
-    plano_contas |o--o{ prd_parametros : "conta_materiais_id"
-    plano_contas |o--o{ prd_parametros : "conta_processo_id"
-    plano_contas |o--o{ prd_parametros : "conta_variacao_id"
-    coligadas ||--o{ prd_planos_amostragem : "coligada_id"
-    produtos ||--o{ prd_planos_amostragem : "produto_id"
-    prd_apontamentos |o--o{ prd_posto_sessoes : "apontamento_id"
-    prd_centros_trabalho ||--o{ prd_posto_sessoes : "centro_trabalho_id"
-    filiais ||--o{ prd_posto_sessoes : "filial_id"
-    prd_ordem_operacoes ||--o{ prd_posto_sessoes : "operacao_id"
-    prd_ordens ||--o{ prd_posto_sessoes : "ordem_id"
-    prd_paradas |o--o{ prd_posto_sessoes : "parada_id"
-    usuarios |o--o{ prd_posto_sessoes : "usuario_id"
-    prd_ordem_componentes ||--o{ prd_requisicao_itens : "componente_id"
-    est_lotes |o--o{ prd_requisicao_itens : "lote_id"
-    produtos ||--o{ prd_requisicao_itens : "produto_id"
-    prd_requisicoes ||--o{ prd_requisicao_itens : "requisicao_id"
-    usuarios |o--o{ prd_requisicoes : "atendida_por"
-    filiais ||--o{ prd_requisicoes : "filial_id"
-    locais_estoque ||--o{ prd_requisicoes : "local_id"
-    prd_ordens ||--o{ prd_requisicoes : "ordem_id"
-    prd_centros_trabalho |o--o{ prd_retrabalho_etapas : "centro_trabalho_id"
-    prd_retrabalhos ||--o{ prd_retrabalho_etapas : "retrabalho_id"
-    usuarios ||--o{ prd_retrabalhos : "aprovador_id"
-    filiais ||--o{ prd_retrabalhos : "filial_id"
-    locais_estoque ||--o{ prd_retrabalhos : "local_id"
-    prd_ordens ||--o{ prd_retrabalhos : "ordem_origem_id"
-    produtos ||--o{ prd_retrabalhos : "produto_id"
-    usuarios |o--o{ prd_retrabalhos : "solicitante_id"
-    prd_centros_trabalho ||--o{ prd_roteiro_operacoes : "centro_trabalho_id"
-    prd_roteiros ||--o{ prd_roteiro_operacoes : "roteiro_id"
-    coligadas ||--o{ prd_roteiros : "coligada_id"
-    produtos ||--o{ prd_roteiros : "produto_id"
-    usuarios |o--o{ prd_sequencias : "aceita_por"
-    prd_centros_trabalho ||--o{ prd_sequencias : "centro_trabalho_id"
-    filiais ||--o{ prd_sequencias : "filial_id"
 ```
 
 </details>
+
+Ligações deste grupo com tabelas de fora do desenho: `prd_param_planejamento.produto_id` → `produtos` (Cadastros); `prd_parametros.conta_acabados_id` → `plano_contas` (Contábil e controladoria); `prd_parametros.conta_indiretos_id` → `plano_contas` (Contábil e controladoria); `prd_parametros.conta_mao_obra_id` → `plano_contas` (Contábil e controladoria); `prd_parametros.conta_materiais_id` → `plano_contas` (Contábil e controladoria); `prd_parametros.conta_processo_id` → `plano_contas` (Contábil e controladoria); `prd_parametros.conta_variacao_id` → `plano_contas` (Contábil e controladoria); `prd_planos_amostragem.produto_id` → `produtos` (Cadastros); `prd_roteiros.produto_id` → `produtos` (Cadastros).
 
 ## Ligações com outros módulos
 
@@ -466,82 +543,48 @@ erDiagram
 |---|---|---|---|
 | `prd_apontamento_consumos` | `lote_id` | `est_lotes` | Estoque e logística |
 | `prd_apontamento_consumos` | `produto_id` | `produtos` | Cadastros |
-| `prd_apontamentos` | `filial_id` | `filiais` | Empresas e filiais |
 | `prd_apontamentos` | `funcionario_id` | `funcionarios` | RH e folha |
 | `prd_centro_equipamentos` | `equipamento_id` | `man_equipamentos` | Manutenção e facilities |
 | `prd_centros_trabalho` | `centro_custo_id` | `centros_custo` | Contábil e controladoria |
-| `prd_centros_trabalho` | `filial_id` | `filiais` | Empresas e filiais |
 | `prd_custos_adicionais` | `conta_credito_id` | `plano_contas` | Contábil e controladoria |
-| `prd_custos_adicionais` | `filial_id` | `filiais` | Empresas e filiais |
-| `prd_custos_padrao` | `aprovado_por` | `usuarios` | Empresas e filiais |
-| `prd_custos_padrao` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `prd_custos_padrao` | `produto_id` | `produtos` | Cadastros |
-| `prd_encerramentos` | `aprovado_por` | `usuarios` | Empresas e filiais |
-| `prd_encerramentos` | `filial_id` | `filiais` | Empresas e filiais |
 | `prd_encerramentos` | `lancamento_id` | `lancamentos_contabeis` | Contábil e controladoria |
-| `prd_entradas` | `filial_id` | `filiais` | Empresas e filiais |
 | `prd_entradas` | `local_id` | `locais_estoque` | Estoque e logística |
 | `prd_entradas` | `lote_id` | `est_lotes` | Estoque e logística |
 | `prd_entradas` | `produto_id` | `produtos` | Cadastros |
-| `prd_eventos` | `filial_id` | `filiais` | Empresas e filiais |
-| `prd_eventos` | `usuario_id` | `usuarios` | Empresas e filiais |
 | `prd_ficha_itens` | `componente_id` | `produtos` | Cadastros |
 | `prd_ficha_itens` | `substituto_id` | `produtos` | Cadastros |
-| `prd_fichas` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `prd_fichas` | `produto_id` | `produtos` | Cadastros |
-| `prd_impedimentos` | `aberto_por` | `usuarios` | Empresas e filiais |
-| `prd_impedimentos` | `filial_id` | `filiais` | Empresas e filiais |
-| `prd_impedimentos` | `resolvido_por` | `usuarios` | Empresas e filiais |
-| `prd_inspecoes` | `filial_id` | `filiais` | Empresas e filiais |
-| `prd_inspecoes` | `registrada_por` | `usuarios` | Empresas e filiais |
-| `prd_mps` | `filial_id` | `filiais` | Empresas e filiais |
 | `prd_mps` | `local_id` | `locais_estoque` | Estoque e logística |
 | `prd_mps` | `produto_id` | `produtos` | Cadastros |
-| `prd_mrp` | `filial_id` | `filiais` | Empresas e filiais |
 | `prd_mrp` | `local_id` | `locais_estoque` | Estoque e logística |
 | `prd_mrp` | `requisicao_id` | `requisicoes` | Compras e portal do solicitante |
-| `prd_mrp` | `usuario_id` | `usuarios` | Empresas e filiais |
 | `prd_mrp_demandas` | `produto_id` | `produtos` | Cadastros |
 | `prd_mrp_recomendacoes` | `produto_id` | `produtos` | Cadastros |
 | `prd_mrp_recomendacoes` | `requisicao_id` | `requisicoes` | Compras e portal do solicitante |
 | `prd_ordem_componentes` | `lote_id` | `est_lotes` | Estoque e logística |
 | `prd_ordem_componentes` | `produto_id` | `produtos` | Cadastros |
 | `prd_ordens` | `centro_custo_id` | `centros_custo` | Contábil e controladoria |
-| `prd_ordens` | `filial_id` | `filiais` | Empresas e filiais |
 | `prd_ordens` | `local_destino_id` | `locais_estoque` | Estoque e logística |
 | `prd_ordens` | `local_origem_id` | `locais_estoque` | Estoque e logística |
 | `prd_ordens` | `produto_id` | `produtos` | Cadastros |
 | `prd_ordens` | `projeto_id` | `prj_projetos` | Projetos e obras |
 | `prd_ordens` | `reserva_id` | `est_reservas` | Estoque e logística |
 | `prd_paradas` | `equipamento_id` | `man_equipamentos` | Manutenção e facilities |
-| `prd_paradas` | `filial_id` | `filiais` | Empresas e filiais |
-| `prd_param_planejamento` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `prd_param_planejamento` | `produto_id` | `produtos` | Cadastros |
-| `prd_parametros` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `prd_parametros` | `conta_acabados_id` | `plano_contas` | Contábil e controladoria |
 | `prd_parametros` | `conta_indiretos_id` | `plano_contas` | Contábil e controladoria |
 | `prd_parametros` | `conta_mao_obra_id` | `plano_contas` | Contábil e controladoria |
 | `prd_parametros` | `conta_materiais_id` | `plano_contas` | Contábil e controladoria |
 | `prd_parametros` | `conta_processo_id` | `plano_contas` | Contábil e controladoria |
 | `prd_parametros` | `conta_variacao_id` | `plano_contas` | Contábil e controladoria |
-| `prd_planos_amostragem` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `prd_planos_amostragem` | `produto_id` | `produtos` | Cadastros |
-| `prd_posto_sessoes` | `filial_id` | `filiais` | Empresas e filiais |
-| `prd_posto_sessoes` | `usuario_id` | `usuarios` | Empresas e filiais |
 | `prd_requisicao_itens` | `lote_id` | `est_lotes` | Estoque e logística |
 | `prd_requisicao_itens` | `produto_id` | `produtos` | Cadastros |
-| `prd_requisicoes` | `atendida_por` | `usuarios` | Empresas e filiais |
-| `prd_requisicoes` | `filial_id` | `filiais` | Empresas e filiais |
 | `prd_requisicoes` | `local_id` | `locais_estoque` | Estoque e logística |
-| `prd_retrabalhos` | `aprovador_id` | `usuarios` | Empresas e filiais |
-| `prd_retrabalhos` | `filial_id` | `filiais` | Empresas e filiais |
 | `prd_retrabalhos` | `local_id` | `locais_estoque` | Estoque e logística |
 | `prd_retrabalhos` | `produto_id` | `produtos` | Cadastros |
-| `prd_retrabalhos` | `solicitante_id` | `usuarios` | Empresas e filiais |
-| `prd_roteiros` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `prd_roteiros` | `produto_id` | `produtos` | Cadastros |
-| `prd_sequencias` | `aceita_por` | `usuarios` | Empresas e filiais |
-| `prd_sequencias` | `filial_id` | `filiais` | Empresas e filiais |
 
 ## Dicionário das tabelas
 

@@ -1,6 +1,6 @@
 # LGPD e compliance
 
-13 tabelas, 237 colunas, 40 chaves estrangeiras. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
+13 tabelas, 237 colunas, 40 chaves estrangeiras, em 3 diagramas. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
 
 [← Visão geral](README.md) · [Visualizador interativo](visualizador.html#LGPD)
 
@@ -22,20 +22,28 @@
 | [`lgpd_solicitacoes`](#lgpd-solicitacoes) | Lgpd solicitacoes | 22 |
 | [`lgpd_tratamentos`](#lgpd-tratamentos) | Lgpd tratamentos | 19 |
 
-## Diagrama de entidades e relacionamentos
+## Diagramas de entidades e relacionamentos
 
-Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
+O módulo está dividido em grupos: uma tabela central e as que dependem dela. Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário. As ligações com tabelas de fora do grupo vêm listadas abaixo de cada diagrama. Linha `||--o{`: ligação obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
-![Diagrama ER: LGPD e compliance](diagramas/lgpd.svg)
+As ligações com `usuarios` (quem criou, aprovou ou é responsável), `coligadas` (empresa) e `filiais` ficam fora dos desenhos, porque quase toda tabela tem; elas aparecem como FK na caixa e no dicionário.
+
+### 1. lgpd_tratamentos e as tabelas que dependem dela
+
+![lgpd_tratamentos e as tabelas que dependem dela](diagramas/lgpd-1.svg)
 
 <details><summary>Código do diagrama (Mermaid)</summary>
 
 ```mermaid
 erDiagram
-    lgpd_auditorias {
+    lgpd_tratamentos {
         int id PK
         int coligada_id FK
-        int responsavel_id FK
+    }
+    lgpd_regras_retencao {
+        int id PK
+        int coligada_id FK
+        int tratamento_id FK
         int criado_por FK
     }
     lgpd_bases {
@@ -51,6 +59,80 @@ erDiagram
         int coligada_id FK
         int tratamento_id FK
         varchar chave_vigente UK
+    }
+    lgpd_incidentes {
+        int id PK
+        int coligada_id FK
+        int tratamento_id FK
+    }
+    lgpd_ripds {
+        int id PK
+        int coligada_id FK
+        int tratamento_id FK
+        int responsavel_id FK
+        int encarregado_id FK
+        int aprovado_por FK
+        int criado_por FK
+    }
+    lgpd_solicitacoes {
+        int id PK
+        int coligada_id FK
+        int tratamento_id FK
+        varchar protocolo UK
+        int responsavel_id FK
+    }
+    lgpd_tratamentos |o--o{ lgpd_regras_retencao : "tratamento_id"
+    lgpd_tratamentos ||--o{ lgpd_bases : "tratamento_id"
+    lgpd_tratamentos ||--o{ lgpd_consentimentos : "tratamento_id"
+    lgpd_tratamentos ||--o{ lgpd_incidentes : "tratamento_id"
+    lgpd_tratamentos ||--o{ lgpd_ripds : "tratamento_id"
+    lgpd_tratamentos ||--o{ lgpd_solicitacoes : "tratamento_id"
+```
+
+</details>
+
+### 2. lgpd_regras_retencao e as tabelas que dependem dela
+
+![lgpd_regras_retencao e as tabelas que dependem dela](diagramas/lgpd-2.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    lgpd_regras_retencao {
+        int id PK
+        int coligada_id FK
+        int tratamento_id FK
+        int criado_por FK
+    }
+    lgpd_execucoes_retencao {
+        int id PK
+        int coligada_id FK
+        int regra_id FK
+        int simulacao_id FK
+        int executado_por FK
+    }
+    lgpd_regras_retencao ||--o{ lgpd_execucoes_retencao : "regra_id"
+    lgpd_execucoes_retencao |o--o{ lgpd_execucoes_retencao : "simulacao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `lgpd_regras_retencao.tratamento_id` → `lgpd_tratamentos` (LGPD e compliance).
+
+### 3. Tabelas sem ligação direta entre si: lgpd_auditorias, lgpd_due_diligences, lgpd_eventos…
+
+![Tabelas sem ligação direta entre si: lgpd_auditorias, lgpd_due_diligences, lgpd_eventos…](diagramas/lgpd-3.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    lgpd_auditorias {
+        int id PK
+        int coligada_id FK
+        int responsavel_id FK
+        int criado_por FK
     }
     lgpd_due_diligences {
         int id PK
@@ -69,139 +151,24 @@ erDiagram
         int coligada_id FK
         int responsavel_id FK
     }
-    lgpd_execucoes_retencao {
-        int id PK
-        int coligada_id FK
-        int regra_id FK
-        int simulacao_id FK
-        int executado_por FK
-    }
-    lgpd_incidentes {
-        int id PK
-        int coligada_id FK
-        int tratamento_id FK
-    }
     lgpd_operadores {
         int id PK
         int coligada_id FK
         int parceiro_id FK
         int criado_por FK
     }
-    lgpd_regras_retencao {
-        int id PK
-        int coligada_id FK
-        int tratamento_id FK
-        int criado_por FK
-    }
-    lgpd_ripds {
-        int id PK
-        int coligada_id FK
-        int tratamento_id FK
-        int responsavel_id FK
-        int encarregado_id FK
-        int aprovado_por FK
-        int criado_por FK
-    }
-    lgpd_solicitacoes {
-        int id PK
-        int coligada_id FK
-        int tratamento_id FK
-        varchar protocolo UK
-        int responsavel_id FK
-    }
-    lgpd_tratamentos {
-        int id PK
-        int coligada_id FK
-    }
-    coligadas {
-        externa nucleo
-    }
-    parceiros {
-        externa cadastros
-    }
-    usuarios {
-        externa nucleo
-    }
-    coligadas ||--o{ lgpd_auditorias : "coligada_id"
-    usuarios ||--o{ lgpd_auditorias : "criado_por"
-    usuarios |o--o{ lgpd_auditorias : "responsavel_id"
-    coligadas ||--o{ lgpd_bases : "coligada_id"
-    usuarios ||--o{ lgpd_bases : "criado_por"
-    usuarios |o--o{ lgpd_bases : "responsavel_validacao_id"
-    lgpd_tratamentos ||--o{ lgpd_bases : "tratamento_id"
-    usuarios |o--o{ lgpd_bases : "validado_por"
-    coligadas ||--o{ lgpd_consentimentos : "coligada_id"
-    lgpd_tratamentos ||--o{ lgpd_consentimentos : "tratamento_id"
-    coligadas ||--o{ lgpd_due_diligences : "coligada_id"
-    usuarios ||--o{ lgpd_due_diligences : "criado_por"
-    usuarios |o--o{ lgpd_due_diligences : "decidido_por"
-    parceiros |o--o{ lgpd_due_diligences : "parceiro_id"
-    coligadas ||--o{ lgpd_eventos : "coligada_id"
-    usuarios ||--o{ lgpd_eventos : "usuario_id"
-    coligadas ||--o{ lgpd_evidencias : "coligada_id"
-    usuarios ||--o{ lgpd_evidencias : "responsavel_id"
-    coligadas ||--o{ lgpd_execucoes_retencao : "coligada_id"
-    usuarios ||--o{ lgpd_execucoes_retencao : "executado_por"
-    lgpd_regras_retencao ||--o{ lgpd_execucoes_retencao : "regra_id"
-    lgpd_execucoes_retencao |o--o{ lgpd_execucoes_retencao : "simulacao_id"
-    coligadas ||--o{ lgpd_incidentes : "coligada_id"
-    lgpd_tratamentos ||--o{ lgpd_incidentes : "tratamento_id"
-    coligadas ||--o{ lgpd_operadores : "coligada_id"
-    usuarios ||--o{ lgpd_operadores : "criado_por"
-    parceiros |o--o{ lgpd_operadores : "parceiro_id"
-    coligadas ||--o{ lgpd_regras_retencao : "coligada_id"
-    usuarios ||--o{ lgpd_regras_retencao : "criado_por"
-    lgpd_tratamentos |o--o{ lgpd_regras_retencao : "tratamento_id"
-    usuarios |o--o{ lgpd_ripds : "aprovado_por"
-    coligadas ||--o{ lgpd_ripds : "coligada_id"
-    usuarios ||--o{ lgpd_ripds : "criado_por"
-    usuarios |o--o{ lgpd_ripds : "encarregado_id"
-    usuarios |o--o{ lgpd_ripds : "responsavel_id"
-    lgpd_tratamentos ||--o{ lgpd_ripds : "tratamento_id"
-    coligadas ||--o{ lgpd_solicitacoes : "coligada_id"
-    usuarios |o--o{ lgpd_solicitacoes : "responsavel_id"
-    lgpd_tratamentos ||--o{ lgpd_solicitacoes : "tratamento_id"
-    coligadas ||--o{ lgpd_tratamentos : "coligada_id"
 ```
 
 </details>
+
+Ligações deste grupo com tabelas de fora do desenho: `lgpd_due_diligences.parceiro_id` → `parceiros` (Cadastros); `lgpd_operadores.parceiro_id` → `parceiros` (Cadastros).
 
 ## Ligações com outros módulos
 
 | De | Coluna | Para | Módulo |
 |---|---|---|---|
-| `lgpd_auditorias` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `lgpd_auditorias` | `criado_por` | `usuarios` | Empresas e filiais |
-| `lgpd_auditorias` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `lgpd_bases` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `lgpd_bases` | `criado_por` | `usuarios` | Empresas e filiais |
-| `lgpd_bases` | `responsavel_validacao_id` | `usuarios` | Empresas e filiais |
-| `lgpd_bases` | `validado_por` | `usuarios` | Empresas e filiais |
-| `lgpd_consentimentos` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `lgpd_due_diligences` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `lgpd_due_diligences` | `criado_por` | `usuarios` | Empresas e filiais |
-| `lgpd_due_diligences` | `decidido_por` | `usuarios` | Empresas e filiais |
 | `lgpd_due_diligences` | `parceiro_id` | `parceiros` | Cadastros |
-| `lgpd_eventos` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `lgpd_eventos` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `lgpd_evidencias` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `lgpd_evidencias` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `lgpd_execucoes_retencao` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `lgpd_execucoes_retencao` | `executado_por` | `usuarios` | Empresas e filiais |
-| `lgpd_incidentes` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `lgpd_operadores` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `lgpd_operadores` | `criado_por` | `usuarios` | Empresas e filiais |
 | `lgpd_operadores` | `parceiro_id` | `parceiros` | Cadastros |
-| `lgpd_regras_retencao` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `lgpd_regras_retencao` | `criado_por` | `usuarios` | Empresas e filiais |
-| `lgpd_ripds` | `aprovado_por` | `usuarios` | Empresas e filiais |
-| `lgpd_ripds` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `lgpd_ripds` | `criado_por` | `usuarios` | Empresas e filiais |
-| `lgpd_ripds` | `encarregado_id` | `usuarios` | Empresas e filiais |
-| `lgpd_ripds` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `lgpd_solicitacoes` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `lgpd_solicitacoes` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `lgpd_tratamentos` | `coligada_id` | `coligadas` | Empresas e filiais |
 
 ## Dicionário das tabelas
 

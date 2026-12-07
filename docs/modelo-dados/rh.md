@@ -1,6 +1,6 @@
 # RH e folha
 
-104 tabelas, 1221 colunas, 274 chaves estrangeiras. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
+104 tabelas, 1221 colunas, 274 chaves estrangeiras, em 31 diagramas. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
 
 [← Visão geral](README.md) · [Visualizador interativo](visualizador.html#RH)
 
@@ -113,52 +113,20 @@
 | [`rh_vinculos`](#rh-vinculos) | Rh vinculos | 9 |
 | [`usuario_preferencias`](#usuario-preferencias) | Preferências do próprio usuário (idioma). | 2 |
 
-## Diagrama de entidades e relacionamentos
+## Diagramas de entidades e relacionamentos
 
-Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
+O módulo está dividido em grupos: uma tabela central e as que dependem dela. Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário. As ligações com tabelas de fora do grupo vêm listadas abaixo de cada diagrama. Linha `||--o{`: ligação obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
-![Diagrama ER: RH e folha](diagramas/rh.svg)
+As ligações com `usuarios` (quem criou, aprovou ou é responsável), `coligadas` (empresa) e `filiais` ficam fora dos desenhos, porque quase toda tabela tem; elas aparecem como FK na caixa e no dicionário.
+
+### 1. funcionarios e as tabelas que dependem dela
+
+![funcionarios e as tabelas que dependem dela](diagramas/rh-1.svg)
 
 <details><summary>Código do diagrama (Mermaid)</summary>
 
 ```mermaid
 erDiagram
-    cargos {
-        int id PK
-        int coligada_id FK
-        varchar codigo UK
-        int perfil_padrao_id FK
-    }
-    departamentos {
-        int id PK
-        int coligada_id FK
-        varchar codigo UK
-        int centro_custo_id FK
-        int pai_id FK
-        int responsavel_id FK
-    }
-    eventos_folha {
-        int id PK
-        varchar codigo UK
-    }
-    faixas_inss {
-        int id PK
-    }
-    faixas_irrf {
-        int id PK
-    }
-    feriados {
-        int id PK
-        date data UK
-    }
-    ferias {
-        int id PK
-        int funcionario_id FK
-    }
-    folhas {
-        int id PK
-        int filial_id FK
-    }
     funcionarios {
         int id PK
         int filial_id FK
@@ -168,34 +136,42 @@ erDiagram
         int sindicato_id FK
         int parceiro_id FK
     }
-    holerite_itens {
+    departamentos {
         int id PK
-        int holerite_id FK
+        int coligada_id FK
+        varchar codigo UK
+        int centro_custo_id FK
+        int pai_id FK
+        int responsavel_id FK
     }
-    holerites {
+    rh_pdis {
         int id PK
+        int coligada_id FK
+        int filial_id FK
         int funcionario_id FK
-        int folha_id FK
-        int ferias_id FK
-        int rescisao_id FK
+        int gestor_id FK
+        int ciclo_id FK
+        int competencia_id FK
+        int avaliacao_origem_id FK
+        int requisito_id FK
+        int pacto_gestor_id FK
+        int replanejado_de_id FK
+        int proficiencia_id FK
     }
-    lancamentos_folha {
+    rh_apuracoes_ponto {
         int id PK
+        int filial_id FK
         int funcionario_id FK
-        int evento_id FK
-        int apuracao_id FK
+        int escala_id FK
+        int aprovador_id FK
     }
-    parametros_folha {
+    rh_esocial_eventos {
         int id PK
-        date vigencia UK
-    }
-    rescisoes {
-        int id PK
-        int funcionario_id FK,UK
-    }
-    rh_admissao_documentos {
-        int id PK
-        int admissao_id FK
+        int coligada_id FK
+        int filial_id FK
+        int funcionario_id FK
+        varchar identificador UK
+        int retificado_id FK
     }
     rh_admissoes {
         int id PK
@@ -211,31 +187,159 @@ erDiagram
         int usuario_id FK
         int responsavel_rh_id FK
     }
-    rh_afastamento_prorrogacoes {
+    rh_avaliacoes {
         int id PK
-        int afastamento_id FK
+        int filial_id FK
+        int funcionario_id FK
+        int avaliador_id FK
+    }
+    ferias {
+        int id PK
+        int funcionario_id FK
+    }
+    departamentos ||--o{ funcionarios : "departamento_id"
+    departamentos |o--o{ departamentos : "pai_id"
+    funcionarios |o--o{ departamentos : "responsavel_id"
+    rh_avaliacoes |o--o{ rh_pdis : "avaliacao_origem_id"
+    funcionarios ||--o{ rh_pdis : "funcionario_id"
+    rh_pdis |o--o{ rh_pdis : "replanejado_de_id"
+    funcionarios ||--o{ rh_apuracoes_ponto : "funcionario_id"
+    funcionarios |o--o{ rh_esocial_eventos : "funcionario_id"
+    rh_esocial_eventos |o--o{ rh_esocial_eventos : "retificado_id"
+    departamentos ||--o{ rh_admissoes : "departamento_id"
+    funcionarios |o--o{ rh_admissoes : "funcionario_id"
+    funcionarios ||--o{ rh_avaliacoes : "funcionario_id"
+    funcionarios ||--o{ ferias : "funcionario_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `departamentos.centro_custo_id` → `centros_custo` (Contábil e controladoria); `funcionarios.cargo_id` → `cargos` (RH e folha); `funcionarios.parceiro_id` → `parceiros` (Cadastros); `funcionarios.sindicato_id` → `rh_sindicatos` (RH e folha); `rh_admissoes.candidatura_id` → `rh_candidaturas` (RH e folha); `rh_admissoes.cargo_id` → `cargos` (RH e folha); `rh_admissoes.escala_id` → `rh_escalas` (RH e folha); `rh_admissoes.perfil_acesso_id` → `perfis` (Segurança (perfis e governança de acessos)); `rh_admissoes.requisicao_id` → `rh_requisicoes_vaga` (RH e folha); `rh_admissoes.sindicato_id` → `rh_sindicatos` (RH e folha); `rh_apuracoes_ponto.escala_id` → `rh_escalas` (RH e folha); `rh_pdis.ciclo_id` → `rh_ciclos_desenvolvimento` (RH e folha); `rh_pdis.competencia_id` → `rh_competencias` (RH e folha); `rh_pdis.proficiencia_id` → `rh_proficiencias` (RH e folha); `rh_pdis.requisito_id` → `rh_requisitos_competencia` (RH e folha).
+
+### 2. funcionarios e as tabelas que dependem dela
+
+![funcionarios e as tabelas que dependem dela](diagramas/rh-2.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    funcionarios {
+        int id PK
+        int filial_id FK
+        varchar cpf UK
+        int cargo_id FK
+        int departamento_id FK
+        int sindicato_id FK
+        int parceiro_id FK
+    }
+    holerites {
+        int id PK
+        int funcionario_id FK
+        int folha_id FK
+        int ferias_id FK
+        int rescisao_id FK
+    }
+    rescisoes {
+        int id PK
+        int funcionario_id FK,UK
     }
     rh_afastamentos {
         int id PK
         int filial_id FK
         int funcionario_id FK
     }
-    rh_apuracoes_ponto {
+    rh_beneficios {
         int id PK
         int filial_id FK
         int funcionario_id FK
-        int escala_id FK
+    }
+    rh_exames {
+        int id PK
+        int filial_id FK
+        int funcionario_id FK
+    }
+    rh_justificativas_ponto {
+        int id PK
+        int filial_id FK
+        int funcionario_id FK
+        int solicitante_id FK
+        int ocorrencia_id FK
+        int marcacao_importada_id FK
+        int decisor_id FK
+        int ajuste_id FK
+        int gestor_id FK
+    }
+    rh_marcacoes {
+        int id PK
+        int filial_id FK
+        int funcionario_id FK
+        int marcacao_importada_id FK
+        int solicitante_id FK
         int aprovador_id FK
     }
-    rh_avaliacao_competencias {
-        int id PK
-        int avaliacao_id FK
-    }
-    rh_avaliacoes {
+    funcionarios ||--o{ holerites : "funcionario_id"
+    rescisoes |o--o{ holerites : "rescisao_id"
+    funcionarios ||--o{ rescisoes : "funcionario_id"
+    funcionarios ||--o{ rh_afastamentos : "funcionario_id"
+    funcionarios ||--o{ rh_beneficios : "funcionario_id"
+    funcionarios ||--o{ rh_exames : "funcionario_id"
+    rh_marcacoes |o--o{ rh_justificativas_ponto : "ajuste_id"
+    funcionarios ||--o{ rh_justificativas_ponto : "funcionario_id"
+    funcionarios ||--o{ rh_marcacoes : "funcionario_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `funcionarios.cargo_id` → `cargos` (RH e folha); `funcionarios.departamento_id` → `departamentos` (RH e folha); `funcionarios.parceiro_id` → `parceiros` (Cadastros); `funcionarios.sindicato_id` → `rh_sindicatos` (RH e folha); `holerites.ferias_id` → `ferias` (RH e folha); `holerites.folha_id` → `folhas` (RH e folha); `rh_justificativas_ponto.marcacao_importada_id` → `imp_marcacoes_ponto` (Integrações e importações); `rh_justificativas_ponto.ocorrencia_id` → `rh_ocorrencias_ponto` (RH e folha); `rh_marcacoes.marcacao_importada_id` → `imp_marcacoes_ponto` (Integrações e importações).
+
+### 3. funcionarios e as tabelas que dependem dela
+
+![funcionarios e as tabelas que dependem dela](diagramas/rh-3.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    funcionarios {
         int id PK
         int filial_id FK
+        varchar cpf UK
+        int cargo_id FK
+        int departamento_id FK
+        int sindicato_id FK
+        int parceiro_id FK
+    }
+    rh_matriculas {
+        int id PK
+        int trilha_id FK
         int funcionario_id FK
+    }
+    rh_onboardings {
+        int id PK
+        int coligada_id FK
+        int funcionario_id FK
+        int modelo_id FK
+        int padrinho_id FK
+    }
+    rh_ponto_tentativas {
+        int id PK
+        int usuario_id FK
+        int funcionario_id FK
+        int registrador_id FK
+    }
+    rh_proficiencias {
+        int id PK
+        int funcionario_id FK
+        int competencia_id FK
+        int escala_id FK
         int avaliador_id FK
+    }
+    lancamentos_folha {
+        int id PK
+        int funcionario_id FK
+        int evento_id FK
+        int apuracao_id FK
     }
     rh_avisos_ponto {
         int id PK
@@ -248,14 +352,35 @@ erDiagram
         int funcionario_id FK
         int apuracao_id FK
     }
-    rh_beneficiarios {
-        int id PK
-        int beneficio_id FK
-    }
-    rh_beneficios {
+    funcionarios ||--o{ rh_matriculas : "funcionario_id"
+    funcionarios ||--o{ rh_onboardings : "funcionario_id"
+    funcionarios ||--o{ rh_ponto_tentativas : "funcionario_id"
+    funcionarios ||--o{ rh_proficiencias : "funcionario_id"
+    funcionarios ||--o{ lancamentos_folha : "funcionario_id"
+    funcionarios ||--o{ rh_avisos_ponto : "funcionario_id"
+    funcionarios ||--o{ rh_banco_horas : "funcionario_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `funcionarios.cargo_id` → `cargos` (RH e folha); `funcionarios.departamento_id` → `departamentos` (RH e folha); `funcionarios.parceiro_id` → `parceiros` (Cadastros); `funcionarios.sindicato_id` → `rh_sindicatos` (RH e folha); `lancamentos_folha.apuracao_id` → `rh_apuracoes_ponto` (RH e folha); `lancamentos_folha.evento_id` → `eventos_folha` (RH e folha); `rh_avisos_ponto.apuracao_id` → `rh_apuracoes_ponto` (RH e folha); `rh_banco_horas.apuracao_id` → `rh_apuracoes_ponto` (RH e folha); `rh_matriculas.trilha_id` → `rh_trilhas` (RH e folha); `rh_onboardings.modelo_id` → `rh_onboarding_modelos` (RH e folha); `rh_ponto_tentativas.registrador_id` → `rh_registradores_ponto` (RH e folha); `rh_proficiencias.competencia_id` → `rh_competencias` (RH e folha); `rh_proficiencias.escala_id` → `rh_escalas_proficiencia` (RH e folha).
+
+### 4. funcionarios e as tabelas que dependem dela
+
+![funcionarios e as tabelas que dependem dela](diagramas/rh-4.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    funcionarios {
         int id PK
         int filial_id FK
-        int funcionario_id FK
+        varchar cpf UK
+        int cargo_id FK
+        int departamento_id FK
+        int sindicato_id FK
+        int parceiro_id FK
     }
     rh_biometrias_faciais {
         int id PK
@@ -263,22 +388,6 @@ erDiagram
         int usuario_id FK
         int revogada_por_id FK
         int cadastrado_por_id FK
-    }
-    rh_candidato_bases_legais {
-        int id PK
-        int candidatura_id FK,UK
-        int registrado_por_id FK
-    }
-    rh_candidaturas {
-        int id PK
-        int requisicao_id FK
-        int filial_id FK
-        int admissao_id FK
-    }
-    rh_cargo_competencias {
-        int id PK
-        int cargo_id FK
-        int competencia_id FK
     }
     rh_cats {
         int id PK
@@ -294,43 +403,6 @@ erDiagram
         int curso_id FK
         int progresso_id FK,UK
     }
-    rh_ciclos_desempenho {
-        int id PK
-        int coligada_id FK
-    }
-    rh_ciclos_desenvolvimento {
-        int id PK
-        int coligada_id FK
-    }
-    rh_competencia_indicadores {
-        int id PK
-        int competencia_id FK
-    }
-    rh_competencias {
-        int id PK
-        int coligada_id FK
-    }
-    rh_comunicado_ciencias {
-        int id PK
-        int comunicado_id FK
-        int usuario_id FK
-    }
-    rh_comunicados {
-        int id PK
-        int coligada_id FK
-        int filial_id FK
-        int autor_id FK
-    }
-    rh_controle_folha {
-        int id PK
-        int folha_id FK
-        int usuario_id FK
-    }
-    rh_cursos {
-        int id PK
-        int coligada_id FK
-        int competencia_id FK
-    }
     rh_desempenho_participacoes {
         int id PK
         int ciclo_id FK
@@ -343,51 +415,10 @@ erDiagram
         int documento_id FK,UK
         int enviado_por_id FK
     }
-    rh_entrevistas {
-        int id PK
-        int candidatura_id FK
-    }
-    rh_escala_dias {
-        int id PK
-        int escala_id FK
-    }
     rh_escala_funcionarios {
         int id PK
         int funcionario_id FK
         int escala_id FK
-    }
-    rh_escala_niveis {
-        int id PK
-        int escala_id FK
-    }
-    rh_escalas {
-        int id PK
-        varchar codigo UK
-    }
-    rh_escalas_proficiencia {
-        int id PK
-        int coligada_id FK
-    }
-    rh_esocial_eventos {
-        int id PK
-        int coligada_id FK
-        int filial_id FK
-        int funcionario_id FK
-        varchar identificador UK
-        int retificado_id FK
-    }
-    rh_esocial_retornos {
-        int id PK
-        int evento_id FK
-    }
-    rh_exame_riscos {
-        int id PK
-        int exame_id FK
-    }
-    rh_exames {
-        int id PK
-        int filial_id FK
-        int funcionario_id FK
     }
     rh_exposicoes {
         int id PK
@@ -397,9 +428,37 @@ erDiagram
         int evento_id FK
         int evento_fim_id FK
     }
-    rh_faixas_salariais {
+    funcionarios ||--o{ rh_biometrias_faciais : "funcionario_id"
+    rh_cats |o--o{ rh_cats : "cat_origem_id"
+    funcionarios ||--o{ rh_cats : "funcionario_id"
+    funcionarios ||--o{ rh_certificados : "funcionario_id"
+    funcionarios ||--o{ rh_desempenho_participacoes : "funcionario_id"
+    funcionarios ||--o{ rh_dossie_documentos : "funcionario_id"
+    funcionarios ||--o{ rh_escala_funcionarios : "funcionario_id"
+    funcionarios ||--o{ rh_exposicoes : "funcionario_id"
+    rh_exposicoes |o--o{ rh_exposicoes : "substituida_por_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `funcionarios.cargo_id` → `cargos` (RH e folha); `funcionarios.departamento_id` → `departamentos` (RH e folha); `funcionarios.parceiro_id` → `parceiros` (Cadastros); `funcionarios.sindicato_id` → `rh_sindicatos` (RH e folha); `rh_cats.evento_id` → `rh_esocial_eventos` (RH e folha); `rh_certificados.curso_id` → `rh_cursos` (RH e folha); `rh_certificados.progresso_id` → `rh_matricula_etapas` (RH e folha); `rh_desempenho_participacoes.ciclo_id` → `rh_ciclos_desempenho` (RH e folha); `rh_dossie_documentos.documento_id` → `doc_documentos` (Documentos); `rh_escala_funcionarios.escala_id` → `rh_escalas` (RH e folha); `rh_exposicoes.evento_fim_id` → `rh_esocial_eventos` (RH e folha); `rh_exposicoes.evento_id` → `rh_esocial_eventos` (RH e folha).
+
+### 5. funcionarios e as tabelas que dependem dela
+
+![funcionarios e as tabelas que dependem dela](diagramas/rh-5.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    funcionarios {
         int id PK
+        int filial_id FK
+        varchar cpf UK
         int cargo_id FK
+        int departamento_id FK
+        int sindicato_id FK
+        int parceiro_id FK
     }
     rh_gestores_imediatos {
         int id PK
@@ -415,15 +474,6 @@ erDiagram
         int vinculado_por_id FK
         int revogado_por_id FK
     }
-    rh_integracao_folha {
-        int id PK
-        int coligada_id FK,UK
-        int parceiro_salarios_id FK
-        int parceiro_inss_id FK
-        int parceiro_fgts_id FK
-        int parceiro_irrf_id FK
-        int natureza_id FK
-    }
     rh_interesses_carreira {
         int id PK
         int trilha_id FK
@@ -431,46 +481,11 @@ erDiagram
         int registrado_por_id FK
         int avaliado_por_id FK
     }
-    rh_justificativa_anexos {
-        int id PK
-        int justificativa_id FK
-        int enviado_por_id FK
-    }
-    rh_justificativas_ponto {
-        int id PK
-        int filial_id FK
-        int funcionario_id FK
-        int solicitante_id FK
-        int ocorrencia_id FK
-        int marcacao_importada_id FK
-        int decisor_id FK
-        int ajuste_id FK
-        int gestor_id FK
-    }
     rh_liberacoes_sst {
         int id PK
         int coligada_id FK
         int funcionario_id FK
         int concedida_por_id FK
-    }
-    rh_marcacoes {
-        int id PK
-        int filial_id FK
-        int funcionario_id FK
-        int marcacao_importada_id FK
-        int solicitante_id FK
-        int aprovador_id FK
-    }
-    rh_matricula_etapas {
-        int id PK
-        int matricula_id FK
-        int etapa_id FK
-        int registrado_por_id FK
-    }
-    rh_matriculas {
-        int id PK
-        int trilha_id FK
-        int funcionario_id FK
     }
     rh_movimentacoes {
         int id PK
@@ -481,31 +496,295 @@ erDiagram
         int aplicado_por_id FK
         int cancelado_por_id FK
     }
-    rh_ocorrencias_ponto {
+    rh_papeis {
         int id PK
-        int apuracao_id FK
+        int funcionario_id FK
     }
-    rh_onboarding_itens {
+    rh_ponto_facial_tentativas {
         int id PK
-        int onboarding_id FK
-        int responsavel_id FK
-        int concluido_por_id FK
+        int usuario_id FK
+        int totem_id FK
+        int funcionario_id FK
+        int desafio_id FK
+        int tentativa_ponto_id FK
+    }
+    funcionarios ||--o{ rh_gestores_imediatos : "funcionario_id"
+    funcionarios ||--o{ rh_gestores_imediatos : "gestor_id"
+    funcionarios ||--o{ rh_identidades : "funcionario_id"
+    funcionarios ||--o{ rh_interesses_carreira : "funcionario_id"
+    funcionarios ||--o{ rh_liberacoes_sst : "funcionario_id"
+    funcionarios ||--o{ rh_movimentacoes : "funcionario_id"
+    funcionarios ||--o{ rh_papeis : "funcionario_id"
+    funcionarios |o--o{ rh_ponto_facial_tentativas : "funcionario_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `funcionarios.cargo_id` → `cargos` (RH e folha); `funcionarios.departamento_id` → `departamentos` (RH e folha); `funcionarios.parceiro_id` → `parceiros` (Cadastros); `funcionarios.sindicato_id` → `rh_sindicatos` (RH e folha); `rh_interesses_carreira.trilha_id` → `rh_trilhas_carreira` (RH e folha); `rh_ponto_facial_tentativas.desafio_id` → `rh_ponto_facial_desafios` (RH e folha); `rh_ponto_facial_tentativas.tentativa_ponto_id` → `rh_ponto_tentativas` (RH e folha); `rh_ponto_facial_tentativas.totem_id` → `rh_ponto_totens` (RH e folha).
+
+### 6. funcionarios e as tabelas que dependem dela
+
+![funcionarios e as tabelas que dependem dela](diagramas/rh-6.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    funcionarios {
+        int id PK
+        int filial_id FK
+        varchar cpf UK
+        int cargo_id FK
+        int departamento_id FK
+        int sindicato_id FK
+        int parceiro_id FK
+    }
+    rh_ponto_pendencias {
+        int id PK
+        int funcionario_id FK
+        int decidido_por_id FK
+    }
+    rh_solicitacoes {
+        int id PK
+        int filial_id FK
+        int funcionario_id FK
+        int atendente_id FK
+    }
+    rh_sucessoes {
+        int id PK
+        int coligada_id FK
+        int cargo_id FK
+        int sucessor_id FK
+        int trilha_id FK
+        int registrada_por_id FK
+    }
+    rh_treinamento_presencas {
+        int id PK
+        int treinamento_id FK
+        int funcionario_id FK
+    }
+    rh_treinamento_resultados {
+        int id PK
+        int treinamento_id FK
+        int funcionario_id FK
+    }
+    rh_vinculos {
+        int id PK
+        int funcionario_id FK
+        int filial_id FK
+    }
+    funcionarios ||--o{ rh_ponto_pendencias : "funcionario_id"
+    funcionarios ||--o{ rh_solicitacoes : "funcionario_id"
+    funcionarios ||--o{ rh_sucessoes : "sucessor_id"
+    funcionarios ||--o{ rh_treinamento_presencas : "funcionario_id"
+    funcionarios ||--o{ rh_treinamento_resultados : "funcionario_id"
+    funcionarios ||--o{ rh_vinculos : "funcionario_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `funcionarios.cargo_id` → `cargos` (RH e folha); `funcionarios.departamento_id` → `departamentos` (RH e folha); `funcionarios.parceiro_id` → `parceiros` (Cadastros); `funcionarios.sindicato_id` → `rh_sindicatos` (RH e folha); `rh_sucessoes.cargo_id` → `cargos` (RH e folha); `rh_sucessoes.trilha_id` → `rh_trilhas_carreira` (RH e folha); `rh_treinamento_presencas.treinamento_id` → `rh_treinamentos` (RH e folha); `rh_treinamento_resultados.treinamento_id` → `rh_treinamentos` (RH e folha).
+
+### 7. cargos e as tabelas que dependem dela
+
+![cargos e as tabelas que dependem dela](diagramas/rh-7.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    cargos {
+        int id PK
+        int coligada_id FK
+        varchar codigo UK
+        int perfil_padrao_id FK
+    }
+    rh_requisicoes_vaga {
+        int id PK
+        int coligada_id FK
+        int filial_id FK
+        int departamento_id FK
+        int centro_custo_id FK
+        int cargo_id FK
+        int responsavel_rh_id FK
+        int solicitante_id FK
+    }
+    rh_trilhas {
+        int id PK
+        int coligada_id FK
+        int publico_cargo_id FK
+        int competencia_id FK
+    }
+    rh_trilhas_carreira {
+        int id PK
+        int coligada_id FK
+        int cargo_origem_id FK
+        int cargo_destino_id FK
     }
     rh_onboarding_modelos {
         int id PK
         int coligada_id FK
         int cargo_id FK
     }
-    rh_onboardings {
+    rh_cargo_competencias {
+        int id PK
+        int cargo_id FK
+        int competencia_id FK
+    }
+    rh_faixas_salariais {
+        int id PK
+        int cargo_id FK
+    }
+    rh_plano_demandas {
+        int id PK
+        int plano_id FK
+        int cargo_id FK
+        int competencia_id FK
+    }
+    cargos ||--o{ rh_requisicoes_vaga : "cargo_id"
+    cargos |o--o{ rh_trilhas : "publico_cargo_id"
+    cargos ||--o{ rh_trilhas_carreira : "cargo_destino_id"
+    cargos ||--o{ rh_trilhas_carreira : "cargo_origem_id"
+    cargos |o--o{ rh_onboarding_modelos : "cargo_id"
+    cargos ||--o{ rh_cargo_competencias : "cargo_id"
+    cargos ||--o{ rh_faixas_salariais : "cargo_id"
+    cargos |o--o{ rh_plano_demandas : "cargo_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `cargos.perfil_padrao_id` → `perfis` (Segurança (perfis e governança de acessos)); `rh_cargo_competencias.competencia_id` → `rh_competencias` (RH e folha); `rh_plano_demandas.competencia_id` → `rh_competencias` (RH e folha); `rh_plano_demandas.plano_id` → `rh_planos_capacidade` (RH e folha); `rh_requisicoes_vaga.centro_custo_id` → `centros_custo` (Contábil e controladoria); `rh_requisicoes_vaga.departamento_id` → `departamentos` (RH e folha); `rh_trilhas.competencia_id` → `rh_competencias` (RH e folha).
+
+### 8. cargos e as tabelas que dependem dela
+
+![cargos e as tabelas que dependem dela](diagramas/rh-8.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    cargos {
         int id PK
         int coligada_id FK
-        int funcionario_id FK
-        int modelo_id FK
-        int padrinho_id FK
+        varchar codigo UK
+        int perfil_padrao_id FK
     }
-    rh_papeis {
+    rh_ponto_regras_intervalo {
         int id PK
+        int departamento_id FK
+        int cargo_id FK
+        int proponente_id FK
+        int decisor_id FK
+    }
+    rh_quadro_lotacao {
+        int id PK
+        int filial_id FK
+        int departamento_id FK
+        int cargo_id FK
+    }
+    cargos |o--o{ rh_ponto_regras_intervalo : "cargo_id"
+    cargos ||--o{ rh_quadro_lotacao : "cargo_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `cargos.perfil_padrao_id` → `perfis` (Segurança (perfis e governança de acessos)); `rh_ponto_regras_intervalo.departamento_id` → `departamentos` (RH e folha); `rh_quadro_lotacao.departamento_id` → `departamentos` (RH e folha).
+
+### 9. rh_competencias e as tabelas que dependem dela
+
+![rh_competencias e as tabelas que dependem dela](diagramas/rh-9.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    rh_competencias {
+        int id PK
+        int coligada_id FK
+    }
+    rh_cursos {
+        int id PK
+        int coligada_id FK
+        int competencia_id FK
+    }
+    rh_requisitos_competencia {
+        int id PK
+        int coligada_id FK
+        int projeto_id FK
+        int competencia_id FK
+        int solicitante_id FK
+    }
+    rh_competencia_indicadores {
+        int id PK
+        int competencia_id FK
+    }
+    rh_propostas_escala {
+        int id PK
+        int filial_id FK
+        int escala_id FK
+        int departamento_id FK
+        int competencia_id FK
+        int proponente_id FK
+        int decisor_id FK
+    }
+    rh_vaga_competencias {
+        int id PK
+        int requisicao_id FK
+        int competencia_id FK
+    }
+    rh_competencias |o--o{ rh_cursos : "competencia_id"
+    rh_competencias ||--o{ rh_requisitos_competencia : "competencia_id"
+    rh_competencias ||--o{ rh_competencia_indicadores : "competencia_id"
+    rh_competencias |o--o{ rh_propostas_escala : "competencia_id"
+    rh_competencias ||--o{ rh_vaga_competencias : "competencia_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `rh_propostas_escala.departamento_id` → `departamentos` (RH e folha); `rh_propostas_escala.escala_id` → `rh_escalas` (RH e folha); `rh_requisitos_competencia.projeto_id` → `prj_projetos` (Projetos e obras); `rh_vaga_competencias.requisicao_id` → `rh_requisicoes_vaga` (RH e folha).
+
+### 10. rh_escalas e as tabelas que dependem dela
+
+![rh_escalas e as tabelas que dependem dela](diagramas/rh-10.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    rh_escalas {
+        int id PK
+        varchar codigo UK
+    }
+    rh_escala_dias {
+        int id PK
+        int escala_id FK
+    }
+    rh_escalas ||--o{ rh_escala_dias : "escala_id"
+```
+
+</details>
+
+### 11. rh_pdis e as tabelas que dependem dela
+
+![rh_pdis e as tabelas que dependem dela](diagramas/rh-11.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    rh_pdis {
+        int id PK
+        int coligada_id FK
+        int filial_id FK
         int funcionario_id FK
+        int gestor_id FK
+        int ciclo_id FK
+        int competencia_id FK
+        int avaliacao_origem_id FK
+        int requisito_id FK
+        int pacto_gestor_id FK
+        int replanejado_de_id FK
+        int proficiencia_id FK
     }
     rh_pdi_acoes {
         int id PK
@@ -534,105 +813,53 @@ erDiagram
         int pdi_id FK
         int usuario_id FK
     }
-    rh_pdis {
-        int id PK
-        int coligada_id FK
-        int filial_id FK
-        int funcionario_id FK
-        int gestor_id FK
-        int ciclo_id FK
-        int competencia_id FK
-        int avaliacao_origem_id FK
-        int requisito_id FK
-        int pacto_gestor_id FK
-        int replanejado_de_id FK
-        int proficiencia_id FK
-    }
-    rh_plano_demandas {
-        int id PK
-        int plano_id FK
-        int cargo_id FK
-        int competencia_id FK
-    }
-    rh_planos_capacidade {
-        int id PK
-        int coligada_id FK
-        int filial_id FK
-        int responsavel_id FK
-        int substituido_por_id FK
-        int validado_por_id FK
-    }
-    rh_ponto_facial_desafios {
-        int id PK
-        int usuario_id FK
-        int totem_id FK
-        varchar nonce UK
-    }
-    rh_ponto_facial_tentativas {
-        int id PK
-        int usuario_id FK
-        int totem_id FK
-        int funcionario_id FK
-        int desafio_id FK
-        int tentativa_ponto_id FK
-    }
-    rh_ponto_pedidos_tablet {
-        int id PK
-        varchar token_hash UK
-        int totem_id FK
-        int decidido_por_id FK
-    }
-    rh_ponto_pendencias {
-        int id PK
-        int funcionario_id FK
-        int decidido_por_id FK
-    }
-    rh_ponto_regras_intervalo {
-        int id PK
-        int departamento_id FK
-        int cargo_id FK
-        int proponente_id FK
-        int decisor_id FK
-    }
-    rh_ponto_tentativas {
-        int id PK
-        int usuario_id FK
-        int funcionario_id FK
-        int registrador_id FK
-    }
-    rh_ponto_totens {
+    rh_pdis |o--o{ rh_pdis : "replanejado_de_id"
+    rh_pdis ||--o{ rh_pdi_acoes : "pdi_id"
+    rh_pdis ||--o{ rh_pdi_avaliacoes : "pdi_id"
+    rh_pdis ||--o{ rh_pdi_checkins : "pdi_id"
+    rh_pdi_acoes |o--o{ rh_pdi_documentos : "acao_id"
+    rh_pdis ||--o{ rh_pdi_documentos : "pdi_id"
+    rh_pdis ||--o{ rh_pdi_eventos : "pdi_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `rh_pdi_acoes.treinamento_id` → `rh_treinamentos` (RH e folha); `rh_pdis.avaliacao_origem_id` → `rh_avaliacoes` (RH e folha); `rh_pdis.ciclo_id` → `rh_ciclos_desenvolvimento` (RH e folha); `rh_pdis.competencia_id` → `rh_competencias` (RH e folha); `rh_pdis.funcionario_id` → `funcionarios` (RH e folha); `rh_pdis.proficiencia_id` → `rh_proficiencias` (RH e folha); `rh_pdis.requisito_id` → `rh_requisitos_competencia` (RH e folha).
+
+### 12. rh_apuracoes_ponto e as tabelas que dependem dela
+
+![rh_apuracoes_ponto e as tabelas que dependem dela](diagramas/rh-12.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    rh_apuracoes_ponto {
         int id PK
         int filial_id FK
-        varchar token_hash UK
-        int criado_por_id FK
-    }
-    rh_proficiencias {
-        int id PK
         int funcionario_id FK
-        int competencia_id FK
         int escala_id FK
-        int avaliador_id FK
+        int aprovador_id FK
     }
-    rh_propostas_escala {
+    rh_ocorrencias_ponto {
         int id PK
-        int filial_id FK
-        int escala_id FK
-        int departamento_id FK
-        int competencia_id FK
-        int proponente_id FK
-        int decisor_id FK
+        int apuracao_id FK
     }
-    rh_quadro_lotacao {
-        int id PK
-        int filial_id FK
-        int departamento_id FK
-        int cargo_id FK
-    }
-    rh_registradores_ponto {
-        int id PK
-        int filial_id FK
-        varchar identificador UK
-    }
+    rh_apuracoes_ponto ||--o{ rh_ocorrencias_ponto : "apuracao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `rh_apuracoes_ponto.escala_id` → `rh_escalas` (RH e folha); `rh_apuracoes_ponto.funcionario_id` → `funcionarios` (RH e folha).
+
+### 13. rh_requisicoes_vaga e as tabelas que dependem dela
+
+![rh_requisicoes_vaga e as tabelas que dependem dela](diagramas/rh-13.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     rh_requisicoes_vaga {
         int id PK
         int coligada_id FK
@@ -643,12 +870,518 @@ erDiagram
         int responsavel_rh_id FK
         int solicitante_id FK
     }
-    rh_requisitos_competencia {
+    rh_candidaturas {
+        int id PK
+        int requisicao_id FK
+        int filial_id FK
+        int admissao_id FK
+    }
+    rh_vaga_etapas {
+        int id PK
+        int requisicao_id FK
+        int responsavel_id FK
+    }
+    rh_requisicoes_vaga ||--o{ rh_candidaturas : "requisicao_id"
+    rh_requisicoes_vaga ||--o{ rh_vaga_etapas : "requisicao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `rh_candidaturas.admissao_id` → `rh_admissoes` (RH e folha); `rh_requisicoes_vaga.cargo_id` → `cargos` (RH e folha); `rh_requisicoes_vaga.centro_custo_id` → `centros_custo` (Contábil e controladoria); `rh_requisicoes_vaga.departamento_id` → `departamentos` (RH e folha).
+
+### 14. rh_candidaturas e as tabelas que dependem dela
+
+![rh_candidaturas e as tabelas que dependem dela](diagramas/rh-14.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    rh_candidaturas {
+        int id PK
+        int requisicao_id FK
+        int filial_id FK
+        int admissao_id FK
+    }
+    rh_candidato_bases_legais {
+        int id PK
+        int candidatura_id FK,UK
+        int registrado_por_id FK
+    }
+    rh_entrevistas {
+        int id PK
+        int candidatura_id FK
+    }
+    rh_candidaturas ||--o{ rh_candidato_bases_legais : "candidatura_id"
+    rh_candidaturas ||--o{ rh_entrevistas : "candidatura_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `rh_candidaturas.admissao_id` → `rh_admissoes` (RH e folha); `rh_candidaturas.requisicao_id` → `rh_requisicoes_vaga` (RH e folha).
+
+### 15. rh_esocial_eventos e as tabelas que dependem dela
+
+![rh_esocial_eventos e as tabelas que dependem dela](diagramas/rh-15.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    rh_esocial_eventos {
         int id PK
         int coligada_id FK
-        int projeto_id FK
+        int filial_id FK
+        int funcionario_id FK
+        varchar identificador UK
+        int retificado_id FK
+    }
+    rh_esocial_retornos {
+        int id PK
+        int evento_id FK
+    }
+    rh_esocial_eventos |o--o{ rh_esocial_eventos : "retificado_id"
+    rh_esocial_eventos ||--o{ rh_esocial_retornos : "evento_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `rh_esocial_eventos.funcionario_id` → `funcionarios` (RH e folha).
+
+### 16. rh_ponto_totens e as tabelas que dependem dela
+
+![rh_ponto_totens e as tabelas que dependem dela](diagramas/rh-16.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    rh_ponto_totens {
+        int id PK
+        int filial_id FK
+        varchar token_hash UK
+        int criado_por_id FK
+    }
+    rh_ponto_facial_desafios {
+        int id PK
+        int usuario_id FK
+        int totem_id FK
+        varchar nonce UK
+    }
+    rh_ponto_pedidos_tablet {
+        int id PK
+        varchar token_hash UK
+        int totem_id FK
+        int decidido_por_id FK
+    }
+    rh_ponto_totens |o--o{ rh_ponto_facial_desafios : "totem_id"
+    rh_ponto_totens |o--o{ rh_ponto_pedidos_tablet : "totem_id"
+```
+
+</details>
+
+### 17. folhas e as tabelas que dependem dela
+
+![folhas e as tabelas que dependem dela](diagramas/rh-17.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    folhas {
+        int id PK
+        int filial_id FK
+    }
+    rh_controle_folha {
+        int id PK
+        int folha_id FK
+        int usuario_id FK
+    }
+    folhas ||--o{ rh_controle_folha : "folha_id"
+```
+
+</details>
+
+### 18. rh_admissoes e as tabelas que dependem dela
+
+![rh_admissoes e as tabelas que dependem dela](diagramas/rh-18.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    rh_admissoes {
+        int id PK
+        int filial_id FK
+        int requisicao_id FK
+        int candidatura_id FK
+        int cargo_id FK
+        int departamento_id FK
+        int sindicato_id FK
+        int escala_id FK
+        int perfil_acesso_id FK
+        int funcionario_id FK
+        int usuario_id FK
+        int responsavel_rh_id FK
+    }
+    rh_admissao_documentos {
+        int id PK
+        int admissao_id FK
+    }
+    rh_admissoes ||--o{ rh_admissao_documentos : "admissao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `rh_admissoes.candidatura_id` → `rh_candidaturas` (RH e folha); `rh_admissoes.cargo_id` → `cargos` (RH e folha); `rh_admissoes.departamento_id` → `departamentos` (RH e folha); `rh_admissoes.escala_id` → `rh_escalas` (RH e folha); `rh_admissoes.funcionario_id` → `funcionarios` (RH e folha); `rh_admissoes.perfil_acesso_id` → `perfis` (Segurança (perfis e governança de acessos)); `rh_admissoes.requisicao_id` → `rh_requisicoes_vaga` (RH e folha); `rh_admissoes.sindicato_id` → `rh_sindicatos` (RH e folha).
+
+### 19. rh_avaliacoes e as tabelas que dependem dela
+
+![rh_avaliacoes e as tabelas que dependem dela](diagramas/rh-19.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    rh_avaliacoes {
+        int id PK
+        int filial_id FK
+        int funcionario_id FK
+        int avaliador_id FK
+    }
+    rh_avaliacao_competencias {
+        int id PK
+        int avaliacao_id FK
+    }
+    rh_avaliacoes ||--o{ rh_avaliacao_competencias : "avaliacao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `rh_avaliacoes.funcionario_id` → `funcionarios` (RH e folha).
+
+### 20. rh_cursos e as tabelas que dependem dela
+
+![rh_cursos e as tabelas que dependem dela](diagramas/rh-20.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    rh_cursos {
+        int id PK
+        int coligada_id FK
         int competencia_id FK
+    }
+    rh_trilha_etapas {
+        int id PK
+        int trilha_id FK
+        int curso_id FK
+    }
+    rh_cursos ||--o{ rh_trilha_etapas : "curso_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `rh_cursos.competencia_id` → `rh_competencias` (RH e folha); `rh_trilha_etapas.trilha_id` → `rh_trilhas` (RH e folha).
+
+### 21. rh_escalas_proficiencia e as tabelas que dependem dela
+
+![rh_escalas_proficiencia e as tabelas que dependem dela](diagramas/rh-21.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    rh_escalas_proficiencia {
+        int id PK
+        int coligada_id FK
+    }
+    rh_escala_niveis {
+        int id PK
+        int escala_id FK
+    }
+    rh_escalas_proficiencia ||--o{ rh_escala_niveis : "escala_id"
+```
+
+</details>
+
+### 22. holerites e as tabelas que dependem dela
+
+![holerites e as tabelas que dependem dela](diagramas/rh-22.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    holerites {
+        int id PK
+        int funcionario_id FK
+        int folha_id FK
+        int ferias_id FK
+        int rescisao_id FK
+    }
+    holerite_itens {
+        int id PK
+        int holerite_id FK
+    }
+    holerites ||--o{ holerite_itens : "holerite_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `holerites.ferias_id` → `ferias` (RH e folha); `holerites.folha_id` → `folhas` (RH e folha); `holerites.funcionario_id` → `funcionarios` (RH e folha); `holerites.rescisao_id` → `rescisoes` (RH e folha).
+
+### 23. rh_afastamentos e as tabelas que dependem dela
+
+![rh_afastamentos e as tabelas que dependem dela](diagramas/rh-23.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    rh_afastamentos {
+        int id PK
+        int filial_id FK
+        int funcionario_id FK
+    }
+    rh_afastamento_prorrogacoes {
+        int id PK
+        int afastamento_id FK
+    }
+    rh_afastamentos ||--o{ rh_afastamento_prorrogacoes : "afastamento_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `rh_afastamentos.funcionario_id` → `funcionarios` (RH e folha).
+
+### 24. rh_beneficios e as tabelas que dependem dela
+
+![rh_beneficios e as tabelas que dependem dela](diagramas/rh-24.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    rh_beneficios {
+        int id PK
+        int filial_id FK
+        int funcionario_id FK
+    }
+    rh_beneficiarios {
+        int id PK
+        int beneficio_id FK
+    }
+    rh_beneficios ||--o{ rh_beneficiarios : "beneficio_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `rh_beneficios.funcionario_id` → `funcionarios` (RH e folha).
+
+### 25. rh_comunicados e as tabelas que dependem dela
+
+![rh_comunicados e as tabelas que dependem dela](diagramas/rh-25.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    rh_comunicados {
+        int id PK
+        int coligada_id FK
+        int filial_id FK
+        int autor_id FK
+    }
+    rh_comunicado_ciencias {
+        int id PK
+        int comunicado_id FK
+        int usuario_id FK
+    }
+    rh_comunicados ||--o{ rh_comunicado_ciencias : "comunicado_id"
+```
+
+</details>
+
+### 26. rh_exames e as tabelas que dependem dela
+
+![rh_exames e as tabelas que dependem dela](diagramas/rh-26.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    rh_exames {
+        int id PK
+        int filial_id FK
+        int funcionario_id FK
+    }
+    rh_exame_riscos {
+        int id PK
+        int exame_id FK
+    }
+    rh_exames ||--o{ rh_exame_riscos : "exame_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `rh_exames.funcionario_id` → `funcionarios` (RH e folha).
+
+### 27. rh_justificativas_ponto e as tabelas que dependem dela
+
+![rh_justificativas_ponto e as tabelas que dependem dela](diagramas/rh-27.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    rh_justificativas_ponto {
+        int id PK
+        int filial_id FK
+        int funcionario_id FK
         int solicitante_id FK
+        int ocorrencia_id FK
+        int marcacao_importada_id FK
+        int decisor_id FK
+        int ajuste_id FK
+        int gestor_id FK
+    }
+    rh_justificativa_anexos {
+        int id PK
+        int justificativa_id FK
+        int enviado_por_id FK
+    }
+    rh_justificativas_ponto ||--o{ rh_justificativa_anexos : "justificativa_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `rh_justificativas_ponto.ajuste_id` → `rh_marcacoes` (RH e folha); `rh_justificativas_ponto.funcionario_id` → `funcionarios` (RH e folha); `rh_justificativas_ponto.marcacao_importada_id` → `imp_marcacoes_ponto` (Integrações e importações); `rh_justificativas_ponto.ocorrencia_id` → `rh_ocorrencias_ponto` (RH e folha).
+
+### 28. rh_matriculas e as tabelas que dependem dela
+
+![rh_matriculas e as tabelas que dependem dela](diagramas/rh-28.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    rh_matriculas {
+        int id PK
+        int trilha_id FK
+        int funcionario_id FK
+    }
+    rh_matricula_etapas {
+        int id PK
+        int matricula_id FK
+        int etapa_id FK
+        int registrado_por_id FK
+    }
+    rh_matriculas ||--o{ rh_matricula_etapas : "matricula_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `rh_matricula_etapas.etapa_id` → `rh_trilha_etapas` (RH e folha); `rh_matriculas.funcionario_id` → `funcionarios` (RH e folha); `rh_matriculas.trilha_id` → `rh_trilhas` (RH e folha).
+
+### 29. rh_onboardings e as tabelas que dependem dela
+
+![rh_onboardings e as tabelas que dependem dela](diagramas/rh-29.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    rh_onboardings {
+        int id PK
+        int coligada_id FK
+        int funcionario_id FK
+        int modelo_id FK
+        int padrinho_id FK
+    }
+    rh_onboarding_itens {
+        int id PK
+        int onboarding_id FK
+        int responsavel_id FK
+        int concluido_por_id FK
+    }
+    rh_onboardings ||--o{ rh_onboarding_itens : "onboarding_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `rh_onboardings.funcionario_id` → `funcionarios` (RH e folha); `rh_onboardings.modelo_id` → `rh_onboarding_modelos` (RH e folha).
+
+### 30. Tabelas sem ligação direta entre si: eventos_folha, faixas_inss, faixas_irrf…
+
+![Tabelas sem ligação direta entre si: eventos_folha, faixas_inss, faixas_irrf…](diagramas/rh-30.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    eventos_folha {
+        int id PK
+        varchar codigo UK
+    }
+    faixas_inss {
+        int id PK
+    }
+    faixas_irrf {
+        int id PK
+    }
+    feriados {
+        int id PK
+        date data UK
+    }
+    parametros_folha {
+        int id PK
+        date vigencia UK
+    }
+    rh_ciclos_desempenho {
+        int id PK
+        int coligada_id FK
+    }
+    rh_ciclos_desenvolvimento {
+        int id PK
+        int coligada_id FK
+    }
+    rh_integracao_folha {
+        int id PK
+        int coligada_id FK,UK
+        int parceiro_salarios_id FK
+        int parceiro_inss_id FK
+        int parceiro_fgts_id FK
+        int parceiro_irrf_id FK
+        int natureza_id FK
+    }
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `rh_integracao_folha.natureza_id` → `naturezas_financeiras` (Cadastros); `rh_integracao_folha.parceiro_fgts_id` → `parceiros` (Cadastros); `rh_integracao_folha.parceiro_inss_id` → `parceiros` (Cadastros); `rh_integracao_folha.parceiro_irrf_id` → `parceiros` (Cadastros); `rh_integracao_folha.parceiro_salarios_id` → `parceiros` (Cadastros).
+
+### 31. Tabelas sem ligação direta entre si: rh_planos_capacidade, rh_registradores_ponto, rh_requisitos_sst…
+
+![Tabelas sem ligação direta entre si: rh_planos_capacidade, rh_registradores_ponto, rh_requisitos_sst…](diagramas/rh-31.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    rh_planos_capacidade {
+        int id PK
+        int coligada_id FK
+        int filial_id FK
+        int responsavel_id FK
+        int substituido_por_id FK
+        int validado_por_id FK
+    }
+    rh_registradores_ponto {
+        int id PK
+        int filial_id FK
+        varchar identificador UK
     }
     rh_requisitos_sst {
         int id PK
@@ -658,507 +1391,40 @@ erDiagram
         int id PK
         varchar codigo UK
     }
-    rh_solicitacoes {
-        int id PK
-        int filial_id FK
-        int funcionario_id FK
-        int atendente_id FK
-    }
-    rh_sucessoes {
-        int id PK
-        int coligada_id FK
-        int cargo_id FK
-        int sucessor_id FK
-        int trilha_id FK
-        int registrada_por_id FK
-    }
-    rh_treinamento_presencas {
-        int id PK
-        int treinamento_id FK
-        int funcionario_id FK
-    }
-    rh_treinamento_resultados {
-        int id PK
-        int treinamento_id FK
-        int funcionario_id FK
-    }
     rh_treinamentos {
         int id PK
         int filial_id FK
         int fornecedor_id FK
     }
-    rh_trilha_etapas {
-        int id PK
-        int trilha_id FK
-        int curso_id FK
-    }
-    rh_trilhas {
-        int id PK
-        int coligada_id FK
-        int publico_cargo_id FK
-        int competencia_id FK
-    }
-    rh_trilhas_carreira {
-        int id PK
-        int coligada_id FK
-        int cargo_origem_id FK
-        int cargo_destino_id FK
-    }
-    rh_vaga_competencias {
-        int id PK
-        int requisicao_id FK
-        int competencia_id FK
-    }
-    rh_vaga_etapas {
-        int id PK
-        int requisicao_id FK
-        int responsavel_id FK
-    }
-    rh_vinculos {
-        int id PK
-        int funcionario_id FK
-        int filial_id FK
-    }
     usuario_preferencias {
         int usuario_id PK,FK
     }
-    centros_custo {
-        externa contabil
-    }
-    coligadas {
-        externa nucleo
-    }
-    doc_documentos {
-        externa documentos
-    }
-    filiais {
-        externa nucleo
-    }
-    imp_marcacoes_ponto {
-        externa integracoes
-    }
-    naturezas_financeiras {
-        externa cadastros
-    }
-    parceiros {
-        externa cadastros
-    }
-    perfis {
-        externa seguranca
-    }
-    prj_projetos {
-        externa projetos
-    }
-    usuarios {
-        externa nucleo
-    }
-    coligadas |o--o{ cargos : "coligada_id"
-    perfis |o--o{ cargos : "perfil_padrao_id"
-    centros_custo |o--o{ departamentos : "centro_custo_id"
-    coligadas |o--o{ departamentos : "coligada_id"
-    departamentos |o--o{ departamentos : "pai_id"
-    funcionarios |o--o{ departamentos : "responsavel_id"
-    funcionarios ||--o{ ferias : "funcionario_id"
-    filiais ||--o{ folhas : "filial_id"
-    cargos ||--o{ funcionarios : "cargo_id"
-    departamentos ||--o{ funcionarios : "departamento_id"
-    filiais ||--o{ funcionarios : "filial_id"
-    parceiros |o--o{ funcionarios : "parceiro_id"
-    rh_sindicatos |o--o{ funcionarios : "sindicato_id"
-    holerites ||--o{ holerite_itens : "holerite_id"
-    ferias |o--o{ holerites : "ferias_id"
-    folhas |o--o{ holerites : "folha_id"
-    funcionarios ||--o{ holerites : "funcionario_id"
-    rescisoes |o--o{ holerites : "rescisao_id"
-    rh_apuracoes_ponto |o--o{ lancamentos_folha : "apuracao_id"
-    eventos_folha ||--o{ lancamentos_folha : "evento_id"
-    funcionarios ||--o{ lancamentos_folha : "funcionario_id"
-    funcionarios ||--o{ rescisoes : "funcionario_id"
-    rh_admissoes ||--o{ rh_admissao_documentos : "admissao_id"
-    rh_candidaturas |o--o{ rh_admissoes : "candidatura_id"
-    cargos ||--o{ rh_admissoes : "cargo_id"
-    departamentos ||--o{ rh_admissoes : "departamento_id"
-    rh_escalas |o--o{ rh_admissoes : "escala_id"
-    filiais ||--o{ rh_admissoes : "filial_id"
-    funcionarios |o--o{ rh_admissoes : "funcionario_id"
-    perfis |o--o{ rh_admissoes : "perfil_acesso_id"
-    rh_requisicoes_vaga |o--o{ rh_admissoes : "requisicao_id"
-    usuarios |o--o{ rh_admissoes : "responsavel_rh_id"
-    rh_sindicatos |o--o{ rh_admissoes : "sindicato_id"
-    usuarios |o--o{ rh_admissoes : "usuario_id"
-    rh_afastamentos ||--o{ rh_afastamento_prorrogacoes : "afastamento_id"
-    filiais ||--o{ rh_afastamentos : "filial_id"
-    funcionarios ||--o{ rh_afastamentos : "funcionario_id"
-    usuarios |o--o{ rh_apuracoes_ponto : "aprovador_id"
-    rh_escalas |o--o{ rh_apuracoes_ponto : "escala_id"
-    filiais ||--o{ rh_apuracoes_ponto : "filial_id"
-    funcionarios ||--o{ rh_apuracoes_ponto : "funcionario_id"
-    rh_avaliacoes ||--o{ rh_avaliacao_competencias : "avaliacao_id"
-    usuarios |o--o{ rh_avaliacoes : "avaliador_id"
-    filiais ||--o{ rh_avaliacoes : "filial_id"
-    funcionarios ||--o{ rh_avaliacoes : "funcionario_id"
-    rh_apuracoes_ponto |o--o{ rh_avisos_ponto : "apuracao_id"
-    funcionarios ||--o{ rh_avisos_ponto : "funcionario_id"
-    usuarios |o--o{ rh_avisos_ponto : "usuario_id"
-    rh_apuracoes_ponto |o--o{ rh_banco_horas : "apuracao_id"
-    funcionarios ||--o{ rh_banco_horas : "funcionario_id"
-    rh_beneficios ||--o{ rh_beneficiarios : "beneficio_id"
-    filiais ||--o{ rh_beneficios : "filial_id"
-    funcionarios ||--o{ rh_beneficios : "funcionario_id"
-    usuarios |o--o{ rh_biometrias_faciais : "cadastrado_por_id"
-    funcionarios ||--o{ rh_biometrias_faciais : "funcionario_id"
-    usuarios |o--o{ rh_biometrias_faciais : "revogada_por_id"
-    usuarios ||--o{ rh_biometrias_faciais : "usuario_id"
-    rh_candidaturas ||--o{ rh_candidato_bases_legais : "candidatura_id"
-    usuarios ||--o{ rh_candidato_bases_legais : "registrado_por_id"
-    rh_admissoes |o--o{ rh_candidaturas : "admissao_id"
-    filiais ||--o{ rh_candidaturas : "filial_id"
-    rh_requisicoes_vaga ||--o{ rh_candidaturas : "requisicao_id"
-    cargos ||--o{ rh_cargo_competencias : "cargo_id"
-    rh_competencias ||--o{ rh_cargo_competencias : "competencia_id"
-    rh_cats |o--o{ rh_cats : "cat_origem_id"
-    rh_esocial_eventos |o--o{ rh_cats : "evento_id"
-    filiais ||--o{ rh_cats : "filial_id"
-    funcionarios ||--o{ rh_cats : "funcionario_id"
-    rh_cursos ||--o{ rh_certificados : "curso_id"
-    funcionarios ||--o{ rh_certificados : "funcionario_id"
-    rh_matricula_etapas ||--o{ rh_certificados : "progresso_id"
-    coligadas ||--o{ rh_ciclos_desempenho : "coligada_id"
-    coligadas ||--o{ rh_ciclos_desenvolvimento : "coligada_id"
-    rh_competencias ||--o{ rh_competencia_indicadores : "competencia_id"
-    coligadas ||--o{ rh_competencias : "coligada_id"
-    rh_comunicados ||--o{ rh_comunicado_ciencias : "comunicado_id"
-    usuarios ||--o{ rh_comunicado_ciencias : "usuario_id"
-    usuarios ||--o{ rh_comunicados : "autor_id"
-    coligadas ||--o{ rh_comunicados : "coligada_id"
-    filiais |o--o{ rh_comunicados : "filial_id"
-    folhas ||--o{ rh_controle_folha : "folha_id"
-    usuarios ||--o{ rh_controle_folha : "usuario_id"
-    coligadas ||--o{ rh_cursos : "coligada_id"
-    rh_competencias |o--o{ rh_cursos : "competencia_id"
-    rh_ciclos_desempenho ||--o{ rh_desempenho_participacoes : "ciclo_id"
-    funcionarios ||--o{ rh_desempenho_participacoes : "funcionario_id"
-    usuarios ||--o{ rh_desempenho_participacoes : "gestor_id"
-    doc_documentos ||--o{ rh_dossie_documentos : "documento_id"
-    usuarios ||--o{ rh_dossie_documentos : "enviado_por_id"
-    funcionarios ||--o{ rh_dossie_documentos : "funcionario_id"
-    rh_candidaturas ||--o{ rh_entrevistas : "candidatura_id"
-    rh_escalas ||--o{ rh_escala_dias : "escala_id"
-    rh_escalas ||--o{ rh_escala_funcionarios : "escala_id"
-    funcionarios ||--o{ rh_escala_funcionarios : "funcionario_id"
-    rh_escalas_proficiencia ||--o{ rh_escala_niveis : "escala_id"
-    coligadas ||--o{ rh_escalas_proficiencia : "coligada_id"
-    coligadas ||--o{ rh_esocial_eventos : "coligada_id"
-    filiais ||--o{ rh_esocial_eventos : "filial_id"
-    funcionarios |o--o{ rh_esocial_eventos : "funcionario_id"
-    rh_esocial_eventos |o--o{ rh_esocial_eventos : "retificado_id"
-    rh_esocial_eventos ||--o{ rh_esocial_retornos : "evento_id"
-    rh_exames ||--o{ rh_exame_riscos : "exame_id"
-    filiais ||--o{ rh_exames : "filial_id"
-    funcionarios ||--o{ rh_exames : "funcionario_id"
-    rh_esocial_eventos |o--o{ rh_exposicoes : "evento_fim_id"
-    rh_esocial_eventos |o--o{ rh_exposicoes : "evento_id"
-    filiais ||--o{ rh_exposicoes : "filial_id"
-    funcionarios ||--o{ rh_exposicoes : "funcionario_id"
-    rh_exposicoes |o--o{ rh_exposicoes : "substituida_por_id"
-    cargos ||--o{ rh_faixas_salariais : "cargo_id"
-    usuarios ||--o{ rh_gestores_imediatos : "definido_por_id"
-    usuarios |o--o{ rh_gestores_imediatos : "encerrado_por_id"
-    funcionarios ||--o{ rh_gestores_imediatos : "funcionario_id"
-    funcionarios ||--o{ rh_gestores_imediatos : "gestor_id"
-    funcionarios ||--o{ rh_identidades : "funcionario_id"
-    usuarios |o--o{ rh_identidades : "revogado_por_id"
-    usuarios ||--o{ rh_identidades : "usuario_id"
-    usuarios ||--o{ rh_identidades : "vinculado_por_id"
-    coligadas ||--o{ rh_integracao_folha : "coligada_id"
-    naturezas_financeiras |o--o{ rh_integracao_folha : "natureza_id"
-    parceiros ||--o{ rh_integracao_folha : "parceiro_fgts_id"
-    parceiros ||--o{ rh_integracao_folha : "parceiro_inss_id"
-    parceiros ||--o{ rh_integracao_folha : "parceiro_irrf_id"
-    parceiros ||--o{ rh_integracao_folha : "parceiro_salarios_id"
-    usuarios |o--o{ rh_interesses_carreira : "avaliado_por_id"
-    funcionarios ||--o{ rh_interesses_carreira : "funcionario_id"
-    usuarios ||--o{ rh_interesses_carreira : "registrado_por_id"
-    rh_trilhas_carreira ||--o{ rh_interesses_carreira : "trilha_id"
-    usuarios ||--o{ rh_justificativa_anexos : "enviado_por_id"
-    rh_justificativas_ponto ||--o{ rh_justificativa_anexos : "justificativa_id"
-    rh_marcacoes |o--o{ rh_justificativas_ponto : "ajuste_id"
-    usuarios |o--o{ rh_justificativas_ponto : "decisor_id"
-    filiais ||--o{ rh_justificativas_ponto : "filial_id"
-    funcionarios ||--o{ rh_justificativas_ponto : "funcionario_id"
-    usuarios |o--o{ rh_justificativas_ponto : "gestor_id"
-    imp_marcacoes_ponto |o--o{ rh_justificativas_ponto : "marcacao_importada_id"
-    rh_ocorrencias_ponto |o--o{ rh_justificativas_ponto : "ocorrencia_id"
-    usuarios ||--o{ rh_justificativas_ponto : "solicitante_id"
-    coligadas ||--o{ rh_liberacoes_sst : "coligada_id"
-    usuarios ||--o{ rh_liberacoes_sst : "concedida_por_id"
-    funcionarios ||--o{ rh_liberacoes_sst : "funcionario_id"
-    usuarios |o--o{ rh_marcacoes : "aprovador_id"
-    filiais ||--o{ rh_marcacoes : "filial_id"
-    funcionarios ||--o{ rh_marcacoes : "funcionario_id"
-    imp_marcacoes_ponto |o--o{ rh_marcacoes : "marcacao_importada_id"
-    usuarios ||--o{ rh_marcacoes : "solicitante_id"
-    rh_trilha_etapas ||--o{ rh_matricula_etapas : "etapa_id"
-    rh_matriculas ||--o{ rh_matricula_etapas : "matricula_id"
-    usuarios |o--o{ rh_matricula_etapas : "registrado_por_id"
-    funcionarios ||--o{ rh_matriculas : "funcionario_id"
-    rh_trilhas ||--o{ rh_matriculas : "trilha_id"
-    usuarios |o--o{ rh_movimentacoes : "aplicado_por_id"
-    usuarios |o--o{ rh_movimentacoes : "aprovador_id"
-    usuarios |o--o{ rh_movimentacoes : "cancelado_por_id"
-    filiais ||--o{ rh_movimentacoes : "filial_origem_id"
-    funcionarios ||--o{ rh_movimentacoes : "funcionario_id"
-    usuarios ||--o{ rh_movimentacoes : "solicitante_id"
-    rh_apuracoes_ponto ||--o{ rh_ocorrencias_ponto : "apuracao_id"
-    usuarios |o--o{ rh_onboarding_itens : "concluido_por_id"
-    rh_onboardings ||--o{ rh_onboarding_itens : "onboarding_id"
-    usuarios |o--o{ rh_onboarding_itens : "responsavel_id"
-    cargos |o--o{ rh_onboarding_modelos : "cargo_id"
-    coligadas ||--o{ rh_onboarding_modelos : "coligada_id"
-    coligadas ||--o{ rh_onboardings : "coligada_id"
-    funcionarios ||--o{ rh_onboardings : "funcionario_id"
-    rh_onboarding_modelos ||--o{ rh_onboardings : "modelo_id"
-    usuarios |o--o{ rh_onboardings : "padrinho_id"
-    funcionarios ||--o{ rh_papeis : "funcionario_id"
-    rh_pdis ||--o{ rh_pdi_acoes : "pdi_id"
-    usuarios ||--o{ rh_pdi_acoes : "responsavel_id"
-    rh_treinamentos |o--o{ rh_pdi_acoes : "treinamento_id"
-    usuarios ||--o{ rh_pdi_avaliacoes : "avaliador_id"
-    rh_pdis ||--o{ rh_pdi_avaliacoes : "pdi_id"
-    usuarios ||--o{ rh_pdi_checkins : "autor_id"
-    rh_pdis ||--o{ rh_pdi_checkins : "pdi_id"
-    rh_pdi_acoes |o--o{ rh_pdi_documentos : "acao_id"
-    usuarios ||--o{ rh_pdi_documentos : "enviado_por_id"
-    rh_pdis ||--o{ rh_pdi_documentos : "pdi_id"
-    rh_pdis ||--o{ rh_pdi_eventos : "pdi_id"
-    usuarios |o--o{ rh_pdi_eventos : "usuario_id"
-    rh_avaliacoes |o--o{ rh_pdis : "avaliacao_origem_id"
-    rh_ciclos_desenvolvimento ||--o{ rh_pdis : "ciclo_id"
-    coligadas ||--o{ rh_pdis : "coligada_id"
-    rh_competencias ||--o{ rh_pdis : "competencia_id"
-    filiais ||--o{ rh_pdis : "filial_id"
-    funcionarios ||--o{ rh_pdis : "funcionario_id"
-    usuarios ||--o{ rh_pdis : "gestor_id"
-    usuarios |o--o{ rh_pdis : "pacto_gestor_id"
-    rh_proficiencias |o--o{ rh_pdis : "proficiencia_id"
-    rh_pdis |o--o{ rh_pdis : "replanejado_de_id"
-    rh_requisitos_competencia |o--o{ rh_pdis : "requisito_id"
-    cargos |o--o{ rh_plano_demandas : "cargo_id"
-    rh_competencias ||--o{ rh_plano_demandas : "competencia_id"
-    rh_planos_capacidade ||--o{ rh_plano_demandas : "plano_id"
-    coligadas ||--o{ rh_planos_capacidade : "coligada_id"
-    filiais ||--o{ rh_planos_capacidade : "filial_id"
-    usuarios ||--o{ rh_planos_capacidade : "responsavel_id"
     rh_planos_capacidade |o--o{ rh_planos_capacidade : "substituido_por_id"
-    usuarios |o--o{ rh_planos_capacidade : "validado_por_id"
-    rh_ponto_totens |o--o{ rh_ponto_facial_desafios : "totem_id"
-    usuarios |o--o{ rh_ponto_facial_desafios : "usuario_id"
-    rh_ponto_facial_desafios |o--o{ rh_ponto_facial_tentativas : "desafio_id"
-    funcionarios |o--o{ rh_ponto_facial_tentativas : "funcionario_id"
-    rh_ponto_tentativas |o--o{ rh_ponto_facial_tentativas : "tentativa_ponto_id"
-    rh_ponto_totens |o--o{ rh_ponto_facial_tentativas : "totem_id"
-    usuarios |o--o{ rh_ponto_facial_tentativas : "usuario_id"
-    usuarios |o--o{ rh_ponto_pedidos_tablet : "decidido_por_id"
-    rh_ponto_totens |o--o{ rh_ponto_pedidos_tablet : "totem_id"
-    usuarios |o--o{ rh_ponto_pendencias : "decidido_por_id"
-    funcionarios ||--o{ rh_ponto_pendencias : "funcionario_id"
-    cargos |o--o{ rh_ponto_regras_intervalo : "cargo_id"
-    usuarios |o--o{ rh_ponto_regras_intervalo : "decisor_id"
-    departamentos |o--o{ rh_ponto_regras_intervalo : "departamento_id"
-    usuarios ||--o{ rh_ponto_regras_intervalo : "proponente_id"
-    funcionarios ||--o{ rh_ponto_tentativas : "funcionario_id"
-    rh_registradores_ponto ||--o{ rh_ponto_tentativas : "registrador_id"
-    usuarios ||--o{ rh_ponto_tentativas : "usuario_id"
-    usuarios ||--o{ rh_ponto_totens : "criado_por_id"
-    filiais ||--o{ rh_ponto_totens : "filial_id"
-    usuarios ||--o{ rh_proficiencias : "avaliador_id"
-    rh_competencias ||--o{ rh_proficiencias : "competencia_id"
-    rh_escalas_proficiencia ||--o{ rh_proficiencias : "escala_id"
-    funcionarios ||--o{ rh_proficiencias : "funcionario_id"
-    rh_competencias |o--o{ rh_propostas_escala : "competencia_id"
-    usuarios |o--o{ rh_propostas_escala : "decisor_id"
-    departamentos ||--o{ rh_propostas_escala : "departamento_id"
-    rh_escalas ||--o{ rh_propostas_escala : "escala_id"
-    filiais ||--o{ rh_propostas_escala : "filial_id"
-    usuarios ||--o{ rh_propostas_escala : "proponente_id"
-    cargos ||--o{ rh_quadro_lotacao : "cargo_id"
-    departamentos ||--o{ rh_quadro_lotacao : "departamento_id"
-    filiais ||--o{ rh_quadro_lotacao : "filial_id"
-    filiais ||--o{ rh_registradores_ponto : "filial_id"
-    cargos ||--o{ rh_requisicoes_vaga : "cargo_id"
-    centros_custo |o--o{ rh_requisicoes_vaga : "centro_custo_id"
-    coligadas ||--o{ rh_requisicoes_vaga : "coligada_id"
-    departamentos ||--o{ rh_requisicoes_vaga : "departamento_id"
-    filiais ||--o{ rh_requisicoes_vaga : "filial_id"
-    usuarios |o--o{ rh_requisicoes_vaga : "responsavel_rh_id"
-    usuarios ||--o{ rh_requisicoes_vaga : "solicitante_id"
-    coligadas ||--o{ rh_requisitos_competencia : "coligada_id"
-    rh_competencias ||--o{ rh_requisitos_competencia : "competencia_id"
-    prj_projetos ||--o{ rh_requisitos_competencia : "projeto_id"
-    usuarios ||--o{ rh_requisitos_competencia : "solicitante_id"
-    coligadas ||--o{ rh_requisitos_sst : "coligada_id"
-    usuarios |o--o{ rh_solicitacoes : "atendente_id"
-    filiais ||--o{ rh_solicitacoes : "filial_id"
-    funcionarios ||--o{ rh_solicitacoes : "funcionario_id"
-    cargos ||--o{ rh_sucessoes : "cargo_id"
-    coligadas ||--o{ rh_sucessoes : "coligada_id"
-    usuarios ||--o{ rh_sucessoes : "registrada_por_id"
-    funcionarios ||--o{ rh_sucessoes : "sucessor_id"
-    rh_trilhas_carreira ||--o{ rh_sucessoes : "trilha_id"
-    funcionarios ||--o{ rh_treinamento_presencas : "funcionario_id"
-    rh_treinamentos ||--o{ rh_treinamento_presencas : "treinamento_id"
-    funcionarios ||--o{ rh_treinamento_resultados : "funcionario_id"
-    rh_treinamentos ||--o{ rh_treinamento_resultados : "treinamento_id"
-    filiais ||--o{ rh_treinamentos : "filial_id"
-    parceiros |o--o{ rh_treinamentos : "fornecedor_id"
-    rh_cursos ||--o{ rh_trilha_etapas : "curso_id"
-    rh_trilhas ||--o{ rh_trilha_etapas : "trilha_id"
-    coligadas ||--o{ rh_trilhas : "coligada_id"
-    rh_competencias ||--o{ rh_trilhas : "competencia_id"
-    cargos |o--o{ rh_trilhas : "publico_cargo_id"
-    cargos ||--o{ rh_trilhas_carreira : "cargo_destino_id"
-    cargos ||--o{ rh_trilhas_carreira : "cargo_origem_id"
-    coligadas ||--o{ rh_trilhas_carreira : "coligada_id"
-    rh_competencias ||--o{ rh_vaga_competencias : "competencia_id"
-    rh_requisicoes_vaga ||--o{ rh_vaga_competencias : "requisicao_id"
-    rh_requisicoes_vaga ||--o{ rh_vaga_etapas : "requisicao_id"
-    usuarios |o--o{ rh_vaga_etapas : "responsavel_id"
-    filiais ||--o{ rh_vinculos : "filial_id"
-    funcionarios ||--o{ rh_vinculos : "funcionario_id"
-    usuarios ||--o{ usuario_preferencias : "usuario_id"
 ```
 
 </details>
+
+Ligações deste grupo com tabelas de fora do desenho: `rh_treinamentos.fornecedor_id` → `parceiros` (Cadastros).
 
 ## Ligações com outros módulos
 
 | De | Coluna | Para | Módulo |
 |---|---|---|---|
-| `cargos` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `cargos` | `perfil_padrao_id` | `perfis` | Segurança (perfis e governança de acessos) |
 | `departamentos` | `centro_custo_id` | `centros_custo` | Contábil e controladoria |
-| `departamentos` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `folhas` | `filial_id` | `filiais` | Empresas e filiais |
-| `funcionarios` | `filial_id` | `filiais` | Empresas e filiais |
 | `funcionarios` | `parceiro_id` | `parceiros` | Cadastros |
-| `rh_admissoes` | `filial_id` | `filiais` | Empresas e filiais |
 | `rh_admissoes` | `perfil_acesso_id` | `perfis` | Segurança (perfis e governança de acessos) |
-| `rh_admissoes` | `responsavel_rh_id` | `usuarios` | Empresas e filiais |
-| `rh_admissoes` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `rh_afastamentos` | `filial_id` | `filiais` | Empresas e filiais |
-| `rh_apuracoes_ponto` | `aprovador_id` | `usuarios` | Empresas e filiais |
-| `rh_apuracoes_ponto` | `filial_id` | `filiais` | Empresas e filiais |
-| `rh_avaliacoes` | `avaliador_id` | `usuarios` | Empresas e filiais |
-| `rh_avaliacoes` | `filial_id` | `filiais` | Empresas e filiais |
-| `rh_avisos_ponto` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `rh_beneficios` | `filial_id` | `filiais` | Empresas e filiais |
-| `rh_biometrias_faciais` | `cadastrado_por_id` | `usuarios` | Empresas e filiais |
-| `rh_biometrias_faciais` | `revogada_por_id` | `usuarios` | Empresas e filiais |
-| `rh_biometrias_faciais` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `rh_candidato_bases_legais` | `registrado_por_id` | `usuarios` | Empresas e filiais |
-| `rh_candidaturas` | `filial_id` | `filiais` | Empresas e filiais |
-| `rh_cats` | `filial_id` | `filiais` | Empresas e filiais |
-| `rh_ciclos_desempenho` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `rh_ciclos_desenvolvimento` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `rh_competencias` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `rh_comunicado_ciencias` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `rh_comunicados` | `autor_id` | `usuarios` | Empresas e filiais |
-| `rh_comunicados` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `rh_comunicados` | `filial_id` | `filiais` | Empresas e filiais |
-| `rh_controle_folha` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `rh_cursos` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `rh_desempenho_participacoes` | `gestor_id` | `usuarios` | Empresas e filiais |
 | `rh_dossie_documentos` | `documento_id` | `doc_documentos` | Documentos |
-| `rh_dossie_documentos` | `enviado_por_id` | `usuarios` | Empresas e filiais |
-| `rh_escalas_proficiencia` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `rh_esocial_eventos` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `rh_esocial_eventos` | `filial_id` | `filiais` | Empresas e filiais |
-| `rh_exames` | `filial_id` | `filiais` | Empresas e filiais |
-| `rh_exposicoes` | `filial_id` | `filiais` | Empresas e filiais |
-| `rh_gestores_imediatos` | `definido_por_id` | `usuarios` | Empresas e filiais |
-| `rh_gestores_imediatos` | `encerrado_por_id` | `usuarios` | Empresas e filiais |
-| `rh_identidades` | `revogado_por_id` | `usuarios` | Empresas e filiais |
-| `rh_identidades` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `rh_identidades` | `vinculado_por_id` | `usuarios` | Empresas e filiais |
-| `rh_integracao_folha` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `rh_integracao_folha` | `natureza_id` | `naturezas_financeiras` | Cadastros |
 | `rh_integracao_folha` | `parceiro_fgts_id` | `parceiros` | Cadastros |
 | `rh_integracao_folha` | `parceiro_inss_id` | `parceiros` | Cadastros |
 | `rh_integracao_folha` | `parceiro_irrf_id` | `parceiros` | Cadastros |
 | `rh_integracao_folha` | `parceiro_salarios_id` | `parceiros` | Cadastros |
-| `rh_interesses_carreira` | `avaliado_por_id` | `usuarios` | Empresas e filiais |
-| `rh_interesses_carreira` | `registrado_por_id` | `usuarios` | Empresas e filiais |
-| `rh_justificativa_anexos` | `enviado_por_id` | `usuarios` | Empresas e filiais |
-| `rh_justificativas_ponto` | `decisor_id` | `usuarios` | Empresas e filiais |
-| `rh_justificativas_ponto` | `filial_id` | `filiais` | Empresas e filiais |
-| `rh_justificativas_ponto` | `gestor_id` | `usuarios` | Empresas e filiais |
 | `rh_justificativas_ponto` | `marcacao_importada_id` | `imp_marcacoes_ponto` | Integrações e importações |
-| `rh_justificativas_ponto` | `solicitante_id` | `usuarios` | Empresas e filiais |
-| `rh_liberacoes_sst` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `rh_liberacoes_sst` | `concedida_por_id` | `usuarios` | Empresas e filiais |
-| `rh_marcacoes` | `aprovador_id` | `usuarios` | Empresas e filiais |
-| `rh_marcacoes` | `filial_id` | `filiais` | Empresas e filiais |
 | `rh_marcacoes` | `marcacao_importada_id` | `imp_marcacoes_ponto` | Integrações e importações |
-| `rh_marcacoes` | `solicitante_id` | `usuarios` | Empresas e filiais |
-| `rh_matricula_etapas` | `registrado_por_id` | `usuarios` | Empresas e filiais |
-| `rh_movimentacoes` | `aplicado_por_id` | `usuarios` | Empresas e filiais |
-| `rh_movimentacoes` | `aprovador_id` | `usuarios` | Empresas e filiais |
-| `rh_movimentacoes` | `cancelado_por_id` | `usuarios` | Empresas e filiais |
-| `rh_movimentacoes` | `filial_origem_id` | `filiais` | Empresas e filiais |
-| `rh_movimentacoes` | `solicitante_id` | `usuarios` | Empresas e filiais |
-| `rh_onboarding_itens` | `concluido_por_id` | `usuarios` | Empresas e filiais |
-| `rh_onboarding_itens` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `rh_onboarding_modelos` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `rh_onboardings` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `rh_onboardings` | `padrinho_id` | `usuarios` | Empresas e filiais |
-| `rh_pdi_acoes` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `rh_pdi_avaliacoes` | `avaliador_id` | `usuarios` | Empresas e filiais |
-| `rh_pdi_checkins` | `autor_id` | `usuarios` | Empresas e filiais |
-| `rh_pdi_documentos` | `enviado_por_id` | `usuarios` | Empresas e filiais |
-| `rh_pdi_eventos` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `rh_pdis` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `rh_pdis` | `filial_id` | `filiais` | Empresas e filiais |
-| `rh_pdis` | `gestor_id` | `usuarios` | Empresas e filiais |
-| `rh_pdis` | `pacto_gestor_id` | `usuarios` | Empresas e filiais |
-| `rh_planos_capacidade` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `rh_planos_capacidade` | `filial_id` | `filiais` | Empresas e filiais |
-| `rh_planos_capacidade` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `rh_planos_capacidade` | `validado_por_id` | `usuarios` | Empresas e filiais |
-| `rh_ponto_facial_desafios` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `rh_ponto_facial_tentativas` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `rh_ponto_pedidos_tablet` | `decidido_por_id` | `usuarios` | Empresas e filiais |
-| `rh_ponto_pendencias` | `decidido_por_id` | `usuarios` | Empresas e filiais |
-| `rh_ponto_regras_intervalo` | `decisor_id` | `usuarios` | Empresas e filiais |
-| `rh_ponto_regras_intervalo` | `proponente_id` | `usuarios` | Empresas e filiais |
-| `rh_ponto_tentativas` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `rh_ponto_totens` | `criado_por_id` | `usuarios` | Empresas e filiais |
-| `rh_ponto_totens` | `filial_id` | `filiais` | Empresas e filiais |
-| `rh_proficiencias` | `avaliador_id` | `usuarios` | Empresas e filiais |
-| `rh_propostas_escala` | `decisor_id` | `usuarios` | Empresas e filiais |
-| `rh_propostas_escala` | `filial_id` | `filiais` | Empresas e filiais |
-| `rh_propostas_escala` | `proponente_id` | `usuarios` | Empresas e filiais |
-| `rh_quadro_lotacao` | `filial_id` | `filiais` | Empresas e filiais |
-| `rh_registradores_ponto` | `filial_id` | `filiais` | Empresas e filiais |
 | `rh_requisicoes_vaga` | `centro_custo_id` | `centros_custo` | Contábil e controladoria |
-| `rh_requisicoes_vaga` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `rh_requisicoes_vaga` | `filial_id` | `filiais` | Empresas e filiais |
-| `rh_requisicoes_vaga` | `responsavel_rh_id` | `usuarios` | Empresas e filiais |
-| `rh_requisicoes_vaga` | `solicitante_id` | `usuarios` | Empresas e filiais |
-| `rh_requisitos_competencia` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `rh_requisitos_competencia` | `projeto_id` | `prj_projetos` | Projetos e obras |
-| `rh_requisitos_competencia` | `solicitante_id` | `usuarios` | Empresas e filiais |
-| `rh_requisitos_sst` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `rh_solicitacoes` | `atendente_id` | `usuarios` | Empresas e filiais |
-| `rh_solicitacoes` | `filial_id` | `filiais` | Empresas e filiais |
-| `rh_sucessoes` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `rh_sucessoes` | `registrada_por_id` | `usuarios` | Empresas e filiais |
-| `rh_treinamentos` | `filial_id` | `filiais` | Empresas e filiais |
 | `rh_treinamentos` | `fornecedor_id` | `parceiros` | Cadastros |
-| `rh_trilhas` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `rh_trilhas_carreira` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `rh_vaga_etapas` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `rh_vinculos` | `filial_id` | `filiais` | Empresas e filiais |
-| `usuario_preferencias` | `usuario_id` | `usuarios` | Empresas e filiais |
 | `ban_favorecidos` | `funcionario_id` | `funcionarios` | Financeiro, tesouraria e cobrança (entra) |
 | `corp_organograma` | `departamento_id` | `departamentos` | Administração corporativa (entra) |
 | `imp_marcacoes_ponto` | `funcionario_id` | `funcionarios` | Integrações e importações (entra) |

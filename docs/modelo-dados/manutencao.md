@@ -1,6 +1,6 @@
 # Manutenção e facilities
 
-23 tabelas, 277 colunas, 63 chaves estrangeiras. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
+23 tabelas, 277 colunas, 63 chaves estrangeiras, em 9 diagramas. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
 
 [← Visão geral](README.md) · [Visualizador interativo](visualizador.html#MANUTENCAO)
 
@@ -32,16 +32,141 @@
 | [`man_solicitacao_evidencias`](#man-solicitacao-evidencias) | Man solicitação evidencias | 5 |
 | [`man_solicitacoes`](#man-solicitacoes) | Man solicitacoes | 20 |
 
-## Diagrama de entidades e relacionamentos
+## Diagramas de entidades e relacionamentos
 
-Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
+O módulo está dividido em grupos: uma tabela central e as que dependem dela. Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário. As ligações com tabelas de fora do grupo vêm listadas abaixo de cada diagrama. Linha `||--o{`: ligação obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
-![Diagrama ER: Manutenção e facilities](diagramas/manutencao.svg)
+As ligações com `usuarios` (quem criou, aprovou ou é responsável), `coligadas` (empresa) e `filiais` ficam fora dos desenhos, porque quase toda tabela tem; elas aparecem como FK na caixa e no dicionário.
+
+### 1. man_equipamentos e as tabelas que dependem dela
+
+![man_equipamentos e as tabelas que dependem dela](diagramas/manutencao-1.svg)
 
 <details><summary>Código do diagrama (Mermaid)</summary>
 
 ```mermaid
 erDiagram
+    man_equipamentos {
+        int id PK
+        int filial_id FK
+        int bem_id FK,UK
+        int centro_custo_id FK
+        int responsavel_id FK
+    }
+    man_ordens {
+        int id PK
+        int filial_id FK
+        int solicitacao_id FK
+        int plano_id FK
+        int equipamento_id FK
+        int contrato_id FK
+        int fornecedor_id FK
+        int criado_por FK
+    }
+    man_planos {
+        int id PK
+        int filial_id FK
+        int equipamento_id FK
+        int criado_por FK
+    }
+    man_solicitacoes {
+        int id PK
+        int filial_id FK
+        int solicitante_id FK
+        int equipamento_id FK
+        int triado_por FK
+    }
+    man_inspecoes {
+        int id PK
+        int filial_id FK
+        int equipamento_id FK
+    }
+    man_paradas {
+        int id PK
+        int filial_id FK
+        int equipamento_id FK
+        int responsavel_id FK
+        int ordem_id FK
+    }
+    man_contrato_equipamentos {
+        int id PK
+        int contrato_id FK
+        int equipamento_id FK
+    }
+    man_equipamento_pecas {
+        int id PK
+        int equipamento_id FK
+        int produto_id FK
+    }
+    man_equipamentos ||--o{ man_ordens : "equipamento_id"
+    man_planos |o--o{ man_ordens : "plano_id"
+    man_solicitacoes |o--o{ man_ordens : "solicitacao_id"
+    man_equipamentos ||--o{ man_planos : "equipamento_id"
+    man_equipamentos ||--o{ man_solicitacoes : "equipamento_id"
+    man_equipamentos |o--o{ man_inspecoes : "equipamento_id"
+    man_equipamentos ||--o{ man_paradas : "equipamento_id"
+    man_ordens |o--o{ man_paradas : "ordem_id"
+    man_equipamentos ||--o{ man_contrato_equipamentos : "equipamento_id"
+    man_equipamentos ||--o{ man_equipamento_pecas : "equipamento_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `man_contrato_equipamentos.contrato_id` → `man_contratos` (Manutenção e facilities); `man_equipamento_pecas.produto_id` → `produtos` (Cadastros); `man_equipamentos.bem_id` → `bens` (Patrimônio); `man_equipamentos.centro_custo_id` → `centros_custo` (Contábil e controladoria); `man_ordens.contrato_id` → `man_contratos` (Manutenção e facilities); `man_ordens.fornecedor_id` → `parceiros` (Cadastros).
+
+### 2. man_equipamentos e as tabelas que dependem dela
+
+![man_equipamentos e as tabelas que dependem dela](diagramas/manutencao-2.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    man_equipamentos {
+        int id PK
+        int filial_id FK
+        int bem_id FK,UK
+        int centro_custo_id FK
+        int responsavel_id FK
+    }
+    man_leituras {
+        int id PK
+        int equipamento_id FK
+        int registrado_por FK
+    }
+    man_pecas {
+        int id PK
+        int filial_id FK
+        int equipamento_id FK
+        int produto_id FK
+        int local_id FK
+    }
+    man_equipamentos ||--o{ man_leituras : "equipamento_id"
+    man_equipamentos |o--o{ man_pecas : "equipamento_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `man_equipamentos.bem_id` → `bens` (Patrimônio); `man_equipamentos.centro_custo_id` → `centros_custo` (Contábil e controladoria); `man_pecas.local_id` → `locais_estoque` (Estoque e logística); `man_pecas.produto_id` → `produtos` (Cadastros).
+
+### 3. man_ordens e as tabelas que dependem dela
+
+![man_ordens e as tabelas que dependem dela](diagramas/manutencao-3.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    man_ordens {
+        int id PK
+        int filial_id FK
+        int solicitacao_id FK
+        int plano_id FK
+        int equipamento_id FK
+        int contrato_id FK
+        int fornecedor_id FK
+        int criado_por FK
+    }
     man_apontamentos {
         int id PK
         int ordem_id FK
@@ -61,53 +186,6 @@ erDiagram
         int contrato_id FK
         int ordem_id FK
     }
-    man_contrato_equipamentos {
-        int id PK
-        int contrato_id FK
-        int equipamento_id FK
-    }
-    man_contrato_medicoes {
-        int id PK
-        int contrato_id FK
-        int usuario_id FK
-    }
-    man_contratos {
-        int id PK
-        int filial_id FK
-        int prestador_id FK
-        int natureza_id FK
-    }
-    man_equipamento_pecas {
-        int id PK
-        int equipamento_id FK
-        int produto_id FK
-    }
-    man_equipamentos {
-        int id PK
-        int filial_id FK
-        int bem_id FK,UK
-        int centro_custo_id FK
-        int responsavel_id FK
-    }
-    man_eventos {
-        int id PK
-        int filial_id FK
-        int usuario_id FK
-    }
-    man_inspecao_itens {
-        int id PK
-        int inspecao_id FK
-    }
-    man_inspecoes {
-        int id PK
-        int filial_id FK
-        int equipamento_id FK
-    }
-    man_leituras {
-        int id PK
-        int equipamento_id FK
-        int registrado_por FK
-    }
     man_ordem_operacoes {
         int id PK
         int ordem_id FK
@@ -118,54 +196,77 @@ erDiagram
         int produto_id FK
         int local_id FK
     }
-    man_ordens {
+    man_ordens ||--o{ man_apontamentos : "ordem_id"
+    man_apontamentos ||--o{ man_consumos : "apontamento_id"
+    man_ordens ||--o{ man_consumos : "ordem_id"
+    man_ordens |o--o{ man_contrato_chamados : "ordem_id"
+    man_ordens ||--o{ man_ordem_operacoes : "ordem_id"
+    man_ordens ||--o{ man_ordem_pecas : "ordem_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `man_consumos.local_id` → `locais_estoque` (Estoque e logística); `man_consumos.lote_id` → `est_lotes` (Estoque e logística); `man_consumos.produto_id` → `produtos` (Cadastros); `man_contrato_chamados.contrato_id` → `man_contratos` (Manutenção e facilities); `man_ordem_pecas.local_id` → `locais_estoque` (Estoque e logística); `man_ordem_pecas.produto_id` → `produtos` (Cadastros); `man_ordens.contrato_id` → `man_contratos` (Manutenção e facilities); `man_ordens.equipamento_id` → `man_equipamentos` (Manutenção e facilities); `man_ordens.fornecedor_id` → `parceiros` (Cadastros); `man_ordens.plano_id` → `man_planos` (Manutenção e facilities); `man_ordens.solicitacao_id` → `man_solicitacoes` (Manutenção e facilities).
+
+### 4. man_contratos e as tabelas que dependem dela
+
+![man_contratos e as tabelas que dependem dela](diagramas/manutencao-4.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    man_contratos {
         int id PK
         int filial_id FK
-        int solicitacao_id FK
-        int plano_id FK
-        int equipamento_id FK
+        int prestador_id FK
+        int natureza_id FK
+    }
+    man_contrato_medicoes {
+        int id PK
         int contrato_id FK
-        int fornecedor_id FK
-        int criado_por FK
+        int usuario_id FK
     }
-    man_parada_eventos {
-        int id PK
-        int parada_id FK
-    }
-    man_paradas {
-        int id PK
-        int filial_id FK
-        int equipamento_id FK
-        int responsavel_id FK
-        int ordem_id FK
-    }
-    man_parametros {
-        int coligada_id PK,FK
-        int conta_despesa_id FK
-        int conta_estoque_id FK
-        int natureza_pagar_id FK
-    }
-    man_pecas {
-        int id PK
-        int filial_id FK
-        int equipamento_id FK
-        int produto_id FK
-        int local_id FK
-    }
-    man_plano_tarefas {
-        int id PK
-        int plano_id FK
-    }
+    man_contratos ||--o{ man_contrato_medicoes : "contrato_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `man_contratos.natureza_id` → `naturezas_financeiras` (Cadastros); `man_contratos.prestador_id` → `parceiros` (Cadastros).
+
+### 5. man_planos e as tabelas que dependem dela
+
+![man_planos e as tabelas que dependem dela](diagramas/manutencao-5.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     man_planos {
         int id PK
         int filial_id FK
         int equipamento_id FK
         int criado_por FK
     }
-    man_solicitacao_evidencias {
+    man_plano_tarefas {
         int id PK
-        int solicitacao_id FK
+        int plano_id FK
     }
+    man_planos ||--o{ man_plano_tarefas : "plano_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `man_planos.equipamento_id` → `man_equipamentos` (Manutenção e facilities).
+
+### 6. man_solicitacoes e as tabelas que dependem dela
+
+![man_solicitacoes e as tabelas que dependem dela](diagramas/manutencao-6.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     man_solicitacoes {
         int id PK
         int filial_id FK
@@ -173,147 +274,112 @@ erDiagram
         int equipamento_id FK
         int triado_por FK
     }
-    bens {
-        externa patrimonio
+    man_solicitacao_evidencias {
+        int id PK
+        int solicitacao_id FK
     }
-    centros_custo {
-        externa contabil
-    }
-    coligadas {
-        externa nucleo
-    }
-    est_lotes {
-        externa estoque
-    }
-    filiais {
-        externa nucleo
-    }
-    locais_estoque {
-        externa estoque
-    }
-    naturezas_financeiras {
-        externa cadastros
-    }
-    parceiros {
-        externa cadastros
-    }
-    plano_contas {
-        externa contabil
-    }
-    produtos {
-        externa cadastros
-    }
-    usuarios {
-        externa nucleo
-    }
-    man_ordens ||--o{ man_apontamentos : "ordem_id"
-    usuarios |o--o{ man_apontamentos : "usuario_id"
-    man_apontamentos ||--o{ man_consumos : "apontamento_id"
-    locais_estoque ||--o{ man_consumos : "local_id"
-    est_lotes |o--o{ man_consumos : "lote_id"
-    man_ordens ||--o{ man_consumos : "ordem_id"
-    produtos ||--o{ man_consumos : "produto_id"
-    usuarios |o--o{ man_consumos : "usuario_id"
-    man_contratos ||--o{ man_contrato_chamados : "contrato_id"
-    man_ordens |o--o{ man_contrato_chamados : "ordem_id"
-    man_contratos ||--o{ man_contrato_equipamentos : "contrato_id"
-    man_equipamentos ||--o{ man_contrato_equipamentos : "equipamento_id"
-    man_contratos ||--o{ man_contrato_medicoes : "contrato_id"
-    usuarios |o--o{ man_contrato_medicoes : "usuario_id"
-    filiais ||--o{ man_contratos : "filial_id"
-    naturezas_financeiras |o--o{ man_contratos : "natureza_id"
-    parceiros ||--o{ man_contratos : "prestador_id"
-    man_equipamentos ||--o{ man_equipamento_pecas : "equipamento_id"
-    produtos ||--o{ man_equipamento_pecas : "produto_id"
-    bens |o--o{ man_equipamentos : "bem_id"
-    centros_custo |o--o{ man_equipamentos : "centro_custo_id"
-    filiais ||--o{ man_equipamentos : "filial_id"
-    usuarios |o--o{ man_equipamentos : "responsavel_id"
-    filiais |o--o{ man_eventos : "filial_id"
-    usuarios |o--o{ man_eventos : "usuario_id"
-    man_inspecoes ||--o{ man_inspecao_itens : "inspecao_id"
-    man_equipamentos |o--o{ man_inspecoes : "equipamento_id"
-    filiais ||--o{ man_inspecoes : "filial_id"
-    man_equipamentos ||--o{ man_leituras : "equipamento_id"
-    usuarios |o--o{ man_leituras : "registrado_por"
-    man_ordens ||--o{ man_ordem_operacoes : "ordem_id"
-    locais_estoque ||--o{ man_ordem_pecas : "local_id"
-    man_ordens ||--o{ man_ordem_pecas : "ordem_id"
-    produtos ||--o{ man_ordem_pecas : "produto_id"
-    man_contratos |o--o{ man_ordens : "contrato_id"
-    usuarios |o--o{ man_ordens : "criado_por"
-    man_equipamentos ||--o{ man_ordens : "equipamento_id"
-    filiais ||--o{ man_ordens : "filial_id"
-    parceiros |o--o{ man_ordens : "fornecedor_id"
-    man_planos |o--o{ man_ordens : "plano_id"
-    man_solicitacoes |o--o{ man_ordens : "solicitacao_id"
-    man_paradas ||--o{ man_parada_eventos : "parada_id"
-    man_equipamentos ||--o{ man_paradas : "equipamento_id"
-    filiais ||--o{ man_paradas : "filial_id"
-    man_ordens |o--o{ man_paradas : "ordem_id"
-    usuarios |o--o{ man_paradas : "responsavel_id"
-    coligadas ||--o{ man_parametros : "coligada_id"
-    plano_contas |o--o{ man_parametros : "conta_despesa_id"
-    plano_contas |o--o{ man_parametros : "conta_estoque_id"
-    naturezas_financeiras |o--o{ man_parametros : "natureza_pagar_id"
-    man_equipamentos |o--o{ man_pecas : "equipamento_id"
-    filiais ||--o{ man_pecas : "filial_id"
-    locais_estoque ||--o{ man_pecas : "local_id"
-    produtos ||--o{ man_pecas : "produto_id"
-    man_planos ||--o{ man_plano_tarefas : "plano_id"
-    usuarios |o--o{ man_planos : "criado_por"
-    man_equipamentos ||--o{ man_planos : "equipamento_id"
-    filiais ||--o{ man_planos : "filial_id"
     man_solicitacoes ||--o{ man_solicitacao_evidencias : "solicitacao_id"
-    man_equipamentos ||--o{ man_solicitacoes : "equipamento_id"
-    filiais ||--o{ man_solicitacoes : "filial_id"
-    usuarios |o--o{ man_solicitacoes : "solicitante_id"
-    usuarios |o--o{ man_solicitacoes : "triado_por"
 ```
 
 </details>
+
+Ligações deste grupo com tabelas de fora do desenho: `man_solicitacoes.equipamento_id` → `man_equipamentos` (Manutenção e facilities).
+
+### 7. man_inspecoes e as tabelas que dependem dela
+
+![man_inspecoes e as tabelas que dependem dela](diagramas/manutencao-7.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    man_inspecoes {
+        int id PK
+        int filial_id FK
+        int equipamento_id FK
+    }
+    man_inspecao_itens {
+        int id PK
+        int inspecao_id FK
+    }
+    man_inspecoes ||--o{ man_inspecao_itens : "inspecao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `man_inspecoes.equipamento_id` → `man_equipamentos` (Manutenção e facilities).
+
+### 8. man_paradas e as tabelas que dependem dela
+
+![man_paradas e as tabelas que dependem dela](diagramas/manutencao-8.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    man_paradas {
+        int id PK
+        int filial_id FK
+        int equipamento_id FK
+        int responsavel_id FK
+        int ordem_id FK
+    }
+    man_parada_eventos {
+        int id PK
+        int parada_id FK
+    }
+    man_paradas ||--o{ man_parada_eventos : "parada_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `man_paradas.equipamento_id` → `man_equipamentos` (Manutenção e facilities); `man_paradas.ordem_id` → `man_ordens` (Manutenção e facilities).
+
+### 9. Tabelas sem ligação direta entre si: man_eventos, man_parametros
+
+![Tabelas sem ligação direta entre si: man_eventos, man_parametros](diagramas/manutencao-9.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    man_eventos {
+        int id PK
+        int filial_id FK
+        int usuario_id FK
+    }
+    man_parametros {
+        int coligada_id PK,FK
+        int conta_despesa_id FK
+        int conta_estoque_id FK
+        int natureza_pagar_id FK
+    }
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `man_parametros.conta_despesa_id` → `plano_contas` (Contábil e controladoria); `man_parametros.conta_estoque_id` → `plano_contas` (Contábil e controladoria); `man_parametros.natureza_pagar_id` → `naturezas_financeiras` (Cadastros).
 
 ## Ligações com outros módulos
 
 | De | Coluna | Para | Módulo |
 |---|---|---|---|
-| `man_apontamentos` | `usuario_id` | `usuarios` | Empresas e filiais |
 | `man_consumos` | `local_id` | `locais_estoque` | Estoque e logística |
 | `man_consumos` | `lote_id` | `est_lotes` | Estoque e logística |
 | `man_consumos` | `produto_id` | `produtos` | Cadastros |
-| `man_consumos` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `man_contrato_medicoes` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `man_contratos` | `filial_id` | `filiais` | Empresas e filiais |
 | `man_contratos` | `natureza_id` | `naturezas_financeiras` | Cadastros |
 | `man_contratos` | `prestador_id` | `parceiros` | Cadastros |
 | `man_equipamento_pecas` | `produto_id` | `produtos` | Cadastros |
 | `man_equipamentos` | `bem_id` | `bens` | Patrimônio |
 | `man_equipamentos` | `centro_custo_id` | `centros_custo` | Contábil e controladoria |
-| `man_equipamentos` | `filial_id` | `filiais` | Empresas e filiais |
-| `man_equipamentos` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `man_eventos` | `filial_id` | `filiais` | Empresas e filiais |
-| `man_eventos` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `man_inspecoes` | `filial_id` | `filiais` | Empresas e filiais |
-| `man_leituras` | `registrado_por` | `usuarios` | Empresas e filiais |
 | `man_ordem_pecas` | `local_id` | `locais_estoque` | Estoque e logística |
 | `man_ordem_pecas` | `produto_id` | `produtos` | Cadastros |
-| `man_ordens` | `criado_por` | `usuarios` | Empresas e filiais |
-| `man_ordens` | `filial_id` | `filiais` | Empresas e filiais |
 | `man_ordens` | `fornecedor_id` | `parceiros` | Cadastros |
-| `man_paradas` | `filial_id` | `filiais` | Empresas e filiais |
-| `man_paradas` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `man_parametros` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `man_parametros` | `conta_despesa_id` | `plano_contas` | Contábil e controladoria |
 | `man_parametros` | `conta_estoque_id` | `plano_contas` | Contábil e controladoria |
 | `man_parametros` | `natureza_pagar_id` | `naturezas_financeiras` | Cadastros |
-| `man_pecas` | `filial_id` | `filiais` | Empresas e filiais |
 | `man_pecas` | `local_id` | `locais_estoque` | Estoque e logística |
 | `man_pecas` | `produto_id` | `produtos` | Cadastros |
-| `man_planos` | `criado_por` | `usuarios` | Empresas e filiais |
-| `man_planos` | `filial_id` | `filiais` | Empresas e filiais |
-| `man_solicitacoes` | `filial_id` | `filiais` | Empresas e filiais |
-| `man_solicitacoes` | `solicitante_id` | `usuarios` | Empresas e filiais |
-| `man_solicitacoes` | `triado_por` | `usuarios` | Empresas e filiais |
 | `prd_centro_equipamentos` | `equipamento_id` | `man_equipamentos` | Produção e MRP (entra) |
 | `prd_paradas` | `equipamento_id` | `man_equipamentos` | Produção e MRP (entra) |
 

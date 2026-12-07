@@ -43,7 +43,7 @@
 
 ## Como os módulos se ligam
 
-Cada seta é um conjunto de chaves estrangeiras de um módulo para outro (o número é quantas). Ligações com Núcleo, Segurança e Cadastros com menos de 3 chaves ficam de fora do desenho para ele ser legível; estão nos arquivos de cada módulo.
+O desenho mostra só as ligações fortes (5 chaves estrangeiras ou mais, sem contar Núcleo, Segurança e Cadastros, que quase todo módulo usa). A lista completa está na tabela logo abaixo.
 
 ![Como os módulos se ligam](diagramas/visao-geral.svg)
 
@@ -51,158 +51,168 @@ Cada seta é um conjunto de chaves estrangeiras de um módulo para outro (o núm
 
 ```mermaid
 flowchart LR
-    ADMINISTRACAO["Administração técnica · 29 tabelas"]
-    ANALISE["Análise (consultas, cubos e Atlas) · 5 tabelas"]
-    BI["BI · 15 tabelas"]
-    CADASTROS["Cadastros · 44 tabelas"]
-    COMERCIAL["Comercial, CRM e serviços · 101 tabelas"]
-    COMPRAS["Compras e portal do solicitante · 74 tabelas"]
-    CONTABIL["Contábil e controladoria · 35 tabelas"]
-    CORPORATIVO["Administração corporativa · 19 tabelas"]
-    DOCUMENTOS["Documentos · 17 tabelas"]
-    ENGENHARIA["Engenharia (projetos executivos e obras) · 29 tabelas"]
-    ENTREGAS["Entregas por setor · 5 tabelas"]
-    ESTOQUE["Estoque e logística · 81 tabelas"]
-    FINANCEIRO["Financeiro, tesouraria e cobrança · 74 tabelas"]
-    FISCAL["Fiscal · 34 tabelas"]
-    INTEGRACOES["Integrações e importações · 26 tabelas"]
-    INTELIGENCIA["Inteligência (compromissos, riscos e promessas) · 11 tabelas"]
-    JURIDICO["Contratos e jurídico · 27 tabelas"]
-    LGPD["LGPD e compliance · 13 tabelas"]
-    MANUTENCAO["Manutenção e facilities · 23 tabelas"]
-    MARKETING["Marketing, showroom e expansão · 4 tabelas"]
-    MOVIMENTOS["Movimentos (pedidos e notas de venda e compra) · 5 tabelas"]
-    NUCLEO["Empresas e filiais · 7 tabelas"]
-    PATRIMONIO["Patrimônio · 25 tabelas"]
-    PLATAFORMA["Plataforma (parâmetros, regras e tabelas) · 5 tabelas"]
-    PRODUCAO["Produção e MRP · 36 tabelas"]
-    PROJETOS["Projetos e obras · 34 tabelas"]
-    QUALIDADE["Qualidade · 29 tabelas"]
-    RH["RH e folha · 104 tabelas"]
-    SEGURANCA["Segurança (perfis e governança de acessos) · 39 tabelas"]
-    TI["Engenharia de Sistemas (TI) · 25 tabelas"]
-    WORKFLOW["Workflow e aprovações · 20 tabelas"]
-    RH -->|110| NUCLEO
-    COMERCIAL -->|93| NUCLEO
-    COMPRAS -->|87| NUCLEO
-    ESTOQUE -->|81| NUCLEO
-    FINANCEIRO -->|74| NUCLEO
-    COMERCIAL -->|74| CADASTROS
-    ESTOQUE -->|54| CADASTROS
-    SEGURANCA -->|49| NUCLEO
-    ENGENHARIA -->|44| NUCLEO
-    TI -->|43| NUCLEO
-    CONTABIL -->|40| NUCLEO
-    COMPRAS -->|37| CADASTROS
-    CADASTROS -->|35| NUCLEO
-    PRODUCAO -->|34| NUCLEO
-    PATRIMONIO -->|31| NUCLEO
-    WORKFLOW -->|31| NUCLEO
-    DOCUMENTOS -->|31| NUCLEO
+    ADMINISTRACAO["Administração técnica"]
+    COMERCIAL["Comercial, CRM e serviços"]
+    COMPRAS["Compras e portal do solicitante"]
+    CONTABIL["Contábil e controladoria"]
+    ESTOQUE["Estoque e logística"]
+    FINANCEIRO["Financeiro, tesouraria e cobrança"]
+    FISCAL["Fiscal"]
+    MOVIMENTOS["Movimentos (pedidos e notas de venda e compra)"]
+    PATRIMONIO["Patrimônio"]
+    PRODUCAO["Produção e MRP"]
+    PROJETOS["Projetos e obras"]
+    QUALIDADE["Qualidade"]
+    TI["Engenharia de Sistemas (TI)"]
     COMERCIAL -->|30| MOVIMENTOS
-    LGPD -->|30| NUCLEO
-    PROJETOS -->|29| NUCLEO
-    FISCAL -->|26| NUCLEO
-    QUALIDADE -->|26| NUCLEO
-    BI -->|24| NUCLEO
-    JURIDICO -->|23| NUCLEO
-    INTEGRACOES -->|22| NUCLEO
-    FINANCEIRO -->|21| CADASTROS
     ESTOQUE -->|21| MOVIMENTOS
-    MANUTENCAO -->|21| NUCLEO
-    CORPORATIVO -->|20| NUCLEO
-    ADMINISTRACAO -->|18| NUCLEO
     PATRIMONIO -->|18| CONTABIL
-    INTELIGENCIA -->|18| NUCLEO
-    PRODUCAO -->|16| CADASTROS
-    FISCAL -->|15| CADASTROS
     FISCAL -->|12| MOVIMENTOS
     PRODUCAO -->|12| ESTOQUE
-    ENTREGAS -->|11| NUCLEO
     ESTOQUE -->|11| CONTABIL
     PRODUCAO -->|10| CONTABIL
     PROJETOS -->|9| CONTABIL
-    QUALIDADE -->|9| CADASTROS
-    MANUTENCAO -->|8| CADASTROS
-    CONTABIL -->|7| CADASTROS
-    MARKETING -->|7| NUCLEO
     FISCAL -->|7| FINANCEIRO
-    RH -->|7| CADASTROS
-    INTELIGENCIA -->|7| CADASTROS
-    MOVIMENTOS -->|7| CADASTROS
     FINANCEIRO -->|6| CONTABIL
-    PROJETOS -->|6| CADASTROS
     COMERCIAL -->|6| FINANCEIRO
     QUALIDADE -->|6| ESTOQUE
     TI -->|6| ADMINISTRACAO
     COMPRAS -->|5| ESTOQUE
     COMERCIAL -->|5| ESTOQUE
     ESTOQUE -->|5| COMPRAS
-    WORKFLOW -->|5| SEGURANCA
-    ANALISE -->|4| NUCLEO
-    PATRIMONIO -->|4| CADASTROS
-    CORPORATIVO -->|4| CONTABIL
-    JURIDICO -->|4| CONTABIL
-    JURIDICO -->|4| CADASTROS
-    JURIDICO -->|4| FINANCEIRO
-    MANUTENCAO -->|4| ESTOQUE
-    COMPRAS -->|4| CONTABIL
-    COMPRAS -->|4| COMERCIAL
-    ENGENHARIA -->|3| COMERCIAL
-    INTELIGENCIA -->|3| COMERCIAL
-    MANUTENCAO -->|3| CONTABIL
-    PATRIMONIO -->|3| MOVIMENTOS
-    PLATAFORMA -->|3| NUCLEO
-    PROJETOS -->|3| RH
-    CADASTROS -->|2| FINANCEIRO
-    RH -->|2| CONTABIL
-    ESTOQUE -->|2| ENGENHARIA
-    ESTOQUE -->|2| FINANCEIRO
-    ESTOQUE -->|2| FISCAL
-    MOVIMENTOS -->|2| ESTOQUE
-    PRODUCAO -->|2| MANUTENCAO
-    PRODUCAO -->|2| COMPRAS
-    PROJETOS -->|2| ESTOQUE
-    RH -->|2| INTEGRACOES
-    WORKFLOW -->|2| CONTABIL
-    ADMINISTRACAO -->|1| WORKFLOW
-    ADMINISTRACAO -->|1| INTEGRACOES
-    FINANCEIRO -->|1| RH
-    CADASTROS -->|1| INTEGRACOES
-    WORKFLOW -->|1| COMERCIAL
-    WORKFLOW -->|1| ENGENHARIA
-    COMERCIAL -->|1| INTEGRACOES
-    COMPRAS -->|1| FISCAL
-    CADASTROS -->|1| COMERCIAL
-    CORPORATIVO -->|1| RH
-    CORPORATIVO -->|1| DOCUMENTOS
-    COMERCIAL -->|1| INTELIGENCIA
-    CONTABIL -->|1| FINANCEIRO
-    JURIDICO -->|1| DOCUMENTOS
-    JURIDICO -->|1| COMERCIAL
-    CONTABIL -->|1| MOVIMENTOS
-    INTEGRACOES -->|1| RH
-    INTELIGENCIA -->|1| ESTOQUE
-    MANUTENCAO -->|1| PATRIMONIO
-    CADASTROS -->|1| CONTABIL
-    PATRIMONIO -->|1| ESTOQUE
-    COMPRAS -->|1| RH
-    COMPRAS -->|1| FINANCEIRO
-    PRODUCAO -->|1| RH
-    PRODUCAO -->|1| PROJETOS
-    PROJETOS -->|1| COMERCIAL
-    PROJETOS -->|1| JURIDICO
-    PROJETOS -->|1| COMPRAS
-    RH -->|1| DOCUMENTOS
-    RH -->|1| PROJETOS
-    COMERCIAL -->|1| FISCAL
-    COMERCIAL -->|1| RH
-    TI -->|1| RH
 ```
 
 </details>
 
 O documento completo para ler ou imprimir está em [Modelo-de-dados-do-ERP.pdf](Modelo-de-dados-do-ERP.pdf) (visão geral, o diagrama de cada módulo e o dicionário de todas as tabelas).
+
+### Todas as ligações entre módulos
+
+| De | Para | Chaves estrangeiras |
+|---|---|---|
+| RH e folha | Empresas e filiais | 110 |
+| Comercial, CRM e serviços | Empresas e filiais | 93 |
+| Compras e portal do solicitante | Empresas e filiais | 87 |
+| Estoque e logística | Empresas e filiais | 81 |
+| Comercial, CRM e serviços | Cadastros | 74 |
+| Financeiro, tesouraria e cobrança | Empresas e filiais | 74 |
+| Estoque e logística | Cadastros | 54 |
+| Segurança (perfis e governança de acessos) | Empresas e filiais | 49 |
+| Engenharia (projetos executivos e obras) | Empresas e filiais | 44 |
+| Engenharia de Sistemas (TI) | Empresas e filiais | 43 |
+| Contábil e controladoria | Empresas e filiais | 40 |
+| Compras e portal do solicitante | Cadastros | 37 |
+| Cadastros | Empresas e filiais | 35 |
+| Produção e MRP | Empresas e filiais | 34 |
+| Documentos | Empresas e filiais | 31 |
+| Patrimônio | Empresas e filiais | 31 |
+| Workflow e aprovações | Empresas e filiais | 31 |
+| Comercial, CRM e serviços | Movimentos (pedidos e notas de venda e compra) | 30 |
+| LGPD e compliance | Empresas e filiais | 30 |
+| Projetos e obras | Empresas e filiais | 29 |
+| Fiscal | Empresas e filiais | 26 |
+| Qualidade | Empresas e filiais | 26 |
+| BI | Empresas e filiais | 24 |
+| Contratos e jurídico | Empresas e filiais | 23 |
+| Integrações e importações | Empresas e filiais | 22 |
+| Estoque e logística | Movimentos (pedidos e notas de venda e compra) | 21 |
+| Financeiro, tesouraria e cobrança | Cadastros | 21 |
+| Manutenção e facilities | Empresas e filiais | 21 |
+| Administração corporativa | Empresas e filiais | 20 |
+| Administração técnica | Empresas e filiais | 18 |
+| Inteligência (compromissos, riscos e promessas) | Empresas e filiais | 18 |
+| Patrimônio | Contábil e controladoria | 18 |
+| Produção e MRP | Cadastros | 16 |
+| Fiscal | Cadastros | 15 |
+| Fiscal | Movimentos (pedidos e notas de venda e compra) | 12 |
+| Produção e MRP | Estoque e logística | 12 |
+| Entregas por setor | Empresas e filiais | 11 |
+| Estoque e logística | Contábil e controladoria | 11 |
+| Produção e MRP | Contábil e controladoria | 10 |
+| Projetos e obras | Contábil e controladoria | 9 |
+| Qualidade | Cadastros | 9 |
+| Manutenção e facilities | Cadastros | 8 |
+| Contábil e controladoria | Cadastros | 7 |
+| Fiscal | Financeiro, tesouraria e cobrança | 7 |
+| Inteligência (compromissos, riscos e promessas) | Cadastros | 7 |
+| Marketing, showroom e expansão | Empresas e filiais | 7 |
+| Movimentos (pedidos e notas de venda e compra) | Cadastros | 7 |
+| RH e folha | Cadastros | 7 |
+| Comercial, CRM e serviços | Financeiro, tesouraria e cobrança | 6 |
+| Financeiro, tesouraria e cobrança | Contábil e controladoria | 6 |
+| Projetos e obras | Cadastros | 6 |
+| Qualidade | Estoque e logística | 6 |
+| Engenharia de Sistemas (TI) | Administração técnica | 6 |
+| Comercial, CRM e serviços | Estoque e logística | 5 |
+| Compras e portal do solicitante | Estoque e logística | 5 |
+| Estoque e logística | Compras e portal do solicitante | 5 |
+| Workflow e aprovações | Segurança (perfis e governança de acessos) | 5 |
+| Análise (consultas, cubos e Atlas) | Empresas e filiais | 4 |
+| Compras e portal do solicitante | Comercial, CRM e serviços | 4 |
+| Compras e portal do solicitante | Contábil e controladoria | 4 |
+| Administração corporativa | Contábil e controladoria | 4 |
+| Contratos e jurídico | Cadastros | 4 |
+| Contratos e jurídico | Contábil e controladoria | 4 |
+| Contratos e jurídico | Financeiro, tesouraria e cobrança | 4 |
+| Manutenção e facilities | Estoque e logística | 4 |
+| Patrimônio | Cadastros | 4 |
+| Engenharia (projetos executivos e obras) | Comercial, CRM e serviços | 3 |
+| Inteligência (compromissos, riscos e promessas) | Comercial, CRM e serviços | 3 |
+| Manutenção e facilities | Contábil e controladoria | 3 |
+| Patrimônio | Movimentos (pedidos e notas de venda e compra) | 3 |
+| Plataforma (parâmetros, regras e tabelas) | Empresas e filiais | 3 |
+| Projetos e obras | RH e folha | 3 |
+| Cadastros | Financeiro, tesouraria e cobrança | 2 |
+| Estoque e logística | Engenharia (projetos executivos e obras) | 2 |
+| Estoque e logística | Financeiro, tesouraria e cobrança | 2 |
+| Estoque e logística | Fiscal | 2 |
+| LGPD e compliance | Cadastros | 2 |
+| Movimentos (pedidos e notas de venda e compra) | Estoque e logística | 2 |
+| Movimentos (pedidos e notas de venda e compra) | Empresas e filiais | 2 |
+| Produção e MRP | Compras e portal do solicitante | 2 |
+| Produção e MRP | Manutenção e facilities | 2 |
+| Projetos e obras | Estoque e logística | 2 |
+| RH e folha | Contábil e controladoria | 2 |
+| RH e folha | Integrações e importações | 2 |
+| RH e folha | Segurança (perfis e governança de acessos) | 2 |
+| Workflow e aprovações | Cadastros | 2 |
+| Workflow e aprovações | Contábil e controladoria | 2 |
+| Administração técnica | Integrações e importações | 1 |
+| Administração técnica | Workflow e aprovações | 1 |
+| Cadastros | Comercial, CRM e serviços | 1 |
+| Cadastros | Contábil e controladoria | 1 |
+| Cadastros | Integrações e importações | 1 |
+| Comercial, CRM e serviços | Fiscal | 1 |
+| Comercial, CRM e serviços | Integrações e importações | 1 |
+| Comercial, CRM e serviços | Inteligência (compromissos, riscos e promessas) | 1 |
+| Comercial, CRM e serviços | RH e folha | 1 |
+| Compras e portal do solicitante | Financeiro, tesouraria e cobrança | 1 |
+| Compras e portal do solicitante | Fiscal | 1 |
+| Compras e portal do solicitante | RH e folha | 1 |
+| Compras e portal do solicitante | Segurança (perfis e governança de acessos) | 1 |
+| Contábil e controladoria | Financeiro, tesouraria e cobrança | 1 |
+| Contábil e controladoria | Movimentos (pedidos e notas de venda e compra) | 1 |
+| Administração corporativa | Documentos | 1 |
+| Administração corporativa | RH e folha | 1 |
+| Engenharia (projetos executivos e obras) | Cadastros | 1 |
+| Financeiro, tesouraria e cobrança | RH e folha | 1 |
+| Integrações e importações | RH e folha | 1 |
+| Integrações e importações | Segurança (perfis e governança de acessos) | 1 |
+| Inteligência (compromissos, riscos e promessas) | Estoque e logística | 1 |
+| Contratos e jurídico | Comercial, CRM e serviços | 1 |
+| Contratos e jurídico | Documentos | 1 |
+| Manutenção e facilities | Patrimônio | 1 |
+| Patrimônio | Estoque e logística | 1 |
+| Produção e MRP | Projetos e obras | 1 |
+| Produção e MRP | RH e folha | 1 |
+| Projetos e obras | Comercial, CRM e serviços | 1 |
+| Projetos e obras | Compras e portal do solicitante | 1 |
+| Projetos e obras | Contratos e jurídico | 1 |
+| RH e folha | Documentos | 1 |
+| RH e folha | Projetos e obras | 1 |
+| Engenharia de Sistemas (TI) | RH e folha | 1 |
+| Workflow e aprovações | Comercial, CRM e serviços | 1 |
+| Workflow e aprovações | Engenharia (projetos executivos e obras) | 1 |
 
 ## Tabelas mais referenciadas
 

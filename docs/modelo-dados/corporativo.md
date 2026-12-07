@@ -1,6 +1,6 @@
 # Administração corporativa
 
-19 tabelas, 176 colunas, 38 chaves estrangeiras. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
+19 tabelas, 176 colunas, 38 chaves estrangeiras, em 6 diagramas. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
 
 [← Visão geral](README.md) · [Visualizador interativo](visualizador.html#CORPORATIVO)
 
@@ -28,11 +28,15 @@
 | [`corp_unidade_empresas`](#corp-unidade-empresas) | Corp unidade empresas | 6 |
 | [`corp_unidades`](#corp-unidades) | Corp unidades | 10 |
 
-## Diagrama de entidades e relacionamentos
+## Diagramas de entidades e relacionamentos
 
-Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
+O módulo está dividido em grupos: uma tabela central e as que dependem dela. Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário. As ligações com tabelas de fora do grupo vêm listadas abaixo de cada diagrama. Linha `||--o{`: ligação obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
-![Diagrama ER: Administração corporativa](diagramas/corporativo.svg)
+As ligações com `usuarios` (quem criou, aprovou ou é responsável), `coligadas` (empresa) e `filiais` ficam fora dos desenhos, porque quase toda tabela tem; elas aparecem como FK na caixa e no dicionário.
+
+### 1. corp_centros_resultado e as tabelas que dependem dela
+
+![corp_centros_resultado e as tabelas que dependem dela](diagramas/corporativo-1.svg)
 
 <details><summary>Código do diagrama (Mermaid)</summary>
 
@@ -43,10 +47,6 @@ erDiagram
         varchar codigo UK
         int unidade_id FK
         int pai_id FK
-    }
-    corp_cotacoes {
-        int id PK
-        int usuario_id FK
     }
     corp_cr_centros_custo {
         int id PK
@@ -63,6 +63,131 @@ erDiagram
         int centro_resultado_id FK
         int indicador_id FK
     }
+    corp_centros_resultado |o--o{ corp_centros_resultado : "pai_id"
+    corp_centros_resultado ||--o{ corp_cr_centros_custo : "centro_resultado_id"
+    corp_centros_resultado ||--o{ corp_cr_historico : "centro_resultado_id"
+    corp_centros_resultado ||--o{ corp_cr_indicadores : "centro_resultado_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `corp_centros_resultado.unidade_id` → `corp_unidades` (Administração corporativa); `corp_cr_centros_custo.centro_custo_id` → `centros_custo` (Contábil e controladoria); `corp_cr_historico.centro_custo_id` → `centros_custo` (Contábil e controladoria); `corp_cr_indicadores.indicador_id` → `ctl_indicadores` (Contábil e controladoria).
+
+### 2. corp_politica_versoes e as tabelas que dependem dela
+
+![corp_politica_versoes e as tabelas que dependem dela](diagramas/corporativo-2.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    corp_politica_versoes {
+        int id PK
+        int politica_id FK
+        int autor_id FK
+        int aprovador_id FK
+    }
+    corp_politica_ciencias {
+        int id PK
+        int versao_id FK
+        int usuario_id FK
+        int documento_id FK
+    }
+    corp_politica_visualizacoes {
+        int id PK
+        int versao_id FK
+        int usuario_id FK
+    }
+    corp_politica_versoes ||--o{ corp_politica_ciencias : "versao_id"
+    corp_politica_versoes ||--o{ corp_politica_visualizacoes : "versao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `corp_politica_ciencias.documento_id` → `doc_documentos` (Documentos); `corp_politica_versoes.politica_id` → `corp_politicas` (Administração corporativa).
+
+### 3. corp_unidades e as tabelas que dependem dela
+
+![corp_unidades e as tabelas que dependem dela](diagramas/corporativo-3.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    corp_unidades {
+        int id PK
+        varchar codigo UK
+    }
+    corp_unidade_empresas {
+        int id PK
+        int unidade_id FK
+        int coligada_id FK
+    }
+    corp_unidades ||--o{ corp_unidade_empresas : "unidade_id"
+```
+
+</details>
+
+### 4. corp_grupos e as tabelas que dependem dela
+
+![corp_grupos e as tabelas que dependem dela](diagramas/corporativo-4.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    corp_grupos {
+        int id PK
+        varchar codigo UK
+        int controladora_id FK
+    }
+    corp_grupo_integrantes {
+        int id PK
+        int grupo_id FK
+        int coligada_id FK
+    }
+    corp_grupos ||--o{ corp_grupo_integrantes : "grupo_id"
+```
+
+</details>
+
+### 5. corp_propostas_org e as tabelas que dependem dela
+
+![corp_propostas_org e as tabelas que dependem dela](diagramas/corporativo-5.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    corp_propostas_org {
+        int id PK
+        int coligada_id FK
+        int solicitante_id FK
+        int aprovador_id FK
+    }
+    corp_organograma_versoes {
+        int id PK
+        int coligada_id FK
+        int proposta_id FK
+        int publicada_por_id FK
+    }
+    corp_propostas_org |o--o{ corp_organograma_versoes : "proposta_id"
+```
+
+</details>
+
+### 6. Tabelas sem ligação direta entre si: corp_cotacoes, corp_datas_especiais, corp_expedientes…
+
+![Tabelas sem ligação direta entre si: corp_cotacoes, corp_datas_especiais, corp_expedientes…](diagramas/corporativo-6.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    corp_cotacoes {
+        int id PK
+        int usuario_id FK
+    }
     corp_datas_especiais {
         int id PK
         int filial_id FK
@@ -70,16 +195,6 @@ erDiagram
     corp_expedientes {
         int id PK
         int filial_id FK,UK
-    }
-    corp_grupo_integrantes {
-        int id PK
-        int grupo_id FK
-        int coligada_id FK
-    }
-    corp_grupos {
-        int id PK
-        varchar codigo UK
-        int controladora_id FK
     }
     corp_moedas {
         int id PK
@@ -95,142 +210,28 @@ erDiagram
         int centro_custo_id FK
         int filial_id FK
     }
-    corp_organograma_versoes {
-        int id PK
-        int coligada_id FK
-        int proposta_id FK
-        int publicada_por_id FK
-    }
-    corp_politica_ciencias {
-        int id PK
-        int versao_id FK
-        int usuario_id FK
-        int documento_id FK
-    }
-    corp_politica_versoes {
-        int id PK
-        int politica_id FK
-        int autor_id FK
-        int aprovador_id FK
-    }
-    corp_politica_visualizacoes {
-        int id PK
-        int versao_id FK
-        int usuario_id FK
-    }
     corp_politicas {
         int id PK
         varchar codigo UK
         int aprovador_id FK
     }
-    corp_propostas_org {
-        int id PK
-        int coligada_id FK
-        int solicitante_id FK
-        int aprovador_id FK
-    }
-    corp_unidade_empresas {
-        int id PK
-        int unidade_id FK
-        int coligada_id FK
-    }
-    corp_unidades {
-        int id PK
-        varchar codigo UK
-    }
-    centros_custo {
-        externa contabil
-    }
-    coligadas {
-        externa nucleo
-    }
-    ctl_indicadores {
-        externa contabil
-    }
-    departamentos {
-        externa rh
-    }
-    doc_documentos {
-        externa documentos
-    }
-    filiais {
-        externa nucleo
-    }
-    usuarios {
-        externa nucleo
-    }
-    corp_centros_resultado |o--o{ corp_centros_resultado : "pai_id"
-    corp_unidades |o--o{ corp_centros_resultado : "unidade_id"
-    usuarios |o--o{ corp_cotacoes : "usuario_id"
-    centros_custo ||--o{ corp_cr_centros_custo : "centro_custo_id"
-    corp_centros_resultado ||--o{ corp_cr_centros_custo : "centro_resultado_id"
-    centros_custo ||--o{ corp_cr_historico : "centro_custo_id"
-    corp_centros_resultado ||--o{ corp_cr_historico : "centro_resultado_id"
-    corp_centros_resultado ||--o{ corp_cr_indicadores : "centro_resultado_id"
-    ctl_indicadores ||--o{ corp_cr_indicadores : "indicador_id"
-    filiais |o--o{ corp_datas_especiais : "filial_id"
-    filiais ||--o{ corp_expedientes : "filial_id"
-    coligadas ||--o{ corp_grupo_integrantes : "coligada_id"
-    corp_grupos ||--o{ corp_grupo_integrantes : "grupo_id"
-    coligadas ||--o{ corp_grupos : "controladora_id"
-    centros_custo |o--o{ corp_organograma : "centro_custo_id"
-    usuarios |o--o{ corp_organograma : "chefe_id"
-    coligadas ||--o{ corp_organograma : "coligada_id"
-    departamentos |o--o{ corp_organograma : "departamento_id"
-    filiais |o--o{ corp_organograma : "filial_id"
     corp_organograma |o--o{ corp_organograma : "pai_id"
-    usuarios |o--o{ corp_organograma : "substituto_id"
-    coligadas ||--o{ corp_organograma_versoes : "coligada_id"
-    corp_propostas_org |o--o{ corp_organograma_versoes : "proposta_id"
-    usuarios |o--o{ corp_organograma_versoes : "publicada_por_id"
-    doc_documentos |o--o{ corp_politica_ciencias : "documento_id"
-    usuarios ||--o{ corp_politica_ciencias : "usuario_id"
-    corp_politica_versoes ||--o{ corp_politica_ciencias : "versao_id"
-    usuarios |o--o{ corp_politica_versoes : "aprovador_id"
-    usuarios |o--o{ corp_politica_versoes : "autor_id"
-    corp_politicas ||--o{ corp_politica_versoes : "politica_id"
-    usuarios ||--o{ corp_politica_visualizacoes : "usuario_id"
-    corp_politica_versoes ||--o{ corp_politica_visualizacoes : "versao_id"
-    usuarios |o--o{ corp_politicas : "aprovador_id"
-    usuarios |o--o{ corp_propostas_org : "aprovador_id"
-    coligadas ||--o{ corp_propostas_org : "coligada_id"
-    usuarios ||--o{ corp_propostas_org : "solicitante_id"
-    coligadas ||--o{ corp_unidade_empresas : "coligada_id"
-    corp_unidades ||--o{ corp_unidade_empresas : "unidade_id"
 ```
 
 </details>
+
+Ligações deste grupo com tabelas de fora do desenho: `corp_organograma.centro_custo_id` → `centros_custo` (Contábil e controladoria); `corp_organograma.departamento_id` → `departamentos` (RH e folha).
 
 ## Ligações com outros módulos
 
 | De | Coluna | Para | Módulo |
 |---|---|---|---|
-| `corp_cotacoes` | `usuario_id` | `usuarios` | Empresas e filiais |
 | `corp_cr_centros_custo` | `centro_custo_id` | `centros_custo` | Contábil e controladoria |
 | `corp_cr_historico` | `centro_custo_id` | `centros_custo` | Contábil e controladoria |
 | `corp_cr_indicadores` | `indicador_id` | `ctl_indicadores` | Contábil e controladoria |
-| `corp_datas_especiais` | `filial_id` | `filiais` | Empresas e filiais |
-| `corp_expedientes` | `filial_id` | `filiais` | Empresas e filiais |
-| `corp_grupo_integrantes` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `corp_grupos` | `controladora_id` | `coligadas` | Empresas e filiais |
 | `corp_organograma` | `centro_custo_id` | `centros_custo` | Contábil e controladoria |
-| `corp_organograma` | `chefe_id` | `usuarios` | Empresas e filiais |
-| `corp_organograma` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `corp_organograma` | `departamento_id` | `departamentos` | RH e folha |
-| `corp_organograma` | `filial_id` | `filiais` | Empresas e filiais |
-| `corp_organograma` | `substituto_id` | `usuarios` | Empresas e filiais |
-| `corp_organograma_versoes` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `corp_organograma_versoes` | `publicada_por_id` | `usuarios` | Empresas e filiais |
 | `corp_politica_ciencias` | `documento_id` | `doc_documentos` | Documentos |
-| `corp_politica_ciencias` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `corp_politica_versoes` | `aprovador_id` | `usuarios` | Empresas e filiais |
-| `corp_politica_versoes` | `autor_id` | `usuarios` | Empresas e filiais |
-| `corp_politica_visualizacoes` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `corp_politicas` | `aprovador_id` | `usuarios` | Empresas e filiais |
-| `corp_propostas_org` | `aprovador_id` | `usuarios` | Empresas e filiais |
-| `corp_propostas_org` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `corp_propostas_org` | `solicitante_id` | `usuarios` | Empresas e filiais |
-| `corp_unidade_empresas` | `coligada_id` | `coligadas` | Empresas e filiais |
 
 ## Dicionário das tabelas
 

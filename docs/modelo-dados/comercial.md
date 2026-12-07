@@ -1,6 +1,6 @@
 # Comercial, CRM e serviços
 
-101 tabelas, 1373 colunas, 331 chaves estrangeiras. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
+101 tabelas, 1373 colunas, 331 chaves estrangeiras, em 32 diagramas. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
 
 [← Visão geral](README.md) · [Visualizador interativo](visualizador.html#COMERCIAL)
 
@@ -110,56 +110,162 @@
 | [`srv_triagens`](#srv-triagens) | Srv triagens | 18 |
 | [`srv_visitas`](#srv-visitas) | Srv visitas | 13 |
 
-## Diagrama de entidades e relacionamentos
+## Diagramas de entidades e relacionamentos
 
-Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
+O módulo está dividido em grupos: uma tabela central e as que dependem dela. Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário. As ligações com tabelas de fora do grupo vêm listadas abaixo de cada diagrama. Linha `||--o{`: ligação obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
-![Diagrama ER: Comercial, CRM e serviços](diagramas/comercial.svg)
+As ligações com `usuarios` (quem criou, aprovou ou é responsável), `coligadas` (empresa) e `filiais` ficam fora dos desenhos, porque quase toda tabela tem; elas aparecem como FK na caixa e no dicionário.
+
+### 1. srv_ordens e as tabelas que dependem dela
+
+![srv_ordens e as tabelas que dependem dela](diagramas/comercial-1.svg)
 
 <details><summary>Código do diagrama (Mermaid)</summary>
 
 ```mermaid
 erDiagram
-    cml_ambientes {
-        int id PK
-        int dossie_id FK
-        int marca_id FK
-    }
-    cml_documentos {
-        int id PK
-        int formalizacao_id FK
-    }
-    cml_dossie_especificadores {
-        int id PK
-        int dossie_id FK
-        int parceiro_id FK
-    }
-    cml_dossies {
+    srv_ordens {
         int id PK
         int coligada_id FK
-        varchar codigo UK
+        int filial_id FK
         int cliente_id FK
-        int arquiteto_id FK
-        int responsavel_comercial_id FK
+        int chamado_id FK
+        int orcamento_id FK
+        int servico_id FK
+        int garantia_id FK
+        int tecnico_id FK
+        int local_id FK
     }
-    cml_eventos {
+    srv_aceites {
         int id PK
-        int formalizacao_id FK
-        int usuario_id FK
+        int os_id FK
+        int solicitado_por_id FK
     }
-    cml_execucoes {
+    srv_execucoes {
         int id PK
-        int formalizacao_id FK
-        int ambiente_id FK
-        int transportadora_id FK
+        int os_id FK
+        int tecnico_id FK
+        int checklist_id FK
     }
-    cml_formalizacao_itens {
+    srv_faturamentos {
         int id PK
-        int formalizacao_id FK
-        int ambiente_id FK
+        int coligada_id FK
+        int filial_id FK
+        int os_id FK
+        int tomador_id FK
+        int condicao_pagamento_id FK
+        int natureza_id FK
+        int nfse_id FK
+    }
+    srv_os_atividades {
+        int id PK
+        int os_id FK
+        int servico_id FK
+    }
+    srv_os_materiais {
+        int id PK
+        int os_id FK
         int produto_id FK
-        int fornecedor_id FK
+        int substitui_produto_id FK
     }
+    srv_triagens {
+        int id PK
+        int chamado_id FK,UK
+        int garantia_id FK
+        int tecnico_id FK
+        int orcamento_id FK
+        int os_id FK
+    }
+    srv_acoes_offline {
+        int id PK
+        varchar chave UK
+        int os_id FK
+    }
+    srv_ordens ||--o{ srv_aceites : "os_id"
+    srv_ordens ||--o{ srv_execucoes : "os_id"
+    srv_ordens ||--o{ srv_faturamentos : "os_id"
+    srv_ordens ||--o{ srv_os_atividades : "os_id"
+    srv_ordens ||--o{ srv_os_materiais : "os_id"
+    srv_ordens |o--o{ srv_triagens : "os_id"
+    srv_ordens ||--o{ srv_acoes_offline : "os_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `srv_execucoes.checklist_id` → `srv_checklists` (Comercial, CRM e serviços); `srv_execucoes.tecnico_id` → `srv_tecnicos` (Comercial, CRM e serviços); `srv_faturamentos.condicao_pagamento_id` → `condicoes_pagamento` (Cadastros); `srv_faturamentos.natureza_id` → `naturezas_financeiras` (Cadastros); `srv_faturamentos.nfse_id` → `fis_nfse` (Fiscal); `srv_faturamentos.tomador_id` → `parceiros` (Cadastros); `srv_ordens.chamado_id` → `srv_chamados` (Comercial, CRM e serviços); `srv_ordens.cliente_id` → `parceiros` (Cadastros); `srv_ordens.garantia_id` → `srv_garantias` (Comercial, CRM e serviços); `srv_ordens.local_id` → `locais_estoque` (Estoque e logística); `srv_ordens.orcamento_id` → `srv_orcamentos` (Comercial, CRM e serviços); `srv_ordens.servico_id` → `srv_catalogo` (Comercial, CRM e serviços); `srv_ordens.tecnico_id` → `srv_tecnicos` (Comercial, CRM e serviços); `srv_os_atividades.servico_id` → `srv_catalogo` (Comercial, CRM e serviços); `srv_os_materiais.produto_id` → `produtos` (Cadastros); `srv_os_materiais.substitui_produto_id` → `produtos` (Cadastros); `srv_triagens.chamado_id` → `srv_chamados` (Comercial, CRM e serviços); `srv_triagens.garantia_id` → `srv_garantias` (Comercial, CRM e serviços); `srv_triagens.orcamento_id` → `srv_orcamentos` (Comercial, CRM e serviços); `srv_triagens.tecnico_id` → `srv_tecnicos` (Comercial, CRM e serviços).
+
+### 2. srv_ordens e as tabelas que dependem dela
+
+![srv_ordens e as tabelas que dependem dela](diagramas/comercial-2.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    srv_ordens {
+        int id PK
+        int coligada_id FK
+        int filial_id FK
+        int cliente_id FK
+        int chamado_id FK
+        int orcamento_id FK
+        int servico_id FK
+        int garantia_id FK
+        int tecnico_id FK
+        int local_id FK
+    }
+    srv_os_campo {
+        int id PK
+        int os_id FK,UK
+        int despachada_por_id FK
+        int validacao_por_id FK
+    }
+    srv_os_visitas_campo {
+        int id PK
+        int os_id FK
+        int tecnico_id FK
+    }
+    srv_pesquisas_satisfacao {
+        int id PK
+        int coligada_id FK
+        int os_id FK,UK
+        int chamado_id FK
+        int cliente_id FK
+    }
+    srv_previsitas {
+        int id PK
+        int os_id FK
+    }
+    srv_relatorios_os {
+        int id PK
+        int os_id FK
+    }
+    srv_visitas {
+        int id PK
+        int tecnico_id FK
+        int os_id FK
+        int cliente_id FK
+    }
+    srv_ordens ||--o{ srv_os_campo : "os_id"
+    srv_ordens ||--o{ srv_os_visitas_campo : "os_id"
+    srv_ordens ||--o{ srv_pesquisas_satisfacao : "os_id"
+    srv_ordens ||--o{ srv_previsitas : "os_id"
+    srv_ordens ||--o{ srv_relatorios_os : "os_id"
+    srv_ordens |o--o{ srv_visitas : "os_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `srv_ordens.chamado_id` → `srv_chamados` (Comercial, CRM e serviços); `srv_ordens.cliente_id` → `parceiros` (Cadastros); `srv_ordens.garantia_id` → `srv_garantias` (Comercial, CRM e serviços); `srv_ordens.local_id` → `locais_estoque` (Estoque e logística); `srv_ordens.orcamento_id` → `srv_orcamentos` (Comercial, CRM e serviços); `srv_ordens.servico_id` → `srv_catalogo` (Comercial, CRM e serviços); `srv_ordens.tecnico_id` → `srv_tecnicos` (Comercial, CRM e serviços); `srv_os_visitas_campo.tecnico_id` → `srv_tecnicos` (Comercial, CRM e serviços); `srv_pesquisas_satisfacao.chamado_id` → `srv_chamados` (Comercial, CRM e serviços); `srv_pesquisas_satisfacao.cliente_id` → `parceiros` (Cadastros); `srv_visitas.cliente_id` → `parceiros` (Cadastros); `srv_visitas.tecnico_id` → `srv_tecnicos` (Comercial, CRM e serviços).
+
+### 3. cml_formalizacoes e as tabelas que dependem dela
+
+![cml_formalizacoes e as tabelas que dependem dela](diagramas/comercial-3.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     cml_formalizacoes {
         int id PK
         int coligada_id FK
@@ -182,17 +288,48 @@ erDiagram
         int movimento_id FK
         int formalizacao_origem_id FK
     }
-    cml_lojas {
+    srv_chamados {
         int id PK
-        varchar codigo UK
-        int filial_id FK
-        int responsavel_id FK
-    }
-    cml_marcas {
-        int id PK
-        varchar codigo UK
         int coligada_id FK
-        int fornecedor_padrao_id FK
+        int filial_id FK
+        int cliente_id FK
+        int produto_id FK
+        int servico_id FK
+        int nf_origem_id FK
+        int formalizacao_id FK
+        int responsavel_id FK
+        int politica_id FK
+        int chamado_anterior_id FK
+    }
+    crm_contratos {
+        int id PK
+        int coligada_id FK
+        int filial_id FK
+        int contrato_anterior_id FK
+        int cliente_id FK
+        int formalizacao_id FK
+    }
+    cml_documentos {
+        int id PK
+        int formalizacao_id FK
+    }
+    cml_eventos {
+        int id PK
+        int formalizacao_id FK
+        int usuario_id FK
+    }
+    cml_execucoes {
+        int id PK
+        int formalizacao_id FK
+        int ambiente_id FK
+        int transportadora_id FK
+    }
+    cml_formalizacao_itens {
+        int id PK
+        int formalizacao_id FK
+        int ambiente_id FK
+        int produto_id FK
+        int fornecedor_id FK
     }
     cml_medicoes {
         int id PK
@@ -200,11 +337,51 @@ erDiagram
         int ambiente_id FK
         int aprovada_por FK
     }
-    cml_orcamentos_externos {
+    cml_formalizacoes |o--o{ cml_formalizacoes : "formalizacao_origem_id"
+    srv_chamados |o--o{ srv_chamados : "chamado_anterior_id"
+    cml_formalizacoes |o--o{ srv_chamados : "formalizacao_id"
+    crm_contratos |o--o{ crm_contratos : "contrato_anterior_id"
+    cml_formalizacoes |o--o{ crm_contratos : "formalizacao_id"
+    cml_formalizacoes ||--o{ cml_documentos : "formalizacao_id"
+    cml_formalizacoes ||--o{ cml_eventos : "formalizacao_id"
+    cml_formalizacoes ||--o{ cml_execucoes : "formalizacao_id"
+    cml_formalizacoes ||--o{ cml_formalizacao_itens : "formalizacao_id"
+    cml_formalizacoes ||--o{ cml_medicoes : "formalizacao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `cml_execucoes.ambiente_id` → `cml_ambientes` (Comercial, CRM e serviços); `cml_execucoes.transportadora_id` → `parceiros` (Cadastros); `cml_formalizacao_itens.ambiente_id` → `cml_ambientes` (Comercial, CRM e serviços); `cml_formalizacao_itens.fornecedor_id` → `parceiros` (Cadastros); `cml_formalizacao_itens.produto_id` → `produtos` (Cadastros); `cml_formalizacoes.cliente_id` → `parceiros` (Cadastros); `cml_formalizacoes.condicao_pagamento_id` → `condicoes_pagamento` (Cadastros); `cml_formalizacoes.contratante_id` → `parceiros` (Cadastros); `cml_formalizacoes.destinatario_id` → `parceiros` (Cadastros); `cml_formalizacoes.dossie_id` → `cml_dossies` (Comercial, CRM e serviços); `cml_formalizacoes.loja_id` → `cml_lojas` (Comercial, CRM e serviços); `cml_formalizacoes.marca_id` → `cml_marcas` (Comercial, CRM e serviços); `cml_formalizacoes.movimento_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `cml_formalizacoes.orcamento_crm_id` → `crm_orcamentos` (Comercial, CRM e serviços); `cml_formalizacoes.orcamento_externo_id` → `cml_orcamentos_externos` (Comercial, CRM e serviços); `cml_formalizacoes.responsavel_financeiro_id` → `parceiros` (Cadastros); `cml_formalizacoes.tabela_preco_id` → `tabelas_preco` (Movimentos (pedidos e notas de venda e compra)); `cml_medicoes.ambiente_id` → `cml_ambientes` (Comercial, CRM e serviços); `crm_contratos.cliente_id` → `parceiros` (Cadastros); `srv_chamados.cliente_id` → `parceiros` (Cadastros); `srv_chamados.nf_origem_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `srv_chamados.politica_id` → `srv_sla_politicas` (Comercial, CRM e serviços); `srv_chamados.produto_id` → `produtos` (Cadastros); `srv_chamados.servico_id` → `srv_catalogo` (Comercial, CRM e serviços).
+
+### 4. cml_formalizacoes e as tabelas que dependem dela
+
+![cml_formalizacoes e as tabelas que dependem dela](diagramas/comercial-4.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    cml_formalizacoes {
         int id PK
-        int sistema_id FK
-        int cliente_id FK
+        int coligada_id FK
+        int filial_id FK
+        int dossie_id FK
         int marca_id FK
+        int loja_id FK
+        int cliente_id FK
+        int contratante_id FK
+        int responsavel_financeiro_id FK
+        int destinatario_id FK
+        int vendedor_id FK
+        int orcamento_externo_id FK
+        int orcamento_crm_id FK
+        int tabela_preco_id FK
+        int condicao_pagamento_id FK
+        int margem_aprovada_por FK
+        int liberacao_comercial_por FK
+        int liberacao_financeira_por FK
+        int movimento_id FK
+        int formalizacao_origem_id FK
     }
     cml_participantes {
         int id PK
@@ -219,10 +396,6 @@ erDiagram
         int assumida_por_id FK
         int resolvida_por_id FK
     }
-    cml_politicas_comissao {
-        int id PK
-        int marca_id FK
-    }
     cml_revisoes_tecnicas {
         int id PK
         int formalizacao_id FK
@@ -230,45 +403,91 @@ erDiagram
         int revisor_id FK
         int aditivo_id FK
     }
-    crm_alcadas_desconto {
+    cml_formalizacoes |o--o{ cml_formalizacoes : "formalizacao_origem_id"
+    cml_formalizacoes ||--o{ cml_participantes : "formalizacao_id"
+    cml_formalizacoes ||--o{ cml_pendencias : "formalizacao_id"
+    cml_formalizacoes |o--o{ cml_revisoes_tecnicas : "aditivo_id"
+    cml_formalizacoes ||--o{ cml_revisoes_tecnicas : "formalizacao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `cml_formalizacoes.cliente_id` → `parceiros` (Cadastros); `cml_formalizacoes.condicao_pagamento_id` → `condicoes_pagamento` (Cadastros); `cml_formalizacoes.contratante_id` → `parceiros` (Cadastros); `cml_formalizacoes.destinatario_id` → `parceiros` (Cadastros); `cml_formalizacoes.dossie_id` → `cml_dossies` (Comercial, CRM e serviços); `cml_formalizacoes.loja_id` → `cml_lojas` (Comercial, CRM e serviços); `cml_formalizacoes.marca_id` → `cml_marcas` (Comercial, CRM e serviços); `cml_formalizacoes.movimento_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `cml_formalizacoes.orcamento_crm_id` → `crm_orcamentos` (Comercial, CRM e serviços); `cml_formalizacoes.orcamento_externo_id` → `cml_orcamentos_externos` (Comercial, CRM e serviços); `cml_formalizacoes.responsavel_financeiro_id` → `parceiros` (Cadastros); `cml_formalizacoes.tabela_preco_id` → `tabelas_preco` (Movimentos (pedidos e notas de venda e compra)); `cml_participantes.parceiro_id` → `parceiros` (Cadastros); `cml_revisoes_tecnicas.ambiente_id` → `cml_ambientes` (Comercial, CRM e serviços).
+
+### 5. srv_chamados e as tabelas que dependem dela
+
+![srv_chamados e as tabelas que dependem dela](diagramas/comercial-5.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    srv_chamados {
         int id PK
         int coligada_id FK
-        int aprovador_id FK
+        int filial_id FK
+        int cliente_id FK
+        int produto_id FK
+        int servico_id FK
+        int nf_origem_id FK
+        int formalizacao_id FK
+        int responsavel_id FK
+        int politica_id FK
+        int chamado_anterior_id FK
     }
-    crm_atividades {
+    srv_orcamentos {
         int id PK
         int coligada_id FK
-        int usuario_id FK
+        int filial_id FK
+        int cliente_id FK
+        int chamado_id FK
     }
+    ptl_avaliacoes {
+        int id PK
+        int conta_id FK
+        int parceiro_id FK
+        int coligada_id FK
+        int movimento_id FK
+        int chamado_id FK
+        int chamado_gerado_id FK
+    }
+    srv_chamado_eventos {
+        int id PK
+        int chamado_id FK
+    }
+    srv_escalonamentos {
+        int id PK
+        int chamado_id FK
+    }
+    srv_garantia_ocorrencias {
+        int id PK
+        int garantia_id FK
+        int chamado_id FK
+    }
+    srv_chamados |o--o{ srv_chamados : "chamado_anterior_id"
+    srv_chamados |o--o{ srv_orcamentos : "chamado_id"
+    srv_chamados |o--o{ ptl_avaliacoes : "chamado_gerado_id"
+    srv_chamados |o--o{ ptl_avaliacoes : "chamado_id"
+    srv_chamados ||--o{ srv_chamado_eventos : "chamado_id"
+    srv_chamados ||--o{ srv_escalonamentos : "chamado_id"
+    srv_chamados |o--o{ srv_garantia_ocorrencias : "chamado_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `ptl_avaliacoes.conta_id` → `ptl_contas` (Comercial, CRM e serviços); `ptl_avaliacoes.movimento_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `ptl_avaliacoes.parceiro_id` → `parceiros` (Cadastros); `srv_chamados.cliente_id` → `parceiros` (Cadastros); `srv_chamados.formalizacao_id` → `cml_formalizacoes` (Comercial, CRM e serviços); `srv_chamados.nf_origem_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `srv_chamados.politica_id` → `srv_sla_politicas` (Comercial, CRM e serviços); `srv_chamados.produto_id` → `produtos` (Cadastros); `srv_chamados.servico_id` → `srv_catalogo` (Comercial, CRM e serviços); `srv_garantia_ocorrencias.garantia_id` → `srv_garantias` (Comercial, CRM e serviços); `srv_orcamentos.cliente_id` → `parceiros` (Cadastros).
+
+### 6. crm_canais e as tabelas que dependem dela
+
+![crm_canais e as tabelas que dependem dela](diagramas/comercial-6.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     crm_canais {
         int id PK
         int coligada_id FK
-    }
-    crm_carga_notas {
-        int id PK
-        int carga_id FK
-        int nota_id FK
-    }
-    crm_cargas {
-        int id PK
-        int filial_id FK
-        int transportadora_id FK
-    }
-    crm_carteiras {
-        int id PK
-        int coligada_id FK
-        int vendedor_id FK
-        int cliente_id FK
-    }
-    crm_catalogo_clientes {
-        int id PK
-        int catalogo_id FK
-        int cliente_id FK
-    }
-    crm_catalogo_itens {
-        int id PK
-        int catalogo_id FK
-        int produto_id FK
     }
     crm_catalogos {
         int id PK
@@ -277,90 +496,12 @@ erDiagram
         int tabela_preco_id FK
         int condicao_pagamento_id FK
     }
-    crm_comissao_pagamentos {
-        int id PK
-        int coligada_id FK
-        int filial_id FK
-        int favorecido_id FK
-        int usuario_id FK
-    }
-    crm_comissoes {
-        int id PK
-        int coligada_id FK
-        int filial_id FK
-    }
-    crm_contrato_reajustes {
-        int id PK
-        int contrato_id FK
-        int usuario_id FK
-    }
-    crm_contratos {
-        int id PK
-        int coligada_id FK
-        int filial_id FK
-        int contrato_anterior_id FK
-        int cliente_id FK
-        int formalizacao_id FK
-    }
-    crm_equipe_membros {
-        int id PK
-        int equipe_id FK
-        int vendedor_id FK
-    }
     crm_equipes {
         int id PK
         int coligada_id FK
         int canal_id FK
         int regiao_id FK
         int gerente_id FK
-    }
-    crm_estagios {
-        int id PK
-        int coligada_id FK
-    }
-    crm_eventos {
-        int id PK
-        int coligada_id FK
-        int usuario_id FK
-    }
-    crm_faturamentos {
-        int id PK
-        int filial_id FK
-        int nota_id FK
-        int cliente_id FK
-        int usuario_id FK
-    }
-    crm_fichas_arquiteto {
-        int id PK
-        int coligada_id FK
-        int parceiro_id FK
-    }
-    crm_garantias_item {
-        int id PK
-        int coligada_id FK
-        int nota_id FK
-        int movimento_item_id FK,UK
-        int garantia_id FK
-        int politica_id FK
-    }
-    crm_leads {
-        int id PK
-        int coligada_id FK
-        int filial_id FK
-        int canal_id FK
-        int vendedor_id FK
-        int cliente_id FK
-    }
-    crm_metas {
-        int id PK
-        int coligada_id FK
-        int vendedor_id FK
-        int equipe_id FK
-    }
-    crm_oportunidade_produtos {
-        int id PK
-        int oportunidade_id FK
-        int produto_id FK
     }
     crm_oportunidades {
         int id PK
@@ -374,12 +515,6 @@ erDiagram
         int estagio_id FK
         int tabela_preco_id FK
         int movimento_id FK
-    }
-    crm_orcamento_itens {
-        int id PK
-        int orcamento_id FK
-        int produto_id FK
-        int configuracao_id FK
     }
     crm_orcamentos {
         int id PK
@@ -395,12 +530,22 @@ erDiagram
         int aprovado_por FK
         int movimento_id FK
     }
-    crm_pedidos_b2b {
+    crm_leads {
         int id PK
-        int catalogo_id FK
+        int coligada_id FK
+        int filial_id FK
+        int canal_id FK
+        int vendedor_id FK
+        int cliente_id FK
+    }
+    crm_simulacoes {
+        int id PK
+        int coligada_id FK
         int filial_id FK
         int cliente_id FK
-        int movimento_id FK
+        int canal_id FK
+        int tabela_preco_id FK
+        int usuario_id FK
     }
     crm_politicas_desconto {
         int id PK
@@ -408,6 +553,840 @@ erDiagram
         int produto_id FK
         int grupo_estoque_id FK
         int canal_id FK
+    }
+    crm_canais |o--o{ crm_catalogos : "canal_id"
+    crm_canais |o--o{ crm_equipes : "canal_id"
+    crm_canais |o--o{ crm_oportunidades : "canal_id"
+    crm_equipes |o--o{ crm_oportunidades : "equipe_id"
+    crm_leads |o--o{ crm_oportunidades : "lead_id"
+    crm_canais |o--o{ crm_orcamentos : "canal_id"
+    crm_oportunidades |o--o{ crm_orcamentos : "oportunidade_id"
+    crm_orcamentos |o--o{ crm_orcamentos : "orcamento_anterior_id"
+    crm_canais |o--o{ crm_leads : "canal_id"
+    crm_canais |o--o{ crm_simulacoes : "canal_id"
+    crm_canais |o--o{ crm_politicas_desconto : "canal_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `crm_catalogos.condicao_pagamento_id` → `condicoes_pagamento` (Cadastros); `crm_catalogos.tabela_preco_id` → `tabelas_preco` (Movimentos (pedidos e notas de venda e compra)); `crm_equipes.regiao_id` → `regioes` (Cadastros); `crm_leads.cliente_id` → `parceiros` (Cadastros); `crm_leads.vendedor_id` → `vendedores` (Cadastros); `crm_oportunidades.cliente_id` → `parceiros` (Cadastros); `crm_oportunidades.estagio_id` → `crm_estagios` (Comercial, CRM e serviços); `crm_oportunidades.movimento_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `crm_oportunidades.tabela_preco_id` → `tabelas_preco` (Movimentos (pedidos e notas de venda e compra)); `crm_oportunidades.vendedor_id` → `vendedores` (Cadastros); `crm_orcamentos.cliente_id` → `parceiros` (Cadastros); `crm_orcamentos.condicao_pagamento_id` → `condicoes_pagamento` (Cadastros); `crm_orcamentos.movimento_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `crm_orcamentos.tabela_preco_id` → `tabelas_preco` (Movimentos (pedidos e notas de venda e compra)); `crm_orcamentos.vendedor_id` → `vendedores` (Cadastros); `crm_politicas_desconto.grupo_estoque_id` → `grupos_estoque` (Cadastros); `crm_politicas_desconto.produto_id` → `produtos` (Cadastros); `crm_simulacoes.cliente_id` → `parceiros` (Cadastros); `crm_simulacoes.tabela_preco_id` → `tabelas_preco` (Movimentos (pedidos e notas de venda e compra)).
+
+### 7. ptl_contas e as tabelas que dependem dela
+
+![ptl_contas e as tabelas que dependem dela](diagramas/comercial-7.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    ptl_contas {
+        int id PK
+        int parceiro_id FK
+        int coligada_id FK
+        int filial_id FK
+        int convidado_por FK
+    }
+    ptl_carrinhos {
+        int id PK
+        int conta_id FK
+        int cupom_id FK
+        int endereco_entrega_id FK
+    }
+    ptl_devolucoes {
+        int id PK
+        int conta_id FK
+        int parceiro_id FK
+        int movimento_id FK
+        int devolucao_movimento_id FK
+        int decidido_por FK
+    }
+    ptl_pedidos {
+        int id PK
+        int conta_id FK
+        int carrinho_id FK
+        int movimento_id FK,UK
+        int cupom_id FK
+        int transportadora_id FK
+    }
+    ptl_alteracoes_cadastro {
+        int id PK
+        int conta_id FK
+        int parceiro_id FK
+        int decidido_por FK
+    }
+    ptl_pre_cadastros {
+        int id PK
+        int parceiro_id FK
+        int conta_id FK
+        int decidido_por FK
+    }
+    ptl_sessoes {
+        int id PK
+        varchar jti UK
+        int conta_id FK
+    }
+    ptl_contas ||--o{ ptl_carrinhos : "conta_id"
+    ptl_contas ||--o{ ptl_devolucoes : "conta_id"
+    ptl_carrinhos ||--o{ ptl_pedidos : "carrinho_id"
+    ptl_contas ||--o{ ptl_pedidos : "conta_id"
+    ptl_contas ||--o{ ptl_alteracoes_cadastro : "conta_id"
+    ptl_contas |o--o{ ptl_pre_cadastros : "conta_id"
+    ptl_contas ||--o{ ptl_sessoes : "conta_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `ptl_alteracoes_cadastro.parceiro_id` → `parceiros` (Cadastros); `ptl_carrinhos.cupom_id` → `ptl_cupons` (Comercial, CRM e serviços); `ptl_carrinhos.endereco_entrega_id` → `cad_enderecos` (Cadastros); `ptl_contas.parceiro_id` → `parceiros` (Cadastros); `ptl_devolucoes.devolucao_movimento_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `ptl_devolucoes.movimento_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `ptl_devolucoes.parceiro_id` → `parceiros` (Cadastros); `ptl_pedidos.cupom_id` → `ptl_cupons` (Comercial, CRM e serviços); `ptl_pedidos.movimento_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `ptl_pedidos.transportadora_id` → `parceiros` (Cadastros); `ptl_pre_cadastros.parceiro_id` → `parceiros` (Cadastros).
+
+### 8. srv_catalogo e as tabelas que dependem dela
+
+![srv_catalogo e as tabelas que dependem dela](diagramas/comercial-8.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    srv_catalogo {
+        int id PK
+        int coligada_id FK
+        int checklist_id FK
+    }
+    srv_garantias {
+        int id PK
+        int coligada_id FK
+        int cliente_id FK
+        int servico_id FK
+        int produto_id FK
+    }
+    srv_catalogo_componentes {
+        int id PK
+        int servico_id FK
+        int produto_id FK
+    }
+    srv_faturamento_itens {
+        int id PK
+        int faturamento_id FK
+        int servico_id FK
+        int produto_id FK
+    }
+    srv_orcamento_itens {
+        int id PK
+        int orcamento_id FK
+        int servico_id FK
+        int produto_id FK
+    }
+    srv_catalogo |o--o{ srv_garantias : "servico_id"
+    srv_catalogo ||--o{ srv_catalogo_componentes : "servico_id"
+    srv_catalogo |o--o{ srv_faturamento_itens : "servico_id"
+    srv_catalogo |o--o{ srv_orcamento_itens : "servico_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `srv_catalogo.checklist_id` → `srv_checklists` (Comercial, CRM e serviços); `srv_catalogo_componentes.produto_id` → `produtos` (Cadastros); `srv_faturamento_itens.faturamento_id` → `srv_faturamentos` (Comercial, CRM e serviços); `srv_faturamento_itens.produto_id` → `produtos` (Cadastros); `srv_garantias.cliente_id` → `parceiros` (Cadastros); `srv_garantias.produto_id` → `produtos` (Cadastros); `srv_orcamento_itens.orcamento_id` → `srv_orcamentos` (Comercial, CRM e serviços); `srv_orcamento_itens.produto_id` → `produtos` (Cadastros).
+
+### 9. cml_marcas e as tabelas que dependem dela
+
+![cml_marcas e as tabelas que dependem dela](diagramas/comercial-9.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    cml_marcas {
+        int id PK
+        varchar codigo UK
+        int coligada_id FK
+        int fornecedor_padrao_id FK
+    }
+    cml_ambientes {
+        int id PK
+        int dossie_id FK
+        int marca_id FK
+    }
+    cml_orcamentos_externos {
+        int id PK
+        int sistema_id FK
+        int cliente_id FK
+        int marca_id FK
+    }
+    cml_politicas_comissao {
+        int id PK
+        int marca_id FK
+    }
+    cml_marcas |o--o{ cml_ambientes : "marca_id"
+    cml_marcas |o--o{ cml_orcamentos_externos : "marca_id"
+    cml_marcas |o--o{ cml_politicas_comissao : "marca_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `cml_ambientes.dossie_id` → `cml_dossies` (Comercial, CRM e serviços); `cml_marcas.fornecedor_padrao_id` → `parceiros` (Cadastros); `cml_orcamentos_externos.cliente_id` → `parceiros` (Cadastros); `cml_orcamentos_externos.sistema_id` → `int_sistemas` (Integrações e importações).
+
+### 10. srv_garantias e as tabelas que dependem dela
+
+![srv_garantias e as tabelas que dependem dela](diagramas/comercial-10.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    srv_garantias {
+        int id PK
+        int coligada_id FK
+        int cliente_id FK
+        int servico_id FK
+        int produto_id FK
+    }
+    crm_garantias_item {
+        int id PK
+        int coligada_id FK
+        int nota_id FK
+        int movimento_item_id FK,UK
+        int garantia_id FK
+        int politica_id FK
+    }
+    srv_garantias ||--o{ crm_garantias_item : "garantia_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `crm_garantias_item.movimento_item_id` → `movimento_itens` (Movimentos (pedidos e notas de venda e compra)); `crm_garantias_item.nota_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `crm_garantias_item.politica_id` → `crm_politicas_garantia` (Comercial, CRM e serviços); `srv_garantias.cliente_id` → `parceiros` (Cadastros); `srv_garantias.produto_id` → `produtos` (Cadastros); `srv_garantias.servico_id` → `srv_catalogo` (Comercial, CRM e serviços).
+
+### 11. cml_dossies e as tabelas que dependem dela
+
+![cml_dossies e as tabelas que dependem dela](diagramas/comercial-11.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    cml_dossies {
+        int id PK
+        int coligada_id FK
+        varchar codigo UK
+        int cliente_id FK
+        int arquiteto_id FK
+        int responsavel_comercial_id FK
+    }
+    cml_dossie_especificadores {
+        int id PK
+        int dossie_id FK
+        int parceiro_id FK
+    }
+    cml_dossies ||--o{ cml_dossie_especificadores : "dossie_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `cml_dossie_especificadores.parceiro_id` → `parceiros` (Cadastros); `cml_dossies.arquiteto_id` → `parceiros` (Cadastros); `cml_dossies.cliente_id` → `parceiros` (Cadastros).
+
+### 12. crm_catalogos e as tabelas que dependem dela
+
+![crm_catalogos e as tabelas que dependem dela](diagramas/comercial-12.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    crm_catalogos {
+        int id PK
+        int coligada_id FK
+        int canal_id FK
+        int tabela_preco_id FK
+        int condicao_pagamento_id FK
+    }
+    crm_catalogo_clientes {
+        int id PK
+        int catalogo_id FK
+        int cliente_id FK
+    }
+    crm_catalogo_itens {
+        int id PK
+        int catalogo_id FK
+        int produto_id FK
+    }
+    crm_pedidos_b2b {
+        int id PK
+        int catalogo_id FK
+        int filial_id FK
+        int cliente_id FK
+        int movimento_id FK
+    }
+    crm_catalogos ||--o{ crm_catalogo_clientes : "catalogo_id"
+    crm_catalogos ||--o{ crm_catalogo_itens : "catalogo_id"
+    crm_catalogos ||--o{ crm_pedidos_b2b : "catalogo_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `crm_catalogo_clientes.cliente_id` → `parceiros` (Cadastros); `crm_catalogo_itens.produto_id` → `produtos` (Cadastros); `crm_catalogos.canal_id` → `crm_canais` (Comercial, CRM e serviços); `crm_catalogos.condicao_pagamento_id` → `condicoes_pagamento` (Cadastros); `crm_catalogos.tabela_preco_id` → `tabelas_preco` (Movimentos (pedidos e notas de venda e compra)); `crm_pedidos_b2b.cliente_id` → `parceiros` (Cadastros); `crm_pedidos_b2b.movimento_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)).
+
+### 13. crm_equipes e as tabelas que dependem dela
+
+![crm_equipes e as tabelas que dependem dela](diagramas/comercial-13.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    crm_equipes {
+        int id PK
+        int coligada_id FK
+        int canal_id FK
+        int regiao_id FK
+        int gerente_id FK
+    }
+    crm_equipe_membros {
+        int id PK
+        int equipe_id FK
+        int vendedor_id FK
+    }
+    crm_metas {
+        int id PK
+        int coligada_id FK
+        int vendedor_id FK
+        int equipe_id FK
+    }
+    crm_equipes ||--o{ crm_equipe_membros : "equipe_id"
+    crm_equipes |o--o{ crm_metas : "equipe_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `crm_equipe_membros.vendedor_id` → `vendedores` (Cadastros); `crm_equipes.canal_id` → `crm_canais` (Comercial, CRM e serviços); `crm_equipes.regiao_id` → `regioes` (Cadastros); `crm_metas.vendedor_id` → `vendedores` (Cadastros).
+
+### 14. crm_oportunidades e as tabelas que dependem dela
+
+![crm_oportunidades e as tabelas que dependem dela](diagramas/comercial-14.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    crm_oportunidades {
+        int id PK
+        int coligada_id FK
+        int filial_id FK
+        int cliente_id FK
+        int lead_id FK
+        int vendedor_id FK
+        int equipe_id FK
+        int canal_id FK
+        int estagio_id FK
+        int tabela_preco_id FK
+        int movimento_id FK
+    }
+    crm_oportunidade_produtos {
+        int id PK
+        int oportunidade_id FK
+        int produto_id FK
+    }
+    crm_oportunidades ||--o{ crm_oportunidade_produtos : "oportunidade_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `crm_oportunidade_produtos.produto_id` → `produtos` (Cadastros); `crm_oportunidades.canal_id` → `crm_canais` (Comercial, CRM e serviços); `crm_oportunidades.cliente_id` → `parceiros` (Cadastros); `crm_oportunidades.equipe_id` → `crm_equipes` (Comercial, CRM e serviços); `crm_oportunidades.estagio_id` → `crm_estagios` (Comercial, CRM e serviços); `crm_oportunidades.lead_id` → `crm_leads` (Comercial, CRM e serviços); `crm_oportunidades.movimento_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `crm_oportunidades.tabela_preco_id` → `tabelas_preco` (Movimentos (pedidos e notas de venda e compra)); `crm_oportunidades.vendedor_id` → `vendedores` (Cadastros).
+
+### 15. crm_orcamentos e as tabelas que dependem dela
+
+![crm_orcamentos e as tabelas que dependem dela](diagramas/comercial-15.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    crm_orcamentos {
+        int id PK
+        int coligada_id FK
+        int filial_id FK
+        int orcamento_anterior_id FK
+        int oportunidade_id FK
+        int cliente_id FK
+        int vendedor_id FK
+        int canal_id FK
+        int tabela_preco_id FK
+        int condicao_pagamento_id FK
+        int aprovado_por FK
+        int movimento_id FK
+    }
+    crm_orcamento_itens {
+        int id PK
+        int orcamento_id FK
+        int produto_id FK
+        int configuracao_id FK
+    }
+    crm_orcamentos |o--o{ crm_orcamentos : "orcamento_anterior_id"
+    crm_orcamentos ||--o{ crm_orcamento_itens : "orcamento_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `crm_orcamento_itens.configuracao_id` → `int_configuracoes` (Inteligência (compromissos, riscos e promessas)); `crm_orcamento_itens.produto_id` → `produtos` (Cadastros); `crm_orcamentos.canal_id` → `crm_canais` (Comercial, CRM e serviços); `crm_orcamentos.cliente_id` → `parceiros` (Cadastros); `crm_orcamentos.condicao_pagamento_id` → `condicoes_pagamento` (Cadastros); `crm_orcamentos.movimento_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `crm_orcamentos.oportunidade_id` → `crm_oportunidades` (Comercial, CRM e serviços); `crm_orcamentos.tabela_preco_id` → `tabelas_preco` (Movimentos (pedidos e notas de venda e compra)); `crm_orcamentos.vendedor_id` → `vendedores` (Cadastros).
+
+### 16. ptl_carrinhos e as tabelas que dependem dela
+
+![ptl_carrinhos e as tabelas que dependem dela](diagramas/comercial-16.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    ptl_carrinhos {
+        int id PK
+        int conta_id FK
+        int cupom_id FK
+        int endereco_entrega_id FK
+    }
+    ptl_carrinho_itens {
+        int id PK
+        int carrinho_id FK
+        int produto_id FK
+    }
+    ptl_carrinhos ||--o{ ptl_carrinho_itens : "carrinho_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `ptl_carrinho_itens.produto_id` → `produtos` (Cadastros); `ptl_carrinhos.conta_id` → `ptl_contas` (Comercial, CRM e serviços); `ptl_carrinhos.cupom_id` → `ptl_cupons` (Comercial, CRM e serviços); `ptl_carrinhos.endereco_entrega_id` → `cad_enderecos` (Cadastros).
+
+### 17. srv_aceites e as tabelas que dependem dela
+
+![srv_aceites e as tabelas que dependem dela](diagramas/comercial-17.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    srv_aceites {
+        int id PK
+        int os_id FK
+        int solicitado_por_id FK
+    }
+    srv_aceite_documentos {
+        int id PK
+        int aceite_id FK
+    }
+    srv_aceite_ressalvas {
+        int id PK
+        int aceite_id FK
+    }
+    srv_aceites ||--o{ srv_aceite_documentos : "aceite_id"
+    srv_aceites ||--o{ srv_aceite_ressalvas : "aceite_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `srv_aceites.os_id` → `srv_ordens` (Comercial, CRM e serviços).
+
+### 18. crm_cargas e as tabelas que dependem dela
+
+![crm_cargas e as tabelas que dependem dela](diagramas/comercial-18.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    crm_cargas {
+        int id PK
+        int filial_id FK
+        int transportadora_id FK
+    }
+    crm_carga_notas {
+        int id PK
+        int carga_id FK
+        int nota_id FK
+    }
+    crm_cargas ||--o{ crm_carga_notas : "carga_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `crm_carga_notas.nota_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `crm_cargas.transportadora_id` → `parceiros` (Cadastros).
+
+### 19. crm_contratos e as tabelas que dependem dela
+
+![crm_contratos e as tabelas que dependem dela](diagramas/comercial-19.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    crm_contratos {
+        int id PK
+        int coligada_id FK
+        int filial_id FK
+        int contrato_anterior_id FK
+        int cliente_id FK
+        int formalizacao_id FK
+    }
+    crm_contrato_reajustes {
+        int id PK
+        int contrato_id FK
+        int usuario_id FK
+    }
+    crm_contratos |o--o{ crm_contratos : "contrato_anterior_id"
+    crm_contratos ||--o{ crm_contrato_reajustes : "contrato_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `crm_contratos.cliente_id` → `parceiros` (Cadastros); `crm_contratos.formalizacao_id` → `cml_formalizacoes` (Comercial, CRM e serviços).
+
+### 20. crm_separacoes e as tabelas que dependem dela
+
+![crm_separacoes e as tabelas que dependem dela](diagramas/comercial-20.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    crm_separacoes {
+        int id PK
+        int filial_id FK
+        int movimento_id FK
+        int local_id FK
+        int nota_id FK
+    }
+    crm_separacao_itens {
+        int id PK
+        int separacao_id FK
+        int movimento_item_id FK
+        int produto_id FK
+    }
+    crm_separacoes ||--o{ crm_separacao_itens : "separacao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `crm_separacao_itens.movimento_item_id` → `movimento_itens` (Movimentos (pedidos e notas de venda e compra)); `crm_separacao_itens.produto_id` → `produtos` (Cadastros); `crm_separacoes.local_id` → `locais_estoque` (Estoque e logística); `crm_separacoes.movimento_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `crm_separacoes.nota_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)).
+
+### 21. crm_simulacoes e as tabelas que dependem dela
+
+![crm_simulacoes e as tabelas que dependem dela](diagramas/comercial-21.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    crm_simulacoes {
+        int id PK
+        int coligada_id FK
+        int filial_id FK
+        int cliente_id FK
+        int canal_id FK
+        int tabela_preco_id FK
+        int usuario_id FK
+    }
+    crm_simulacao_cenarios {
+        int id PK
+        int simulacao_id FK
+        int produto_id FK
+    }
+    crm_simulacoes ||--o{ crm_simulacao_cenarios : "simulacao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `crm_simulacao_cenarios.produto_id` → `produtos` (Cadastros); `crm_simulacoes.canal_id` → `crm_canais` (Comercial, CRM e serviços); `crm_simulacoes.cliente_id` → `parceiros` (Cadastros); `crm_simulacoes.tabela_preco_id` → `tabelas_preco` (Movimentos (pedidos e notas de venda e compra)).
+
+### 22. crm_trocas e as tabelas que dependem dela
+
+![crm_trocas e as tabelas que dependem dela](diagramas/comercial-22.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    crm_trocas {
+        int id PK
+        int filial_id FK
+        int nota_origem_id FK
+        int cliente_id FK
+        int devolucao_id FK
+        int pedido_id FK
+        int nota_nova_id FK
+        int aprovado_por FK
+    }
+    crm_troca_itens {
+        int id PK
+        int troca_id FK
+        int item_origem_id FK
+        int produto_id FK
+        int produto_novo_id FK
+    }
+    crm_trocas ||--o{ crm_troca_itens : "troca_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `crm_troca_itens.item_origem_id` → `movimento_itens` (Movimentos (pedidos e notas de venda e compra)); `crm_troca_itens.produto_id` → `produtos` (Cadastros); `crm_troca_itens.produto_novo_id` → `produtos` (Cadastros); `crm_trocas.cliente_id` → `parceiros` (Cadastros); `crm_trocas.devolucao_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `crm_trocas.nota_nova_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `crm_trocas.nota_origem_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `crm_trocas.pedido_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)).
+
+### 23. ptl_avaliacoes e as tabelas que dependem dela
+
+![ptl_avaliacoes e as tabelas que dependem dela](diagramas/comercial-23.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    ptl_avaliacoes {
+        int id PK
+        int conta_id FK
+        int parceiro_id FK
+        int coligada_id FK
+        int movimento_id FK
+        int chamado_id FK
+        int chamado_gerado_id FK
+    }
+    ptl_avaliacao_respostas {
+        int id PK
+        int avaliacao_id FK
+    }
+    ptl_avaliacoes ||--o{ ptl_avaliacao_respostas : "avaliacao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `ptl_avaliacoes.chamado_gerado_id` → `srv_chamados` (Comercial, CRM e serviços); `ptl_avaliacoes.chamado_id` → `srv_chamados` (Comercial, CRM e serviços); `ptl_avaliacoes.conta_id` → `ptl_contas` (Comercial, CRM e serviços); `ptl_avaliacoes.movimento_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `ptl_avaliacoes.parceiro_id` → `parceiros` (Cadastros).
+
+### 24. ptl_devolucoes e as tabelas que dependem dela
+
+![ptl_devolucoes e as tabelas que dependem dela](diagramas/comercial-24.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    ptl_devolucoes {
+        int id PK
+        int conta_id FK
+        int parceiro_id FK
+        int movimento_id FK
+        int devolucao_movimento_id FK
+        int decidido_por FK
+    }
+    ptl_devolucao_itens {
+        int id PK
+        int devolucao_id FK
+        int movimento_item_id FK
+    }
+    ptl_devolucoes ||--o{ ptl_devolucao_itens : "devolucao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `ptl_devolucao_itens.movimento_item_id` → `movimento_itens` (Movimentos (pedidos e notas de venda e compra)); `ptl_devolucoes.conta_id` → `ptl_contas` (Comercial, CRM e serviços); `ptl_devolucoes.devolucao_movimento_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `ptl_devolucoes.movimento_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `ptl_devolucoes.parceiro_id` → `parceiros` (Cadastros).
+
+### 25. ptl_gateways e as tabelas que dependem dela
+
+![ptl_gateways e as tabelas que dependem dela](diagramas/comercial-25.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    ptl_gateways {
+        int id PK
+        int coligada_id FK,UK
+        int conta_bancaria_id FK
+    }
+    ptl_pagamentos {
+        int id PK
+        int pedido_id FK,UK
+        int coligada_id FK
+        int titulo_id FK
+        int cobranca_pix_id FK
+        int boleto_id FK
+        int gateway_id FK
+        int baixa_id FK
+    }
+    ptl_gateways |o--o{ ptl_pagamentos : "gateway_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `ptl_gateways.conta_bancaria_id` → `contas_bancarias` (Financeiro, tesouraria e cobrança); `ptl_pagamentos.baixa_id` → `baixas` (Financeiro, tesouraria e cobrança); `ptl_pagamentos.boleto_id` → `cob_boletos` (Financeiro, tesouraria e cobrança); `ptl_pagamentos.cobranca_pix_id` → `cob_pix` (Financeiro, tesouraria e cobrança); `ptl_pagamentos.pedido_id` → `ptl_pedidos` (Comercial, CRM e serviços); `ptl_pagamentos.titulo_id` → `titulos` (Financeiro, tesouraria e cobrança).
+
+### 26. srv_execucoes e as tabelas que dependem dela
+
+![srv_execucoes e as tabelas que dependem dela](diagramas/comercial-26.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    srv_execucoes {
+        int id PK
+        int os_id FK
+        int tecnico_id FK
+        int checklist_id FK
+    }
+    srv_execucao_itens {
+        int id PK
+        int execucao_id FK
+    }
+    srv_execucoes ||--o{ srv_execucao_itens : "execucao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `srv_execucoes.checklist_id` → `srv_checklists` (Comercial, CRM e serviços); `srv_execucoes.os_id` → `srv_ordens` (Comercial, CRM e serviços); `srv_execucoes.tecnico_id` → `srv_tecnicos` (Comercial, CRM e serviços).
+
+### 27. srv_os_atividades e as tabelas que dependem dela
+
+![srv_os_atividades e as tabelas que dependem dela](diagramas/comercial-27.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    srv_os_atividades {
+        int id PK
+        int os_id FK
+        int servico_id FK
+    }
+    srv_os_tarefas_campo {
+        int id PK
+        int atividade_id FK,UK
+    }
+    srv_os_atividades ||--o{ srv_os_tarefas_campo : "atividade_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `srv_os_atividades.os_id` → `srv_ordens` (Comercial, CRM e serviços); `srv_os_atividades.servico_id` → `srv_catalogo` (Comercial, CRM e serviços).
+
+### 28. srv_os_materiais e as tabelas que dependem dela
+
+![srv_os_materiais e as tabelas que dependem dela](diagramas/comercial-28.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    srv_os_materiais {
+        int id PK
+        int os_id FK
+        int produto_id FK
+        int substitui_produto_id FK
+    }
+    srv_os_material_lotes {
+        int id PK
+        int material_id FK
+        int lote_id FK
+    }
+    srv_os_materiais ||--o{ srv_os_material_lotes : "material_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `srv_os_materiais.os_id` → `srv_ordens` (Comercial, CRM e serviços); `srv_os_materiais.produto_id` → `produtos` (Cadastros); `srv_os_materiais.substitui_produto_id` → `produtos` (Cadastros); `srv_os_material_lotes.lote_id` → `est_lotes` (Estoque e logística).
+
+### 29. srv_triagens e as tabelas que dependem dela
+
+![srv_triagens e as tabelas que dependem dela](diagramas/comercial-29.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    srv_triagens {
+        int id PK
+        int chamado_id FK,UK
+        int garantia_id FK
+        int tecnico_id FK
+        int orcamento_id FK
+        int os_id FK
+    }
+    srv_triagem_criterios {
+        int id PK
+        int triagem_id FK
+    }
+    srv_triagens ||--o{ srv_triagem_criterios : "triagem_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `srv_triagens.chamado_id` → `srv_chamados` (Comercial, CRM e serviços); `srv_triagens.garantia_id` → `srv_garantias` (Comercial, CRM e serviços); `srv_triagens.orcamento_id` → `srv_orcamentos` (Comercial, CRM e serviços); `srv_triagens.os_id` → `srv_ordens` (Comercial, CRM e serviços); `srv_triagens.tecnico_id` → `srv_tecnicos` (Comercial, CRM e serviços).
+
+### 30. Tabelas sem ligação direta entre si: cml_lojas, crm_alcadas_desconto, crm_atividades…
+
+![Tabelas sem ligação direta entre si: cml_lojas, crm_alcadas_desconto, crm_atividades…](diagramas/comercial-30.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    cml_lojas {
+        int id PK
+        varchar codigo UK
+        int filial_id FK
+        int responsavel_id FK
+    }
+    crm_alcadas_desconto {
+        int id PK
+        int coligada_id FK
+        int aprovador_id FK
+    }
+    crm_atividades {
+        int id PK
+        int coligada_id FK
+        int usuario_id FK
+    }
+    crm_carteiras {
+        int id PK
+        int coligada_id FK
+        int vendedor_id FK
+        int cliente_id FK
+    }
+    crm_comissao_pagamentos {
+        int id PK
+        int coligada_id FK
+        int filial_id FK
+        int favorecido_id FK
+        int usuario_id FK
+    }
+    crm_comissoes {
+        int id PK
+        int coligada_id FK
+        int filial_id FK
+    }
+    crm_estagios {
+        int id PK
+        int coligada_id FK
+    }
+    crm_eventos {
+        int id PK
+        int coligada_id FK
+        int usuario_id FK
+    }
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `crm_carteiras.cliente_id` → `parceiros` (Cadastros); `crm_carteiras.vendedor_id` → `vendedores` (Cadastros); `crm_comissao_pagamentos.favorecido_id` → `parceiros` (Cadastros).
+
+### 31. Tabelas sem ligação direta entre si: crm_faturamentos, crm_fichas_arquiteto, crm_politicas_garantia…
+
+![Tabelas sem ligação direta entre si: crm_faturamentos, crm_fichas_arquiteto, crm_politicas_garantia…](diagramas/comercial-31.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    crm_faturamentos {
+        int id PK
+        int filial_id FK
+        int nota_id FK
+        int cliente_id FK
+        int usuario_id FK
+    }
+    crm_fichas_arquiteto {
+        int id PK
+        int coligada_id FK
+        int parceiro_id FK
     }
     crm_politicas_garantia {
         int id PK
@@ -424,80 +1403,6 @@ erDiagram
         int local_id FK
         int movimento_id FK
     }
-    crm_separacao_itens {
-        int id PK
-        int separacao_id FK
-        int movimento_item_id FK
-        int produto_id FK
-    }
-    crm_separacoes {
-        int id PK
-        int filial_id FK
-        int movimento_id FK
-        int local_id FK
-        int nota_id FK
-    }
-    crm_simulacao_cenarios {
-        int id PK
-        int simulacao_id FK
-        int produto_id FK
-    }
-    crm_simulacoes {
-        int id PK
-        int coligada_id FK
-        int filial_id FK
-        int cliente_id FK
-        int canal_id FK
-        int tabela_preco_id FK
-        int usuario_id FK
-    }
-    crm_troca_itens {
-        int id PK
-        int troca_id FK
-        int item_origem_id FK
-        int produto_id FK
-        int produto_novo_id FK
-    }
-    crm_trocas {
-        int id PK
-        int filial_id FK
-        int nota_origem_id FK
-        int cliente_id FK
-        int devolucao_id FK
-        int pedido_id FK
-        int nota_nova_id FK
-        int aprovado_por FK
-    }
-    ptl_alteracoes_cadastro {
-        int id PK
-        int conta_id FK
-        int parceiro_id FK
-        int decidido_por FK
-    }
-    ptl_avaliacao_respostas {
-        int id PK
-        int avaliacao_id FK
-    }
-    ptl_avaliacoes {
-        int id PK
-        int conta_id FK
-        int parceiro_id FK
-        int coligada_id FK
-        int movimento_id FK
-        int chamado_id FK
-        int chamado_gerado_id FK
-    }
-    ptl_carrinho_itens {
-        int id PK
-        int carrinho_id FK
-        int produto_id FK
-    }
-    ptl_carrinhos {
-        int id PK
-        int conta_id FK
-        int cupom_id FK
-        int endereco_entrega_id FK
-    }
     ptl_config {
         int id PK
         int coligada_id FK,UK
@@ -506,231 +1411,33 @@ erDiagram
         int tabela_preco_id FK
         int convenio_id FK
     }
-    ptl_contas {
-        int id PK
-        int parceiro_id FK
-        int coligada_id FK
-        int filial_id FK
-        int convidado_por FK
-    }
     ptl_cupons {
         int id PK
         int coligada_id FK
     }
-    ptl_devolucao_itens {
-        int id PK
-        int devolucao_id FK
-        int movimento_item_id FK
-    }
-    ptl_devolucoes {
-        int id PK
-        int conta_id FK
-        int parceiro_id FK
-        int movimento_id FK
-        int devolucao_movimento_id FK
-        int decidido_por FK
-    }
-    ptl_gateways {
-        int id PK
-        int coligada_id FK,UK
-        int conta_bancaria_id FK
-    }
-    ptl_pagamentos {
-        int id PK
-        int pedido_id FK,UK
-        int coligada_id FK
-        int titulo_id FK
-        int cobranca_pix_id FK
-        int boleto_id FK
-        int gateway_id FK
-        int baixa_id FK
-    }
-    ptl_pedidos {
-        int id PK
-        int conta_id FK
-        int carrinho_id FK
-        int movimento_id FK,UK
-        int cupom_id FK
-        int transportadora_id FK
-    }
-    ptl_pre_cadastros {
-        int id PK
-        int parceiro_id FK
-        int conta_id FK
-        int decidido_por FK
-    }
-    ptl_sessoes {
-        int id PK
-        varchar jti UK
-        int conta_id FK
-    }
-    srv_aceite_documentos {
-        int id PK
-        int aceite_id FK
-    }
-    srv_aceite_ressalvas {
-        int id PK
-        int aceite_id FK
-    }
-    srv_aceites {
-        int id PK
-        int os_id FK
-        int solicitado_por_id FK
-    }
-    srv_acoes_offline {
-        int id PK
-        varchar chave UK
-        int os_id FK
-    }
-    srv_catalogo {
-        int id PK
-        int coligada_id FK
-        int checklist_id FK
-    }
-    srv_catalogo_componentes {
-        int id PK
-        int servico_id FK
-        int produto_id FK
-    }
-    srv_chamado_eventos {
-        int id PK
-        int chamado_id FK
-    }
-    srv_chamados {
-        int id PK
-        int coligada_id FK
-        int filial_id FK
-        int cliente_id FK
-        int produto_id FK
-        int servico_id FK
-        int nf_origem_id FK
-        int formalizacao_id FK
-        int responsavel_id FK
-        int politica_id FK
-        int chamado_anterior_id FK
-    }
     srv_checklists {
         int id PK
         int coligada_id FK
-    }
-    srv_escalonamentos {
-        int id PK
-        int chamado_id FK
-    }
-    srv_execucao_itens {
-        int id PK
-        int execucao_id FK
-    }
-    srv_execucoes {
-        int id PK
-        int os_id FK
-        int tecnico_id FK
-        int checklist_id FK
-    }
-    srv_faturamento_itens {
-        int id PK
-        int faturamento_id FK
-        int servico_id FK
-        int produto_id FK
-    }
-    srv_faturamentos {
-        int id PK
-        int coligada_id FK
-        int filial_id FK
-        int os_id FK
-        int tomador_id FK
-        int condicao_pagamento_id FK
-        int natureza_id FK
-        int nfse_id FK
-    }
-    srv_garantia_ocorrencias {
-        int id PK
-        int garantia_id FK
-        int chamado_id FK
-    }
-    srv_garantias {
-        int id PK
-        int coligada_id FK
-        int cliente_id FK
-        int servico_id FK
-        int produto_id FK
-    }
-    srv_orcamento_itens {
-        int id PK
-        int orcamento_id FK
-        int servico_id FK
-        int produto_id FK
-    }
-    srv_orcamentos {
-        int id PK
-        int coligada_id FK
-        int filial_id FK
-        int cliente_id FK
-        int chamado_id FK
-    }
-    srv_ordens {
-        int id PK
-        int coligada_id FK
-        int filial_id FK
-        int cliente_id FK
-        int chamado_id FK
-        int orcamento_id FK
-        int servico_id FK
-        int garantia_id FK
-        int tecnico_id FK
-        int local_id FK
-    }
-    srv_os_atividades {
-        int id PK
-        int os_id FK
-        int servico_id FK
-    }
-    srv_os_campo {
-        int id PK
-        int os_id FK,UK
-        int despachada_por_id FK
-        int validacao_por_id FK
-    }
-    srv_os_materiais {
-        int id PK
-        int os_id FK
-        int produto_id FK
-        int substitui_produto_id FK
-    }
-    srv_os_material_lotes {
-        int id PK
-        int material_id FK
-        int lote_id FK
-    }
-    srv_os_tarefas_campo {
-        int id PK
-        int atividade_id FK,UK
-    }
-    srv_os_visitas_campo {
-        int id PK
-        int os_id FK
-        int tecnico_id FK
-    }
-    srv_pesquisas_satisfacao {
-        int id PK
-        int coligada_id FK
-        int os_id FK,UK
-        int chamado_id FK
-        int cliente_id FK
-    }
-    srv_previsitas {
-        int id PK
-        int os_id FK
-    }
-    srv_relatorios_os {
-        int id PK
-        int os_id FK
     }
     srv_sla_politicas {
         int id PK
         int coligada_id FK
         int cliente_id FK
     }
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `crm_faturamentos.cliente_id` → `parceiros` (Cadastros); `crm_faturamentos.nota_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `crm_fichas_arquiteto.parceiro_id` → `parceiros` (Cadastros); `crm_politicas_garantia.grupo_estoque_id` → `grupos_estoque` (Cadastros); `crm_politicas_garantia.produto_id` → `produtos` (Cadastros); `crm_reservas.cliente_id` → `parceiros` (Cadastros); `crm_reservas.local_id` → `locais_estoque` (Estoque e logística); `crm_reservas.movimento_id` → `movimentos` (Movimentos (pedidos e notas de venda e compra)); `crm_reservas.produto_id` → `produtos` (Cadastros); `ptl_config.convenio_id` → `cob_convenios` (Financeiro, tesouraria e cobrança); `ptl_config.tabela_preco_id` → `tabelas_preco` (Movimentos (pedidos e notas de venda e compra)); `ptl_config.tipo_pedido_id` → `tipos_movimento` (Movimentos (pedidos e notas de venda e compra)); `srv_sla_politicas.cliente_id` → `parceiros` (Cadastros).
+
+### 32. Tabelas sem ligação direta entre si: srv_tarefas_liberacao, srv_tecnicos
+
+![Tabelas sem ligação direta entre si: srv_tarefas_liberacao, srv_tecnicos](diagramas/comercial-32.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     srv_tarefas_liberacao {
         int id PK
         int coligada_id FK
@@ -741,439 +1448,11 @@ erDiagram
         int funcionario_id FK
         int local_id FK
     }
-    srv_triagem_criterios {
-        int id PK
-        int triagem_id FK
-    }
-    srv_triagens {
-        int id PK
-        int chamado_id FK,UK
-        int garantia_id FK
-        int tecnico_id FK
-        int orcamento_id FK
-        int os_id FK
-    }
-    srv_visitas {
-        int id PK
-        int tecnico_id FK
-        int os_id FK
-        int cliente_id FK
-    }
-    baixas {
-        externa financeiro
-    }
-    cad_enderecos {
-        externa cadastros
-    }
-    cob_boletos {
-        externa financeiro
-    }
-    cob_convenios {
-        externa financeiro
-    }
-    cob_pix {
-        externa financeiro
-    }
-    coligadas {
-        externa nucleo
-    }
-    condicoes_pagamento {
-        externa cadastros
-    }
-    contas_bancarias {
-        externa financeiro
-    }
-    est_lotes {
-        externa estoque
-    }
-    filiais {
-        externa nucleo
-    }
-    fis_nfse {
-        externa fiscal
-    }
-    funcionarios {
-        externa rh
-    }
-    grupos_estoque {
-        externa cadastros
-    }
-    int_configuracoes {
-        externa inteligencia
-    }
-    int_sistemas {
-        externa integracoes
-    }
-    locais_estoque {
-        externa estoque
-    }
-    movimento_itens {
-        externa movimentos
-    }
-    movimentos {
-        externa movimentos
-    }
-    naturezas_financeiras {
-        externa cadastros
-    }
-    parceiros {
-        externa cadastros
-    }
-    produtos {
-        externa cadastros
-    }
-    regioes {
-        externa cadastros
-    }
-    tabelas_preco {
-        externa movimentos
-    }
-    tipos_movimento {
-        externa movimentos
-    }
-    titulos {
-        externa financeiro
-    }
-    usuarios {
-        externa nucleo
-    }
-    vendedores {
-        externa cadastros
-    }
-    cml_dossies ||--o{ cml_ambientes : "dossie_id"
-    cml_marcas |o--o{ cml_ambientes : "marca_id"
-    cml_formalizacoes ||--o{ cml_documentos : "formalizacao_id"
-    cml_dossies ||--o{ cml_dossie_especificadores : "dossie_id"
-    parceiros ||--o{ cml_dossie_especificadores : "parceiro_id"
-    parceiros |o--o{ cml_dossies : "arquiteto_id"
-    parceiros ||--o{ cml_dossies : "cliente_id"
-    coligadas |o--o{ cml_dossies : "coligada_id"
-    usuarios ||--o{ cml_dossies : "responsavel_comercial_id"
-    cml_formalizacoes ||--o{ cml_eventos : "formalizacao_id"
-    usuarios |o--o{ cml_eventos : "usuario_id"
-    cml_ambientes |o--o{ cml_execucoes : "ambiente_id"
-    cml_formalizacoes ||--o{ cml_execucoes : "formalizacao_id"
-    parceiros |o--o{ cml_execucoes : "transportadora_id"
-    cml_ambientes |o--o{ cml_formalizacao_itens : "ambiente_id"
-    cml_formalizacoes ||--o{ cml_formalizacao_itens : "formalizacao_id"
-    parceiros |o--o{ cml_formalizacao_itens : "fornecedor_id"
-    produtos |o--o{ cml_formalizacao_itens : "produto_id"
-    parceiros ||--o{ cml_formalizacoes : "cliente_id"
-    coligadas ||--o{ cml_formalizacoes : "coligada_id"
-    condicoes_pagamento |o--o{ cml_formalizacoes : "condicao_pagamento_id"
-    parceiros |o--o{ cml_formalizacoes : "contratante_id"
-    parceiros |o--o{ cml_formalizacoes : "destinatario_id"
-    cml_dossies ||--o{ cml_formalizacoes : "dossie_id"
-    filiais ||--o{ cml_formalizacoes : "filial_id"
-    cml_formalizacoes |o--o{ cml_formalizacoes : "formalizacao_origem_id"
-    usuarios |o--o{ cml_formalizacoes : "liberacao_comercial_por"
-    usuarios |o--o{ cml_formalizacoes : "liberacao_financeira_por"
-    cml_lojas |o--o{ cml_formalizacoes : "loja_id"
-    cml_marcas ||--o{ cml_formalizacoes : "marca_id"
-    usuarios |o--o{ cml_formalizacoes : "margem_aprovada_por"
-    movimentos |o--o{ cml_formalizacoes : "movimento_id"
-    crm_orcamentos |o--o{ cml_formalizacoes : "orcamento_crm_id"
-    cml_orcamentos_externos |o--o{ cml_formalizacoes : "orcamento_externo_id"
-    parceiros |o--o{ cml_formalizacoes : "responsavel_financeiro_id"
-    tabelas_preco |o--o{ cml_formalizacoes : "tabela_preco_id"
-    usuarios ||--o{ cml_formalizacoes : "vendedor_id"
-    filiais ||--o{ cml_lojas : "filial_id"
-    usuarios |o--o{ cml_lojas : "responsavel_id"
-    coligadas ||--o{ cml_marcas : "coligada_id"
-    parceiros |o--o{ cml_marcas : "fornecedor_padrao_id"
-    cml_ambientes |o--o{ cml_medicoes : "ambiente_id"
-    usuarios |o--o{ cml_medicoes : "aprovada_por"
-    cml_formalizacoes ||--o{ cml_medicoes : "formalizacao_id"
-    parceiros |o--o{ cml_orcamentos_externos : "cliente_id"
-    cml_marcas |o--o{ cml_orcamentos_externos : "marca_id"
-    int_sistemas |o--o{ cml_orcamentos_externos : "sistema_id"
-    cml_formalizacoes ||--o{ cml_participantes : "formalizacao_id"
-    parceiros |o--o{ cml_participantes : "parceiro_id"
-    usuarios |o--o{ cml_participantes : "usuario_id"
-    usuarios |o--o{ cml_pendencias : "assumida_por_id"
-    cml_formalizacoes ||--o{ cml_pendencias : "formalizacao_id"
-    usuarios |o--o{ cml_pendencias : "resolvida_por_id"
-    usuarios |o--o{ cml_pendencias : "responsavel_id"
-    cml_marcas |o--o{ cml_politicas_comissao : "marca_id"
-    cml_formalizacoes |o--o{ cml_revisoes_tecnicas : "aditivo_id"
-    cml_ambientes |o--o{ cml_revisoes_tecnicas : "ambiente_id"
-    cml_formalizacoes ||--o{ cml_revisoes_tecnicas : "formalizacao_id"
-    usuarios |o--o{ cml_revisoes_tecnicas : "revisor_id"
-    usuarios |o--o{ crm_alcadas_desconto : "aprovador_id"
-    coligadas ||--o{ crm_alcadas_desconto : "coligada_id"
-    coligadas ||--o{ crm_atividades : "coligada_id"
-    usuarios |o--o{ crm_atividades : "usuario_id"
-    coligadas ||--o{ crm_canais : "coligada_id"
-    crm_cargas ||--o{ crm_carga_notas : "carga_id"
-    movimentos ||--o{ crm_carga_notas : "nota_id"
-    filiais ||--o{ crm_cargas : "filial_id"
-    parceiros |o--o{ crm_cargas : "transportadora_id"
-    parceiros ||--o{ crm_carteiras : "cliente_id"
-    coligadas ||--o{ crm_carteiras : "coligada_id"
-    vendedores ||--o{ crm_carteiras : "vendedor_id"
-    crm_catalogos ||--o{ crm_catalogo_clientes : "catalogo_id"
-    parceiros ||--o{ crm_catalogo_clientes : "cliente_id"
-    crm_catalogos ||--o{ crm_catalogo_itens : "catalogo_id"
-    produtos ||--o{ crm_catalogo_itens : "produto_id"
-    crm_canais |o--o{ crm_catalogos : "canal_id"
-    coligadas ||--o{ crm_catalogos : "coligada_id"
-    condicoes_pagamento |o--o{ crm_catalogos : "condicao_pagamento_id"
-    tabelas_preco |o--o{ crm_catalogos : "tabela_preco_id"
-    coligadas ||--o{ crm_comissao_pagamentos : "coligada_id"
-    parceiros ||--o{ crm_comissao_pagamentos : "favorecido_id"
-    filiais ||--o{ crm_comissao_pagamentos : "filial_id"
-    usuarios |o--o{ crm_comissao_pagamentos : "usuario_id"
-    coligadas ||--o{ crm_comissoes : "coligada_id"
-    filiais |o--o{ crm_comissoes : "filial_id"
-    crm_contratos ||--o{ crm_contrato_reajustes : "contrato_id"
-    usuarios |o--o{ crm_contrato_reajustes : "usuario_id"
-    parceiros ||--o{ crm_contratos : "cliente_id"
-    coligadas ||--o{ crm_contratos : "coligada_id"
-    crm_contratos |o--o{ crm_contratos : "contrato_anterior_id"
-    filiais ||--o{ crm_contratos : "filial_id"
-    cml_formalizacoes |o--o{ crm_contratos : "formalizacao_id"
-    crm_equipes ||--o{ crm_equipe_membros : "equipe_id"
-    vendedores ||--o{ crm_equipe_membros : "vendedor_id"
-    crm_canais |o--o{ crm_equipes : "canal_id"
-    coligadas ||--o{ crm_equipes : "coligada_id"
-    usuarios |o--o{ crm_equipes : "gerente_id"
-    regioes |o--o{ crm_equipes : "regiao_id"
-    coligadas ||--o{ crm_estagios : "coligada_id"
-    coligadas ||--o{ crm_eventos : "coligada_id"
-    usuarios |o--o{ crm_eventos : "usuario_id"
-    parceiros ||--o{ crm_faturamentos : "cliente_id"
-    filiais ||--o{ crm_faturamentos : "filial_id"
-    movimentos ||--o{ crm_faturamentos : "nota_id"
-    usuarios |o--o{ crm_faturamentos : "usuario_id"
-    coligadas ||--o{ crm_fichas_arquiteto : "coligada_id"
-    parceiros ||--o{ crm_fichas_arquiteto : "parceiro_id"
-    coligadas ||--o{ crm_garantias_item : "coligada_id"
-    srv_garantias ||--o{ crm_garantias_item : "garantia_id"
-    movimento_itens ||--o{ crm_garantias_item : "movimento_item_id"
-    movimentos ||--o{ crm_garantias_item : "nota_id"
-    crm_politicas_garantia |o--o{ crm_garantias_item : "politica_id"
-    crm_canais |o--o{ crm_leads : "canal_id"
-    parceiros |o--o{ crm_leads : "cliente_id"
-    coligadas ||--o{ crm_leads : "coligada_id"
-    filiais |o--o{ crm_leads : "filial_id"
-    vendedores |o--o{ crm_leads : "vendedor_id"
-    coligadas ||--o{ crm_metas : "coligada_id"
-    crm_equipes |o--o{ crm_metas : "equipe_id"
-    vendedores |o--o{ crm_metas : "vendedor_id"
-    crm_oportunidades ||--o{ crm_oportunidade_produtos : "oportunidade_id"
-    produtos ||--o{ crm_oportunidade_produtos : "produto_id"
-    crm_canais |o--o{ crm_oportunidades : "canal_id"
-    parceiros ||--o{ crm_oportunidades : "cliente_id"
-    coligadas ||--o{ crm_oportunidades : "coligada_id"
-    crm_equipes |o--o{ crm_oportunidades : "equipe_id"
-    crm_estagios ||--o{ crm_oportunidades : "estagio_id"
-    filiais ||--o{ crm_oportunidades : "filial_id"
-    crm_leads |o--o{ crm_oportunidades : "lead_id"
-    movimentos |o--o{ crm_oportunidades : "movimento_id"
-    tabelas_preco |o--o{ crm_oportunidades : "tabela_preco_id"
-    vendedores |o--o{ crm_oportunidades : "vendedor_id"
-    int_configuracoes |o--o{ crm_orcamento_itens : "configuracao_id"
-    crm_orcamentos ||--o{ crm_orcamento_itens : "orcamento_id"
-    produtos ||--o{ crm_orcamento_itens : "produto_id"
-    usuarios |o--o{ crm_orcamentos : "aprovado_por"
-    crm_canais |o--o{ crm_orcamentos : "canal_id"
-    parceiros ||--o{ crm_orcamentos : "cliente_id"
-    coligadas ||--o{ crm_orcamentos : "coligada_id"
-    condicoes_pagamento |o--o{ crm_orcamentos : "condicao_pagamento_id"
-    filiais ||--o{ crm_orcamentos : "filial_id"
-    movimentos |o--o{ crm_orcamentos : "movimento_id"
-    crm_oportunidades |o--o{ crm_orcamentos : "oportunidade_id"
-    crm_orcamentos |o--o{ crm_orcamentos : "orcamento_anterior_id"
-    tabelas_preco |o--o{ crm_orcamentos : "tabela_preco_id"
-    vendedores |o--o{ crm_orcamentos : "vendedor_id"
-    crm_catalogos ||--o{ crm_pedidos_b2b : "catalogo_id"
-    parceiros ||--o{ crm_pedidos_b2b : "cliente_id"
-    filiais ||--o{ crm_pedidos_b2b : "filial_id"
-    movimentos ||--o{ crm_pedidos_b2b : "movimento_id"
-    crm_canais |o--o{ crm_politicas_desconto : "canal_id"
-    coligadas ||--o{ crm_politicas_desconto : "coligada_id"
-    grupos_estoque |o--o{ crm_politicas_desconto : "grupo_estoque_id"
-    produtos |o--o{ crm_politicas_desconto : "produto_id"
-    coligadas ||--o{ crm_politicas_garantia : "coligada_id"
-    grupos_estoque |o--o{ crm_politicas_garantia : "grupo_estoque_id"
-    produtos |o--o{ crm_politicas_garantia : "produto_id"
-    parceiros ||--o{ crm_reservas : "cliente_id"
-    coligadas ||--o{ crm_reservas : "coligada_id"
-    filiais ||--o{ crm_reservas : "filial_id"
-    locais_estoque ||--o{ crm_reservas : "local_id"
-    movimentos |o--o{ crm_reservas : "movimento_id"
-    produtos ||--o{ crm_reservas : "produto_id"
-    movimento_itens ||--o{ crm_separacao_itens : "movimento_item_id"
-    produtos ||--o{ crm_separacao_itens : "produto_id"
-    crm_separacoes ||--o{ crm_separacao_itens : "separacao_id"
-    filiais ||--o{ crm_separacoes : "filial_id"
-    locais_estoque |o--o{ crm_separacoes : "local_id"
-    movimentos ||--o{ crm_separacoes : "movimento_id"
-    movimentos |o--o{ crm_separacoes : "nota_id"
-    produtos ||--o{ crm_simulacao_cenarios : "produto_id"
-    crm_simulacoes ||--o{ crm_simulacao_cenarios : "simulacao_id"
-    crm_canais |o--o{ crm_simulacoes : "canal_id"
-    parceiros |o--o{ crm_simulacoes : "cliente_id"
-    coligadas ||--o{ crm_simulacoes : "coligada_id"
-    filiais ||--o{ crm_simulacoes : "filial_id"
-    tabelas_preco |o--o{ crm_simulacoes : "tabela_preco_id"
-    usuarios |o--o{ crm_simulacoes : "usuario_id"
-    movimento_itens ||--o{ crm_troca_itens : "item_origem_id"
-    produtos ||--o{ crm_troca_itens : "produto_id"
-    produtos ||--o{ crm_troca_itens : "produto_novo_id"
-    crm_trocas ||--o{ crm_troca_itens : "troca_id"
-    usuarios |o--o{ crm_trocas : "aprovado_por"
-    parceiros ||--o{ crm_trocas : "cliente_id"
-    movimentos |o--o{ crm_trocas : "devolucao_id"
-    filiais ||--o{ crm_trocas : "filial_id"
-    movimentos |o--o{ crm_trocas : "nota_nova_id"
-    movimentos ||--o{ crm_trocas : "nota_origem_id"
-    movimentos |o--o{ crm_trocas : "pedido_id"
-    ptl_contas ||--o{ ptl_alteracoes_cadastro : "conta_id"
-    usuarios |o--o{ ptl_alteracoes_cadastro : "decidido_por"
-    parceiros ||--o{ ptl_alteracoes_cadastro : "parceiro_id"
-    ptl_avaliacoes ||--o{ ptl_avaliacao_respostas : "avaliacao_id"
-    srv_chamados |o--o{ ptl_avaliacoes : "chamado_gerado_id"
-    srv_chamados |o--o{ ptl_avaliacoes : "chamado_id"
-    coligadas ||--o{ ptl_avaliacoes : "coligada_id"
-    ptl_contas ||--o{ ptl_avaliacoes : "conta_id"
-    movimentos |o--o{ ptl_avaliacoes : "movimento_id"
-    parceiros ||--o{ ptl_avaliacoes : "parceiro_id"
-    ptl_carrinhos ||--o{ ptl_carrinho_itens : "carrinho_id"
-    produtos ||--o{ ptl_carrinho_itens : "produto_id"
-    ptl_contas ||--o{ ptl_carrinhos : "conta_id"
-    ptl_cupons |o--o{ ptl_carrinhos : "cupom_id"
-    cad_enderecos |o--o{ ptl_carrinhos : "endereco_entrega_id"
-    coligadas ||--o{ ptl_config : "coligada_id"
-    cob_convenios |o--o{ ptl_config : "convenio_id"
-    filiais ||--o{ ptl_config : "filial_id"
-    tabelas_preco |o--o{ ptl_config : "tabela_preco_id"
-    tipos_movimento |o--o{ ptl_config : "tipo_pedido_id"
-    coligadas ||--o{ ptl_contas : "coligada_id"
-    usuarios |o--o{ ptl_contas : "convidado_por"
-    filiais ||--o{ ptl_contas : "filial_id"
-    parceiros ||--o{ ptl_contas : "parceiro_id"
-    coligadas ||--o{ ptl_cupons : "coligada_id"
-    ptl_devolucoes ||--o{ ptl_devolucao_itens : "devolucao_id"
-    movimento_itens ||--o{ ptl_devolucao_itens : "movimento_item_id"
-    ptl_contas ||--o{ ptl_devolucoes : "conta_id"
-    usuarios |o--o{ ptl_devolucoes : "decidido_por"
-    movimentos |o--o{ ptl_devolucoes : "devolucao_movimento_id"
-    movimentos ||--o{ ptl_devolucoes : "movimento_id"
-    parceiros ||--o{ ptl_devolucoes : "parceiro_id"
-    coligadas ||--o{ ptl_gateways : "coligada_id"
-    contas_bancarias ||--o{ ptl_gateways : "conta_bancaria_id"
-    baixas |o--o{ ptl_pagamentos : "baixa_id"
-    cob_boletos |o--o{ ptl_pagamentos : "boleto_id"
-    cob_pix |o--o{ ptl_pagamentos : "cobranca_pix_id"
-    coligadas ||--o{ ptl_pagamentos : "coligada_id"
-    ptl_gateways |o--o{ ptl_pagamentos : "gateway_id"
-    ptl_pedidos ||--o{ ptl_pagamentos : "pedido_id"
-    titulos ||--o{ ptl_pagamentos : "titulo_id"
-    ptl_carrinhos ||--o{ ptl_pedidos : "carrinho_id"
-    ptl_contas ||--o{ ptl_pedidos : "conta_id"
-    ptl_cupons |o--o{ ptl_pedidos : "cupom_id"
-    movimentos ||--o{ ptl_pedidos : "movimento_id"
-    parceiros |o--o{ ptl_pedidos : "transportadora_id"
-    ptl_contas |o--o{ ptl_pre_cadastros : "conta_id"
-    usuarios |o--o{ ptl_pre_cadastros : "decidido_por"
-    parceiros |o--o{ ptl_pre_cadastros : "parceiro_id"
-    ptl_contas ||--o{ ptl_sessoes : "conta_id"
-    srv_aceites ||--o{ srv_aceite_documentos : "aceite_id"
-    srv_aceites ||--o{ srv_aceite_ressalvas : "aceite_id"
-    srv_ordens ||--o{ srv_aceites : "os_id"
-    usuarios ||--o{ srv_aceites : "solicitado_por_id"
-    srv_ordens ||--o{ srv_acoes_offline : "os_id"
-    srv_checklists |o--o{ srv_catalogo : "checklist_id"
-    coligadas ||--o{ srv_catalogo : "coligada_id"
-    produtos |o--o{ srv_catalogo_componentes : "produto_id"
-    srv_catalogo ||--o{ srv_catalogo_componentes : "servico_id"
-    srv_chamados ||--o{ srv_chamado_eventos : "chamado_id"
-    srv_chamados |o--o{ srv_chamados : "chamado_anterior_id"
-    parceiros ||--o{ srv_chamados : "cliente_id"
-    coligadas ||--o{ srv_chamados : "coligada_id"
-    filiais ||--o{ srv_chamados : "filial_id"
-    cml_formalizacoes |o--o{ srv_chamados : "formalizacao_id"
-    movimentos |o--o{ srv_chamados : "nf_origem_id"
-    srv_sla_politicas |o--o{ srv_chamados : "politica_id"
-    produtos |o--o{ srv_chamados : "produto_id"
-    usuarios |o--o{ srv_chamados : "responsavel_id"
-    srv_catalogo |o--o{ srv_chamados : "servico_id"
-    coligadas ||--o{ srv_checklists : "coligada_id"
-    srv_chamados ||--o{ srv_escalonamentos : "chamado_id"
-    srv_execucoes ||--o{ srv_execucao_itens : "execucao_id"
-    srv_checklists |o--o{ srv_execucoes : "checklist_id"
-    srv_ordens ||--o{ srv_execucoes : "os_id"
-    srv_tecnicos |o--o{ srv_execucoes : "tecnico_id"
-    srv_faturamentos ||--o{ srv_faturamento_itens : "faturamento_id"
-    produtos |o--o{ srv_faturamento_itens : "produto_id"
-    srv_catalogo |o--o{ srv_faturamento_itens : "servico_id"
-    coligadas ||--o{ srv_faturamentos : "coligada_id"
-    condicoes_pagamento |o--o{ srv_faturamentos : "condicao_pagamento_id"
-    filiais ||--o{ srv_faturamentos : "filial_id"
-    naturezas_financeiras |o--o{ srv_faturamentos : "natureza_id"
-    fis_nfse |o--o{ srv_faturamentos : "nfse_id"
-    srv_ordens ||--o{ srv_faturamentos : "os_id"
-    parceiros ||--o{ srv_faturamentos : "tomador_id"
-    srv_chamados |o--o{ srv_garantia_ocorrencias : "chamado_id"
-    srv_garantias ||--o{ srv_garantia_ocorrencias : "garantia_id"
-    parceiros ||--o{ srv_garantias : "cliente_id"
-    coligadas ||--o{ srv_garantias : "coligada_id"
-    produtos |o--o{ srv_garantias : "produto_id"
-    srv_catalogo |o--o{ srv_garantias : "servico_id"
-    srv_orcamentos ||--o{ srv_orcamento_itens : "orcamento_id"
-    produtos |o--o{ srv_orcamento_itens : "produto_id"
-    srv_catalogo |o--o{ srv_orcamento_itens : "servico_id"
-    srv_chamados |o--o{ srv_orcamentos : "chamado_id"
-    parceiros ||--o{ srv_orcamentos : "cliente_id"
-    coligadas ||--o{ srv_orcamentos : "coligada_id"
-    filiais ||--o{ srv_orcamentos : "filial_id"
-    srv_chamados |o--o{ srv_ordens : "chamado_id"
-    parceiros ||--o{ srv_ordens : "cliente_id"
-    coligadas ||--o{ srv_ordens : "coligada_id"
-    filiais ||--o{ srv_ordens : "filial_id"
-    srv_garantias |o--o{ srv_ordens : "garantia_id"
-    locais_estoque |o--o{ srv_ordens : "local_id"
-    srv_orcamentos |o--o{ srv_ordens : "orcamento_id"
-    srv_catalogo |o--o{ srv_ordens : "servico_id"
-    srv_tecnicos |o--o{ srv_ordens : "tecnico_id"
-    srv_ordens ||--o{ srv_os_atividades : "os_id"
-    srv_catalogo |o--o{ srv_os_atividades : "servico_id"
-    usuarios |o--o{ srv_os_campo : "despachada_por_id"
-    srv_ordens ||--o{ srv_os_campo : "os_id"
-    usuarios |o--o{ srv_os_campo : "validacao_por_id"
-    srv_ordens ||--o{ srv_os_materiais : "os_id"
-    produtos ||--o{ srv_os_materiais : "produto_id"
-    produtos |o--o{ srv_os_materiais : "substitui_produto_id"
-    est_lotes |o--o{ srv_os_material_lotes : "lote_id"
-    srv_os_materiais ||--o{ srv_os_material_lotes : "material_id"
-    srv_os_atividades ||--o{ srv_os_tarefas_campo : "atividade_id"
-    srv_ordens ||--o{ srv_os_visitas_campo : "os_id"
-    srv_tecnicos |o--o{ srv_os_visitas_campo : "tecnico_id"
-    srv_chamados |o--o{ srv_pesquisas_satisfacao : "chamado_id"
-    parceiros ||--o{ srv_pesquisas_satisfacao : "cliente_id"
-    coligadas ||--o{ srv_pesquisas_satisfacao : "coligada_id"
-    srv_ordens ||--o{ srv_pesquisas_satisfacao : "os_id"
-    srv_ordens ||--o{ srv_previsitas : "os_id"
-    srv_ordens ||--o{ srv_relatorios_os : "os_id"
-    parceiros |o--o{ srv_sla_politicas : "cliente_id"
-    coligadas ||--o{ srv_sla_politicas : "coligada_id"
-    coligadas ||--o{ srv_tarefas_liberacao : "coligada_id"
-    coligadas ||--o{ srv_tecnicos : "coligada_id"
-    funcionarios |o--o{ srv_tecnicos : "funcionario_id"
-    locais_estoque |o--o{ srv_tecnicos : "local_id"
-    srv_triagens ||--o{ srv_triagem_criterios : "triagem_id"
-    srv_chamados ||--o{ srv_triagens : "chamado_id"
-    srv_garantias |o--o{ srv_triagens : "garantia_id"
-    srv_orcamentos |o--o{ srv_triagens : "orcamento_id"
-    srv_ordens |o--o{ srv_triagens : "os_id"
-    srv_tecnicos |o--o{ srv_triagens : "tecnico_id"
-    parceiros ||--o{ srv_visitas : "cliente_id"
-    srv_ordens |o--o{ srv_visitas : "os_id"
-    srv_tecnicos ||--o{ srv_visitas : "tecnico_id"
 ```
 
 </details>
+
+Ligações deste grupo com tabelas de fora do desenho: `srv_tecnicos.funcionario_id` → `funcionarios` (RH e folha); `srv_tecnicos.local_id` → `locais_estoque` (Estoque e logística).
 
 ## Ligações com outros módulos
 
@@ -1182,212 +1461,119 @@ erDiagram
 | `cml_dossie_especificadores` | `parceiro_id` | `parceiros` | Cadastros |
 | `cml_dossies` | `arquiteto_id` | `parceiros` | Cadastros |
 | `cml_dossies` | `cliente_id` | `parceiros` | Cadastros |
-| `cml_dossies` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `cml_dossies` | `responsavel_comercial_id` | `usuarios` | Empresas e filiais |
-| `cml_eventos` | `usuario_id` | `usuarios` | Empresas e filiais |
 | `cml_execucoes` | `transportadora_id` | `parceiros` | Cadastros |
 | `cml_formalizacao_itens` | `fornecedor_id` | `parceiros` | Cadastros |
 | `cml_formalizacao_itens` | `produto_id` | `produtos` | Cadastros |
 | `cml_formalizacoes` | `cliente_id` | `parceiros` | Cadastros |
-| `cml_formalizacoes` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `cml_formalizacoes` | `condicao_pagamento_id` | `condicoes_pagamento` | Cadastros |
 | `cml_formalizacoes` | `contratante_id` | `parceiros` | Cadastros |
 | `cml_formalizacoes` | `destinatario_id` | `parceiros` | Cadastros |
-| `cml_formalizacoes` | `filial_id` | `filiais` | Empresas e filiais |
-| `cml_formalizacoes` | `liberacao_comercial_por` | `usuarios` | Empresas e filiais |
-| `cml_formalizacoes` | `liberacao_financeira_por` | `usuarios` | Empresas e filiais |
-| `cml_formalizacoes` | `margem_aprovada_por` | `usuarios` | Empresas e filiais |
 | `cml_formalizacoes` | `movimento_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
 | `cml_formalizacoes` | `responsavel_financeiro_id` | `parceiros` | Cadastros |
 | `cml_formalizacoes` | `tabela_preco_id` | `tabelas_preco` | Movimentos (pedidos e notas de venda e compra) |
-| `cml_formalizacoes` | `vendedor_id` | `usuarios` | Empresas e filiais |
-| `cml_lojas` | `filial_id` | `filiais` | Empresas e filiais |
-| `cml_lojas` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `cml_marcas` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `cml_marcas` | `fornecedor_padrao_id` | `parceiros` | Cadastros |
-| `cml_medicoes` | `aprovada_por` | `usuarios` | Empresas e filiais |
 | `cml_orcamentos_externos` | `cliente_id` | `parceiros` | Cadastros |
 | `cml_orcamentos_externos` | `sistema_id` | `int_sistemas` | Integrações e importações |
 | `cml_participantes` | `parceiro_id` | `parceiros` | Cadastros |
-| `cml_participantes` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `cml_pendencias` | `assumida_por_id` | `usuarios` | Empresas e filiais |
-| `cml_pendencias` | `resolvida_por_id` | `usuarios` | Empresas e filiais |
-| `cml_pendencias` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `cml_revisoes_tecnicas` | `revisor_id` | `usuarios` | Empresas e filiais |
-| `crm_alcadas_desconto` | `aprovador_id` | `usuarios` | Empresas e filiais |
-| `crm_alcadas_desconto` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `crm_atividades` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `crm_atividades` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `crm_canais` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `crm_carga_notas` | `nota_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
-| `crm_cargas` | `filial_id` | `filiais` | Empresas e filiais |
 | `crm_cargas` | `transportadora_id` | `parceiros` | Cadastros |
 | `crm_carteiras` | `cliente_id` | `parceiros` | Cadastros |
-| `crm_carteiras` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `crm_carteiras` | `vendedor_id` | `vendedores` | Cadastros |
 | `crm_catalogo_clientes` | `cliente_id` | `parceiros` | Cadastros |
 | `crm_catalogo_itens` | `produto_id` | `produtos` | Cadastros |
-| `crm_catalogos` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `crm_catalogos` | `condicao_pagamento_id` | `condicoes_pagamento` | Cadastros |
 | `crm_catalogos` | `tabela_preco_id` | `tabelas_preco` | Movimentos (pedidos e notas de venda e compra) |
-| `crm_comissao_pagamentos` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `crm_comissao_pagamentos` | `favorecido_id` | `parceiros` | Cadastros |
-| `crm_comissao_pagamentos` | `filial_id` | `filiais` | Empresas e filiais |
-| `crm_comissao_pagamentos` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `crm_comissoes` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `crm_comissoes` | `filial_id` | `filiais` | Empresas e filiais |
-| `crm_contrato_reajustes` | `usuario_id` | `usuarios` | Empresas e filiais |
 | `crm_contratos` | `cliente_id` | `parceiros` | Cadastros |
-| `crm_contratos` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `crm_contratos` | `filial_id` | `filiais` | Empresas e filiais |
 | `crm_equipe_membros` | `vendedor_id` | `vendedores` | Cadastros |
-| `crm_equipes` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `crm_equipes` | `gerente_id` | `usuarios` | Empresas e filiais |
 | `crm_equipes` | `regiao_id` | `regioes` | Cadastros |
-| `crm_estagios` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `crm_eventos` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `crm_eventos` | `usuario_id` | `usuarios` | Empresas e filiais |
 | `crm_faturamentos` | `cliente_id` | `parceiros` | Cadastros |
-| `crm_faturamentos` | `filial_id` | `filiais` | Empresas e filiais |
 | `crm_faturamentos` | `nota_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
-| `crm_faturamentos` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `crm_fichas_arquiteto` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `crm_fichas_arquiteto` | `parceiro_id` | `parceiros` | Cadastros |
-| `crm_garantias_item` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `crm_garantias_item` | `movimento_item_id` | `movimento_itens` | Movimentos (pedidos e notas de venda e compra) |
 | `crm_garantias_item` | `nota_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
 | `crm_leads` | `cliente_id` | `parceiros` | Cadastros |
-| `crm_leads` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `crm_leads` | `filial_id` | `filiais` | Empresas e filiais |
 | `crm_leads` | `vendedor_id` | `vendedores` | Cadastros |
-| `crm_metas` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `crm_metas` | `vendedor_id` | `vendedores` | Cadastros |
 | `crm_oportunidade_produtos` | `produto_id` | `produtos` | Cadastros |
 | `crm_oportunidades` | `cliente_id` | `parceiros` | Cadastros |
-| `crm_oportunidades` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `crm_oportunidades` | `filial_id` | `filiais` | Empresas e filiais |
 | `crm_oportunidades` | `movimento_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
 | `crm_oportunidades` | `tabela_preco_id` | `tabelas_preco` | Movimentos (pedidos e notas de venda e compra) |
 | `crm_oportunidades` | `vendedor_id` | `vendedores` | Cadastros |
 | `crm_orcamento_itens` | `configuracao_id` | `int_configuracoes` | Inteligência (compromissos, riscos e promessas) |
 | `crm_orcamento_itens` | `produto_id` | `produtos` | Cadastros |
-| `crm_orcamentos` | `aprovado_por` | `usuarios` | Empresas e filiais |
 | `crm_orcamentos` | `cliente_id` | `parceiros` | Cadastros |
-| `crm_orcamentos` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `crm_orcamentos` | `condicao_pagamento_id` | `condicoes_pagamento` | Cadastros |
-| `crm_orcamentos` | `filial_id` | `filiais` | Empresas e filiais |
 | `crm_orcamentos` | `movimento_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
 | `crm_orcamentos` | `tabela_preco_id` | `tabelas_preco` | Movimentos (pedidos e notas de venda e compra) |
 | `crm_orcamentos` | `vendedor_id` | `vendedores` | Cadastros |
 | `crm_pedidos_b2b` | `cliente_id` | `parceiros` | Cadastros |
-| `crm_pedidos_b2b` | `filial_id` | `filiais` | Empresas e filiais |
 | `crm_pedidos_b2b` | `movimento_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
-| `crm_politicas_desconto` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `crm_politicas_desconto` | `grupo_estoque_id` | `grupos_estoque` | Cadastros |
 | `crm_politicas_desconto` | `produto_id` | `produtos` | Cadastros |
-| `crm_politicas_garantia` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `crm_politicas_garantia` | `grupo_estoque_id` | `grupos_estoque` | Cadastros |
 | `crm_politicas_garantia` | `produto_id` | `produtos` | Cadastros |
 | `crm_reservas` | `cliente_id` | `parceiros` | Cadastros |
-| `crm_reservas` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `crm_reservas` | `filial_id` | `filiais` | Empresas e filiais |
 | `crm_reservas` | `local_id` | `locais_estoque` | Estoque e logística |
 | `crm_reservas` | `movimento_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
 | `crm_reservas` | `produto_id` | `produtos` | Cadastros |
 | `crm_separacao_itens` | `movimento_item_id` | `movimento_itens` | Movimentos (pedidos e notas de venda e compra) |
 | `crm_separacao_itens` | `produto_id` | `produtos` | Cadastros |
-| `crm_separacoes` | `filial_id` | `filiais` | Empresas e filiais |
 | `crm_separacoes` | `local_id` | `locais_estoque` | Estoque e logística |
 | `crm_separacoes` | `movimento_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
 | `crm_separacoes` | `nota_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
 | `crm_simulacao_cenarios` | `produto_id` | `produtos` | Cadastros |
 | `crm_simulacoes` | `cliente_id` | `parceiros` | Cadastros |
-| `crm_simulacoes` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `crm_simulacoes` | `filial_id` | `filiais` | Empresas e filiais |
 | `crm_simulacoes` | `tabela_preco_id` | `tabelas_preco` | Movimentos (pedidos e notas de venda e compra) |
-| `crm_simulacoes` | `usuario_id` | `usuarios` | Empresas e filiais |
 | `crm_troca_itens` | `item_origem_id` | `movimento_itens` | Movimentos (pedidos e notas de venda e compra) |
 | `crm_troca_itens` | `produto_id` | `produtos` | Cadastros |
 | `crm_troca_itens` | `produto_novo_id` | `produtos` | Cadastros |
-| `crm_trocas` | `aprovado_por` | `usuarios` | Empresas e filiais |
 | `crm_trocas` | `cliente_id` | `parceiros` | Cadastros |
 | `crm_trocas` | `devolucao_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
-| `crm_trocas` | `filial_id` | `filiais` | Empresas e filiais |
 | `crm_trocas` | `nota_nova_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
 | `crm_trocas` | `nota_origem_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
 | `crm_trocas` | `pedido_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
-| `ptl_alteracoes_cadastro` | `decidido_por` | `usuarios` | Empresas e filiais |
 | `ptl_alteracoes_cadastro` | `parceiro_id` | `parceiros` | Cadastros |
-| `ptl_avaliacoes` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `ptl_avaliacoes` | `movimento_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
 | `ptl_avaliacoes` | `parceiro_id` | `parceiros` | Cadastros |
 | `ptl_carrinho_itens` | `produto_id` | `produtos` | Cadastros |
 | `ptl_carrinhos` | `endereco_entrega_id` | `cad_enderecos` | Cadastros |
-| `ptl_config` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `ptl_config` | `convenio_id` | `cob_convenios` | Financeiro, tesouraria e cobrança |
-| `ptl_config` | `filial_id` | `filiais` | Empresas e filiais |
 | `ptl_config` | `tabela_preco_id` | `tabelas_preco` | Movimentos (pedidos e notas de venda e compra) |
 | `ptl_config` | `tipo_pedido_id` | `tipos_movimento` | Movimentos (pedidos e notas de venda e compra) |
-| `ptl_contas` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `ptl_contas` | `convidado_por` | `usuarios` | Empresas e filiais |
-| `ptl_contas` | `filial_id` | `filiais` | Empresas e filiais |
 | `ptl_contas` | `parceiro_id` | `parceiros` | Cadastros |
-| `ptl_cupons` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `ptl_devolucao_itens` | `movimento_item_id` | `movimento_itens` | Movimentos (pedidos e notas de venda e compra) |
-| `ptl_devolucoes` | `decidido_por` | `usuarios` | Empresas e filiais |
 | `ptl_devolucoes` | `devolucao_movimento_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
 | `ptl_devolucoes` | `movimento_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
 | `ptl_devolucoes` | `parceiro_id` | `parceiros` | Cadastros |
-| `ptl_gateways` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `ptl_gateways` | `conta_bancaria_id` | `contas_bancarias` | Financeiro, tesouraria e cobrança |
 | `ptl_pagamentos` | `baixa_id` | `baixas` | Financeiro, tesouraria e cobrança |
 | `ptl_pagamentos` | `boleto_id` | `cob_boletos` | Financeiro, tesouraria e cobrança |
 | `ptl_pagamentos` | `cobranca_pix_id` | `cob_pix` | Financeiro, tesouraria e cobrança |
-| `ptl_pagamentos` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `ptl_pagamentos` | `titulo_id` | `titulos` | Financeiro, tesouraria e cobrança |
 | `ptl_pedidos` | `movimento_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
 | `ptl_pedidos` | `transportadora_id` | `parceiros` | Cadastros |
-| `ptl_pre_cadastros` | `decidido_por` | `usuarios` | Empresas e filiais |
 | `ptl_pre_cadastros` | `parceiro_id` | `parceiros` | Cadastros |
-| `srv_aceites` | `solicitado_por_id` | `usuarios` | Empresas e filiais |
-| `srv_catalogo` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `srv_catalogo_componentes` | `produto_id` | `produtos` | Cadastros |
 | `srv_chamados` | `cliente_id` | `parceiros` | Cadastros |
-| `srv_chamados` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `srv_chamados` | `filial_id` | `filiais` | Empresas e filiais |
 | `srv_chamados` | `nf_origem_id` | `movimentos` | Movimentos (pedidos e notas de venda e compra) |
 | `srv_chamados` | `produto_id` | `produtos` | Cadastros |
-| `srv_chamados` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `srv_checklists` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `srv_faturamento_itens` | `produto_id` | `produtos` | Cadastros |
-| `srv_faturamentos` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `srv_faturamentos` | `condicao_pagamento_id` | `condicoes_pagamento` | Cadastros |
-| `srv_faturamentos` | `filial_id` | `filiais` | Empresas e filiais |
 | `srv_faturamentos` | `natureza_id` | `naturezas_financeiras` | Cadastros |
 | `srv_faturamentos` | `nfse_id` | `fis_nfse` | Fiscal |
 | `srv_faturamentos` | `tomador_id` | `parceiros` | Cadastros |
 | `srv_garantias` | `cliente_id` | `parceiros` | Cadastros |
-| `srv_garantias` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `srv_garantias` | `produto_id` | `produtos` | Cadastros |
 | `srv_orcamento_itens` | `produto_id` | `produtos` | Cadastros |
 | `srv_orcamentos` | `cliente_id` | `parceiros` | Cadastros |
-| `srv_orcamentos` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `srv_orcamentos` | `filial_id` | `filiais` | Empresas e filiais |
 | `srv_ordens` | `cliente_id` | `parceiros` | Cadastros |
-| `srv_ordens` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `srv_ordens` | `filial_id` | `filiais` | Empresas e filiais |
 | `srv_ordens` | `local_id` | `locais_estoque` | Estoque e logística |
-| `srv_os_campo` | `despachada_por_id` | `usuarios` | Empresas e filiais |
-| `srv_os_campo` | `validacao_por_id` | `usuarios` | Empresas e filiais |
 | `srv_os_materiais` | `produto_id` | `produtos` | Cadastros |
 | `srv_os_materiais` | `substitui_produto_id` | `produtos` | Cadastros |
 | `srv_os_material_lotes` | `lote_id` | `est_lotes` | Estoque e logística |
 | `srv_pesquisas_satisfacao` | `cliente_id` | `parceiros` | Cadastros |
-| `srv_pesquisas_satisfacao` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `srv_sla_politicas` | `cliente_id` | `parceiros` | Cadastros |
-| `srv_sla_politicas` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `srv_tarefas_liberacao` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `srv_tecnicos` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `srv_tecnicos` | `funcionario_id` | `funcionarios` | RH e folha |
 | `srv_tecnicos` | `local_id` | `locais_estoque` | Estoque e logística |
 | `srv_visitas` | `cliente_id` | `parceiros` | Cadastros |

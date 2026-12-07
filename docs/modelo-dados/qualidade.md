@@ -1,6 +1,6 @@
 # Qualidade
 
-29 tabelas, 352 colunas, 68 chaves estrangeiras. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
+29 tabelas, 352 colunas, 68 chaves estrangeiras, em 12 diagramas. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
 
 [← Visão geral](README.md) · [Visualizador interativo](visualizador.html#QUALIDADE)
 
@@ -38,37 +38,104 @@
 | [`qua_reclamacao_evidencias`](#qua-reclamacao-evidencias) | Qua reclamacao evidencias | 5 |
 | [`qua_reclamacoes`](#qua-reclamacoes) | Qua reclamacoes | 26 |
 
-## Diagrama de entidades e relacionamentos
+## Diagramas de entidades e relacionamentos
 
-Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
+O módulo está dividido em grupos: uma tabela central e as que dependem dela. Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário. As ligações com tabelas de fora do grupo vêm listadas abaixo de cada diagrama. Linha `||--o{`: ligação obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
-![Diagrama ER: Qualidade](diagramas/qualidade.svg)
+As ligações com `usuarios` (quem criou, aprovou ou é responsável), `coligadas` (empresa) e `filiais` ficam fora dos desenhos, porque quase toda tabela tem; elas aparecem como FK na caixa e no dicionário.
+
+### 1. qua_nao_conformidades e as tabelas que dependem dela
+
+![qua_nao_conformidades e as tabelas que dependem dela](diagramas/qualidade-1.svg)
 
 <details><summary>Código do diagrama (Mermaid)</summary>
 
 ```mermaid
 erDiagram
+    qua_nao_conformidades {
+        int id PK
+        int filial_id FK
+        int produto_id FK
+        int lote_id FK
+        int responsavel_id FK
+        int fornecedor_id FK
+        int cliente_id FK
+    }
+    qua_capas {
+        int id PK
+        int filial_id FK
+        int nao_conformidade_id FK
+        int dono_id FK
+        int verificado_por FK
+    }
+    qua_nc_tratamentos {
+        int id PK
+        int nao_conformidade_id FK,UK
+        int capa_id FK
+    }
+    qua_inspecoes {
+        int id PK
+        int filial_id FK
+        int plano_id FK
+        int produto_id FK
+        int local_id FK
+        int lote_id FK
+        int instrumento_id FK
+        int inspetor_id FK
+        int nao_conformidade_id FK
+    }
+    qua_quarentenas {
+        int id PK
+        int filial_id FK
+        int nao_conformidade_id FK
+        int retido_por FK
+        int autorizado_por FK
+    }
+    qua_reclamacoes {
+        int id PK
+        int filial_id FK
+        int cliente_id FK
+        int produto_id FK
+        int lote_id FK
+        int nao_conformidade_id FK
+    }
     qua_auditoria_achados {
         int id PK
         int auditoria_id FK
         int nao_conformidade_id FK
     }
-    qua_auditorias {
+    qua_nc_evidencias {
+        int id PK
+        int nao_conformidade_id FK
+    }
+    qua_nao_conformidades |o--o{ qua_capas : "nao_conformidade_id"
+    qua_capas |o--o{ qua_nc_tratamentos : "capa_id"
+    qua_nao_conformidades ||--o{ qua_nc_tratamentos : "nao_conformidade_id"
+    qua_nao_conformidades |o--o{ qua_inspecoes : "nao_conformidade_id"
+    qua_nao_conformidades |o--o{ qua_quarentenas : "nao_conformidade_id"
+    qua_nao_conformidades |o--o{ qua_reclamacoes : "nao_conformidade_id"
+    qua_nao_conformidades |o--o{ qua_auditoria_achados : "nao_conformidade_id"
+    qua_nao_conformidades ||--o{ qua_nc_evidencias : "nao_conformidade_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `qua_auditoria_achados.auditoria_id` → `qua_auditorias` (Qualidade); `qua_inspecoes.instrumento_id` → `qua_instrumentos` (Qualidade); `qua_inspecoes.local_id` → `locais_estoque` (Estoque e logística); `qua_inspecoes.lote_id` → `est_lotes` (Estoque e logística); `qua_inspecoes.plano_id` → `qua_planos` (Qualidade); `qua_inspecoes.produto_id` → `produtos` (Cadastros); `qua_nao_conformidades.cliente_id` → `parceiros` (Cadastros); `qua_nao_conformidades.fornecedor_id` → `parceiros` (Cadastros); `qua_nao_conformidades.lote_id` → `est_lotes` (Estoque e logística); `qua_nao_conformidades.produto_id` → `produtos` (Cadastros); `qua_reclamacoes.cliente_id` → `parceiros` (Cadastros); `qua_reclamacoes.lote_id` → `est_lotes` (Estoque e logística); `qua_reclamacoes.produto_id` → `produtos` (Cadastros).
+
+### 2. qua_capas e as tabelas que dependem dela
+
+![qua_capas e as tabelas que dependem dela](diagramas/qualidade-2.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    qua_capas {
         int id PK
         int filial_id FK
-    }
-    qua_calibracao_pontos {
-        int id PK
-        int calibracao_id FK
-    }
-    qua_calibracoes {
-        int id PK
-        int instrumento_id FK
-        int efetivado_por FK
-    }
-    qua_capa_acao_tipos {
-        int id PK
-        int acao_id FK,UK
+        int nao_conformidade_id FK
+        int dono_id FK
+        int verificado_por FK
     }
     qua_capa_acoes {
         int id PK
@@ -85,63 +152,33 @@ erDiagram
         int capa_id FK
         int avaliador_id FK
     }
-    qua_capas {
-        int id PK
-        int filial_id FK
-        int nao_conformidade_id FK
-        int dono_id FK
-        int verificado_por FK
-    }
-    qua_eventos {
-        int id PK
-        int usuario_id FK
-    }
-    qua_homologacao_criterios {
-        int id PK
-        int homologacao_id FK
-    }
-    qua_homologacoes {
-        int id PK
-        int coligada_id FK
-        int fornecedor_id FK
-        int avaliado_por FK
-    }
     qua_indicador_serie {
         int id PK
         int indicador_id FK
         int capa_id FK
     }
-    qua_indicadores {
+    qua_capas ||--o{ qua_capa_acoes : "capa_id"
+    qua_capas ||--o{ qua_capa_reaberturas : "capa_id"
+    qua_capas ||--o{ qua_capa_verificacoes : "capa_id"
+    qua_capas |o--o{ qua_indicador_serie : "capa_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `qua_capas.nao_conformidade_id` → `qua_nao_conformidades` (Qualidade); `qua_indicador_serie.indicador_id` → `qua_indicadores` (Qualidade).
+
+### 3. qua_nc_tratamentos e as tabelas que dependem dela
+
+![qua_nc_tratamentos e as tabelas que dependem dela](diagramas/qualidade-3.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    qua_nc_tratamentos {
         int id PK
-        int coligada_id FK
-    }
-    qua_inspecao_amostras {
-        int id PK
-        int inspecao_id FK
-    }
-    qua_inspecoes {
-        int id PK
-        int filial_id FK
-        int plano_id FK
-        int produto_id FK
-        int local_id FK
-        int lote_id FK
-        int instrumento_id FK
-        int inspetor_id FK
-        int nao_conformidade_id FK
-    }
-    qua_instrumentos {
-        int id PK
-        int coligada_id FK
-    }
-    qua_nao_conformidades {
-        int id PK
-        int filial_id FK
-        int produto_id FK
-        int lote_id FK
-        int responsavel_id FK
-        int fornecedor_id FK
-        int cliente_id FK
+        int nao_conformidade_id FK,UK
+        int capa_id FK
     }
     qua_nc_causas {
         int id PK
@@ -153,25 +190,51 @@ erDiagram
         int tratamento_id FK
         int responsavel_id FK
     }
-    qua_nc_evidencias {
-        int id PK
-        int nao_conformidade_id FK
-    }
     qua_nc_itens {
         int id PK
         int tratamento_id FK
         int produto_id FK
         int lote_id FK
     }
-    qua_nc_tratamentos {
+    qua_nc_tratamentos ||--o{ qua_nc_causas : "tratamento_id"
+    qua_nc_tratamentos ||--o{ qua_nc_contencoes : "tratamento_id"
+    qua_nc_tratamentos ||--o{ qua_nc_itens : "tratamento_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `qua_nc_itens.lote_id` → `est_lotes` (Estoque e logística); `qua_nc_itens.produto_id` → `produtos` (Cadastros); `qua_nc_tratamentos.capa_id` → `qua_capas` (Qualidade); `qua_nc_tratamentos.nao_conformidade_id` → `qua_nao_conformidades` (Qualidade).
+
+### 4. qua_instrumentos e as tabelas que dependem dela
+
+![qua_instrumentos e as tabelas que dependem dela](diagramas/qualidade-4.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    qua_instrumentos {
         int id PK
-        int nao_conformidade_id FK,UK
-        int capa_id FK
+        int coligada_id FK
     }
-    qua_plano_parametros {
+    qua_calibracoes {
         int id PK
-        int plano_id FK
+        int instrumento_id FK
+        int efetivado_por FK
     }
+    qua_instrumentos ||--o{ qua_calibracoes : "instrumento_id"
+```
+
+</details>
+
+### 5. qua_planos e as tabelas que dependem dela
+
+![qua_planos e as tabelas que dependem dela](diagramas/qualidade-5.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     qua_planos {
         int id PK
         int coligada_id FK
@@ -179,11 +242,128 @@ erDiagram
         int criado_por FK
         int aprovado_por FK
     }
-    qua_quarentena_itens {
+    qua_plano_parametros {
         int id PK
-        int quarentena_id FK
-        int lote_id FK
+        int plano_id FK
     }
+    qua_planos ||--o{ qua_plano_parametros : "plano_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `qua_planos.produto_id` → `produtos` (Cadastros).
+
+### 6. qua_calibracoes e as tabelas que dependem dela
+
+![qua_calibracoes e as tabelas que dependem dela](diagramas/qualidade-6.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    qua_calibracoes {
+        int id PK
+        int instrumento_id FK
+        int efetivado_por FK
+    }
+    qua_calibracao_pontos {
+        int id PK
+        int calibracao_id FK
+    }
+    qua_calibracoes ||--o{ qua_calibracao_pontos : "calibracao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `qua_calibracoes.instrumento_id` → `qua_instrumentos` (Qualidade).
+
+### 7. qua_capa_acoes e as tabelas que dependem dela
+
+![qua_capa_acoes e as tabelas que dependem dela](diagramas/qualidade-7.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    qua_capa_acoes {
+        int id PK
+        int capa_id FK
+        int responsavel_id FK
+    }
+    qua_capa_acao_tipos {
+        int id PK
+        int acao_id FK,UK
+    }
+    qua_capa_acoes ||--o{ qua_capa_acao_tipos : "acao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `qua_capa_acoes.capa_id` → `qua_capas` (Qualidade).
+
+### 8. qua_homologacoes e as tabelas que dependem dela
+
+![qua_homologacoes e as tabelas que dependem dela](diagramas/qualidade-8.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    qua_homologacoes {
+        int id PK
+        int coligada_id FK
+        int fornecedor_id FK
+        int avaliado_por FK
+    }
+    qua_homologacao_criterios {
+        int id PK
+        int homologacao_id FK
+    }
+    qua_homologacoes ||--o{ qua_homologacao_criterios : "homologacao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `qua_homologacoes.fornecedor_id` → `parceiros` (Cadastros).
+
+### 9. qua_inspecoes e as tabelas que dependem dela
+
+![qua_inspecoes e as tabelas que dependem dela](diagramas/qualidade-9.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    qua_inspecoes {
+        int id PK
+        int filial_id FK
+        int plano_id FK
+        int produto_id FK
+        int local_id FK
+        int lote_id FK
+        int instrumento_id FK
+        int inspetor_id FK
+        int nao_conformidade_id FK
+    }
+    qua_inspecao_amostras {
+        int id PK
+        int inspecao_id FK
+    }
+    qua_inspecoes ||--o{ qua_inspecao_amostras : "inspecao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `qua_inspecoes.instrumento_id` → `qua_instrumentos` (Qualidade); `qua_inspecoes.local_id` → `locais_estoque` (Estoque e logística); `qua_inspecoes.lote_id` → `est_lotes` (Estoque e logística); `qua_inspecoes.nao_conformidade_id` → `qua_nao_conformidades` (Qualidade); `qua_inspecoes.plano_id` → `qua_planos` (Qualidade); `qua_inspecoes.produto_id` → `produtos` (Cadastros).
+
+### 10. qua_quarentenas e as tabelas que dependem dela
+
+![qua_quarentenas e as tabelas que dependem dela](diagramas/qualidade-10.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     qua_quarentenas {
         int id PK
         int filial_id FK
@@ -191,10 +371,26 @@ erDiagram
         int retido_por FK
         int autorizado_por FK
     }
-    qua_reclamacao_evidencias {
+    qua_quarentena_itens {
         int id PK
-        int reclamacao_id FK
+        int quarentena_id FK
+        int lote_id FK
     }
+    qua_quarentenas ||--o{ qua_quarentena_itens : "quarentena_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `qua_quarentena_itens.lote_id` → `est_lotes` (Estoque e logística); `qua_quarentenas.nao_conformidade_id` → `qua_nao_conformidades` (Qualidade).
+
+### 11. qua_reclamacoes e as tabelas que dependem dela
+
+![qua_reclamacoes e as tabelas que dependem dela](diagramas/qualidade-11.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     qua_reclamacoes {
         int id PK
         int filial_id FK
@@ -203,95 +399,37 @@ erDiagram
         int lote_id FK
         int nao_conformidade_id FK
     }
-    coligadas {
-        externa nucleo
+    qua_reclamacao_evidencias {
+        int id PK
+        int reclamacao_id FK
     }
-    est_lotes {
-        externa estoque
-    }
-    filiais {
-        externa nucleo
-    }
-    locais_estoque {
-        externa estoque
-    }
-    parceiros {
-        externa cadastros
-    }
-    produtos {
-        externa cadastros
-    }
-    usuarios {
-        externa nucleo
-    }
-    qua_auditorias ||--o{ qua_auditoria_achados : "auditoria_id"
-    qua_nao_conformidades |o--o{ qua_auditoria_achados : "nao_conformidade_id"
-    filiais ||--o{ qua_auditorias : "filial_id"
-    qua_calibracoes ||--o{ qua_calibracao_pontos : "calibracao_id"
-    usuarios |o--o{ qua_calibracoes : "efetivado_por"
-    qua_instrumentos ||--o{ qua_calibracoes : "instrumento_id"
-    qua_capa_acoes ||--o{ qua_capa_acao_tipos : "acao_id"
-    qua_capas ||--o{ qua_capa_acoes : "capa_id"
-    usuarios ||--o{ qua_capa_acoes : "responsavel_id"
-    qua_capas ||--o{ qua_capa_reaberturas : "capa_id"
-    usuarios ||--o{ qua_capa_reaberturas : "por_id"
-    usuarios ||--o{ qua_capa_verificacoes : "avaliador_id"
-    qua_capas ||--o{ qua_capa_verificacoes : "capa_id"
-    usuarios ||--o{ qua_capas : "dono_id"
-    filiais ||--o{ qua_capas : "filial_id"
-    qua_nao_conformidades |o--o{ qua_capas : "nao_conformidade_id"
-    usuarios |o--o{ qua_capas : "verificado_por"
-    usuarios |o--o{ qua_eventos : "usuario_id"
-    qua_homologacoes ||--o{ qua_homologacao_criterios : "homologacao_id"
-    usuarios |o--o{ qua_homologacoes : "avaliado_por"
-    coligadas ||--o{ qua_homologacoes : "coligada_id"
-    parceiros ||--o{ qua_homologacoes : "fornecedor_id"
-    qua_capas |o--o{ qua_indicador_serie : "capa_id"
-    qua_indicadores ||--o{ qua_indicador_serie : "indicador_id"
-    coligadas ||--o{ qua_indicadores : "coligada_id"
-    qua_inspecoes ||--o{ qua_inspecao_amostras : "inspecao_id"
-    filiais ||--o{ qua_inspecoes : "filial_id"
-    usuarios |o--o{ qua_inspecoes : "inspetor_id"
-    qua_instrumentos |o--o{ qua_inspecoes : "instrumento_id"
-    locais_estoque |o--o{ qua_inspecoes : "local_id"
-    est_lotes |o--o{ qua_inspecoes : "lote_id"
-    qua_nao_conformidades |o--o{ qua_inspecoes : "nao_conformidade_id"
-    qua_planos |o--o{ qua_inspecoes : "plano_id"
-    produtos ||--o{ qua_inspecoes : "produto_id"
-    coligadas ||--o{ qua_instrumentos : "coligada_id"
-    parceiros |o--o{ qua_nao_conformidades : "cliente_id"
-    filiais ||--o{ qua_nao_conformidades : "filial_id"
-    parceiros |o--o{ qua_nao_conformidades : "fornecedor_id"
-    est_lotes |o--o{ qua_nao_conformidades : "lote_id"
-    produtos |o--o{ qua_nao_conformidades : "produto_id"
-    usuarios ||--o{ qua_nao_conformidades : "responsavel_id"
-    usuarios |o--o{ qua_nc_causas : "avaliada_por_id"
-    qua_nc_tratamentos ||--o{ qua_nc_causas : "tratamento_id"
-    usuarios ||--o{ qua_nc_contencoes : "responsavel_id"
-    qua_nc_tratamentos ||--o{ qua_nc_contencoes : "tratamento_id"
-    qua_nao_conformidades ||--o{ qua_nc_evidencias : "nao_conformidade_id"
-    est_lotes |o--o{ qua_nc_itens : "lote_id"
-    produtos |o--o{ qua_nc_itens : "produto_id"
-    qua_nc_tratamentos ||--o{ qua_nc_itens : "tratamento_id"
-    qua_capas |o--o{ qua_nc_tratamentos : "capa_id"
-    qua_nao_conformidades ||--o{ qua_nc_tratamentos : "nao_conformidade_id"
-    qua_planos ||--o{ qua_plano_parametros : "plano_id"
-    usuarios |o--o{ qua_planos : "aprovado_por"
-    coligadas ||--o{ qua_planos : "coligada_id"
-    usuarios |o--o{ qua_planos : "criado_por"
-    produtos |o--o{ qua_planos : "produto_id"
-    est_lotes ||--o{ qua_quarentena_itens : "lote_id"
-    qua_quarentenas ||--o{ qua_quarentena_itens : "quarentena_id"
-    usuarios |o--o{ qua_quarentenas : "autorizado_por"
-    filiais ||--o{ qua_quarentenas : "filial_id"
-    qua_nao_conformidades |o--o{ qua_quarentenas : "nao_conformidade_id"
-    usuarios |o--o{ qua_quarentenas : "retido_por"
     qua_reclamacoes ||--o{ qua_reclamacao_evidencias : "reclamacao_id"
-    parceiros ||--o{ qua_reclamacoes : "cliente_id"
-    filiais ||--o{ qua_reclamacoes : "filial_id"
-    est_lotes |o--o{ qua_reclamacoes : "lote_id"
-    qua_nao_conformidades |o--o{ qua_reclamacoes : "nao_conformidade_id"
-    produtos ||--o{ qua_reclamacoes : "produto_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `qua_reclamacoes.cliente_id` → `parceiros` (Cadastros); `qua_reclamacoes.lote_id` → `est_lotes` (Estoque e logística); `qua_reclamacoes.nao_conformidade_id` → `qua_nao_conformidades` (Qualidade); `qua_reclamacoes.produto_id` → `produtos` (Cadastros).
+
+### 12. Tabelas sem ligação direta entre si: qua_auditorias, qua_eventos, qua_indicadores
+
+![Tabelas sem ligação direta entre si: qua_auditorias, qua_eventos, qua_indicadores](diagramas/qualidade-12.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    qua_auditorias {
+        int id PK
+        int filial_id FK
+    }
+    qua_eventos {
+        int id PK
+        int usuario_id FK
+    }
+    qua_indicadores {
+        int id PK
+        int coligada_id FK
+    }
 ```
 
 </details>
@@ -300,45 +438,19 @@ erDiagram
 
 | De | Coluna | Para | Módulo |
 |---|---|---|---|
-| `qua_auditorias` | `filial_id` | `filiais` | Empresas e filiais |
-| `qua_calibracoes` | `efetivado_por` | `usuarios` | Empresas e filiais |
-| `qua_capa_acoes` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `qua_capa_reaberturas` | `por_id` | `usuarios` | Empresas e filiais |
-| `qua_capa_verificacoes` | `avaliador_id` | `usuarios` | Empresas e filiais |
-| `qua_capas` | `dono_id` | `usuarios` | Empresas e filiais |
-| `qua_capas` | `filial_id` | `filiais` | Empresas e filiais |
-| `qua_capas` | `verificado_por` | `usuarios` | Empresas e filiais |
-| `qua_eventos` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `qua_homologacoes` | `avaliado_por` | `usuarios` | Empresas e filiais |
-| `qua_homologacoes` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `qua_homologacoes` | `fornecedor_id` | `parceiros` | Cadastros |
-| `qua_indicadores` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `qua_inspecoes` | `filial_id` | `filiais` | Empresas e filiais |
-| `qua_inspecoes` | `inspetor_id` | `usuarios` | Empresas e filiais |
 | `qua_inspecoes` | `local_id` | `locais_estoque` | Estoque e logística |
 | `qua_inspecoes` | `lote_id` | `est_lotes` | Estoque e logística |
 | `qua_inspecoes` | `produto_id` | `produtos` | Cadastros |
-| `qua_instrumentos` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `qua_nao_conformidades` | `cliente_id` | `parceiros` | Cadastros |
-| `qua_nao_conformidades` | `filial_id` | `filiais` | Empresas e filiais |
 | `qua_nao_conformidades` | `fornecedor_id` | `parceiros` | Cadastros |
 | `qua_nao_conformidades` | `lote_id` | `est_lotes` | Estoque e logística |
 | `qua_nao_conformidades` | `produto_id` | `produtos` | Cadastros |
-| `qua_nao_conformidades` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `qua_nc_causas` | `avaliada_por_id` | `usuarios` | Empresas e filiais |
-| `qua_nc_contencoes` | `responsavel_id` | `usuarios` | Empresas e filiais |
 | `qua_nc_itens` | `lote_id` | `est_lotes` | Estoque e logística |
 | `qua_nc_itens` | `produto_id` | `produtos` | Cadastros |
-| `qua_planos` | `aprovado_por` | `usuarios` | Empresas e filiais |
-| `qua_planos` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `qua_planos` | `criado_por` | `usuarios` | Empresas e filiais |
 | `qua_planos` | `produto_id` | `produtos` | Cadastros |
 | `qua_quarentena_itens` | `lote_id` | `est_lotes` | Estoque e logística |
-| `qua_quarentenas` | `autorizado_por` | `usuarios` | Empresas e filiais |
-| `qua_quarentenas` | `filial_id` | `filiais` | Empresas e filiais |
-| `qua_quarentenas` | `retido_por` | `usuarios` | Empresas e filiais |
 | `qua_reclamacoes` | `cliente_id` | `parceiros` | Cadastros |
-| `qua_reclamacoes` | `filial_id` | `filiais` | Empresas e filiais |
 | `qua_reclamacoes` | `lote_id` | `est_lotes` | Estoque e logística |
 | `qua_reclamacoes` | `produto_id` | `produtos` | Cadastros |
 

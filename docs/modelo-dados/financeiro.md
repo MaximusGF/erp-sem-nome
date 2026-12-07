@@ -1,6 +1,6 @@
 # Financeiro, tesouraria e cobrança
 
-74 tabelas, 1012 colunas, 220 chaves estrangeiras. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
+74 tabelas, 1012 colunas, 220 chaves estrangeiras, em 21 diagramas. Gerado do código por `backend/tools/gerar_modelo_dados.py`; não edite à mão.
 
 [← Visão geral](README.md) · [Visualizador interativo](visualizador.html#FINANCEIRO)
 
@@ -83,20 +83,30 @@
 | [`titulo_versoes`](#titulo-versoes) | Fotografia do título antes de cada alteração, com o motivo. | 8 |
 | [`titulos`](#titulos) | Títulos financeiros a receber e a pagar (uma linha por parcela). | 41 |
 
-## Diagrama de entidades e relacionamentos
+## Diagramas de entidades e relacionamentos
 
-Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário abaixo. Caixas com `externa` são tabelas de outro módulo. Linha `||--o{`: a ligação é obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
+O módulo está dividido em grupos: uma tabela central e as que dependem dela. Cada caixa mostra as chaves (PK primária, FK estrangeira, UK única); as colunas completas estão no dicionário. As ligações com tabelas de fora do grupo vêm listadas abaixo de cada diagrama. Linha `||--o{`: ligação obrigatória; `|o--o{`: opcional. O rótulo é a coluna que liga.
 
-![Diagrama ER: Financeiro, tesouraria e cobrança](diagramas/financeiro.svg)
+As ligações com `usuarios` (quem criou, aprovou ou é responsável), `coligadas` (empresa) e `filiais` ficam fora dos desenhos, porque quase toda tabela tem; elas aparecem como FK na caixa e no dicionário.
+
+### 1. titulos e as tabelas que dependem dela
+
+![titulos e as tabelas que dependem dela](diagramas/financeiro-1.svg)
 
 <details><summary>Código do diagrama (Mermaid)</summary>
 
 ```mermaid
 erDiagram
-    acordos {
+    titulos {
         int id PK
         int filial_id FK
+        int tipo_documento_id FK
         int parceiro_id FK
+        int natureza_id FK
+        int centro_custo_id FK
+        int conta_prevista_id FK
+        int acordo_id FK
+        int responsavel_disputa_id FK
     }
     baixas {
         int id PK
@@ -106,77 +116,13 @@ erDiagram
         int acordo_id FK
         int adiantamento_id FK
     }
-    ban_chamadas_api {
+    fg_prestacoes {
         int id PK
-        int credencial_id FK
-    }
-    ban_convenios {
-        int id PK
-        int coligada_id FK
         int filial_id FK
-        int conta_bancaria_id FK
-    }
-    ban_credenciais {
-        int id PK
-        int coligada_id FK
-        int convenio_id FK,UK
-        int convenio_cobranca_id FK,UK
-        int conta_bancaria_id FK,UK
-    }
-    ban_eventos_ordem {
-        int id PK
-        int ordem_id FK
-        int usuario_id FK
-    }
-    ban_extrato_linhas {
-        int id PK
-        int extrato_id FK
-        int conta_bancaria_id FK
-        int conciliado_por FK
-    }
-    ban_extratos {
-        int id PK
-        int conta_bancaria_id FK
-        varchar hash_arquivo UK
-        int usuario_id FK
-    }
-    ban_favorecidos {
-        int id PK
-        int coligada_id FK
-        int parceiro_id FK
-        int funcionario_id FK
-        int aprovado_por FK
-    }
-    ban_lotes {
-        int id PK
-        int coligada_id FK
-        int convenio_id FK
-        int criado_por FK
-        int aprovado_por FK
-    }
-    ban_of_agregadores {
-        int id PK
-        int coligada_id FK,UK
-    }
-    ban_of_conexoes {
-        int id PK
-        int coligada_id FK
-        int agregador_id FK
-        int conectado_por FK
-    }
-    ban_of_contas {
-        int id PK
-        int conexao_id FK
-        int conta_bancaria_id FK,UK
-    }
-    ban_of_pagamentos {
-        int id PK
-        int coligada_id FK
-        int conta_id FK
-        int titulo_id FK
-        varchar id_externo UK
-        int baixa_id FK
-        int usuario_id FK
+        int adiantamento_id FK
+        int responsavel_id FK
+        int titulo_despesa_id FK
+        int aprovador_id FK
     }
     ban_ordens {
         int id PK
@@ -187,6 +133,427 @@ erDiagram
         int favorecido_id FK
         int baixa_id FK
         int movimento_id FK
+    }
+    fg_fluxo_itens {
+        int id PK
+        int dia_id FK
+        int coligada_id FK
+        int filial_id FK
+        int natureza_id FK
+        int titulo_id FK
+        int parceiro_id FK
+        int conta_bancaria_id FK
+        int conta_destino_id FK
+        int incluido_por_id FK
+        int decidido_por_id FK
+    }
+    tes_operacoes_recebiveis {
+        int id PK
+        int coligada_id FK
+        int filial_id FK
+        int contraparte_id FK
+        int conta_bancaria_id FK
+        int titulo_passivo_id FK
+        int movimento_id FK
+        int lancamento_id FK
+    }
+    tes_regua_execucoes {
+        int id PK
+        int etapa_id FK
+        int titulo_id FK
+    }
+    ban_of_pagamentos {
+        int id PK
+        int coligada_id FK
+        int conta_id FK
+        int titulo_id FK
+        varchar id_externo UK
+        int baixa_id FK
+        int usuario_id FK
+    }
+    titulos |o--o{ baixas : "adiantamento_id"
+    titulos ||--o{ baixas : "titulo_id"
+    titulos ||--o{ fg_prestacoes : "adiantamento_id"
+    titulos |o--o{ fg_prestacoes : "titulo_despesa_id"
+    baixas |o--o{ ban_ordens : "baixa_id"
+    titulos |o--o{ ban_ordens : "titulo_id"
+    titulos |o--o{ fg_fluxo_itens : "titulo_id"
+    titulos |o--o{ tes_operacoes_recebiveis : "titulo_passivo_id"
+    titulos ||--o{ tes_regua_execucoes : "titulo_id"
+    baixas |o--o{ ban_of_pagamentos : "baixa_id"
+    titulos ||--o{ ban_of_pagamentos : "titulo_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `baixas.acordo_id` → `acordos` (Financeiro, tesouraria e cobrança); `baixas.conta_bancaria_id` → `contas_bancarias` (Financeiro, tesouraria e cobrança); `baixas.lote_id` → `lotes_baixa` (Financeiro, tesouraria e cobrança); `ban_of_pagamentos.conta_id` → `ban_of_contas` (Financeiro, tesouraria e cobrança); `ban_ordens.convenio_id` → `ban_convenios` (Financeiro, tesouraria e cobrança); `ban_ordens.favorecido_id` → `ban_favorecidos` (Financeiro, tesouraria e cobrança); `ban_ordens.lote_id` → `ban_lotes` (Financeiro, tesouraria e cobrança); `ban_ordens.movimento_id` → `movimentos_bancarios` (Financeiro, tesouraria e cobrança); `fg_fluxo_itens.conta_bancaria_id` → `contas_bancarias` (Financeiro, tesouraria e cobrança); `fg_fluxo_itens.conta_destino_id` → `contas_bancarias` (Financeiro, tesouraria e cobrança); `fg_fluxo_itens.dia_id` → `fg_fluxo_dias` (Financeiro, tesouraria e cobrança); `fg_fluxo_itens.natureza_id` → `naturezas_financeiras` (Cadastros); `fg_fluxo_itens.parceiro_id` → `parceiros` (Cadastros); `tes_operacoes_recebiveis.conta_bancaria_id` → `contas_bancarias` (Financeiro, tesouraria e cobrança); `tes_operacoes_recebiveis.contraparte_id` → `parceiros` (Cadastros); `tes_operacoes_recebiveis.lancamento_id` → `lancamentos_contabeis` (Contábil e controladoria); `tes_operacoes_recebiveis.movimento_id` → `movimentos_bancarios` (Financeiro, tesouraria e cobrança); `tes_regua_execucoes.etapa_id` → `tes_regua_etapas` (Financeiro, tesouraria e cobrança); `titulos.acordo_id` → `acordos` (Financeiro, tesouraria e cobrança); `titulos.centro_custo_id` → `centros_custo` (Contábil e controladoria); `titulos.conta_prevista_id` → `contas_bancarias` (Financeiro, tesouraria e cobrança); `titulos.natureza_id` → `naturezas_financeiras` (Cadastros); `titulos.parceiro_id` → `parceiros` (Cadastros); `titulos.tipo_documento_id` → `tipos_documento` (Financeiro, tesouraria e cobrança).
+
+### 2. titulos e as tabelas que dependem dela
+
+![titulos e as tabelas que dependem dela](diagramas/financeiro-2.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    titulos {
+        int id PK
+        int filial_id FK
+        int tipo_documento_id FK
+        int parceiro_id FK
+        int natureza_id FK
+        int centro_custo_id FK
+        int conta_prevista_id FK
+        int acordo_id FK
+        int responsavel_disputa_id FK
+    }
+    cob_boletos {
+        int id PK
+        int convenio_id FK
+        int titulo_id FK
+        int remessa_id FK
+        int remessa_baixa_id FK
+        int baixa_id FK
+        int usuario_id FK
+    }
+    cob_pix {
+        int id PK
+        int convenio_id FK
+        int titulo_id FK
+        varchar txid UK
+        varchar e2e_id UK
+        int baixa_id FK
+        int usuario_id FK
+    }
+    cob_vendas_cartao {
+        int id PK
+        int adquirente_id FK
+        int titulo_id FK
+        int filial_id FK
+        int baixa_id FK
+        int usuario_id FK
+    }
+    fg_cobranca {
+        int id PK
+        int titulo_id FK
+        int acordo_id FK
+        int usuario_id FK
+    }
+    fg_encontros {
+        int id PK
+        int filial_id FK
+        int parceiro_id FK
+        int receber_id FK
+        int pagar_id FK
+        int baixa_receber_id FK
+        int baixa_pagar_id FK
+        int usuario_id FK
+    }
+    fg_programacoes {
+        int id PK
+        int titulo_id FK
+        int filial_id FK
+        int conta_bancaria_id FK
+        int substituida_por_id FK
+        int baixa_id FK
+        int usuario_id FK
+    }
+    tes_ajustes_cambiais {
+        int id PK
+        int titulo_id FK
+        int lancamento_id FK
+    }
+    titulos ||--o{ cob_boletos : "titulo_id"
+    titulos ||--o{ cob_pix : "titulo_id"
+    titulos ||--o{ cob_vendas_cartao : "titulo_id"
+    titulos ||--o{ fg_cobranca : "titulo_id"
+    titulos ||--o{ fg_encontros : "pagar_id"
+    titulos ||--o{ fg_encontros : "receber_id"
+    fg_programacoes |o--o{ fg_programacoes : "substituida_por_id"
+    titulos ||--o{ fg_programacoes : "titulo_id"
+    titulos ||--o{ tes_ajustes_cambiais : "titulo_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `cob_boletos.baixa_id` → `baixas` (Financeiro, tesouraria e cobrança); `cob_boletos.convenio_id` → `cob_convenios` (Financeiro, tesouraria e cobrança); `cob_boletos.remessa_baixa_id` → `cob_remessas` (Financeiro, tesouraria e cobrança); `cob_boletos.remessa_id` → `cob_remessas` (Financeiro, tesouraria e cobrança); `cob_pix.baixa_id` → `baixas` (Financeiro, tesouraria e cobrança); `cob_pix.convenio_id` → `cob_convenios` (Financeiro, tesouraria e cobrança); `cob_vendas_cartao.adquirente_id` → `cob_adquirentes` (Financeiro, tesouraria e cobrança); `cob_vendas_cartao.baixa_id` → `baixas` (Financeiro, tesouraria e cobrança); `fg_cobranca.acordo_id` → `acordos` (Financeiro, tesouraria e cobrança); `fg_encontros.baixa_pagar_id` → `baixas` (Financeiro, tesouraria e cobrança); `fg_encontros.baixa_receber_id` → `baixas` (Financeiro, tesouraria e cobrança); `fg_encontros.parceiro_id` → `parceiros` (Cadastros); `fg_programacoes.baixa_id` → `baixas` (Financeiro, tesouraria e cobrança); `fg_programacoes.conta_bancaria_id` → `contas_bancarias` (Financeiro, tesouraria e cobrança); `tes_ajustes_cambiais.lancamento_id` → `lancamentos_contabeis` (Contábil e controladoria); `titulos.acordo_id` → `acordos` (Financeiro, tesouraria e cobrança); `titulos.centro_custo_id` → `centros_custo` (Contábil e controladoria); `titulos.conta_prevista_id` → `contas_bancarias` (Financeiro, tesouraria e cobrança); `titulos.natureza_id` → `naturezas_financeiras` (Cadastros); `titulos.parceiro_id` → `parceiros` (Cadastros); `titulos.tipo_documento_id` → `tipos_documento` (Financeiro, tesouraria e cobrança).
+
+### 3. titulos e as tabelas que dependem dela
+
+![titulos e as tabelas que dependem dela](diagramas/financeiro-3.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    titulos {
+        int id PK
+        int filial_id FK
+        int tipo_documento_id FK
+        int parceiro_id FK
+        int natureza_id FK
+        int centro_custo_id FK
+        int conta_prevista_id FK
+        int acordo_id FK
+        int responsavel_disputa_id FK
+    }
+    tes_contratos_cambio {
+        int id PK
+        int coligada_id FK
+        int banco_id FK
+        int titulo_id FK
+        int conta_bancaria_id FK
+        int baixa_id FK
+    }
+    tes_cronograma_emprestimo {
+        int id PK
+        int emprestimo_id FK
+        int titulo_id FK
+    }
+    tes_intercompany {
+        int id PK
+        int coligada_pagadora_id FK
+        int conta_bancaria_id FK
+        int titulo_id FK
+        int titulo_receber_id FK
+        int titulo_pagar_id FK
+        int movimento_id FK
+    }
+    tes_operacao_titulos {
+        int id PK
+        int operacao_id FK
+        int titulo_id FK
+    }
+    tes_titulos_moeda {
+        int id PK
+        int titulo_id FK,UK
+    }
+    titulo_alertas_duplicidade {
+        int id PK
+        int titulo_id FK
+        int semelhante_id FK
+    }
+    titulo_anexos {
+        int id PK
+        int titulo_id FK
+    }
+    titulos |o--o{ tes_contratos_cambio : "titulo_id"
+    titulos |o--o{ tes_cronograma_emprestimo : "titulo_id"
+    titulos ||--o{ tes_intercompany : "titulo_id"
+    titulos |o--o{ tes_intercompany : "titulo_pagar_id"
+    titulos |o--o{ tes_intercompany : "titulo_receber_id"
+    titulos ||--o{ tes_operacao_titulos : "titulo_id"
+    titulos ||--o{ tes_titulos_moeda : "titulo_id"
+    titulos ||--o{ titulo_alertas_duplicidade : "semelhante_id"
+    titulos ||--o{ titulo_alertas_duplicidade : "titulo_id"
+    titulos ||--o{ titulo_anexos : "titulo_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `tes_contratos_cambio.baixa_id` → `baixas` (Financeiro, tesouraria e cobrança); `tes_contratos_cambio.banco_id` → `parceiros` (Cadastros); `tes_contratos_cambio.conta_bancaria_id` → `contas_bancarias` (Financeiro, tesouraria e cobrança); `tes_cronograma_emprestimo.emprestimo_id` → `fg_emprestimos` (Financeiro, tesouraria e cobrança); `tes_intercompany.conta_bancaria_id` → `contas_bancarias` (Financeiro, tesouraria e cobrança); `tes_intercompany.movimento_id` → `movimentos_bancarios` (Financeiro, tesouraria e cobrança); `tes_operacao_titulos.operacao_id` → `tes_operacoes_recebiveis` (Financeiro, tesouraria e cobrança); `titulos.acordo_id` → `acordos` (Financeiro, tesouraria e cobrança); `titulos.centro_custo_id` → `centros_custo` (Contábil e controladoria); `titulos.conta_prevista_id` → `contas_bancarias` (Financeiro, tesouraria e cobrança); `titulos.natureza_id` → `naturezas_financeiras` (Cadastros); `titulos.parceiro_id` → `parceiros` (Cadastros); `titulos.tipo_documento_id` → `tipos_documento` (Financeiro, tesouraria e cobrança).
+
+### 4. titulos e as tabelas que dependem dela
+
+![titulos e as tabelas que dependem dela](diagramas/financeiro-4.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    titulos {
+        int id PK
+        int filial_id FK
+        int tipo_documento_id FK
+        int parceiro_id FK
+        int natureza_id FK
+        int centro_custo_id FK
+        int conta_prevista_id FK
+        int acordo_id FK
+        int responsavel_disputa_id FK
+    }
+    titulo_complementos {
+        int id PK
+        int titulo_id FK,UK
+        int vendedor_id FK
+    }
+    titulo_rateios {
+        int id PK
+        int titulo_id FK
+        int centro_custo_id FK
+    }
+    titulo_relacoes {
+        int id PK
+        int origem_id FK
+        int destino_id FK
+    }
+    titulo_versoes {
+        int id PK
+        int titulo_id FK
+    }
+    titulos ||--o{ titulo_complementos : "titulo_id"
+    titulos ||--o{ titulo_rateios : "titulo_id"
+    titulos ||--o{ titulo_relacoes : "destino_id"
+    titulos ||--o{ titulo_relacoes : "origem_id"
+    titulos ||--o{ titulo_versoes : "titulo_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `titulo_complementos.vendedor_id` → `vendedores` (Cadastros); `titulo_rateios.centro_custo_id` → `centros_custo` (Contábil e controladoria); `titulos.acordo_id` → `acordos` (Financeiro, tesouraria e cobrança); `titulos.centro_custo_id` → `centros_custo` (Contábil e controladoria); `titulos.conta_prevista_id` → `contas_bancarias` (Financeiro, tesouraria e cobrança); `titulos.natureza_id` → `naturezas_financeiras` (Cadastros); `titulos.parceiro_id` → `parceiros` (Cadastros); `titulos.tipo_documento_id` → `tipos_documento` (Financeiro, tesouraria e cobrança).
+
+### 5. contas_bancarias e as tabelas que dependem dela
+
+![contas_bancarias e as tabelas que dependem dela](diagramas/financeiro-5.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    contas_bancarias {
+        int id PK
+        int coligada_id FK
+        int filial_id FK
+        int conta_contabil_id FK
+    }
+    ban_convenios {
+        int id PK
+        int coligada_id FK
+        int filial_id FK
+        int conta_bancaria_id FK
+    }
+    cob_convenios {
+        int id PK
+        int coligada_id FK
+        int filial_id FK
+        int conta_bancaria_id FK
+        varchar codigo UK
+    }
+    movimentos_bancarios {
+        int id PK
+        int conta_bancaria_id FK
+        int natureza_id FK
+        int baixa_id FK
+        int lote_id FK
+        int estorno_de_id FK
+    }
+    fg_emprestimos {
+        int id PK
+        int filial_id FK
+        int credor_id FK
+        int natureza_id FK
+        int conta_bancaria_id FK
+        int movimento_entrada_id FK
+        int usuario_id FK
+    }
+    ban_credenciais {
+        int id PK
+        int coligada_id FK
+        int convenio_id FK,UK
+        int convenio_cobranca_id FK,UK
+        int conta_bancaria_id FK,UK
+    }
+    tes_aplicacoes {
+        int id PK
+        int coligada_id FK
+        int conta_origem_id FK
+        int conta_aplicacao_id FK
+        int instituicao_id FK
+    }
+    ban_extratos {
+        int id PK
+        int conta_bancaria_id FK
+        varchar hash_arquivo UK
+        int usuario_id FK
+    }
+    contas_bancarias ||--o{ ban_convenios : "conta_bancaria_id"
+    contas_bancarias ||--o{ cob_convenios : "conta_bancaria_id"
+    contas_bancarias ||--o{ movimentos_bancarios : "conta_bancaria_id"
+    movimentos_bancarios |o--o{ movimentos_bancarios : "estorno_de_id"
+    contas_bancarias |o--o{ fg_emprestimos : "conta_bancaria_id"
+    movimentos_bancarios |o--o{ fg_emprestimos : "movimento_entrada_id"
+    contas_bancarias |o--o{ ban_credenciais : "conta_bancaria_id"
+    cob_convenios |o--o{ ban_credenciais : "convenio_cobranca_id"
+    ban_convenios |o--o{ ban_credenciais : "convenio_id"
+    contas_bancarias ||--o{ tes_aplicacoes : "conta_aplicacao_id"
+    contas_bancarias ||--o{ tes_aplicacoes : "conta_origem_id"
+    contas_bancarias ||--o{ ban_extratos : "conta_bancaria_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `contas_bancarias.conta_contabil_id` → `plano_contas` (Contábil e controladoria); `fg_emprestimos.credor_id` → `parceiros` (Cadastros); `fg_emprestimos.natureza_id` → `naturezas_financeiras` (Cadastros); `movimentos_bancarios.baixa_id` → `baixas` (Financeiro, tesouraria e cobrança); `movimentos_bancarios.lote_id` → `lotes_baixa` (Financeiro, tesouraria e cobrança); `movimentos_bancarios.natureza_id` → `naturezas_financeiras` (Cadastros); `tes_aplicacoes.instituicao_id` → `parceiros` (Cadastros).
+
+### 6. contas_bancarias e as tabelas que dependem dela
+
+![contas_bancarias e as tabelas que dependem dela](diagramas/financeiro-6.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    contas_bancarias {
+        int id PK
+        int coligada_id FK
+        int filial_id FK
+        int conta_contabil_id FK
+    }
+    ban_of_contas {
+        int id PK
+        int conexao_id FK
+        int conta_bancaria_id FK,UK
+    }
+    cob_adquirentes {
+        int id PK
+        int coligada_id FK
+        int parceiro_id FK
+        int conta_bancaria_id FK
+    }
+    tes_pooling {
+        int id PK
+        int conta_master_id FK
+    }
+    ban_extrato_linhas {
+        int id PK
+        int extrato_id FK
+        int conta_bancaria_id FK
+        int conciliado_por FK
+    }
+    tes_fechamentos_diarios {
+        int id PK
+        int conta_bancaria_id FK
+    }
+    contas_bancarias |o--o{ ban_of_contas : "conta_bancaria_id"
+    contas_bancarias ||--o{ cob_adquirentes : "conta_bancaria_id"
+    contas_bancarias ||--o{ tes_pooling : "conta_master_id"
+    contas_bancarias ||--o{ ban_extrato_linhas : "conta_bancaria_id"
+    contas_bancarias ||--o{ tes_fechamentos_diarios : "conta_bancaria_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `ban_extrato_linhas.extrato_id` → `ban_extratos` (Financeiro, tesouraria e cobrança); `ban_of_contas.conexao_id` → `ban_of_conexoes` (Financeiro, tesouraria e cobrança); `cob_adquirentes.parceiro_id` → `parceiros` (Cadastros); `contas_bancarias.conta_contabil_id` → `plano_contas` (Contábil e controladoria).
+
+### 7. ban_convenios e as tabelas que dependem dela
+
+![ban_convenios e as tabelas que dependem dela](diagramas/financeiro-7.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    ban_convenios {
+        int id PK
+        int coligada_id FK
+        int filial_id FK
+        int conta_bancaria_id FK
+    }
+    ban_lotes {
+        int id PK
+        int coligada_id FK
+        int convenio_id FK
+        int criado_por FK
+        int aprovado_por FK
     }
     ban_remessas {
         int id PK
@@ -202,40 +569,31 @@ erDiagram
         int remessa_id FK
         int usuario_id FK
     }
-    ban_trocas_arquivo {
-        int id PK
-        int credencial_id FK
-    }
-    cob_adquirentes {
-        int id PK
-        int coligada_id FK
-        int parceiro_id FK
-        int conta_bancaria_id FK
-    }
-    cob_boletos {
-        int id PK
-        int convenio_id FK
-        int titulo_id FK
-        int remessa_id FK
-        int remessa_baixa_id FK
-        int baixa_id FK
-        int usuario_id FK
-    }
+    ban_convenios ||--o{ ban_lotes : "convenio_id"
+    ban_convenios ||--o{ ban_remessas : "convenio_id"
+    ban_lotes ||--o{ ban_remessas : "lote_id"
+    ban_convenios ||--o{ ban_retornos : "convenio_id"
+    ban_remessas |o--o{ ban_retornos : "remessa_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `ban_convenios.conta_bancaria_id` → `contas_bancarias` (Financeiro, tesouraria e cobrança).
+
+### 8. cob_convenios e as tabelas que dependem dela
+
+![cob_convenios e as tabelas que dependem dela](diagramas/financeiro-8.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     cob_convenios {
         int id PK
         int coligada_id FK
         int filial_id FK
         int conta_bancaria_id FK
         varchar codigo UK
-    }
-    cob_pix {
-        int id PK
-        int convenio_id FK
-        int titulo_id FK
-        varchar txid UK
-        varchar e2e_id UK
-        int baixa_id FK
-        int usuario_id FK
     }
     cob_remessas {
         int id PK
@@ -248,32 +606,51 @@ erDiagram
         varchar hash_conteudo UK
         int usuario_id FK
     }
-    cob_vendas_cartao {
+    cob_convenios ||--o{ cob_remessas : "convenio_id"
+    cob_convenios ||--o{ cob_retornos : "convenio_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `cob_convenios.conta_bancaria_id` → `contas_bancarias` (Financeiro, tesouraria e cobrança).
+
+### 9. movimentos_bancarios e as tabelas que dependem dela
+
+![movimentos_bancarios e as tabelas que dependem dela](diagramas/financeiro-9.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    movimentos_bancarios {
         int id PK
-        int adquirente_id FK
-        int titulo_id FK
-        int filial_id FK
+        int conta_bancaria_id FK
+        int natureza_id FK
         int baixa_id FK
-        int usuario_id FK
+        int lote_id FK
+        int estorno_de_id FK
     }
-    contas_bancarias {
+    tes_aplicacao_movimentos {
         int id PK
-        int coligada_id FK
-        int filial_id FK
-        int conta_contabil_id FK
+        int aplicacao_id FK
+        int movimento_bancario_id FK
     }
-    fg_cobranca {
-        int id PK
-        int titulo_id FK
-        int acordo_id FK
-        int usuario_id FK
-    }
-    fg_comprovantes_recebidos {
-        int id PK
-        int filial_id FK
-        int usuario_id FK
-        int prestacao_id FK
-    }
+    movimentos_bancarios |o--o{ movimentos_bancarios : "estorno_de_id"
+    movimentos_bancarios |o--o{ tes_aplicacao_movimentos : "movimento_bancario_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `movimentos_bancarios.baixa_id` → `baixas` (Financeiro, tesouraria e cobrança); `movimentos_bancarios.conta_bancaria_id` → `contas_bancarias` (Financeiro, tesouraria e cobrança); `movimentos_bancarios.lote_id` → `lotes_baixa` (Financeiro, tesouraria e cobrança); `movimentos_bancarios.natureza_id` → `naturezas_financeiras` (Cadastros); `tes_aplicacao_movimentos.aplicacao_id` → `tes_aplicacoes` (Financeiro, tesouraria e cobrança).
+
+### 10. fg_emprestimos e as tabelas que dependem dela
+
+![fg_emprestimos e as tabelas que dependem dela](diagramas/financeiro-10.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     fg_emprestimos {
         int id PK
         int filial_id FK
@@ -283,34 +660,74 @@ erDiagram
         int movimento_entrada_id FK
         int usuario_id FK
     }
-    fg_encontros {
+    tes_config_pos_fixado {
         int id PK
-        int filial_id FK
-        int parceiro_id FK
-        int receber_id FK
-        int pagar_id FK
-        int baixa_receber_id FK
-        int baixa_pagar_id FK
-        int usuario_id FK
+        int emprestimo_id FK,UK
     }
+    tes_correcoes_emprestimo {
+        int id PK
+        int emprestimo_id FK
+    }
+    tes_garantias {
+        int id PK
+        int coligada_id FK
+        int parceiro_id FK
+        int emprestimo_id FK
+        int aplicacao_id FK
+    }
+    fg_emprestimos ||--o{ tes_config_pos_fixado : "emprestimo_id"
+    fg_emprestimos ||--o{ tes_correcoes_emprestimo : "emprestimo_id"
+    fg_emprestimos |o--o{ tes_garantias : "emprestimo_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `fg_emprestimos.conta_bancaria_id` → `contas_bancarias` (Financeiro, tesouraria e cobrança); `fg_emprestimos.credor_id` → `parceiros` (Cadastros); `fg_emprestimos.movimento_entrada_id` → `movimentos_bancarios` (Financeiro, tesouraria e cobrança); `fg_emprestimos.natureza_id` → `naturezas_financeiras` (Cadastros); `tes_garantias.aplicacao_id` → `tes_aplicacoes` (Financeiro, tesouraria e cobrança); `tes_garantias.parceiro_id` → `parceiros` (Cadastros).
+
+### 11. ban_credenciais e as tabelas que dependem dela
+
+![ban_credenciais e as tabelas que dependem dela](diagramas/financeiro-11.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    ban_credenciais {
+        int id PK
+        int coligada_id FK
+        int convenio_id FK,UK
+        int convenio_cobranca_id FK,UK
+        int conta_bancaria_id FK,UK
+    }
+    ban_chamadas_api {
+        int id PK
+        int credencial_id FK
+    }
+    ban_trocas_arquivo {
+        int id PK
+        int credencial_id FK
+    }
+    ban_credenciais ||--o{ ban_chamadas_api : "credencial_id"
+    ban_credenciais ||--o{ ban_trocas_arquivo : "credencial_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `ban_credenciais.conta_bancaria_id` → `contas_bancarias` (Financeiro, tesouraria e cobrança); `ban_credenciais.convenio_cobranca_id` → `cob_convenios` (Financeiro, tesouraria e cobrança); `ban_credenciais.convenio_id` → `ban_convenios` (Financeiro, tesouraria e cobrança).
+
+### 12. fg_fluxo_dias e as tabelas que dependem dela
+
+![fg_fluxo_dias e as tabelas que dependem dela](diagramas/financeiro-12.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     fg_fluxo_dias {
         int id PK
         date data UK
         int aberto_por_id FK
         int fechado_por_id FK
-    }
-    fg_fluxo_itens {
-        int id PK
-        int dia_id FK
-        int coligada_id FK
-        int filial_id FK
-        int natureza_id FK
-        int titulo_id FK
-        int parceiro_id FK
-        int conta_bancaria_id FK
-        int conta_destino_id FK
-        int incluido_por_id FK
-        int decidido_por_id FK
     }
     fg_fluxo_mensagens {
         int id PK
@@ -318,10 +735,21 @@ erDiagram
         int item_id FK
         int autor_id FK
     }
-    fg_prestacao_itens {
-        int id PK
-        int prestacao_id FK
-    }
+    fg_fluxo_dias ||--o{ fg_fluxo_mensagens : "dia_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `fg_fluxo_mensagens.item_id` → `fg_fluxo_itens` (Financeiro, tesouraria e cobrança).
+
+### 13. fg_prestacoes e as tabelas que dependem dela
+
+![fg_prestacoes e as tabelas que dependem dela](diagramas/financeiro-13.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     fg_prestacoes {
         int id PK
         int filial_id FK
@@ -330,21 +758,199 @@ erDiagram
         int titulo_despesa_id FK
         int aprovador_id FK
     }
-    fg_programacoes {
+    fg_comprovantes_recebidos {
         int id PK
-        int titulo_id FK
         int filial_id FK
-        int conta_bancaria_id FK
-        int substituida_por_id FK
-        int baixa_id FK
         int usuario_id FK
+        int prestacao_id FK
     }
+    fg_prestacao_itens {
+        int id PK
+        int prestacao_id FK
+    }
+    fg_prestacoes |o--o{ fg_comprovantes_recebidos : "prestacao_id"
+    fg_prestacoes ||--o{ fg_prestacao_itens : "prestacao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `fg_prestacoes.adiantamento_id` → `titulos` (Financeiro, tesouraria e cobrança); `fg_prestacoes.titulo_despesa_id` → `titulos` (Financeiro, tesouraria e cobrança).
+
+### 14. fg_recorrentes e as tabelas que dependem dela
+
+![fg_recorrentes e as tabelas que dependem dela](diagramas/financeiro-14.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     fg_recorrentes {
         int id PK
         int filial_id FK
         int parceiro_id FK
         int natureza_id FK
         int centro_custo_id FK
+    }
+    tes_config_reajuste {
+        int id PK
+        int recorrente_id FK,UK
+    }
+    tes_reajustes_recorrente {
+        int id PK
+        int recorrente_id FK
+    }
+    fg_recorrentes ||--o{ tes_config_reajuste : "recorrente_id"
+    fg_recorrentes ||--o{ tes_reajustes_recorrente : "recorrente_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `fg_recorrentes.centro_custo_id` → `centros_custo` (Contábil e controladoria); `fg_recorrentes.natureza_id` → `naturezas_financeiras` (Cadastros); `fg_recorrentes.parceiro_id` → `parceiros` (Cadastros).
+
+### 15. ban_of_agregadores e as tabelas que dependem dela
+
+![ban_of_agregadores e as tabelas que dependem dela](diagramas/financeiro-15.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    ban_of_agregadores {
+        int id PK
+        int coligada_id FK,UK
+    }
+    ban_of_conexoes {
+        int id PK
+        int coligada_id FK
+        int agregador_id FK
+        int conectado_por FK
+    }
+    ban_of_agregadores ||--o{ ban_of_conexoes : "agregador_id"
+```
+
+</details>
+
+### 16. ban_ordens e as tabelas que dependem dela
+
+![ban_ordens e as tabelas que dependem dela](diagramas/financeiro-16.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    ban_ordens {
+        int id PK
+        int coligada_id FK
+        int convenio_id FK
+        int lote_id FK
+        int titulo_id FK
+        int favorecido_id FK
+        int baixa_id FK
+        int movimento_id FK
+    }
+    ban_eventos_ordem {
+        int id PK
+        int ordem_id FK
+        int usuario_id FK
+    }
+    ban_ordens ||--o{ ban_eventos_ordem : "ordem_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `ban_ordens.baixa_id` → `baixas` (Financeiro, tesouraria e cobrança); `ban_ordens.convenio_id` → `ban_convenios` (Financeiro, tesouraria e cobrança); `ban_ordens.favorecido_id` → `ban_favorecidos` (Financeiro, tesouraria e cobrança); `ban_ordens.lote_id` → `ban_lotes` (Financeiro, tesouraria e cobrança); `ban_ordens.movimento_id` → `movimentos_bancarios` (Financeiro, tesouraria e cobrança); `ban_ordens.titulo_id` → `titulos` (Financeiro, tesouraria e cobrança).
+
+### 17. tes_pooling e as tabelas que dependem dela
+
+![tes_pooling e as tabelas que dependem dela](diagramas/financeiro-17.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    tes_pooling {
+        int id PK
+        int conta_master_id FK
+    }
+    tes_pooling_execucoes {
+        int id PK
+        int regra_id FK
+    }
+    tes_pooling ||--o{ tes_pooling_execucoes : "regra_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `tes_pooling.conta_master_id` → `contas_bancarias` (Financeiro, tesouraria e cobrança).
+
+### 18. tes_regua_execucoes e as tabelas que dependem dela
+
+![tes_regua_execucoes e as tabelas que dependem dela](diagramas/financeiro-18.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    tes_regua_execucoes {
+        int id PK
+        int etapa_id FK
+        int titulo_id FK
+    }
+    tes_regua_atribuicoes {
+        int id PK
+        int execucao_id FK,UK
+        int responsavel_id FK
+        int atribuida_por_id FK
+    }
+    tes_regua_execucoes ||--o{ tes_regua_atribuicoes : "execucao_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `tes_regua_execucoes.etapa_id` → `tes_regua_etapas` (Financeiro, tesouraria e cobrança); `tes_regua_execucoes.titulo_id` → `titulos` (Financeiro, tesouraria e cobrança).
+
+### 19. tes_reguas e as tabelas que dependem dela
+
+![tes_reguas e as tabelas que dependem dela](diagramas/financeiro-19.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    tes_reguas {
+        int id PK
+        int grupo_parceiro_id FK
+    }
+    tes_regua_etapas {
+        int id PK
+        int regua_id FK
+    }
+    tes_reguas ||--o{ tes_regua_etapas : "regua_id"
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `tes_reguas.grupo_parceiro_id` → `grupos_parceiro` (Cadastros).
+
+### 20. Tabelas sem ligação direta entre si: acordos, ban_favorecidos, fg_solicitacoes_aprovacao…
+
+![Tabelas sem ligação direta entre si: acordos, ban_favorecidos, fg_solicitacoes_aprovacao…](diagramas/financeiro-20.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
+    acordos {
+        int id PK
+        int filial_id FK
+        int parceiro_id FK
+    }
+    ban_favorecidos {
+        int id PK
+        int coligada_id FK
+        int parceiro_id FK
+        int funcionario_id FK
+        int aprovado_por FK
     }
     fg_solicitacoes_aprovacao {
         int id PK
@@ -368,433 +974,35 @@ erDiagram
     lotes_baixa {
         int id PK
     }
-    movimentos_bancarios {
-        int id PK
-        int conta_bancaria_id FK
-        int natureza_id FK
-        int baixa_id FK
-        int lote_id FK
-        int estorno_de_id FK
-    }
     parametros_financeiros {
         int coligada_id PK,FK
-    }
-    tes_ajustes_cambiais {
-        int id PK
-        int titulo_id FK
-        int lancamento_id FK
-    }
-    tes_aplicacao_movimentos {
-        int id PK
-        int aplicacao_id FK
-        int movimento_bancario_id FK
-    }
-    tes_aplicacoes {
-        int id PK
-        int coligada_id FK
-        int conta_origem_id FK
-        int conta_aplicacao_id FK
-        int instituicao_id FK
-    }
-    tes_config_pos_fixado {
-        int id PK
-        int emprestimo_id FK,UK
-    }
-    tes_config_reajuste {
-        int id PK
-        int recorrente_id FK,UK
-    }
-    tes_contratos_cambio {
-        int id PK
-        int coligada_id FK
-        int banco_id FK
-        int titulo_id FK
-        int conta_bancaria_id FK
-        int baixa_id FK
-    }
-    tes_correcoes_emprestimo {
-        int id PK
-        int emprestimo_id FK
-    }
-    tes_cronograma_emprestimo {
-        int id PK
-        int emprestimo_id FK
-        int titulo_id FK
     }
     tes_fechamentos {
         int id PK
         int coligada_id FK
     }
-    tes_fechamentos_diarios {
-        int id PK
-        int conta_bancaria_id FK
-    }
-    tes_garantias {
-        int id PK
-        int coligada_id FK
-        int parceiro_id FK
-        int emprestimo_id FK
-        int aplicacao_id FK
-    }
+```
+
+</details>
+
+Ligações deste grupo com tabelas de fora do desenho: `acordos.parceiro_id` → `parceiros` (Cadastros); `ban_favorecidos.funcionario_id` → `funcionarios` (RH e folha); `ban_favorecidos.parceiro_id` → `parceiros` (Cadastros); `fin_excecoes_credito.parceiro_id` → `parceiros` (Cadastros); `fin_solicitacoes_limite.parceiro_id` → `parceiros` (Cadastros).
+
+### 21. Tabelas sem ligação direta entre si: tes_indices, tipos_documento
+
+![Tabelas sem ligação direta entre si: tes_indices, tipos_documento](diagramas/financeiro-21.svg)
+
+<details><summary>Código do diagrama (Mermaid)</summary>
+
+```mermaid
+erDiagram
     tes_indices {
         int id PK
-    }
-    tes_intercompany {
-        int id PK
-        int coligada_pagadora_id FK
-        int conta_bancaria_id FK
-        int titulo_id FK
-        int titulo_receber_id FK
-        int titulo_pagar_id FK
-        int movimento_id FK
-    }
-    tes_operacao_titulos {
-        int id PK
-        int operacao_id FK
-        int titulo_id FK
-    }
-    tes_operacoes_recebiveis {
-        int id PK
-        int coligada_id FK
-        int filial_id FK
-        int contraparte_id FK
-        int conta_bancaria_id FK
-        int titulo_passivo_id FK
-        int movimento_id FK
-        int lancamento_id FK
-    }
-    tes_pooling {
-        int id PK
-        int conta_master_id FK
-    }
-    tes_pooling_execucoes {
-        int id PK
-        int regra_id FK
-    }
-    tes_reajustes_recorrente {
-        int id PK
-        int recorrente_id FK
-    }
-    tes_regua_atribuicoes {
-        int id PK
-        int execucao_id FK,UK
-        int responsavel_id FK
-        int atribuida_por_id FK
-    }
-    tes_regua_etapas {
-        int id PK
-        int regua_id FK
-    }
-    tes_regua_execucoes {
-        int id PK
-        int etapa_id FK
-        int titulo_id FK
-    }
-    tes_reguas {
-        int id PK
-        int grupo_parceiro_id FK
-    }
-    tes_titulos_moeda {
-        int id PK
-        int titulo_id FK,UK
     }
     tipos_documento {
         int id PK
         int coligada_id FK
         varchar codigo UK
     }
-    titulo_alertas_duplicidade {
-        int id PK
-        int titulo_id FK
-        int semelhante_id FK
-    }
-    titulo_anexos {
-        int id PK
-        int titulo_id FK
-    }
-    titulo_complementos {
-        int id PK
-        int titulo_id FK,UK
-        int vendedor_id FK
-    }
-    titulo_rateios {
-        int id PK
-        int titulo_id FK
-        int centro_custo_id FK
-    }
-    titulo_relacoes {
-        int id PK
-        int origem_id FK
-        int destino_id FK
-    }
-    titulo_versoes {
-        int id PK
-        int titulo_id FK
-    }
-    titulos {
-        int id PK
-        int filial_id FK
-        int tipo_documento_id FK
-        int parceiro_id FK
-        int natureza_id FK
-        int centro_custo_id FK
-        int conta_prevista_id FK
-        int acordo_id FK
-        int responsavel_disputa_id FK
-    }
-    centros_custo {
-        externa contabil
-    }
-    coligadas {
-        externa nucleo
-    }
-    filiais {
-        externa nucleo
-    }
-    funcionarios {
-        externa rh
-    }
-    grupos_parceiro {
-        externa cadastros
-    }
-    lancamentos_contabeis {
-        externa contabil
-    }
-    naturezas_financeiras {
-        externa cadastros
-    }
-    parceiros {
-        externa cadastros
-    }
-    plano_contas {
-        externa contabil
-    }
-    usuarios {
-        externa nucleo
-    }
-    vendedores {
-        externa cadastros
-    }
-    filiais ||--o{ acordos : "filial_id"
-    parceiros ||--o{ acordos : "parceiro_id"
-    acordos |o--o{ baixas : "acordo_id"
-    titulos |o--o{ baixas : "adiantamento_id"
-    contas_bancarias |o--o{ baixas : "conta_bancaria_id"
-    lotes_baixa |o--o{ baixas : "lote_id"
-    titulos ||--o{ baixas : "titulo_id"
-    ban_credenciais ||--o{ ban_chamadas_api : "credencial_id"
-    coligadas ||--o{ ban_convenios : "coligada_id"
-    contas_bancarias ||--o{ ban_convenios : "conta_bancaria_id"
-    filiais ||--o{ ban_convenios : "filial_id"
-    coligadas ||--o{ ban_credenciais : "coligada_id"
-    contas_bancarias |o--o{ ban_credenciais : "conta_bancaria_id"
-    cob_convenios |o--o{ ban_credenciais : "convenio_cobranca_id"
-    ban_convenios |o--o{ ban_credenciais : "convenio_id"
-    ban_ordens ||--o{ ban_eventos_ordem : "ordem_id"
-    usuarios |o--o{ ban_eventos_ordem : "usuario_id"
-    usuarios |o--o{ ban_extrato_linhas : "conciliado_por"
-    contas_bancarias ||--o{ ban_extrato_linhas : "conta_bancaria_id"
-    ban_extratos ||--o{ ban_extrato_linhas : "extrato_id"
-    contas_bancarias ||--o{ ban_extratos : "conta_bancaria_id"
-    usuarios |o--o{ ban_extratos : "usuario_id"
-    usuarios |o--o{ ban_favorecidos : "aprovado_por"
-    coligadas ||--o{ ban_favorecidos : "coligada_id"
-    funcionarios |o--o{ ban_favorecidos : "funcionario_id"
-    parceiros |o--o{ ban_favorecidos : "parceiro_id"
-    usuarios |o--o{ ban_lotes : "aprovado_por"
-    coligadas ||--o{ ban_lotes : "coligada_id"
-    ban_convenios ||--o{ ban_lotes : "convenio_id"
-    usuarios |o--o{ ban_lotes : "criado_por"
-    coligadas ||--o{ ban_of_agregadores : "coligada_id"
-    ban_of_agregadores ||--o{ ban_of_conexoes : "agregador_id"
-    coligadas ||--o{ ban_of_conexoes : "coligada_id"
-    usuarios |o--o{ ban_of_conexoes : "conectado_por"
-    ban_of_conexoes ||--o{ ban_of_contas : "conexao_id"
-    contas_bancarias |o--o{ ban_of_contas : "conta_bancaria_id"
-    baixas |o--o{ ban_of_pagamentos : "baixa_id"
-    coligadas ||--o{ ban_of_pagamentos : "coligada_id"
-    ban_of_contas ||--o{ ban_of_pagamentos : "conta_id"
-    titulos ||--o{ ban_of_pagamentos : "titulo_id"
-    usuarios |o--o{ ban_of_pagamentos : "usuario_id"
-    baixas |o--o{ ban_ordens : "baixa_id"
-    coligadas ||--o{ ban_ordens : "coligada_id"
-    ban_convenios ||--o{ ban_ordens : "convenio_id"
-    ban_favorecidos ||--o{ ban_ordens : "favorecido_id"
-    ban_lotes |o--o{ ban_ordens : "lote_id"
-    movimentos_bancarios |o--o{ ban_ordens : "movimento_id"
-    titulos |o--o{ ban_ordens : "titulo_id"
-    coligadas ||--o{ ban_remessas : "coligada_id"
-    ban_convenios ||--o{ ban_remessas : "convenio_id"
-    usuarios |o--o{ ban_remessas : "gerada_por"
-    ban_lotes ||--o{ ban_remessas : "lote_id"
-    coligadas ||--o{ ban_retornos : "coligada_id"
-    ban_convenios ||--o{ ban_retornos : "convenio_id"
-    ban_remessas |o--o{ ban_retornos : "remessa_id"
-    usuarios |o--o{ ban_retornos : "usuario_id"
-    ban_credenciais ||--o{ ban_trocas_arquivo : "credencial_id"
-    coligadas ||--o{ cob_adquirentes : "coligada_id"
-    contas_bancarias ||--o{ cob_adquirentes : "conta_bancaria_id"
-    parceiros ||--o{ cob_adquirentes : "parceiro_id"
-    baixas |o--o{ cob_boletos : "baixa_id"
-    cob_convenios ||--o{ cob_boletos : "convenio_id"
-    cob_remessas |o--o{ cob_boletos : "remessa_baixa_id"
-    cob_remessas |o--o{ cob_boletos : "remessa_id"
-    titulos ||--o{ cob_boletos : "titulo_id"
-    usuarios |o--o{ cob_boletos : "usuario_id"
-    coligadas ||--o{ cob_convenios : "coligada_id"
-    contas_bancarias ||--o{ cob_convenios : "conta_bancaria_id"
-    filiais ||--o{ cob_convenios : "filial_id"
-    baixas |o--o{ cob_pix : "baixa_id"
-    cob_convenios ||--o{ cob_pix : "convenio_id"
-    titulos ||--o{ cob_pix : "titulo_id"
-    usuarios |o--o{ cob_pix : "usuario_id"
-    cob_convenios ||--o{ cob_remessas : "convenio_id"
-    usuarios |o--o{ cob_remessas : "usuario_id"
-    cob_convenios ||--o{ cob_retornos : "convenio_id"
-    usuarios |o--o{ cob_retornos : "usuario_id"
-    cob_adquirentes ||--o{ cob_vendas_cartao : "adquirente_id"
-    baixas |o--o{ cob_vendas_cartao : "baixa_id"
-    filiais ||--o{ cob_vendas_cartao : "filial_id"
-    titulos ||--o{ cob_vendas_cartao : "titulo_id"
-    usuarios |o--o{ cob_vendas_cartao : "usuario_id"
-    coligadas ||--o{ contas_bancarias : "coligada_id"
-    plano_contas |o--o{ contas_bancarias : "conta_contabil_id"
-    filiais |o--o{ contas_bancarias : "filial_id"
-    acordos |o--o{ fg_cobranca : "acordo_id"
-    titulos ||--o{ fg_cobranca : "titulo_id"
-    usuarios |o--o{ fg_cobranca : "usuario_id"
-    filiais ||--o{ fg_comprovantes_recebidos : "filial_id"
-    fg_prestacoes |o--o{ fg_comprovantes_recebidos : "prestacao_id"
-    usuarios ||--o{ fg_comprovantes_recebidos : "usuario_id"
-    contas_bancarias |o--o{ fg_emprestimos : "conta_bancaria_id"
-    parceiros ||--o{ fg_emprestimos : "credor_id"
-    filiais ||--o{ fg_emprestimos : "filial_id"
-    movimentos_bancarios |o--o{ fg_emprestimos : "movimento_entrada_id"
-    naturezas_financeiras |o--o{ fg_emprestimos : "natureza_id"
-    usuarios |o--o{ fg_emprestimos : "usuario_id"
-    baixas |o--o{ fg_encontros : "baixa_pagar_id"
-    baixas |o--o{ fg_encontros : "baixa_receber_id"
-    filiais ||--o{ fg_encontros : "filial_id"
-    titulos ||--o{ fg_encontros : "pagar_id"
-    parceiros ||--o{ fg_encontros : "parceiro_id"
-    titulos ||--o{ fg_encontros : "receber_id"
-    usuarios |o--o{ fg_encontros : "usuario_id"
-    usuarios ||--o{ fg_fluxo_dias : "aberto_por_id"
-    usuarios |o--o{ fg_fluxo_dias : "fechado_por_id"
-    coligadas ||--o{ fg_fluxo_itens : "coligada_id"
-    contas_bancarias |o--o{ fg_fluxo_itens : "conta_bancaria_id"
-    contas_bancarias |o--o{ fg_fluxo_itens : "conta_destino_id"
-    usuarios |o--o{ fg_fluxo_itens : "decidido_por_id"
-    fg_fluxo_dias ||--o{ fg_fluxo_itens : "dia_id"
-    filiais ||--o{ fg_fluxo_itens : "filial_id"
-    usuarios ||--o{ fg_fluxo_itens : "incluido_por_id"
-    naturezas_financeiras |o--o{ fg_fluxo_itens : "natureza_id"
-    parceiros |o--o{ fg_fluxo_itens : "parceiro_id"
-    titulos |o--o{ fg_fluxo_itens : "titulo_id"
-    usuarios ||--o{ fg_fluxo_mensagens : "autor_id"
-    fg_fluxo_dias ||--o{ fg_fluxo_mensagens : "dia_id"
-    fg_fluxo_itens |o--o{ fg_fluxo_mensagens : "item_id"
-    fg_prestacoes ||--o{ fg_prestacao_itens : "prestacao_id"
-    titulos ||--o{ fg_prestacoes : "adiantamento_id"
-    usuarios |o--o{ fg_prestacoes : "aprovador_id"
-    filiais ||--o{ fg_prestacoes : "filial_id"
-    usuarios ||--o{ fg_prestacoes : "responsavel_id"
-    titulos |o--o{ fg_prestacoes : "titulo_despesa_id"
-    baixas |o--o{ fg_programacoes : "baixa_id"
-    contas_bancarias ||--o{ fg_programacoes : "conta_bancaria_id"
-    filiais ||--o{ fg_programacoes : "filial_id"
-    fg_programacoes |o--o{ fg_programacoes : "substituida_por_id"
-    titulos ||--o{ fg_programacoes : "titulo_id"
-    usuarios |o--o{ fg_programacoes : "usuario_id"
-    centros_custo |o--o{ fg_recorrentes : "centro_custo_id"
-    filiais ||--o{ fg_recorrentes : "filial_id"
-    naturezas_financeiras |o--o{ fg_recorrentes : "natureza_id"
-    parceiros ||--o{ fg_recorrentes : "parceiro_id"
-    coligadas ||--o{ fg_solicitacoes_aprovacao : "coligada_id"
-    usuarios |o--o{ fg_solicitacoes_aprovacao : "decisor_id"
-    filiais ||--o{ fg_solicitacoes_aprovacao : "filial_id"
-    usuarios ||--o{ fg_solicitacoes_aprovacao : "solicitante_id"
-    usuarios |o--o{ fin_excecoes_credito : "decidido_por_id"
-    parceiros ||--o{ fin_excecoes_credito : "parceiro_id"
-    usuarios ||--o{ fin_excecoes_credito : "solicitante_id"
-    usuarios |o--o{ fin_solicitacoes_limite : "decidido_por_id"
-    parceiros ||--o{ fin_solicitacoes_limite : "parceiro_id"
-    usuarios ||--o{ fin_solicitacoes_limite : "solicitante_id"
-    baixas |o--o{ movimentos_bancarios : "baixa_id"
-    contas_bancarias ||--o{ movimentos_bancarios : "conta_bancaria_id"
-    movimentos_bancarios |o--o{ movimentos_bancarios : "estorno_de_id"
-    lotes_baixa |o--o{ movimentos_bancarios : "lote_id"
-    naturezas_financeiras |o--o{ movimentos_bancarios : "natureza_id"
-    coligadas ||--o{ parametros_financeiros : "coligada_id"
-    lancamentos_contabeis |o--o{ tes_ajustes_cambiais : "lancamento_id"
-    titulos ||--o{ tes_ajustes_cambiais : "titulo_id"
-    tes_aplicacoes ||--o{ tes_aplicacao_movimentos : "aplicacao_id"
-    movimentos_bancarios |o--o{ tes_aplicacao_movimentos : "movimento_bancario_id"
-    coligadas ||--o{ tes_aplicacoes : "coligada_id"
-    contas_bancarias ||--o{ tes_aplicacoes : "conta_aplicacao_id"
-    contas_bancarias ||--o{ tes_aplicacoes : "conta_origem_id"
-    parceiros |o--o{ tes_aplicacoes : "instituicao_id"
-    fg_emprestimos ||--o{ tes_config_pos_fixado : "emprestimo_id"
-    fg_recorrentes ||--o{ tes_config_reajuste : "recorrente_id"
-    baixas |o--o{ tes_contratos_cambio : "baixa_id"
-    parceiros |o--o{ tes_contratos_cambio : "banco_id"
-    coligadas ||--o{ tes_contratos_cambio : "coligada_id"
-    contas_bancarias ||--o{ tes_contratos_cambio : "conta_bancaria_id"
-    titulos |o--o{ tes_contratos_cambio : "titulo_id"
-    fg_emprestimos ||--o{ tes_correcoes_emprestimo : "emprestimo_id"
-    fg_emprestimos ||--o{ tes_cronograma_emprestimo : "emprestimo_id"
-    titulos |o--o{ tes_cronograma_emprestimo : "titulo_id"
-    coligadas ||--o{ tes_fechamentos : "coligada_id"
-    contas_bancarias ||--o{ tes_fechamentos_diarios : "conta_bancaria_id"
-    tes_aplicacoes |o--o{ tes_garantias : "aplicacao_id"
-    coligadas ||--o{ tes_garantias : "coligada_id"
-    fg_emprestimos |o--o{ tes_garantias : "emprestimo_id"
-    parceiros |o--o{ tes_garantias : "parceiro_id"
-    coligadas ||--o{ tes_intercompany : "coligada_pagadora_id"
-    contas_bancarias ||--o{ tes_intercompany : "conta_bancaria_id"
-    movimentos_bancarios |o--o{ tes_intercompany : "movimento_id"
-    titulos ||--o{ tes_intercompany : "titulo_id"
-    titulos |o--o{ tes_intercompany : "titulo_pagar_id"
-    titulos |o--o{ tes_intercompany : "titulo_receber_id"
-    tes_operacoes_recebiveis ||--o{ tes_operacao_titulos : "operacao_id"
-    titulos ||--o{ tes_operacao_titulos : "titulo_id"
-    coligadas ||--o{ tes_operacoes_recebiveis : "coligada_id"
-    contas_bancarias ||--o{ tes_operacoes_recebiveis : "conta_bancaria_id"
-    parceiros ||--o{ tes_operacoes_recebiveis : "contraparte_id"
-    filiais ||--o{ tes_operacoes_recebiveis : "filial_id"
-    lancamentos_contabeis |o--o{ tes_operacoes_recebiveis : "lancamento_id"
-    movimentos_bancarios |o--o{ tes_operacoes_recebiveis : "movimento_id"
-    titulos |o--o{ tes_operacoes_recebiveis : "titulo_passivo_id"
-    contas_bancarias ||--o{ tes_pooling : "conta_master_id"
-    tes_pooling ||--o{ tes_pooling_execucoes : "regra_id"
-    fg_recorrentes ||--o{ tes_reajustes_recorrente : "recorrente_id"
-    usuarios |o--o{ tes_regua_atribuicoes : "atribuida_por_id"
-    tes_regua_execucoes ||--o{ tes_regua_atribuicoes : "execucao_id"
-    usuarios ||--o{ tes_regua_atribuicoes : "responsavel_id"
-    tes_reguas ||--o{ tes_regua_etapas : "regua_id"
-    tes_regua_etapas ||--o{ tes_regua_execucoes : "etapa_id"
-    titulos ||--o{ tes_regua_execucoes : "titulo_id"
-    grupos_parceiro |o--o{ tes_reguas : "grupo_parceiro_id"
-    titulos ||--o{ tes_titulos_moeda : "titulo_id"
-    coligadas |o--o{ tipos_documento : "coligada_id"
-    titulos ||--o{ titulo_alertas_duplicidade : "semelhante_id"
-    titulos ||--o{ titulo_alertas_duplicidade : "titulo_id"
-    titulos ||--o{ titulo_anexos : "titulo_id"
-    titulos ||--o{ titulo_complementos : "titulo_id"
-    vendedores |o--o{ titulo_complementos : "vendedor_id"
-    centros_custo ||--o{ titulo_rateios : "centro_custo_id"
-    titulos ||--o{ titulo_rateios : "titulo_id"
-    titulos ||--o{ titulo_relacoes : "destino_id"
-    titulos ||--o{ titulo_relacoes : "origem_id"
-    titulos ||--o{ titulo_versoes : "titulo_id"
-    acordos |o--o{ titulos : "acordo_id"
-    centros_custo |o--o{ titulos : "centro_custo_id"
-    contas_bancarias |o--o{ titulos : "conta_prevista_id"
-    filiais ||--o{ titulos : "filial_id"
-    naturezas_financeiras |o--o{ titulos : "natureza_id"
-    parceiros ||--o{ titulos : "parceiro_id"
-    usuarios |o--o{ titulos : "responsavel_disputa_id"
-    tipos_documento |o--o{ titulos : "tipo_documento_id"
 ```
 
 </details>
@@ -803,108 +1011,34 @@ erDiagram
 
 | De | Coluna | Para | Módulo |
 |---|---|---|---|
-| `acordos` | `filial_id` | `filiais` | Empresas e filiais |
 | `acordos` | `parceiro_id` | `parceiros` | Cadastros |
-| `ban_convenios` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `ban_convenios` | `filial_id` | `filiais` | Empresas e filiais |
-| `ban_credenciais` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `ban_eventos_ordem` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `ban_extrato_linhas` | `conciliado_por` | `usuarios` | Empresas e filiais |
-| `ban_extratos` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `ban_favorecidos` | `aprovado_por` | `usuarios` | Empresas e filiais |
-| `ban_favorecidos` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `ban_favorecidos` | `funcionario_id` | `funcionarios` | RH e folha |
 | `ban_favorecidos` | `parceiro_id` | `parceiros` | Cadastros |
-| `ban_lotes` | `aprovado_por` | `usuarios` | Empresas e filiais |
-| `ban_lotes` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `ban_lotes` | `criado_por` | `usuarios` | Empresas e filiais |
-| `ban_of_agregadores` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `ban_of_conexoes` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `ban_of_conexoes` | `conectado_por` | `usuarios` | Empresas e filiais |
-| `ban_of_pagamentos` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `ban_of_pagamentos` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `ban_ordens` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `ban_remessas` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `ban_remessas` | `gerada_por` | `usuarios` | Empresas e filiais |
-| `ban_retornos` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `ban_retornos` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `cob_adquirentes` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `cob_adquirentes` | `parceiro_id` | `parceiros` | Cadastros |
-| `cob_boletos` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `cob_convenios` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `cob_convenios` | `filial_id` | `filiais` | Empresas e filiais |
-| `cob_pix` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `cob_remessas` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `cob_retornos` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `cob_vendas_cartao` | `filial_id` | `filiais` | Empresas e filiais |
-| `cob_vendas_cartao` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `contas_bancarias` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `contas_bancarias` | `conta_contabil_id` | `plano_contas` | Contábil e controladoria |
-| `contas_bancarias` | `filial_id` | `filiais` | Empresas e filiais |
-| `fg_cobranca` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `fg_comprovantes_recebidos` | `filial_id` | `filiais` | Empresas e filiais |
-| `fg_comprovantes_recebidos` | `usuario_id` | `usuarios` | Empresas e filiais |
 | `fg_emprestimos` | `credor_id` | `parceiros` | Cadastros |
-| `fg_emprestimos` | `filial_id` | `filiais` | Empresas e filiais |
 | `fg_emprestimos` | `natureza_id` | `naturezas_financeiras` | Cadastros |
-| `fg_emprestimos` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `fg_encontros` | `filial_id` | `filiais` | Empresas e filiais |
 | `fg_encontros` | `parceiro_id` | `parceiros` | Cadastros |
-| `fg_encontros` | `usuario_id` | `usuarios` | Empresas e filiais |
-| `fg_fluxo_dias` | `aberto_por_id` | `usuarios` | Empresas e filiais |
-| `fg_fluxo_dias` | `fechado_por_id` | `usuarios` | Empresas e filiais |
-| `fg_fluxo_itens` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `fg_fluxo_itens` | `decidido_por_id` | `usuarios` | Empresas e filiais |
-| `fg_fluxo_itens` | `filial_id` | `filiais` | Empresas e filiais |
-| `fg_fluxo_itens` | `incluido_por_id` | `usuarios` | Empresas e filiais |
 | `fg_fluxo_itens` | `natureza_id` | `naturezas_financeiras` | Cadastros |
 | `fg_fluxo_itens` | `parceiro_id` | `parceiros` | Cadastros |
-| `fg_fluxo_mensagens` | `autor_id` | `usuarios` | Empresas e filiais |
-| `fg_prestacoes` | `aprovador_id` | `usuarios` | Empresas e filiais |
-| `fg_prestacoes` | `filial_id` | `filiais` | Empresas e filiais |
-| `fg_prestacoes` | `responsavel_id` | `usuarios` | Empresas e filiais |
-| `fg_programacoes` | `filial_id` | `filiais` | Empresas e filiais |
-| `fg_programacoes` | `usuario_id` | `usuarios` | Empresas e filiais |
 | `fg_recorrentes` | `centro_custo_id` | `centros_custo` | Contábil e controladoria |
-| `fg_recorrentes` | `filial_id` | `filiais` | Empresas e filiais |
 | `fg_recorrentes` | `natureza_id` | `naturezas_financeiras` | Cadastros |
 | `fg_recorrentes` | `parceiro_id` | `parceiros` | Cadastros |
-| `fg_solicitacoes_aprovacao` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `fg_solicitacoes_aprovacao` | `decisor_id` | `usuarios` | Empresas e filiais |
-| `fg_solicitacoes_aprovacao` | `filial_id` | `filiais` | Empresas e filiais |
-| `fg_solicitacoes_aprovacao` | `solicitante_id` | `usuarios` | Empresas e filiais |
-| `fin_excecoes_credito` | `decidido_por_id` | `usuarios` | Empresas e filiais |
 | `fin_excecoes_credito` | `parceiro_id` | `parceiros` | Cadastros |
-| `fin_excecoes_credito` | `solicitante_id` | `usuarios` | Empresas e filiais |
-| `fin_solicitacoes_limite` | `decidido_por_id` | `usuarios` | Empresas e filiais |
 | `fin_solicitacoes_limite` | `parceiro_id` | `parceiros` | Cadastros |
-| `fin_solicitacoes_limite` | `solicitante_id` | `usuarios` | Empresas e filiais |
 | `movimentos_bancarios` | `natureza_id` | `naturezas_financeiras` | Cadastros |
-| `parametros_financeiros` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `tes_ajustes_cambiais` | `lancamento_id` | `lancamentos_contabeis` | Contábil e controladoria |
-| `tes_aplicacoes` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `tes_aplicacoes` | `instituicao_id` | `parceiros` | Cadastros |
 | `tes_contratos_cambio` | `banco_id` | `parceiros` | Cadastros |
-| `tes_contratos_cambio` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `tes_fechamentos` | `coligada_id` | `coligadas` | Empresas e filiais |
-| `tes_garantias` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `tes_garantias` | `parceiro_id` | `parceiros` | Cadastros |
-| `tes_intercompany` | `coligada_pagadora_id` | `coligadas` | Empresas e filiais |
-| `tes_operacoes_recebiveis` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `tes_operacoes_recebiveis` | `contraparte_id` | `parceiros` | Cadastros |
-| `tes_operacoes_recebiveis` | `filial_id` | `filiais` | Empresas e filiais |
 | `tes_operacoes_recebiveis` | `lancamento_id` | `lancamentos_contabeis` | Contábil e controladoria |
-| `tes_regua_atribuicoes` | `atribuida_por_id` | `usuarios` | Empresas e filiais |
-| `tes_regua_atribuicoes` | `responsavel_id` | `usuarios` | Empresas e filiais |
 | `tes_reguas` | `grupo_parceiro_id` | `grupos_parceiro` | Cadastros |
-| `tipos_documento` | `coligada_id` | `coligadas` | Empresas e filiais |
 | `titulo_complementos` | `vendedor_id` | `vendedores` | Cadastros |
 | `titulo_rateios` | `centro_custo_id` | `centros_custo` | Contábil e controladoria |
 | `titulos` | `centro_custo_id` | `centros_custo` | Contábil e controladoria |
-| `titulos` | `filial_id` | `filiais` | Empresas e filiais |
 | `titulos` | `natureza_id` | `naturezas_financeiras` | Cadastros |
 | `titulos` | `parceiro_id` | `parceiros` | Cadastros |
-| `titulos` | `responsavel_disputa_id` | `usuarios` | Empresas e filiais |
 | `corp_filial_perfil` | `conta_bancaria_padrao_id` | `contas_bancarias` | Cadastros (entra) |
 | `ctb_reconhecimentos_receita` | `titulo_id` | `titulos` | Contábil e controladoria (entra) |
 | `ctr_garantias` | `titulo_id` | `titulos` | Contratos e jurídico (entra) |
