@@ -51,6 +51,14 @@ Testes: `cd backend && .venv/Scripts/python -m pytest` (SQLite). Para PostgreSQL
 | 07/12 | Papéis da Engenharia de Sistemas: todo colaborador abre demanda; projeto só com aprovação do gestor de TI | [docs/engenharia-sistemas.md](docs/engenharia-sistemas.md) |
 | 04/12 | Engenharia de Sistemas (módulo TI): demandas, triagem, ITSM, ágil, qualidade e releases | [docs/engenharia-sistemas.md](docs/engenharia-sistemas.md) |
 
+## Modelo de dados (entidades e relacionamentos)
+
+[docs/modelo-dados/](docs/modelo-dados/README.md) traz o modelo completo, gerado do código: 995 tabelas, 12.450
+colunas e 2.721 chaves estrangeiras em 31 grupos. Há um diagrama ER por módulo, as ligações entre módulos, o
+dicionário de cada tabela (coluna, tipo, obrigatória, chave, padrão e descrição) e um visualizador interativo
+(`docs/modelo-dados/visualizador.html`). Depois de mudar um modelo, regere com
+`python tools/gerar_modelo_dados.py` (de `backend/`).
+
 ## Atlas do ERP (catálogo funcional)
 
 Menu **Atlas do ERP** (`/atlas/telas`, `/atlas/campos`, `/atlas/regras`): a especificação de referência dentro

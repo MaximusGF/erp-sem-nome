@@ -143,6 +143,7 @@ class ProdutoTI(Timestamped, Base):
 
 
 class ProjetoTI(Timestamped, Base):
+    """Projeto ou sistema da Engenharia de Sistemas, com método, equipe, prazo, orçamento e aprovação do gestor de TI."""
     __tablename__ = "ti_projetos"
 
     coligada_id: Mapped[int] = mapped_column(ForeignKey("coligadas.id"), index=True)
@@ -187,6 +188,7 @@ class MembroProjeto(Base):
 
 
 class EpicoTI(Timestamped, Base):
+    """Épico do projeto, que agrupa itens do backlog de uma mesma entrega grande."""
     __tablename__ = "ti_epicos"
 
     projeto_id: Mapped[int] = mapped_column(ForeignKey("ti_projetos.id", ondelete="CASCADE"), index=True)
@@ -324,6 +326,7 @@ class ComentarioTI(Base):
 
 
 class AnexoTI(Base):
+    """Arquivo anexado a uma demanda, item ou artigo da Engenharia de Sistemas."""
     __tablename__ = "ti_anexos"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -342,6 +345,7 @@ class AnexoTI(Base):
 # ---- requisitos e itens de trabalho ------------------------------------------------------------------------------
 
 class RequisitoTI(Timestamped, Base):
+    """Requisito funcional ou não funcional de um projeto, ligado aos itens e aos testes (rastreabilidade)."""
     __tablename__ = "ti_requisitos"
 
     projeto_id: Mapped[int] = mapped_column(ForeignKey("ti_projetos.id", ondelete="CASCADE"), index=True)
@@ -431,6 +435,7 @@ class ApontamentoTI(Base):
 
 
 class RevisaoCodigo(Base):
+    """Revisão de código de um item, com quem revisa, se aprovou e o comentário."""
     __tablename__ = "ti_revisoes_codigo"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -450,6 +455,7 @@ class RevisaoCodigo(Base):
 # ---- qualidade ---------------------------------------------------------------------------------------------------
 
 class CasoTesteTI(Timestamped, Base):
+    """Caso de teste de um requisito ou item, com passos e resultado esperado."""
     __tablename__ = "ti_casos_teste"
 
     projeto_id: Mapped[int] = mapped_column(ForeignKey("ti_projetos.id", ondelete="CASCADE"), index=True)
@@ -467,6 +473,7 @@ class CasoTesteTI(Timestamped, Base):
 
 
 class ExecucaoTeste(Base):
+    """Execução de um caso de teste, com resultado (passou, falhou, bloqueado), quem executou e evidência."""
     __tablename__ = "ti_execucoes_teste"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -502,6 +509,7 @@ class IteracaoTI(Timestamped, Base):
 
 
 class CerimoniaTI(Timestamped, Base):
+    """Cerimônia ágil registrada (planejamento, daily, revisão ou retrospectiva), com duração e anotações."""
     __tablename__ = "ti_cerimonias"
 
     coligada_id: Mapped[int] = mapped_column(ForeignKey("coligadas.id"), index=True)
