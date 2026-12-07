@@ -98,3 +98,11 @@ sempre na data escolhida — nunca apagando lançamento, sempre lançando o inve
 - Toda alteração de dado é registrada (quem, quando, valor anterior × novo) em `auditoria_alteracoes`.
 
 Fontes completas em `docs/fontes-documentacao.md` (a fazer) e o diagnóstico da pasta do RM em `docs/rea/`.
+
+## Entregas por setor (07/12/2026)
+
+Os 12 módulos de negócio têm o mesmo núcleo de entregas, em `app/modules/entregas`. O fluxo é pedido → gestor imediato → triagem → gestor do setor → quadro → entrega com checklist → aceite. O que muda por setor é a configuração: tipos de pedido, campos, prazos e checklists.
+
+Os recursos usam o prefixo do módulo, como `FIN_ENTREGAS` e `FIN_ENT_ATENDER`. Por isso a regra de módulo em uso vale sozinha: um setor desligado não recebe pedido nem encaminhamento, e o que já existe continua consultável.
+
+O módulo TI tem o fluxo próprio, em `app/modules/ti_projetos`. Detalhes em [entregas-por-modulo.md](entregas-por-modulo.md) e [engenharia-sistemas.md](engenharia-sistemas.md).

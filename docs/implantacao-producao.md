@@ -231,3 +231,11 @@ Interface: `apiLista()` em `api.ts` lê o `X-Total-Count`; o componente `Paginad
 na tela genérica de cadastro (`Cadastro`, 50 por página, busca enviada como `q`) e na `TelaCrud` (administração e
 segurança). As listas de opções dos formulários pedem `limite=1000`. Telas que montam a própria tabela recebem a
 primeira página (200) sem quebrar.
+
+## 7. Vigilância contra abuso (07/12/2026)
+
+O middleware de auditoria registra toda requisição à API e conta as requisições por IP. Um IP que passa do limite é bloqueado por 15 min (429), o sistema abre um incidente e avisa os administradores. Os limites ficam nas variáveis `VIGILANCIA_*` do backend; a tabela está em [vigilancia-e-logs.md](vigilancia-e-logs.md).
+
+- `PROXIES_CONFIAVEIS` precisa incluir a rede interna do Railway (`10.0.0.0/8,fd00::/8`). Sem isso, todos aparecem com o IP do proxy e um bloqueio atinge todo mundo. A produção já estava assim em 07/12/2026.
+- Ataque volumétrico (DDoS) se barra na borda, com um proxy com proteção contra DDoS e WAF, como a Cloudflare. A vigilância detecta e avisa, mas não absorve esse volume.
+- Erros 500 ficam em `seg_erros`, com o rastro; o usuário recebe só o código do erro.
