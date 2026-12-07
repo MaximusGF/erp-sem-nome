@@ -139,7 +139,7 @@ const PortalFornecedor = lazy(() => import('./pages/portal_fornecedor'))
 const ROTAS: [string, React.ReactNode][] = [
   ['/financeiro/fluxo-diario', <FluxoDiario />],  // claude-2 — fluxo de caixa diário
   ['/meu-espaco/ponto-facial', <PF.MeuPontoFacial />], ['/folha/ponto-facial', <PF.GestaoPontoFacial />], ['/folha/ponto-facial/minha-area', <PF.MinhaAreaPonto />], ['/folha/gestores', <GestorImediato />], ['/config/modulos', <ModulosEmpresa />], ['/config/cadastros-grupo', <CadastrosGrupo />],  // claude-2 — ponto facial (piloto), gestor, módulos em uso
-  ['/ti/portal', <TIP.PortalDemandas />], ['/ti/demandas/:id', <TIP.DemandaDetalhe />], ['/ti/triagem', <TIP.TriagemTI />], ['/ti/homologacoes', <TIP.HomologacoesTI />], ['/ti/conhecimento', <TIP.ConhecimentoTI />], ['/ti/incidentes', <TIP.IncidentesTI />],  // claude-2 — Engenharia de Sistemas
+  ['/ti/portal', <TIP.PortalDemandas />], ['/ti/demandas/:id', <TIP.DemandaDetalhe />], ['/ti/triagem', <TIP.TriagemTI />], ['/ti/aprovacoes', <TIP.AprovacoesTI />], ['/ti/homologacoes', <TIP.HomologacoesTI />], ['/ti/conhecimento', <TIP.ConhecimentoTI />], ['/ti/incidentes', <TIP.IncidentesTI />],  // claude-2 — Engenharia de Sistemas
   ['/ti/portfolio', <TIA.PortfolioTI />], ['/ti/projetos/:id', <TIA.ProjetoDetalhe />], ['/ti/fila', <TIA.FilaTI />], ['/ti/sprints', <TIA.SprintsTI />], ['/ti/equipe', <TIA.EquipeTI />], ['/ti/revisoes', <TIA.RevisoesTI />], ['/ti/releases', <TIA.ReleasesTI />], ['/ti/painel', <TIA.PainelTI />], ['/ti/configuracao', <TIA.ConfiguracaoTI />],
   ['/', <Dashboard />], ['/area/:id', <Area />],
   // claude-1 — comercial

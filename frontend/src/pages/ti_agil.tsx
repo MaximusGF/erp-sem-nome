@@ -882,7 +882,11 @@ export function ProjetoDetalhe() {
     <div className="topo"><h1>{p.codigo} — {p.nome}</h1>
       <div className="botoes">
         {pode('TIP_BACKLOG', 'incluir') && !['ENCERRADO', 'CANCELADO'].includes(p.status) && <button className="primario" onClick={() => setNovoItem(true)}>Novo item</button>}
-        {pode('TIP_PORTFOLIO', 'alterar') && p.status === 'PROPOSTO' && <button onClick={() => acao('iniciar')}>Iniciar</button>}
+        {pode('TIP_APROVACAO', 'aprovar') && p.aguardando_aprovacao && <button className="primario" onClick={async () => {
+          const motivo = await pedirTexto('Comentário da aprovação (opcional)')
+          executar(() => api(`${B}/projetos/${p.id}/aprovar`, { method: 'POST', body: { motivo: motivo || null } }), 'Projeto aprovado.')
+        }}>Aprovar projeto</button>}
+        {pode('TIP_PORTFOLIO', 'alterar') && p.status === 'PROPOSTO' && !p.aguardando_aprovacao && <button onClick={() => acao('iniciar')}>Iniciar</button>}
         {pode('TIP_PORTFOLIO', 'alterar') && p.status === 'SUSPENSO' && <button onClick={() => acao('iniciar')}>Retomar</button>}
         {pode('TIP_PORTFOLIO', 'alterar') && ['EM_ANDAMENTO', 'EM_HOMOLOGACAO'].includes(p.status) && !sustentacao && <button onClick={() => acao('suspender', 'Motivo da suspensão')}>Suspender</button>}
         {pode('TIP_PORTFOLIO', 'encerrar') && !['ENCERRADO', 'CANCELADO'].includes(p.status) && !sustentacao && <>
@@ -890,6 +894,10 @@ export function ProjetoDetalhe() {
       </div></div>
     <p><Link to="/ti/portfolio">← Portfólio</Link></p>
     <Mensagens />
+    {p.aguardando_aprovacao && <div className="aviso">Projeto proposto: aguardando a aprovação do gestor de TI. Até lá dá para
+      montar o backlog, mas o quadro e as sprints não andam.</div>}
+    {p.aprovado_por && <p className="muted">Aprovado pelo gestor de TI ({p.aprovado_por}) em {dataBR(p.aprovado_em)}
+      {p.parecer_aprovacao && ` — ${p.parecer_aprovacao}`}</p>}
     <div className="grade-dados">
       <div><div className="rotulo">Situação</div><div><Situacao s={p.status} />{p.atrasado && <span className="vencido"> · atrasado</span>}</div></div>
       <div><div className="rotulo">Método</div><div>{METODOS[p.metodo]} · {CATEGORIAS_PRJ[p.categoria]}</div></div>

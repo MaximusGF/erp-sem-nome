@@ -141,7 +141,7 @@ def _horas_apontadas(db, projeto_id: int) -> float:
 
 def _projeto_out(db: Session, ctx, p: ProjetoTI, completo: bool = False) -> dict:
     out = cols(p, excluir=("colunas",))
-    n = nomes(db, [p.patrocinador_id, p.responsavel_id, p.po_id, p.scrum_master_id, p.tech_lead_id])
+    n = nomes(db, [p.patrocinador_id, p.responsavel_id, p.po_id, p.scrum_master_id, p.tech_lead_id, p.aprovado_por_id])
     st = {k: v for k, v in db.execute(select(ItemTI.status, func.count(ItemTI.id)).where(
         ItemTI.projeto_id == p.id, ItemTI.tipo != "SUBTAREFA").group_by(ItemTI.status))}
     validos = sum(v for k, v in st.items() if k != m.ITEM_CANCELADO)
@@ -152,7 +152,8 @@ def _projeto_out(db: Session, ctx, p: ProjetoTI, completo: bool = False) -> dict
                progresso=round(100 * st.get(m.ITEM_PUBLICADO, 0) / validos) if validos else 0,
                atrasado=bool(p.previsao_fim and p.previsao_fim < r.data_hoje()
                              and p.status not in (m.PUBLICADO, m.ENCERRADO, m.CANCELADO)),
-               horas_apontadas=_horas_apontadas(db, p.id))
+               horas_apontadas=_horas_apontadas(db, p.id), aprovado_por=n.get(p.aprovado_por_id),
+               aguardando_aprovacao=agil.aguardando_aprovacao(p))
     if completo:
         membros = list(db.scalars(select(MembroProjeto).where(MembroProjeto.projeto_id == p.id).order_by(MembroProjeto.id)))
         nm = nomes(db, [x.usuario_id for x in membros])
@@ -215,6 +216,15 @@ def alterar_projeto(id: int, dados: ProjetoAlterarIn, ctx: Contexto = Depends(pe
     if corpo.get("produto_id"):
         agil.produto(db, ctx, corpo["produto_id"])
     p = agil.alterar_projeto(db, ctx, p, corpo)
+    db.commit()
+    return _projeto_out(db, ctx, p, completo=True)
+
+
+@router.post("/projetos/{id}/aprovar")
+def aprovar_projeto(id: int, dados: MotivoIn, ctx: Contexto = Depends(perm("TIP_APROVACAO", "aprovar")),
+                    db: Session = Depends(get_db)):
+    """O gestor de TI aprova o projeto proposto (sem isso o quadro e as sprints não andam)."""
+    p = agil.aprovar_projeto(db, ctx, agil.projeto(db, ctx, id), dados.motivo)
     db.commit()
     return _projeto_out(db, ctx, p, completo=True)
 

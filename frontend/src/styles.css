@@ -1191,7 +1191,7 @@ input::-ms-reveal, input::-ms-clear { display: none; } /* claude-2 — sem o olh
 .status.ti-ABERTA, .status.ti-AGUARDANDO_TRIAGEM, .status.ti-EM_TRIAGEM, .status.ti-EM_BACKLOG, .status.ti-BACKLOG, .status.ti-PRONTO_PARA_FAZER,
 .status.ti-PROPOSTO, .status.ti-PLANEJADA, .status.ti-RASCUNHO, .status.ti-PENDENTE, .status.ti-SOLICITADA, .status.ti-EM_ESTUDO
   { background: var(--info-bg); color: var(--info); border-color: var(--info-borda); }
-.status.ti-AGUARDANDO_GESTOR, .status.ti-AGUARDANDO_INFORMACOES, .status.ti-DEVOLVIDA, .status.ti-EM_EXECUCAO, .status.ti-EM_HOMOLOGACAO,
+.status.ti-AGUARDANDO_GESTOR, .status.ti-AGUARDANDO_APROVACAO, .status.ti-AGUARDANDO_INFORMACOES, .status.ti-DEVOLVIDA, .status.ti-EM_EXECUCAO, .status.ti-EM_HOMOLOGACAO,
 .status.ti-EM_ANDAMENTO, .status.ti-EM_DESENVOLVIMENTO, .status.ti-EM_REVISAO, .status.ti-EM_TESTES,
 .status.ti-ALTERACOES_SOLICITADAS, .status.ti-APROVADO, .status.ti-IMPLEMENTADO, .status.ti-SUSPENSO, .status.ti-ABERTO
   { background: var(--warning-bg); color: var(--warning); border-color: var(--warning-borda); }

@@ -102,6 +102,40 @@ def criar_projeto(db: Session, ctx, dados: dict) -> ProjetoTI:
         if getattr(prj, campo):
             db.add(MembroProjeto(projeto_id=prj.id, usuario_id=getattr(prj, campo), papel=papel))
     r.historico(db, prj.coligada_id, "PROJETO", prj.id, None, m.PROPOSTO, ctx.usuario.id)
+    if r.pode_aprovar(ctx):  # o próprio gestor de TI propôs: já nasce aprovado
+        marcar_aprovado(db, ctx, prj, None)
+    else:
+        for uid in set(r.aprovadores(db, prj.coligada_id)) - {ctx.usuario.id}:
+            r.avisar(db, uid, f"{prj.codigo}: projeto para aprovar", prj.nome, f"/ti/projetos/{prj.id}", "TI_PROJETO",
+                     prj.id)
+    return prj
+
+
+def marcar_aprovado(db: Session, ctx, prj: ProjetoTI, parecer: str | None) -> ProjetoTI:
+    prj.aprovado_por_id, prj.aprovado_em, prj.parecer_aprovacao = ctx.usuario.id, r.agora(), parecer
+    r.historico(db, prj.coligada_id, "PROJETO", prj.id, prj.status, prj.status, ctx.usuario.id,
+                f"Aprovado pelo gestor de TI. {parecer or ''}".strip())
+    return prj
+
+
+def aguardando_aprovacao(prj: ProjetoTI) -> bool:
+    return prj.categoria != "SUSTENTACAO" and prj.status == m.PROPOSTO and prj.aprovado_em is None
+
+
+def exigir_aprovado(prj: ProjetoTI) -> None:
+    if aguardando_aprovacao(prj):
+        raise RegraNegocio("Projeto aguardando a aprovação do gestor de TI")
+
+
+def aprovar_projeto(db: Session, ctx, prj: ProjetoTI, parecer: str | None) -> ProjetoTI:
+    if not r.pode_aprovar(ctx):
+        raise HTTPException(403, "Quem aprova projeto é o gestor de TI")
+    if not aguardando_aprovacao(prj):
+        raise RegraNegocio("O projeto não está esperando aprovação")
+    marcar_aprovado(db, ctx, prj, (parecer or "").strip() or None)
+    for uid in {prj.responsavel_id, prj.po_id} - {ctx.usuario.id, None}:
+        r.avisar(db, uid, f"{prj.codigo}: projeto aprovado", parecer or prj.nome, f"/ti/projetos/{prj.id}", "TI_PROJETO",
+                 prj.id)
     return prj
 
 
@@ -145,6 +179,8 @@ def acao_projeto(db: Session, ctx, prj: ProjetoTI, acao: str, motivo: str | None
         prj.encerrado_em = r.agora()
     if acao in ("suspender", "cancelar") and len((motivo or "").strip()) < 5:
         raise RegraNegocio("Informe o motivo")
+    if acao == "iniciar":
+        exigir_aprovado(prj)
     if acao == "iniciar" and not prj.inicio:
         prj.inicio = r.data_hoje()
     r.historico(db, prj.coligada_id, "PROJETO", prj.id, prj.status, destino, ctx.usuario.id, motivo)
@@ -355,6 +391,8 @@ def mover(db: Session, ctx, i: ItemTI, para: str, comentario: str | None) -> Ite
     prj = db.get(ProjetoTI, i.projeto_id)
     if prj.status in (m.ENCERRADO, m.CANCELADO, m.SUSPENSO):
         raise RegraNegocio("Projeto parado: o quadro não anda")
+    if para != m.ITEM_CANCELADO:
+        exigir_aprovado(prj)
     nota = []
     if para == m.ITEM_CANCELADO:
         if i.status == m.ITEM_PUBLICADO:
@@ -627,6 +665,7 @@ def iniciar_iteracao(db: Session, ctx, it: IteracaoTI) -> IteracaoTI:
     if not itens:
         raise RegraNegocio("Escolha os itens do Sprint Backlog antes de iniciar")
     prj = db.get(ProjetoTI, it.projeto_id)
+    exigir_aprovado(prj)
     it.pontos_comprometidos = sum(i.esforco or 0 for i in itens)
     for i in itens:  # entram no Sprint Backlog
         if i.status == m.BACKLOG:

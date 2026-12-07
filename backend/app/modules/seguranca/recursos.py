@@ -573,7 +573,9 @@ RECURSOS["TIP_DEMANDAS"] = ("TI", "Portal de demandas ('abrir_restrito': tipos r
                             ("consultar", "incluir", "abrir_restrito", "gerir_area", "ver_todas"))
 RECURSOS["TIP_TRIAGEM"] = ("TI", "Triagem técnica e classificação ('priorizar': muda a prioridade recomendada, com "
                            "justificativa)", ("consultar", "triar", "priorizar"))
-RECURSOS["TIP_PORTFOLIO"] = ("TI", "Sistemas e projetos ('aprovar_mudanca': mudanças de escopo, prazo e orçamento)",
+RECURSOS["TIP_APROVACAO"] = ("TI", "Aprovação de projetos pelo gestor de TI (demanda que vira ou entra em projeto e "
+                             "projeto proposto)", ("consultar", "aprovar"))
+RECURSOS["TIP_PORTFOLIO"] =("TI", "Sistemas e projetos ('aprovar_mudanca': mudanças de escopo, prazo e orçamento)",
                              CRUD + ("encerrar", "aprovar_mudanca"))
 RECURSOS["TIP_BACKLOG"] = ("TI", "Backlog, quadro e itens ('publicar' marca o item como em produção)", CRUD + ("publicar",))
 RECURSOS["TIP_SPRINTS"] = ("TI", "Sprints, cerimônias e ações de melhoria", CRUD)

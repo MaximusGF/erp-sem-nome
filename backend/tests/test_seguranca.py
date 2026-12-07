@@ -56,9 +56,12 @@ def test_perfil_restringe_acoes_e_modulos(client):
     assert client.get("/api/contabil/contas", headers=h).status_code == 403
     # não gerencia usuários
     assert client.get("/api/usuarios", headers=h).status_code == 403
-    # me reflete só o módulo financeiro
+    # me reflete só o módulo financeiro (mais o acesso de todo colaborador: painel e o portal de demandas ao setor de
+    # sistemas, desde 04/12/2026 — abrir as próprias demandas, homologar o que pediu e ler a base de conhecimento)
+    from app.modules.seguranca.service import ACESSO_DE_TODOS
     me = client.get("/api/auth/me", headers=h).json()
-    assert set(me["permissoes"]) <= {"FIN_TITULOS", "PAINEL"}
+    assert set(me["permissoes"]) <= {"FIN_TITULOS", "PAINEL", *ACESSO_DE_TODOS}
+    assert {r: set(me["permissoes"][r]) for r in ACESSO_DE_TODOS} == {r: set(a) for r, a in ACESSO_DE_TODOS.items()}
 
 
 def test_me_so_mestre_mexe_em_admin(client):
