@@ -24,6 +24,7 @@ URGENCIAS = ("IMEDIATA", "ALTA", "PLANEJADA", "BAIXA")
 
 
 class ConfiguracaoEntregas(Base):
+    """Configuração das entregas de um setor na empresa, com limite em andamento, aceite automático e orientação."""
     __tablename__ = "ent_configuracao"
     __table_args__ = (UniqueConstraint("coligada_id", "modulo"),)
 
@@ -36,6 +37,7 @@ class ConfiguracaoEntregas(Base):
 
 
 class TipoEntrega(Base):
+    """Tipo de pedido que um setor recebe, com campos, prazos de resposta e solução, checklist e quem aprova."""
     __tablename__ = "ent_tipos"
     __table_args__ = (UniqueConstraint("coligada_id", "modulo", "codigo"),)
 
@@ -56,6 +58,7 @@ class TipoEntrega(Base):
 
 
 class PedidoEntrega(Timestamped, Base):
+    """Pedido de um colaborador a um setor, com triagem, aprovações, execução no quadro, entrega e aceite com nota."""
     __tablename__ = "ent_pedidos"
 
     coligada_id: Mapped[int] = mapped_column(ForeignKey("coligadas.id"), index=True)
@@ -110,6 +113,7 @@ class PedidoEntrega(Timestamped, Base):
 
 
 class ComentarioEntrega(Base):
+    """Conversa do pedido ao setor; o comentário interno só o setor vê."""
     __tablename__ = "ent_comentarios"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -121,6 +125,7 @@ class ComentarioEntrega(Base):
 
 
 class HistoricoEntrega(Base):
+    """Histórico de situação do pedido ao setor, com de, para, quem e quando."""
     __tablename__ = "ent_historico"
 
     id: Mapped[int] = mapped_column(primary_key=True)

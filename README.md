@@ -42,6 +42,23 @@ Testes: `cd backend && .venv/Scripts/python -m pytest` (SQLite). Para PostgreSQL
 | **Portal do solicitante** | Portal | Solicitação de compra, despesa, pagamento e reembolso; catálogo com saldo; consulta de estoque no envio; alçada; geração de requisição, título ou atendimento pelo estoque; linha do tempo até o pagamento; confirmação de recebimento com divergência | Carrinho persistente, ficha técnica e variantes no catálogo |
 | PDV / NFC-e (varejo) | — | Tipo de movimento aceita modelo 65 | Frente de caixa |
 
+## Novidades de dezembro de 2026
+
+| Data | Entrega | Documento |
+|---|---|---|
+| 07/12 | Entregas por setor: os 12 setores recebem pedidos com triagem, aprovação, quadro, checklist e aceite com nota | [docs/entregas-por-modulo.md](docs/entregas-por-modulo.md) |
+| 07/12 | Vigilância e logs: toda requisição registrada, erros com rastro, bloqueio de IP por enxurrada ou varredura e aviso aos administradores | [docs/vigilancia-e-logs.md](docs/vigilancia-e-logs.md) |
+| 07/12 | Papéis da Engenharia de Sistemas: todo colaborador abre demanda; projeto só com aprovação do gestor de TI | [docs/engenharia-sistemas.md](docs/engenharia-sistemas.md) |
+| 04/12 | Engenharia de Sistemas (módulo TI): demandas, triagem, ITSM, ágil, qualidade e releases | [docs/engenharia-sistemas.md](docs/engenharia-sistemas.md) |
+
+## Modelo de dados (entidades e relacionamentos)
+
+[docs/modelo-dados/](docs/modelo-dados/README.md) traz o modelo completo, gerado do código: 995 tabelas, 12.450
+colunas e 2.721 chaves estrangeiras em 31 grupos. Há um diagrama ER por módulo, as ligações entre módulos, o
+dicionário de cada tabela (coluna, tipo, obrigatória, chave, padrão e descrição) e um visualizador interativo
+(`docs/modelo-dados/visualizador.html`). Depois de mudar um modelo, regere com
+`python tools/gerar_modelo_dados.py` (de `backend/`).
+
 ## Atlas do ERP (catálogo funcional)
 
 Menu **Atlas do ERP** (`/atlas/telas`, `/atlas/campos`, `/atlas/regras`): a especificação de referência dentro

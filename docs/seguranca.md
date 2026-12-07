@@ -143,6 +143,7 @@ permissão `SEG_ESCOPOS`; testes em `backend/tests/test_escopo_registro.py`.
 | `seguranca_expirar_acessos` | Expira acessos temporários, exceções de SoD e credenciais; detecta força bruta |
 | `seguranca_selar_logs` | Sela as alterações de dados no log imutável |
 | `auditoria_retencao` | Arquiva e exclui em lotes a auditoria além da retenção (claude-1 — produção) |
+| (middleware, contínuo) | Vigilância: conta requisições por IP, bloqueia enxurrada e varredura, avisa os administradores (07/12/2026) |
 
 ## Tabelas novas
 `seg_sod_regras`, `seg_sod_conflitos`, `seg_sod_excecoes`, `seg_acessos_temporarios`, `seg_historico_concessoes`,
@@ -151,7 +152,8 @@ permissão `SEG_ESCOPOS`; testes em `backend/tests/test_escopo_registro.py`.
 `seg_provedores_identidade`, `seg_sso_mapeamentos`, `seg_sso_estados`, `seg_identidades_externas`,
 `seg_credenciais_tecnicas`, `seg_credencial_rotacoes`, `seg_log_imutavel`, `seg_incidentes`, `seg_incidente_acoes`,
 `seg_desligamentos`, `seg_desligamento_sistemas`, `seg_escopos_registro`, `seg_auditoria_arquivos` (retenção da
-auditoria). Nenhuma coluna nova em tabela existente.
+auditoria). Nenhuma coluna nova em tabela existente. Em 07/12/2026: `seg_erros` (erros 500 com rastro) e
+`seg_bloqueios_ip` (IPs bloqueados pela vigilância ou manualmente).
 
 ## Lacunas
 - **Escopo por registro:**
@@ -176,3 +178,14 @@ Segurança: a resposta é a mesma exista ou não a conta, e o envio acontece dep
 conta); o token tem 256 bits, só o SHA-256 fica no banco (`seg_senha_redefinicoes`) e ele viaja no fragmento `#` da URL
 (não vai a servidor nem em Referer); limites de 5 pedidos por IP a cada 15 minutos, 3 links por conta por hora e
 10 tokens errados por IP a cada 15 minutos. Testes: `backend/tests/test_seguranca_recuperacao.py`.
+
+## Vigilância e logs (07/12/2026)
+
+- **Registro de toda requisição.** Desde 07/12/2026 a tabela `auditoria` registra todas as requisições à API, inclusive as consultas, e não só as alterações.
+- **Erros inesperados** ficam em `seg_erros`, com o rastro.
+- **Enxurrada e varredura** bloqueiam o IP, abrem um incidente e avisam os administradores.
+- **Força bruta no login** passa a avisar os administradores, além de abrir o incidente.
+- **Tela e permissão:** Segurança → Vigilância e logs (`/seguranca/vigilancia`, recurso `SEG_VIGILANCIA`).
+- **Acesso de todo colaborador:** quem não tem perfil recebe só o necessário para pedir a um setor e abrir demanda ao TI (`seguranca.service.ACESSO_DE_TODOS`). A ferramenta de consultas SQL não conta esse acesso como acesso às tabelas do módulo.
+
+Detalhes em [vigilancia-e-logs.md](vigilancia-e-logs.md).
