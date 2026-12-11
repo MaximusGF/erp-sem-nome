@@ -206,8 +206,12 @@ def danfe(mov, filial, xml: str | None) -> bytes:
     troco = sum((p.troco for p in pags), Decimal(0))
     if troco:
         txt(f"Troco R$ {troco:.2f}", 7)
-    if mov.valor_icms or mov.valor_pis or mov.valor_cofins:
-        txt(f"Tributos totais incidentes (Lei 12.741/2012): R$ {mov.valor_icms + mov.valor_pis + mov.valor_cofins:.2f}", 6)
+    # claude-2 — 11/12/2026: o valor da Lei 12.741 é o aproximado do IBPT gravado na nota (vTotTrib do total), não a
+    # soma de ICMS+PIS+COFINS; sem tabela do IBPT, a linha não sai
+    import re as _re  # claude-2
+    _aprox = _re.findall(r"<vTotTrib>([\d.]+)</vTotTrib>", xml or "")  # claude-2
+    if _aprox:  # claude-2
+        txt(f"Tributos aproximados (Lei 12.741/2012, fonte IBPT): R$ {Decimal(_aprox[-1]):.2f}", 6)  # claude-2
     txt("-" * 70, 6)
     txt(f"NFC-e nº {mov.numero}  Série {mov.serie}  {mov.data_emissao:%d/%m/%Y}", 7, True, True)
     txt("Consulte pela Chave de Acesso em", 6.5, centro=True)

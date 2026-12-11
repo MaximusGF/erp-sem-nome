@@ -231,6 +231,9 @@ def gerar_xml(mov, filial, chave: str, ambiente: int = 2, chave_referenciada: st
         if not param_reforma.informar_no_xml:
             param_reforma = None
     detalhes_reforma = []
+    # claude-2 — 11/12/2026: Lei 12.741/2012 — valor aproximado dos tributos (IBPT) na venda a consumidor final
+    lei_12741 = saida and not mov.tipo.devolucao and bool(nfce or (parceiro and parceiro.consumidor_final))  # claude-2
+    aprox_total = None  # claude-2
     for it in mov.itens:
         det = _sub(inf, "det")
         det.set("nItem", str(it.item))
@@ -260,6 +263,14 @@ def gerar_xml(mov, filial, chave: str, ambiente: int = 2, chave_referenciada: st
                 _sub(prod, tag, _v(val))
         _sub(prod, "indTot", 1)
         imposto = _sub(det, "imposto")
+        if lei_12741 and db_sessao is not None:  # claude-2 — vTotTrib é o primeiro campo do grupo imposto
+            from app.modules.fiscal import ibpt  # claude-2
+            aprox = ibpt.valores_item(ibpt.vigente(db_sessao, p.ncm, filial.uf), it.valor_bruto - (it.valor_desconto or 0),
+                                      it.origem)  # claude-2
+            if aprox:  # claude-2
+                _sub(imposto, "vTotTrib", _v(aprox["total"]))  # claude-2
+                aprox_total = aprox if aprox_total is None else {**aprox_total, **{  # claude-2
+                    k: aprox_total[k] + aprox[k] for k in ("federal", "estadual", "municipal", "total")}}  # claude-2
         _grupo_icms(imposto, it, simples)
         if it.cst_ipi:
             ipi = _sub(imposto, "IPI")
@@ -299,6 +310,8 @@ def gerar_xml(mov, filial, chave: str, ambiente: int = 2, chave_referenciada: st
         ("vOutro", mov.valor_outras), ("vNF", mov.valor_total),
     ):
         _sub(tot, tag, _v(val))
+    if aprox_total:  # claude-2 — vTotTrib fecha o ICMSTot
+        _sub(tot, "vTotTrib", _v(aprox_total["total"]))  # claude-2
     if detalhes_reforma:
         from app.modules.fiscal import reforma
         reforma.grupos_total(_sub, total_el, detalhes_reforma)
@@ -355,6 +368,9 @@ def gerar_xml(mov, filial, chave: str, ambiente: int = 2, chave_referenciada: st
                    "NAO GERA DIREITO A CREDITO FISCAL DE IPI.")
     if (mov.valor_cbs or mov.valor_ibs) and not detalhes_reforma:
         obs.append(f"IBS/CBS 2026 (informativo LC 214/2025): CBS {_v(mov.valor_cbs)} IBS {_v(mov.valor_ibs)}")
+    if aprox_total:  # claude-2 — Lei 12.741/2012
+        from app.modules.fiscal import ibpt  # claude-2
+        obs.append(ibpt.texto_nota(aprox_total))  # claude-2
     if mov.observacao:
         obs.append(mov.observacao)
     if obs:

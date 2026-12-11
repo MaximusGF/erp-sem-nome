@@ -395,6 +395,12 @@ ROTINAS: dict[str, tuple[str, Callable[[Session], str]]] = {
     # claude-2 — entregas por módulo (07/12/2026)
     "entregas_prazos": ("Avisar prazos em risco ou vencidos das entregas de cada setor e concluir o aceite automático",
                         lambda db: __import__("app.modules.entregas.service", fromlist=["x"]).verificar_prazos(db)),
+    # claude-2 — tributos aproximados (Lei 12.741) pela API do IBPT (11/12/2026)
+    "ibpt_atualizar": ("Renovar a tabela do IBPT (tributos aproximados) pela API: o que vence e os NCMs dos produtos ativos",
+                       lambda db: __import__("app.modules.fiscal.ibpt", fromlist=["x"]).rotina(db)),
+    # claude-2 — rastreio do pedido do cliente (11/12/2026)
+    "rastreio_pedidos": ("Atualizar as etapas dos pedidos dos clientes, avisar a etapa nova e mandar os e-mails de aviso",
+                         lambda db: __import__("app.modules.rastreio.service", fromlist=["x"]).sincronizar_abertas(db)),
 }
 
 

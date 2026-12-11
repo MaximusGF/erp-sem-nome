@@ -51,6 +51,9 @@ class Settings:
     fiscal_resp_tec_contato = os.getenv("FISCAL_RESP_TEC_CONTATO", "").strip()
     fiscal_resp_tec_email = os.getenv("FISCAL_RESP_TEC_EMAIL", "").strip()
     fiscal_resp_tec_fone = "".join(c for c in os.getenv("FISCAL_RESP_TEC_FONE", "") if c.isdigit())
+    # claude-2 — 11/12/2026: tributos aproximados (Lei 12.741) pela API do IBPT; token gratuito ligado ao CNPJ cadastrado
+    ibpt_token = os.getenv("IBPT_TOKEN", "").strip()  # claude-2
+    ibpt_cnpj = "".join(c for c in os.getenv("IBPT_CNPJ", "") if c.isdigit())  # claude-2
     # e-mail das notificações (opcional: sem SMTP_HOST o aviso fica só no ERP)
     smtp_host = os.getenv("SMTP_HOST", "")
     smtp_porta = int(os.getenv("SMTP_PORT", "587"))
