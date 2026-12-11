@@ -131,6 +131,7 @@ const GestorImediato = lazy(() => import('./pages/gestor_imediato'))  // claude-
 const ModulosEmpresa = lazy(() => import('./pages/modulos_empresa'))  // claude-2 — módulos em uso por empresa
 const CadastrosGrupo = lazy(() => import('./pages/cadastros_grupo'))  // claude-2 — PT10 (27/11): distribuição pelo administrador
 const ENT = modulo(() => import('./pages/entregas')) // claude-2 — entregas por módulo (07/12/2026)
+const RST = modulo(() => import('./pages/rastreio')) // claude-2 — rastreio do pedido e pós-venda (11/12/2026)
 const TIP = modulo(() => import('./pages/ti_portal')) // claude-2 — Engenharia de Sistemas: portal, triagem, conhecimento
 const TIA = modulo(() => import('./pages/ti_agil')) // claude-2 — Engenharia de Sistemas: portfólio, ágil, qualidade, releases, painéis
 const V10E = modulo(() => import('./pages/v10_pacote_e')) // claude-2 — V10 pacote E
@@ -140,6 +141,7 @@ const PortalFornecedor = lazy(() => import('./pages/portal_fornecedor'))
 const ROTAS: [string, React.ReactNode][] = [
   ['/financeiro/fluxo-diario', <FluxoDiario />],  // claude-2 — fluxo de caixa diário
   ['/meu-espaco/ponto-facial', <PF.MeuPontoFacial />], ['/folha/ponto-facial', <PF.GestaoPontoFacial />], ['/folha/ponto-facial/minha-area', <PF.MinhaAreaPonto />], ['/folha/gestores', <GestorImediato />], ['/config/modulos', <ModulosEmpresa />], ['/config/cadastros-grupo', <CadastrosGrupo />],  // claude-2 — ponto facial (piloto), gestor, módulos em uso
+  ['/comercial/rastreio', <RST.VendasRastreio />], ['/comercial/rastreio/whatsapp', <RST.WhatsAppRastreio />], ['/comercial/rastreio/pesquisas', <RST.PesquisasRastreio />], ['/comercial/rastreio/configuracao', <RST.ConfiguracaoRastreio />], ['/comercial/rastreio/:id', <RST.VendaRastreio />], ['/comercial/pos-venda', <RST.PosVenda />],  // claude-2 — rastreio e pós-venda
   ['/entregas', <ENT.CentralPedidos />], ['/entregas/:modulo', <ENT.PedidosSetor />], ['/entregas/:modulo/pedidos/:id', <ENT.PedidoDetalhe />], ['/entregas/:modulo/quadro', <ENT.QuadroSetor />], ['/entregas/:modulo/aprovacoes', <ENT.AprovacoesSetor />], ['/entregas/:modulo/painel', <ENT.PainelSetor />], ['/entregas/:modulo/configuracao', <ENT.ConfiguracaoSetor />],  // claude-2 — entregas por módulo
   ['/ti/portal', <TIP.PortalDemandas />], ['/ti/demandas/:id', <TIP.DemandaDetalhe />], ['/ti/triagem', <TIP.TriagemTI />], ['/ti/aprovacoes', <TIP.AprovacoesTI />], ['/ti/homologacoes', <TIP.HomologacoesTI />], ['/ti/conhecimento', <TIP.ConhecimentoTI />], ['/ti/incidentes', <TIP.IncidentesTI />],  // claude-2 — Engenharia de Sistemas
   ['/ti/portfolio', <TIA.PortfolioTI />], ['/ti/projetos/:id', <TIA.ProjetoDetalhe />], ['/ti/fila', <TIA.FilaTI />], ['/ti/sprints', <TIA.SprintsTI />], ['/ti/equipe', <TIA.EquipeTI />], ['/ti/revisoes', <TIA.RevisoesTI />], ['/ti/releases', <TIA.ReleasesTI />], ['/ti/painel', <TIA.PainelTI />], ['/ti/configuracao', <TIA.ConfiguracaoTI />],

@@ -6,6 +6,7 @@ import Modal from '../components/Modal'
 import { criarApi, LoginPortal, MolduraPortal, Situacao, tentar, tokenPortal } from './portal_externo'
 import { confirmar, pedirTexto } from '../components/Dialogo'
 import { buscarCep, enderecoDoCep } from '../cep'
+import { Avisos, Garantias, MeusProjetos, Projeto, useConfigPortal } from './portal_rastreio' // claude-2 — rastreio do pedido
 
 /** CEP completo traz rua, bairro, cidade e UF (a API do portal não recebe código IBGE); só entra se o CEP não mudou
  *  enquanto a consulta voltava. Sem resposta do serviço de CEP, nada muda e o cliente digita. */
@@ -23,10 +24,13 @@ function preencherPeloCep(cep: string, set: (f: (x: any) => any) => void) {
 const { api, baixar, imagem } = criarApi('cliente')
 const B = '/portal-cliente'
 const dataHora = (s?: string | null) => (s ? `${dataBR(s)} ${s.slice(11, 16)}` : '—')
-const ITENS: [string, string][] = [[B, 'Início'], [`${B}/catalogo`, 'Catálogo'], [`${B}/carrinho`, 'Carrinho'],
+const ITENS: [string, string][] = [[B, 'Início'], [`${B}/meus-projetos`, 'Acompanhar pedido'], // claude-2 — rastreio
+  [`${B}/catalogo`, 'Catálogo'], [`${B}/carrinho`, 'Carrinho'],
   [`${B}/pedidos`, 'Meus pedidos'], [`${B}/pagamentos`, 'Pagamentos'], [`${B}/entregas`, 'Entregas'], [`${B}/agenda`, 'Agenda de entrega'],
   [`${B}/devolucoes`, 'Devoluções'], [`${B}/chamados`, 'Atendimento'], [`${B}/avaliacoes`, 'Avaliações'], [`${B}/cadastro`, 'Meu cadastro'],
-  [`${B}/prazos`, 'Prazos prometidos']] // claude-2 — V10-COM-06
+  [`${B}/prazos`, 'Prazos prometidos'], // claude-2 — V10-COM-06
+  [`${B}/avisos`, 'Avisos'], [`${B}/garantias`, 'Garantias']] // claude-2 — rastreio do pedido (11/12/2026)
+const SO_LOJA = [`${B}/catalogo`, `${B}/carrinho`] // claude-2 — some do menu com a loja virtual desligada
 
 function useCarregar<T>(caminho: string | null, inicial: T): [T, () => void, string, (m: string) => void] {
   const [dados, setDados] = useState<T>(inicial)
@@ -539,7 +543,7 @@ function Prazos() {
         O prazo mudou de {a.data_anterior ? dataBR(a.data_anterior) : '—'} para <strong>{a.data_nova ? dataBR(a.data_nova) : '—'}</strong>. {a.origem}: {a.motivo}
         <div className="botoes"><button className="pequeno primario" onClick={() => setResp({ id: a.id, decisao: 'CONCORDO', resposta: '' })}>Responder</button></div></div>)}
       <div className="tabela"><table><thead><tr><th>Formalização</th><th>Produto</th><th className="num">Qtd.</th><th>Data prometida</th><th>Origem da informação</th></tr></thead>
-        <tbody>{d.marcos.map((m: any) => <tr key={m.promessa_id}><td>{m.formalizacao}</td><td>{m.produto_id}</td><td className="num">{num(m.quantidade, 2)}</td><td>{dataBR(m.data_prometida)} (v{m.versao})</td><td>{m.origem}</td></tr>)}</tbody></table>
+        <tbody>{d.marcos.map((m: any) => <tr key={m.promessa_id}><td>{m.formalizacao}</td><td>{m.produto ?? m.produto_id}</td><td className="num">{num(m.quantidade, 2)}</td><td>{dataBR(m.data_prometida)} (v{m.versao})</td><td>{m.origem}</td></tr>)}</tbody></table>
         {d.marcos.length === 0 && <div className="vazio">Nenhum prazo prometido por item ainda.</div>}</div>
       <h3>Avisos anteriores</h3>
       <div className="tabela"><table><thead><tr><th>Antes</th><th>Agora</th><th>Motivo</th><th>Situação</th></tr></thead>
@@ -555,8 +559,10 @@ function Prazos() {
 }
 
 function Protegido({ children }: { children: React.ReactNode }) {
+  const cfg = useConfigPortal() // claude-2
   if (!tokenPortal('cliente')) return <Navigate to={`${B}/login`} replace />
-  return <MolduraPortal portal="cliente" itens={ITENS}>{children}</MolduraPortal>
+  const itens = cfg?.loja_ativa === false ? ITENS.filter(([r]) => !SO_LOJA.includes(r)) : ITENS // claude-2
+  return <MolduraPortal portal="cliente" itens={itens}>{children}</MolduraPortal>
 }
 
 /** Rotas do portal do cliente: montado em `/portal-cliente/*`, fora do layout interno. */
@@ -580,6 +586,10 @@ export default function PortalCliente() {
       <Route path="avaliacoes" element={<Protegido><Avaliacoes /></Protegido>} />
       <Route path="prazos" element={<Protegido><Prazos /></Protegido>} />{/* claude-2 — V10-COM-06 */}
       <Route path="cadastro" element={<Protegido><Cadastro /></Protegido>} />
+      <Route path="meus-projetos" element={<Protegido><MeusProjetos /></Protegido>} />{/* claude-2 — rastreio */}
+      <Route path="meus-projetos/:id" element={<Protegido><Projeto /></Protegido>} />{/* claude-2 */}
+      <Route path="avisos" element={<Protegido><Avisos /></Protegido>} />{/* claude-2 */}
+      <Route path="garantias" element={<Protegido><Garantias /></Protegido>} />{/* claude-2 */}
       <Route path="*" element={<Navigate to={B} replace />} />
     </Routes>
   )

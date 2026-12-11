@@ -1013,11 +1013,18 @@ def marcos(ctx: ContextoPortal = Depends(CLI), db: Session = Depends(get_db)):
     """Datas prometidas por item do cliente logado, com a origem da informação e os avisos de mudança."""
     from app.modules.formalizacao.models import Formalizacao
     from app.modules.inteligencia.models import ComunicadoPrazo, PromessaEntrega
-    meus = {f.id: f for f in db.scalars(select(Formalizacao).where(Formalizacao.cliente_id == ctx.parceiro.id))}
-    promessas = [p for p in db.scalars(select(PromessaEntrega).where(PromessaEntrega.data_prometida.is_not(None)))
+    from app.modules.cadastros.models import Produto  # claude-2 — 11/12/2026: só a empresa do portal e o nome do produto
+    meus = {f.id: f for f in db.scalars(select(Formalizacao).where(Formalizacao.cliente_id == ctx.parceiro.id,
+                                                                   Formalizacao.coligada_id == ctx.coligada.id))}
+    promessas = [p for p in db.scalars(select(PromessaEntrega).where(PromessaEntrega.data_prometida.is_not(None),
+                                                                     PromessaEntrega.coligada_id == ctx.coligada.id))
                  if (p.item_venda or {}).get("formalizacao_id") in meus]
-    avisos = list(db.scalars(select(ComunicadoPrazo).where(ComunicadoPrazo.cliente_id == ctx.parceiro.id).order_by(ComunicadoPrazo.id.desc())))
+    avisos = list(db.scalars(select(ComunicadoPrazo).where(ComunicadoPrazo.cliente_id == ctx.parceiro.id,
+                                                           ComunicadoPrazo.coligada_id == ctx.coligada.id)
+                             .order_by(ComunicadoPrazo.id.desc())))
+    nomes = {x.id: x.descricao for x in db.scalars(select(Produto).where(Produto.id.in_({p.produto_id for p in promessas} or {0})))}
     return {"marcos": [{"promessa_id": p.id, "formalizacao": meus[p.item_venda["formalizacao_id"]].numero, "produto_id": p.produto_id,
+                        "produto": nomes.get(p.produto_id),
                         "quantidade": p.quantidade, "data_prometida": p.data_prometida, "versao": p.versao_promessa,
                         "origem": "Promessa de entrega aprovada pela empresa"} for p in promessas],
             "avisos": [{"id": c.id, "data_anterior": c.data_anterior, "data_nova": c.data_nova, "origem": c.origem, "motivo": c.motivo,
@@ -1029,7 +1036,7 @@ def ciencia_prazo(id: int, dados: CienciaPrazoIn, ctx: ContextoPortal = Depends(
     from app.modules.inteligencia import prazos
     from app.modules.inteligencia.models import ComunicadoPrazo
     c = db.get(ComunicadoPrazo, id)
-    if c is None or c.cliente_id != ctx.parceiro.id:
+    if c is None or c.cliente_id != ctx.parceiro.id or c.coligada_id != ctx.coligada.id:  # claude-2 — empresa do portal
         raise HTTPException(404, "Aviso não encontrado")
     prazos.registrar_ciencia(db, c, dados.decisao, ctx.conta.nome, dados.resposta)
     db.commit()

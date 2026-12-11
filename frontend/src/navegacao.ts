@@ -40,6 +40,10 @@ export const AREAS: Area[] = [
       { nome: 'Comercial IJP', telas: [['/comercial/painel', 'Carteira e pendências', 'CML_FORMALIZACOES'],
         ['/comercial/formalizacoes', 'Formalização de vendas', 'CML_FORMALIZACOES'], ['/comercial/dossies', 'Dossiês de projeto', 'CML_DOSSIES'],
         ['/comercial/orcamentos', 'Orçamentos Salesforce/Focco', 'CML_FORMALIZACOES'], ['/comercial/marcas', 'Marcas e fluxos', 'CML_ESTRUTURA']] },
+      // claude-2 — 11/12/2026: rastreio do pedido do cliente e pós-venda
+      { nome: 'Rastreio e pós-venda', telas: [['/comercial/rastreio', 'Rastreio dos pedidos', 'CML_RASTREIO'], ['/comercial/pos-venda', 'Pós-venda (reclamações)', 'SRV_POSVENDA'],
+        ['/comercial/rastreio/whatsapp', 'Avisos por WhatsApp', 'CML_RASTREIO'], ['/comercial/rastreio/pesquisas', 'Pesquisa de satisfação', 'SRV_POSVENDA'],
+        ['/comercial/rastreio/configuracao', 'Configuração do rastreio', 'CML_RASTREIO_CONFIG']] },
       { nome: 'Funil e carteira', telas: [['/crm/leads', 'Leads', 'CRM_LEADS'], ['/crm/oportunidades', 'Oportunidades (kanban)', 'CRM_OPORTUNIDADES'],
         ['/crm/carteira', 'Carteira de clientes', 'CRM_CARTEIRA'], ['/crm/arquitetos', 'Ficha do arquiteto', 'CRM_CARTEIRA'], ['/crm/qr-evento', 'QR do evento (check-in)', 'CRM_LEADS'], // claude-2 — V10 pacote C
          ['/crm/orcamentos', 'Orçamentos de venda', 'CRM_ORCAMENTOS'],
