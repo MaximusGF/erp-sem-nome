@@ -603,3 +603,13 @@ for _mod, (_pre, _nome, _sist) in _SETORES_ENTREGAS.items():
     RECURSOS[_r["aprovar"]] = (_sist, f"Entregas de {_nome}: aprovação do gestor do setor", ("consultar", "aprovar"))
     RECURSOS[_r["config"]] = (_sist, f"Entregas de {_nome}: tipos de pedido, prazos, campos e checklists",
                               ("consultar", "alterar"))
+
+
+# claude-2 — 11/12/2026: rastreio do pedido do cliente e pós-venda (app/modules/rastreio)
+RECURSOS["CML_RASTREIO"] = ("COMERCIAL", "Rastreio do pedido do cliente: etapas, data prometida, avisos, WhatsApp e status da "
+                            "fábrica ('comunicar': nova data ao cliente; 'importar': planilha de status e pacote do Promob)",
+                            ("consultar", "comunicar", "importar"))
+RECURSOS["CML_RASTREIO_CONFIG"] = ("COMERCIAL", "Rastreio: loja virtual no portal, avisos, prazos por marca, responsáveis do "
+                                   "pós-venda e token da integração", ("consultar", "alterar"))
+RECURSOS["SRV_POSVENDA"] = ("COMERCIAL", "Pós-venda: reclamações dos clientes por setor, fotos, garantia e reclamação à fábrica",
+                            ("consultar", "atender", "encaminhar"))

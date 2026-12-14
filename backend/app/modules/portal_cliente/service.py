@@ -35,6 +35,12 @@ EVENTOS_VISIVEIS = ("ABERTURA", "INTERACAO", "RESPOSTA", "ESTADO", "TRIAGEM", "O
 
 # ---- configuração --------------------------------------------------------------------------------
 
+def _loja_ativa(db: Session, ctx: ContextoPortal) -> None:  # claude-2 — 11/12/2026: liga/desliga a loja por empresa
+    from app.modules.rastreio.service import loja_ativa  # claude-2
+    if not loja_ativa(db, ctx.coligada.id):  # claude-2
+        raise RegraNegocio("A loja virtual não está disponível. Fale com a sua loja para novos pedidos.")  # claude-2
+
+
 def tipo_pedido_padrao(db: Session) -> TipoMovimento | None:
     """Pedido de venda: classe VENDA, sem efeitos próprios e com tipo de destino (faturamento)."""
     return db.scalar(select(TipoMovimento).where(
@@ -152,6 +158,7 @@ def _com_imagem(db: Session, ids: list[int]) -> set[int]:
 
 def catalogo(db: Session, ctx: ContextoPortal, categoria_id: int | None = None, busca: str | None = None,
              marca_id: int | None = None) -> dict:
+    _loja_ativa(db, ctx)  # claude-2 — loja virtual desligada na empresa
     cfg = config(db, ctx.coligada.id)
     tipo, tabela = _tipo_pedido(db, cfg), tabela_preco(db, ctx, cfg)
     st = select(Produto).where(Produto.ativo.is_(True), Produto.tipo == "PRODUTO",
@@ -187,6 +194,7 @@ def catalogo(db: Session, ctx: ContextoPortal, categoria_id: int | None = None, 
 
 
 def produto_detalhe(db: Session, ctx: ContextoPortal, produto_id: int) -> dict:
+    _loja_ativa(db, ctx)  # claude-2
     p = _produto_do_catalogo(db, ctx, produto_id)
     cfg = config(db, ctx.coligada.id)
     tipo, tabela = _tipo_pedido(db, cfg), tabela_preco(db, ctx, cfg)
@@ -232,6 +240,7 @@ def imagem(db: Session, ctx: ContextoPortal, produto_id: int, imagem_id: int | N
 # ---- carrinho (ERP-0295) ---------------------------------------------------------------------
 
 def carrinho_aberto(db: Session, ctx: ContextoPortal) -> Carrinho:
+    _loja_ativa(db, ctx)  # claude-2
     c = db.scalar(select(Carrinho).where(Carrinho.conta_id == ctx.conta.id, Carrinho.status == "ABERTO"))
     if c is None:
         c = Carrinho(conta_id=ctx.conta.id, status="ABERTO")
@@ -716,7 +725,10 @@ def visao_chamado(db: Session, c, detalhe: bool = True) -> dict:
         d["eventos"] = [{"data": e.data, "tipo": e.tipo, "responsavel": e.responsavel, "resumo": e.resumo}
                         for e in db.scalars(select(EventoChamado).where(EventoChamado.chamado_id == c.id,
                                                                         EventoChamado.tipo.in_(EVENTOS_VISIVEIS))
-                                            .order_by(EventoChamado.id))]
+                                            .order_by(EventoChamado.id))
+                        # claude-2 — 11/12/2026: "INTERACAO" é anotação interna da equipe (reincidência, prioridade...);
+                        # o cliente só vê as dele, que chegam pelo portal (a resposta da equipe ao cliente é "RESPOSTA")
+                        if e.tipo != "INTERACAO" or e.canal == "PORTAL"]
     return d
 
 

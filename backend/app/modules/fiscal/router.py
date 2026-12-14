@@ -31,6 +31,7 @@ router = APIRouter(prefix="/fiscal", tags=["Fiscal"], dependencies=[Depends(perm
     "/fiscal/sped": "FIS_SPED", "/fiscal/reinf": "FIS_SPED", "/fiscal/recebidos": "FIS_RECEBIDOS",
     "/fiscal/fechamento": "FIS_SPED",  # claude-2 — V10 AUT-060
     "/fiscal/referencias": "*",  # claude-2 — tabelas oficiais (CEST): consulta para quem cadastra produto
+    "/fiscal/ibpt": "FIS_REGRAS",  # claude-2 — tributos aproximados pela API do IBPT
 }))])
 NFE = "FIS_NFE"
 
@@ -155,6 +156,8 @@ def _versionar_regra(db: Session, ctx: Contexto, obj: RegraFiscal) -> None:
 
 from app.modules.fiscal import referencias as _referencias  # noqa: E402 — claude-2: modelos de regra e tabelas oficiais
 router.include_router(_referencias.router)  # claude-2 — antes do CRUD, para /regras/modelos não cair em /regras/{id}
+from app.modules.fiscal import ibpt as _ibpt  # noqa: E402 — claude-2: tributos aproximados (IBPT) automáticos
+router.include_router(_ibpt.router)  # claude-2
 router.include_router(crud_router(model=RegraFiscal, schema_in=RegraIn, schema_out=RegraOut, prefix="/regras",
                                   tag="Fiscal", recurso="FIS_REGRAS", busca=("descricao", "ncm_prefixo", "cfop_interno"),
                                   filtros_bool=("ativo",), ordem=RegraFiscal.descricao, validar=_versionar_regra, grupo=True))

@@ -51,6 +51,8 @@ export function RegrasFiscaisVersionadas() {
   useEffect(() => { api<any>('/fiscal/regras').then(r => setRegras(Array.isArray(r) ? r : r.itens ?? [])).catch(() => setRegras([])) }, [])
   const [modelos, setModelos] = useState<any[]>([])  // claude-2 — modelos do emissor atual
   useEffect(() => { api<any[]>('/fiscal/regras/modelos').then(setModelos).catch(() => setModelos([])) }, [])
+  const [ibpt, setIbpt] = useState<any | null>(null)  // claude-2 — tributos aproximados (IBPT) automáticos
+  useEffect(() => { api<any>('/fiscal/ibpt').then(setIbpt).catch(() => setIbpt(null)) }, [])  // claude-2
   const abrir = async (r: any) => {
     setSel(r)
     const e = await api<any>(`/fiscal/regras/${r.id}/escopo`).catch(() => null)
@@ -72,6 +74,16 @@ export function RegrasFiscaisVersionadas() {
             setRegras(todas); const nova = todas.find((x: any) => x.id === r.id); if (nova) abrir(nova)
           }, 'Regra criada em rascunho: rode os testes e publique')}>Criar regra</button></td></tr>)}
       </tbody></table>
+    </div>}
+    {ibpt && <div className="card">{/* claude-2 — 11/12/2026: Lei 12.741 pela API do IBPT, sem CSV */}
+      <h3>Tributos aproximados (IBPT) — automático</h3>
+      <p className="muted">Na venda a consumidor final a nota informa o valor aproximado dos tributos (Lei 12.741/2012). O ERP consulta a API do IBPT e renova a tabela sozinho todo dia: não é preciso baixar nem carregar CSV.</p>
+      {!ibpt.configurado ? <div className="alerta">Falta o token do IBPT. {ibpt.como_configurar}</div> : <>
+        <p>{ibpt.ncms_produtos} NCM(s) dos produtos ativos · {ibpt.ncms_sem_aliquota === 0 ? 'todos com alíquota vigente' : `${ibpt.ncms_sem_aliquota} ainda sem alíquota (a rotina busca)`}</p>
+        <table><thead><tr><th>UF</th><th>Versão</th><th className="num">NCMs</th><th>Vigente até</th><th>Atualizada em</th></tr></thead><tbody>
+          {ibpt.tabelas.map((t: any) => <tr key={`${t.uf}${t.versao}`}><td>{t.uf}</td><td>{t.versao}</td><td className="num">{t.ncms}</td><td>{dataBR(t.vigente_ate)}</td><td>{dataBR(t.atualizada_em)}</td></tr>)}
+        </tbody></table></>}
+      <div className="botoes"><button className="pequeno" onClick={() => exec(async () => setIbpt(await api<any>('/fiscal/ibpt/atualizar', { method: 'POST' })), 'Tabela do IBPT conferida')}>Atualizar agora</button></div>
     </div>}
     <table><thead><tr><th>Regra</th><th>Operação</th><th>CFOP</th><th>CST</th><th>Prioridade</th><th /></tr></thead>
       <tbody>{regras.map(r => <tr key={r.id} className={sel?.id === r.id ? 'selecionada' : ''}><td>{r.descricao}</td><td>{r.operacao}</td><td>{r.cfop_interno}/{r.cfop_interestadual}</td><td>{r.cst_icms}</td><td>{r.prioridade}</td>

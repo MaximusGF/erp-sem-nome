@@ -87,6 +87,7 @@ PACOTES = {
     "patrimonio": "CONTABIL", "fiscal": "FISCAL", "folha": "RH", "ponto_facial": "RH", "desenvolvimento": "RH",
     "bi": "BI", "inteligencia": "BI",
     "ti_projetos": "TI",  # claude-2 — 03/12/2026
+    "rastreio": "COMERCIAL",  # claude-2 — 11/12/2026: rastreio do pedido e pós-venda
 }
 
 # o que a própria contabilidade faz vale mesmo com ela desligada na filial (é uma ação explícita de quem a usa)

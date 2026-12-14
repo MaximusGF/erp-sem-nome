@@ -354,6 +354,10 @@ api.include_router(ti_projetos_router)  # claude-2 — portal de demandas, triag
 api.include_router(ti_agil_router)  # claude-2 — portfólio, quadro, sprints, qualidade e releases (04/12)
 from app.modules.entregas.router import router as entregas_router  # noqa: E402  claude-2 — entregas por módulo (07/12)
 api.include_router(entregas_router)
+from app.modules.rastreio import router as rastreio_rotas  # noqa: E402  claude-2 — rastreio do pedido e pós-venda (11/12)
+api.include_router(rastreio_rotas.portal)  # claude-2
+api.include_router(rastreio_rotas.integracao)  # claude-2
+api.include_router(rastreio_rotas.router)  # claude-2
 
 
 @api.get("/health", tags=["Core"])
