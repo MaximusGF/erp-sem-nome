@@ -197,9 +197,11 @@ def sincronizar(db: Session, f, resultado: dict | None = None, agora: datetime |
         ordem = [e["codigo"] for e in r["etapas"]]
         ultimo = max(novos_venda, key=lambda m: ordem.index(m.etapa) if m.etapa in ordem else -1)
         etapa = next(e for e in r["etapas"] if e["codigo"] == ultimo.etapa)
-        texto = etapa["explicacao"] + (f" {etapa['detalhe']}." if etapa.get("detalhe") and etapa["detalhe"] != et.DEDUZIDA
-                                        and ultimo.etapa in ("ENTREGA_AGENDADA", "MONTAGEM_AGENDADA") else "")
-        avisar(db, f, "ETAPA", f"Seu pedido: {etapa['nome'].lower()}", texto, etapa=ultimo.etapa)
+        texto = etapa["explicacao"]
+        if etapa.get("data_marcada"):  # "A entrega está marcada para 29/12/2026 (manhã)."
+            texto = texto.rstrip(".") + f" para {etapa['data_marcada']:%d/%m/%Y}" + (
+                f" ({etapa['janela']})" if etapa.get("janela") else "") + "."
+        avisar(db, f, "ETAPA", f"Atualização do seu pedido: {etapa['nome']}", texto, etapa=ultimo.etapa)
         for m in novos_venda:
             m.avisado = True
         _pesquisa(db, f, r, {m.etapa for m in novos_venda}, agora)
@@ -347,7 +349,9 @@ def resumo_cliente(db: Session, f, r: dict | None = None) -> dict:
                                                                     AvisoCliente.lido_em.is_(None))) or 0
     return {"id": f.id, "numero": f.numero, "versao": f.versao, "marca": nomes["marca"], "projeto": nomes["projeto"],
             "loja": nomes["loja"], "situacao": _situacao_cliente(f), "etapa_atual": r["etapa_atual"],
-            "etapa_atual_nome": r["etapa_atual_nome"], "progresso": round(100 * feitas / max(len(r["etapas"]), 1)),
+            "etapa_atual_nome": r["etapa_atual_nome"] or _situacao_cliente(f),
+            "proxima_etapa": r["proxima_etapa"], "proxima_etapa_nome": r["proxima_etapa_nome"],
+            "dossie_id": f.dossie_id, "progresso": round(100 * feitas / max(len(r["etapas"]), 1)),
             "data_prometida": prazo["data"], "prazo_origem": prazo["origem"],
             "proximo_agendamento": {"tipo": proxima["nome"], "data": proxima["data_marcada"], "janela": proxima.get("janela")}
             if proxima else None, "avisos_nao_lidos": nao_lidos, "valor": f.valor_liquido}
@@ -416,6 +420,7 @@ def detalhe(db: Session, ctx, f) -> dict:
                      "pode_aprovar": f.estado == "AGUARDANDO_ASSINATURA" and aprovada is None,
                      "aprovada_em": aprovada.aprovada_em if aprovada else None},
         "documentos": _documentos(db, f),
+        "contrato_assinatura": __import__("app.modules.rastreio.contrato", fromlist=["x"]).visao(db, ctx, f),
         "chamados": [{"id": c.id, "codigo": c.numero, "assunto": c.assunto, "status": c.estado, "aberto_em": c.aberto_em,
                       "prazo_resolucao": c.prazo_resolucao} for c in chamados],
         "pesquisa_pendente": {"id": pesquisa.id, "momento": pesquisa.momento} if pesquisa else None,
@@ -551,7 +556,21 @@ def visao_interna(db: Session, f) -> dict:
             "listagens_promob": [{"id": x.id, "nome_arquivo": x.nome_arquivo, "numero_pedido": x.numero_pedido,
                                   "ambiente": x.ambiente, "total_pedido": x.total_pedido, "importado_em": x.importado_em}
                                  for x in db.scalars(select(ListagemPromob).where(ListagemPromob.formalizacao_id == f.id))],
+            "contratos_portal": _contratos_internos(db, f),
             "preferencias": [{"tipo": p.tipo, "acao": p.acao, "data": p.data, "periodo": p.periodo, "quem_recebe": p.quem_recebe,
                               "observacao": p.observacao, "criado_em": p.criado_em}
                              for p in db.scalars(select(PreferenciaAgenda).where(PreferenciaAgenda.formalizacao_id == f.id)
                                                  .order_by(PreferenciaAgenda.id.desc()))]}
+
+
+def _contratos_internos(db: Session, f) -> list[dict]:
+    from app.modules.documentos.models import Envelope, Signatario
+    from app.modules.rastreio.models import ContratoPortal
+    out = []
+    for x in db.scalars(select(ContratoPortal).where(ContratoPortal.formalizacao_id == f.id).order_by(ContratoPortal.id)):
+        env = db.get(Envelope, x.envelope_id)
+        sigs = list(db.scalars(select(Signatario).where(Signatario.envelope_id == env.id).order_by(Signatario.ordem)))
+        out.append({"envelope_id": env.id, "titulo": env.titulo, "estado": env.estado, "prazo": env.prazo,
+                    "signatarios": [{"nome": s.nome, "email": s.email, "estado": s.estado, "metodo": s.metodo, "data": s.data}
+                                    for s in sigs]})
+    return out

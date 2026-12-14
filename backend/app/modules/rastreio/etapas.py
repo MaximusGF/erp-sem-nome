@@ -63,6 +63,7 @@ VISIVEIS_AO_CLIENTE = ("EM_CONFERENCIA", "AGUARDANDO_DOCUMENTACAO", "APROVACAO_C
                        "AGUARDANDO_ASSINATURA", "REVISAO_TECNICA", "DEVOLVIDA") + VENDA_CONFIRMADA + (
                            "CANCELADA", "DISTRATADA")
 DEDUZIDA = "Deduzida da etapa seguinte"
+AGENDADAS = ("ENTREGA_AGENDADA", "MONTAGEM_AGENDADA")  # combinar a data não prova que o pedido chegou
 ITEM_DO_DOC = re.compile(r"^Item (\d+) ·")
 
 # palavras que os integradores e as planilhas usam para cada etapa (o texto original fica guardado)
@@ -109,6 +110,13 @@ def _dt(v) -> datetime | None:
     if isinstance(v, datetime):
         return v
     return datetime.combine(v, time(12, 0))
+
+
+def _mais_recente(previsoes: list):
+    """A previsão vale pela informação mais nova (a fábrica corrige a data); empate: a data mais distante."""
+    if not previsoes:
+        return None
+    return max(previsoes, key=lambda p: (p[2] or datetime.min, p[0]))
 
 
 def _marcar(alvo: dict, etapa: str, quando, fonte: str) -> None:
@@ -165,7 +173,8 @@ class Coleta:
         if oc.confirmada_em:
             _marcar(marcas, "EM_PRODUCAO", oc.confirmada_em, f"A fábrica confirmou o pedido {oc.numero}")
         if oc.data_prometida:
-            previsoes.append((oc.data_prometida, f"Data prometida pela fábrica no pedido {oc.numero}"))
+            previsoes.append((oc.data_prometida, f"Data prometida pela fábrica no pedido {oc.numero}",
+                              oc.eta_atualizada_em or oc.confirmada_em or getattr(oc, "criado_em", None)))
         for n in db.scalars(select(NotaEnviada).where(NotaEnviada.ordem_id == oc.id)):
             _marcar(marcas, "FATURADO", n.criado_em, f"Nota fiscal da fábrica enviada para o pedido {oc.numero}")
         for a in db.scalars(select(AvisoEmbarque).where(AvisoEmbarque.ordem_id == oc.id, AvisoEmbarque.status != "CANCELADO")):
@@ -176,7 +185,7 @@ class Coleta:
                     + (f" (rastreio {a.numero_rastreio})" if a.numero_rastreio else ""))
             if a.previsao_chegada:
                 previsoes.append((a.previsao_chegada, "Previsão de chegada informada no embarque"
-                                  + (" (estimada)" if a.previsao_estimada else "")))
+                                  + (" (estimada)" if a.previsao_estimada else ""), a.criado_em))
         cargas = db.execute(select(Container).join(CargaContainer, CargaContainer.container_id == Container.id).where(
             Container.coligada_id == self.f.coligada_id, Container.fornecedor_id == oc.fornecedor_id,
             CargaContainer.referencia_oc == str(oc.numero), Container.status != "CANCELADO")).scalars().unique()
@@ -187,7 +196,8 @@ class Coleta:
                 _marcar(marcas, "CHEGOU", c.recebido_em or c.liberado_em or c.eta,
                         f"Contêiner {c.codigo} liberado em {c.porto_destino}")
             elif c.eta:
-                previsoes.append((c.eta, f"Chegada prevista do contêiner {c.codigo}"))
+                previsoes.append((c.eta, f"Chegada prevista do contêiner {c.codigo}",
+                                  c.eta_atualizada_em or getattr(c, "atualizado_em", None) or c.criado_em))
         for r in db.scalars(select(Recebimento).where(Recebimento.ordem_id == oc.id, Recebimento.status == "ACEITO")):
             if r.nota_fiscal:
                 _marcar(marcas, "FATURADO", r.data_conferencia, f"Nota fiscal {r.nota_fiscal} da fábrica")
@@ -264,7 +274,7 @@ def etapas_do_item(col: Coleta, item) -> tuple[dict, list]:
             if s.etapa in FABRICA:
                 _marcar(marcas, s.etapa, s.data, f"{ETAPAS[s.etapa]} — informado por {s.sistema or s.fonte.title()}")
             if s.previsao:
-                previsoes.append((s.previsao, f"Previsão informada por {s.sistema or s.fonte.title()}"))
+                previsoes.append((s.previsao, f"Previsão informada por {s.sistema or s.fonte.title()}", s.recebido_em))
     # o que veio depois prova o que veio antes
     for i in range(len(FABRICA) - 1, 0, -1):
         if FABRICA[i] in marcas and FABRICA[i - 1] not in marcas:
@@ -310,7 +320,7 @@ def calcular(db: Session, f, regra=None) -> dict:
             marcas, previsoes = etapas_do_item(col, i)
             por_item.append(marcas)
             chegou = "CHEGOU" in marcas
-            prev = max(previsoes, key=lambda p: p[0]) if previsoes and not chegou else None
+            prev = _mais_recente(previsoes) if not chegou else None
             if prev:
                 previsao_geral.append(prev)
             ultima = next((e for e in reversed(FABRICA) if e in marcas), None)
@@ -343,7 +353,8 @@ def calcular(db: Session, f, regra=None) -> dict:
 
     venda_ok = f.estado in VENDA_CONFIRMADA or bool(f.assinado_em)
     add("VENDA", {"situacao": "CONCLUIDA", "data": _dt(f.assinado_em) or f.liberada_producao_em or f.formalizada_em,
-                  "detalhe": "Contrato assinado" if f.assinado_em else "Venda liberada"} if venda_ok else None)
+                  "detalhe": "Contrato assinado" if f.assinado_em else "Venda liberada"} if venda_ok else None,
+        None if venda_ok else {"explicacao": "A compra é confirmada com a assinatura do contrato."})
     if de_estoque:
         sep = [{"SEPARADO": (_dt(reserva), "Itens reservados")} if i.quantidade_reservada >= i.quantidade else {}
                for i in de_estoque]
@@ -403,19 +414,22 @@ def calcular(db: Session, f, regra=None) -> dict:
     add("CONCLUIDO", {"situacao": "CONCLUIDA", "data": f.encerrada_em, "detalhe": "Venda concluída"}
         if f.estado == "CONCLUIDA" else None)
 
-    # o que veio depois prova o que veio antes (na venda toda)
-    for k in range(len(etapas) - 1, 0, -1):
-        if etapas[k]["situacao"] in ("CONCLUIDA", "PARCIAL") and etapas[k - 1]["situacao"] == "PENDENTE" \
-                and etapas[k - 1]["codigo"] not in ("MONTAGEM_AGENDADA", "ENTREGA_AGENDADA"):
-            etapas[k - 1].update(situacao="CONCLUIDA", detalhe=DEDUZIDA)
-    atual = next((e for e in etapas if e["situacao"] != "CONCLUIDA"), None)
-    if atual and atual["situacao"] == "PENDENTE":
-        atual["situacao"] = "ATUAL"
+    # o que veio depois prova o que veio antes (na venda toda) — só fato prova: agendar a entrega não prova a chegada
+    fatos = [k for k, e in enumerate(etapas) if e["situacao"] in ("CONCLUIDA", "PARCIAL") and e["codigo"] not in AGENDADAS]
+    for k in range(max(fatos) if fatos else 0):
+        if etapas[k]["situacao"] == "PENDENTE" and etapas[k]["codigo"] not in AGENDADAS:
+            etapas[k].update(situacao="CONCLUIDA", detalhe=DEDUZIDA)
+    proxima = next((e for e in etapas if e["situacao"] != "CONCLUIDA"), None)
+    if proxima and proxima["situacao"] == "PENDENTE":
+        proxima["situacao"] = "ATUAL"
+    feita = next((e for e in reversed(etapas) if e["situacao"] == "CONCLUIDA" and e["codigo"] not in AGENDADAS), None)
     if f.estado in ("CANCELADA", "DISTRATADA"):
-        atual = None
-    previsao = max(previsao_geral, key=lambda p: p[0]) if previsao_geral else None
-    return {"etapas": etapas, "etapa_atual": atual["codigo"] if atual else None,
-            "etapa_atual_nome": atual["nome"] if atual else ("Cancelada" if f.estado in ("CANCELADA", "DISTRATADA") else "Concluída"),
+        proxima = None
+    previsao = max(previsao_geral, key=lambda p: p[0]) if previsao_geral else None  # o item que chega por último
+    cancelada = f.estado in ("CANCELADA", "DISTRATADA")
+    return {"etapas": etapas, "etapa_atual": None if cancelada else (feita["codigo"] if feita else None),
+            "etapa_atual_nome": "Cancelada" if cancelada else (feita["nome"] if feita else None),
+            "proxima_etapa": proxima["codigo"] if proxima else None, "proxima_etapa_nome": proxima["nome"] if proxima else None,
             "itens": itens_out, "previsao_chegada": previsao[0] if previsao else None,
             "previsao_origem": previsao[1] if previsao else None, "instalacao": instalacao, "com_montagem": com_montagem,
             "execucoes": [{"id": e.id, "tipo": e.tipo, "etapa": e.etapa, "data_prevista": e.data_prevista, "janela": e.janela,

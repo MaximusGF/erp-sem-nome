@@ -241,3 +241,16 @@ class PreferenciaAgenda(Base):
     conta_id: Mapped[int] = mapped_column(ForeignKey("ptl_contas.id"))
     criado_em: Mapped[datetime] = mapped_column(DateTime)
     pendencia_id: Mapped[int | None] = mapped_column(ForeignKey("cml_pendencias.id"))
+
+
+class ContratoPortal(Base):
+    """Envelope de assinatura (módulo Documentos) do contrato da venda, que o cliente assina logado no portal."""
+    __tablename__ = "rst_contratos_portal"
+    __table_args__ = (UniqueConstraint("formalizacao_id", "envelope_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    formalizacao_id: Mapped[int] = mapped_column(ForeignKey("cml_formalizacoes.id"), index=True)
+    envelope_id: Mapped[int] = mapped_column(ForeignKey("doc_envelopes.id"), index=True)
+    vinculado_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
+    vinculado_em: Mapped[datetime] = mapped_column(DateTime)
+    avisado_conclusao: Mapped[bool] = mapped_column(default=False)

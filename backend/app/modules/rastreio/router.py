@@ -122,6 +122,32 @@ def reclamar(fid: int, dados: ReclamacaoIn, ctx: ContextoPortal = Depends(CLI), 
             "setor": posvenda.SETORES[pv.setor], "garantia": pv.garantia}
 
 
+class AssinarIn(BaseModel):
+    nome: str = Field(min_length=3, max_length=150)
+    cpf: str | None = Field(default=None, max_length=14)
+    aceite: bool = False
+
+
+@portal.get("/pedidos/{fid}/contrato")
+def contrato_pdf(fid: int, ctx: ContextoPortal = Depends(CLI), db: Session = Depends(get_db)):
+    from app.modules.rastreio import contrato
+    f = _404(sv.venda_do_cliente, db, ctx, fid)
+    nome, dados = _404(contrato.documento, db, ctx, f)
+    return Response(dados, media_type="application/pdf" if nome.lower().endswith(".pdf") else "application/octet-stream",
+                    headers={"Content-Disposition": f'attachment; filename="contrato-{f.numero}.pdf"'})
+
+
+@portal.post("/pedidos/{fid}/contrato/assinar")
+def assinar_contrato(fid: int, dados: AssinarIn, request: Request, ctx: ContextoPortal = Depends(CLI),
+                     db: Session = Depends(get_db)):
+    from app.modules.rastreio import contrato
+    f = _404(sv.venda_do_cliente, db, ctx, fid)
+    contrato.assinar(db, ctx, f, nome=dados.nome, cpf=dados.cpf, aceite=dados.aceite, ip=_ip(request),
+                     user_agent=request.headers.get("user-agent"))
+    db.commit()
+    return contrato.visao(db, ctx, f)
+
+
 @portal.get("/fotos/{foto_id}")
 def foto_portal(foto_id: int, ctx: ContextoPortal = Depends(CLI), db: Session = Depends(get_db)):
     from app.modules.servicos.models import Chamado
@@ -294,6 +320,21 @@ def promob(fid: int, arquivo: UploadFile = File(...), ctx: Contexto = Depends(pe
     db.commit()
     return {"id": x.id, "numero_pedido": x.numero_pedido, "ambiente": x.ambiente, "total_pedido": x.total_pedido,
             "modulos": len((x.dados or {}).get("modulos", []))}
+
+
+class VincularContratoIn(BaseModel):
+    envelope_id: int
+
+
+@router.post("/vendas/{fid}/contrato", status_code=201)
+def vincular_contrato(fid: int, dados: VincularContratoIn, ctx: Contexto = Depends(perm(RAS, "comunicar")),
+                      db: Session = Depends(get_db)):
+    """Liga à venda o envelope de assinatura (Documentos) do contrato: o cliente passa a assinar pelo portal."""
+    from app.modules.rastreio import contrato
+    f = _venda(db, ctx, fid)
+    contrato.vincular(db, f, dados.envelope_id, ctx.usuario.id)
+    db.commit()
+    return sv._contratos_internos(db, f)
 
 
 @router.post("/status", status_code=201)

@@ -1153,3 +1153,41 @@ input::-ms-reveal, input::-ms-clear { display: none; } /* claude-2 — sem o olh
 a.rst-link-botao { display: inline-flex; align-items: center; padding: 7px 14px; min-height: 36px; border: 1px solid var(--border-forte);
   border-radius: var(--radius-sm); color: var(--text); text-decoration: none; background: var(--surface); }
 a.rst-link-botao:hover { border-color: var(--olive); }
+/* claude-2 — 14/12/2026: topo do portal do cliente (marca, menu curto + "Mais", menu recolhido no celular) */
+.ptl-pagina { min-height: 100vh; background: var(--bg); }
+.ptl-topo { background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 20; }
+.ptl-topo-linha { max-width: 1200px; margin: 0 auto; display: flex; align-items: center; gap: 24px; padding: 10px 24px; }
+.ptl-logo img { display: block; height: 44px; width: auto; }
+.ptl-nav { display: flex; align-items: center; gap: 4px; flex: 1; flex-wrap: wrap; }
+.ptl-link { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 6px; color: var(--muted); text-decoration: none;
+  font-size: 14px; background: none; border: none; min-height: 0; cursor: pointer; }
+.ptl-link:hover { color: var(--text); background: var(--olive-50); }
+.ptl-link.ativo { color: var(--olive-texto); font-weight: 600; }
+.ptl-selo { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--olive);
+  color: #fff; font-size: 11px; font-weight: 600; }
+.ptl-mais { position: relative; }
+.ptl-menu { position: absolute; top: 100%; left: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(26, 26, 26, .08); padding: 6px; display: grid; min-width: 220px; z-index: 30; }
+.ptl-conta { display: flex; align-items: center; gap: 12px; }
+.ptl-hamburguer { display: none; background: none; border: 1px solid var(--border-forte); font-size: 18px; padding: 6px 10px; margin-left: auto; position: relative; }
+.ptl-hamburguer .ptl-selo { position: absolute; top: -6px; right: -6px; }
+.ptl-menu-celular { display: none; }
+.ptl-conteudo { max-width: 1200px; margin: 0 auto; }
+@media (max-width: 860px) {
+  .ptl-nav, .ptl-conta { display: none; }
+  .ptl-hamburguer { display: inline-flex; }
+  .ptl-topo-linha { padding: 8px 16px; }
+  .ptl-menu-celular { display: grid; padding: 4px 16px 12px; border-top: 1px solid var(--border); }
+  .ptl-menu-celular .ptl-link { padding: 12px 8px; font-size: 15px; }
+  .ptl-conta-celular { display: flex; justify-content: space-between; align-items: center; padding: 12px 8px 0; border-top: 1px solid var(--border); margin-top: 6px; }
+}
+.rst-projeto { margin-bottom: 26px; }
+.rst-projeto-nome { font-size: 18px; font-weight: 500; margin: 0 0 10px; }
+.rst-novidades { justify-self: start; font-size: 12px; padding: 3px 10px; border-radius: 12px; background: var(--olive-50); color: var(--olive-texto); }
+.rst-colunas { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; align-items: start; margin-top: 18px; }
+.rst-coluna-lateral { display: grid; gap: 18px; }
+ol.rst-trilha { list-style: none; padding: 0; margin: 8px 0 4px; }
+.rst-lista { margin: 10px 0 0; padding-left: 18px; }
+.topo .rst-marca { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--olive-texto); }
+.rst-projetos a.rst-cartao { display: grid; gap: 8px; }
+.tabela td .muted { overflow-wrap: anywhere; }

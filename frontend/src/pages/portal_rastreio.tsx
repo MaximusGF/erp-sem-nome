@@ -1,7 +1,9 @@
 // claude-2 — 11/12/2026: rastreio do pedido no portal do cliente. Do pedido à fábrica até a montagem, como um
 // rastreio de encomenda; depois, o pós-venda (reclamar com fotos, garantias e pesquisa), tudo dentro do pedido.
+// 14/12/2026: topo próprio com a marca (menu curto + "Mais", recolhido no celular), pedidos agrupados por projeto,
+// "situação" = o que já aconteceu e "próxima etapa" à parte, contrato assinado pelo portal.
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, NavLink, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { brl, dataBR, num } from '../api'
 import Modal from '../components/Modal'
 import { arquivoBase64, criarApi, tentar } from './portal_externo'
@@ -26,30 +28,93 @@ export function useConfigPortal() {
   return cfg
 }
 
+// ---- topo do portal --------------------------------------------------------------------------------------------------
+const PRINCIPAIS = [B, `${B}/meus-projetos`, `${B}/pagamentos`, `${B}/chamados`, `${B}/avisos`]
+const NOMES: Record<string, string> = { [`${B}/meus-projetos`]: 'Meus pedidos', [`${B}/pedidos`]: 'Compras na loja virtual' }
+
+/** Topo do portal do cliente: logo do Grupo, os 5 itens do dia a dia e o resto em "Mais"; no celular, um menu só. */
+export function MolduraCliente({ itens, children }: { itens: [string, string][]; children: React.ReactNode }) {
+  const cfg = useConfigPortal()
+  const navigate = useNavigate()
+  const local = useLocation()
+  const [me, setMe] = useState<any | null>(null)
+  const [aberto, setAberto] = useState<'' | 'mais' | 'menu'>('')
+  useEffect(() => { api('/auth/me').then(setMe).catch(() => undefined) }, [])
+  useEffect(() => setAberto(''), [local.pathname])
+  const lista = itens.filter(([r]) => !(r === `${B}/pedidos` && cfg?.loja_ativa === false)).map(([r, n]) => [r, NOMES[r] ?? n] as [string, string])
+  const principais = PRINCIPAIS.map(r => lista.find(([x]) => x === r)).filter(Boolean) as [string, string][]
+  const mais = lista.filter(([r]) => !PRINCIPAIS.includes(r))
+  const naoLidos = cfg?.avisos_nao_lidos ?? 0
+  const sair = async () => {
+    try { await api('/auth/logout', { method: 'POST' }) } catch { /* sessão já encerrada */ }
+    try { localStorage.removeItem('ptl_token_cliente') } catch { /* indisponível */ }
+    navigate(`${B}/login`)
+  }
+  const link = ([r, n]: [string, string]) => <NavLink key={r} to={r} end={r === B} className={({ isActive }) => `ptl-link${isActive ? ' ativo' : ''}`}>
+    {n}{r === `${B}/avisos` && naoLidos > 0 && <span className="ptl-selo">{naoLidos}</span>}</NavLink>
+  return (
+    <div className="ptl-pagina">
+      <header className="ptl-topo">
+        <div className="ptl-topo-linha">
+          <Link to={B} className="ptl-logo" aria-label="Início — Grupo IJP"><img src="/marca/logo-ijp-olive.png" alt="Grupo IJP" width={104} height={50} /></Link>
+          <nav className="ptl-nav" aria-label="Portal do cliente">
+            {principais.map(link)}
+            {mais.length > 0 && <div className="ptl-mais">
+              <button className="ptl-link" aria-expanded={aberto === 'mais'} onClick={() => setAberto(aberto === 'mais' ? '' : 'mais')}>Mais ▾</button>
+              {aberto === 'mais' && <div className="ptl-menu" role="menu">{mais.map(link)}</div>}
+            </div>}
+          </nav>
+          <div className="ptl-conta">
+            <span className="muted">{me?.conta?.nome}</span>
+            <button className="pequeno" onClick={sair}>Sair</button>
+          </div>
+          <button className="ptl-hamburguer" aria-label="Menu" aria-expanded={aberto === 'menu'} onClick={() => setAberto(aberto === 'menu' ? '' : 'menu')}>
+            ☰{naoLidos > 0 && <span className="ptl-selo">{naoLidos}</span>}</button>
+        </div>
+        {aberto === 'menu' && <nav className="ptl-menu-celular" aria-label="Menu do portal">
+          {[...principais, ...mais].map(link)}
+          <div className="ptl-conta-celular"><span className="muted">{me?.conta?.nome}</span><button className="pequeno" onClick={sair}>Sair</button></div>
+        </nav>}
+      </header>
+      <main className="conteudo ptl-conteudo">{children}</main>
+    </div>
+  )
+}
+
 const Barra = ({ p }: { p: number }) => <div className="rst-barra" aria-label={`${p}% concluído`}><span style={{ width: `${p}%` }} /></div>
 
-// ---- meus projetos --------------------------------------------------------------------------------------------------
+// ---- meus pedidos (agrupados por projeto) ----------------------------------------------------------------------------
 export function MeusProjetos() {
   const [lista, , erro] = useDados<any[] | null>('/rastreio/pedidos', null)
   if (erro) return <div className="erro">{erro}</div>
   if (!lista) return <div className="carregando">Carregando…</div>
+  const projetos: { chave: string; nome: string; pedidos: any[] }[] = []
+  for (const p of lista) {
+    const chave = String(p.dossie_id ?? `p${p.id}`)
+    const g = projetos.find(x => x.chave === chave)
+    if (g) g.pedidos.push(p)
+    else projetos.push({ chave, nome: p.projeto || `Pedido ${p.numero}`, pedidos: [p] })
+  }
   return (
     <>
       <div className="topo"><h1>Meus pedidos</h1><span className="muted">Acompanhe cada etapa, da fábrica até a montagem.</span></div>
       {lista.length === 0 && <div className="vazio">Você ainda não tem pedidos conosco.</div>}
-      <div className="rst-projetos">
-        {lista.map(p => (
-          <Link key={p.id} to={`${B}/meus-projetos/${p.id}`} className="card rst-cartao">
-            <span className="rst-marca">{p.marca}</span>
-            <h3>{p.projeto || `Pedido ${p.numero}`}</h3>
-            <span className="muted">Pedido {p.numero} · {p.situacao}</span>
-            <Barra p={p.progresso} />
-            <div><strong>{p.etapa_atual_nome}</strong>{p.data_prometida && <span className="muted"> · previsão de entrega {dataBR(p.data_prometida)}</span>}</div>
-            {p.proximo_agendamento && <span className="muted">{p.proximo_agendamento.tipo}: {dataBR(p.proximo_agendamento.data)}{p.proximo_agendamento.janela ? ` (${p.proximo_agendamento.janela})` : ''}</span>}
-            {p.avisos_nao_lidos > 0 && <span className="alerta" style={{ margin: 0 }}>{p.avisos_nao_lidos} novidade(s)</span>}
-          </Link>
-        ))}
-      </div>
+      {projetos.map(g => <section key={g.chave} className="rst-projeto">
+        <h2 className="rst-projeto-nome">{g.nome}{g.pedidos.length > 1 && <span className="muted"> · {g.pedidos.length} marcas</span>}</h2>
+        <div className="rst-projetos">
+          {g.pedidos.map(p => (
+            <Link key={p.id} to={`${B}/meus-projetos/${p.id}`} className="card rst-cartao">
+              <span className="rst-marca">{p.marca}</span>
+              <span className="muted">Pedido {p.numero} · {p.situacao}</span>
+              <Barra p={p.progresso} />
+              <div><strong>{p.etapa_atual_nome}</strong>{p.proxima_etapa_nome && p.situacao === 'Em andamento' && <span className="muted"> · próxima etapa: {p.proxima_etapa_nome}</span>}</div>
+              {p.proximo_agendamento && <span>{p.proximo_agendamento.tipo}: <strong>{dataBR(p.proximo_agendamento.data)}</strong>{p.proximo_agendamento.janela ? ` (${p.proximo_agendamento.janela})` : ''}</span>}
+              {!p.proximo_agendamento && p.data_prometida && <span className="muted">Entrega prometida até {dataBR(p.data_prometida)}</span>}
+              {p.avisos_nao_lidos > 0 && <span className="rst-novidades">{p.avisos_nao_lidos} {p.avisos_nao_lidos === 1 ? 'novidade' : 'novidades'}</span>}
+            </Link>
+          ))}
+        </div>
+      </section>)}
     </>
   )
 }
@@ -58,20 +123,48 @@ export function MeusProjetos() {
 function Trilha({ etapas }: { etapas: any[] }) {
   const classe: Record<string, string> = { CONCLUIDA: 'feita', PARCIAL: 'parcial', ATUAL: 'atual', PENDENTE: 'pendente' }
   return (
-    <div className="rst-trilha">
+    <ol className="rst-trilha">
       {etapas.map((e, i) => (
-        <div key={e.codigo} className={`rst-etapa ${classe[e.situacao] ?? 'pendente'}`}>
+        <li key={e.codigo} className={`rst-etapa ${classe[e.situacao] ?? 'pendente'}`}>
           <div className="rst-ponto" aria-hidden>{e.situacao === 'CONCLUIDA' ? '✓' : i + 1}</div>
           <div>
-            <div className="rst-nome">{e.nome}{e.situacao === 'ATUAL' && <span className="muted"> · etapa atual</span>}
+            <div className="rst-nome">{e.nome}{e.situacao === 'ATUAL' && <span className="muted"> · próxima etapa</span>}
               {e.situacao === 'PARCIAL' && e.itens_total && <span className="muted"> · {e.itens_concluidos} de {e.itens_total} itens</span>}</div>
             <div className="rst-info">
               {e.situacao === 'PENDENTE' || e.situacao === 'ATUAL' ? e.explicacao : <>
                 {dataHora(e.data)}{e.detalhe && e.detalhe !== 'Deduzida da etapa seguinte' ? `${e.data ? ' · ' : ''}${e.detalhe}` : ''}</>}
             </div>
           </div>
-        </div>
+        </li>
       ))}
+    </ol>
+  )
+}
+
+function Contrato({ fid, c, feito }: { fid: number; c: any; feito: () => void }) {
+  const [assinar, setAssinar] = useState<any | null>(null)
+  const [erro, setErro] = useState('')
+  return (
+    <div className="card">
+      <h3>Contrato</h3>
+      <p>{c.titulo}{c.estado === 'CONCLUIDO' ? <> — <strong>assinado por todos</strong>{c.codigo_verificacao && <span className="muted"> · código de verificação {c.codigo_verificacao}</span>}</> :
+        c.minha_situacao === 'ASSINADO' ? <> — você já assinou; aguardando as demais assinaturas.</> :
+          c.aguardando_outros ? <> — aguardando a assinatura de quem assina antes de você.</> : <> — assine até {dataBR(c.prazo)}.</>}</p>
+      {erro && <div className="erro">{erro}</div>}
+      <div className="botoes">
+        <button onClick={() => tentar(() => baixar(`/rastreio/pedidos/${fid}/contrato`, `contrato-${fid}.pdf`), setErro)}>Ler o contrato</button>
+        {c.pode_assinar && <button className="primario" onClick={() => setAssinar({ nome: '', cpf: '', aceite: false })}>Assinar</button>}
+      </div>
+      {assinar && <Modal titulo="Assinar o contrato" onFechar={() => setAssinar(null)} estreito>
+        <p className="muted">A assinatura eletrônica fica registrada com data, hora, o seu acesso ao portal e a conferência do arquivo. Leia o contrato antes de assinar.</p>
+        <div className="form">
+          <label className="span4">Seu nome completo, como no contrato<input value={assinar.nome} onChange={e => setAssinar({ ...assinar, nome: e.target.value })} autoComplete="name" /></label>
+          {c.pede_cpf && <label className="span4">CPF<input value={assinar.cpf} onChange={e => setAssinar({ ...assinar, cpf: e.target.value })} inputMode="numeric" /></label>}
+          <label className="span4"><input type="checkbox" checked={assinar.aceite} onChange={e => setAssinar({ ...assinar, aceite: e.target.checked })} /> Li o contrato e concordo em assiná-lo eletronicamente</label>
+        </div>
+        {erro && <div className="erro">{erro}</div>}
+        <div className="botoes"><button className="primario" disabled={!assinar.aceite} onClick={() => tentar(() => api(`/rastreio/pedidos/${fid}/contrato/assinar`, { body: { nome: assinar.nome, cpf: assinar.cpf || null, aceite: assinar.aceite } }), setErro, () => { setAssinar(null); feito() })}>Assinar o contrato</button></div>
+      </Modal>}
     </div>
   )
 }
@@ -86,16 +179,22 @@ export function Projeto() {
   if (erro && !d) return <div className="erro">{erro}</div>
   if (!d) return <div className="carregando">Carregando…</div>
   const avisoPrazo = d.avisos.find((a: any) => a.id === d.prazo_aviso_pendente)
+  const emAndamento = d.situacao === 'Em andamento'
+  const chegou = d.etapas.some((e: any) => e.codigo === 'CHEGOU' && e.situacao === 'CONCLUIDA') || !d.etapas.some((e: any) => e.codigo === 'CHEGOU')
+  const whats = d.whatsapp_loja || cfg?.whatsapp_loja
   return (
     <>
-      <div className="topo"><div><span className="rst-marca muted">{d.marca}</span><h1>{d.projeto || `Pedido ${d.numero}`}</h1>
+      <div className="topo"><div><span className="rst-marca">{d.marca}</span><h1>{d.projeto || `Pedido ${d.numero}`}</h1>
         <span className="muted">Pedido {d.numero}{d.loja ? ` · ${d.loja}` : ''} · {d.situacao}</span></div>
         <Link to={`${B}/meus-projetos`}>Voltar aos pedidos</Link></div>
       {erro && <div className="erro">{erro}</div>}
       <div className="card rst-destaque">
-        <div><span className="muted">Etapa atual</span><br /><strong>{d.etapa_atual_nome}</strong></div>
-        <div><span className="muted">Previsão de entrega</span><br /><strong>{d.data_prometida ? dataBR(d.data_prometida) : 'a definir'}</strong><br /><span className="muted">{d.prazo_origem}</span></div>
-        {d.proximo_agendamento && <div><span className="muted">{d.proximo_agendamento.tipo}</span><br /><strong>{dataBR(d.proximo_agendamento.data)}</strong>{d.proximo_agendamento.janela && <span className="muted"> {d.proximo_agendamento.janela}</span>}</div>}
+        <div><span className="muted">Situação</span><br /><strong>{d.etapa_atual_nome}</strong>
+          {d.proxima_etapa_nome && emAndamento && <><br /><span className="muted">Próxima etapa: {d.proxima_etapa_nome}</span></>}</div>
+        {d.proximo_agendamento
+          ? <div><span className="muted">{d.proximo_agendamento.tipo}</span><br /><strong>{dataBR(d.proximo_agendamento.data)}</strong>{d.proximo_agendamento.janela && <span className="muted"> {d.proximo_agendamento.janela}</span>}
+            {d.data_prometida && <><br /><span className="muted">Prometida até {dataBR(d.data_prometida)}</span></>}</div>
+          : <div><span className="muted">Entrega prometida até</span><br /><strong>{d.data_prometida ? dataBR(d.data_prometida) : 'a definir'}</strong><br /><span className="muted">{d.prazo_origem}</span></div>}
         <div style={{ flex: 1, minWidth: 200 }}><span className="muted">{d.progresso}% concluído</span><Barra p={d.progresso} /></div>
       </div>
       {avisoPrazo && <div className="alerta">{avisoPrazo.mensagem}
@@ -107,26 +206,29 @@ export function Projeto() {
           Ao aprovar, a loja prepara o contrato para assinatura.</p>
         <div className="botoes"><button className="primario" onClick={() => tentar(() => api(`/rastreio/pedidos/${id}/aprovar-proposta`, { method: 'POST' }), setErro, recarregar)}>Aprovar a proposta</button></div>
       </div>}
+      {d.proposta.aprovada_em && !d.contrato_assinatura && d.situacao !== 'Em andamento' && <div className="card"><p>Você aprovou a proposta em {dataHora(d.proposta.aprovada_em)}. A loja está preparando o contrato.</p></div>}
+      {d.contrato_assinatura && <Contrato fid={Number(id)} c={d.contrato_assinatura} feito={recarregar} />}
 
-      <div className="duas-colunas" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 18 }}>
+      <div className="rst-colunas">
         <div className="card"><h3>Andamento</h3><Trilha etapas={d.etapas} /></div>
-        <div style={{ display: 'grid', gap: 18, alignContent: 'start' }}>
-          {(d.agenda.length > 0 || d.etapas.some((e: any) => e.codigo === 'CHEGOU' && e.situacao === 'CONCLUIDA')) && d.situacao === 'Em andamento' && <div className="card">
+        <div className="rst-coluna-lateral">
+          {emAndamento && (d.agenda.length > 0 || chegou) && <div className="card">
             <h3>Entrega e {d.instalacao ? 'instalação' : 'montagem'}</h3>
-            {d.agenda.map((a: any) => <div key={a.id} className="linha-info" style={{ marginBottom: 8 }}>
+            {d.agenda.map((a: any) => <div key={a.id} style={{ marginBottom: 8 }}>
               <strong>{a.tipo === 'ENTREGA' || a.tipo === 'RETIRADA' ? 'Entrega' : a.tipo === 'INSTALACAO' ? 'Instalação' : 'Montagem'}</strong> em {a.data_prevista ? dataBR(a.data_prevista) : 'data a definir'}{a.janela ? ` (${a.janela})` : ''}
               <div className="botoes"><button className="pequeno primario" onClick={() => setAgenda({ acao: 'CONFIRMA', execucao_id: a.id, quem_recebe: '' })}>Confirmar</button>
                 <button className="pequeno" onClick={() => setAgenda({ acao: 'PREFERE', tipo: a.tipo === 'RETIRADA' ? 'ENTREGA' : a.tipo, data: '', periodo: 'QUALQUER' })}>Prefiro outra data</button></div></div>)}
             {d.agenda.length === 0 && <><p className="muted">Seu pedido chegou. Diga quando prefere receber e a loja confirma a data.</p>
               <div className="botoes"><button className="pequeno primario" onClick={() => setAgenda({ acao: 'PREFERE', tipo: 'ENTREGA', data: '', periodo: 'QUALQUER' })}>Escolher data de entrega</button>
                 {d.com_montagem && <button className="pequeno" onClick={() => setAgenda({ acao: 'PREFERE', tipo: d.instalacao ? 'INSTALACAO' : 'MONTAGEM', data: '', periodo: 'QUALQUER' })}>Escolher data de {d.instalacao ? 'instalação' : 'montagem'}</button>}</div></>}
-            {d.preferencias.length > 0 && <p className="muted">Último pedido seu: {d.preferencias[0].acao === 'CONFIRMA' ? 'confirmação' : 'preferência'} de {d.preferencias[0].tipo.toLowerCase()}{d.preferencias[0].data ? ` em ${dataBR(d.preferencias[0].data)}` : ''}.</p>}
+            {d.preferencias.length > 0 && <p className="muted">Seu último pedido: {d.preferencias[0].acao === 'CONFIRMA' ? 'confirmação' : 'preferência'} de {d.preferencias[0].tipo.toLowerCase()}{d.preferencias[0].data ? ` em ${dataBR(d.preferencias[0].data)}` : ''}.</p>}
           </div>}
-          <div className="card"><h3>Precisa de ajuda?</h3>
-            <p className="muted">Algo chegou com defeito, avariado, faltando ou a montagem não ficou boa? Conte para nós com fotos: o setor certo já recebe.</p>
+          <div className="card"><h3>{d.pode_reclamar ? 'Precisa de ajuda?' : 'Dúvidas?'}</h3>
+            <p className="muted">{d.pode_reclamar ? 'Algo chegou com defeito, avariado, faltando, ou a montagem não ficou boa? Conte para nós com fotos: o setor certo já recebe.'
+              : 'Fale com a sua consultora pelo WhatsApp da loja.'}</p>
             <div className="botoes">{d.pode_reclamar && <button className="primario" onClick={() => setReclamar(0)}>Relatar um problema</button>}
-              {(d.whatsapp_loja || cfg?.whatsapp_loja) && <a className="rst-link-botao" href={`https://wa.me/55${String(d.whatsapp_loja || cfg?.whatsapp_loja).replace(/^55/, '')}`} target="_blank" rel="noreferrer">Falar com a loja no WhatsApp</a>}</div>
-            {d.chamados.length > 0 && <ul>{d.chamados.map((c: any) => <li key={c.id}><Link to={`${B}/chamados`}>Solicitação {c.codigo}</Link> — {c.assunto} · {c.status.replace(/_/g, ' ').toLowerCase()}{c.prazo_resolucao ? ` · solução até ${dataBR(c.prazo_resolucao)}` : ''}</li>)}</ul>}
+              {whats && <a className="rst-link-botao" href={`https://wa.me/55${String(whats).replace(/^55/, '')}`} target="_blank" rel="noreferrer">Falar com a loja no WhatsApp</a>}</div>
+            {d.chamados.length > 0 && <ul className="rst-lista">{d.chamados.map((c: any) => <li key={c.id}><Link to={`${B}/chamados`}>Solicitação {c.codigo}</Link> — {c.assunto} · {c.status.replace(/_/g, ' ').toLowerCase()}{c.prazo_resolucao ? ` · solução até ${dataBR(c.prazo_resolucao)}` : ''}</li>)}</ul>}
           </div>
         </div>
       </div>
@@ -252,4 +354,3 @@ export function Garantias() {
     </>
   )
 }
-

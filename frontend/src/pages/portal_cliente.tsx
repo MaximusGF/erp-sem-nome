@@ -3,10 +3,10 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom'
 import { brl, dataBR, num } from '../api'
 import Modal from '../components/Modal'
-import { criarApi, LoginPortal, MolduraPortal, Situacao, tentar, tokenPortal } from './portal_externo'
+import { criarApi, LoginPortal, Situacao, tentar, tokenPortal } from './portal_externo' // claude-2 — topo: MolduraCliente
 import { confirmar, pedirTexto } from '../components/Dialogo'
 import { buscarCep, enderecoDoCep } from '../cep'
-import { Avisos, Garantias, MeusProjetos, Projeto, useConfigPortal } from './portal_rastreio' // claude-2 — rastreio do pedido
+import { Avisos, Garantias, MeusProjetos, MolduraCliente, Projeto, useConfigPortal } from './portal_rastreio' // claude-2 — rastreio do pedido
 
 /** CEP completo traz rua, bairro, cidade e UF (a API do portal não recebe código IBGE); só entra se o CEP não mudou
  *  enquanto a consulta voltava. Sem resposta do serviço de CEP, nada muda e o cliente digita. */
@@ -562,7 +562,7 @@ function Protegido({ children }: { children: React.ReactNode }) {
   const cfg = useConfigPortal() // claude-2
   if (!tokenPortal('cliente')) return <Navigate to={`${B}/login`} replace />
   const itens = cfg?.loja_ativa === false ? ITENS.filter(([r]) => !SO_LOJA.includes(r)) : ITENS // claude-2
-  return <MolduraPortal portal="cliente" itens={itens}>{children}</MolduraPortal>
+  return <MolduraCliente itens={itens}>{children}</MolduraCliente> // claude-2 — topo com a marca, menu curto e celular
 }
 
 /** Rotas do portal do cliente: montado em `/portal-cliente/*`, fora do layout interno. */

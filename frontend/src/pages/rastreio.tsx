@@ -44,9 +44,9 @@ export function VendasRastreio() {
       <div className="filtros"><input placeholder="Cliente ou nº da venda" value={busca} onChange={e => setBusca(e.target.value)} />
         <label><input type="checkbox" checked={atrasadas} onChange={e => setAtrasadas(e.target.checked)} /> Só com chegada prevista depois da data prometida</label></div>
       {erro && <div className="erro">{erro}</div>}
-      <div className="tabela"><table><thead><tr><th>Venda</th><th>Cliente</th><th>Marca</th><th>Etapa atual</th><th className="num">Progresso</th><th>Data prometida</th><th>Chegada prevista</th></tr></thead>
+      <div className="tabela"><table><thead><tr><th>Venda</th><th>Cliente</th><th>Marca</th><th>Situação</th><th>Próxima etapa</th><th className="num">Progresso</th><th>Data prometida</th><th>Chegada prevista</th></tr></thead>
         <tbody>{lista.map(v => <tr key={v.id}><td><Link to={`/comercial/rastreio/${v.id}`}>{v.numero}</Link></td><td>{v.cliente}</td><td>{v.marca}</td>
-          <td>{v.etapa_atual_nome}</td><td className="num">{v.progresso}%</td><td>{v.data_prometida ? dataBR(v.data_prometida) : '—'}</td>
+          <td>{v.etapa_atual_nome}</td><td>{v.proxima_etapa_nome ?? '—'}</td><td className="num">{v.progresso}%</td><td>{v.data_prometida ? dataBR(v.data_prometida) : '—'}</td>
           <td>{v.previsao_chegada ? dataBR(v.previsao_chegada) : '—'}{v.atrasado && <span className="status ti-VENCIDO" style={{ marginLeft: 6 }}>depois do prometido</span>}</td></tr>)}</tbody></table>
         {lista.length === 0 && <div className="vazio">Nenhuma venda em andamento.</div>}</div>
     </>
@@ -70,7 +70,7 @@ export function VendaRastreio() {
         <Link to="/comercial/rastreio">Voltar</Link></div>
       {erro && <div className="erro">{erro}</div>}
       <div className="card rst-destaque">
-        <div><span className="muted">Etapa atual</span><br /><strong>{d.etapa_atual_nome}</strong></div>
+        <div><span className="muted">Situação</span><br /><strong>{d.etapa_atual_nome}</strong>{d.proxima_etapa_nome && <><br /><span className="muted">Próxima: {d.proxima_etapa_nome}</span></>}</div>
         <div><span className="muted">Data prometida ao cliente</span><br /><strong>{d.data_prometida ? dataBR(d.data_prometida) : 'a definir'}</strong><br /><span className="muted">{d.prazo_origem}</span></div>
         <div><span className="muted">Chegada prevista</span><br /><strong>{d.previsao_chegada ? dataBR(d.previsao_chegada) : '—'}</strong><br /><span className="muted">{d.previsao_origem}</span></div>
         {d.atrasado && <div className="alerta" style={{ margin: 0 }}>A chegada prevista passou da data prometida: comunique a nova data ao cliente.</div>}
@@ -79,7 +79,11 @@ export function VendaRastreio() {
         <button className="primario" onClick={() => setPrazo({ data: '', motivo: '' })}>Comunicar nova data</button>
         <button onClick={() => setStatus({ pedido: '', situacao: 'Em produção', data: '', previsao: '' })}>Registrar status da fábrica</button>
         <label className="botao">Importar pacote do Promob (.pct)<input type="file" accept=".pct,.zip,.xml" hidden onChange={e => promob(e.target.files?.[0])} /></label>
+        <button onClick={async () => { const n = await pedirTexto('Nº do envelope de assinatura (Documentos › Assinaturas) com o cliente como signatário externo:'); if (n && /^\d+$/.test(n.trim())) tentar(() => api(`${R}/vendas/${id}/contrato`, { body: { envelope_id: Number(n) } }), setErro, recarregar) }}>Ligar contrato para assinar no portal</button>
       </div>
+      {d.contratos_portal?.length > 0 && <div className="card"><h3>Contrato no portal</h3>
+        {d.contratos_portal.map((x: any) => <div key={x.envelope_id}><strong>{x.titulo}</strong> <span className="muted">· envelope {x.envelope_id} · {x.estado.replace(/_/g, ' ').toLowerCase()} · prazo {dataBR(x.prazo)}</span>
+          <ul>{x.signatarios.map((s: any, k: number) => <li key={k}>{s.nome} ({s.email}) — {s.estado.toLowerCase()}{s.data ? ` em ${dh(s.data)}` : ''}{s.metodo ? ` · ${s.metodo === 'PORTAL' ? 'pelo portal' : s.metodo.toLowerCase()}` : ''}</li>)}</ul></div>)}</div>}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 18 }}>
         <div className="card"><h3>Etapas (o que o cliente vê)</h3>
           <div className="rst-trilha">{d.etapas.map((e: any, i: number) => <div key={e.codigo} className={`rst-etapa ${{ CONCLUIDA: 'feita', PARCIAL: 'parcial', ATUAL: 'atual' }[e.situacao as string] ?? 'pendente'}`}>
@@ -94,7 +98,7 @@ export function VendaRastreio() {
       </div>
       <h3>Avisos ao cliente</h3>
       <div className="tabela"><table><thead><tr><th>Data</th><th>Aviso</th><th>E-mail</th><th>WhatsApp</th><th>Resposta do cliente</th></tr></thead>
-        <tbody>{d.avisos.map((a: any) => <tr key={a.id}><td>{dh(a.data)}</td><td><strong>{a.titulo}</strong><br /><span className="muted">{a.mensagem}</span></td>
+        <tbody>{d.avisos.map((a: any) => <tr key={a.id}><td>{dh(a.data)}</td><td style={{ maxWidth: 520, whiteSpace: 'normal' }}><strong>{a.titulo}</strong><br /><span className="muted">{a.mensagem}</span></td>
           <td>{ENVIO[a.email] ?? a.email}{a.email_destino ? <><br /><span className="muted">{a.email_destino}</span></> : null}</td>
           <td>{a.whatsapp === 'A_ENVIAR' && a.whatsapp_link ? <><a href={a.whatsapp_link} target="_blank" rel="noreferrer">Abrir conversa</a>{' '}
             <button className="pequeno" onClick={() => tentar(() => api(`${R}/whatsapp/${a.id}/enviado`, { method: 'POST' }), setErro, recarregar)}>Enviado</button></> : ENVIO[a.whatsapp] ?? a.whatsapp}</td>
@@ -154,10 +158,10 @@ export function PosVenda() {
       <Abas />
       {erro && <div className="erro">{erro}</div>}
       {d && <div className="cards">
-        <div className="card kpi"><span>Reclamações abertas</span><strong>{d.resumo.chamados}</strong></div>
-        <div className={`card kpi${d.resumo.atrasados ? ' alerta' : ''}`}><span>Fora do prazo</span><strong>{d.resumo.atrasados}</strong></div>
-        <div className="card kpi"><span>Ocorrências e preferências</span><strong>{d.resumo.pendencias}</strong></div>
-        {Object.entries(d.resumo.por_setor).map(([s, n]) => <div key={s} className="card kpi"><span>{SETOR[s]}</span><strong>{String(n)}</strong></div>)}
+        <div className="card kpi"><div className="rotulo">Reclamações abertas</div><div className="valor">{d.resumo.chamados}</div></div>
+        <div className={`card kpi${d.resumo.atrasados ? ' alerta' : ''}`}><div className="rotulo">Fora do prazo</div><div className="valor">{d.resumo.atrasados}</div></div>
+        <div className="card kpi"><div className="rotulo">Ocorrências e preferências</div><div className="valor">{d.resumo.pendencias}</div></div>
+        {Object.entries(d.resumo.por_setor).map(([s, n]) => <div key={s} className="card kpi"><div className="rotulo">{SETOR[s]}</div><div className="valor">{String(n)}</div></div>)}
       </div>}
       <div className="filtros"><select value={setor} onChange={e => setSetor(e.target.value)}><option value="">Todos os setores</option>{Object.entries(SETOR).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         <label><input type="checkbox" checked={abertos} onChange={e => setAbertos(e.target.checked)} /> Só abertos</label></div>
@@ -225,8 +229,8 @@ export function PesquisasRastreio() {
       <div className="topo"><h1>Pesquisa de satisfação</h1><span className="muted">Enviada depois da entrega (ou da montagem). Nota de 0 a 6 vira chamado do pós-venda.</span></div>
       <Abas />
       {erro && <div className="erro">{erro}</div>}
-      {d && <><div className="cards"><div className="card kpi"><span>NPS</span><strong>{d.nps ?? '—'}</strong></div>
-        <div className="card kpi"><span>Respondidas</span><strong>{d.respondidas} de {d.enviadas}</strong></div></div>
+      {d && <><div className="cards"><div className="card kpi"><div className="rotulo">NPS</div><div className="valor">{d.nps ?? '—'}</div></div>
+        <div className="card kpi"><div className="rotulo">Respondidas</div><div className="valor">{d.respondidas} de {d.enviadas}</div></div></div>
         <div className="tabela"><table><thead><tr><th>Cliente</th><th>Momento</th><th className="num">Nota</th><th>Comentário</th><th>Respondida em</th></tr></thead>
           <tbody>{d.itens.map((p: any) => <tr key={p.id}><td><Link to={`/comercial/rastreio/${p.formalizacao_id}`}>{p.cliente}</Link></td><td>{p.momento.toLowerCase()}</td>
             <td className="num">{p.nota ?? '—'}</td><td>{p.comentario}{p.chamado_id ? ' · virou chamado' : ''}</td><td>{dh(p.respondida_em)}</td></tr>)}</tbody></table></div></>}

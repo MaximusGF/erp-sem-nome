@@ -45,7 +45,7 @@ def test_cliente_acompanha_do_pedido_a_fabrica_ate_chegar(client):
     h = _portal(client, f["cliente_id"])
     # antes do pedido à fábrica: compra confirmada, data prometida pelo prazo da Bontempo (120 dias corridos)
     d = _ok(client.get(f"{P}/pedidos/{f_id}", headers=h))
-    assert _etapa(d, "VENDA")["situacao"] == "CONCLUIDA" and d["etapa_atual"] == "PEDIDO_FABRICA"
+    assert _etapa(d, "VENDA")["situacao"] == "CONCLUIDA" and d["etapa_atual"] == "VENDA" and d["proxima_etapa"] == "PEDIDO_FABRICA"
     assert d["data_prometida"] == str(HOJE + timedelta(days=120))  # assinada hoje
     assert "margem_percentual" not in str(d) and "custo" not in str(d) and "comissao" not in str(d)
 
@@ -55,7 +55,7 @@ def test_cliente_acompanha_do_pedido_a_fabrica_ate_chegar(client):
                                                                        "data_prometida": str(HOJE + timedelta(days=45))}))
     d = _ok(client.get(f"{P}/pedidos/{f_id}", headers=h))
     assert _etapa(d, "PEDIDO_FABRICA")["situacao"] == "CONCLUIDA" and _etapa(d, "EM_PRODUCAO")["situacao"] == "CONCLUIDA"
-    assert d["etapa_atual"] == "FATURADO" and d["itens"][0]["previsao_chegada"] == str(HOJE + timedelta(days=45))
+    assert d["etapa_atual"] == "EM_PRODUCAO" and d["proxima_etapa"] == "FATURADO" and d["itens"][0]["previsao_chegada"] == str(HOJE + timedelta(days=45))
     avisos = _ok(client.get(f"{P}/avisos", headers=h))
     assert avisos and avisos[0]["tipo"] == "ETAPA" and avisos[0]["etapa"] == "EM_PRODUCAO"
 
@@ -70,7 +70,7 @@ def test_cliente_acompanha_do_pedido_a_fabrica_ate_chegar(client):
                                  nome_emitente=forn.nome, data_emissao=HOJE, xml=xml))
         db.commit()
     d = _ok(client.get(f"{P}/pedidos/{f_id}", headers=h))
-    assert _etapa(d, "FATURADO")["situacao"] == "CONCLUIDA" and d["etapa_atual"] == "EMBARCADO"
+    assert _etapa(d, "FATURADO")["situacao"] == "CONCLUIDA" and d["etapa_atual"] == "FATURADO" and d["proxima_etapa"] == "EMBARCADO"
 
     # o integrador (Focco/Linx/fábrica) manda "embarcado" pela API com o token da empresa
     token = _ok(client.post(f"{R}/config/token"), 201)["token"]
@@ -80,7 +80,7 @@ def test_cliente_acompanha_do_pedido_a_fabrica_ate_chegar(client):
                               {"pedido": "999999", "situacao": "faturado"}, {"pedido": "1", "situacao": "xyz"}]))
     assert r["recebidos"] == 2 and r["sem_venda"] == ["999999"] and r["erros"][0]["indice"] == 2
     d = _ok(client.get(f"{P}/pedidos/{f_id}", headers=h))
-    assert _etapa(d, "EMBARCADO")["situacao"] == "CONCLUIDA" and d["etapa_atual"] == "CHEGOU"
+    assert _etapa(d, "EMBARCADO")["situacao"] == "CONCLUIDA" and d["etapa_atual"] == "EMBARCADO" and d["proxima_etapa"] == "CHEGOU"
 
     # outro cliente não vê a venda; a lista do dono tem a venda com o progresso
     outro = next(x["id"] for x in client.get("/api/cadastros/parceiros?eh_cliente=true").json() if x["id"] != f["cliente_id"])
@@ -88,7 +88,7 @@ def test_cliente_acompanha_do_pedido_a_fabrica_ate_chegar(client):
     assert client.get(f"{P}/pedidos/{f_id}", headers=h2).status_code == 404
     assert _ok(client.get(f"{P}/pedidos", headers=h2)) == []
     lista = _ok(client.get(f"{P}/pedidos", headers=h))
-    assert lista[0]["id"] == f_id and lista[0]["etapa_atual"] == "CHEGOU" and 0 < lista[0]["progresso"] < 100
+    assert lista[0]["id"] == f_id and lista[0]["proxima_etapa"] == "CHEGOU" and 0 < lista[0]["progresso"] < 100
 
 
 def test_atraso_avisa_o_vendedor_e_a_nova_data_pede_ciencia_do_cliente(client):
@@ -226,3 +226,62 @@ def test_loja_desligada_promob_e_proposta(client):
     assert isinstance(_ok(client.get(f"{R}/whatsapp")), list)
     # proposta: só se aprova na fase de assinatura
     _erro(client.post(f"{P}/pedidos/{f_id}/aprovar-proposta", headers=h), "assinada")
+
+
+def test_entrega_marcada_nao_prova_chegada_e_previsao_mais_recente_vale(client):
+    """Erros vistos no navegador (14/12): agendar a entrega deduzia "chegou em Manaus"; a previsão era a mais distante."""
+    f_id, f = _venda(client)
+    h = _portal(client, f["cliente_id"], "agenda.cedo@cliente.com.br")
+    oc = _pedido_erp(client, f_id, previsao=HOJE + timedelta(days=40))
+    _ok(client.post(f"{R}/status", json={"pedido": str(oc["numero"]), "situacao": "Embarcado", "previsao": str(HOJE + timedelta(days=10))}), 201)
+    _ok(client.post(f"/api/comercial/formalizacoes/{f_id}/agendamentos",
+                    json={"tipo": "ENTREGA", "data_prevista": str(HOJE + timedelta(days=12)), "janela": "manhã"}), 201)
+    d = _ok(client.get(f"{P}/pedidos/{f_id}", headers=h))
+    assert _etapa(d, "CHEGOU")["situacao"] == "ATUAL" and _etapa(d, "ENTREGA_AGENDADA")["situacao"] == "CONCLUIDA"
+    assert d["etapa_atual"] == "EMBARCADO" and d["proxima_etapa"] == "CHEGOU"
+    assert d["itens"][0]["previsao_chegada"] == str(HOJE + timedelta(days=10))  # o aviso mais novo, não a OC de 40 dias
+    aviso = next(a for a in d["avisos"] if a["etapa"] == "ENTREGA_AGENDADA")
+    assert aviso["titulo"] == "Atualização do seu pedido: Entrega agendada"
+    assert aviso["mensagem"] == f"A entrega está marcada para {HOJE + timedelta(days=12):%d/%m/%Y} (manhã)."
+
+
+def test_proposta_nao_assinada_nao_aparece_como_compra_confirmada(client):
+    from tests.test_formalizacao import _formalizacao
+    f = _formalizacao(client)["formalizacao"]
+    for passo, corpo in (("enviar", None), ("conferir", {"documentacao_ok": True}), ("aprovar-comercial", {}),
+                         ("aprovar-financeira", {"entrada_confirmada": True})):
+        client.post(f"/api/comercial/formalizacoes/{f['id']}/{passo}", json=corpo)
+    h = _portal(client, f["cliente_id"], "proposta.nova@cliente.com.br")
+    d = _ok(client.get(f"{P}/pedidos/{f['id']}", headers=h))
+    assert d["situacao"] == "Aguardando sua assinatura" and d["etapa_atual"] is None
+    assert d["etapa_atual_nome"] == "Aguardando sua assinatura" and _etapa(d, "VENDA")["situacao"] == "ATUAL"
+    assert "assinatura do contrato" in _etapa(d, "VENDA")["explicacao"] and d["pode_reclamar"] is False
+    assert d["proposta"]["pode_aprovar"] is True and _ok(client.get(f"{P}/pedidos", headers=h))[0]["dossie_id"]
+
+
+def test_cliente_assina_o_contrato_pelo_portal(client):
+    f_id, f = _venda(client)
+    h = _portal(client, f["cliente_id"], "assina@cliente.com.br")
+    nome_cliente = _ok(client.get("/api/portal-cliente/auth/me", headers=h))["conta"]["nome"]
+    # o contrato vai para Documentos e o envelope tem o cliente como signatário externo (como a equipe já faz)
+    from tests.test_documentos_gestao import _doc, _upload
+    pdf = b"%PDF-1.4 contrato de teste"
+    doc = _doc(client, titulo="Contrato Bontempo", reter=365)
+    _upload(client, doc, pdf, nome="contrato.pdf")
+    env = _ok(client.post("/api/documentos/assinaturas", json={
+        "documento_id": doc["id"], "titulo": "Contrato da cozinha", "prazo": str(HOJE + timedelta(days=10)),
+        "fluxo": "PARALELO", "metodo_verificacao": "LOGIN",
+        "signatarios": [{"nome": nome_cliente, "email": "assina@cliente.com.br", "canal": "LINK"}]}), 201)
+    _ok(client.post(f"/api/documentos/assinaturas/{env['id']}/enviar"))
+    _ok(client.post(f"{R}/vendas/{f_id}/contrato", json={"envelope_id": env["id"]}), 201)
+    c = _ok(client.get(f"{P}/pedidos/{f_id}", headers=h))["contrato_assinatura"]
+    assert c["pode_assinar"] and c["estado"] == "EM_ASSINATURA"
+    assert client.get(f"{P}/pedidos/{f_id}/contrato", headers=h).content == pdf
+    _erro(client.post(f"{P}/pedidos/{f_id}/contrato/assinar", headers=h, json={"nome": "Outra Pessoa", "aceite": True}), "nome")
+    _erro(client.post(f"{P}/pedidos/{f_id}/contrato/assinar", headers=h, json={"nome": nome_cliente}), "Confirme")
+    c = _ok(client.post(f"{P}/pedidos/{f_id}/contrato/assinar", headers=h, json={"nome": nome_cliente, "aceite": True}))
+    assert c["estado"] == "CONCLUIDO" and c["codigo_verificacao"] and c["minha_situacao"] == "ASSINADO"
+    v = _ok(client.get(f"{R}/vendas/{f_id}"))
+    assert v["contratos_portal"][0]["signatarios"][0]["metodo"] == "PORTAL"
+    pend = client.get(f"/api/comercial/formalizacoes/{f_id}").json()["pendencias"]
+    assert any(p["tipo"] == "CONTRATO_ASSINADO_PORTAL" for p in pend)
