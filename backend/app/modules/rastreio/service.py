@@ -338,7 +338,54 @@ def _nomes(db: Session, f) -> dict:
             "ambientes": {a.id: a.nome for a in (d.ambientes if d else [])}}
 
 
-def resumo_cliente(db: Session, f, r: dict | None = None) -> dict:
+FRASES = {  # o que aconteceu, numa frase para o cliente
+    "VENDA": "Sua compra está confirmada.", "SEPARADO": "Seus itens estão separados no nosso estoque.",
+    "PEDIDO_FABRICA": "Seu pedido foi enviado à fábrica.", "EM_PRODUCAO": "Seu pedido está em produção na fábrica.",
+    "FATURADO": "A fábrica concluiu o seu pedido.", "EMBARCADO": "Seu pedido está a caminho de Manaus.",
+    "CHEGOU": "Seu pedido chegou em Manaus.", "ENTREGUE": "Seu pedido foi entregue.",
+    "MONTADO": "A montagem foi concluída.", "CONCLUIDO": "Tudo pronto. Obrigado pela confiança!",
+}
+
+
+def _frase(f, r: dict) -> str:
+    if f.estado in ("CANCELADA", "DISTRATADA"):
+        return "Este pedido foi cancelado."
+    if f.estado == "AGUARDANDO_ASSINATURA":
+        return "Sua proposta está pronta para você."
+    if f.estado not in et.VENDA_CONFIRMADA:
+        return "A loja está preparando a sua proposta."
+    if r.get("instalacao") and r["etapa_atual"] == "MONTADO":
+        return "A instalação foi concluída."
+    return FRASES.get(r["etapa_atual"] or "VENDA", "Seu pedido está em andamento.")
+
+
+def acao_pendente(db: Session, ctx, f, r: dict) -> dict | None:
+    """A única coisa que o cliente precisa fazer agora (a mais urgente), para a lista e o topo do pedido."""
+    prazo = db.scalar(select(AvisoCliente.id).where(AvisoCliente.formalizacao_id == f.id, AvisoCliente.tipo == "PRAZO",
+                                                    AvisoCliente.ciencia == "PENDENTE").limit(1))
+    if prazo:
+        return {"codigo": "PRAZO", "texto": "Responder à nova data", "aviso_id": prazo}
+    if ctx is not None:
+        from app.modules.rastreio import contrato
+        c = contrato.visao(db, ctx, f)
+        if c and c["pode_assinar"]:
+            return {"codigo": "CONTRATO", "texto": "Assinar o contrato"}
+    if f.estado == "AGUARDANDO_ASSINATURA" and not db.scalar(select(AprovacaoProposta.id).where(
+            AprovacaoProposta.formalizacao_id == f.id, AprovacaoProposta.versao == f.versao)):
+        return {"codigo": "PROPOSTA", "texto": "Aprovar a proposta"}
+    pesquisa = db.scalar(select(PesquisaCliente.id).where(PesquisaCliente.formalizacao_id == f.id,
+                                                          PesquisaCliente.respondida_em.is_(None)).limit(1))
+    if pesquisa:
+        return {"codigo": "PESQUISA", "texto": "Avaliar o atendimento", "pesquisa_id": pesquisa}
+    marcada = next((e for e in r["execucoes"] if e["situacao"] in ("AGENDADA", "REAGENDADA") and e["data_prevista"]
+                    and e["data_prevista"] >= date.today()), None)
+    if marcada and not db.scalar(select(PreferenciaAgenda.id).where(PreferenciaAgenda.execucao_id == marcada["id"]).limit(1)):
+        tipo = "entrega" if marcada["tipo"] in ("ENTREGA", "RETIRADA") else ("instalação" if marcada["tipo"] == "INSTALACAO" else "montagem")
+        return {"codigo": "AGENDA", "texto": f"Confirmar a {tipo}", "execucao_id": marcada["id"]}
+    return None
+
+
+def resumo_cliente(db: Session, f, r: dict | None = None, ctx=None) -> dict:
     r = r or et.calcular(db, f)
     feitas = sum(1 for e in r["etapas"] if e["situacao"] == "CONCLUIDA")
     nomes = _nomes(db, f)
@@ -354,12 +401,13 @@ def resumo_cliente(db: Session, f, r: dict | None = None) -> dict:
             "dossie_id": f.dossie_id, "progresso": round(100 * feitas / max(len(r["etapas"]), 1)),
             "data_prometida": prazo["data"], "prazo_origem": prazo["origem"],
             "proximo_agendamento": {"tipo": proxima["nome"], "data": proxima["data_marcada"], "janela": proxima.get("janela")}
-            if proxima else None, "avisos_nao_lidos": nao_lidos, "valor": f.valor_liquido}
+            if proxima else None, "avisos_nao_lidos": nao_lidos, "valor": f.valor_liquido,
+            "frase": _frase(f, r), "acao": acao_pendente(db, ctx, f, r)}
 
 
 def lista(db: Session, ctx) -> list[dict]:
     from app.modules.formalizacao.models import Formalizacao
-    return [resumo_cliente(db, f) for f in db.scalars(minhas_vendas(db, ctx).order_by(Formalizacao.id.desc()).limit(100))]
+    return [resumo_cliente(db, f, ctx=ctx) for f in db.scalars(minhas_vendas(db, ctx).order_by(Formalizacao.id.desc()).limit(100))]
 
 
 def _documentos(db: Session, f) -> dict:
@@ -407,7 +455,7 @@ def detalhe(db: Session, ctx, f) -> dict:
     prefs = list(db.scalars(select(PreferenciaAgenda).where(PreferenciaAgenda.formalizacao_id == f.id)
                             .order_by(PreferenciaAgenda.id.desc()).limit(10)))
     return {
-        **resumo_cliente(db, f, r), "data_prometida": prazo["data"], "prazo_origem": prazo["origem"],
+        **resumo_cliente(db, f, r, ctx), "data_prometida": prazo["data"], "prazo_origem": prazo["origem"],
         "prazo_aviso_pendente": prazo.get("aviso_id") if prazo.get("ciencia") == "PENDENTE" else None,
         "etapas": r["etapas"], "itens": r["itens"], "instalacao": r["instalacao"], "com_montagem": r["com_montagem"],
         "agenda": [e for e in r["execucoes"] if e["situacao"] in ("AGENDADA", "REAGENDADA")],

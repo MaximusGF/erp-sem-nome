@@ -6,7 +6,7 @@ import Modal from '../components/Modal'
 import { criarApi, LoginPortal, Situacao, tentar, tokenPortal } from './portal_externo' // claude-2 — topo: MolduraCliente
 import { confirmar, pedirTexto } from '../components/Dialogo'
 import { buscarCep, enderecoDoCep } from '../cep'
-import { Avisos, Garantias, MeusProjetos, MolduraCliente, Projeto, useConfigPortal } from './portal_rastreio' // claude-2 — rastreio do pedido
+import { AtendimentoCliente, Avisos, Garantias, InicioCliente, MeusProjetos, MolduraCliente, PagamentosCliente, Projeto, useConfigPortal } from './portal_rastreio' // claude-2 — rastreio do pedido e telas simplificadas
 
 /** CEP completo traz rua, bairro, cidade e UF (a API do portal não recebe código IBGE); só entra se o CEP não mudou
  *  enquanto a consulta voltava. Sem resposta do serviço de CEP, nada muda e o cliente digita. */
@@ -572,17 +572,20 @@ export default function PortalCliente() {
       <Route path="login" element={<LoginPortal portal="cliente" extra={<Link to={`${B}/cadastre-se`}>Ainda não tenho cadastro</Link>} />} />
       <Route path="ativar" element={<LoginPortal portal="cliente" ativar />} />
       <Route path="cadastre-se" element={<Autocadastro />} />
-      <Route path="" element={<Protegido><Area /></Protegido>} />
+      <Route path="" element={<Protegido><InicioCliente /></Protegido>} />{/* claude-2 — início simplificado (14/12) */}
+      <Route path="resumo" element={<Protegido><Area /></Protegido>} />{/* claude-2 — o resumo antigo continua acessível */}
       <Route path="catalogo" element={<Protegido><Catalogo /></Protegido>} />
       <Route path="catalogo/:id" element={<Protegido><Produto /></Protegido>} />
       <Route path="carrinho" element={<Protegido><Carrinho /></Protegido>} />
       <Route path="checkout" element={<Navigate to={`${B}/carrinho`} replace />} />
       <Route path="pedidos" element={<Protegido><Pedidos /></Protegido>} />
-      <Route path="pagamentos" element={<Protegido><Pagamentos /></Protegido>} />
+      <Route path="pagamentos" element={<Protegido><PagamentosCliente /></Protegido>} />{/* claude-2 — simplificado (14/12) */}
+      <Route path="pagamentos/detalhado" element={<Protegido><Pagamentos /></Protegido>} />{/* claude-2 — a tabela completa */}
       <Route path="entregas" element={<Protegido><Entregas /></Protegido>} />
       <Route path="agenda" element={<Protegido><AgendaEntregas /></Protegido>} />{/* claude-2 — V10 pacote A2 */}
       <Route path="devolucoes" element={<Protegido><Devolucoes /></Protegido>} />
-      <Route path="chamados" element={<Protegido><Chamados /></Protegido>} />
+      <Route path="chamados" element={<Protegido><AtendimentoCliente /></Protegido>} />{/* claude-2 — simplificado (14/12) */}
+      <Route path="chamados/detalhado" element={<Protegido><Chamados /></Protegido>} />{/* claude-2 — a tabela completa */}
       <Route path="avaliacoes" element={<Protegido><Avaliacoes /></Protegido>} />
       <Route path="prazos" element={<Protegido><Prazos /></Protegido>} />{/* claude-2 — V10-COM-06 */}
       <Route path="cadastro" element={<Protegido><Cadastro /></Protegido>} />

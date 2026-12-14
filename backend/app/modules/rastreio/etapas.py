@@ -272,7 +272,7 @@ def etapas_do_item(col: Coleta, item) -> tuple[dict, list]:
     for s in col.status:
         if s.pedido in pedidos or (s.formalizacao_id == col.f.id and s.pedido not in col.pedidos_por_item):
             if s.etapa in FABRICA:
-                _marcar(marcas, s.etapa, s.data, f"{ETAPAS[s.etapa]} — informado por {s.sistema or s.fonte.title()}")
+                _marcar(marcas, s.etapa, s.data, f"Informado por {s.sistema or s.fonte.title()}")
             if s.previsao:
                 previsoes.append((s.previsao, f"Previsão informada por {s.sistema or s.fonte.title()}", s.recebido_em))
     # o que veio depois prova o que veio antes
